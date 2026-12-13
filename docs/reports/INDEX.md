@@ -698,6 +698,18 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fb-teardown-destroy-declarations](archive/contracts-and-premises/fb-teardown-destroy-declarations/README.md) | FB-TEARDOWN-DESTROY-DECLARATIONS: rule 30 at a direct call, the parameter guard, and Fluent Bit's destroyers |
 
+| [fba-1-downstream-set-retention](fba-1-downstream-set-retention/README.md) | FBA-1: withdraw the plain-borrow declaration of `flb_input_downstream_set` |
+
+| [fba-2-callback-obligation-premise](fba-2-callback-obligation-premise/README.md) | FBA-2: CALLBACK-CANDIDATE-OBLIGATION-PREMISE |
+
+| [fba-3-constructor-registration-store](fba-3-constructor-registration-store/README.md) | FBA-3: a constructor's callback-parameter registration is a run store |
+
+| [fba-4-published-arm-link-member](fba-4-published-arm-link-member/README.md) | FBA-4: LERI-PUBLISHED-ARM-LINK-MEMBER — check publication link member on rule 34's published arm |
+
+| [fba-5-plain-unlink-member](fba-5-plain-unlink-member/README.md) | FBA-5-PLAIN-UNLINK-MEMBER: plain foreign unlink link-member check |
+
+| [fba-integration](fba-integration/README.md) | FBA-INTEGRATION: FT-4 Batch A, immediate soundness fixes |
+
 | [flb-sds-realloc-contracts](flb-sds-realloc-contracts/README.md) | FLB-SDS-REALLOC-CONTRACTS |
 
 | [fluent-bit-contracts-2026-09-05](archive/language-and-tooling/fluent-bit-contracts-2026-09-05/README.md) | QCore contracts against actual Fluent Bit source — 2026-09-05 |

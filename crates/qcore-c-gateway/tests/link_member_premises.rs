@@ -47,6 +47,7 @@ static void mk_list_init(struct mk_list *list) { list->next = list; list->prev =
 static void mk_list_half_init(struct mk_list *list) { list->next = list; }
 void mk_list_add(struct mk_list *entry, struct mk_list *head);
 void mk_list_del(struct mk_list *entry);
+void raw_del(void *entry);
 void *q_alloc(void); void q_free(void *); void q_use(void *);
 struct item { int close; struct mk_list _head; void *payload; };
 struct pair { struct mk_list _head; struct mk_list _rotate; };
@@ -60,6 +61,8 @@ const LIST: &str = "module contract;
 extern fn mk_list_add(entry: ptr<mut, u8>, head: ptr<mut, u8>) -> unit
 contract { requires resource_contract_v1; ensures normal resource_borrowed(entry); ensures normal resource_borrowed(head); ensures normal resource_published(entry, head); ensures normal resource_return_none(); };
 extern fn mk_list_del(entry: ptr<mut, u8>) -> unit
+contract { requires resource_contract_v1; ensures normal resource_borrowed(entry); ensures normal resource_unpublished(entry); ensures normal resource_return_none(); };
+extern fn raw_del(entry: ptr<mut, u8>) -> unit
 contract { requires resource_contract_v1; ensures normal resource_borrowed(entry); ensures normal resource_unpublished(entry); ensures normal resource_return_none(); };
 extern fn q_use(p: ptr<mut, u8>) -> unit
 contract { requires resource_contract_v1; ensures normal resource_borrowed(p); ensures normal resource_return_none(); };
@@ -239,6 +242,49 @@ const FIXTURES: &[(&str, &str, AnalysisStatus, Option<&str>)] = &[
         AnalysisStatus::Unknown,
         Some(
             "unlink by `bare_destroy` of `e`, whose list links it through `_head`, while the declaration names no link member",
+        ),
+    ),
+    // Card LERI-PLAIN-UNLINK-MEMBER (gateway rules 10f(2) and 46): a plain
+    // foreign unlink (`mk_list_del(&E->F)`) compares `F` against every
+    // `container_of` binding member of `E`.
+    (
+        "plain-foreign-unlink-same-member",
+        "void subject(struct queue *q) { struct mk_list *it, *tmp; struct pair *p;
+         mk_list_foreach_safe(it, tmp, &q->items) { p = mk_list_entry(it, struct pair, _head);
+         mk_list_del(&p->_head); q_free(p); } }",
+        AnalysisStatus::Safe,
+        None,
+    ),
+    (
+        "plain-foreign-unlink-other-member",
+        "void subject(struct queue *q) { struct mk_list *it, *tmp; struct pair *p;
+         mk_list_foreach_safe(it, tmp, &q->rotated) { p = mk_list_entry(it, struct pair, _rotate);
+         mk_list_del(&p->_head); q_free(p); } }",
+        AnalysisStatus::Unknown,
+        Some(
+            "unlink by `mk_list_del` of `p`, whose list links it through `_rotate`, while the call unlinks `_head`",
+        ),
+    ),
+    (
+        "plain-foreign-unlink-mixed-binding-members",
+        "void subject(struct queue *q) { struct mk_list *it, *tmp; struct pair *p;
+         mk_list_foreach_safe(it, tmp, &q->items) { p = mk_list_entry(it, struct pair, _head);
+         mk_list_del(&p->_head); q_free(p); }
+         mk_list_foreach_safe(it, tmp, &q->rotated) { p = mk_list_entry(it, struct pair, _rotate);
+         mk_list_del(&p->_head); q_free(p); } }",
+        AnalysisStatus::Unknown,
+        Some(
+            "unlink by `mk_list_del` of `p`, whose list links it through `_head`, `_rotate`, while the call unlinks `_head`",
+        ),
+    ),
+    (
+        "plain-foreign-unlink-no-member-spelled",
+        "void subject(struct queue *q) { struct mk_list *it, *tmp; struct pair *p;
+         mk_list_foreach_safe(it, tmp, &q->items) { p = mk_list_entry(it, struct pair, _head);
+         raw_del(p); q_free(p); } }",
+        AnalysisStatus::Unknown,
+        Some(
+            "unlink by `raw_del` of `p`, whose list links it through `_head`, while the call names no link member",
         ),
     ),
 ];
@@ -964,5 +1010,72 @@ mod carried_link_obligation {
             }
             assert_eq!(accusations(&diagnostics), 0, "{name}\n{diagnostics:?}");
         }
+    }
+}
+
+/// Card FBA-4 (`LERI-PUBLISHED-ARM-LINK-MEMBER`, gateway rules 34 and 46):
+/// rule 34's published arm admits an element destroyer only when the member
+/// the publication linked (`mk_list_add(&x->M, ...)`) equals the member the
+/// destroyer declares (`resource_unpublished(p, MEMBER)`) on every arriving
+/// path.
+#[test]
+fn published_arm_checks_publication_link_member() {
+    if !clang_available() {
+        return;
+    }
+    const PUBLISHED_FIXTURES: &[(&str, &str, AnalysisStatus, Option<&str>)] = &[
+        (
+            "published-same-member",
+            "void subject(struct queue *q) { struct pair *p = q_alloc();
+             mk_list_add(&p->_head, &q->items); pair_destroy(p); }",
+            AnalysisStatus::Safe,
+            None,
+        ),
+        (
+            "published-other-member",
+            "void subject(struct queue *q) { struct pair *p = q_alloc();
+             mk_list_add(&p->_rotate, &q->rotated); pair_destroy(p); }",
+            AnalysisStatus::Unknown,
+            Some(
+                "unlink by `pair_destroy` of `p`, which this function published, but its publication linked it through `_rotate`, while the declaration unlinks `_head`",
+            ),
+        ),
+        (
+            "published-joined-member-disagreement",
+            "void subject(struct queue *q, int c) { struct pair *p = q_alloc();
+             if (c) { mk_list_add(&p->_head, &q->items); }
+             else { mk_list_add(&p->_rotate, &q->rotated); }
+             pair_destroy(p); }",
+            AnalysisStatus::Unknown,
+            Some(
+                "unlink by `pair_destroy` of `p`, which this function published, but this function does not record a single link member for its publication, while the declaration unlinks `_head`",
+            ),
+        ),
+        (
+            "published-joined-member-agreement",
+            "void subject(struct queue *q, int c) { struct pair *p = q_alloc();
+             if (c) { mk_list_add(&p->_head, &q->items); }
+             else { mk_list_add(&p->_head, &q->rotated); }
+             pair_destroy(p); }",
+            AnalysisStatus::Safe,
+            None,
+        ),
+        (
+            "published-memberless-destroyer",
+            "void subject(struct queue *q) { struct item *e = q_alloc();
+             mk_list_add(&e->_head, &q->items); bare_destroy(e); }",
+            AnalysisStatus::Unknown,
+            Some(
+                "unlink by `bare_destroy` of `e`, which this function published, but its publication linked it through `_head`, while the declaration names no link member",
+            ),
+        ),
+    ];
+    for (name, body, status, refusal) in PUBLISHED_FIXTURES {
+        let (got, diagnostics) = analyze(body);
+        assert_eq!(got, *status, "{name}\n{diagnostics:?}");
+        if let Some(refusal) = refusal {
+            assert!(has(&diagnostics, refusal), "{name}\n{diagnostics:?}");
+        }
+        assert_eq!(accusations(&diagnostics), 0, "{name}\n{diagnostics:?}");
     }
 }

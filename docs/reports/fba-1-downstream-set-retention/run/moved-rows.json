@@ -1,0 +1,254 @@
+{
+ "base_report_sha256": "a07eabf0702a502b6c2a3609c36565e8856f884d86007eae2812bfd0d2771ec2",
+ "change_report_sha256": "e45767ddf4025577ad6c9489dcf7e1b3528f674450b11c2ecba25f3ce3312508",
+ "units": 13,
+ "rows": 214,
+ "units_moved_status": 0,
+ "units_reason_changed": [
+  "plugins/in_elasticsearch/in_elasticsearch.c#0",
+  "plugins/in_forward/fw.c#0",
+  "plugins/in_http/http.c#0",
+  "plugins/in_mqtt/mqtt.c#0",
+  "plugins/in_opentelemetry/opentelemetry.c#0",
+  "plugins/in_prometheus_remote_write/prom_rw.c#0",
+  "plugins/in_splunk/splunk.c#0",
+  "plugins/in_syslog/syslog.c#0",
+  "plugins/in_tcp/tcp.c#0",
+  "plugins/in_udp/udp.c#0"
+ ],
+ "differing_rows": 12,
+ "status_moved": 0,
+ "moved": [
+  {
+   "unit": "plugins/in_elasticsearch/in_elasticsearch.c#0",
+   "function": "in_elasticsearch_bulk_init",
+   "base": "Unknown",
+   "change": "Unknown",
+   "removed": [
+    {
+     "category": "unknown_alias",
+     "description": "unresolved resource identity `ctx`",
+     "origin": "plugins/in_elasticsearch/in_elasticsearch.c:122"
+    }
+   ],
+   "added": [
+    {
+     "category": "unsupported",
+     "description": "call to uncontracted function `flb_input_downstream_set`",
+     "origin": "plugins/in_elasticsearch/in_elasticsearch.c:122"
+    }
+   ]
+  },
+  {
+   "unit": "plugins/in_forward/fw.c#0",
+   "function": "in_fw_init",
+   "base": "Unknown",
+   "change": "Unknown",
+   "removed": [
+    {
+     "category": "unknown_alias",
+     "description": "unresolved resource identity `ctx`",
+     "origin": "plugins/in_forward/fw.c:711"
+    }
+   ],
+   "added": [
+    {
+     "category": "unsupported",
+     "description": "call to uncontracted function `flb_input_downstream_set`",
+     "origin": "plugins/in_forward/fw.c:711"
+    }
+   ]
+  },
+  {
+   "unit": "plugins/in_forward/fw.c#0",
+   "function": "in_fw_start_tcp_listener",
+   "base": "Unknown",
+   "change": "Unknown",
+   "removed": [],
+   "added": [
+    {
+     "category": "unsupported",
+     "description": "call to uncontracted function `flb_input_downstream_set`",
+     "origin": "plugins/in_forward/fw.c:450"
+    }
+   ]
+  },
+  {
+   "unit": "plugins/in_http/http.c#0",
+   "function": "in_http_init",
+   "base": "Unknown",
+   "change": "Unknown",
+   "removed": [
+    {
+     "category": "unknown_alias",
+     "description": "unresolved resource identity `ctx`",
+     "origin": "plugins/in_http/http.c:97"
+    }
+   ],
+   "added": [
+    {
+     "category": "unsupported",
+     "description": "call to uncontracted function `flb_input_downstream_set`",
+     "origin": "plugins/in_http/http.c:97"
+    }
+   ]
+  },
+  {
+   "unit": "plugins/in_mqtt/mqtt.c#0",
+   "function": "in_mqtt_init",
+   "base": "Unknown",
+   "change": "Unknown",
+   "removed": [
+    {
+     "category": "unknown_alias",
+     "description": "unresolved resource identity `ctx`",
+     "origin": "plugins/in_mqtt/mqtt.c:73"
+    }
+   ],
+   "added": [
+    {
+     "category": "unsupported",
+     "description": "call to uncontracted function `flb_input_downstream_set`",
+     "origin": "plugins/in_mqtt/mqtt.c:73"
+    }
+   ]
+  },
+  {
+   "unit": "plugins/in_opentelemetry/opentelemetry.c#0",
+   "function": "in_opentelemetry_init",
+   "base": "Unknown",
+   "change": "Unknown",
+   "removed": [
+    {
+     "category": "unknown_alias",
+     "description": "unresolved resource identity `ctx`",
+     "origin": "plugins/in_opentelemetry/opentelemetry.c:140"
+    }
+   ],
+   "added": [
+    {
+     "category": "unsupported",
+     "description": "call to uncontracted function `flb_input_downstream_set`",
+     "origin": "plugins/in_opentelemetry/opentelemetry.c:140"
+    },
+    {
+     "category": "unsupported",
+     "description": "use of `decode_max_size` after its object moved or its parent changed (interior-borrow-ended)",
+     "origin": "plugins/in_opentelemetry/opentelemetry.c:140"
+    },
+    {
+     "category": "unsupported",
+     "description": "use of `logs_max_size` after its object moved or its parent changed (interior-borrow-ended)",
+     "origin": "plugins/in_opentelemetry/opentelemetry.c:140"
+    }
+   ]
+  },
+  {
+   "unit": "plugins/in_prometheus_remote_write/prom_rw.c#0",
+   "function": "prom_rw_init",
+   "base": "Unknown",
+   "change": "Unknown",
+   "removed": [
+    {
+     "category": "unknown_alias",
+     "description": "unresolved resource identity `ctx`",
+     "origin": "plugins/in_prometheus_remote_write/prom_rw.c:76"
+    }
+   ],
+   "added": [
+    {
+     "category": "unsupported",
+     "description": "call to uncontracted function `flb_input_downstream_set`",
+     "origin": "plugins/in_prometheus_remote_write/prom_rw.c:76"
+    }
+   ]
+  },
+  {
+   "unit": "plugins/in_splunk/splunk.c#0",
+   "function": "in_splunk_init",
+   "base": "Unknown",
+   "change": "Unknown",
+   "removed": [
+    {
+     "category": "unknown_alias",
+     "description": "unresolved resource identity `ctx`",
+     "origin": "plugins/in_splunk/splunk.c:76"
+    }
+   ],
+   "added": [
+    {
+     "category": "unsupported",
+     "description": "call to uncontracted function `flb_input_downstream_set`",
+     "origin": "plugins/in_splunk/splunk.c:76"
+    }
+   ]
+  },
+  {
+   "unit": "plugins/in_syslog/syslog.c#0",
+   "function": "in_syslog_init",
+   "base": "Unknown",
+   "change": "Unknown",
+   "removed": [
+    {
+     "category": "unknown_alias",
+     "description": "unresolved resource identity `ctx`",
+     "origin": "plugins/in_syslog/syslog.c:147"
+    }
+   ],
+   "added": [
+    {
+     "category": "unsupported",
+     "description": "call to uncontracted function `flb_input_downstream_set`",
+     "origin": "plugins/in_syslog/syslog.c:147"
+    }
+   ]
+  },
+  {
+   "unit": "plugins/in_tcp/tcp.c#0",
+   "function": "in_tcp_start_listener",
+   "base": "Unknown",
+   "change": "Unknown",
+   "removed": [],
+   "added": [
+    {
+     "category": "unsupported",
+     "description": "call to uncontracted function `flb_input_downstream_set`",
+     "origin": "plugins/in_tcp/tcp.c:91"
+    }
+   ]
+  },
+  {
+   "unit": "plugins/in_udp/udp.c#0",
+   "function": "in_udp_start_listener",
+   "base": "Unknown",
+   "change": "Unknown",
+   "removed": [],
+   "added": [
+    {
+     "category": "unsupported",
+     "description": "call to uncontracted function `flb_input_downstream_set`",
+     "origin": "plugins/in_udp/udp.c:80"
+    }
+   ]
+  },
+  {
+   "unit": "src/http_server/flb_http_server.c#0",
+   "function": "flb_http_server_init_on_input",
+   "base": "Unknown",
+   "change": "Unknown",
+   "removed": [],
+   "added": [
+    {
+     "category": "unknown_alias",
+     "description": "unresolved resource identity `result`",
+     "origin": "src/http_server/flb_http_server.c:1702"
+    },
+    {
+     "category": "unsupported",
+     "description": "call to uncontracted function `flb_input_downstream_set`",
+     "origin": "src/http_server/flb_http_server.c:1700"
+    }
+   ]
+  }
+ ]
+}

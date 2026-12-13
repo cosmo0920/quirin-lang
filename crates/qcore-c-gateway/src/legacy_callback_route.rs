@@ -746,11 +746,13 @@ impl Parser<'_> {
         .unwrap_or_else(|| Err("the call is not placed in Clang's AST".to_owned()))
     }
 
-    /// Card **CALLBACK-CANDIDATE-LITERAL-PREMISE** (rule 57 amended): whether
-    /// candidate `name` has no contract in force at any invocation because
-    /// its declaration carries a literal-argument premise, or the premise
-    /// set route G read is poisoned. The premise is never checked against
-    /// the invocation's actuals: the invoker chooses them.
+    /// Card **CALLBACK-CANDIDATE-LITERAL-PREMISE** (rule 57 amended) and card
+    /// **CALLBACK-CANDIDATE-OBLIGATION-PREMISE**: whether candidate `name` has
+    /// no contract in force at any invocation because its declaration carries
+    /// a literal-argument premise or a loop-owner, thread-synchronization or
+    /// lifecycle obligation, or the premise set route G read is poisoned. The
+    /// premise or obligation is never checked against the invocation's actuals
+    /// or context: the invoker chooses them.
     pub(super) fn candidate_withdrawn(&self, name: &str) -> bool {
         self.literal_premises.withdraws_candidate(name)
     }

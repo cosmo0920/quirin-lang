@@ -506,6 +506,44 @@ contract {
     ensures normal resource_callback_member_invoked(o, q_op.op_cb, o, _, _);
     ensures normal resource_return_none();
 };
+
+extern fn q_loop(t: ptr<mut, u8>, v: ptr<mut, u8>, size: isize) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_loop_owner(t, read);
+    ensures normal resource_borrowed(t);
+    ensures normal resource_borrowed(v);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+extern fn q_sync(t: ptr<mut, u8>, v: ptr<mut, u8>, size: isize) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_thread_sync(t, cond_signal);
+    ensures normal resource_borrowed(t);
+    ensures normal resource_borrowed(v);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+extern fn q_life(t: ptr<mut, u8>, v: ptr<mut, u8>, size: isize) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_lifecycle(t, start);
+    ensures normal resource_borrowed(t);
+    ensures normal resource_borrowed(v);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+extern fn q_life_drop(p: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_lifecycle(p, destroy);
+    ensures normal resource_released(p, nullable);
+    ensures normal resource_return_none();
+};
 ";
 
 // Target-portable spellings: plain `long` (and a typedef of it) is unreadable to
@@ -533,6 +571,10 @@ void q_list_add(void *rl, void *elem);
 void q_list_destroy(void *rl);
 struct q_op *q_op_new(q_cb *cb);
 void q_op_destroy(struct q_op *o);
+int q_loop(void *t, void *v, __PTRDIFF_TYPE__ size);
+int q_sync(void *t, void *v, __PTRDIFF_TYPE__ size);
+int q_life(void *t, void *v, __PTRDIFF_TYPE__ size);
+void q_life_drop(void *p);
 ";
 
 const CANDIDATE_UNIT: &str = "\
@@ -544,6 +586,11 @@ void list_premise(void) { void *l = q_list_new(q_drop); void *p = q_alloc(8); if
 void list_plain(void) { void *l = q_list_new(q_drop_any); void *p = q_alloc(8); if (!p) { q_list_destroy(l); return; } q_list_add(l, p); q_list_destroy(l); }
 void op_premise(void) { struct q_op *o = q_op_new(q_put); q_op_destroy(o); }
 void op_plain(void) { struct q_op *o = q_op_new(q_put_any); q_op_destroy(o); }
+void each_loop(void *t) { q_each(t, q_loop); }
+void each_sync(void *t) { q_each(t, q_sync); }
+void each_life(void *t) { q_each(t, q_life); }
+void list_life(void) { void *l = q_list_new(q_life_drop); void *p = q_alloc(8); if (!p) { q_list_destroy(l); return; } q_list_add(l, p); q_list_destroy(l); }
+void op_loop(void) { struct q_op *o = q_op_new(q_loop); q_op_destroy(o); }
 void direct_in_premise(void *t, void *v) { int n = q_put(t, v, 0); (void)n; }
 ";
 
@@ -728,4 +775,44 @@ fn a_premise_carrying_constructed_candidate_has_no_contract_in_force() {
         rows["op_premise"]
     );
     assert!(rows["op_plain"].safe(), "{:?}", rows["op_plain"]);
+}
+
+/// Card CALLBACK-CANDIDATE-OBLIGATION-PREMISE (rule 57 amended): a declaration
+/// carrying a loop-owner (rule 10p), thread-synchronization or lifecycle
+/// obligation (rule 10q), met as a callback candidate, has no contract in force
+/// on any candidate path (invocation, registry, constructed member), while its
+/// obligation-free twin (`q_put_any`, `q_drop_any`) still decides.
+#[test]
+fn an_obligation_carrying_candidate_has_no_contract_in_force() {
+    if !clang_available() {
+        return;
+    }
+    let rows = candidate_rows(true);
+    for (row_name, callee) in [
+        ("each_loop", "q_loop"),
+        ("each_sync", "q_sync"),
+        ("each_life", "q_life"),
+    ] {
+        assert!(
+            uncontracted(&rows[row_name], callee),
+            "{row_name}: {:?}",
+            rows[row_name]
+        );
+    }
+    assert!(rows["each_plain"].safe(), "{:?}", rows["each_plain"]);
+    let list_row = &rows["list_life"];
+    assert!(
+        list_row.status != AnalysisStatus::Safe
+            && list_row.unsupported.iter().any(|d| d.contains("callback-")),
+        "{list_row:?}"
+    );
+    assert!(rows["list_plain"].safe(), "{:?}", rows["list_plain"]);
+
+    let no_run = candidate_rows(false);
+    assert!(
+        uncontracted(&no_run["op_loop"], "q_loop"),
+        "{:?}",
+        no_run["op_loop"]
+    );
+    assert!(no_run["op_plain"].safe(), "{:?}", no_run["op_plain"]);
 }

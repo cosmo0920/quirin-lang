@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1121
+  "named_followups": 1117
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -6829,11 +6829,11 @@
   "note": "providers/ is a separate Cargo workspace, excluded from the core workspace; P01 verified empirically that the core workspace builds and passes its full suite with providers/ moved out of the tree."
  },
  "validation": {
-  "note": "Landing integrate/ft. USER DECISIONS 2026-12-13: \"Launch a card for the remaining named followups\"; \"Land it when the gate passes and clean up\". Contents: FT-1..FT-4 triage all 1,169 named_followups on base d861b75a6 (961 actionable, 84 user-gated, 47 boundary, 33 discharged, 15 superseded, 29 stale wording); 48 retired and 29 amended with evidence; ranked queue docs/reports/ft-integration/queue.json. Records only. Written by headless Antigravity from base d861b75a6; merged with --no-ff onto main d861b75a6, generated index regenerated. Full landing gate via scripts/gate_scope.py --full --landing through private/toolchain/env.sh on the records tip (raw record private/ft-gates/full/gate.json); 7 of 7 selected steps exit 0: Rust 760 units / 806 summaries, 11070 passed, 0 failed, 25 ignored; fmt, Clippy and both reevaluation examples exit 0; Python 922 tests exit 0 with QUIRIN_LANDING_GATE=1; Lean and provider gates not selected, 652 audits and 224 provider tests carried from the d861b75a6 tip gate. land.py publish is owed.",
-  "workspace_tests": 11070,
+  "note": "Landing integrate/fba (FT-4 Batch A). USER DECISIONS 2026-12-13: \"Hey, launch the remaining cards related to FBA\"; \"Use Claude subagents for the remaining cards up to 5 cards\"; \"Land it when the gate passes and clean up\". Contents: FBA-1 (FLB-INPUT-DOWNSTREAM-SET-RETENTION, declaration withdrawn), FBA-2 (CALLBACK-CANDIDATE-OBLIGATION-PREMISE), FBA-3 (CONSTRUCTOR-PARAMETER-REGISTRATION-RUN-STORE), FBA-4 (LERI-PUBLISHED-ARM-LINK-MEMBER), FBA-5 (LERI-PLAIN-UNLINK-MEMBER), all from base 56f0bf31b; merged with --no-ff onto main 56f0bf31b; FBA-4/FBA-5 conflict in legacy_link_member.rs and rules/46.md resolved as the union of both additive blocks; generated files regenerated. Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on ffaad5afd (raw record private/fba-gates/full/gate.json): Rust 760 units / 806 summaries, 11075 passed, 0 failed, 25 ignored; provider tests 224 passed, 0 failed, 1 ignored; provider fmt, Clippy, package build/verify exit 0; fmt, Clippy and both reevaluation examples exit 0; Lean 653 audits; Python 922 tests with one expected failure (test_the_derived_facts_are_recomputed_rather_than_carried: matrix Lean count 652 vs 653), fixed by regenerating the matrix here and rerun on the records tip with QUIRIN_LANDING_GATE=1. land.py publish is owed.",
+  "workspace_tests": 11075,
   "provider_tests": 224,
   "python_evidence_validator_tests": 922,
-  "lean_audits": 652,
+  "lean_audits": 653,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -6945,6 +6945,7 @@
    "AuditConnectives.lean",
    "AuditConstScalarCursor.lean",
    "AuditConstantDoWhile.lean",
+   "AuditConstructorCallbackRunStore.lean",
    "AuditConsumedReturnRefusal.lean",
    "AuditContainerPublication.lean",
    "AuditContainerRootReach.lean",
@@ -7492,9 +7493,9 @@
   "reevaluation_followup_exit": 0,
   "cargo_fmt": "clean",
   "cargo_clippy": "clean",
-  "standing_gate": "full landing gate on 6fb0d118e (base d861b75a6, the records tip): 7 of 7 selected steps exit 0 (Rust 760 units, 11070 passed, 0 failed, 25 ignored; Python 922 with QUIRIN_LANDING_GATE=1; fmt, Clippy, both reevaluation examples); Lean not selected (no proof/ change), 652 audits carried from the d861b75a6 tip gate; provider gate not selected (no providers/ change), 224 passed / 1 ignored carried from the same tip gate",
+  "standing_gate": "full landing gate on ffaad5afd (base 56f0bf31b): Rust 760 units, 11075 passed, 0 failed, 25 ignored; providers 224 passed, 1 ignored; Lean 653 audits; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0; Python 922 with the expected matrix Lean-count failure, rerun green on the records tip with QUIRIN_LANDING_GATE=1",
   "full_language_conformance": false,
-  "measurement_provenance": "integrator_supplied (docs/reports/ft-integration/integration/gate.json)"
+  "measurement_provenance": "integrator_supplied (docs/reports/fba-integration/integration/gate.json)"
  },
  "named_followups": [
   {
@@ -13602,20 +13603,6 @@
    "recorded_by": "LERI-HELD-AND-LINK-MEMBER-PREMISES"
   },
   {
-   "id": "LERI-PUBLISHED-ARM-LINK-MEMBER",
-   "title": "Rule 34's published arm does not compare the publication's member with the destroyer's",
-   "why": "An element destroyer handed an object this path published (rule 10d's restored site) is admitted without comparing the member the publication linked (mk_list_add(&x->M, ...)) with the member the destroyer names (resource_unpublished(p, MEMBER)): a publication through another member would leave the object linked while it is freed. Recorded by LERI-HELD-AND-LINK-MEMBER-PREMISES, which checked the foreign and held arms only; not measured. DISCHARGE: record the publication's member with the published site and refuse a destroyer naming another, with Lean parity; or a measured statement that no route row takes the published arm through another member.",
-   "source": "docs/reports/archive/language-and-tooling/leri-held-and-link-member-premises/README.md",
-   "recorded_by": "LERI-HELD-AND-LINK-MEMBER-PREMISES"
-  },
-  {
-   "id": "LERI-PLAIN-UNLINK-MEMBER",
-   "title": "A plain foreign unlink is not compared with the element's container_of member",
-   "why": "Rule 10f(2) admits mk_list_del(&E->F) of a foreign element E without comparing F with the member E's container_of binding names (P-CRR-MEMBER's remaining part): unlinking another member leaves E in the iterated list while the body takes its custody. Rule 46 records the binding members (Foreign::members) and checks them for element destroyers only. Recorded by LERI-HELD-AND-LINK-MEMBER-PREMISES; not measured. DISCHARGE: keep the entry's spelled member and require it to equal every binding member, with Lean parity; or a measured statement of where the premise is load-bearing.",
-   "source": "docs/reports/archive/language-and-tooling/leri-held-and-link-member-premises/README.md",
-   "recorded_by": "LERI-HELD-AND-LINK-MEMBER-PREMISES"
-  },
-  {
    "id": "PINNED-RUN-IDENTITY-PIN-EVALUATION",
    "title": "The pinned run identity digests every pinned module's text, so a loaded contract edit recomputes every group",
    "why": "Registered by MEASURE-CONTRACT-ONLY-SIDE-WIRING (docs/reports/archive/language-and-tooling/measure-contract-only-side-wiring/README.md section 4). The pinned checkpoint run identity includes pin_evaluation_sha256, the digest of contract_revision::template, which records for every pinned contract the SHA-256 of its module's text (module_sha256). Run identity is compared before any stage environment, so a contract-only diff editing any module that holds a pinned contract (the replayed landing a1bb5a981: logging.qv's header) recomputes all 12 corpus groups with reason `run.pin_evaluation_sha256 differs`, even after GATEWAY-WHOLE-TABLE-READS lets groups seal restricted. DISCHARGE: the pin evaluation keyed per group on the pinned functions its units read (or shown unread by them), so such a diff reuses the groups that read no changed pin, composed equal to a full run.",
@@ -14031,20 +14018,6 @@
    "why": "Recorded by OPENSSL-EX-DATA-REGISTRY, which named openssl_ex_data_callbacks on every constructor and free of an ex_data class instead. The premise could be narrowed by reading the registry: a run-wide closed set over CRYPTO_get_ex_new_index's new, dup and free actuals (the SSL_get_ex_new_index family are macros over it in 3.x), keyed by the class_index literal (a non-constant class refuses), invoked at the class's constructors and frees with the data the callback receives. Four things the vocabulary lacks: a registration keyed by a literal integer argument rather than an object's slot (C04.19.3 needs a holder pointer); an invocation with no object parameter (X509_new, SSL_CTX_new's store); an invocation beside a reference drop or release (C04.19 admits none; OPENSSL-FREE-SESSION-REMOVE-INVOCATION changes that rule for the frees); and the free callback's ptr argument, the value an undeclared CRYPTO_set_ex_data / SSL_set_ex_data kept, which only an identity candidate (or a stated retention) could take. The premise P-OPAQUE-SLOT-WRITERS' analogue is that every unit registering an index is in the run. At Fluent Bit 046accf6 the only callers are nghttp2's neverbleed (RSA and EC_KEY free callbacks), outside the production compile database, so the reading would move no measured row. DISCHARGE: the vocabulary and route above with Lean, or keep the premise. Size: large. OPENSSL-FREE-SESSION-REMOVE-INVOCATION: C04.19 now admits an opaque slot invocation beside a reference drop (applied before the drop; a candidate effect on the dropped object refuses), but still no registry invocation and no invocation beside a release, so the third gap stands for a registry read. BIO_free's and SSL_free's openssl_bio_free_callbacks now names only the BIO class's ex_data free callbacks, beside openssl_ex_data_callbacks, which every free keeps. CALLBACK-SUPPLIED-NULL-ACTUAL (2026-11-20): CRYPTO_get_ex_new_index (3.5) says 'The free_func() may be called with a NULL pointer' and, of ptr, 'for new_func() this will typically be NULL'. A registry invocation stating the ex_data new_func/free_func calls should state those arguments supplied_nullable (C04.19 item 2, rule 13u amended), citing the sentences as quirin-provider-openssl's NULLABLE_ARGUMENTS does, so a candidate requiring a live object there is refused (callback-supplied-null).",
    "source": "docs/reports/archive/contracts-and-premises/openssl-ex-data-registry/README.md, docs/reports/archive/contracts-and-premises/openssl-free-session-remove-invocation/README.md, docs/reports/archive/language-and-tooling/callback-supplied-null-actual/README.md",
    "recorded_by": "OPENSSL-EX-DATA-REGISTRY"
-  },
-  {
-   "id": "CALLBACK-CANDIDATE-OBLIGATION-PREMISE",
-   "title": "A callback candidate's loop-owner, thread-synchronization or lifecycle obligation is not read at the invocation",
-   "why": "Found by CALLBACK-CANDIDATE-LITERAL-PREMISE, pre-existing, out of its scope (literal-argument premises only). Route G refuses every call of a callee carrying a declared loop-owner (rule 10p), thread-synchronization or lifecycle obligation (rule 10q; LiteralPremises::loop_owner, thread_sync, lifecycle), but when the same function is a callback candidate the callback route classifies it by its contract, as it did a premise-carrying one before this card. Declarations carrying one: flb_start, flb_stop, flb_destroy (lifecycle); flb_input_collector_delete, flb_input_collector_pause, flb_input_collector_resume, flb_input_collector_running (loop owner); pthread_cond_destroy, pthread_cond_init, pthread_cond_signal, pthread_cond_timedwait, pthread_cond_wait, pthread_join (thread synchronization; pthread_join also carries a literal-argument premise and is withdrawn by this card). DISCHARGE: extend LiteralPremises::withdraws_candidate to the three obligation sets (Parser::candidate_withdrawn already reads it on every candidate path), with a fixture pair in crates/qcore-c-gateway/tests/callback_literal_premise.rs and the obligation in QCore.CallbackCandidatePremise's withdrawn. Size: small.",
-   "source": "docs/reports/archive/language-and-tooling/callback-candidate-literal-premise/README.md",
-   "recorded_by": "CALLBACK-CANDIDATE-LITERAL-PREMISE"
-  },
-  {
-   "id": "CONSTRUCTOR-PARAMETER-REGISTRATION-RUN-STORE",
-   "title": "A constructor's registration of its callback parameter is not a store of the run's member closure",
-   "why": "Found by CALLBACK-CANDIDATE-LITERAL-PREMISE, pre-existing, observed in a test harness only. qcore-audit's callback_member_fold::declared_stores turns a declared member registration into a parameter (CallbackClause::MemberRegistered) and a constructor's stated function default (MemberValue::Function) into stores of the run's member closure (rule 12n), but not a constructor's registration of its callback parameter into its result's member (resource_callback_member_registered(result, TAG.FIELD, cb), MemberValue::Callback). With the run's facts installed, an invocation of that member reads the run's closed set without the registered candidate. In the card's fixture (callback_literal_premise.rs's q_op_new / q_op_destroy, run facts built as declared_stores builds them) an effectful candidate registered through q_op_new read Safe (decide_run over an empty set invokes nothing), and refused without run facts, where rule 12o reads the constructor's registration (private log constructed-run-probe.log of the card). The one shipped instance, librdkafka's rd_kafka_op_new_cb, stores cb in its own body (rko->rko_op_cb = cb), which every measured Fluent Bit run reads, so the closure reaches its callers' actuals through that formal; a crate whose constructor body is outside the run would not. DISCHARGE: add a DeclaredStore for each MemberValue::Callback registration (the constructor, the callback's position) so the closure reads every call's actual there, with a fixture beside op_constructor_declarations.rs under run facts and Lean beside QCore.AppRkCallbacks; or show the closure already reaches it on the measured routes and record the boundary. Size: small.",
-   "source": "docs/reports/archive/language-and-tooling/callback-candidate-literal-premise/README.md",
-   "recorded_by": "CALLBACK-CANDIDATE-LITERAL-PREMISE"
   },
   {
    "id": "CALLBACK-REQUIREMENT-BESIDE-DROP",
@@ -15200,13 +15173,6 @@
    "recorded_by": "MISSING-CONTRACTS-29-HTTP-SERVER-LIFECYCLE"
   },
   {
-   "id": "FLB-INPUT-DOWNSTREAM-SET-RETENTION",
-   "title": "The landed flb_input_downstream_set declaration states a plain borrow where the body conditionally retains stream",
-   "why": "Found by MISSING-CONTRACTS-29-HTTP-SERVER-LIFECYCLE while reading neighbouring HTTP server bodies. `providers/quirin-provider-fluent-bit/contracts/fluent_bit/http_common_downstream.qv` (queue row 19, 5c6d3bc8d) declares `flb_input_downstream_set(stream, ins)` with `resource_borrowed(stream)` and `resource_borrowed(ins)`, but at Fluent Bit 1a9b0d532 (src/flb_input.c:3442-3460) a threaded input links `&stream->base._head` into `&ins->downstreams`: `ins` retains `stream`. Contract specification C04.14 says a retained pointer is never reduced to a plain `resource_borrowed`; the retention is conditional on `flb_input_is_threaded(ins)`, so `resource_retained_by` (unconditional or `when`-guarded on an argument) may not state it either. Re-audit the declaration: withdraw it (fail-closed) or restate it if the vocabulary admits the conditional retention. Not changed by this card (another card's module).",
-   "source": "docs/reports/missing-contracts-29-http-server-lifecycle/README.md",
-   "recorded_by": "MISSING-CONTRACTS-29-HTTP-SERVER-LIFECYCLE"
-  },
-  {
    "id": "LINKER-RUN-MEMBER-FACTS",
    "title": "The function-linker route reads no rule 12n run member facts",
    "why": "Rule 110's linker floors by the standard per-unit row but installs no run member facts in its isolated workers, so a member invocation is decided over the unit's own stores only. On the FB-PLUGIN-CHUNK-LIFECYCLE-AUDIT selection at 046accf6, 8 functions (13 over every configuration) are Safe or Pending on the standard route and Unknown on the linker: cio_chunk_lock, cio_chunk_sync, cio_chunk_tx_commit, flb_input_chunk_down, flb_input_chunk_get_real_size, flb_input_chunk_set_up, flb_input_chunk_set_up_down and get_input_chunk_record_count, each refused as 'the callbacks stored in cio_options.log_cb are not a closed set'. The pre-pass needs every unit's AST (the RAM cost the linker skipped on purpose), and RunMemberFacts is not serialisable. A fix computes the facts once within the linker's memory bound and hands them to the workers; until then the linker stays more conservative.",
@@ -15266,6 +15232,12 @@
    "why": "pthread_mutex_trylock (4 calls / 4 files at Fluent Bit 1a9b0d532: src/flb_lock.c:42, src/aws/flb_aws_credentials.c:862, plugins/in_kubernetes_events/kubernetes_events.c:978, plugins/out_stackdriver/stackdriver.c:466) stays undeclared because contract spec C04.10 lists try/timed mutex locks among the intentionally undeclared APIs (constraint 27, rule 10q; libc/pthread_sync.qv's NOT-declared list). Its custody is pthread_mutex_lock's (libc/pthread_mutex.qv): the mutex is caller storage on both sides, borrowed, and the int result is resource_return_none(); the condvar census already refuses it by name (ReadRefusal::TryOrTimedLock, condvar_census.rs:181), as it refuses the custody-declared cnd_wait and pthread_rwlock_rdlock. DISCHARGE: amend C04.10 (and the wording of constraint 27 and rule 10q) to admit a custody-only try-lock declaration that carries no lock-state claim, declare it in quirin-provider-libc with the pin and lock diff, update pthread_sync.qv's comment, and show the census verdicts unchanged.",
    "source": "docs/reports/missing-contracts-47-libc-pthread/README.md",
    "recorded_by": "MISSING-CONTRACTS-47-LIBC-PTHREAD"
+  },
+  {
+   "id": "LERI-PRECONDITION-PUBLISHED-MEMBER",
+   "title": "Rule 91's check_preconditions admits a published object without comparing its publication link member",
+   "why": "In crates/qcore-c-gateway/src/legacy_carried_link.rs (check_preconditions), a caller handing a published object to a callee with requires resource_links_valid(p, MEMBER) sets published = state.published.contains(&site) && state.resources.get(&site) == Some(&ESCAPED) without comparing MEMBER against AbstractState::published_members.get(&site). An object published through another member (or an unrecorded/disagreed member) would discharge the callee's link precondition for MEMBER. Found during FBA-4 (LERI-PUBLISHED-ARM-LINK-MEMBER); outside FBA-4's scope (rule 34's published arm). DISCHARGE: compare state.published_members.get(&site) against member in legacy_carried_link::check_preconditions (using link_member::published_admits), add positive/negative fixtures and Lean parity in QCore.CarriedLinkObligation.",
+   "source": "docs/reports/fba-4-published-arm-link-member/README.md"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."

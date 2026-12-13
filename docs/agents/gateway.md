@@ -1458,6 +1458,11 @@ decided with no identity refusal; every other unknown binding keeps it.
     custody is rooted at its formals publishes its summary with an
     `ElementsReleased` clause there, and a caller applying it forgets the
     sites it published (the caller-side rule (3) asked for).
+    Amended by card LERI-PLAIN-UNLINK-MEMBER ([rule 46](#constraint-46)):
+    (2)'s plain foreign unlink `mk_list_del(&E->F)` keeps the entry's
+    spelled member `F` and admits the element only when every
+    `container_of` binding of `E` names `F` (`foreign_admits`); a
+    mismatched member or a plain unlink naming no member refuses.
 
 <a id="constraint-10g"></a>
 
@@ -6508,9 +6513,24 @@ own anchor here.
     its initializer list does not; a union key aliases the records it
     embeds). *Registrations:* every call of a declaration stating
     `resource_callback_member_registered(P, TAG.FIELD, F)` with `P` a
-    parameter (a setter) is a store of its `F` actual, and a constructor's
-    stated function default (`quant live #result: TAG.FIELD |-> f;`) a store
-    of `f` (`member_run_facts::declarations_unit`). *The run's set:* the
+    parameter (a setter) or `result` (a constructor's callback parameter,
+    `MemberValue::Callback`, card FBA-3 /
+    `CONSTRUCTOR-PARAMETER-REGISTRATION-RUN-STORE`) is a store of its `F`
+    actual, and a constructor's stated function default
+    (`quant live #result: TAG.FIELD |-> f;`) a store of `f`
+    (`callback_member_fold::declared_stores`,
+    `member_run_facts::declarations_unit`; `QCore.ConstructorCallbackRunStore`:
+    `a_callback_registration_emits_a_parameter_store`,
+    `an_absent_member_emits_no_store`,
+    `a_callback_registration_is_a_candidate`,
+    `an_open_constructor_call_keeps_the_member_open`,
+    `an_open_constructor_call_never_decides`,
+    `a_non_identity_registered_candidate_refuses`,
+    `a_null_only_constructor_call_invokes_nothing`,
+    `an_identity_registered_candidate_admits`,
+    `the_legacy_omission_decided_effectful_candidates_as_identity`,
+    `constructor_registration_vectors_hold` =
+    `CONSTRUCTOR_REGISTRATION_VECTORS`). *The run's set:* the
     pinned route's pre-pass (`qcore_audit::member_prepass`) preprocesses
     every unit of the production compile database with its own command,
     reads every C unit naming a token of an invoked member's closure graph
@@ -11173,7 +11193,10 @@ that only when every arriving edge has it.
     may sit beside member-path states.
     Amended by [rule 46](#constraint-46): a destroyer takes a foreign element
     only when its declaration names the member every `container_of` binding
-    of the element names (`resource_unpublished(p, MEMBER)`).
+    of the element names (`resource_unpublished(p, MEMBER)`), and takes a
+    published object only when its declaration names the member every arriving
+    path's publication linked (`mk_list_add(&x->M, ...)`, card FBA-4 /
+    `LERI-PUBLISHED-ARM-LINK-MEMBER`).
 
 <a id="constraint-35"></a>
 
@@ -13025,6 +13048,38 @@ vectors test; [report](../reports/forget-mark-borrowed-use/README.md).
     `a_kill_is_removed_only_for_scalar_calls`, `vectors_hold`), bound to
     `KILL_VECTORS`; measured in the
     [report](../reports/link-record-kill-policy-scalar-calls/README.md).
+    Amended in place by card FBA-4 (`LERI-PUBLISHED-ARM-LINK-MEMBER`): rule
+    34's published arm (rule 10d's restored site) records the link member each
+    publication spelled (`AbstractState::published_members`, joined by
+    equality) and admits an element destroyer only when its declared link
+    member equals that recorded member (`link_member::published_admits`); a
+    mismatched member, an unrecorded or disagreed publication member, or a
+    memberless destroyer refuses (`Unknown`, zero accusations). Lean parity in
+    `QCore.ElementLinkPremises`
+    (`an_admitted_published_unlink_removes_the_object`,
+    `a_mismatched_published_member_leaves_the_object_linked`,
+    `an_unrecorded_publication_member_refuses`,
+    `a_memberless_destroyer_takes_no_published_object`,
+    `the_published_join_agrees`, `the_published_check_only_refuses`,
+    `publishedVectors` in `vectors_hold`), bound to `PUBLISHED_VECTORS` and
+    `published_arm_checks_publication_link_member` in
+    `crates/qcore-c-gateway/tests/link_member_premises.rs`;
+    [report](../reports/fba-4-published-arm-link-member/README.md).
+    Amended in place by card LERI-PLAIN-UNLINK-MEMBER: (2)'s foreign-element
+    member check (`foreign_admits`) also runs on [rule 10f(2)](#constraint-10f)'s
+    plain foreign unlink (`mk_list_del(&E->F)`), comparing the entry's
+    spelled member `F` (`entry_member`, `unlink_link`) against every
+    `container_of` binding member of `E`; a mismatched member or a plain
+    unlink naming no member refuses (`while the call unlinks M` / `names no
+    link member`), and a memberless destroyer still reads only its
+    declaration. `QCore.ElementLinkPremises`
+    (`plain_unlink_only_refuses`,
+    `an_admitted_plain_unlink_removes_the_element`,
+    `a_plain_unlink_of_another_member_refuses_and_leaves_linked`,
+    `a_plain_unlink_without_member_refuses`,
+    `a_memberless_destroyer_ignores_spelled_member`,
+    `plain_unlink_vectors_hold`), bound to `PLAIN_UNLINK_VECTORS` and
+    `crates/qcore-c-gateway/tests/link_member_premises.rs`.
 
 <a id="constraint-48"></a>
 
@@ -13601,6 +13656,27 @@ vectors test; [report](../reports/forget-mark-borrowed-use/README.md).
     and `legacy_literal_premise.rs`'s
     `a_premise_or_a_poisoned_set_withdraws_a_callback_candidate`.
     [Report](../reports/archive/language-and-tooling/callback-candidate-literal-premise/README.md).
+    **Obligation-carrying candidates** (card
+    CALLBACK-CANDIDATE-OBLIGATION-PREMISE, rule 57 amended in place; contract
+    specification C04.5, C04.9–C04.11): `LiteralPremises::withdraws_candidate`
+    also withdraws any candidate whose declaration carries a declared
+    loop-owner (rule 10p), thread-synchronization or lifecycle obligation
+    (rule 10q), because the invoker chooses the thread, synchronization state
+    and lifecycle state; `Parser::candidate_withdrawn` and
+    `Parser::candidate_contract` already read it on every candidate path
+    (invocation, composition, registry, constructed member). **Do not** apply
+    an obligation-carrying declaration as a callback candidate by its
+    contract or its composition. `QCore.CallbackCandidatePremise`
+    (`a_loop_owner_candidate_is_missing`,
+    `a_thread_sync_candidate_is_missing`,
+    `a_lifecycle_candidate_is_missing`,
+    `no_obligation_means_each_set_false`,
+    `cand_loop_owner_*`, `cand_thread_sync_*`, `cand_lifecycle_*`);
+    `crates/qcore-c-gateway/tests/callback_literal_premise.rs`
+    (`an_obligation_carrying_candidate_has_no_contract_in_force`) and
+    `legacy_literal_premise.rs`
+    (`an_obligation_carrying_declaration_withdraws_a_callback_candidate`).
+    [Report](../reports/fba-2-callback-obligation-premise/README.md).
 
 <a id="constraint-61"></a>
 

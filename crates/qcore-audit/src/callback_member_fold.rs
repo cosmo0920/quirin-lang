@@ -83,9 +83,12 @@ pub fn member_declarations(contracts: &ResourceContracts) -> BTreeMap<String, BT
 }
 
 /// Card **OP-APP-RK-CALLBACKS-VIA-POLL-CB** (rule 12n; user decisions Q2,
-/// D1): every declared registration into a parameter's member (each call a
-/// store of its callback actual) and every stated function default of a
-/// constructor's result (a store of the function), for the run's closure.
+/// D1) and **FBA-3** (`CONSTRUCTOR-PARAMETER-REGISTRATION-RUN-STORE`): every
+/// declared registration into a parameter's member (each call a store of its
+/// callback actual), every constructor registration of its callback parameter
+/// into its result's member (`MemberValue::Callback`), and every stated
+/// function default of a constructor's result (`MemberValue::Function`, a
+/// store of the function), for the run's closure.
 #[must_use]
 pub fn declared_stores(
     contracts: &ResourceContracts,
@@ -107,15 +110,26 @@ pub fn declared_stores(
             }
         }
         for state in &declared.constructed.members {
-            if let MemberValue::Function { function } = &state.value {
-                out.push(DeclaredStore::Default {
-                    member: state.member.spelling(),
-                    function: function.clone(),
-                });
+            match &state.value {
+                MemberValue::Callback { callback } => {
+                    out.push(DeclaredStore::Parameter {
+                        member: state.member.spelling(),
+                        function: name.clone(),
+                        index: *callback,
+                    });
+                }
+                MemberValue::Function { function } => {
+                    out.push(DeclaredStore::Default {
+                        member: state.member.spelling(),
+                        function: function.clone(),
+                    });
+                }
+                MemberValue::Absent => {}
             }
         }
     }
     out.sort();
+    out.dedup();
     out
 }
 
@@ -965,5 +979,380 @@ contract {
             json!(["l/f.c"]),
             "{section}"
         );
+    }
+
+    /// Card **FBA-3** (`CONSTRUCTOR-PARAMETER-REGISTRATION-RUN-STORE`):
+    /// `CONSTRUCTOR_REGISTRATION_VECTORS` matching
+    /// `QCore.ConstructorCallbackRunStore.constructorRegistrationVectors`.
+    /// Each row gives a constructor's `MemberValue` kind (`"callback"`,
+    /// `"function:id"`, `"function:eff"`, `"absent"`), the run's call-site
+    /// actuals for parameter 0 (`None` = open, `Some(names)` = closed), and
+    /// whether the run closure admits the invocation as identity.
+    #[allow(clippy::type_complexity)]
+    const CONSTRUCTOR_REGISTRATION_VECTORS: &[(&str, Option<&[&str]>, bool)] = &[
+        ("callback", Some(&["eff"]), false),
+        ("callback", Some(&["uncon"]), false),
+        ("callback", None, false),
+        ("callback", Some(&["id"]), true),
+        ("callback", Some(&[]), true),
+        ("function:id", None, true),
+        ("function:eff", Some(&[]), false),
+        ("absent", Some(&["eff"]), true),
+    ];
+
+    #[test]
+    fn a_constructor_callback_registration_is_a_declared_store() {
+        use qcore_c_gateway::callback_member_closure::{Flow, closure_tokens};
+        use qcore_c_gateway::member_run_facts::{DeclaredStore, RunMemberFacts, declarations_unit};
+
+        let contracts =
+            qcore_contract::contract_loader::load_resource_contract_sources(&BTreeMap::from([(
+                "ctor_reg.qv".to_owned(),
+                "module contract;
+extern fn q_op_new(cb: fnptr) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cb);
+    ensures normal resource_callback_member_registered(result, q_op.op_cb, cb);
+    ensures normal resource_return_owned(nonnull);
+};
+extern fn q_op_default() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    quant live #result: q_op.op_cb |-> q_default;
+    ensures normal resource_return_owned(nonnull);
+};
+extern fn q_op_absent() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    quant live #result: q_op.op_cb |-> #absent;
+    ensures normal resource_return_owned(nonnull);
+};
+extern fn q_op_set(o: ptr<mut, u8>, cb: fnptr) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(o);
+    ensures normal resource_borrowed(cb);
+    ensures normal resource_callback_member_registered(o, q_op.op_cb, cb);
+    ensures normal resource_return_none();
+};
+"
+                .to_owned(),
+            )]))
+            .expect("loads");
+
+        let stores = declared_stores(&contracts);
+        assert_eq!(
+            stores,
+            vec![
+                DeclaredStore::Parameter {
+                    member: "q_op.op_cb".to_owned(),
+                    function: "q_op_new".to_owned(),
+                    index: 0,
+                },
+                DeclaredStore::Parameter {
+                    member: "q_op.op_cb".to_owned(),
+                    function: "q_op_set".to_owned(),
+                    index: 1,
+                },
+                DeclaredStore::Default {
+                    member: "q_op.op_cb".to_owned(),
+                    function: "q_default".to_owned(),
+                },
+            ]
+        );
+
+        let decl_unit = declarations_unit(&stores);
+        let tokens = closure_tokens(&[&decl_unit], "q_op.op_cb");
+        assert!(
+            tokens.contains("q_op_new"),
+            "pre-pass must read units naming the constructor: {tokens:?}"
+        );
+
+        // Verify CONSTRUCTOR_REGISTRATION_VECTORS against declared_stores + RunMemberFacts.
+        let one_contract = |kind: &str| {
+            let clause = match kind {
+                "callback" => {
+                    "extern fn ctor(cb: fnptr) -> ptr<mut, u8>
+                     contract {
+                         requires resource_contract_v1;
+                         ensures normal resource_borrowed(cb);
+                         ensures normal resource_callback_member_registered(result, q_op.op_cb, cb);
+                         ensures normal resource_return_owned(nonnull);
+                     };"
+                }
+                "function:id" => {
+                    "extern fn ctor(cb: fnptr) -> ptr<mut, u8>
+                     contract {
+                         requires resource_contract_v1;
+                         ensures normal resource_borrowed(cb);
+                         quant live #result: q_op.op_cb |-> id;
+                         ensures normal resource_return_owned(nonnull);
+                     };"
+                }
+                "function:eff" => {
+                    "extern fn ctor(cb: fnptr) -> ptr<mut, u8>
+                     contract {
+                         requires resource_contract_v1;
+                         ensures normal resource_borrowed(cb);
+                         quant live #result: q_op.op_cb |-> eff;
+                         ensures normal resource_return_owned(nonnull);
+                     };"
+                }
+                "absent" => {
+                    "extern fn ctor(cb: fnptr) -> ptr<mut, u8>
+                     contract {
+                         requires resource_contract_v1;
+                         ensures normal resource_borrowed(cb);
+                         quant live #result: q_op.op_cb |-> #absent;
+                         ensures normal resource_return_owned(nonnull);
+                     };"
+                }
+                other => panic!("unexpected vector kind {other}"),
+            };
+            qcore_contract::contract_loader::load_resource_contract_sources(&BTreeMap::from([(
+                "vec.qv".to_owned(),
+                format!("module contract;\n{clause}\n"),
+            )]))
+            .expect("loads")
+        };
+
+        for &(kind, actuals, expected_admitted) in CONSTRUCTOR_REGISTRATION_VECTORS {
+            let mut unit = MemberFacts::default();
+            let flows = match actuals {
+                None => BTreeSet::from([Flow::Open {
+                    why: "open".to_owned(),
+                }]),
+                Some(names) => names
+                    .iter()
+                    .map(|name| Flow::Function {
+                        name: (*name).to_owned(),
+                    })
+                    .collect(),
+            };
+            unit.calls
+                .entry("ctor".to_owned())
+                .or_default()
+                .insert(0, flows);
+            let run = RunMemberFacts::new(
+                vec![
+                    unit,
+                    declarations_unit(&declared_stores(&one_contract(kind))),
+                ],
+                BTreeMap::new(),
+            );
+            let admitted = match run.closure("q_op.op_cb") {
+                Ok(names) => names.iter().all(|name| name == "id"),
+                Err(_) => false,
+            };
+            assert_eq!(
+                admitted, expected_admitted,
+                "vector ({kind}, {actuals:?}, {expected_admitted})"
+            );
+        }
+        assert_eq!(CONSTRUCTOR_REGISTRATION_VECTORS.len(), 8);
+    }
+
+    /// Card **FBA-3** (`CONSTRUCTOR-PARAMETER-REGISTRATION-RUN-STORE`):
+    /// reproduces `callback_literal_premise.rs`'s `q_op_new` / `q_op_destroy`
+    /// harness under run facts built with `declared_stores`. Before the fix,
+    /// `declared_stores` omitted `MemberValue::Callback`, so `RunMemberFacts`
+    /// closed `q_op.op_cb` empty and `op_effectful` / `op_premise` read `Safe`.
+    #[test]
+    fn a_constructor_callback_registration_joins_the_run_closure() {
+        use std::sync::Arc;
+
+        use qcore_c_gateway::callback_member_closure::read_unit;
+        use qcore_c_gateway::legacy_c::{
+            AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, UnrestrictedLegacyResult,
+            analyze_unrestricted_c11, check_legacy_safety_certificate,
+        };
+        use qcore_c_gateway::member_run_facts::{RunMemberFacts, declarations_unit, scoped};
+
+        if !clang_available() {
+            return;
+        }
+
+        let contracts =
+            qcore_contract::contract_loader::load_resource_contract_sources(&BTreeMap::from([(
+                "ctor_run.qv".to_owned(),
+                "module contract;
+extern fn q_free(p: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(p, nullable);
+    ensures normal resource_return_none();
+};
+extern fn q_put(t: ptr<mut, u8>, v: ptr<mut, u8>, size: isize) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_literal_argument(size, 0);
+    ensures normal resource_borrowed(t);
+    ensures normal resource_borrowed(v);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+extern fn q_put_any(t: ptr<mut, u8>, v: ptr<mut, u8>, size: isize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(t);
+    ensures normal resource_borrowed(v);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+extern fn q_op_new(cb: fnptr) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cb);
+    ensures normal resource_callback_member_registered(result, q_op.op_cb, cb);
+    ensures normal resource_return_owned(nonnull);
+};
+extern fn q_op_destroy(o: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(o, nonnull);
+    ensures normal resource_callback_member_invoked(o, q_op.op_cb, o, _, _);
+    ensures normal resource_return_none();
+};
+"
+                .to_owned(),
+            )]))
+            .expect("loads");
+
+        // Target-portable spellings (docs/development/windows-types.md):
+        // `__PTRDIFF_TYPE__` matches `isize` on both LP64 and LLP64, and no
+        // hosted headers are included.
+        let prelude = "\
+typedef int q_cb(void *t, void *v, __PTRDIFF_TYPE__ size);
+struct q_op { q_cb *op_cb; };
+void q_free(void *p);
+int q_put(void *t, void *v, __PTRDIFF_TYPE__ size);
+int q_put_any(void *t, void *v, __PTRDIFF_TYPE__ size);
+int q_opaque(void *t, void *v, __PTRDIFF_TYPE__ size);
+struct q_op *q_op_new(q_cb *cb);
+void q_op_destroy(struct q_op *o);
+";
+
+        let run_case = |body: &str, entry: &str| {
+            let text = format!("{prelude}{body}\n");
+            let unit = read_unit(
+                &text,
+                &C11TranslationUnit {
+                    source: &text,
+                    ..Default::default()
+                },
+            )
+            .expect("read_unit");
+            let stores = declared_stores(&contracts);
+            let run = Arc::new(RunMemberFacts::new(
+                vec![unit, declarations_unit(&stores)],
+                BTreeMap::new(),
+            ));
+            let closure = run.closure("q_op.op_cb");
+            let outcome = scoped(Some(run), || {
+                let outcome = analyze_unrestricted_c11(
+                    &C11TranslationUnit {
+                        source: &text,
+                        ..Default::default()
+                    },
+                    entry,
+                    &contracts,
+                )
+                .expect("analysed");
+                if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
+                    check_legacy_safety_certificate(certificate).expect("a Safe result rechecks");
+                }
+                outcome
+            });
+            let summary = match &outcome {
+                UnrestrictedLegacyResult::Safe(certificate) => &certificate.summary,
+                UnrestrictedLegacyResult::Unsafe(summary) => summary,
+                UnrestrictedLegacyResult::Unknown { partial, .. } => {
+                    partial.as_ref().expect("partial summary")
+                }
+            };
+            let row = &summary.functions[entry];
+            let unsupported: Vec<String> = row
+                .diagnostics
+                .iter()
+                .filter_map(|d| match &d.kind {
+                    LegacyDiagnosticKind::Unsupported { description } => Some(description.clone()),
+                    _ => None,
+                })
+                .collect();
+            (closure, row.status, unsupported)
+        };
+
+        // Negative control 1: effectful candidate registered through q_op_new.
+        let (closure, status, unsupported) = run_case(
+            "static int q_frees(void *t, void *v, __PTRDIFF_TYPE__ size) { (void)v; (void)size; q_free(t); return 0; }\n\
+             void op_effectful(void) { struct q_op *o = q_op_new(q_frees); q_op_destroy(o); }",
+            "op_effectful",
+        );
+        assert_eq!(closure, Ok(BTreeSet::from(["q_frees".to_owned()])));
+        assert_eq!(status, AnalysisStatus::Unknown, "{unsupported:?}");
+        assert!(
+            unsupported.iter().any(|d| d.contains("callback-effectful")),
+            "{unsupported:?}"
+        );
+
+        // Negative control 2: premise-carrying candidate (callback_literal_premise.rs case).
+        let (closure, status, unsupported) = run_case(
+            "void op_premise(void) { struct q_op *o = q_op_new(q_put); q_op_destroy(o); }",
+            "op_premise",
+        );
+        assert_eq!(closure, Ok(BTreeSet::from(["q_put".to_owned()])));
+        assert_eq!(status, AnalysisStatus::Unknown, "{unsupported:?}");
+        assert!(
+            unsupported
+                .iter()
+                .any(|d| d.contains("callback-uncontracted") && d.contains("`q_put`")),
+            "{unsupported:?}"
+        );
+
+        // Negative control 3: uncontracted candidate.
+        let (closure, status, unsupported) = run_case(
+            "void op_uncontracted(void) { struct q_op *o = q_op_new(q_opaque); q_op_destroy(o); }",
+            "op_uncontracted",
+        );
+        assert_eq!(closure, Ok(BTreeSet::from(["q_opaque".to_owned()])));
+        assert_eq!(status, AnalysisStatus::Unknown, "{unsupported:?}");
+        assert!(
+            unsupported
+                .iter()
+                .any(|d| d.contains("callback-uncontracted") && d.contains("`q_opaque`")),
+            "{unsupported:?}"
+        );
+
+        // Negative control 4: open actual (a call's result passed to q_op_new).
+        let (closure, status, unsupported) = run_case(
+            "q_cb *q_pick(void);\n\
+             void op_open(void) { struct q_op *o = q_op_new(q_pick()); q_op_destroy(o); }",
+            "op_open",
+        );
+        assert!(closure.is_err(), "{closure:?}");
+        assert_eq!(status, AnalysisStatus::Unknown, "{unsupported:?}");
+        assert!(
+            unsupported
+                .iter()
+                .any(|d| d.contains("callback-member-open")),
+            "{unsupported:?}"
+        );
+
+        // Positive control 1: identity candidate registered through q_op_new.
+        let (closure, status, unsupported) = run_case(
+            "void op_plain(void) { struct q_op *o = q_op_new(q_put_any); q_op_destroy(o); }",
+            "op_plain",
+        );
+        assert_eq!(closure, Ok(BTreeSet::from(["q_put_any".to_owned()])));
+        assert_eq!(status, AnalysisStatus::Safe, "{unsupported:?}");
+
+        // Positive control 2: null callback (closed empty set, E1).
+        let (closure, status, unsupported) = run_case(
+            "void op_null(void) { struct q_op *o = q_op_new(0); q_op_destroy(o); }",
+            "op_null",
+        );
+        assert_eq!(closure, Ok(BTreeSet::new()));
+        assert_eq!(status, AnalysisStatus::Safe, "{unsupported:?}");
     }
 }

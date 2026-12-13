@@ -155,6 +155,11 @@ pub enum Operand {
         entry: Entry,
         container: Container,
         formal: bool,
+        /// Card FBA-4 (`LERI-PUBLISHED-ARM-LINK-MEMBER`, gateway rule 34/46):
+        /// the link member spelled in the entry actual (`&B->M` → `Some(M)`;
+        /// plain `B` or unnamed → `None`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        member: Option<String>,
     },
     Unpublished {
         entry: Entry,
@@ -664,7 +669,8 @@ pub fn operands(
                 ContainerEffect::Published {
                     container_parameter,
                 } => {
-                    let entry = entry(argument(index));
+                    let arg = argument(index);
+                    let entry = entry(arg);
                     let formal = matches!(&entry, Entry::Name(name) if formals.is_formal(name));
                     Operand::Published {
                         entry,
@@ -673,17 +679,25 @@ pub fn operands(
                             argument(*container_parameter),
                         ),
                         formal,
+                        member: entry_member(arg),
                     }
                 }
-                ContainerEffect::Unpublished => Operand::Unpublished {
-                    entry: entry(argument(index)),
-                    foreign: None,
-                    link: contract
-                        .link_members
-                        .get(&index)
-                        .cloned()
-                        .or_else(|| entry_member(argument(index))),
-                },
+                ContainerEffect::Unpublished => {
+                    let is_destroyer = matches!(
+                        contract.parameters.get(index),
+                        Some(ResourceParameterMode::Released { .. })
+                    );
+                    Operand::Unpublished {
+                        entry: entry(argument(index)),
+                        foreign: None,
+                        link: link_member::unlink_link(
+                            is_destroyer,
+                            contract.link_members.get(&index).map(String::as_str),
+                            entry_member(argument(index)).as_deref(),
+                        )
+                        .map(str::to_owned),
+                    }
+                }
                 ContainerEffect::ElementsReleased => {
                     let container = container(argument(index), formals);
                     let root = match &container {
@@ -797,6 +811,7 @@ fn apply_with(
                 entry,
                 container,
                 formal,
+                member,
             } => {
                 let name = match entry {
                     Entry::Name(name) => name,
@@ -891,6 +906,16 @@ fn apply_with(
                         state.resources.insert(site, ESCAPED);
                         // Card FORGET-PUBLISHED-STALE-MARK: and may-published.
                         super::forget_published_route::publish(state, site);
+                        // Card FBA-4 (`LERI-PUBLISHED-ARM-LINK-MEMBER`): record
+                        // the member this publication linked, if spelled.
+                        match member {
+                            Some(member) => {
+                                state.published_members.insert(site, member.clone());
+                            }
+                            None => {
+                                state.published_members.remove(&site);
+                            }
+                        }
                     }
                     Container::Other(spelling) => refuse(
                         function,
@@ -916,30 +941,53 @@ fn apply_with(
                             if state.published.contains(&site)
                                 && state.resources.get(&site) == Some(&ESCAPED) =>
                         {
-                            // Card MONKEY-VHOST-PROPERTY-CUSTODY (rule 12d): the
-                            // children the publication carried come back with
-                            // their owner; a child that may have been carried
-                            // on some paths only refuses the unlink.
-                            match handed_back(state, site) {
-                                Some(restored) => {
-                                    state.resources.insert(site, LIVE);
-                                    // Card FORGET-PUBLISHED-STALE-MARK.
-                                    super::forget_published_route::unpublish(state, site);
-                                    state.unlinked.insert(site);
-                                    for child in restored {
-                                        state.resources.insert(child, LIVE);
-                                    }
+                            // Card FBA-4 (`LERI-PUBLISHED-ARM-LINK-MEMBER`):
+                            // rule 34's published arm admits an element
+                            // destroyer only when its declared link member
+                            // matches the member the publication linked.
+                            let published_member =
+                                state.published_members.get(&site).map(String::as_str);
+                            if destroyer && !link_member::published_admits(link, published_member) {
+                                let description = link_member::published_refusal(
+                                    called,
+                                    name,
+                                    published_member,
+                                    link,
+                                );
+                                refuse(function, line, description, Some(name), state, diagnostics);
+                                // Do not let the same call's subsequent release
+                                // accuse `ReleaseAfterEscape` on an unlink this
+                                // check refused (fail-closed `Unknown`, never an
+                                // unvalidated `Unsafe`).
+                                if let Some(pointer) = state.pointers.get_mut(name) {
+                                    pointer.unknown = true;
                                 }
-                                None => refuse(
-                                    function,
-                                    line,
-                                    format!(
-                                        "unlink by `{called}` of `{name}`, whose linked objects may have been carried into the container on some paths only"
+                            } else {
+                                // Card MONKEY-VHOST-PROPERTY-CUSTODY (rule 12d): the
+                                // children the publication carried come back with
+                                // their owner; a child that may have been carried
+                                // on some paths only refuses the unlink.
+                                match handed_back(state, site) {
+                                    Some(restored) => {
+                                        state.resources.insert(site, LIVE);
+                                        // Card FORGET-PUBLISHED-STALE-MARK.
+                                        super::forget_published_route::unpublish(state, site);
+                                        state.unlinked.insert(site);
+                                        for child in restored {
+                                            state.resources.insert(child, LIVE);
+                                        }
+                                    }
+                                    None => refuse(
+                                        function,
+                                        line,
+                                        format!(
+                                            "unlink by `{called}` of `{name}`, whose linked objects may have been carried into the container on some paths only"
+                                        ),
+                                        Some(name),
+                                        state,
+                                        diagnostics,
                                     ),
-                                    Some(name),
-                                    state,
-                                    diagnostics,
-                                ),
+                                }
                             }
                             true
                         }
@@ -947,12 +995,19 @@ fn apply_with(
                         // an admitted container, holding no binding here,
                         // becomes this body's custody at a fresh site.
                         // Card LERI-HELD-AND-LINK-MEMBER-PREMISES (gateway rule
-                        // 46): an element destroyer takes the element only when
-                        // it unlinks the member the element's list links
-                        // (P-LERI-LINK-MEMBER, checked).
-                        Ok(None) if destroyer && !link_member::admits(foreign.as_ref(), link) => {
-                            let description =
-                                link_member::foreign_refusal(called, name, foreign.as_ref(), link);
+                        // 46) and card LERI-PLAIN-UNLINK-MEMBER (gateway rule
+                        // 10f(2)): both an element destroyer (declared member)
+                        // and a plain foreign unlink (`&E->F`, spelled member)
+                        // take the element only when every `container_of`
+                        // binding of it names that member.
+                        Ok(None) if !link_member::admits(foreign.as_ref(), link) => {
+                            let description = link_member::foreign_refusal(
+                                called,
+                                name,
+                                foreign.as_ref(),
+                                link,
+                                destroyer,
+                            );
                             refuse(function, line, description, Some(name), state, diagnostics);
                             true
                         }
@@ -1423,6 +1478,16 @@ pub(super) fn unlinks_published(
 /// every arriving path published it.
 pub(super) fn join(current: &mut BTreeSet<usize>, incoming: &BTreeSet<usize>) {
     current.retain(|site| incoming.contains(site));
+}
+
+/// Card FBA-4 (`LERI-PUBLISHED-ARM-LINK-MEMBER`): the join of the published
+/// link members: a site keeps its member only when every arriving path
+/// published it through that same member.
+pub(super) fn join_members(
+    current: &mut BTreeMap<usize, String>,
+    incoming: &BTreeMap<usize, String>,
+) {
+    current.retain(|site, member| incoming.get(site) == Some(member));
 }
 
 #[path = "legacy_element_release.rs"]

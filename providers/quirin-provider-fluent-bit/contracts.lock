@@ -6372,35 +6372,6 @@
       ]
     },
     {
-      "function": "flb_input_downstream_set",
-      "module": "fluent_bit/http_common_downstream.qv",
-      "contract_sha256": "23216d4b0d73222e50b69e0838b104cb210c3d79ad0150cd7214d80f6bd3e6b4",
-      "pinned_at": "2026-12-12T08:26:41Z",
-      "identities": [
-        {
-          "reviewed_at": [
-            {
-              "kind": "git",
-              "revision": "26af7778b95dcdd148e4abe7afdddc94a7a2dcd7"
-            }
-          ],
-          "sites": [
-            {
-              "path": "include/fluent-bit/flb_input.h",
-              "kind": "declaration",
-              "declaration_sha256": "3c6e8f9e49d964ad612de9956f4055fad36fe6c987b511a32e1d94f2933f71f4"
-            },
-            {
-              "path": "src/flb_input.c",
-              "kind": "definition",
-              "declaration_sha256": "3c6e8f9e49d964ad612de9956f4055fad36fe6c987b511a32e1d94f2933f71f4",
-              "body_sha256": "101d19f37f44b9ff56ece5d978dac484b87a9e62041e2f127abbef67a12000a8"
-            }
-          ]
-        }
-      ]
-    },
-    {
       "function": "flb_input_get_property",
       "module": "fluent_bit/http_response_props_time.qv",
       "contract_sha256": "8fd806e06bdcb8338850a10e95ce6124972ad484721fcb6804832820346ae673",

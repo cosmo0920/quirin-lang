@@ -65,6 +65,7 @@ fn link(name: &str) -> Operand {
         entry: Entry::Name(name.to_owned()),
         container: Container::Other("e".to_owned()),
         formal: false,
+        member: None,
     }
 }
 
