@@ -712,6 +712,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [frame-holder-shadowed-name](archive/language-and-tooling/frame-holder-shadowed-name/README.md) | FRAME-HOLDER-SHADOWED-NAME |
 
+| [ft-3-followup-triage](ft-3-followup-triage/README.md) | FT-3: Follow-up triage (indices 586–878) |
+
 ## G
 
 | Card directory | Original report title |
