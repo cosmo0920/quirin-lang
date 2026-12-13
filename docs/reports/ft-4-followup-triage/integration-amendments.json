@@ -1,0 +1,112 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "FT-4",
+  "base": "d861b75a6",
+  "measured_tip": "d861b75a6",
+  "increment_paragraph": "**FT-4** (records-only follow-up triage, base `d861b75a6`; [report](../../reports/ft-4-followup-triage/README.md)): triaged all 290 `named_followups` entries at indices 879\u20131168 (`CXX-LIFETIME-UNMODELED` through `LIBC-PTHREAD-TRYLOCK-CUSTODY`) against current code, tests, rules, providers, and reports. Counts: 241 ACTIONABLE (119 S, 103 M, 19 L), 29 USER-GATED, 8 STALE-WORDING (amended), 6 DISCHARGED (retired), 3 SUPERSEDED (retired), 3 BOUNDARY. No code, test, proof, provider, or STATUS change.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "CROSS-UNIT-MEMBER-CLOSURE-SCOPE",
+      "operation": "retire",
+      "why": "SUPERSEDED: Superseded by CROSS-UNIT-MEMBER-NAMED-SCOPE-PER-UNIT (docs/reports/archive/language-and-tooling/link-standing-import-limiters/README.md), which narrowed derived-run imports to token-referenced names and tracks the exact remaining per-caller member-closure scoping with Lean parity in QCore.CrossUnitReplayBudget.",
+      "source": "docs/reports/ft-4-followup-triage/README.md"
+    },
+    {
+      "id": "LIBRARY-PROVIDERS-LINKED-MONKEY-SCOPE",
+      "operation": "amend",
+      "text": "AMENDED (FT-4 triage, base d861b75a6): providers/quirin-provider-openssl/ now exists, so the wording 'until an OpenSSL provider exists' is stale; contract/profiles/fluent-bit/library-providers.json still scopes only monkey-libevent and has no monkey scope.",
+      "source": "docs/reports/ft-4-followup-triage/README.md"
+    },
+    {
+      "id": "CROSS-UNIT-REPLAY-RELABELS-CALLER-DEPENDENCIES",
+      "operation": "retire",
+      "why": "SUPERSEDED: Superseded by CROSS-UNIT-REPLAY-DEPENDENCY-ATTRIBUTION (docs/reports/cg22-callback-candidate-link-premise/README.md), which covers the exact same rule-4c/13f home-replay attribution defect (both declaration withdrawal relabeling and summary attribution) with a strictly stronger discharge test.",
+      "source": "docs/reports/ft-4-followup-triage/README.md"
+    },
+    {
+      "id": "REFERENCE-DROP-NULL-ACCEPTING-CANDIDATES",
+      "operation": "amend",
+      "text": "AMENDED (FT-4 triage, base d861b75a6): X509_STORE_free is now declared in providers/quirin-provider-openssl/contracts/openssl/x509_store.qv:88 with non-nullable resource_reference_dropped(xs); checking its NULL-accepting documentation and the stack frees over X509 elements remain open.",
+      "source": "docs/reports/ft-4-followup-triage/README.md"
+    },
+    {
+      "id": "MEMBER-PREPASS-UNREADABLE-TOKEN-UNIT",
+      "operation": "amend",
+      "text": "AMENDED (FT-4 triage, base d861b75a6): crates/qcore-c-gateway/src/callback_member_closure.rs:1963 now parses via crate::deep_unit_ast::from_reader::<FactsRoot> (ADMITTED_DEPTH = 256, twice serde_json's default 128); the finite 256 recursion bound and re-measurement of wasm_loader.c remain open.",
+      "source": "docs/reports/ft-4-followup-triage/README.md"
+    },
+    {
+      "id": "LIBCURL-VERSION-TEST-SYSTEM-HEADER",
+      "operation": "retire",
+      "why": "DISCHARGED: Discharged by commit 76928689d ('Make the libcurl version test's unreadable steps independent of host headers', integrate/r123): crates/qcore-audit/tests/libcurl_user_crate_versions.rs:332-360 now writes an unversioned include/curl/curlver.h shadowing any host header via -isystem include and guards the absent-header step with host_resolves('curl/curlver.h').",
+      "source": "docs/reports/ft-4-followup-triage/README.md"
+    },
+    {
+      "id": "LIBCURL-USER-CRATE-VERSIONS-UNREADABLE-HEADER",
+      "operation": "retire",
+      "why": "DISCHARGED: Discharged by commit 76928689d (integrate/r123): crates/qcore-audit/tests/libcurl_user_crate_versions.rs:332-360 fixed the host-header interference hermetically (duplicate of LIBCURL-VERSION-TEST-SYSTEM-HEADER).",
+      "source": "docs/reports/ft-4-followup-triage/README.md"
+    },
+    {
+      "id": "SP2-SHIPPED-PROVIDER-PROSE-BAN",
+      "operation": "retire",
+      "why": "DISCHARGED: Discharged by SP5-GLOBAL-PROSE-PREMISE-BAN (docs/reports/sp5-global-prose-premise-ban/README.md and integration-amendments.json, missed at matrix application): crates/qcore-contract/src/contract_loader.rs:4701 refuses string premises unconditionally with QF001 across every crate, verified by compiler/tests/contract_inherit_qcore_provider.rs:857.",
+      "source": "docs/reports/ft-4-followup-triage/README.md"
+    },
+    {
+      "id": "SP5-GLOBAL-PROSE-PREMISE-BAN",
+      "operation": "retire",
+      "why": "DISCHARGED: Discharged by SP5-GLOBAL-PROSE-PREMISE-BAN (docs/reports/sp5-global-prose-premise-ban/README.md and integration-amendments.json, missed at matrix application): qcore_frontend::premise_formula::premise_clause and crates/qcore-contract/src/contract_loader.rs:4701 refuse string premises everywhere with QF001, with audited Lean QCore.PremiseFormula.",
+      "source": "docs/reports/ft-4-followup-triage/README.md"
+    },
+    {
+      "id": "K3-STATIC-RESULT-POINTER-STORES",
+      "operation": "amend",
+      "text": "AMENDED (FT-4 triage, base d861b75a6): EVP_sha256 and EVP_sha512 are now declared in providers/quirin-provider-openssl/contracts/openssl/evp_digest.qv:32,42 with resource_return_none(); EVP_sha1 remains undeclared, and a static-storage result clause plus rule 10v reading remain open.",
+      "source": "docs/reports/ft-4-followup-triage/README.md"
+    },
+    {
+      "id": "ONIGMO-FLUENT-BIT-WRAPPER-ROWS",
+      "operation": "amend",
+      "text": "AMENDED (FT-4 triage, base d861b75a6): flb_regex_create, flb_regex_destroy, flb_regex_match (providers/quirin-provider-fluent-bit/contracts/fluent_bit/ra_decoder_regex.qv:150-164) and flb_regex_do (mp_array_json_regex.qv:95) are now declared; flb_regex_init, flb_regex_exit, and the src/flb_regex.c / src/flb_router.c Onigmo callers remain open.",
+      "source": "docs/reports/ft-4-followup-triage/README.md"
+    },
+    {
+      "id": "GATE-SCOPE-READ-CENSUS-COVERAGE-EDGE",
+      "operation": "retire",
+      "why": "SUPERSEDED: Superseded by GATE-SCOPE-READ-CENSUS-FLOOR (docs/reports/fb-backlog-accounting/README.md), which tracks the exact same scripts/tests/test_gate_scope_census.py::test_the_census_covers_the_suite 0.9 coverage floor with updated unit counts (703/781 vs 671/745) and is the active ID referenced across 9 test/report files.",
+      "source": "docs/reports/ft-4-followup-triage/README.md"
+    },
+    {
+      "id": "OTEL-PROTO-PHASE-B",
+      "operation": "retire",
+      "why": "DISCHARGED: Discharged by OTEL-PROTO-PHASE-B1 (B1), OTEL-PROTO-NULL-CONDITIONAL-READING (B2+B3), and its completed landing measurement in docs/reports/otel-proto-null-conditional-reading/integration/README.md (integrate/r43, base 431700364 -> tip 2f9bbaa66, native-comparison.json.gz, 13 predicted null rows + request_data_point_count Unknown -> Safe).",
+      "source": "docs/reports/ft-4-followup-triage/README.md"
+    },
+    {
+      "id": "OTEL-PROTO-STALE-PPROFEXTENDED",
+      "operation": "retire",
+      "why": "DISCHARGED: Discharged by OTEL-PROTO-PHASE-B1: providers/quirin-provider-fluent-otel-proto/protocol-identity.json:92-93 explicitly excludes pprofextended.pb-c.{c,h}, scripts/generate.py:52 skips STALE, and src/lib.rs:226-240 asserts the exclusion.",
+      "source": "docs/reports/ft-4-followup-triage/README.md"
+    },
+    {
+      "id": "FB-CHUNK-LIFECYCLE-OUT-OF-FILE-CALLEES",
+      "operation": "amend",
+      "text": "AMENDED (FT-4 triage, base d861b75a6): 19 of the 24 named callees (cio_chunk_get_real_size, cio_chunk_lock, cio_error_get, flb_time_get, flb_hash_table_get_ptr, flb_hash_table_del_ptr, flb_routes_mask_clear_bit, flb_metrics_sum, flb_mp_count, flb_mp_count_log_records, flb_mp_validate_log_chunk, flb_mp_validate_metric_chunk, flb_chunk_trace_destroy, flb_ring_buffer_{read,write,mark_flushed}, flb_input_rate_update, flb_utils_size_to_bytes, flb_utils_bytes_to_human_readable_size) are now declared in providers/qcore-provider-chunkio and providers/quirin-provider-fluent-bit; 5 named core callees (flb_chunk_trace_do_input, flb_chunk_trace_pre_output, flb_filter_do, flb_input_log_append_processed, flb_input_set_context) plus remaining ChunkIO callees remain open.",
+      "source": "docs/reports/ft-4-followup-triage/README.md"
+    },
+    {
+      "id": "FB-FILTER-PROCESSOR-CUSTOM-LIFECYCLE",
+      "operation": "amend",
+      "text": "AMENDED (FT-4 triage, base d861b75a6): 5 of the 16 named functions (flb_filter_new, flb_filter_set_property, flb_filter_instance_destroy, flb_custom_new, flb_custom_instance_destroy) are now declared in providers/quirin-provider-fluent-bit/contracts/fluent_bit/{instance_registry,ingest_filter_task_sqldb,plugin_instance_throttle}.qv; the remaining 11 functions and route selection remain open.",
+      "source": "docs/reports/ft-4-followup-triage/README.md"
+    },
+    {
+      "id": "FB-CHUNK-APPEND-TASK-DISPATCH-CONTRACTS",
+      "operation": "amend",
+      "text": "AMENDED (FT-4 triage, base d861b75a6): flb_router_match is now declared in providers/quirin-provider-fluent-bit/contracts/fluent_bit/engine_sched_router.qv:101; the remaining 15 named callees and flb_task_route_* remain undeclared.",
+      "source": "docs/reports/ft-4-followup-triage/README.md"
+    }
+  ]
+}

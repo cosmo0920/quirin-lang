@@ -718,6 +718,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [ft-3-followup-triage](ft-3-followup-triage/README.md) | FT-3: Follow-up triage (indices 586–878) |
 
+| [ft-4-followup-triage](ft-4-followup-triage/README.md) | FT-4: Follow-up Triage (Indices 879–1168) |
+
 ## G
 
 | Card directory | Original report title |

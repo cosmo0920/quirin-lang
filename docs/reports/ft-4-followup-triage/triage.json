@@ -1,0 +1,2947 @@
+[
+  {
+    "id": "CXX-LIFETIME-UNMODELED",
+    "class": "ACTIONABLE",
+    "evidence": "User decision 2026-11-07 chose 'Unknown, named'; cxx-lifetime-unmodeled is still absent from gateway/audit reason codes.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add cxx-lifetime-unmodeled reason class and count, re-attribute unread C++ unit refusals with fixtures and Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CURRENT-CENSUS-UNIT-STREAM-GAP",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/current-access-alias-census/README.md \u00a71; QCORE_ACCESS_PATH_CENSUS misses second analysis path of cmt_map.c.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Locate the unhooked unit-analysis entry point and emit QCORE_ACCESS_PATH_CENSUS stream records there.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CROSS-UNIT-MEMBER-CLOSURE-SCOPE",
+    "class": "SUPERSEDED",
+    "evidence": "Superseded by CROSS-UNIT-MEMBER-NAMED-SCOPE-PER-UNIT (docs/reports/archive/language-and-tooling/link-standing-import-limiters/README.md), which narrowed derived-run imports to token-referenced names and tracks the exact remaining per-caller member-closure scoping with Lean parity in QCore.CrossUnitReplayBudget.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "CURRENT-RUN-RSS-ABOVE-ADMISSION",
+    "class": "ACTIONABLE",
+    "evidence": "scripts/gate_slot.py:279 ROUTE_ADMISSION_MIB only lists pinned-corpus; commit a3b06d3ef reduced RSS across AST streaming/member_prepass/parallel workers, but no current-route receipt confirms peak RSS <= 7 GiB.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Remeasure quirin-audit current peak RSS after a3b06d3ef and either confirm <= 7 GiB or record a measured ROUTE_ADMISSION_MIB entry.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "GATE-SLOT-QUEUE-OLD-CLIENT-RETIREMENT",
+    "class": "ACTIONABLE",
+    "evidence": "scripts/tests/fixtures/ still contains gate_slot_before_queue.py.txt, gate_slot_fifo_only.py.txt, and gate_slot_lane_only.py.txt.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Once all live worktrees are rebased past GATE-SLOT-BUILDS-UNSLOTTED, remove the three legacy gate_slot fixtures, their tests, and 'not queued' wording.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "GATE-SLOT-QUEUE-DEFAULTS-REVIEW",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/archive/language-and-tooling/gate-slot-fifo-order/README.md; 10 min queue lapse and 7-day overall wall bound await a receipt-period review and decision.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Review a period of gate_slot receipts and decide whether to keep or change the 10-minute queue lapse and 7-day overall wall bound."
+  },
+  {
+    "id": "PLUGIN-QUOTAS-OLD-SDK-REQUEST",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/archive/language-and-tooling/gate-slot-fifo-order/README.md; Quotas keeps deny_unknown_fields on new optional host fields.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide whether to version the plugin Quotas protocol for slot_wait_limit_ms/wall_limit_ms or record that plugins are always rebuilt with the host."
+  },
+  {
+    "id": "BUILTIN-EXPECT-OPERAND-CONVERSION",
+    "class": "ACTIONABLE",
+    "evidence": "docs/agents/rules/5h.md:86 still states the operand-conversion truthiness premise unchecked; token reader does not inspect Clang implicit cast.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Read __builtin_expect's implicit conversion from Clang AST, accept integral <= long or boolean, refuse float/__int128 with fixtures and Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "BUILTIN-EXPECT-LITERAL-HINT-SPELLINGS",
+    "class": "ACTIONABLE",
+    "evidence": "docs/agents/rules/5h.md:77 and crates/qcore-c-gateway/tests/builtin_expect_null_test.rs:215; hint reader still requires bare decimal digits in pinned legacy_condition_desugar.rs.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Move or rebind the __builtin_expect hint reader to admit suffixed/prefixed integer literals (0L, 0x0, etc.) and update QCore.BuiltinExpectCondition.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "BARE-CONNECTIVE-NULL-LEAF-REFINEMENT",
+    "class": "ACTIONABLE",
+    "evidence": "crates/qcore-c-gateway/tests/builtin_expect_null_test.rs:184; bare call-free connectives/ternaries with null leaves still bypass rule 5h refinement and report false provisional leaks.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Census bare call-free connectives/ternaries with null leaves and lower them through rule 5h's edges (or refuse) with fixtures and Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "LOOP-NULL-STORE-AFTER-RELEASE",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/builtin-expect-null-test/README.md; `while (p) { free(p); p = 0; }` still reports false double-release across loop back-edge.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Census release-then-null-store loops and propagate the null fact across the loop back-edge (or refuse) with fixtures and Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "OUT-PARAMETER-ENUM-RESULT-CLASSES",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/out-parameter-body-summary/README.md; rule 11r(4) admits only int literal returns, missing 40 rd_kafka_resp_err_t functions.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Extend rule 11r(4) exit-specific classes to enum-typed results returning enumerator constants and match consumer tests, with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "OUT-PARAMETER-BORROWED-SLOT",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/out-parameter-body-summary/README.md; W4 infers fresh Out slots only; borrowed out slots (C04.16) are declared only.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Infer borrowed out-slot summaries (parent extent as in rule 12z) validated on bodies with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "OUT-PARAMETER-NULLABLE-SITE",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/archive/language-and-tooling/out-parameter-body-summary/README.md; W4 refuses Out(nullable) for a possibly-null fresh allocation site.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide whether Out(nullable) may describe a possibly-null fresh site (requiring caller null-test before use) or remain refused."
+  },
+  {
+    "id": "OUT-SLOT-SCALAR-CALL-VALUE",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/out-parameter-body-summary/README.md; 50 sites in 7 librdkafka functions store a scalar call result through a macro-local pointer.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Admit scalar stores whose RHS is a single scalar-result borrowed call in rule 10k(5) with the call's obligations.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "OUT-SLOT-CALL-WRITE-FRESH-ACTUAL",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/out-slot-call-write-fresh-object/README.md; rule 11r(9) discharged releases of clean fresh locals, leaving non-releasing writes (memcpy) and non-clean fresh locals open.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Extend rule 11r(9) to non-releasing writes into clean fresh buffers (e.g. memcpy(data, src, n)) with fixtures and Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "OUT-SLOT-CALL-GLOBAL-REACH",
+    "class": "ACTIONABLE",
+    "evidence": "crates/qcore-c-gateway/src/legacy_out_slot_fresh_object.rs:68 and docs/agents/rules/11r.md:224; rule 11r(8) ignores file-scope writes by calls without reaching actuals (soundness gap).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Census Safe rows with out slots live across global-writing calls and either poison the slot or state P-BORROW-FRAME for out slots in rule 11r(8) and row assumptions.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "SCALAR-FORMS-ADDRESS-DEREF-PLACE",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/scalar-statement-forms/README.md; 96 `*(&X) = ...` sites refused as unread-destination.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Lower `*(&X)` (parentheses/qualifier conversions only) as place X in the typed reader with Lean parity.",
+    "depends_on": [
+      "SCALAR-FORMS-LOCAL-ADDRESS-POINTER"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "SCALAR-FORMS-LOCAL-ADDRESS-POINTER",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/scalar-statement-forms/README.md; 899 `T *_vp = &_uva; *_vp = _v;` macro sites refused.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add a rule binding a non-escaping pointer local initialized from &scalar_local to that frame-local scalar place, with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "SCALAR-FORMS-FOR-CLAUSE-COMMA",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/scalar-statement-forms/README.md; `for (...; j--, c++)` sole-blocks mk_lib.c chunk_header.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Lower a comma of rule-41 scalar steps in a `for` increment clause as a sequenced CFG node list, with fixture.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "TOKENIZER-NEGATIVE-OPERAND-DECREMENT",
+    "class": "ACTIONABLE",
+    "evidence": "crates/qcore-c-gateway/src/legacy_classify.rs:878 still checks `has_increment` over separated token texts, misclassifying `offset - -2000` as `--` (sole-blocks rd_kafka_offset2str).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Preserve token adjacency for `++`/`--` (or read Clang UnaryOperator) in legacy_classify.rs with `x - -1` and `x--` fixtures.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "SCALAR-FORMS-NESTED-STEP",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/scalar-statement-forms/README.md; 63 nested `index++` sites in stores/call actuals refused.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Lower scalar post/pre-steps nested in admitted stores or call actuals as sequenced rule-10s pieces with fixtures.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "SCALAR-FORMS-VOLATILE-LOCAL",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/archive/language-and-tooling/scalar-statement-forms/README.md; `double volatile val = 1.0` in cmt_metric_dec refused under rule 11h.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide under rule 11h whether an automatic volatile scalar with no address taken may be lowered as ForgetScalar (keeping no value fact) or remain refused."
+  },
+  {
+    "id": "PREPARE-CONFIGURE-CONVERGENCE",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/fluent-bit-link-prepare/README.md and docs/reports/audit-wall-time-measure/README.md:353; fresh CMake configure diverges from second pass.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Run CMake configure in quirin-audit prepare until compile_commands.json stabilizes (or fix pass count) and record pass count in prepare.json.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "LINK-PREPARE-PINNED-ROUTE-INPUTS",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/archive/language-and-tooling/selection-routes-split-caller-and-home/README.md; measure plugin now supports --link-resolution, but frozen corpus/system/slice inputs are unlinked and moving live profiles to rule 40 is a user decision.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide whether to prepare linked inputs and move the live corpus/system/slice evaluation profiles from the stated eight-home map to rule-40 derived link resolution."
+  },
+  {
+    "id": "MONKEY-LINKED-NON-ROUTE-UNITS",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/archive/language-and-tooling/current-monkey-linked-configuration/README.md; 12 linked lib/monkey/deps/ symbols (libco/rbtree/regex) are outside is_monkey_unit.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide whether the current route should analyze linked lib/monkey/deps/{flb_libco,rbtree,regex} units (new group) or keep them excluded with a recorded reason."
+  },
+  {
+    "id": "LIBRARY-PROVIDERS-LINKED-MONKEY-SCOPE",
+    "class": "STALE-WORDING",
+    "evidence": "contract/profiles/fluent-bit/library-providers.json still scopes only monkey-libevent (no monkey entry), but its wording says 'until an OpenSSL provider exists' whereas providers/quirin-provider-openssl/ now exists.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "LINK-STANDING-INDIRECT-RECORD-IDENTITY",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/link-standing/README.md; rule 40 compares records behind member pointers by tag only and omits enum constants (soundness precision gap).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Extend rule 40's call-type check to transitive record layouts and enum constants (or DWARF subprogram cross-check) with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "GATE-SLOT-LANE-DEFAULTS-REVIEW",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/archive/language-and-tooling/gate-slot-short-job-lane/README.md; short-lane slot count, wall cap, 1G/2G declared and 4 GiB hard-stop bounds await receipt review.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Review a period of short-lane receipts and decide whether to keep or adjust the lane's bounds and whether workspace cargo builds qualify."
+  },
+  {
+    "id": "GATE-SLOT-LANE-DURING-SUITE-RUN",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/archive/language-and-tooling/gate-slot-builds-unslotted/README.md; rust-suite still holds both short-lane slots for its whole run despite BuildClosure marking EXCLUSIVE phase.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide whether short-lane jobs should continue waiting for the entire rust-suite run or run beside it outside the EXCLUSIVE phase."
+  },
+  {
+    "id": "GATE-SLOT-LANE-PARTIAL-TREE",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/gate-slot-short-job-lane/README.md; lane commands (including prepare) have not been audited for atomic completion records on SIGTERM/SIGKILL.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Audit prepare and other short-lane commands to ensure completion records are written last atomically so a wall-stopped run never reads as complete.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-FB-ENGINE-PROGRESS-MEASURE-SLICE-RUN",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/waves-40-47/w45-fb-engine-progress-measure/README.md; rule 44 landed but slice run with QCORE_LOOP_MEASURE_PROPERTY and arbiter over live profiles were not run on card host.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Run QCORE_LOOP_MEASURE_PROPERTY on fluent-bit-system and the declared arbiter for w45-fb-engine-progress-measure/PREDICTION.md on a host with prepared inputs.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-FB-MEASURE-ESCAPED-BOUND-PREMISE",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/waves-40-47/w45-fb-engine-progress-measure/README.md; rule 44 refuses flb_task_create :652/:688 (bound-address-taken).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add a checked non-retaining out-parameter premise for counted-loop bounds whose address is passed once before the loop, with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-FB-MEASURE-SHIFT-PRECONDITION",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/waves-40-47/w45-fb-engine-progress-measure/README.md; rule 44 refuses ipow's `while (exp) { exp >>= 1; }`.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add a right-shift loop measure rule conditioned on a checked `exp >= 0` caller precondition, with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "GATEWAY-WHOLE-TABLE-READS",
+    "class": "ACTIONABLE",
+    "evidence": "crates/quirin-audit-plugin-measure/src/reuse.rs:49 and docs/development/audit-checkpoints.md:334; 22 whole-table reads force every corpus group to seal `whole`.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Narrow the 22 whole-table contract reads and row assumption digests to named lookups per unit so corpus groups seal `restricted` and reuse on contract-only diffs.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CONFIGURED-ROUTE-LOOKUP-REUSE",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/measure-lookup-record-reuse/README.md \u00a74; current-route checkpoints still key on whole contract environment.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "After GATEWAY-WHOLE-TABLE-READS, seal per-unit lookup records in current-route checkpoints and verify byte-identical composed system/slice runs.",
+    "depends_on": [
+      "GATEWAY-WHOLE-TABLE-READS"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "LICENCE-HEADER-PINNED-INPUT-EXCLUSIONS",
+    "class": "BOUNDARY",
+    "evidence": "docs/reports/archive/language-and-tooling/licence-header-test-repair/README.md; 21 tracked Lean/Rust/contract files remain excluded from Apache-2.0 header insertion because frozen evidence digests pin their exact bytes.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "LERI-ELEMENTS-RELEASED-DECLARED-FORM",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/list-entry-release-identity/README.md and docs/reports/w44-callee-no-corpus-body/README.md:123; ElementsReleased has no declared grammar form.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Add declared `resource_elements_released(p)` clause (grammar, loader, body check, Lean) and declare the six unbodied list-entry teardowns.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "LERI-SLICE-EXPORT-PIN-IDENTITY",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/list-entry-release-identity/README.md; seven re-pinned destroyers record 90978ac6 instead of synthetic export 34155955.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Run `quirin-audit pin --check` and the slice route on the published 34155955 preparation and re-pin any of the seven destroyers not in force.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "LERI-CALLER-PUBLISHED-PREMISE",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/leri-held-and-link-member-premises/README.md; P-LERI-CALLER-PUBLISHED is stated, not checked (vacuous on current Safe rows, load-bearing once cross-unit carriage lands).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Track link-state membership exclusion on held objects so ElementsReleased checks P-LERI-CALLER-PUBLISHED rather than assuming it, with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "LERI-HELD-FORMAL-LINK-OBLIGATION",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/link-record-kill-policy-scalar-calls/README.md; flb_sched_timer_cb_destroy and flb_output_task_queue_enqueue discharged, leaving remaining census rows blocked on unrelated leaves and scalar-name/size-expr kill policy.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Clear the remaining census blockers (unmodelled stores/uncontracted calls/in_tail pin mismatch) or extend rule 46's kill policy for scalar-typed name actuals with typed declaration facts.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "LERI-PUBLISHED-ARM-LINK-MEMBER",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/leri-held-and-link-member-premises/README.md; rule 34's published arm does not compare the publication's member with the destroyer's (soundness gap).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Record the published member on rule 10d's published site and refuse an element destroyer naming a different member, with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "LERI-PLAIN-UNLINK-MEMBER",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/leri-held-and-link-member-premises/README.md; rule 10f(2) admits plain foreign `mk_list_del(&E->F)` without checking F against container_of member (soundness gap).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Compare the unlinked member F in rule 10f(2) against Foreign::members (as rule 46 does for destroyers), with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "PINNED-RUN-IDENTITY-PIN-EVALUATION",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/measure-contract-only-side-wiring/README.md \u00a74; pin_evaluation_sha256 hashes every pinned module's text globally, defeating per-group reuse.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Key pin evaluation per corpus group on the pinned functions its units read so unrelated module edits reuse unaffected groups.",
+    "depends_on": [
+      "GATEWAY-WHOLE-TABLE-READS"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "MEASURE-REUSE-NAMESPACE-HOSTS",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/measure-contract-only-side-wiring/README.md \u00a73 and docs/agents/operations.md:219-225; rev: sides require unprivileged userns (`unshare -rm`), blocked by Ubuntu AppArmor.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Add a preflight check for userns before building rev: sides (or a namespace-free fixed path) and run `--reuse-contract-only --verify-reuse` on a release host.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-FB-LIST-UNLINK-CURRENT-FRAME",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/waves-40-47/w45-fb-list-finiteness-premise/README.md; rule 48 refuses 34 `frame-writes-links` safe-traversal unlink loops.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Admit safe-traversal frames whose only link write unlinks the current cursor/element in rule 48, with Lean parity and slice re-measurement.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-FB-LIST-HEAD-MEMBER-CHAIN",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/waves-40-47/w45-fb-list-finiteness-premise/README.md; rule 48 refuses 9 `head-not-member` multi-hop list-head loops.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Extend rule 48 to `&R->F1->...->M` heads when no frame write reaches an intermediate pointer field, with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-FB-LIST-EXTERNAL-CALLEE-FRAMES",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/waves-40-47/w45-fb-list-finiteness-premise/README.md; rule 48 refuses 21 `frame-callee-undefined` cross-unit loops.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Export list-frame summaries from defining units and compose them bottom-up across the cross-unit link map with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "SELECTION-TEARDOWN-STORAGE-DRAIN-NOT-EXPORTED",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/selection-routes-split-caller-and-home/README.md; Safe row flb_storage_input_destroy is not exported by rule 4c.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Diagnose which rule 4c export condition flb_storage_input_destroy fails with a minimal fixture, and either export its summary or record why not.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CROSS-UNIT-REPLAY-RELABELS-CALLER-DEPENDENCIES",
+    "class": "SUPERSEDED",
+    "evidence": "Superseded by CROSS-UNIT-REPLAY-DEPENDENCY-ATTRIBUTION (docs/reports/cg22-callback-candidate-link-premise/README.md), which covers the exact same rule-4c/13f home-replay attribution defect (both declaration withdrawal relabeling and summary attribution) with a strictly stronger discharge test.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "SYSTEM-TEARDOWN-LIVE-PROFILE",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/archive/language-and-tooling/selection-routes-split-caller-and-home/README.md; contract/profiles/fluent-bit/system-teardown-selection.json has no evaluation profile or baseline.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide whether to promote system-teardown (or fluent-bit-system under rule 40) to a live evaluation profile with a published linked preparation and baseline, or keep it card-local."
+  },
+  {
+    "id": "RULE50-NONEMPTY-RUN-SET",
+    "class": "ACTIONABLE",
+    "evidence": "proof/QCore/DestroyerHelperComposition.lean:150 and docs/reports/archive/gateway-and-clang/rule50-consumer-composition/README.md:260; rule 50 qualifies only empty member invocation sets.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Compose each candidate's C04.19.7 declaration in force inside rule 50 for closed non-empty invocation sets, with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "MK-THREAD-DESTROY-UCONTEXT-IDENTITY",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/scheduler-destroy-member-states/README.md; quirin-audit pin combines libco and ucontext definitions of mk_thread_destroy into one identity.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Support per-configuration definition-site pin identities (or per-variant declarations) for mk_thread_destroy, or record that no route compiles ucontext.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "MEMBER-PATH-HELPER-AS-CANDIDATE",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/gateway-and-clang/rule50-consumer-composition/README.md; C04.19.7 does not compose a helper destroyer with member-path states when invoked as a callback candidate.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Compose helper destroyers' invocations then member-path states in C04.19.7 candidate composition, with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "HELPER-STATES-BELOW-A-LINKED-OBJECT",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/gateway-and-clang/rule50-consumer-composition/README.md; tracker holds no link below a linked object, so rule 51's stale-path helper state is unexercised at consumers.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Track a link below a linked object and test rule 51's composed takes and double-release refusals at a consumer, with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "LIBEVENT-CORE-PROFILE-CONTRACT-SPELLING",
+    "class": "ACTIONABLE",
+    "evidence": "contract/profiles/libevent-core/contracts.json:4 still lists `libevent_memory.qcore` (renamed to `.qv` in f4018a925), breaking the route before auditing.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Fix contract/profiles/libevent-core/contracts.json to `libevent_memory.qv`, update any pin/test reading it, and rerun the route.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "GATE-SLOT-LEAN-BESIDE-EXCLUSIVE",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/gate-slot-builds-unslotted/README.md; `lean` jobs and unslotted steps still run concurrently with rust-suite's EXCLUSIVE phase.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Either close `lean` admission during rust-suite's EXCLUSIVE phase (matching BuildClosure) or record a measurement proving load-sensitive rows hold beside Lean builds.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "GATE-SLOT-BUILD-DRAIN-REVIEW",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/archive/language-and-tooling/gate-slot-builds-unslotted/README.md; QUIRIN_GATE_BUILD_DRAIN (30 min) and side-build wait accounting await receipt review.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Review a period of gate_slot receipts and decide whether to keep/change the 30-minute EXCLUSIVE build drain bound and whether side builds should declare their wait."
+  },
+  {
+    "id": "MEMBER-PATH-DIRECT-INVOCATIONS-TEXT-PIN",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/gateway-and-clang/member-path-direct-refusal-text/README.md; integrate/r13 merge left the guarded-member-path-beside-invocations refusal arm without a pinning fixture.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Add a fixture with member invocations beside a guarded member-path state pinning member-path-direct's wording (or prove the arm unreachable).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CHECKPOINT-COMPONENT-SIDECAR",
+    "class": "ACTIONABLE",
+    "evidence": "crates/qcore-audit/tests/plugin_verdict_preservation/checker_route.rs:630; checkpoint compose/current --checkpoint-dir omit <report>.components.json (overlaps CHECKPOINT-COMPOSITION-OMITS-PRODUCTS).",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Emit byte-identical <report>.components.json in checkpoint compose and checkpointed current runs, tested on a plugin-bound checkpoint fixture.",
+    "depends_on": [
+      "CHECKPOINT-COMPOSITION-OMITS-PRODUCTS"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "SUBCOMMAND-CLAIMS-INTO-AUDIT-ROWS",
+    "class": "ACTIONABLE",
+    "evidence": "crates/qcore-audit/src/subcommand_plugins.rs:463 and proof/QCore/SubcommandRowComposition.lean:5; subcommand plugin claims stay in their own report and never enter audit function/unit rows.",
+    "effort": "L",
+    "area": "tooling",
+    "next_step": "Design and implement a C11.3 host composition route (or checker binding) joining subcommand plugin claims into audit rows with end-to-end tests.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-OPENSSL-CALLER-COMPOSITION",
+    "class": "ACTIONABLE",
+    "evidence": "docs/agents/rules/52.md:39; no analysis route reads the OpenSSL subcommand plugin's binding verdicts into callers.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Wire OpenSSL plugin binding verdicts into callers via SUBCOMMAND-CLAIMS-INTO-AUDIT-ROWS (or user-plugin checker route) with fail-closed pin checks and arbiter measurement.",
+    "depends_on": [
+      "SUBCOMMAND-CLAIMS-INTO-AUDIT-ROWS"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "W48-OPENSSL-UNCHECKED-CLASSES",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/wave-48/w48-openssl-contract-plugin/README.md; 52 of 68 OpenSSL bindings stay Unknown for lack of checker rules.",
+    "effort": "L",
+    "area": "providers/contracts",
+    "next_step": "Implement sound inter-procedural checker rules per OpenSSL contract class (refcounted-release, constructor, configuration, etc.) with Lean premises and positive/negative tests.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-OPENSSL-DISTRIBUTION-BUILD",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/wave-48/w48-openssl-contract-plugin/README.md; plugin checks upstream openssl-3.5.5 rather than Ubuntu libssl-dev 3.5.5-1ubuntu3.7.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Pin and prepare the distribution's OpenSSL source package (.dsc/tarballs/patches) and verify checked definitions match or recheck them, failing closed on version mismatch.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-PLUGIN-SDK-SHARED-HELPERS",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/wave-48/w48-openssl-contract-plugin/README.md; libevent, measure, openssl, and libcurl plugins each duplicate command/which/digest helpers.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Extract shared process, PATH lookup, and file digest helpers into the plugin SDK and migrate all four plugins with byte-identical outputs.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-LIBCURL-TYPECHECK-STUBS",
+    "class": "ACTIONABLE",
+    "evidence": "crates/quirin-audit-plugin-libcurl/src/checker.rs:707 and provider.rs:202; 44 Wcurl_easy_setopt_err_*/getinfo_err_* warning stubs block every curl_easy_setopt/getinfo caller.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add a gateway reading (with Lean) for static empty-asm / Clang-dead warning stubs, or record a decision to configure routes with CURL_DISABLE_TYPECHECK.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-LIBCURL-UNCONTRACTED-CALLEES",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/libcurl-provider-plugin/README.md; 6 ranked libcurl callees + curl_easy_init lack resource-v1 vocabulary or checker obligations.",
+    "effort": "L",
+    "area": "providers/contracts",
+    "next_step": "Extend resource-v1 vocabulary (option-indexed variadic setopt/getinfo, callback-running perform/cleanup, kinded curl handle) and checker obligations for the 7 libcurl callees.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-LIBCURL-DISTRIBUTION-PATCHES",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/wave-48/w48-libcurl-contract-plugin/README.md; libcurl plugin pins upstream 8.18.0 rather than Ubuntu 8.18.0-1ubuntu2.8.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Pin the distribution's libcurl source package (.dsc/tarballs) and check read files of both, or record upstream pin as the scope.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "PLUGIN-CHECKER-TRANSPORT-SHARED",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/provider-architecture/README.md:40 confirms quirin-libcurl-checker still duplicates provider transport; providers/quirin-plugin-runtime now exists.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Verify wire parity and replace the duplicate transport in crates/quirin-audit-plugin-libcurl/src/provider.rs with providers/quirin-plugin-runtime.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "THREAD-LOCAL-READ-BORROWED-USES",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/thread-local-custody-free-read/README.md; rule 54 withholds thread-local read when handed to a borrowed actual or member-read.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Extend rule 54 to admit Borrowed call positions and member reads (keeping stores/releases/transfers refused), with Lean parity and fixtures.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "STATIC-POINTER-OBJECT-READ",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/archive/language-and-tooling/thread-local-custody-free-read/README.md and AG2-STATIC-OBJECT-COPY; rule 54 intentionally excludes non-thread-local static pointer objects.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide (together with AG2-STATIC-OBJECT-COPY) whether rule 54's boundary should be widened to static-duration pointer objects and what cross-function write account is required."
+  },
+  {
+    "id": "CTX-C1-KEYED-SLOT-RETENTION",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/current-context-new-triage/PROPOSAL.md; user decision 2026-11-16 approved Option C; C1 (unit-level pthread key slot protocol + libc threads.qv clause) not yet landed.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Implement internal-linkage pthread key slot-protocol pass, C04.14 keyed-retention clause in libc/threads.qv, Lean parity, and fixtures.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CTX-C2-STATIC-HEAP-ROOT",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/current-context-new-triage/PROPOSAL.md; user decision 2026-11-16 approved Option C; rule 10f not yet widened to &G->F.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Widen rule 10f to &G->F under P-CRR-STATIC-HEAP with refusals for other roots and Lean parity.",
+    "depends_on": [
+      "CTX-C7-TLS-TEARDOWN-PREMISE"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "CTX-C3-WHOLE-CONTAINER-DESTROY",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/current-context-new-triage/PROPOSAL.md; user decision 2026-11-16 approved Option C; whole-container destroy without unlink not yet landed.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Implement whole-container destroy reading (release elements without unlink, then release head owner) with __builtin_offsetof reading and Lean parity.",
+    "depends_on": [
+      "CTX-C2-STATIC-HEAP-ROOT"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "CTX-C4-NEXT-CHAIN-FAMILY",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/current-context-new-triage/PROPOSAL.md; user decision 2026-11-16 approved Option C; singly-linked `_next` chain family not yet landed.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Implement singly-linked `_next` chain traversal, head insert, whole-chain destroyer, and member release rules with Lean parity.",
+    "depends_on": [
+      "CTX-C1-KEYED-SLOT-RETENTION"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "CTX-C5-INTERIOR-RESULT-MODE",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/current-context-new-triage/PROPOSAL.md; user decision 2026-11-16 approved Option C; interior borrowed-element/member result mode not yet landed.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add interior result mode (schema + caller reading + Lean parity) for a borrowed element or member of a held element.",
+    "depends_on": [
+      "CTX-C1-KEYED-SLOT-RETENTION",
+      "CTX-C4-NEXT-CHAIN-FAMILY"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "CTX-C6-FREE-SLOT-INVARIANT",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/current-context-new-triage/PROPOSAL.md; user decision 2026-11-16 approved Option C; unit body census for `fd == -1 => ssl == NULL` not yet landed.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Implement body census for the free-slot invariant (fd == -1 implies ssl == NULL) plus caller premise P-FD-NONNEG with Lean parity.",
+    "depends_on": [
+      "CTX-C4-NEXT-CHAIN-FAMILY"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "CTX-C7-TLS-TEARDOWN-PREMISE",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/current-context-new-triage/PROPOSAL.md; user decision 2026-11-16 approved Option C; rule-level P-TLS-TEARDOWN premise not yet landed.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "State rule-level premise P-TLS-TEARDOWN (analogous to P-CRR-STATIC), attach it to dependent rows, and prove Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CROSS-UNIT-MEMBER-NAMED-SCOPE-PER-UNIT",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/link-standing-import-limiters/README.md; rule 4c still holds/replays member-named homes in every caller declaring them even when no invoked member delivers them.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Scope member-named cross-unit homes per caller to members it can invoke (spelled fields and callback clauses, transitively) with Lean parity in QCore.CrossUnitReplayBudget.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "FLUENT-BIT-TLS-UNITS-UNANALYSED",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/contracts-and-premises/openssl-provider-plugin/README.md; Fluent Bit's own OpenSSL callers (src/tls/openssl.c, flb_crypto.c, etc.) are on no audit route.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Add an audit selection covering Fluent Bit's own TLS/crypto units with the OpenSSL user load path and measure.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "LINK-STANDING-MEMBER-CALL-TYPE",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/link-standing-import-limiters/README.md; rule 40 types member-delivered candidates by caller declaration of name, not invoked member's fnptr type.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Compare the invoked member's canonical pointee type with the home definition's type for member-fact candidates, with Lean parity in QCore.CrossUnitSummary.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "LINK-STANDING-NO-PROTOTYPE-ZERO-PARAMETERS",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/link-standing-import-limiters/README.md; rule 40 refuses 19 K&R `T name();` zero-parameter home declarations.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Admit FunctionNoProtoType in link_call_type when return types match, home has 0 parameters, and caller uses it only as a 0-arg call, with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "LINK-STANDING-UNNAMED-RECORD-LAYOUT",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/link-standing-import-limiters/README.md; rule 40 refuses 42+111 calls whose signatures name untagged structs/unions/enums (mk_ptr_t, pthread_rwlock_t, cnd_t).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Render untagged records by canonical complete layout and untagged enums by constants in link_call_type (refusing member pointers to untagged records), with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "UNKNOWN-ALIAS-REFUSAL-HAND-ON-CENSUS",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/current-context-new-triage/README.md; early-return UnknownAlias branches in legacy_transfer.rs have not been censused for withheld hand-on effects.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Census all early-return UnknownAlias branches in legacy_transfer.rs, extend rule 5l's refused-hand-on to effect-withholding branches with fixtures and Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "LIBRARY-VERSION-PROBE-CONTRACTS-ROUTE-INCLUDES",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/library-version-probe-route-database/README.md; `quirin-audit contracts` ignores its own -I flags during rule 53 version probing.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Pass `quirin-audit contracts`'s explicit -I flags to the library-version probe via a ProbeDatabases variant with a bundled-header precedence test.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "LIBRARY-VERSION-PROBE-UNIT-SCOPE",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/contracts-and-premises/onigmo-provider-plugin/README.md; whole-database probing holds libcurl and Onigmo declarations Unknown whenever unrelated targets omit their -I path.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Scope rule 53 library-version probing to configurations of units calling a ranged function (or including its header), keeping whole-database fallback and tests.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "USER-LOAD-PATH-CHECKER-ORDER",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/libcurl-provider-plugin/README.md; `quirin-plugin load-path` emits checker bindings in argument order while `contracts.py check` expects sorted order.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Sort checker bindings by crate in `quirin-plugin load-path` (or compare as sets in contracts.py check) with an unsorted-argument test.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "LIBCURL-CONTRACTS-TWO-HOMES",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/archive/language-and-tooling/libcurl-provider-plugin/README.md; libcurl's six contracts exist both in providers/quirin-provider-libcurl and crates/quirin-audit-plugin-libcurl.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide the single owner for libcurl's six contracts (e.g., `libcurl install` emits providers/quirin-provider-libcurl, or the plugin checker checks that crate directly)."
+  },
+  {
+    "id": "OPENSSL-NULLABLE-RESULT-HOLDER",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/contracts-and-premises/openssl-provider-remaining-callees/README.md; C04.14.2 rejects resource_retained_by(P, result) beside nullable owned result (blocks BIO_new_mem_buf).",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Allow nullable result holders in C04.14.2 (NULL edge retains nothing; loader, rule 13e, Lean QCore.ReferenceResult) and declare BIO_new_mem_buf.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "OPENSSL-CTRL-COMMAND-ARMS",
+    "class": "ACTIONABLE",
+    "evidence": "providers/quirin-provider-openssl/contracts/openssl/ssl_ctx.qv:44; SSL_CTX_ctrl/SSL_ctrl command-switched custody lacks per-arm declarations.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Add integer-guarded mode arms to resource-v1 and declare the SSL_CTX_ctrl / SSL_ctrl / SSL_CTX_callback_ctrl arms from pinned headers.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "OPENSSL-STACK-POP-FREE-CALLBACK",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/contracts-and-premises/openssl-provider-remaining-callees/README.md; C04.19 lacks synchronous element-releasing callback invocation for OPENSSL_sk_pop_free.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Add synchronous element-release/drop callback invocation over a holder's elements (composed with OPENSSL_sk_push) and declare OPENSSL_sk_pop_free.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "OPENSSL-DESCRIPTOR-RETENTION",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/contracts-and-premises/openssl-provider-remaining-callees/README.md; resource_retained_by accepts pointer parameters only, blocking SSL_set_fd.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Extend resource_retained_by to descriptor-kind integer parameters (with Lean parity) and declare SSL_set_fd.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "OPENSSL-QUEUE-OUT-SLOTS",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/contracts-and-premises/openssl-provider-remaining-callees/README.md; C04.16 derived out slot derives from a parameter only, blocking ERR_peek_last_error_all.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Add a global-holder borrowed out-slot form to C04.16 and declare ERR_peek_last_error_all.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "OPENSSL-NONNULL-ARGUMENT-PREMISE",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/contracts-and-premises/openssl-provider-remaining-callees/README.md; C04.5 bounds only the NULL arm, blocking X509_NAME_oneline's non-null buffer arm.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Add a non-null pointer argument premise (array or address) to C04.5 and declare X509_NAME_oneline's non-null arm.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "OPENSSL-ALLOCATOR-KIND",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/contracts-and-premises/openssl-provider-remaining-callees/README.md; CRYPTO_free/OPENSSL_free need a distinct openssl allocator kind under C04.6.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Add an OpenSSL allocator resource kind (C04.6) and declare CRYPTO_free/OPENSSL_free alongside an allocating result (e.g. X509_NAME_oneline NULL arm).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "OPENSSL-UNDOCUMENTED-CALLEES",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/archive/contracts-and-premises/openssl-provider-remaining-callees/README.md; ENGINE_load_ssl_client_cert, X509_OBJECT_get0_X509, SSL_certs_clear, SSL_CTX_use_cert_and_key, OSSL_PROVIDER_unload lack sufficient official manpage custody statements.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide whether to admit pinned OpenSSL 3.5.5 source as contract evidence for these five undocumented/underspecified callees (as done for handshake/free callbacks) or leave them undeclared."
+  },
+  {
+    "id": "REFERENCE-DROP-NULL-ACCEPTING-CANDIDATES",
+    "class": "STALE-WORDING",
+    "evidence": "X509_STORE_free is now declared in providers/quirin-provider-openssl/contracts/openssl/x509_store.qv:88 (non-nullable resource_reference_dropped(xs)); wording still says OPENSSL-PROVIDER-PLUGIN did not declare it, while checking NULL-accepting docs and stack frees remain open.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "CG22-COMPARATOR-CALLER-RESIDUALS",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/cg22-callback-candidate-link-premise/README.md; five callers of external comparators stay Unknown on bsearch return/argument mismatches and other leaves.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Resolve the remaining bsearch return-call and argument-mismatch leaves on the five comparator callers and measure under twelve-home.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CROSS-UNIT-REPLAY-DEPENDENCY-ATTRIBUTION",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/cg22-callback-candidate-link-premise/README.md; rule 4c writes home replay rule-13f withdrawal/summary records into the caller's recording, skewing contract_dependencies counts.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Isolate cross-unit home replay dependency records from the caller's own row attribution and add a test that adding a home only changes rows consulting it.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "EVALUATION-PROFILES-ADDED-PROFILE",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/cg22-callback-candidate-link-premise/README.md; amendments schema cannot bind a new live profile's matrix row and land.py publish cannot bootstrap a new route absent from prior baseline.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Add a profile-binding operation to apply_amendments.py and single-route rev:<prior> bootstrap support to land.py publish, with tests.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "RDKAFKA-PASSWD-CB-CONTRACTS",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/contracts-and-premises/openssl-pem-callback-arm/README.md; rd_kafka_transport_ssl_passwd_cb lacks an identity contract and callers hit member-store/condition-call refusals.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Declare an identity contract in force for rd_kafka_transport_ssl_passwd_cb and re-measure the opt-in PEM callback callers.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "OPENSSL-CT-VALIDATION-LIBRARY-WRITER",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/contracts-and-premises/openssl-remaining-handshake-setters/README.md; SSL_CTX_enable_ct sets OpenSSL's own callback, keeping CT validation under openssl_unstated_callback_slots.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Add a library-written slot candidate reading (or premise), declare the CT setters/invocations, add Lean beside QCore.OpensslHandshakeSlots, and narrow openssl_unstated_callback_slots.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CALLBACK-SUPPLIED-OUTPUT-OBLIGATION",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/contracts-and-premises/openssl-remaining-handshake-setters/README.md; C04.19 `_` actuals ignore retention/ownership obligations on pointers callbacks write back (ALPN/NPN/PSK/SRP/store/QUIC).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add a supplied-output marker for callback out-pointers requiring matching candidate retention/hand-off contracts, with Lean beside QCore.CallbackContracts.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "OPENSSL-EX-DATA-CLASS-REGISTRY",
+    "class": "ACTIONABLE",
+    "evidence": "proof/QCore/OpensslExDataPremise.lean:53; openssl_ex_data_callbacks premise remains broad because C04.19 lacks literal-keyed/object-free registry invocations.",
+    "effort": "L",
+    "area": "providers/contracts",
+    "next_step": "Add literal-keyed class-registry slot registrations/invocations (with supplied_nullable args) to C04.19 and narrow openssl_ex_data_callbacks, with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CALLBACK-CANDIDATE-OBLIGATION-PREMISE",
+    "class": "ACTIONABLE",
+    "evidence": "crates/qcore-c-gateway/src/legacy_literal_premise.rs:292; LiteralPremises::withdraws_candidate ignores loop_owner, thread_sync, and lifecycle obligations (soundness gap for callback candidates).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Extend LiteralPremises::withdraws_candidate to loop_owner, thread_sync, and lifecycle sets with fixtures in callback_literal_premise.rs and Lean QCore.CallbackCandidatePremise.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CONSTRUCTOR-PARAMETER-REGISTRATION-RUN-STORE",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/callback-candidate-literal-premise/README.md; callback_member_fold::declared_stores omits MemberValue::Callback registrations on constructors (soundness gap when constructor body is outside run).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Emit a DeclaredStore for each MemberValue::Callback registration in callback_member_fold::declared_stores with fixture and Lean beside QCore.AppRkCallbacks.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CALLBACK-REQUIREMENT-BESIDE-DROP",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/contracts-and-premises/openssl-free-session-remove-invocation/README.md; a slot candidate requiring the dropped object live causes reference-drop-unheld refusal.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Check candidate requirements on the dropped formal against the reference family before the drop instead of rewriting custody mode, with test and Lean.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CALLBACK-UNSET-ARGUMENT-NULL",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/contracts-and-premises/openssl-remaining-handshake-setters/README.md; unset callback user-arg pointers stay `_` (treated non-null) when no manpage states NULL.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Derive callback user-arg nullability from the run's closed set of setter actuals (nullable unless every registration passes non-null) with Lean beside QCore.CallbackSuppliedNull.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "OPENSSL-UNDOCUMENTED-HANDSHAKE-SETTERS",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/archive/contracts-and-premises/openssl-remaining-handshake-setters/README.md; SSL_CTX_set_not_resumable_session_callback, SSL_set_not_resumable_session_callback, and SSL_set_session_ticket_ext_cb have no 3.5 manpage.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide whether to admit pinned OpenSSL 3.5.5 source as evidence for these three undocumented handshake setters (same source-evidence decision as OPENSSL-UNDOCUMENTED-CALLEES)."
+  },
+  {
+    "id": "OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS",
+    "class": "ACTIONABLE",
+    "evidence": "providers/quirin-provider-openssl/src/check.rs:2039; X509_LOOKUP_meth_set_* setters are now declared, so stating lookup method slots on handshake/I/O calls is unblocked.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "State x509_lookup_method_st.lookup_meth_get_by_subject on the four handshake/I/O calls, widen openssl_builtin_lookup_methods, and drop that kind from openssl_unstated_callback_slots.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "OPENSSL-CALLBACKS-OUTSIDE-CALLS",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/contracts-and-premises/openssl-remaining-handshake-setters/README.md; async engine callbacks and QUIC reactor cross-connection callbacks run outside any single application call.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Define an asynchronous-callback obligation/premise and non-QUIC bound (or `_` cross-connection actuals) with Lean beside QCore.OpensslRemainingSetters.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "MEMBER-PREPASS-UNREADABLE-TOKEN-UNIT",
+    "class": "STALE-WORDING",
+    "evidence": "crates/qcore-c-gateway/src/callback_member_closure.rs:1963 now parses via crate::deep_unit_ast::from_reader::<FactsRoot> (ADMITTED_DEPTH = 256, twice serde_json's default 128), but the bound remains finite and wasm_loader.c has not been re-measured.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "CG25-THREAD-KEY-SETTER-PLACE",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/gateway-and-clang/cg25-thread-key-automatic-revisit/README.md; pthread_setspecific on a tracked automatic key still refuses under rule 11v(6).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Carry the key's place at a kinded by-value use position in rule 12t's retention route and apply rule 11v(7)'s certified-use check.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "AG1-TWO-BORROWED-CALLS",
+    "class": "ACTIONABLE",
+    "evidence": "docs/agents/rules/67.md:10 and docs/reports/archive/gateway-and-clang/cg10-embedded-list-borrowed-container/README.md; sibling calls discharged by rule 67, nested all-Borrowed None-result calls remain open.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Extend rule 67 to nested all-Borrowed None-result scalar calls (e.g. cmt_atomic_store(&dst->f, cmt_atomic_load(&src->f)), pack_static_labels) with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "RK-OP-ERR-DESTROY-CONTRACT",
+    "class": "ACTIONABLE",
+    "evidence": "Verified undeclared in providers/; sole-blocks 8 librdkafka mock API rows on current.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Declare and pin rd_kafka_op_err_destroy (resource_released(rko, nullable), scalar result) in qcore-provider-librdkafka with provider gate.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "AG1-POINTER-TYPEDEF-MEMBER",
+    "class": "ACTIONABLE",
+    "evidence": "docs/agents/rules/68.md:9; pointer-typedef half discharged by rule 68, leaving pointers to defining-typedef enums (rd_kafka_share_ack_batch_entry_new) open.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Extend rule 68's member class to pointers to defining-typedef enums with fixtures and Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "AG1-FORMAL-ARRAY-ELEMENTS-RELEASED",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/archive/wave-48/k1-call-actual-access/README.md; 12 librdkafka `*_destroy_array` helpers stay refused by rule 5k by design.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide whether to introduce an elements-released summary effect over a formal array and count (applied by callers to their array elements) or keep rule 5k's refusal."
+  },
+  {
+    "id": "AG2-STATIC-OBJECT-COPY",
+    "class": "USER-GATED",
+    "evidence": "docs/agents/rules/77.md:60; 123 leaves on 183 Unknown rows plus 2 file-scope array-decay rows wait on rule 54's static-object boundary decision.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide whether to widen rule 54/62/77 to read scalar static objects, static pointer objects (with cross-function write accounting), and/or file-scope array decays."
+  },
+  {
+    "id": "AG2-LITERAL-OR-CONSTANT-INTO-FORMAL",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/gateway-and-clang/ag2-unresolved-alias/README.md; rebinding an unbound by-value scalar formal to a literal/enumerator stays refused (sole-blocks LZ4F_getBlockSize).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Admit rebinding of an unbound scalar formal to a literal/enumerator (matching rule 41's protected-formal exclusion) with Lean parity and fixtures.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "LIBCURL-VERSION-TEST-SYSTEM-HEADER",
+    "class": "DISCHARGED",
+    "evidence": "Discharged by commit 76928689d ('Make the libcurl version test's unreadable steps independent of host headers', integrate/r123): crates/qcore-audit/tests/libcurl_user_crate_versions.rs:332-360 now writes an unversioned include/curl/curlver.h shadowing any host header via -isystem include and guards the absent-header step with host_resolves('curl/curlver.h').",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "AG3-RETURN-MEMBER-ADDRESS-DERIVED",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/wave-48/k6-direct-position-access/README.md; 6+2 sole-blocker rows return `&p->f` or `&p->a[i]` without derived-result lowering.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Lower returned member/element addresses `&p->f` as Derived(parameter, Interior/Borrowed) pointer steps under rule 12y with caller-release fixtures and Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "AG3-FUNCTION-POINTER-MEMBER-TEST",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/gateway-and-clang/ag3-condition-return-calls/README.md; `if (s->cb != NULL)` stays refused (58 sites / 35 rows) for lack of function-pointer field class.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Add a function-pointer field class for truth/NULL tests in conditions with base dereference obligations, fixtures, and Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "AG3-ERRNO-RETURN",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/wave-48/k7-residual-causes/README.md; `return errno;` sole-blocks rd_kafka_errno and cmt_errno() in cmt_labels_create.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Extend the `__errno_location` scalar accessor route to scalar-result returns with reading-site evidence, fixtures, and Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "AG3-CONDITION-LEAF-READS-CONNECTIVES",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/gateway-and-clang/ag3-condition-return-calls/README.md; rule 63(1) reads one leaf only because legacy_condition_desugar.rs is digest-pinned.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Move the scalar reader out of pinned legacy_condition_desugar.rs (or rebind its digest) and apply rule 63(1) per leaf inside rule 5h's leaf_plan.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "AG3-RD-LIST-ELEM-CALLEE",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/gateway-and-clang/ag3-condition-return-calls/README.md; rd_list_elem (75 condition refusals) and rd_kafka_conf_is_modified (44) lack summaries/declarations.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Declare/summarize rd_list_elem (Borrowed from list, or after K6-RETURN-IDENTITY-CAST) and rd_kafka_conf_is_modified to unblock RD_LIST_FOREACH conditions.",
+    "depends_on": [
+      "K6-RETURN-IDENTITY-CAST"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "LIBCURL-USER-CRATE-VERSIONS-UNREADABLE-HEADER",
+    "class": "DISCHARGED",
+    "evidence": "Discharged by commit 76928689d (integrate/r123): crates/qcore-audit/tests/libcurl_user_crate_versions.rs:332-360 fixed the host-header interference hermetically (duplicate of LIBCURL-VERSION-TEST-SYSTEM-HEADER).",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "CG10-MEMBER-STORE-RETAINED-BY",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/gateway-and-clang/cg10-member-store-retained-by/README.md; rule 70 discharged formal-into-formal-member (10 rows Safe), leaving result-holder, fnptr spellings, and value-returned records open.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Close the remaining non-formal-into-formal retention shapes (result-holder retention via CG10-RESULT-HOLDER-DESTRUCTOR-MEMBER-EFFECT, fnptr spellings, and by-value record returns).",
+    "depends_on": [
+      "CG10-RESULT-HOLDER-DESTRUCTOR-MEMBER-EFFECT"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "OPENSSL-INNER-FREES-OTHER-CLASSES",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/contracts-and-premises/openssl-free-remaining-indirect-callbacks/README.md:365; INNER_FREE_CLASSES covers EVP_PKEY/X509 only, omitting ENGINE/SSL_CTX/SSL/X509_STORE inner frees.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Audit ENGINE_by_id, OPENSSL_init_ssl, SSL_CTX_new, SSL_new, and SSL_set_accept_state against OpenSSL 3.5.5 sources and widen INNER_FREE_CLASSES metadata.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "OPENSSL-INNER-FREES-BIO-EX-DATA",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/contracts-and-premises/openssl-inner-frees-silent-method-callbacks/README.md; temporary BIO allocations in five OpenSSL calls omit BIO from EX_DATA_AUDIT metadata.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Add BIO (and SSL state-machine note on SSL_shutdown) to EX_DATA_AUDIT class metadata for the five temporary-BIO OpenSSL calls.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG10-UNPARENTHESISED-LOGICAL-AND-SEED",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/gateway-and-clang/cg10-reader-gaps/README.md; borrowed_actual::seed_addresses_and_writes still treats the second `&` of `x && p` as address-of.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Apply rule 71's operand-end test in borrowed_actual::seed_addresses_and_writes with Lean parity and a census of affected rows.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG10-OPT-IN-PREPARED-INPUT-PATHS",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/gateway-and-tooling/cg10-reader-gaps/README.md; private/fb-046accf6 compile databases still embed old worktree paths.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Re-prepare private/fb-046accf6 in place or rewrite its compile databases with the rewrite recorded in prepare.json.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG10-R4-NEUTRAL-DECLARATIONS-UNVALIDATED",
+    "class": "ACTIONABLE",
+    "evidence": "docs/STATUS.md:147; rd_jitter, XXH32_finalize, and XXH64_finalize stay unvalidated trusted assumptions backing 7 opt-in Safe rows.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Validate rd_jitter (rd_rand thread-local seed) and XXH32/64_finalize (borrowed pointer tail walk) so the three neutral declarations become checked.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG10-OWNED-OUT-PARAMETER-MEMBER-SLOT",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/gateway-and-clang/cg10-owned-out-parameter-member-slot/README.md; rule 72 discharged 10 of 13 rows; the 3 librdkafka compressors wait on CG10-W44-TYPEDEF-DEFINING-BASE-ACTUAL.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "After CG10-W44-TYPEDEF-DEFINING-BASE-ACTUAL lands, re-measure rd_kafka_msgset_writer_compress_{gzip,lz4,snappy} under rule 72.",
+    "depends_on": [
+      "CG10-W44-TYPEDEF-DEFINING-BASE-ACTUAL"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "CG10-UNCAST-VIEW-CONST-TYPEDEF-BASE",
+    "class": "ACTIONABLE",
+    "evidence": "crates/qcore-c-gateway/tests/small_bundle.rs:183; rule 71a still declines non-const views of members read through `const` pointers to record typedefs (print_string).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Diagnose and fix the const-typedef base mismatch in rule 71a's view/uncast reader with Lean parity and update tests/small_bundle.rs.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG10-RESULT-HOLDER-DESTRUCTOR-MEMBER-EFFECT",
+    "class": "ACTIONABLE",
+    "evidence": "docs/agents/rules/74a.md:27; rule 74a refuses derived resource_retained_by(q, result) without a destructor member-effect premise.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Check the result destructor's member effect at callers and track per-identity result retention records in rule 74a, with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG10-CALLED-FUNCTION-POINTER-FORMALS",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/gateway-and-clang/cg10-small-bundle/README.md; 30 opt-in functions calling through `R (*f)(A)` formals stay unsummarised under rule 74b.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Lower calls through function-pointer formals as C04.19 callback invocations in W4 summaries with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG10-W44-TYPEDEF-DEFINING-BASE-ACTUAL",
+    "class": "ACTIONABLE",
+    "evidence": "crates/qcore-c-gateway/tests/owned_out_member_slot.rs:354; W44 refuses member actuals through defining-typedef bases (blocks 3 librdkafka compressor rows).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Add defining-typedef base resolution (as in rule 61) to W44's member-actual reader with Lean parity and re-measure the 3 compressor rows.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG10-OWNED-OUT-MEMBER-TRACKED-OWNER",
+    "class": "ACTIONABLE",
+    "evidence": "docs/agents/rules/72.md:63; rule 72 refuses out-slot delivery into a member of a frame-allocated tracked record.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Create a CG11 owned-field link when a plain or decided-class out-slot delivers into a tracked record's member, with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG10-OOM-DECLARATIONS-UNVALIDATED",
+    "class": "ACTIONABLE",
+    "evidence": "docs/STATUS.md:150; the 5 out-slot dispositions of rule 72 stay unvalidated trusted assumptions because their callees (mpack/zlib/snappy/LZ4F) are uncontracted.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Declare the mpack/zlib/snappy/LZ4F callees needed so the 5 out-slot disposition bodies validate (or census caller dependence on the unwritten class).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "LIVE-ROUTE-MOVES-BETWEEN-MEASURED-LANDINGS",
+    "class": "ACTIONABLE",
+    "evidence": "docs/STATUS.md:133; PRIORITY0-ATTRIBUTION attributed both corpus gaps analytically, but the per-gap `quirin-audit measure` comparisons were not run.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Run and commit `quirin-audit measure` comparisons across 8e190aa83->36b2cf931 and 5c824e443->a9c6dcf44 (or formally accept PRIORITY0-ATTRIBUTION's chain attribution).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "LANDING-GATE-RECORD-UNSTRUCTURED",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/status-regrowth-by-prepend/README.md; scripts/land.py unpublished still parses free-text notes from integration/gate.json.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Emit a structured `landing: {label, cards, merge_rev}` object in new landing gate.json files and read it in land.py unpublished (keeping free-text fallback for historical records).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "OPENSSL-CLIENT-CERT-ENGINE-SETTER",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/contracts-and-premises/openssl-free-remaining-indirect-callbacks/README.md; user decision 2026-11-21 already admitted pinned 3.5.5 source.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Declare ENGINE_set_init_function and source-derived SSL_CTX_set_client_cert_engine (with retention, init/finish invocations, and built-in engine init premise).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "OPENSSL-ALLOCATOR-FREE-HOOK",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/archive/contracts-and-premises/openssl-free-remaining-indirect-callbacks/README.md; CRYPTO_set_mem_functions global free hook runs at every OpenSSL free with no premise naming it.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide whether to model CRYPTO_set_mem_functions as a run-wide callback registration or add a named premise on every allocating/freeing OpenSSL declaration."
+  },
+  {
+    "id": "OPENSSL-DISPATCH-TABLE-SLOT-REGISTRATION",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/contracts-and-premises/openssl-free-remaining-indirect-callbacks/README.md; user decision 2026-11-21 approved 'Yes, new card later' for SSL_set_quic_tls_cbs.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Extend C04.19.3 and rule 12n (with Lean parity) to read OSSL_DISPATCH initializer registrations, declare SSL_set_quic_tls_cbs, and narrow SSL_free's premise.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "OPENSSL-SLOT-REGISTRATION-INTO-RESULT",
+    "class": "ACTIONABLE",
+    "evidence": "proof/QCore/OpensslReleasedSlots.lean:322 and providers/quirin-provider-openssl/contracts/openssl/pkcs12.qv:121; user decision 2026-11-21 approved 'Yes, new card later' for X509_CRL_METHOD_new.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Extend C04.19.3 and rule 12n (with Lean parity) to allow slot registration into `result`, declare X509_CRL_METHOD_new, state crl_meth_free on frees, and drop the remaining premise.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "SP2-SHIPPED-PROVIDER-PROSE-BAN",
+    "class": "DISCHARGED",
+    "evidence": "Discharged by SP5-GLOBAL-PROSE-PREMISE-BAN (docs/reports/sp5-global-prose-premise-ban/README.md and integration-amendments.json, missed at matrix application): crates/qcore-contract/src/contract_loader.rs:4701 refuses string premises unconditionally with QF001 across every crate, verified by compiler/tests/contract_inherit_qcore_provider.rs:857.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "SP5-GLOBAL-PROSE-PREMISE-BAN",
+    "class": "DISCHARGED",
+    "evidence": "Discharged by SP5-GLOBAL-PROSE-PREMISE-BAN (docs/reports/sp5-global-prose-premise-ban/README.md and integration-amendments.json, missed at matrix application): qcore_frontend::premise_formula::premise_clause and crates/qcore-contract/src/contract_loader.rs:4701 refuse string premises everywhere with QF001, with audited Lean QCore.PremiseFormula.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "GATE-SLOT-DRAIN-BLOCKERS-POLL-LOCKS",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/gate-slot-test-flakes/README.md; Gate.audit_holders still reports probing lane waiters as blockers on drain give-up.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Apply slot_hold_is_poll filtering inside Gate.audit_holders and add a test freezing a probe during a drain give-up.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "RK-TOPIC-PARTITION-CONSTRUCTORS-UNVALIDATED",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/rk-topic-partition-list-constructors/README.md; 3 declared owned constructors remain unvalidated assumptions backing 2 Safe rows.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Validate rd_kafka_topic_partition_list_{new,copy} and rd_kafka_topic_partition_copy (member realloc, element copy, toppar ref) or record their permanent refusal.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "RK-TOPIC-PARTITION-LIST-ADD-ELEMENT-POINTER",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/rk-topic-partition-list-constructors/README.md; rd_kafka_topic_partition_list_add returns an array element pointer invalidated by the next add/realloc (co-blocks 22 rows).",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Add a borrowed-until-mutation result form (or invalidate element borrows on container mutation) and declare rd_kafka_topic_partition_list_add.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "REGISTRY-UNDECIDED-CALL-POISONS-EVERY-BINDING",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/nullable-lazy-constructor-in-loop/README.md; callback-registry-undecided refusal poisons unrelated bindings instead of applying rule 10a's frame.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Apply rule 10a's sparing frame when a contract call refuses with callback-registry-undecided, keeping the refusal itself, and re-measure.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "UNCONTRACTED-ARM-JOIN-NULLABLE-LEAF",
+    "class": "ACTIONABLE",
+    "evidence": "Verified both callees (rd_kafka_topic_partition_list_intersection_by_id, rd_kafka_buf_read_topic_partitions) are still undeclared in providers/.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Declare rd_kafka_topic_partition_list_intersection_by_id and rd_kafka_buf_read_topic_partitions as owned results in qcore-provider-librdkafka and re-measure.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "FLAG-CORRELATED-RELEASE",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/nullable-lazy-constructor-in-loop/README.md; boolean-flag-guarded release of a conditional allocation (`balance` in rdkafka_sticky_assignor.c) stays refused.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add path correlation between a boolean local and a binding written on the same arm (neither overwritten after) with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "OWNED-RESULT-ELEMENT-STORE-READ-AS-DISCARD",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/owned-constructor-out-delivery/README.md; storing an owned result into an array element still reports misleading `discarded owned result`.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Name the element-destination refusal distinctly in legacy_classify.rs (keeping rows Unknown) instead of falling through to discarded-owned-result.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "PASS-CORRELATED-LOOP-ALLOCATION",
+    "class": "ACTIONABLE",
+    "evidence": "crates/qcore-c-gateway/tests/chained_assignment.rs:115 and docs/agents/rules/74k.md:56; `for (pass=0; pass<2; pass++) if (pass==0) safe=alloc();` reports a false provisional Unsafe leak on rd_kafka_sasl_safe_string.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add counted-loop pass correlation (or name uncorrelated re-acquisition as Unknown instead of provisional leak) and re-pin chained_assignment.rs.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "LATER-DECLARATOR-PIECE-CLANG-NODE",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/later-declarator-initialiser/README.md; rule 74k splits declarators without Clang VarDecl nodes, refusing casts and non-literal scalars.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Attach each split declarator's Clang VarDecl node (or synthetic single-DeclStmt), lift the cast/non-literal declines, and extend splitting to `for` clauses.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "SP10-NATIVE-RECEIPT-INTERPRETATION-PROSE",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/sp10-formal-binding-descriptions/README.md; cjson_local_binding's native-domain receipt still carries English interpretation strings outside QF005.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Replace English interpretation strings in cjson_local_binding's native-domain receipt with typed term references and migrate the receipt digest.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "SP10-RETIRE-HISTORICAL-BINDING-PRODUCERS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified crates/qcore-contract/examples/plugin_binding_catalog.rs and quant_binding_migration.rs still exist on disk and are untested.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Remove the two historical binding producer examples (or retarget them to typed formula inputs with a replay test).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "K1-FUNCTION-POINTER-ACTUAL-BESIDE-ACCESS",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/wave-48/k1-call-actual-access/README.md; 17 sole-blocker functions pass function-pointer actuals to uncontracted run-defined callees alongside memory reads.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Declare or validate callback-position contracts for rd_list_init/copy_to, rd_kafka_timer_start0, rd_kafka_q_serve_maybe_consume, and rd_map_init.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "K1-LOG-MACRO-ACTUALS",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/wave-48/k1-call-actual-access/README.md; 1,085 sites on 514 Unknown rows (10 sole-blocked) call librdkafka log macros with memory-reading/ternary/nested-call actuals.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Run a unit census of call-argument refusals at rd_kafka_dbg/rd_kafka_log/rd_rkb_dbg sites and implement the named readers while keeping rd_kafka_log0's premises.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "K1-CALL-THROUGH-FORMAL-POINTER",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/archive/wave-48/k1-call-actual-access/README.md; 4 sole-blocker functions call through an open formal function pointer (`cmp(rl->rl_elems[i], ...)`).",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide whether to introduce a comparator-class contract on formal function pointers or record that calls through open formal function pointers stay Unknown."
+  },
+  {
+    "id": "K1-RECORD-ARRAY-DECAY-ACTUAL",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/wave-48/k1-call-actual-access/README.md; array-of-records decay (`poll(rktrans->rktrans_pfd, ...)`) sole-blocks rd_kafka_transport_poll.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Extend rule 14c's array-decay arm to arrays of pointer-free/fnptr-free records with Lean parity and pointer-member near-miss fixtures.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "K1-TYPEDEF-ROOT-BOUND-MEMBER-ADDRESS",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/wave-48/k1-call-actual-access/README.md; W44's lexical recogniser types `struct T *` bases only, refusing typedef-spelled bound roots.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Add rule 61's complete non-union struct typedef resolution to W44's lexical recogniser, keeping per-base flow obligations and Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "K1-SCALAR-PRODUCT-CALL-OPERAND",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/wave-48/k1-call-actual-access/README.md; `31 * d_len(s)` at the end of a return/init is misread as a dereferenced call `* d_len(`.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Recognize binary `*` after an operand end as multiplication in the lexical call classifier (matching rule 74g) with fixtures.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "K3-ACQUIRED-RECORD-CALL-RESULT-STORES",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/wave-48/k3-pointer-valued-stores/README.md; 11 sole-blocker rows store owned call results into freshly acquired records but fail an unisolated B08/rule-61 premise.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Run a parity census of which B08/rule-61 premise the 9 librdkafka constructors fail on current, then lift the narrow gap with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "K3-DERIVED-STORE-LOCAL-COPY",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/wave-48/k3-pointer-valued-stores/README.md; pointer arithmetic over a local copy of a destination pointer sole-blocks 2 rows (nanopb buf_write, LZ4_renormDictT).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Extend rule 10v to a local initialized once from the destination place, never rebound, with no intervening write to the place/object, with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "K3-SELF-OR-LITERAL-ERRMSG-STORE",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/wave-48/k3-pointer-valued-stores/README.md; nanopb's PB_RETURN_ERROR comma return accounts for 71 leaves on 34 Unknown rows.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Admit `(place = place ? place : literal), constant` in rule 10v and return expressions with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "K3-STATIC-RESULT-POINTER-STORES",
+    "class": "STALE-WORDING",
+    "evidence": "EVP_sha256 and EVP_sha512 are now declared in providers/quirin-provider-openssl/contracts/openssl/evp_digest.qv:32,42 with resource_return_none(); EVP_sha1 remains undeclared, and a static-storage result clause plus rule 10v reading remain open.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "K5-CALL-RESULT-BASE-LOADS",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/wave-48/k5-local-origin-aliases/README.md; rule 77 does not root member loads at locals bound to return_none/borrowed_from call results (sole-blocks 2 rows).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add a rule-77 root class for locals bound only to return_none or borrowed_from contracted/summarized calls, with fixtures and Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "K5-BUILTIN-EXPECT-ROOT-CLOSURE",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/wave-48/k5-local-origin-aliases/README.md; custody closure binds roots inside `__builtin_expect` actuals (sole-blocks rd_kafka_timers_next).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Unwrap `__builtin_expect(E, K)` to `E` in rule 5b's custody closure (matching rule 5h) with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "K5-LOOP-CARRIED-LOADED-DEREFERENCE",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/wave-48/k5-local-origin-aliases/README.md; conditionally loaded local dereferenced in a loop sole-blocks pack_header (cmt_encode_msgpack.c).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Diagnose why the loop dereference refuses the premised binding (rule 14n/11d) and admit it where the per-iteration premise holds, with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "K7-CTYPE-TABLE-READS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified `__ctype_b_loc` is still undeclared in providers/quirin-provider-libc; sole-blocks 4 rows on current.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Declare `__ctype_b_loc` in quirin-provider-libc with a static-table result and admit scalar element reads `(*__ctype_b_loc())[c]` with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "K7-OWN-ARRAY-ELEMENT-PLACES",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/wave-48/k7-residual-causes/README.md; block-scope array element places `exp[i].in` sole-block 4 rows on current.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Admit no-hop `.` and `[]` places on block-scope automatic (and premised static) arrays without a root premise (as rule 12j does for records), with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "K7-UNION-MEMBER-ADDRESS-ACTUAL",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/wave-48/k7-residual-causes/README.md; `&P->internal_donotuse` on union LZ4_stream_u sole-blocks 2 rows.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Admit interior union-member address actuals at borrowed formals under rule 10w's punning check with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "K7-CALL-IN-SUBSCRIPT-INDEX",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/wave-48/k7-residual-causes/README.md; `return hdr->counts[f(hdr, b, s)];` sole-blocks rd_hdr_getCountAtIndex.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Lower an identity-summary scalar call in a return subscript index before the subscript read (rule 63 ordering) with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "K7-OFFSET-RESIDUAL-FORMS",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/wave-48/k7-residual-causes/README.md; `(b + 1)->n`, `*((s + i) + j)`, and `s += *(a + i)` stay refused (0 sole-blocker rows on current).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Extend rule 78 to offsets under `->`, nested offsets, and compound assignments with fixtures and Lean parity when needed.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "MEMBER-EFFECT-STORES-CALLER-HALF",
+    "class": "ACTIONABLE",
+    "evidence": "docs/agents/rules/38k.md:78; rule 38k withholds summaries for bodies handing owned values into formal members, keeping all callers uncontracted.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Add a member-handoff summary form read at direct calls (creating CG11 field links for tracked parents, checking custody-free old values for untracked) with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "MEMBER-EFFECT-STORES-BORROWED-USE-AFTER",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/gateway-and-clang/member-effect-stores/README.md; rule 38k refuses borrowed reads/writes of the handed-off member after the store.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Admit borrowed uses of a rule-38k handed-off member after the store when no intervening call can release/rebind it, with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "MEMBER-EFFECT-STORES-REALLOC-SELF",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/gateway-and-clang/member-effect-stores/README.md; `P->F = rd_realloc(P->F, n)` stays refused because rd_realloc is declared nullable.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Establish a rule-37 checked non-null rd_realloc contract (with LIBC-REALLOC-SIZE-ZERO settled) and admit self-realloc in rule 38k with Lean parity.",
+    "depends_on": [
+      "LIBC-REALLOC-SIZE-ZERO"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "MEMBER-EFFECT-STORES-HOP-AND-ALIAS-ROOTS",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/gateway-and-clang/member-effect-stores/README.md; rule 38k refuses hand-off stores past a pointer hop or through a local alias of the formal.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add an owner premise for element hops and single-init non-escaping local aliases of formals in rule 38k, with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "K4-TYPEDEF-POINTER-FORMAL-ARITHMETIC",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/wave-48/k4-formal-custody-aliases/README.md; typedef'd `cfl_sds_t` formal subscripted in a loop + arithmetic actual sole-blocks metric_escape while `char *` is Safe.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Locate the reader distinguishing typedef'd pointer formals from spelled `char *`, desugar via C11 6.7.8p3 as in rule 62, and pin with a fixture pair.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "K4-RELEASE-BEFORE-NO-RETURN-SUMMARY",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/archive/wave-48/k4-formal-custody-aliases/README.md; mk_config_print_error_msg releases `path` then calls `exit()`, so W4 sees no normal exit.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide whether a body with no normal exit may be decided under `Released \u2227 no_return` (and what callers read) or remain Unknown."
+  },
+  {
+    "id": "ONIGMO-END-PROTOCOL",
+    "class": "USER-GATED",
+    "evidence": "providers/quirin-provider-onigmo/contracts/onigmo/init.qv:39; onig_end invalidates all previously created regex objects and runs end-call callbacks.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide whether to add a library-end invalidation clause/premise term and consumer for onig_end, or leave it as an observation/undeclared boundary."
+  },
+  {
+    "id": "ONIGMO-REGION-FREE-ARRAYS-ARM",
+    "class": "ACTIONABLE",
+    "evidence": "providers/quirin-provider-onigmo/contracts/onigmo/region.qv:53; onig_region_free's `free_self == 0` arm (interior array free only) is undeclared.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Add a second literal-argument arm (or interior-release clause) for onig_region_free(r, 0) with Lean parity in QCore.OnigmoContractPlugin.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "ONIGMO-RELEASER-KIND",
+    "class": "ACTIONABLE",
+    "evidence": "providers/quirin-provider-onigmo/contracts/onigmo/regex.qv:62; Onigmo regex/region objects use heap kind so plain free() would falsely discharge them.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Add dedicated pointer-carried resource kinds for Onigmo regex and region objects (C04.6) with Lean parity in QCore.KindedCustody.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "ONIGMO-OUT-SLOT-HOLDER",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/contracts-and-premises/onigmo-provider-plugin/README.md; onig_new retains enc/syntax in its out-slot object, currently over-approximated as `global`.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Discharge via RETENTION-FILE-SCOPE-OBJECT-ADDRESS (for static &OnigEncodingUTF_8/&OnigSyntaxRuby) or add an out-slot retention holder to C04.14.",
+    "depends_on": [
+      "RETENTION-FILE-SCOPE-OBJECT-ADDRESS"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "RETENTION-FILE-SCOPE-OBJECT-ADDRESS",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/contracts-and-premises/onigmo-provider-plugin/README.md; rule 12t classifies `&G` of a file-scope static object as `other` instead of `Retained::Static`.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Read `&NAME` for unshadowed file-scope static-storage variables as Retained::Static in rule 12t with fixtures and QCore.RetainedBy parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "OWNED-NULLABLE-NULL-CONSTANT-ACTUAL",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/contracts-and-premises/onigmo-provider-plugin/README.md; null pointer constants at resource_owned(p, nullable) are refused (blocks flb_regex_match/router_match).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Admit C04.5.1 null pointer constant spellings at resource_owned(p, nullable) positions as no object, with fixture and Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "RETAINING-OUT-SLOT-NULL-REFINEMENT",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/contracts-and-premises/onigmo-provider-plugin/README.md; null tests of an out slot written by a retaining declaration do not refine its nullable identity.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Apply null-test refinement to identities bound by route G through a retaining declaration's out slot, with fixtures.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "ONIGMO-FLUENT-BIT-WRAPPER-ROWS",
+    "class": "STALE-WORDING",
+    "evidence": "Four flb_regex_* wrappers (flb_regex_create, flb_regex_destroy, flb_regex_match in ra_decoder_regex.qv:150-164 and flb_regex_do in mp_array_json_regex.qv:95) are now declared; flb_regex_init, flb_regex_exit, and the src/flb_regex.c / src/flb_router.c Onigmo callers remain open.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "ONIGMO-RESULT-SETS",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/archive/contracts-and-premises/onigmo-provider-plugin/README.md; C09.4 admits result_set clauses from quirin-provider-libc only.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide whether to admit pin-time body-derived result_set clauses on user-crate declarations (starting with quirin-provider-onigmo) or keep C09.4 libc-only."
+  },
+  {
+    "id": "ONIGMO-DOCUMENTED-SERIES-HISTORY",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/contracts-and-premises/onigmo-provider-plugin/README.md; all quirin-provider-onigmo declarations state `documented \"6.1.2\"` from the vendored tree only.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Inspect older upstream Onigmo/Oniguruma doc/API tags, record digests in doc-snapshots.json, and lower version bounds accordingly.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "K2-BUILTIN-BIT-COUNTS",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/k2-bit-count-remainder/README.md; rule 94 discharged log2_floor, find_lsb_set_non_zero{,64}, and LZ4_NbCommonBytes; remainder is snappy find_match_length (get_unaligned64 xor + __builtin_expect guard), literal nonzero actuals, and `x == K` guards.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Strip `__builtin_expect` in rule 94's guard reader and admit pure-reader/load callees in xor-of-unequal (plus literal nonzero actuals / `x == K`), with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "K6-RETURN-IDENTITY-CAST",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/wave-48/k6-direct-position-access/README.md; `return (void *)rl->rl_elems[idx];` stays refused (sole-blocks rd_list_elem, which blocks 75 conditions).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Strip rule-12h QUALIFIER/identity pointer casts in typed_access_positions::value with released-root/fnptr/int-cast refusal fixtures and Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "K6-SWITCH-CONDITIONAL-TYPEDEF-BASE",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/wave-48/k6-direct-position-access/README.md; `switch (e ? e->t : 0)` on a typedef base sole-blocks rd_kafka_event_name.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Lower a switch controlling `?:` through a fresh scalar temporary (as rule 10z does) with fixtures and Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "K6-FILE-SCOPE-RECORD-SCALAR-STORE",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/archive/wave-48/k6-direct-position-access/README.md; rule 12j restricts scalar member stores to automatic storage, blocking 2 unit-test rows.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide whether to lift rule 12j's automatic-storage boundary for scalar member stores under rule 11h(3)-(4) (value carries no identity)."
+  },
+  {
+    "id": "K6-POINTER-DIFFERENCE-SCALAR",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/wave-48/k6-direct-position-access/README.md; `(size_t)(h->end - h->start)` sole-blocks LZ4HC_init_internal.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Read `P - Q` of two pointer loads as a scalar (with each load's per-hop obligation and identity-loss check) with Lean parity, or record refusal.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CONNECT-SDK-LOAD-PATH-DEPENDENCIES",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/provider-architecture/README.md:39 confirms standalone SDK `quirin-plugin load-path` still omits contract_dependencies.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Unify contract_dependencies generation between `quirin-plugin load-path` and `quirin-audit plugin views --write` (or document and check the two-step workflow).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CONNECT-BASELINE-SIDE-IDENTITY",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/quirin-audit-connect/README.md; `measure` leaves binary/bundles null on `baseline:` sides so `measure chain` refuses links through them.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Copy verified baseline manifest binary SHA-256, bundles, and inputs into `measure`'s side records so `measure chain` joins through baselines.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CONNECT-CHAIN-SHARED-TIP-COMPARISONS",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/quirin-audit-connect/README.md; `measure chain --step` cannot reverse a shared-tip comparison (`common->tip~`).",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Add optional reversed-step syntax (`--step RECORD#common->tip~`) to `measure chain` with fixture and Lean reversal parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CONNECT-PUBLICATION-CONSUMES-CHAINS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified `quirin-measure-chain` is absent from scripts/land.py; publish still compares one record against one baseline.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Teach `land.py publish` and `evaluation_profiles.py check --history` to consume `quirin-measure-chain/1` records, refusing incomplete chains and unattributed Safes.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CONNECT-COMPOSE-CURRENT-DIGESTS",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/quirin-audit-connect/README.md; `measure compose` reads locked reviewed digests only, missing unpinned/edited declarations.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Emit current normalized declaration digests in the host bundle/inventory record and read them in `measure compose`.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CONNECT-DEPENDENCY-OTHER-VIEWS",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/quirin-audit-connect/README.md; `resource_contract_dependency` is accepted in resource-v1 only, refused in bounds/outer loaders.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Support declared contract dependencies in bounds-v1 and outer-v1 loaders using the shared reader and resolver.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CONNECT-RESOLVER-ITERATION-PARITY",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/quirin-audit-connect/README.md; QCore.MeasureConnect.Held is inductive while Rust `connect::resolve` iterates to a fixed point without a Lean equivalence proof.",
+    "effort": "S",
+    "area": "proof",
+    "next_step": "Model the fueled fixed-point iteration in QCore.MeasureConnect, prove equivalence with `Held`, and bind Rust decision vectors.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "P0-NULL-SUMMARY-DECLARED-ASSUMPTION",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/priority0-remeasurement/README.md; NULL Safe rows resting on unvalidated declarations through a callee summary omit the declaration from published assumptions (verdict-contract gap).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Propagate a callee summary's declared-result assumptions into the summary record and every caller row using it, with fixture and Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "P0-UNIT-TEST-ASSERTION-PATH-LEAKS",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/priority0-remeasurement/README.md; 3 provisional Unsafe librdkafka unit tests leak only on unvalidated assertion-failure exits.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Validate the failing assertion callees' feasibility (ut_ack_get_type, verifyValidityAndBalance0) or scope assertion-failure test exits cleanly with a fixture.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "P0-EVIDENCE-ONLY-UNATTRIBUTED",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/priority0-remeasurement/README.md; 495 evidence-only row-steps across r41-r73 lack per-landing pinned-route attribution.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Run pinned-route measure comparisons across the unmeasured r41-r73 landing gaps to attribute the 495 evidence-only row-steps.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CONNECT-DECLARED-REVISION-BLOCKS",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/priority0-remeasurement/README.md; `measure chain --declared` refuses PREDICTION.md files with >1 measure-prediction block and lacks derived labels/slot budget.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Define a revision-block selection rule in `measure chain --declared`, add source labels to derived unit attributions, and set a slot memory budget for chains.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CONNECT-CHAIN-NULL-PROPERTY",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/priority0-remeasurement/README.md; `measure chain` reconciles resource-custody rows only, omitting `c.null.deref.v1`.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Extend `measure chain` to reconcile and attribute every published property (including `c.null.deref.v1`) and check-outcome changes.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CONNECT-CHAIN-FIGURE-CHECKPOINTS",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/priority0-remeasurement/README.md; non-joining landing records are ignored, hiding cancelling moves inside a step.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Accept non-joining equal-input landing records as intermediate figure/row checkpoints in `measure chain` to surface cancelling moves.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "RETURN-FAMILY-RESOLVED-QUALIFIED-CAST",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/gateway-and-clang/type-group-qualified-pointer/README.md; `legacy_return_family::cast_target` refuses qualified pointer casts like `(long * const)`.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Admit `POINTER_QUALIFIERS` after `*` in `legacy_return_family::cast_target` with a soundness proof (C11 6.5.4p5/6.7.3p5) and end-to-end pins.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "TYPE-GROUP-NESTED-DECLARATOR",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/gateway-and-clang/type-group-qualified-pointer/README.md; `cast_semantics::type_group_open` misses nested abstract declarators (`(int (*)[4])`), `_Atomic(T)`, and attributes (soundness gap in admitting direction).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Parse balanced C11 6.7.7 direct abstract declarators, `_Atomic(T)`, and attributes in `cast_semantics::type_group_open`, preserving the only-refuses-more Lean invariant.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "TOKEN-CAST-READERS-QUALIFIED-POINTER",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/gateway-and-clang/type-group-qualified-pointer/README.md; four token cast readers refuse pointer casts with qualifiers after `*`.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Route the four token cast readers (`cast_place`, `strip_pointer_cast`, `uncast`, `cast_of_operand`) through rule 74u's `POINTER_QUALIFIERS` helper with direction checks.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "RETURN-CALL-ACTUAL-NULL-UNTRACKED-ROOT",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/untracked-base-null-join/README.md:80 confirms `k_read(p->n, 0, 0)` with null untracked `p` is still `Safe` (active soundness bug).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Attach family S's base obligation to borrowed_actual.rs dereferenced never-bound roots so possibly-null roots refuse with unknown_alias, with end-to-end pins and Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "RETURN-FAMILY-CONDITIONAL-GROUP-WALK-NESTED",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/gateway-and-clang/return-family-arith-walk-conditional/README.md; rule 74x's `conditional_group_access` misreads outer conditional parens around a nested conditional in an arm sum.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Apply rule 82's outer-arm crossing logic to rule 74x's `conditional_group_access` in legacy_return_family.rs with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "GATE-SCOPE-READ-CENSUS-COVERAGE-EDGE",
+    "class": "SUPERSEDED",
+    "evidence": "Superseded by GATE-SCOPE-READ-CENSUS-FLOOR (docs/reports/fb-backlog-accounting/README.md), which tracks the exact same scripts/tests/test_gate_scope_census.py::test_the_census_covers_the_suite 0.9 coverage floor with updated unit counts (703/781 vs 671/745) and is the active ID referenced across 9 test/report files.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "NULL-JOIN-CORRELATED-GUARD",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/untracked-base-null-join/README.md; commit b03223c45 addressed source_observations.rs only, not null_deref/rule 83's correlated guard.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Narrow a joined target-free binding on a guard of the name it was copied from (or allow target-free unknown null-test narrowing) with Lean parity and pins.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "RETURN-FAMILY-UNTAKEN-ARM-DIRECT-BASES",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/gateway-and-clang/return-family-conditional-constant-pruning/README.md; rule 74z prunes rule 74x bases only, leaving old family S tests reading untaken arms of `0 ? p->n : q->n`.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Prune unevaluated constant-condition arm token ranges in family S's older direct/walk/may-bind tests with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "RETURN-AST-ROUTE-REVERSED-SUBSCRIPT-DEREF",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/gateway-and-clang/return-family-untracked-reversed-subscript/README.md; an older typed route admits `return n[q[0]];` as Safe before family S refuses it (unassessed soundness direction).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Locate the typed route admitting `n[q[0]]`, verify it tracks pointer operand and `q[0]` custody or refuse it, and pin end-to-end.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "KEEP-OR-DELIVER-OWN-ROW",
+    "class": "ACTIONABLE",
+    "evidence": "crates/qcore-c-gateway/tests/op_constructor_declarations.rs:679; keep-or-deliver functions still keep rule 74l's Unknown refusal on their own row.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Decide keep-or-deliver callees' own rows under their two validated entries with a re-derivable certificate (or record Unknown as final).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "SLOT-NULL-TEST-ORDINARY-BUILDS",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/archive/language-and-tooling/call-with-deref-actual/README.md:287; `*NAME == NULL` only refines inside rule 85's validation builds, refusing in W4 builds.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Allow `*NAME` null tests to refine an Out-slot formal's binding in ordinary/W4 builds (with slot-pointer deref premise) with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "LINKAGE-PREMISES-BLOCK-RERENDER",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/connect-adopt-declared-dependencies/README.md; `premises { ... };` blocks have not been exercised in bounds, outer, or model vocabularies.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Add a fixture per non-resource vocabulary exercising a `premises { ... };` block of its own clauses (or explicitly refuse by name).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "FB-LEDGER-RECOMPUTED-CHARGE",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/fb-backlog-accounting/README.md; fs_chunks_size discharges subtract recomputed real size rather than charged diffs (premise P-LEDGER-RECOMPUTED-CHARGE).",
+    "effort": "M",
+    "area": "proof",
+    "next_step": "Prove that flb_input_chunk_update_output_instances diffs telescope to flb_input_chunk_get_real_size at removal (or track per-chunk charged size) with a native control.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "FB-LEDGER-ADVISORY-LIMITS",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/fb-ledger-mem-buf-limit-bound/README.md; user decision 2026-11-28 certified mem_buf_limit (+W) only, leaving max_chunks_up with cio_chunk_up_force and storage.backlog.mem_limit uncertified by user choice.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide whether to certify bounds for max_chunks_up (with cio_chunk_up_force) and storage.backlog.mem_limit's batch overshoot, or keep them permanently uncertified."
+  },
+  {
+    "id": "GATE-SCOPE-READ-CENSUS-FLOOR",
+    "class": "ACTIONABLE",
+    "evidence": "scripts/tests/test_gate_scope_census.py:78 still enforces `len(present) > 0.9 * len(self.units)`, blocking any card that adds a root integration test binary.",
+    "effort": "S",
+    "area": "CI",
+    "next_step": "Re-record docs/reports/gate-scope-precise-selection/read-census.json via scripts/gate_read_census.py (or replace the 0.9 ratio with an explicit unobserved-units check).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "FB-LEDGER-SIGNEDNESS-SITES",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/fb-backlog-accounting/README.md; sb.c:317-324 dead `size_t < 0` test and sb.c:549-575 `size_t`/`ssize_t` comparison rest on unchecked premises.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Add checked readings of the store-type premise (sb.c:317) and positive required_space caller precondition (flb_input_chunk.c:1127) against the pinned bodies.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "G1-EXCLUDED-CAPABILITIES-WITHOUT-CHECKER",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/g1-closure-record/README.md; EventTraces, Concurrency, and TranslationUnitProjection have no trusted-core WitnessChecker (always Unknown).",
+    "effort": "L",
+    "area": "proof",
+    "next_step": "Implement a trusted-core WitnessChecker, core-derived inventory, positive/negative verify_v2 controls, and Lean parity for each excluded capability (or record uncertifiable).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "G1-EXCLUDED-EMPTY-SCOPE-ARGUMENT",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/g1-closure-record/README.md; VP02 containment refuses every empty scope as Unknown for lack of an independently checked no-obligations argument.",
+    "effort": "M",
+    "area": "proof",
+    "next_step": "Design and implement a core-derived, independently checked no-obligations argument for genuinely empty scopes (refusing provider-asserted ones) with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "G1-WM-CERTIFICATE-MODEL-IDENTITY",
+    "class": "ACTIONABLE",
+    "evidence": "Verified crates/qcore-core/src/weak_memory.rs: C11ExecutionCertificate still has only `{event_count, happens_before, source_observation}` with no model/profile identifier (verdict-contract gap).",
+    "effort": "S",
+    "area": "runtime",
+    "next_step": "Add memory model standard, fragment, and checker version fields to C11ExecutionCertificate and propagate them into published verdicts with tests.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "G1-WM-MIXED-SIZE-ROUTE-CONTROL",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/g1-closure-record/README.md; no executed C-source control verifies the atomic route refuses union, char-pointer, or bit-field mixed-size accesses to atomic objects.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Add executed C-source refusal controls for mixed-size union, char-pointer, and bit-field accesses to atomic objects (and fix any wrongly admitted case).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CALLEE-EFFECT-RESOURCE-VOCABULARY",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/connect-libc-effect-claims/README.md; libc task/defer effects live in literal-fact libc/callee_effects.qv outside resource-v1 and contracts.lock.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Add a `resource_task_effect(none)` predicate to resource-v1 (spec, grammar, loader, Lean) and migrate libc/callee_effects.qv so dependents can link via linkage_contract_v1.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CALLEE-EFFECT-OWNER-GENERAL",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/connect-libc-effect-claims/README.md; QL010 checks task/defer effect ownership for libc callees only.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Generalize QL010 using a callee-to-owner-crate map so non-libc effect declarations are enforced in their owning crates too.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "OTEL-PROTO-PHASE-B",
+    "class": "DISCHARGED",
+    "evidence": "Discharged by OTEL-PROTO-PHASE-B1 (B1), OTEL-PROTO-NULL-CONDITIONAL-READING (B2+B3), and its completed landing measurement in docs/reports/otel-proto-null-conditional-reading/integration/README.md (integrate/r43, base 431700364 -> tip 2f9bbaa66, native-comparison.json.gz, 13 predicted null rows + request_data_point_count Unknown -> Safe).",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "OTEL-PROTO-SPAN-TYPE-ABSENT",
+    "class": "BOUNDARY",
+    "evidence": "docs/reports/otel-proto-phase-b1/integration-amendments.json:19 and providers/quirin-provider-fluent-otel-proto/protocol-identity.json; upstream vendored v1.10.0 generated code omits Span.type (field 17), permanently recorded as not decodable on the adopted vendored basis.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "OTEL-PROTO-PROCESSCONTEXT-ABSENT",
+    "class": "BOUNDARY",
+    "evidence": "docs/reports/otel-proto-phase-b1/integration-amendments.json:19 and providers/quirin-provider-fluent-otel-proto/protocol-identity.json; upstream vendored v1.10.0 generated code omits ProcessContext, permanently recorded as not decodable on the adopted vendored basis.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "OTEL-PROTO-STALE-PPROFEXTENDED",
+    "class": "DISCHARGED",
+    "evidence": "Discharged by OTEL-PROTO-PHASE-B1: providers/quirin-provider-fluent-otel-proto/protocol-identity.json:92-93 explicitly excludes pprofextended.pb-c.{c,h}, scripts/generate.py:52 skips STALE, and src/lib.rs:226-240 asserts the exclusion.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "OTEL-SITES-ENCODER-CONSTRUCTION",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/otel-proto-audit/README.md; 173 OTel encoder sites stay not-determinable because scripts/otel_proto_sites.py does not track encoder construction.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Extend scripts/otel_proto_sites.py with a construction-aware reader across unit calls and reclassify the 173 encoder sites.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "OTEL-SITES-CALLEE-CHAINS",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/otel-proto-audit/README.md; 17 OTel sites pass protobuf fields through parameter copies or chains deeper than 3.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Extend scripts/otel_proto_sites.py's interprocedural reader for parameter copies and deeper chains and reclassify the 17 sites.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "OTEL-SITES-ARRAY-WITHOUT-COUNT",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/otel-proto-audit/README.md; 15 encoder sites pass repeated arrays without `n_x` count.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Extend scripts/otel_proto_sites.py to read callee-side bounds (NULL-terminated or separately passed length) for the 15 encoder sites.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "OTEL-SITES-BYTES-TO-CALLEE",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/otel-proto-audit/README.md; 13 OTel sites pass bytes `data` to callees (including memcpy/memcmp where NULL+0 is UB in C17).",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Audit each of the 13 callees' handling of `(NULL, 0)` (flagging C17 memcpy/memcmp UB sites) and classify them in scripts/otel_proto_sites.py.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "OTEL-SITES-CROSS-UNIT-CALLEE",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/otel-proto-audit/README.md; 11 OTel sites pass sub-messages/arrays to callees in other units.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Extend scripts/otel_proto_sites.py to read or declare the cross-unit callees for the 11 sites.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "OTEL-SITES-ENUM-TO-CALLEE",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/otel-proto-audit/README.md; 3 decoded OTel enum values are passed to cross-unit callees without checking unnamed int32 handling.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Audit ctr_span_kind_set, ctr_span_set_status, and msgpack_pack_uint64 for unnamed int32 enum values and classify the 3 sites.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "OTEL-ROUTE-COVERAGE",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/otel-proto-audit/README.md; 795 OpenTelemetry functions (generated descriptors, protobuf-c runtime, src/plugins OTel) are on no pinned route.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Add a selection/route covering Fluent Bit's OTel modules and measure their coverage.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "FB-CHUNK-LIFECYCLE-OUT-OF-FILE-CALLEES",
+    "class": "STALE-WORDING",
+    "evidence": "19 of the 24 named callees (cio_chunk_get_real_size, cio_chunk_lock, cio_error_get, flb_time_get, flb_hash_table_{get,del}_ptr, flb_routes_mask_clear_bit, flb_metrics_sum, flb_mp_count{_log_records}, flb_mp_validate_{log,metric}_chunk, flb_chunk_trace_destroy, flb_ring_buffer_{read,write,mark_flushed}, flb_input_rate_update, flb_utils_{size_to_bytes,bytes_to_human_readable_size}) are now declared in providers/; 5 named core callees (flb_chunk_trace_{do_input,pre_output}, flb_filter_do, flb_input_log_append_processed, flb_input_set_context) plus remaining ChunkIO callees stay open.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "FB-RETRY-LIFECYCLE-BODY-BLOCKERS",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/fb-retry-lifecycle-contracts/README.md; 64 retry-lifecycle callees stay blocked by their own non-Safe body rows (146 rows / 220 leaves).",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Work down the top body-blocker leaves from fb-retry-lifecycle-contracts/CENSUS.md so W4 summaries or checked declarations resolve their callers.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "FB-RETURN-LINKED-ELEMENT",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/fb-retry-lifecycle-contracts/README.md; flb_sched_timer_create returns an object already linked into sched->timers (8 lifecycle rows / 8 leaves).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add a result mode for an owned result already published into a formal's container (with gateway and Lean parity) and declare flb_sched_timer_create.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "FB-RETRY-CONTRACT-FIXTURES",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/fb-retry-lifecycle-contracts/README.md; 15 retry-lifecycle declarations in force have no Rust test loading them as production text.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Add positive and violating-body fixtures against production contract text for the 15 declarations in an existing test target.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "OTEL-PROTO-PHASE-B1-CALLER-PREDICTION",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/otel-proto-null-conditional-reading/PREDICTION.md; caller-prediction half discharged, leaving native/witness verification of the 2 provisional Unsafe ctraces rows (set_spans, set_scope_spans) open.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Run a native or witness check on the two provisional Unsafe allocation-failure leaks in ctraces set_spans and set_scope_spans.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "OTEL-NULL-SHORT-CIRCUIT-FORMAL",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/otel-proto-null-conditional-reading/README.md; cmetrics clone_array and clone_kvlist remain Unknown because the null walk does not evaluate the constant `result == SUCCESS` prefix.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Add constant-prefix loop-peeling or local integer-constant tracking in the null walk (gated cleanly) to decide clone_array and clone_kvlist.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "OTEL-NULL-UNPACKED-NO-WRITE-PREMISE",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/otel-proto-null-conditional-reading/README.md; rule 93's no-write premise on unpacked OTel messages is unchecked across callees.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide whether to implement an in-unit transitive protocol-record write summary to check rule 93's no-write premise across callees, or record it as a standing premise."
+  },
+  {
+    "id": "OTEL-NULL-STRING-BYTES-FACTS",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/otel-proto-null-conditional-reading/README.md; null walk ignores otp_string_nonnull, otp_bytes_data_iff_length, and proto3 optional has_ flags.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Propagate otp_string_nonnull and otp_bytes_data_iff_length through rule 93's well-formed mark in the null walk with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "LIBC-SIGACTION-ASYNC-HANDLER",
+    "class": "ACTIONABLE",
+    "evidence": "docs/agents/rules/10j.md:76; sigaction and atexit stay undeclared (asynchronous/exit-time kernel/runtime-held handlers).",
+    "effort": "L",
+    "area": "providers/contracts",
+    "next_step": "Design an asynchronous/exit-time handler effect class (requiring async-signal-safe custody-neutral handlers) with Lean parity, or record as a permanent boundary.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "FB-MBL-APPEND-REGION-IMPORT",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/fb-mbl-append-region-import/README.md; rule 11l(7) region reading landed, leaving only the verbatim `c_data`/`c_size` indeterminate out-parameter read after ignored cio_chunk_get_content return.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide how to handle indeterminate out-parameter reads in route T (options: read LP64 scalars/pointers as marked indeterminate symbols [recommended], add a callee-success premise, or keep the refusal)."
+  },
+  {
+    "id": "RSCM-NONZERO-ARGUMENT-PREMISE",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/rust-side-contract-migration-2/README.md:243; bit_count_builtins::BUILTINS cannot move to a provider without a nonzero-argument site premise and builtins provider.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "After RSCM-COMPILER-BUILTINS-PROVIDER, add a nonzero-argument site premise clause and migrate rule 94's bit-count table to provider declarations.",
+    "depends_on": [
+      "RSCM-COMPILER-BUILTINS-PROVIDER"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "RSCM-VALUE-IDENTITY-BUILTINS",
+    "class": "ACTIONABLE",
+    "evidence": "crates/qcore-c-gateway/src/list_length_bound.rs:81; `__builtin_expect` transparency is hardcoded in 11 gateway modules.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "After RSCM-COMPILER-BUILTINS-PROVIDER, add a value-identity result clause and replace the 11 hardcoded `__builtin_expect` checks with one shared reader.",
+    "depends_on": [
+      "RSCM-COMPILER-BUILTINS-PROVIDER"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "RSCM-BYTE-WRITER-CLAUSE",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/rust-side-contract-migration-3/README.md; 7 differing byte-writer lists (18 names) reconciled in phase 3, awaiting per-reading literal facts and builtins provider.",
+    "effort": "L",
+    "area": "providers/contracts",
+    "next_step": "Declare per-reading literal facts (copies_into_argument, fills_argument, writes_bytes_argument) in libc/builtins providers and migrate the 7 gateway lists with parity.",
+    "depends_on": [
+      "RSCM-COMPILER-BUILTINS-PROVIDER"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "RSCM-NO-RETURN-OUTSIDE-CUSTODY",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/rust-side-contract-migration-2/README.md:244; null_deref/ast::NO_RETURN_BUILTINS and condvar_census keep hardcoded no-return tables.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Read declared `resource_no_return()` from the contract environment in null_deref and condvar_census, and design exit vocabulary for non-local/builtin exits.",
+    "depends_on": [
+      "RSCM-COMPILER-BUILTINS-PROVIDER"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "RSCM-MUTEX-THREAD-IDENTITY-SYNC",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/missing-contracts-47-libc-pthread/README.md; condvar_census mutex roles, pthread_cond_broadcast, and thread-identity calls lack resource_thread_sync operations.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Add mutex/thread-identity operations to resource_thread_sync (keeping broadcast refused per constraint 27) and migrate ProgramSyncTables with byte-identical census output.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "RSCM-THREAD-SPAWN-AFTER-LIBC-CALLBACKS",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/missing-contracts-47-libc-pthread/README.md; pthread_create (10 calls/10 files) stays undeclared and hardcoded in 4 census modules for lack of a spawned-entry clause.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Add a spawned-entry clause (spec, grammar, loader, Lean), declare pthread_create in libc/threads.qv, and migrate the 4 census modules with parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "RSCM-COMPILER-BUILTINS-PROVIDER",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/rust-side-contract-migration-2/README.md and phase 3; blocks 5 other RSCM entries (73+ hits: atomics, va_list, alloca, object_size, bit-counts, __builtin_expect, _chk).",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide where compiler builtin facts live: (a) new `quirin-provider-cc-builtins` provider crate (recommended), (b) quirin-provider-libc, or (c) keep builtins in Rust."
+  },
+  {
+    "id": "RSCM-REMAINING-A-AND-D",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/rust-side-contract-migration-3/README.md; class A (__errno_location) discharged in phase 3; 6 class D tables (219 hits) remain ready for literal-fact modules.",
+    "effort": "L",
+    "area": "providers/contracts",
+    "next_step": "Migrate the 6 remaining class D Rust tables (Fluent Bit census, chunkio LIFECYCLE_API, caller_frame, descriptor_observation, REGISTERED_RELATIONS, libcurl bindings) to owner literal-fact modules.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "FLB-SDS-CAT-ESC-CONSUMED-FAILURE",
+    "class": "ACTIONABLE",
+    "evidence": "Verified `flb_sds_cat_esc` is still undeclared in providers/; it may fail after consuming its string on an earlier reallocation.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Add a resource-v1 vocabulary form for failure-that-may-consume (or wait for upstream fix) and declare flb_sds_cat_esc with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "REALLOC-CO-ACTUAL-TOLERANT-CALLEES",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/flb-sds-realloc-contracts/README.md; rule 109 refuses every reallocating call naming the old object in another actual (0 measured rows on current/system).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Add a declared evaluation-order/scalar-value clause read by rule 109 (with Lean parity) when an audited route hits a co-actual realloc call.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-FB-BACKLOG-CIO-RESIDENCY-STATE",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/w45-fb-backlog-cio-residency-state/README.md; probe stopped at brief stop condition; requires prerequisites (W45-FB-BACKLOG-REFERENCE-VOCABULARY, MEMBER-CLOSURE-VOID-POINTER-SETTER-FORMAL, C04.13 inv 7) and a user decision.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Once prerequisites land, decide whether ChunkIO residency state enters the resource projection (as a state fact with a cio_chunk_is_up branch reader stating 0 => up and join elsewhere)."
+  },
+  {
+    "id": "RSCM-E2E-AUDIT-ROUTE",
+    "class": "ACTIONABLE",
+    "evidence": "crates/qcore-e2e-contracts/src/lib.rs:39; testing-only contract crate reaches gateway rule-48 tests only, not `quirin-audit`.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Add an audit-level end-to-end test running `quirin-audit` with a test-only load path including qcore-e2e-contracts without exposing it on production routes.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "MEMBER-CLOSURE-INTERNAL-BY-PRIOR-DECLARATION",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/member-closure-definition-identity/README.md; MemberFacts::internal checks storageClass on the definition only, missing prior `static` declarations (C11 6.2.2p4-5; soundness/attribution gap).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Walk Clang `previousDecl` in MemberFacts::internal to recognize definitions with internal linkage from a prior `static` declaration, with fixture and measurement.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CALL-BOUNDARY-ACCOUNT-RECORD",
+    "class": "ACTIONABLE",
+    "evidence": "scripts/call_boundary_acceptance.py:29; no route publishes `call_boundaries` yet so acceptance harness postconditions/equivalence groups stay `unavailable`.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Publish evidence-only `call_boundaries` from route G on both `current` and `contracts` routes (with Lean stripping theorem) and re-record the acceptance harness.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "PINNED-PRODUCTION-TEST-GROUP",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/append-region-memory/README.md; user decision 2026-12-02 approved splitting slow pinned-production unit tests into their own test group/CI step.",
+    "effort": "M",
+    "area": "CI",
+    "next_step": "Split the pinned Fluent Bit 046accf6 gateway unit tests into a dedicated feature-gated test target and CI step without dropping them from the landing gate.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "STD-MODULES-C11-THRD-JOIN",
+    "class": "ACTIONABLE",
+    "evidence": "Verified `thrd_join` is still undeclared in providers/quirin-provider-libc; rule 10q census binds POSIX `pthread_join` only.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Extend the rule 10q census binding to C11 `thrd_join`, state its int result write, and declare it under resource_thread_sync(thread, join).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "STD-MODULES-WINDOWS-API-CONTRACTS",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/std-modules-libc-contracts/README.md; 20 Windows API calls on the standard modules' Windows arms have no provider.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide whether to create a Windows API provider crate for the 20 standard-module calls or record that Windows arms stay outside the audit."
+  },
+  {
+    "id": "SYNC-PREPASS-WALL-TIME",
+    "class": "ACTIONABLE",
+    "evidence": "crates/qcore-audit/src/linker_parity.rs:25 and docs/agents/rules/110.md:28; sync_prepass still runs single-threaded >2h on Fluent Bit 1,421-entry DB (callee-memo draft hit 90 GiB RSS and was not landed).",
+    "effort": "L",
+    "area": "tooling",
+    "next_step": "Bound condvar_join_census's C5 path reader memory/steps over tests/internal roots, parallelize/cache sync_prepass by DB+contract digests, and verify byte-identical RunSyncFacts.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "AUDIT-DISPATCH-WINDOW-SERIALISES-HEAVY-UNITS",
+    "class": "ACTIONABLE",
+    "evidence": "crates/qcore-audit/src/parallel/dispatch_window.rs:16; code is landed, but tip timing/RSS/byte-identity measurement at 8 and 16 jobs was stopped for integration.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Run the timing-device base-vs-tip comparison at 8 and 16 jobs, verify byte-identity against base-j16-digests.txt, record tip unit-phase time and peak RSS, and retire.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CHECKPOINT-RESUME-REPAYS-PREPASSES",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/audit-wall-time-measure/README.md; `quirin-audit current --resume` still reruns member and sync pre-passes before reusing unit checkpoints.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Checkpoint member_prepass and sync_prepass products keyed by DB and contract digests so `--resume` skips them with byte-identical reports.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CHECKPOINT-COMPOSITION-OMITS-PRODUCTS",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/audit-wall-time-measure/README.md; checkpointed current runs omit `.components.json` and drop `callback_members.lifetime_protocols` from `.contracts.json`.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Compose `.components.json` and `callback_members.lifetime_protocols` from checkpoints (or fail closed) with a fresh-vs-checkpointed byte-identity test over all artifacts.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "AUDIT-SLOT-STALL-STOPS-CPU-BOUND-PREPASS",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/audit-wall-time-measure/README.md; gate_slot's 2 h stall detector kills CPU-bound sync pre-pass runs with exit 124 because no progress file is updated.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Emit periodic heartbeat updates to gate_slot's `--progress-file` during long single-threaded pre-passes (or retire with SYNC-PREPASS-WALL-TIME).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "AUDIT-MEMORY-PERFORMANCE-FOLLOW-ONS",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/audit-wall-time-measure/README.md; three performance/memory follow-ons from audit-memory-performance remain unprofiled on the current route.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Profile per-function Boolean-importer Clang parsing, CFG typed-access caching, and buffered Clang stdout/final products on current, then implement worthwhile wins with parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "DOWNSTREAM-CONN-CALLBACK-EFFECTS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified flb_downstream_conn_{release,event_resume,event_call_parent} are still undeclared in providers/quirin-provider-fluent-bit.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Add a callback-effect premise (or declare plugin drop_notification_callback wrappers) and declare the three downstream connection functions.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "DOWNSTREAM-TLS-CONDITIONAL-MODES",
+    "class": "ACTIONABLE",
+    "evidence": "providers/quirin-provider-fluent-bit/contracts/fluent_bit/downstream_tls_session.qv:49; flb_downstream_destroy, flb_tls_session_destroy, and flb_downstream_conn_get have conditional custody modes.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Add a constructor-flag premise, state-conditional release form, or transport-indexed result mode and declare the three functions.",
+    "depends_on": [
+      "FLB-OBJECT-FLAG-CUSTODY"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "FLB-OBJECT-FLAG-CUSTODY",
+    "class": "ACTIONABLE",
+    "evidence": "Verified flb_http_stream_destroy, flb_log_event_encoder_destroy, and flb_log_event_decoder_destroy remain undeclared because resource-v1 forbids field-dependent custody modes (C04.4).",
+    "effort": "L",
+    "area": "providers/contracts",
+    "next_step": "Design a constructor-origin kind/premise or caller-side flag correlation for `releasable`/`dynamically_allocated` destructors with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "FLB-INPUT-DOWNSTREAM-SET-RETENTION",
+    "class": "ACTIONABLE",
+    "evidence": "Verified providers/quirin-provider-fluent-bit/contracts/fluent_bit/http_common_downstream.qv:93 still declares flb_input_downstream_set as plain resource_borrowed while the body conditionally retains `stream` (active soundness bug).",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Withdraw the unsound plain-borrow declaration of flb_input_downstream_set from http_common_downstream.qv (fail-closed) or restate its conditional retention, and resync locks.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "LINKER-RUN-MEMBER-FACTS",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/fb-plugin-chunk-lifecycle-audit/README.md; `--function-linker` workers install no rule-12n RunMemberFacts, keeping 8 Safe/Pending lifecycle functions Unknown.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Serialize RunMemberFacts computed once within the linker's memory bound and pass them to isolated function-linker workers.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "LINKER-SYNC-CENSUS",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/fb-plugin-chunk-lifecycle-audit/README.md; `--function-linker` computes no 10p/10q RunSyncFacts (blocked by SYNC-PREPASS-WALL-TIME).",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Once SYNC-PREPASS-WALL-TIME makes sync_prepass affordable, compute RunSyncFacts once per linker run and pass the three string sets to workers.",
+    "depends_on": [
+      "SYNC-PREPASS-WALL-TIME"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "LINKER-LINK-STANDING",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/fb-plugin-chunk-lifecycle-audit/README.md; `--function-linker` cross-unit imports ignore rule-40 per-caller link standing.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Propagate rule-40 per-caller link standing into function-linker cross-unit imports so the linker reproduces standard-route cross-unit promotions.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "FB-PLUGIN-CB-INIT-EXIT-CUSTODY",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/fb-plugin-chunk-lifecycle-audit/census.md and r128-r131 integration reports; plugin cb_init/cb_exit context custody is unmodelled.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide what a plugin's cb_exit may do to a context pointer the caller still holds (instance list, flb_*_instance_exit/destroy) before declaring set_context/cb_exit."
+  },
+  {
+    "id": "FB-FILTER-PROCESSOR-CUSTOM-LIFECYCLE",
+    "class": "STALE-WORDING",
+    "evidence": "5 of the 16 named functions (flb_filter_new, flb_filter_set_property, flb_filter_instance_destroy, flb_custom_new, flb_custom_instance_destroy) are now declared in providers/quirin-provider-fluent-bit/contracts/fluent_bit/{instance_registry,ingest_filter_task_sqldb,plugin_instance_throttle}.qv; the remaining 11 and route selection stay open.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "FB-CHUNK-APPEND-TASK-DISPATCH-CONTRACTS",
+    "class": "STALE-WORDING",
+    "evidence": "flb_router_match is now declared in providers/quirin-provider-fluent-bit/contracts/fluent_bit/engine_sched_router.qv:101; the other 15 named callees and flb_task_route_* remain undeclared.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "FB-STORAGE-LIFECYCLE-CONTRACTS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified flb_storage_{create,destroy,input_create,input_destroy} and cb_sb_{init,exit} are still undeclared in providers/quirin-provider-fluent-bit.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Read and declare custody contracts for flb_storage_{create,destroy,input_create,input_destroy} and (after FB-PLUGIN-CB-INIT-EXIT-CUSTODY) cb_sb_{init,exit}.",
+    "depends_on": [
+      "FB-PLUGIN-CB-INIT-EXIT-CUSTODY"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "FB-THREAD-POOL-FLUSH-SIGNATURE-DRIFT",
+    "class": "ACTIONABLE",
+    "evidence": "Verified providers/quirin-provider-fluent-bit/contracts/fluent_bit/task_users.qv:117 still declares the 3-parameter signature `(task, out_ins, config)` while Fluent Bit 1a9b0d532 takes one `struct flb_output_dispatch *`.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Confirm declared-ABI withdrawal at 1a9b0d532 and re-declare/re-pin flb_output_thread_pool_flush for the current signature with provider lock sync.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CHUNK-LIFECYCLE-COMPOSITION-ON-ROUTES",
+    "class": "ACTIONABLE",
+    "evidence": "docs/reports/fb-plugin-chunk-lifecycle-audit/census.md; nine-leg chunk lifecycle composition runs only in compiler tests over vendored 66910c10 units, on no audit route.",
+    "effort": "L",
+    "area": "tooling",
+    "next_step": "Wire qcore_verification::chunk_lifecycle_coverage into an audit route so the nine-leg chunk lifecycle composition is computed and published on live inputs.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "LIBC-PTHREAD-TRYLOCK-CUSTODY",
+    "class": "ACTIONABLE",
+    "evidence": "Verified `pthread_mutex_trylock` is still undeclared in providers/quirin-provider-libc; C04.10/constraint 27 currently list try-locks as intentionally undeclared.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Amend C04.10, constraint 27, and rule 10q to admit a custody-only pthread_mutex_trylock declaration (no lock-state claim), declare/pin it in quirin-provider-libc, and verify census parity.",
+    "depends_on": [],
+    "user_decision": null
+  }
+]
