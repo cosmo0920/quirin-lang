@@ -1,0 +1,17 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "FQ-10-AUDIT-SLOT-STALL-STOPS-CPU-BOUND-PREPASS",
+  "base": "bfdd25118",
+  "measured_tip": "3ecd05d14",
+  "profiles": [],
+  "increment_paragraph": "**FQ-10-AUDIT-SLOT-STALL-STOPS-CPU-BOUND-PREPASS** (Batch C, base `bfdd25118`, discharges `AUDIT-SLOT-STALL-STOPS-CPU-BOUND-PREPASS`; tooling, no rule or Lean change; [report](../../reports/fq-10-audit-slot-stall-stops-cpu-bound-prepass/README.md)). The 10p/10q sync pre-pass ran for hours with no I/O and no progress line, so `scripts/gate_slot.py`'s 2 h audit stall deadline stopped a working opt-in `current` run (AUDIT-WALL-TIME-MEASURE: exit 124 at 2 h 10 min). The censuses now report progress: `qcore_c_gateway::census_progress` is a process-wide note sink (none installed: no note text is built), the 10q census notes each stage, each finished C5 test root (`k/n`, name, seconds) and each spawned entry, the thread-entry census its begin, files read and end, and the pre-pass each census's begin and end. `route_progress` installs the sink when progress is on and gains a progress file: `QCORE_AUDIT_PROGRESS_FILE` names a file every progress event rewrites, with or without the standard-error lines. `gate_slot.py` exports the file it watches as that variable (`--progress-file`, else an inherited one, else under a stall timeout `<receipt>.progress`, removed afterwards), so an audit slot run of `quirin-audit` reports progress through the pre-pass without `QCORE_AUDIT_PROGRESS`. A command that never writes the file leaves it absent, which is never progress, so the stall rule is unchanged for every other job. No verdict, lock or report byte moves; controls in `crates/quirin-source-analysis/tests/census_progress.rs`, `crates/qcore-audit/tests/route_progress_file.rs` and `scripts/tests/test_gate_slot_starvation.py`.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "AUDIT-SLOT-STALL-STOPS-CPU-BOUND-PREPASS",
+      "operation": "retire",
+      "why": "DISCHARGED by FQ-10-AUDIT-SLOT-STALL-STOPS-CPU-BOUND-PREPASS (tooling): the 10p/10q censuses report progress through qcore_c_gateway::census_progress (each stage, each finished C5 test root, each spawned entry; the thread-entry census's begin, files read and end), route_progress writes every event to QCORE_AUDIT_PROGRESS_FILE as well as to standard error, and scripts/gate_slot.py exports the progress file it watches as that variable (--progress-file, else inherited, else under a stall timeout <receipt>.progress), so an audit-slot run of quirin-audit shows progress inside the sync pre-pass. Controls: crates/quirin-source-analysis/tests/census_progress.rs, crates/qcore-audit/tests/route_progress_file.rs, scripts/tests/test_gate_slot_starvation.py. The pre-pass's length stays open as SYNC-PREPASS-WALL-TIME.",
+      "source": "docs/reports/fq-10-audit-slot-stall-stops-cpu-bound-prepass/README.md"
+    }
+  ]
+}
