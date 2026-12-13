@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "name": "fba-1-downstream-set-retention",
+  "description": "Card FBA-1 behaviour measurement: every unit that defines or calls flb_input_downstream_set at Fluent Bit 1a9b0d532.",
+  "groups": [
+    {
+      "library": "fluent_bit",
+      "label": "fb-input-downstream-set",
+      "files": [
+        "src/flb_input.c",
+        "src/http_server/flb_http_server.c",
+        "plugins/in_opentelemetry/opentelemetry.c",
+        "plugins/in_unix_socket/unix_socket.c",
+        "plugins/in_forward/fw.c",
+        "plugins/in_elasticsearch/in_elasticsearch.c",
+        "plugins/in_prometheus_remote_write/prom_rw.c",
+        "plugins/in_udp/udp.c",
+        "plugins/in_mqtt/mqtt.c",
+        "plugins/in_http/http.c",
+        "plugins/in_splunk/splunk.c",
+        "plugins/in_syslog/syslog.c",
+        "plugins/in_tcp/tcp.c"
+      ]
+    }
+  ]
+}

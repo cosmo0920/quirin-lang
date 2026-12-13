@@ -698,6 +698,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fb-teardown-destroy-declarations](archive/contracts-and-premises/fb-teardown-destroy-declarations/README.md) | FB-TEARDOWN-DESTROY-DECLARATIONS: rule 30 at a direct call, the parameter guard, and Fluent Bit's destroyers |
 
+| [fba-1-downstream-set-retention](fba-1-downstream-set-retention/README.md) | FBA-1: withdraw the plain-borrow declaration of `flb_input_downstream_set` |
+
 | [fba-2-callback-obligation-premise](fba-2-callback-obligation-premise/README.md) | FBA-2: CALLBACK-CANDIDATE-OBLIGATION-PREMISE |
 
 | [fba-3-constructor-registration-store](fba-3-constructor-registration-store/README.md) | FBA-3: a constructor's callback-parameter registration is a run store |

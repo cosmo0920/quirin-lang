@@ -15,8 +15,7 @@
 module contract;
 
 // Fluent Bit HTTP common request/response helpers, gzip content-encoding,
-// input downstream setup, and network read — resource-projection vocabulary
-// version 1 (`resource_view`).
+// and network read — resource-projection vocabulary version 1 (`resource_view`).
 //
 // Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
 // - `flb_http_request_set_header` (`src/flb_http_common.c:300`): validates and
@@ -30,10 +29,17 @@ module contract;
 //   buffers; borrows all arguments.
 // - `flb_http_set_content_encoding_gzip` (`src/flb_http_client.c:1506-1515`):
 //   delegates to `flb_http_add_header`; borrows `c`.
-// - `flb_input_downstream_set` (`src/flb_input.c:3442-3460`): enables thread
-//   safety and links `stream` into `&ins->downstreams`; borrows both arguments.
 // - `flb_io_net_read` (`src/flb_io.c:846`): reads up to `len` bytes from
 //   `connection` into `buf`; borrows all arguments.
+//
+// Fail-closed omission (withdrawn by FBA-1 / FLB-INPUT-DOWNSTREAM-SET-RETENTION):
+// - `flb_input_downstream_set` (`src/flb_input.c:3442-3460`): when
+//   `flb_input_is_threaded(ins)` holds, enables thread safety on `stream` and
+//   links `&stream->base._head` into `&ins->downstreams`, so `ins` conditionally
+//   retains `stream`. Contract specification C04.14 forbids reducing a retained
+//   pointer to a plain `resource_borrowed`, and C04.14.1 guards `resource_retained_by`
+//   only on an integer parameter, not on a field/predicate of `ins`. The
+//   declaration is withdrawn so callers fail closed (`Unknown`).
 
 extern fn flb_http_request_set_header(request: ptr<mut, u8>,
                                       name: ptr<mut, u8>,
@@ -87,15 +93,6 @@ extern fn flb_http_set_content_encoding_gzip(c: ptr<mut, u8>) -> i32
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(c);
-    ensures normal resource_return_none();
-};
-
-extern fn flb_input_downstream_set(stream: ptr<mut, u8>,
-                                   ins: ptr<mut, u8>) -> i32
-contract {
-    requires resource_contract_v1;
-    ensures normal resource_borrowed(stream);
-    ensures normal resource_borrowed(ins);
     ensures normal resource_return_none();
 };
 
