@@ -243,7 +243,7 @@ pub const REGISTRY: &[RuleEntry] = &[
             Placement { position: Position::StatementRewrite, order: None, arm: Some("removed-selection-expansion"), route: "selection_route::expand" },
             Placement { position: Position::Classification, order: None, arm: Some("removed-selection-entry"), route: "selection_route::row" },
         ],
-        lean: &["QCore.RemovedSelection", "QCore.RemovedSelectionSwitch"],
+        lean: &["QCore.RemovedSelection", "QCore.RemovedSelectionSwitch", "QCore.KeyedRemovedSelection"],
         document: "docs/agents/rules/33.md",
         reason_keys: &[],
         off: Off::Refuses,

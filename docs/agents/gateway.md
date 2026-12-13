@@ -11077,9 +11077,33 @@ that only when every arriving edge has it.
     representation premise, borrowed-from provenance or a lookup summary;
     publish a frame as an ordinary contract; admit a frame whose detach,
     lookup or release is not exactly the checked shape; or expand any other
-    call shape. String-keyed object lookup has no checked membership frame
-    and stays refused. Every promoted row remains conditional on `D`'s
-    `DeclaredAssumption` premise and `L`'s null premise.
+    call shape. Every promoted row remains conditional on `D`'s
+    `DeclaredAssumption` premise and `L`'s null/declared premise.
+
+    **String-keyed removed-selection extension** (card
+    `FL-01-W48-BOTTOM-UP-RESIDUAL-PLAN`, `legacy_lookup::read_keyed`,
+    `legacy_lookup::read_keyed_wrapper`, `SelectionKind::Keyed` in
+    `rule-33-removed-selection` and `legacy_selection.rs`). A *keyed selection
+    detach* `F` is a function `R *F(R *P, const char * [const] K)` whose
+    complete body is `{ R *T = W(P, K); return D(P, T); }` where `W` matches
+    the exact two-parameter keyed-lookup wrapper `{ return L(P, K, 0/1); }`
+    with a two-argument borrowed-from summary/contract in force, `L` matches
+    the exact read-only `child`/`next`/`string` keyed-lookup frame
+    (`get_object_item`) over a single complete record with mutable unqualified
+    `child`, `next` and `char *string` fields and a three-argument
+    borrowed-from contract in force, `D` has the exact same-item `Removed`
+    shape and `detach_list_representation` premise, and every participating
+    definition passes `runs_this_body`. A *keyed selection release* `G` is
+    `void G(R *P, const char * [const] K) { X(F(P, K)); }` for such an `F` and
+    nullable heap release `X`. Each keyed frame's own row validates under the
+    same selection entry (`materialize` + `accept_exit`) and carries both
+    `D`'s `detach_list_representation` premise and `L`'s declared lookup
+    assumption. Callers of keyed frames **never expand** (`callerExpand
+    .keyed = false`) and no `ResourceFunctionContract` is published for them,
+    so every caller keeps the uncontracted-call refusal until string-key
+    membership is tracked. `QCore.KeyedRemovedSelection` (15 audited theorems,
+    `AuditKeyedRemovedSelection.lean`, shared `frameVectors` and
+    `selectionVectors`).
 
     The rule's body is the package `crates/gateway-rules/rule-33-removed-selection`
     (card RULE33-PILOT: the frame bodies' word shapes, the caller expansion,

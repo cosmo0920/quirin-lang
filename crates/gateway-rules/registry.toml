@@ -250,7 +250,7 @@ placements = [
 [[rule]]
 id = "33"
 crate = "rule-33-removed-selection"
-lean = ["QCore.RemovedSelection", "QCore.RemovedSelectionSwitch"]
+lean = ["QCore.RemovedSelection", "QCore.RemovedSelectionSwitch", "QCore.KeyedRemovedSelection"]
 document = "docs/agents/rules/33.md"
 off = "refuses"
 placements = [

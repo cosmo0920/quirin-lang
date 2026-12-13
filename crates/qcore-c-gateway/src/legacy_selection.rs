@@ -78,7 +78,7 @@ use qcore_gateway_rule_api::traits::RulePackage;
 use qcore_gateway_rule_api::{BodyQuery, EntryRow, StatementExpansion};
 use rule_33_removed_selection::{
     Disposition, ExitFacts, FRAME_SPAN, ITEM_PLACE, MaterializeFacts, RESERVED, RemovedSelection,
-    Returned, Selected, ValidationRun, materialize as decide,
+    Returned, Selected, SelectionKind, ValidationRun, materialize as decide,
 };
 
 use super::{
@@ -149,6 +149,41 @@ fn signature(tokens: &[Token], function: &str) -> Option<(Vec<String>, String, S
     Some((pointee, owner.clone(), index.clone()))
 }
 
+/// `R * P , const char * [const] K`: the owner's pointee spelling, the two names.
+fn keyed_signature(tokens: &[Token], function: &str) -> Option<(Vec<String>, String, String)> {
+    let parameters = function_parameters(tokens, function)?;
+    let [Some(owner), Some(key)] = parameters.as_slice() else {
+        return None;
+    };
+    let (start, _) = find_function_body(tokens, function)?;
+    let (open, close) = function_parameter_range(tokens, function, start)?;
+    let list = words(&tokens[open + 1..close]);
+    let groups = list.split(|word| *word == ",").collect::<Vec<_>>();
+    let [first, second] = groups.as_slice() else {
+        return None;
+    };
+    let pointee = match *first {
+        [alias, "*", name] if name == owner && identifier(alias) => vec![(*alias).to_owned()],
+        ["struct", tag, "*", name] if name == owner && identifier(tag) => {
+            vec!["struct".to_owned(), (*tag).to_owned()]
+        }
+        _ => return None,
+    };
+    let valid_key = matches!(
+        *second,
+        ["const", "char", "*", name] | ["const", "char", "*", "const", name] if name == key
+    );
+    if !valid_key
+        || owner == key
+        || [owner.as_str(), key.as_str()]
+            .iter()
+            .any(|name| name.starts_with(RESERVED))
+    {
+        return None;
+    }
+    Some((pointee, owner.clone(), key.clone()))
+}
+
 fn small_body(tokens: &[Token], function: &str) -> Option<(usize, usize)> {
     let (start, _) = find_function_body(tokens, function)?;
     let end = matching(tokens, start, "{", "}")?;
@@ -180,6 +215,40 @@ fn release_shape(tokens: &[Token], function: &str) -> Option<(String, String, St
         function,
     )?;
     Some((owner, index, release, inner))
+}
+
+/// The cheap lexical shape of keyed `F`'s body.
+fn keyed_detach_shape(
+    tokens: &[Token],
+    function: &str,
+) -> Option<(Vec<String>, String, String, String, String)> {
+    let (start, end) = small_body(tokens, function)?;
+    let (pointee, owner, key) = keyed_signature(tokens, function)?;
+    let pointee_refs = pointee.iter().map(String::as_str).collect::<Vec<_>>();
+    let (detach, lookup) = rule_33_removed_selection::keyed_detach_body(
+        &words(&tokens[start..=end]),
+        &pointee_refs,
+        &owner,
+        &key,
+        function,
+    )?;
+    Some((pointee, owner, key, detach, lookup))
+}
+
+/// The cheap lexical shape of keyed `G`'s body.
+fn keyed_release_shape(
+    tokens: &[Token],
+    function: &str,
+) -> Option<(Vec<String>, String, String, String, String)> {
+    let (start, end) = small_body(tokens, function)?;
+    let (pointee, owner, key) = keyed_signature(tokens, function)?;
+    let (release, inner) = rule_33_removed_selection::release_body(
+        &words(&tokens[start..=end]),
+        &owner,
+        &key,
+        function,
+    )?;
+    Some((pointee, owner, key, release, inner))
 }
 
 fn same_item_detach(contracts: &ResourceContracts, detach: &str) -> bool {
@@ -240,6 +309,26 @@ fn borrowed_lookup(contracts: &ResourceContracts, lookup: &str) -> bool {
         && !contracts.lifetime_summary(lookup).is_some()
 }
 
+fn borrowed_keyed_lookup_3(contracts: &ResourceContracts, lookup: &str) -> bool {
+    contracts.contract(lookup).is_some_and(|contract| {
+        contract.parameters
+            == [
+                ResourceParameterMode::Borrowed,
+                ResourceParameterMode::Borrowed,
+                ResourceParameterMode::Borrowed,
+            ]
+            && contract.result
+                == ResourceReturnMode::Derived {
+                    parameter: 0,
+                    extent: DerivedExtent::Borrowed,
+                    nullable: true,
+                    const_dropped: true,
+                }
+            && !contract.has_container_effect()
+    }) && contracts.lifetime_contract(lookup).is_none()
+        && !contracts.lifetime_summary(lookup).is_some()
+}
+
 fn nullable_release(contracts: &ResourceContracts, release: &str) -> bool {
     contracts.contract(release).is_some_and(|contract| {
         contract.parameters == [ResourceParameterMode::Released { nullable: true }]
@@ -251,6 +340,21 @@ fn nullable_release(contracts: &ResourceContracts, release: &str) -> bool {
         && !contracts.retaining().contains_key(release)
         && !contracts.has_guarded_interface(release)
         && contracts.relational_contract(release).is_none()
+}
+
+/// The owner's record, resolved by the unit's type model, must be the
+/// lookup's canonical record.
+fn typed_record(tokens: &[Token], pointee: &[String], record: &str) -> bool {
+    let all = words(tokens);
+    let model = crate::typed_field_access::TypedAccessModel::read(&all);
+    let resolved = match pointee {
+        [alias] => model.defining_struct_alias(alias),
+        [keyword, tag] if keyword == "struct" && model.record_definition_is_complete(tag) => {
+            Some(tag.as_str())
+        }
+        _ => None,
+    };
+    resolved == Some(record)
 }
 
 /// The owner's record, resolved by the unit's type model, must be the
@@ -294,11 +398,44 @@ fn detach_frame(tokens: &[Token], function: &str, contracts: &ResourceContracts)
     }
     let read = super::lookup_route::read(tokens, &lookup)?;
     typed(tokens, &pointee, &read.record).then_some(Frame {
+        kind: SelectionKind::Indexed,
         disposition: Disposition::Returned,
         owner,
         index,
         pointee,
         record: read.record,
+        lookup,
+        detach,
+        release: None,
+        inner: None,
+    })
+}
+
+fn keyed_detach_frame(
+    tokens: &[Token],
+    function: &str,
+    contracts: &ResourceContracts,
+) -> Option<Frame> {
+    let (pointee, owner, key, detach, lookup) = keyed_detach_shape(tokens, function)?;
+    if !runs_this_body(tokens, function) || !runs_this_body(tokens, &lookup) {
+        return None;
+    }
+    if !same_item_detach(contracts, &detach) || !borrowed_lookup(contracts, &lookup) {
+        return None;
+    }
+    let wrapper = super::lookup_route::read_keyed_wrapper(tokens, &lookup)?;
+    if !runs_this_body(tokens, &wrapper.callee)
+        || !borrowed_keyed_lookup_3(contracts, &wrapper.callee)
+    {
+        return None;
+    }
+    typed_record(tokens, &pointee, &wrapper.record).then_some(Frame {
+        kind: SelectionKind::Keyed,
+        disposition: Disposition::Returned,
+        owner,
+        index: key,
+        pointee,
+        record: wrapper.record,
         lookup,
         detach,
         release: None,
@@ -321,22 +458,44 @@ pub(crate) fn frame(
     if detach_shape(tokens, function).is_some() {
         return detach_frame(tokens, function, contracts);
     }
-    let (owner, index, release, inner) = release_shape(tokens, function)?;
-    if !runs_this_body(tokens, function) {
+    if keyed_detach_shape(tokens, function).is_some() {
+        return keyed_detach_frame(tokens, function, contracts);
+    }
+    if let Some((owner, index, release, inner)) = release_shape(tokens, function) {
+        if !runs_this_body(tokens, function) {
+            return None;
+        }
+        let (pointee, ..) = signature(tokens, function)?;
+        if !nullable_release(contracts, &release) {
+            return None;
+        }
+        let composed = detach_frame(tokens, &inner, contracts)?;
+        let read = super::lookup_route::read(tokens, &composed.lookup)?;
+        return typed(tokens, &pointee, &read.record).then_some(Frame {
+            kind: SelectionKind::Indexed,
+            disposition: Disposition::Released,
+            owner,
+            index,
+            pointee,
+            record: read.record,
+            lookup: composed.lookup,
+            detach: composed.detach,
+            release: Some(release),
+            inner: Some(inner),
+        });
+    }
+    let (pointee, owner, key, release, inner) = keyed_release_shape(tokens, function)?;
+    if !runs_this_body(tokens, function) || !nullable_release(contracts, &release) {
         return None;
     }
-    let (pointee, ..) = signature(tokens, function)?;
-    if !nullable_release(contracts, &release) {
-        return None;
-    }
-    let composed = detach_frame(tokens, &inner, contracts)?;
-    let read = super::lookup_route::read(tokens, &composed.lookup)?;
-    typed(tokens, &pointee, &read.record).then_some(Frame {
+    let composed = keyed_detach_frame(tokens, &inner, contracts)?;
+    typed_record(tokens, &pointee, &composed.record).then_some(Frame {
+        kind: SelectionKind::Keyed,
         disposition: Disposition::Released,
         owner,
-        index,
+        index: key,
         pointee,
-        record: read.record,
+        record: composed.record,
         lookup: composed.lookup,
         detach: composed.detach,
         release: Some(release),
@@ -384,7 +543,10 @@ pub(crate) fn expand(
     let body = words(&tokens[start..=end]);
     // Cheap prefilters first: a frame-sized body, or a caller statement.
     let own = end - start < FRAME_SPAN
-        && (detach_shape(tokens, function).is_some() || release_shape(tokens, function).is_some());
+        && (detach_shape(tokens, function).is_some()
+            || keyed_detach_shape(tokens, function).is_some()
+            || release_shape(tokens, function).is_some()
+            || keyed_release_shape(tokens, function).is_some());
     let callees = package.candidates(function, &body);
     if !own && callees.is_empty() {
         return None;
@@ -437,9 +599,10 @@ pub(crate) fn expand(
     Some(out)
 }
 
-/// The frame's lookup is reached from entry through branches and reserved
-/// initializations only: no call or write precedes the selection.
-fn pristine(cfg: &LegacyCfg, selection: usize) -> bool {
+/// The frame's lookup is reached from entry through branches, reserved
+/// initializations, and read-only formal argument checks only: no call or
+/// write precedes the selection.
+fn pristine(cfg: &LegacyCfg, selection: usize, frame: &Frame) -> bool {
     let mut forward = BTreeSet::from([cfg.entry]);
     let mut work = vec![cfg.entry];
     while let Some(node) = work.pop() {
@@ -469,6 +632,17 @@ fn pristine(cfg: &LegacyCfg, selection: usize) -> bool {
         .all(|id| match &cfg.nodes[*id].instruction {
             LegacyInstruction::NoOp => true,
             LegacyInstruction::Clear { destination } => destination.starts_with(RESERVED),
+            LegacyInstruction::ArgumentReads {
+                names,
+                pointer_bases,
+                pointer_places,
+            } => {
+                names.is_empty()
+                    && pointer_places.is_empty()
+                    && pointer_bases
+                        .iter()
+                        .all(|base| base == &frame.owner || base == &frame.index)
+            }
             _ => false,
         })
 }
@@ -521,7 +695,7 @@ fn entry(cfg: &LegacyCfg, parameters: &[Option<String>], frame: &Frame) -> Optio
         owner_site,
         lookup: frame.lookup.clone(),
         phantom,
-        pristine: pristine(cfg, selection),
+        pristine: pristine(cfg, selection, frame),
     });
     Some(custody)
 }
