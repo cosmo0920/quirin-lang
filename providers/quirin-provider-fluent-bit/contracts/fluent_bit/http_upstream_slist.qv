@@ -33,6 +33,18 @@ contract {
     ensures normal resource_return_none();
 };
 
+// `flb_http_client_request_destroy` (`src/flb_http_client.c:3007-3021`):
+// dereferences `request->stream->parent` when `destroy_session == FLB_TRUE`
+// (destroying the owning session and request) or destroys `request` directly.
+extern fn flb_http_client_request_destroy(request: ptr<mut, u8>,
+                                          destroy_session: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(request, nonnull);
+    ensures normal resource_borrowed(destroy_session);
+    ensures normal resource_return_none();
+};
+
 extern fn flb_upstream_conn_release(conn: ptr<mut, u8>) -> i32
 contract {
     requires resource_contract_v1;

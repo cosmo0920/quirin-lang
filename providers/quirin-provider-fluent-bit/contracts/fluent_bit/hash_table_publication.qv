@@ -137,3 +137,19 @@ contract {
     ensures normal resource_borrowed(key);
     ensures normal resource_return_none();
 };
+
+// `flb_hash_table_del_ptr` (`src/flb_hash_table.c:154-194`): deletes the chain
+// entry whose key and value pointer match `(key, key_len, ptr)` via
+// `flb_hash_table_entry_free`; moves no caller custody obligation.
+extern fn flb_hash_table_del_ptr(ht: ptr<mut, u8>,
+                                 key: ptr<const, u8>,
+                                 key_len: i32,
+                                 ptr: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ht);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_len);
+    ensures normal resource_borrowed(ptr);
+    ensures normal resource_return_none();
+};

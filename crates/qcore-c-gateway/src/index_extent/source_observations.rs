@@ -68,6 +68,7 @@ pub(crate) fn collect(
                         writes: BTreeMap::new(),
                         observations: BTreeSet::new(),
                         goto_targets: BTreeMap::new(),
+                        break_exit: None,
                     };
                     let Some(body) = index
                         .functions
@@ -175,6 +176,39 @@ struct Review<'a> {
     writes: BTreeMap<usize, String>,
     observations: BTreeSet<(usize, ObservationKind, String)>,
     goto_targets: BTreeMap<String, State>,
+    break_exit: Option<State>,
+}
+
+fn signed_int_literal(node: &Value) -> Option<i64> {
+    let node = strip(node);
+    if kind(node) == "IntegerLiteral" {
+        return node["value"].as_str()?.parse::<i64>().ok();
+    }
+    if kind(node) == "UnaryOperator"
+        && let [inner] = crate::typed_c_ast::children(node)
+    {
+        let inner = strip(inner);
+        if kind(inner) == "IntegerLiteral" {
+            let value = inner["value"].as_str()?.parse::<i128>().ok()?;
+            return match node["opcode"].as_str() {
+                Some("-") => i64::try_from(-value).ok(),
+                Some("+") => i64::try_from(value).ok(),
+                _ => None,
+            };
+        }
+    }
+    None
+}
+
+fn flip_relation(op: RelationOp) -> RelationOp {
+    match op {
+        RelationOp::Eq => RelationOp::Eq,
+        RelationOp::Ne => RelationOp::Ne,
+        RelationOp::Lt => RelationOp::Gt,
+        RelationOp::Le => RelationOp::Ge,
+        RelationOp::Gt => RelationOp::Lt,
+        RelationOp::Ge => RelationOp::Le,
+    }
 }
 
 fn operand(node: &Value) -> &Value {
@@ -294,7 +328,15 @@ impl Review<'_> {
                 }
                 state.returned = true;
             }
-            ("ContinueStmt" | "BreakStmt", _) => {
+            ("BreakStmt", _) => {
+                if let Some(exit) = &mut self.break_exit {
+                    exit.join(state.clone());
+                } else {
+                    self.break_exit = Some(state.clone());
+                }
+                state.returned = true;
+            }
+            ("ContinueStmt", _) => {
                 state.returned = true;
             }
             ("GotoStmt", _) => {
@@ -339,17 +381,78 @@ impl Review<'_> {
             ("WhileStmt", [condition, body]) => {
                 self.walk(condition, state);
                 let incoming = state.clone();
+                let saved_break = self.break_exit.take();
                 self.on_edge(condition, true, state);
                 self.walk(body, state);
+                let break_exit = std::mem::replace(&mut self.break_exit, saved_break);
                 state.join(incoming);
+                if let Some(exit) = break_exit {
+                    state.join(exit);
+                }
+            }
+            ("DoStmt", [body, condition]) => {
+                let saved_break = self.break_exit.take();
+                self.walk(body, state);
+                let break_exit = std::mem::replace(&mut self.break_exit, saved_break);
+                if !state.returned {
+                    self.walk(condition, state);
+                    self.on_edge(condition, false, state);
+                }
+                if let Some(exit) = break_exit {
+                    state.join(exit);
+                }
+            }
+            ("SwitchStmt", [condition, body]) => {
+                self.walk(condition, state);
+                if kind(body) != "CompoundStmt" {
+                    let incoming = state.clone();
+                    let saved_break = self.break_exit.take();
+                    self.walk(body, state);
+                    let break_exit = std::mem::replace(&mut self.break_exit, saved_break);
+                    state.join(incoming);
+                    if let Some(exit) = break_exit {
+                        state.join(exit);
+                    }
+                } else {
+                    let incoming = state.clone();
+                    let saved_break = self.break_exit.take();
+                    let mut branch = State {
+                        returned: true,
+                        ..State::default()
+                    };
+                    let mut has_default = false;
+                    for stmt in crate::typed_c_ast::children(body) {
+                        self.walk_switch_stmt(stmt, &incoming, &mut branch, &mut has_default);
+                    }
+                    let break_exit = std::mem::replace(&mut self.break_exit, saved_break);
+                    let mut out = State {
+                        returned: true,
+                        ..State::default()
+                    };
+                    if !branch.returned {
+                        out.join(branch);
+                    }
+                    if let Some(exit) = break_exit {
+                        out.join(exit);
+                    }
+                    if !has_default {
+                        out.join(incoming);
+                    }
+                    *state = out;
+                }
             }
             ("ForStmt" | "WhileStmt" | "DoStmt" | "SwitchStmt", _) => {
                 // Preserve the incoming possibility around a possibly skipped assignment.
                 let incoming = state.clone();
+                let saved_break = self.break_exit.take();
                 for child in children {
                     self.walk(child, state);
                 }
+                let break_exit = std::mem::replace(&mut self.break_exit, saved_break);
                 state.join(incoming);
+                if let Some(exit) = break_exit {
+                    state.join(exit);
+                }
             }
             ("CallExpr", [_, args @ ..]) => {
                 let callee = callee_name(node);
@@ -383,6 +486,32 @@ impl Review<'_> {
                     self.walk(child, state);
                 }
             }
+        }
+    }
+
+    fn walk_switch_stmt(
+        &mut self,
+        node: &Value,
+        incoming: &State,
+        branch: &mut State,
+        has_default: &mut bool,
+    ) {
+        match kind(node) {
+            "CaseStmt" => {
+                branch.join(incoming.clone());
+                // Clang nests the labelled statement as the last child of CaseStmt.
+                if let Some(sub) = crate::typed_c_ast::children(node).last() {
+                    self.walk_switch_stmt(sub, incoming, branch, has_default);
+                }
+            }
+            "DefaultStmt" => {
+                *has_default = true;
+                branch.join(incoming.clone());
+                if let Some(sub) = crate::typed_c_ast::children(node).last() {
+                    self.walk_switch_stmt(sub, incoming, branch, has_default);
+                }
+            }
+            _ => self.walk(node, branch),
         }
     }
 
@@ -448,11 +577,16 @@ impl Review<'_> {
                 let Some(op) = value["opcode"].as_str().and_then(RelationOp::from_c) else {
                     return;
                 };
-                let Some(constant) = strip(right)["value"].as_str().and_then(|v| v.parse().ok())
-                else {
+                if let Some(constant) = signed_int_literal(right) {
+                    (status_operand(left), ReturnRelation::new(op, constant))
+                } else if let Some(constant) = signed_int_literal(left) {
+                    (
+                        status_operand(right),
+                        ReturnRelation::new(flip_relation(op), constant),
+                    )
+                } else {
                     return;
-                };
-                (status_operand(left), ReturnRelation::new(op, constant))
+                }
             }
             _ => (value, ReturnRelation::new(RelationOp::Ne, 0)),
         };
@@ -478,5 +612,134 @@ impl Review<'_> {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::legacy_c::{C11TranslationUnit, prepare_translation_unit};
+    use qcore_schemas::contract::{ResourceFunctionContract, ResourceReturnMode};
+    use qcore_schemas::relational_post::{ExitClass, RelationalContract, RelationalOrigin};
+
+    fn observe(
+        source: &str,
+        contracts: &ResourceContracts,
+    ) -> BTreeMap<String, Vec<SourceObservation>> {
+        let unit = C11TranslationUnit {
+            source,
+            ..Default::default()
+        };
+        let prepared = prepare_translation_unit(&unit);
+        collect(&prepared, contracts, "test.c").expect("source observations")
+    }
+
+    #[test]
+    fn switch_and_do_while_prove_initialization_only_when_every_branch_writes() {
+        let source = r#"
+void sink(int x);
+
+void switch_all_branches(int k) {
+    int v;
+    switch (k) {
+        case 0: v = 1; break;
+        case 1: v = 2; break;
+        default: return;
+    }
+    sink(v);
+}
+
+void switch_missing_default(int k) {
+    int v;
+    switch (k) {
+        case 0: v = 1; break;
+        case 1: v = 2; break;
+    }
+    sink(v);
+}
+
+void switch_uninitialized_arm(int k) {
+    int v;
+    switch (k) {
+        case 0: v = 1; break;
+        default: break;
+    }
+    sink(v);
+}
+
+void do_while_writes(void) {
+    int v;
+    do { v = 7; } while (0);
+    sink(v);
+}
+
+void do_while_early_break(int c) {
+    int v;
+    do {
+        if (c) break;
+        v = 7;
+    } while (0);
+    sink(v);
+}
+"#;
+        let obs = observe(source, &ResourceContracts::default());
+        assert!(!obs.contains_key("switch_all_branches"), "{obs:?}");
+        assert!(obs.contains_key("switch_missing_default"), "{obs:?}");
+        assert!(obs.contains_key("switch_uninitialized_arm"), "{obs:?}");
+        assert!(!obs.contains_key("do_while_writes"), "{obs:?}");
+        assert!(obs.contains_key("do_while_early_break"), "{obs:?}");
+    }
+
+    #[test]
+    fn negative_return_status_guard_clears_conditional_out_parameter() {
+        let source = r#"
+int fill(int *out);
+void sink(int x);
+
+void guarded_negative(void) {
+    int v;
+    int ret = fill(&v);
+    if (ret == -1) return;
+    sink(v);
+}
+
+void unguarded(void) {
+    int v;
+    int ret = fill(&v);
+    (void)ret;
+    sink(v);
+}
+"#;
+        let mut contracts = ResourceContracts::default();
+        let ok_contract = ResourceFunctionContract {
+            parameters: vec![ResourceParameterMode::Out { nullable: false }],
+            result: ResourceReturnMode::None,
+            ..Default::default()
+        };
+        let err_contract = ResourceFunctionContract {
+            parameters: vec![ResourceParameterMode::Borrowed],
+            result: ResourceReturnMode::None,
+            ..Default::default()
+        };
+        contracts.insert_relational(
+            "fill",
+            RelationalContract {
+                classes: vec![
+                    ExitClass {
+                        relation: ReturnRelation::new(RelationOp::Ne, -1),
+                        contract: ok_contract,
+                    },
+                    ExitClass {
+                        relation: ReturnRelation::new(RelationOp::Eq, -1),
+                        contract: err_contract,
+                    },
+                ],
+                origin: RelationalOrigin::Declared,
+                withdrawn: None,
+            },
+        );
+        let obs = observe(source, &contracts);
+        assert!(!obs.contains_key("guarded_negative"), "{obs:?}");
+        assert!(obs.contains_key("unguarded"), "{obs:?}");
     }
 }

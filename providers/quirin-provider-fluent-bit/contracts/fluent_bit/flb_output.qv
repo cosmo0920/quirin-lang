@@ -54,3 +54,12 @@ contract {
     ensures normal resource_borrowed(out_id);
     ensures normal resource_return_none();
 };
+
+// `flb_output_return_do` (`include/fluent-bit/flb_output.h:1510`): scalar
+// coroutine return wrapper (`flb_coro_get`, `flb_output_return`, `flb_coro_yield`).
+extern fn flb_output_return_do(x: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(x);
+    ensures normal resource_return_none();
+};

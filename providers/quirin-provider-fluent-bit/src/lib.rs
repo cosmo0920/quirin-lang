@@ -172,6 +172,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/file_net_socket.qv"),
     ),
     (
+        "fluent_bit/flb_chunk_trace.qv",
+        include_str!("../contracts/fluent_bit/flb_chunk_trace.qv"),
+    ),
+    (
         "fluent_bit/flb_downstream.qv",
         include_str!("../contracts/fluent_bit/flb_downstream.qv"),
     ),
