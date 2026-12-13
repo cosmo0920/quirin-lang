@@ -39,11 +39,17 @@ Probing `scripts/tests/test_gate_scope_census.py` against `56f0bf31b` revealed t
 
 ## 6. Gate
 
-The first headless session started the scoped gate on `f51a7e519`; its Python step (929 tests, OK) and rust-suite step (7 units, 34 passed) ran, but `gate_scope.py` exited without writing `gate.json`, so that run is not counted. The gate below is the rerun on the commit that adds this report.
+The first headless session started the scoped gate on `f51a7e519`; its Python step (929 tests, OK) and rust-suite step (7 units, 34 passed) ran, but `gate_scope.py` exited without writing `gate.json`, so that run is not counted. The gate below is the rerun on `12d56e17f`, the commit that adds this report.
 
 | Step | Exit | Counts / notes | Log |
 |---|---:|---|---|
-| scoped gate | PENDING | | `private/gate/gate.json` |
+| `submodules` | 0 | 1 submodule, none moved | `private/gate/submodules.log` |
+| `fmt` | 0 | `cargo fmt --all -- --check` | `private/gate/fmt.log` |
+| `clippy-quirin-audit-plugin-measure` | 0 | 7 test targets, `-D warnings` | `private/gate/clippy-quirin-audit-plugin-measure.log` |
+| `python` | 0 | 929 tests, 0 skipped, OK | `private/gate/python.log` |
+| `rust-suite` | 0 | 7 units, 34 passed, 0 failed (3454 s, mostly slot wait) | `private/gate/rust-suite.log` |
+
+Command: `sh private/toolchain/env.sh python3 scripts/gate_scope.py --base 56f0bf31b --out <worktree>/private/gate` (scoped, not landing), head `12d56e17f`; `gate_scope: 5 steps passed`, exit 0, `ok: true` in `private/gate/gate.json`. Lean was not planned (no `proof/` change).
 
 Records checks (exit 0 each): `python3 scripts/apply_amendments.py docs/reports/fq-06-gate-scope-read-census-floor/integration-amendments.json --check`; `python3 scripts/check_report_hygiene.py`.
 
