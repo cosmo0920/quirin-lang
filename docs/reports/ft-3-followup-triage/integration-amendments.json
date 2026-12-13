@@ -1,0 +1,64 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "FT-3",
+  "base": "d861b75a6",
+  "measured_tip": "d861b75a6",
+  "increment_paragraph": "**FT-3 (follow-up triage, indices 586\u2013878).** Records-only triage of the 293 `named_followups` entries from `W48-QRLIB-WINDOWS-RUN` (index 586) through `CXX-C-ABI-BRIDGES` (index 878) on base `d861b75a6` against current code, tests, rules, providers, and reports: 5 DISCHARGED, 3 SUPERSEDED, 1 STALE-WORDING, 264 ACTIONABLE (93 S, 121 M, 50 L), 18 USER-GATED, and 2 BOUNDARY. Retires 8 entries (5 discharged: `G-TYPED-AST-INDEX-DEPTH-LIMIT`, `GATE-SCOPED-RUN-UNEXERCISED`, `CARD-BRIEF-AMENDMENTS-SHAPE`, `CONTRIBUTION-LEDGERS-REGISTRY-BINDING`, `CONTRIBUTION-LEDGER-RULE-36`; 3 superseded: `PREPASS-CLOCK-DEPENDENT-KEY`, `MEASURE-CORPUS-SIDE-CWD-IN-BUILD-IDENTITY`, `PROVIDER-TESTS-BOUNDS-VIEW-PIN-STALE`) and amends 1 stale wording (`W48-QRLIB-CLI-CONTRACTS`, where commit `bb270fd11` already wired `--contracts` into `quirin check`/`emit` leaving only the CLI test open). No code, test, proof, provider, or `docs/STATUS.md` change; report and machine-readable `triage.json` under `docs/reports/ft-3-followup-triage/`.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "W48-QRLIB-CLI-CONTRACTS",
+      "operation": "amend",
+      "text": "AMENDED (FT-3 triage): Commit bb270fd11 added `--contracts` to `quirin check` and `quirin emit` in crates/qcorec/src/main.rs:85-93,267-271 using `qrlib::contracts(&contract_paths)` identically to `build`; only the CLI test in crates/qcorec/tests/ remains open.",
+      "source": "docs/reports/ft-3-followup-triage/README.md"
+    },
+    {
+      "id": "G-TYPED-AST-INDEX-DEPTH-LIMIT",
+      "operation": "retire",
+      "why": "DISCHARGED (triaged by FT-3): Card RDHTTP-HEADER-SUMMARY-GAP (docs/reports/archive/language-and-tooling/rdhttp-header-summary-gap/README.md, gateway rules 13o/13p, QCore.DeepUnitAst) wired `crates/qcore-c-gateway/src/deep_unit_ast.rs::from_reader` (`ADMITTED_DEPTH = 256` on a dedicated stack) into `crates/qcore-c-gateway/src/typed_access_path.rs:648`, decoding `rdhttp.c` (224 levels) and attributing every moving corpus function.",
+      "source": "docs/reports/ft-3-followup-triage/README.md"
+    },
+    {
+      "id": "GATE-SCOPED-RUN-UNEXERCISED",
+      "operation": "retire",
+      "why": "DISCHARGED (triaged by FT-3): Multiple cards have since landed on `scripts/gate_scope.py` in `mode: scoped` with `scripts/gate_lean.py` under slots and published receipts, e.g. `docs/reports/pr2-ct16-loans/README.md:195-204` (`mode: scoped`, 9/9 steps exit 0, `gate_lean.py` 2 scoped Lean audits under `slots/lean.json`, `run_test_binaries.py` 17 scoped targets / 121 passed under `slots/rust-suite.json`).",
+      "source": "docs/reports/ft-3-followup-triage/README.md"
+    },
+    {
+      "id": "PREPASS-CLOCK-DEPENDENT-KEY",
+      "operation": "retire",
+      "why": "SUPERSEDED (triaged by FT-3): Fully superseded by `LIFETIME-SOURCE-IDENTITY-TIME-MACROS` (index 799), which tracks the exact same `lib/monkey/mk_bin/monkey.c` `__DATE__`/`__TIME__` clock-dependent key in `qcore_c_gateway::loop_lifetime_source::read_unit` with a stricter discharge (in-analyzer fix + unit test preprocessing twice).",
+      "source": "docs/reports/ft-3-followup-triage/README.md"
+    },
+    {
+      "id": "CARD-BRIEF-AMENDMENTS-SHAPE",
+      "operation": "retire",
+      "why": "DISCHARGED (triaged by FT-3): `docs/agents/operations.md:111-113` ('Card briefs and delegation') requires `integration-amendments.json` in schema `quirin-amendments/2` with `python3 scripts/apply_amendments.py <file> --check` exiting 0, and dozens of landed cards validate and apply without `--legacy` (e.g. `docs/reports/status-regrowth-by-prepend/integration-amendments.json`, `docs/reports/test-arch-1-adversarial-corpus/integration-amendments.json`).",
+      "source": "docs/reports/ft-3-followup-triage/README.md"
+    },
+    {
+      "id": "CONTRIBUTION-LEDGERS-REGISTRY-BINDING",
+      "operation": "retire",
+      "why": "DISCHARGED (triaged by FT-3): `crates/gateway-rules/registry.toml` exists with `[[rule]]` `id` rows in consultation order; `scripts/contribution_ledgers.py:386` (`registry_ids`) reads it; `scripts/tests/test_contribution_ledgers.py:366` (`RealRepository::test_committed_ledgers_check_and_are_consistent`) validates the real repository's registry and `contract/contributions/{33,34,35,36,37}/`.",
+      "source": "docs/reports/ft-3-followup-triage/README.md"
+    },
+    {
+      "id": "CONTRIBUTION-LEDGER-RULE-36",
+      "operation": "retire",
+      "why": "DISCHARGED (triaged by FT-3): Card `RULE36-PILOT` (`docs/reports/rule36-pilot/README.md`) migrated rule 36 (`crates/gateway-rules/rule-36-exact-formal-return`), measured `--rules-off 36` on the three live profiles, and committed `contract/contributions/36/{eight-home,fluent-bit-system,fluent-bit-tail-pause}.json` (checked by `scripts/tests/test_contribution_ledgers.py::RealRepository`).",
+      "source": "docs/reports/ft-3-followup-triage/README.md"
+    },
+    {
+      "id": "MEASURE-CORPUS-SIDE-CWD-IN-BUILD-IDENTITY",
+      "operation": "retire",
+      "why": "SUPERSEDED (triaged by FT-3): Fully superseded by `PINNED-ROWS-BIND-WORKING-DIRECTORY` (index 872), which tracks both `projection.rs::hypothesis_context` and `boolean_source.rs`, and records the `MEASURE-CONTRACT-ONLY-SIDE-WIRING` `<mount root>/work` fix for `rev:` sides while keeping checkout/binary sides open.",
+      "source": "docs/reports/ft-3-followup-triage/README.md"
+    },
+    {
+      "id": "PROVIDER-TESTS-BOUNDS-VIEW-PIN-STALE",
+      "operation": "retire",
+      "why": "SUPERSEDED (triaged by FT-3): The stale literal table was already updated at `providers/tests/test_contract_load_path.py:774-783` (now includes `qcore-provider-libevent: [\"monkey/result_range.qv\"]` and `fluent_bit/result_range.qv`); the remaining discharge ('put providers/tests into a gate step') is fully covered by `PROVIDER-PYTHON-TESTS-UNGATED` (index 787).",
+      "source": "docs/reports/ft-3-followup-triage/README.md"
+    }
+  ]
+}

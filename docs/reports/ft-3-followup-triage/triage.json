@@ -1,0 +1,2999 @@
+[
+  {
+    "id": "W48-QRLIB-WINDOWS-RUN",
+    "class": "ACTIONABLE",
+    "evidence": "198f6fc43 fixed Windows tests in compiler/tests/qrlib_linkage.rs and crates/qcore-c-gateway/src/linkage/{artifact,coff}.rs, but no report records the windows-2022 msvc-core CI run green or names the chosen ntdll function from its log.",
+    "effort": "S",
+    "area": "CI",
+    "next_step": "Inspect a green windows-2022 msvc-core CI log on main, record the chosen ntdll.dll function and exit status, or fix any failure.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QRLIB-V1-RETIREMENT",
+    "class": "ACTIONABLE",
+    "evidence": "Hand-written v1 .qrlib grammar is still accepted on extern routes (crates/qcore-core/tests/unit/native_library.rs, crates/qcorec/tests/cli.rs, examples/unsafe-linkage).",
+    "effort": "M",
+    "area": "frontend",
+    "next_step": "Rebuild extern-route fixtures through `quirin qrlib generate`, refuse v1 .qrlib on every route, and attribute fixture moves.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QRLIB-STATIC-REFERENCES",
+    "class": "ACTIONABLE",
+    "evidence": "crates/qcore-c-gateway/src/linkage/generate.rs does not enumerate or pin transitive undefined symbol references of static archive members.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Extend linkage::generate to collect transitive undefined symbols of pulled static archive members and pin defining files or emit named premises.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QRLIB-HEADER-DECLARATIONS",
+    "class": "ACTIONABLE",
+    "evidence": "Scalar-only manifest headers are only digested on the FFI route; emitted C declares callees from contracts without reading header declarations via ffi_layout.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Read each bound function declaration from manifest headers via the ffi_layout typed AST transport and refuse signature mismatches.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QRLIB-READER-SHAPES",
+    "class": "ACTIONABLE",
+    "evidence": "crates/qcore-c-gateway/src/linkage/ still refuses sectionless ELF DSOs, fat Mach-O, COFF /bigobj/LTCG, thin archives, LLVM bitcode members, and nested ld scripts unread.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Implement readers with fixtures and unit tests for each shape (starting with PT_DYNAMIC ELF and fat Mach-O) or record explicit per-shape refusal policy.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QRLIB-API-SETS",
+    "class": "ACTIONABLE",
+    "evidence": "crates/qcore-c-gateway/src/linkage/ does not resolve Windows api-ms-win-* API-set DLL redirections.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Resolve Windows API-set DLL names through the image API-set schema (or refuse them by name) with a Windows CI test.",
+    "depends_on": [
+      "W48-QRLIB-WINDOWS-RUN"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QRLIB-LONG-SPELLING",
+    "class": "ACTIONABLE",
+    "evidence": "Contract and manifest vocabularies still lack a data-model-aware C `long`/`unsigned long` spelling for LP64 vs LLP64 (e.g. libm `lrint`).",
+    "effort": "S",
+    "area": "frontend",
+    "next_step": "Add a target-projected `c_long`/`c_ulong` spelling to contract and .qrlib vocabularies and link `lrint` on Linux and macOS.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QRLIB-CLI-CONTRACTS",
+    "class": "STALE-WORDING",
+    "evidence": "Commit bb270fd11 added `--contracts` to `quirin check` and `quirin emit` in crates/qcorec/src/main.rs:85-93,267-271 using `qrlib::contracts(&contract_paths)` identically to `build`; only the CLI test in crates/qcorec/tests/ remains open.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "FIELD-LINK-ESCAPE-PATH-CORRELATION",
+    "class": "ACTIONABLE",
+    "evidence": "Gateway rule 11c (docs/agents/rules/11c.md, crates/qcore-c-gateway/tests/field_link_join.rs `released-arm-escape`) still refuses partial field-link escapes; 0 corpus/system/slice sites.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Track per-link child status with partial triples in field-link joins so released-arm escapes succeed without refusing, with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG10-BOUND-ROOT-PATH-REFUSED",
+    "class": "ACTIONABLE",
+    "evidence": "Gateway rule 11d keeps path-wide bound-root refusal after any unmodeled effect; re-censused by K6-DIRECT-POSITION-ACCESS at 875 statement leaves / 8 sole rows on current.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Advance P4 callee closure or implement a per-root bound-root premise with alias proof and Lean parity, then re-measure K6.",
+    "depends_on": [
+      "W48-BOTTOM-UP-RESIDUAL-PLAN"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "CG10-BOUND-ROOT-NULLABLE-OR-TRACKED",
+    "class": "ACTIONABLE",
+    "evidence": "Gateway rule 11d still refuses possibly-null borrowed aliases (988 corpus leaves) and tracked roots without field-link evidence (421 leaves); 0 K6 sole rows on current.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Add null-refinement of borrowed aliases through condition routes and field-link evidence for tracked places with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QRLIB-MACOS-CI-RUN",
+    "class": "ACTIONABLE",
+    "evidence": ".github/workflows/ci.yml `macos` (`macos-15`) job was added by W48-QRLIB-MACOS; no GitHub-hosted run result is recorded in docs/reports/.",
+    "effort": "S",
+    "area": "CI",
+    "next_step": "Read the first green GitHub-hosted `macos-15` CI run on main and record its SDK slice/results, or fix any refusal.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QR-FLOAT-APPLE-TSAN",
+    "class": "ACTIONABLE",
+    "evidence": "compiler/tests/float_buffer_payloads.rs:1294 (`float_payload_rows_are_clean_under_thread_sanitizer`) and tests/support/thread_sanitizer.rs remain Linux-only.",
+    "effort": "M",
+    "area": "runtime",
+    "next_step": "Port tests/support/thread_sanitizer.rs to Apple clang arm64 TSan using c11_threads_compat.h and run float TSan rows green on macOS.",
+    "depends_on": [
+      "W48-QRLIB-MACOS-CI-RUN"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "W48-MACOS-GATE-HARNESS",
+    "class": "ACTIONABLE",
+    "evidence": "Four pre-existing macOS-only gate harness faults (TMPDIR /var symlink in 13 Python tests, __CF_USER_TEXT_ENCODING in 2 test_run_test_binaries tests, provider packages.rs verify stderr, qcore-audit /proc check) remain unfixed.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Canonicalize temp paths in Python tests, filter Apple env vars in run_test_binaries tests, surface package.py verify stderr, and add macOS process-group check in qcore-audit.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG07-STATEMENT-EXPRESSION-POSITIONS",
+    "class": "ACTIONABLE",
+    "evidence": "Gateway rule 11g lowers GNU statement expressions only in 4 positions; K7 re-censused 117 access-path leaves on 71 Unknown rows on current (0 alone).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add operand-position hoisting (via elaborator commutation), controlling-expression lowering, and path-destination lowering for GNU statement expressions with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG07-GENERIC-TOKEN-AST-MATCH",
+    "class": "ACTIONABLE",
+    "evidence": "Route-1 lowered `_Generic` statements fail Clang AST node matching (`no unique Clang node`, 52 corpus leaves / 19 functions; sole blocker of `rd_kafka_conf_validate_single`).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Apply route-1/route-2 `_Generic` selection lowering to Clang node tokens during AST node matching with Lean parity and re-measure `rd_kafka_conf_validate_single`.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-CALLEE-DECISION-TABLE",
+    "class": "USER-GATED",
+    "evidence": "Master decision table in docs/reports/archive/wave-48/w48-callee-closure-r3/README.md (amended through CG22-CALLBACK-CANDIDATE-CONTRACTS); remaining classes (6 builtins, 7 Monkey inline, 3 keep-into-owner, detach, open rk callbacks) explicitly require per-class user decisions.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Per-class product/vocabulary decisions for remaining undeclared callee classes: class 3 keep-into-owner clause, class 6 compiler builtins owning crate vs twin reading, class 7 Monkey backend-selected static inlines, cJSON_DetachItemViaPointer/rd_kafka_destroy_app shapes."
+  },
+  {
+    "id": "CG14-POINTER-BEARING-COPIES-AND-INITIAL-ALIASES",
+    "class": "ACTIONABLE",
+    "evidence": "Gateway rule 11f still refuses 75 whole-record copies with pointer members and 99 pointer-bearing braced initializers on corpus.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Implement field-wise alias transfer for pointer-bearing record copies and initial-alias place bindings with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG14-AGGREGATE-VALUE-POSITIONS",
+    "class": "ACTIONABLE",
+    "evidence": "Gateway rule 11f still refuses custody-free record values and compound literals in return/call/condition positions; K7 re-censused 246 leaves / 7 sole rows on current.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Admit custody-free record values and compound literals at borrowed/data call actuals, returns, and conditions under rule 10u/decide_literal with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG14-DECLARATION-FORMS",
+    "class": "ACTIONABLE",
+    "evidence": "Rule 38h handled uninitialized multi-declarator forms; initialized multi-declarator statements (`char *p = NULL, *q = NULL;`) remain unlowered in rule 11f.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add per-declarator lowering for initialized multi-declarator statements in rule 11f with Lean parity and corpus measurement.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG15-STATIC-TABLE-RESIDUALS",
+    "class": "ACTIONABLE",
+    "evidence": "Gateway rule 11h leaves 52 corpus leaves on 17 Unknown functions (29 untagged static table element reads, 3 static formatter buffer offsets, 18 nested).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Synthesize RecordDecl-id tags for untagged static tables in typed_access_path and connect static-buffer offsets to CG16 extents with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG15-STATIC-REGISTRY-CONTRACT",
+    "class": "USER-GATED",
+    "evidence": "Gateway rule 11h refuses tracked identities stored into static storage (1 corpus leaf: `unittest_fetcher_share_filter_forward`); crates/qcore-schemas/src/contract.rs has no registry vocabulary.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Product decision on whether to introduce a static-registry contract form (naming static object, release protocol, discharge point) or keep static publication permanently refused."
+  },
+  {
+    "id": "CG19-ENUMERATOR-ORDER-UNEVALUATED-IN-G-AND-T",
+    "class": "ACTIONABLE",
+    "evidence": "Routes G and T still refuse `memory_order_*` enumerators on explicit atomics/RMWs/fences (rule 11i/CG28; 0 corpus leaves).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Reuse the publication extractor's canonical `memory_order` enumerator resolver in G's StatementIndex and T's import with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG19-ATOMIC-FORMAL-VALUE-STORE-OUT-PARAMETER",
+    "class": "ACTIONABLE",
+    "evidence": "typed_access_path::is_pointer_type refuses `_Atomic(T)` pointees, causing formal value stores `*a = v` to fail the out-parameter check (0 corpus leaves).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Add an `_Atomic(T)`-pointee arm to `typed_access_path::is_pointer_type` (or route through rule 11i) with controls.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG19-PUBLICATION-ONE-FLAG-ONE-PAYLOAD",
+    "class": "ACTIONABLE",
+    "evidence": "Atomic-publication route (rules 11i, 11z) decides only one static int flag + one static int payload; RMW/CAS/fence/loop/pointer shapes stay refused (0 corpus functions).",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Derive candidate executions for additional publication shapes (RMW/CAS/fence pairs, pointer payloads) with Lean parity or record single-shape scope.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG09-CONTROL-SHAPE-RESIDUALS",
+    "class": "ACTIONABLE",
+    "evidence": "Route T refuses 7 named control shapes (scoped goto, switch top-level decls, Duff's device, GNU case ranges, non-integer selector, switch initializer; 0 corpus functions).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Admit needed route-T control shapes with scope/lifetime premises, refusal controls, and `QCore.TypedSourceControl` extensions.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG12-READBACK-NO-STORE-BASE",
+    "class": "ACTIONABLE",
+    "evidence": "Gateway rule 11j leaves 115 corpus void* member readback sites as target-free borrowed aliases because their owners have no admitted store base.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Add caller-held record owner identities (owned-field model or derived Stored summary mode) and void* readback across summaries with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG12-VIEW-RESIDUAL-FORMS",
+    "class": "ACTIONABLE",
+    "evidence": "Remaining M05 void* cast views (char* arithmetic, assignment-as-value, call results, `**(T**)`, tracked roots) stay refused after rule 12i closed return-call forms.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Close remaining M05 void* view forms in their owner routes (CG16 arithmetic, CG05/CG06 call operands) and re-measure M05 leaf count.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG18-CROSS-OBJECT-PATH-PAIRS",
+    "class": "ACTIONABLE",
+    "evidence": "Gateway rule 11k keeps 5 corpus functions refused (`not proved disjoint`) on unsequenced member pairs of two distinct pointers because custody publishes no P-DISTINCT-ALLOCATIONS-DISJOINT assumption.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Emit per-verdict `P-DISTINCT-ALLOCATIONS-DISJOINT` assumptions for distinct live fresh allocations in the elaborator with Lean parity and re-measure the 5 corpus functions.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG18-FOOTPRINT-CONSUMERS",
+    "class": "ACTIONABLE",
+    "evidence": "Core footprint events (`DeriveView`, `ByteCopy`/`ByteFill`, C mutex invariant, custody flow footprint) still have no gateway source consumers.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Wire gateway source consumers for core footprint events (starting with CG12 `DeriveView` and `P-EFFECTIVE-TYPE`) with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG05-ELABORATOR-FOOTPRINTLESS-CALLS",
+    "class": "ACTIONABLE",
+    "evidence": "Gateway rule 11n leaves 603 elaboration rows across 400 functions waiting on callee contracts/summaries plus return/condition lowering.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Close footprintless calls via callee contracts/summaries (no elaborator change needed for contracted callees) and add return/condition lowering if measured worthwhile.",
+    "depends_on": [
+      "W48-BOTTOM-UP-RESIDUAL-PLAN"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "CG17-FLEXIBLE-EXTENT-UNESTABLISHED",
+    "class": "ACTIONABLE",
+    "evidence": "Gateway rule 11u leaves all 16 corpus flexible-array accesses `size-not-established` because no contract establishes an allocation's byte size.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Establish allocation byte sizes at malloc-family acquisitions under C09.1 and feed them into `layout_extents::flexible_extent` with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG17-ALIGNMENT-UNDECIDED",
+    "class": "ACTIONABLE",
+    "evidence": "Gateway rule 11u leaves 400/441 derived-address alignment conversions undecided and `layout.alignment.v1` has no `quirin-audit` consumer.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add allocator (`max_align_t`) and member-address base alignments to `layout_extents` and wire `layout.alignment.v1` into `quirin-audit` with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG17-CONTAINER-OF-LIST-LOOKUPS",
+    "class": "ACTIONABLE",
+    "evidence": "Gateway rule 11u leaves 355 corpus `container_of` list-lookup shapes `not-a-member-address`; K5 found 3 sole-blocked rows on current (`metrics_check_label_value_existence`, `cio_chunk_close_stream`, `mk_fifo_queue_destroy_all`).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Connect rule 10f foreign-unlink element identities (`P-CRR-MEMBER`) to Clang-typed enclosing `container_of` objects with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG20-SWITCH-AND-CORRELATION-PRECISION",
+    "class": "ACTIONABLE",
+    "evidence": "Optional switch-value case pruning (C04) and branch correlation (C05) remain unimplemented; CG00 controls reproduce unchanged.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Refine switch case edges by rule 11q integer intervals and correlate branch predicates with Lean parity, turning C04/C05 controls to AFTER.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG20-NUMERIC-CORPUS-CENSUS",
+    "class": "ACTIONABLE",
+    "evidence": "Gateway rule 11q (`c_numeric_obligations`) still has no corpus-wide census or pinned route.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Run `c_numeric_obligations::analyze_numeric_obligations` across the corpus arbiter's units and publish Safe/Unknown/fault counts beside custody figures.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG25-IN-PLACE-RESIDUAL-PAIRS",
+    "class": "ACTIONABLE",
+    "evidence": "In-place init/destroy pairs (`pthread_mutex_init/destroy` 162 Fluent Bit calls, `pthread_rwlock_init/destroy`, `mtx_init/destroy`, `pthread_key_create`, `pthread_attr_init`, `glob/globfree`) stay undeclared after rule 11v.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Add member/formal storage class support for in-place kinds (prioritizing `pthread_mutex_init/destroy` and `pthread_attr_init/destroy`) with Lean parity and provider locks.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG25-KINDED-WRAPPER-RESULTS",
+    "class": "ACTIONABLE",
+    "evidence": "Nullable kinded handle wrappers (`mk_plugin_load_dynamic`, `rd_dl_open0`) remain Unknown because inferred summaries stay heap (C04.6 rule 7).",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Declare kinded contracts for `mk_plugin_load_dynamic` and `rd_dl_open0` (or infer nullable kinded summaries with Lean parity) and re-measure.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG25-DLSYM-SYMBOL-LIFETIME",
+    "class": "ACTIONABLE",
+    "evidence": "`dlsym` in `libc/dlfcn.qv` uses `resource_return_none()` and does not track that symbol validity ends at `dlclose(h)` (2 corpus functions).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add a borrowed-handle-to-non-owning-result lifetime relation in contract vocabulary and gateway with Lean parity, then update `dlsym`.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG26-VA-PROTOCOL-PRECISION",
+    "class": "ACTIONABLE",
+    "evidence": "Four `va_list` precision gaps remain after rule 12c (do-while(0) back-edge, inner-block `va_list`, `?:`/`&&` events, scalar `va_arg` in typed store: 3 current pairs).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Handle constant-false do-while(0), inner-block `va_list` scope exits, conditional va events, and scalar `va_arg` stores in `QCore.Variadics` and route G.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG26-POINTER-VA-ARG",
+    "class": "ACTIONABLE",
+    "evidence": "Rule 12c discharged pointer `va_arg` bindings; only derived-summary emission of `resource_variadic_borrowed_tail` for Safe variadic definitions remains (0 corpus payoff at 66910c10).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Emit `resource_variadic_borrowed_tail` in derived summaries of Safe variadic definitions justified by `never_owned_is_never_released`, with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG26-ROUTE-T-VARIADICS",
+    "class": "ACTIONABLE",
+    "evidence": "Route T (`typed_source.rs`) still refuses variadic signatures and `VAArgExpr` (2 CG00 controls, 0 corpus).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Wire `va_list_protocol::check` and borrowed-tail reading into route T (`typed_source.rs`) with Lean parity when a route-T consumer needs variadics.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG28-LEGACY-SYNC-BUILTINS",
+    "class": "ACTIONABLE",
+    "evidence": "Legacy `__sync_*` builtins and their sized spellings stay refused in `ATOMIC_FORM_TABLE` (0 corpus leaves).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Map documented GCC/Clang `__sync_*` builtins (including sized spellings) to C11 events/orders in `QCore.AtomicSourceRoute` or record permanent refusal.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG28-UNREAD-ATOMIC-OPERAND-SHAPES",
+    "class": "ACTIONABLE",
+    "evidence": "Named `_Atomic` RMW (`counter++`), `__atomic_test_and_set`, `ByPointer` generics, and pointer/aggregate atomics stay refused in route G (0 corpus leaves).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add route-G custody lowerings for named `_Atomic` RMWs and `__atomic_test_and_set` BitCast stripping with controls.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG27-LOOP-RECURSION-RESIDUALS",
+    "class": "ACTIONABLE",
+    "evidence": "Stated loop invariants, route-T back-edges, counted-user loops, and non-literal-rank recursion (22 corpus functions, 1 sole `cio_os_mkpath`; 2 system, 1 sole `flb_output_task_singleplex_flush_next`) remain refused.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Add structural/length rank support for `cio_os_mkpath` and `flb_output_task_singleplex_flush_next` (or stated loop invariants) with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG21-NORETURN-OPERAND-POSITIONS",
+    "class": "ACTIONABLE",
+    "evidence": "Declared no-return calls outside statements (`?:`, `&&`/`||`, comma, condition, return) keep their continuation (0 corpus sites).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Propagate path-end edges for declared no-return calls in rule 10x/10z condition and value-connective plans with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG21-CLEANUP-SCOPE-EXITS",
+    "class": "ACTIONABLE",
+    "evidence": "`__attribute__((cleanup(f)))` stays a named refusal (0 corpus/system/slice sites).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add block-scope exit placement and `*v` release vocabulary for `__attribute__((cleanup(f)))` with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG21-OPAQUE-BOUNDARIES",
+    "class": "BOUNDARY",
+    "evidence": "Inline assembly (57 consultations, 7 corpus leaves, 1 system), `asm goto`, SEH, computed goto, label addresses, and `setjmp`/`longjmp` are explicit fail-closed opaque boundaries (rule 11o, unbounded writes / non-local exits).",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "G-TYPED-AST-INDEX-DEPTH-LIMIT",
+    "class": "DISCHARGED",
+    "evidence": "Card RDHTTP-HEADER-SUMMARY-GAP (docs/reports/archive/language-and-tooling/rdhttp-header-summary-gap/README.md, gateway rules 13o/13p, QCore.DeepUnitAst) wired `crates/qcore-c-gateway/src/deep_unit_ast.rs::from_reader` (`ADMITTED_DEPTH = 256` on a dedicated stack) into `crates/qcore-c-gateway/src/typed_access_path.rs:648`, decoding `rdhttp.c` (224 levels) and attributing every moving corpus function.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "CG16-BOUNDS-CONTRACT-TRANSPORT",
+    "class": "ACTIONABLE",
+    "evidence": "Narrowed by rule 14j to two remaining items: `.qo` checkpoint transport for `QCORE_BOUNDS_PROPERTY` and G05a bounds inclusion/inheritance.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Add bounds sections/environment digests to `.qo` checkpoints and implement G05a bounds inclusion/inheritance with negative controls.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG16-BOUNDS-POINTER-EXTENTS",
+    "class": "ACTIONABLE",
+    "evidence": "`bounds-missing-extent` blocks 4,650 corpus functions (3,715 sole) and 14 chunkio `cf->map` calls.",
+    "effort": "L",
+    "area": "providers/contracts",
+    "next_step": "Author reviewed bounds declarations and validated in-unit bounds summaries for external/parameter/member extents and re-measure.",
+    "depends_on": [
+      "CG16-BOUNDS-CONTRACT-TRANSPORT"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "CG16-BOUNDS-UNSUPPORTED-FORMS",
+    "class": "ACTIONABLE",
+    "evidence": "`bounds-unsupported-form` blocks 817 corpus functions (10 sole): GNU statement expressions (774), `_Generic` (36), `va_arg` (15), atomics (3), asm (2).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Extend the bounds consumer (`index_extent.rs`) to walk evaluated operands of GNU statement expressions, `_Generic`, `va_arg`, and atomics.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG16-BOUNDS-SYMBOLIC-RANGES",
+    "class": "ACTIONABLE",
+    "evidence": "`bounds-unsupported-range` blocks 214 corpus functions (11 sole); non-prefix `quant checks` and content-read lengths (3 chunkio accessors) remain open.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Re-point `index_extent.rs` at `c_numeric.rs` intervals, extend `QCore.IndexQuant` to symbolic ends, and add content-read length facts with alias invalidation.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG29-ARITHMETIC-RMW-VALUE-DOMAIN",
+    "class": "ACTIONABLE",
+    "evidence": "`qcore_core::execution_coverage` lacks mo-rank domain closure for arithmetic RMWs (`fetch_add`, etc.; 0 corpus consumers).",
+    "effort": "L",
+    "area": "proof",
+    "next_step": "Prove `domain_closed` over mo-ordered RMW chains in `QCore.ExecutionCoverage`, add RMW instructions with wraparound semantics, and bind shared vectors.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG29-SOURCE-FRAGMENT-EXTRACTION",
+    "class": "ACTIONABLE",
+    "evidence": "Only the atomic-publication shape extracts execution-coverage fragments from C source; loops, mutexes, and joins are refused (0 corpus consumers).",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Add C source fragment extraction for a chosen concurrency property (bounded loops or lock/join fragments) with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG29-RECLAMATION-SOURCE-ROUTE",
+    "class": "ACTIONABLE",
+    "evidence": "Hazard-pointer and epoch reclamation (`qcore_core::reclamation`) run over supplied traces only; 0 corpus protocols.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "When a library using hazard-pointer/epoch reclamation is targeted, add provider contracts and a C source route deriving reclamation traces.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG23-EXIT-SPECIFIC-BLOCKED-HELPERS",
+    "class": "ACTIONABLE",
+    "evidence": "105 literal-return `int` helpers (178 call-site leaves, 100 functions; 3 sole) remain Unknown on their own bodies so exit-specific summaries do not validate.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Lift own-body refusals of top-ranked literal-return `int` helpers (starting with `append_context`, `ctr_mpack_consume_*_tag`) and re-measure.",
+    "depends_on": [
+      "W48-BOTTOM-UP-RESIDUAL-PLAN"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "CG23-DISPOSITION-TEST-POSITIONS",
+    "class": "ACTIONABLE",
+    "evidence": "Rule 11r(10) discharged plain `int rc = f(...); if (rc ...)`; loops, connectives, switch, later tests, and typedef/unsigned init-declarators remain open.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Extend return-code disposition test lowerings to loops, `&&`/`||`, `switch`, and typedef/unsigned init-declarators with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG24-CALLBACK-SPANNING-RELATIONS",
+    "class": "ACTIONABLE",
+    "evidence": "Borrow and extent relations spanning a callback are not expressible in bounds v1 (0 corpus functions today).",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Add callback-scoped borrow/extent relation clauses applied at CG22 candidate callees with Rust/Lean parity.",
+    "depends_on": [
+      "CG16-BOUNDS-CONTRACT-TRANSPORT"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "CG24-FRAME-AND-SLOT-PRECISION",
+    "class": "ACTIONABLE",
+    "evidence": "Bounds frames are never inferred from bodies, loops ignore read frames, slot moves drop extents, and closed-frame global writes are unchecked.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Implement validated bounds frame summaries, frame-aware loop entry, slot-move extent clauses, and closed-frame global-write checks with Lean parity.",
+    "depends_on": [
+      "CG16-BOUNDS-CONTRACT-TRANSPORT"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "CG22-OPEN-INDIRECT-CALLS",
+    "class": "ACTIONABLE",
+    "evidence": "Open indirect calls (member-through-pointer, formals, cast locals) block 155 access-path leaves / 118 Unknown rows (7 sole on current, K7).",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Add closed-configuration premises for vtable members, interprocedural candidate sets for formals, and signature-preserving cast-local resolution with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG22-CALLBACK-REGISTRY-CONTRACT",
+    "class": "ACTIONABLE",
+    "evidence": "Narrowed to structural body-checks for 8 declared-assumption callback clauses (map unpackers, `rd_list_new/add/destroy/clear`, `pb_write`, `pb_encode_varint`).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Implement structural body-checks in rule 13y for the 8 remaining declared-assumption callback clauses and re-measure.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG22-INLINE-FNPTR-LOCAL-DECLARATION",
+    "class": "ACTIONABLE",
+    "evidence": "Inline function-pointer local declaration `void (*f)(void *) = g;` is still lexically misclassified as `call to uncontracted function void` (1 corpus leaf).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Read inline function-pointer local declarations from Clang AST as identity-free rule-10v values with a unit control.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG22-DESIGNATOR-ACTUAL-ELABORATION",
+    "class": "ACTIONABLE",
+    "evidence": "`elaboration.rs` still labels 162 builtins and 47 function-designator actuals as `indirect call (CG22)`.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Classify `FunctionToPointerDecay` designator actuals as identity-free values and builtins through CG21's boundary in `elaboration.rs`.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "SUP01-C03-CENSUS-INERTNESS-PROOF",
+    "class": "ACTIONABLE",
+    "evidence": "Archived `QCore.NeutralFrameCensus` (17 theorems on tag `archive/card-c03-reach`) is not ported onto `crates/qcore-c-gateway/src/legacy_census.rs`.",
+    "effort": "L",
+    "area": "proof",
+    "next_step": "Port `QCore.NeutralFrameCensus` onto `legacy_census.rs` with shared vectors and register in `Audit*.lean`.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "SUP02-MSVC-LLP64-WINDOWS-RUN",
+    "class": "ACTIONABLE",
+    "evidence": "CG20 plain-long and CG30 LLP64 refusals are tested only via a Linux wrapper Clang; no native `x86_64-pc-windows-msvc` run is recorded.",
+    "effort": "M",
+    "area": "CI",
+    "next_step": "Run CG20/CG30 LLP64 controls and MSVC ABI reader fixtures on native Windows and record evidence per `docs/development/platform-evidence.md`.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "SUP04-VARIADIC-UPSTREAM-CANDIDATES",
+    "class": "ACTIONABLE",
+    "evidence": "`mk_vhost_set` half was confirmed/contracted; `rd_kafka_cgrp_rejoin` (`ap` passed before `va_start`) remains unvalidated against pinned 66910c10.",
+    "effort": "M",
+    "area": "runtime",
+    "next_step": "Validate `rd_kafka_cgrp_rejoin` against pinned 66910c10 via native trace/sanitizer and record as validated defect or refuted reading (do not file upstream without user decision).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "SUP05-PREDICTION-BEFORE-CODE",
+    "class": "ACTIONABLE",
+    "evidence": "`scripts/` has no validator checking that a card's `PREDICTION.md` commit precedes its first implementation commit.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Add a git-history check verifying `PREDICTION.md` precedes implementation commits, measure over wave-48 reports, and link it in `docs/agents/operations.md`.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "TIP-VENDORED-PATH-PREFIX",
+    "class": "ACTIONABLE",
+    "evidence": "Tip identities require exact path match, so `lib/monkey/` vendored in Fluent Bit cannot match Monkey's fix-branch tip.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Add a fail-closed one-to-one path-prefix mapping for tip identities with `QCore.ContractTipMode` parity and controls (or record reviewed-pin-only policy).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "TIP-NOTICE-ROUTES-UNDRIVEN",
+    "class": "ACTIONABLE",
+    "evidence": "Tip notices on `quirin-audit current`, configured route, and checkpoint composition (`compose.rs`) have no test controls.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Add integration tests driving tip notices and sidecar `tip_notices` on `current`, configured, and checkpoint-composed routes.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "TIP-REPOSITORY-HOST-LOCATION",
+    "class": "ACTIONABLE",
+    "evidence": "`providers/qcore-provider-libevent/contracts.lock:2883` (`mk_vhost_set`) still records a host-specific path for Monkey's tip repo, causing `tip-unresolved` warnings elsewhere.",
+    "effort": "S",
+    "area": "CI",
+    "next_step": "Configure `QUIRIN_TIP_REPOSITORIES=monkey=PATH` in CI/host docs or re-pin `monkey/vhost_set.qv` to a released Monkey revision with `--untrack-tip`.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "SUP06-CONFIRMED-VERDICT-STATUS",
+    "class": "USER-GATED",
+    "evidence": "Candidate 5th verdict value `Confirmed` changes hard invariant 2 and \u00a7L21.2 (`Safe < Pending < Unknown < Unsafe`); explicitly awaits user decisions.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "User decisions on `Confirmed` verdict semantics: producing evidence, place in lattice/join order, Safe-equivalence rules, relation to Pending, and cross-route reporting."
+  },
+  {
+    "id": "MONKEY-DOCUMENTROOT-OVERWRITE-CANDIDATE",
+    "class": "ACTIONABLE",
+    "evidence": "Two Monkey leak candidates (`mk_vhost_set_property` DocumentRoot overwrite and `mk_config_listen_parse` port leak) remain unvalidated natively.",
+    "effort": "M",
+    "area": "runtime",
+    "next_step": "Run LSan/valgrind drivers against Monkey 21a2c190 and master for both candidates and record validated leak or refuted reading (filing upstream stays user-gated).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CARRIED-CHILD-TEARDOWN-AFTER-UNLINK",
+    "class": "ACTIONABLE",
+    "evidence": "After unlinking a published owner with a carried child, releasing the child through its member stays Unknown (rule 12d, 0 corpus/system/slice sites).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Admit bound member reads of field-linked children at release positions after unlink hand-back with `QCore.CarriedPublication` parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-BOTTOM-UP-RESIDUAL-PLAN",
+    "class": "ACTIONABLE",
+    "evidence": "Master bottom-up callee closure tracker (2,200 candidate bodies, 62\u201374% of current Unknown rows carry a non-Safe run-defined callee).",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Execute next bottom-up callee closure wave over top sole-blocking callees (logger, scheduler, string-keyed membership, richer summaries) with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-POINTER-RETURN-THROUGH-CALL-ACTUAL-ROOT",
+    "class": "ACTIONABLE",
+    "evidence": "Rule 10k pointer-return refusal still blocks `rd_kafka_ConfigResource_configs`, `rd_kafka_ListConsumerGroups_result_errors`, `cJSON_GetStringValue`, and 3 public ACL callers.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add validated read-only callee summary support for pointer-return root premises (covering `rd_list_cnt` and `cJSON_IsString`) with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG21-NORETURN-TYPED-ACTUAL-STATEMENTS",
+    "class": "ACTIONABLE",
+    "evidence": "34 `rd_kafka_crash` statements (26 functions) admitted via rule 10k(3) typed actuals keep their continuation instead of ending the path.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Consult rule 11o's path-end hook for declared no-return call statements regardless of which route admitted their actuals, with controls and corpus measurement.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG26-TAIL-IDENTITY-CONDITIONALS",
+    "class": "ACTIONABLE",
+    "evidence": "Rule 12g refuses `?:` trailing variadic actuals whose condition/arm may carry a tracked identity (3 corpus leaves in 2 functions).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Add per-arm conditional reading for trailing variadic actuals joined like rule 10z with `QCore.VariadicTailActuals` parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG26-TAIL-UNMATCHED-STATEMENTS",
+    "class": "ACTIONABLE",
+    "evidence": "6 declared-tail statements in 2 `rdhttp.c` tests have no `variadic-tail-statement` parity row (AST node unmatched).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Diagnose why rules 11w/12g find no Clang node for the 6 `rdhttp.c` variadic-tail statements (likely fixed or narrowed since rule 13o) and repair or record boundary.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CAST-FORMALIZATION-RESIDUAL-CENSUS",
+    "class": "ACTIONABLE",
+    "evidence": "Remaining explicit cast sub-populations after rule 12h (punned views, casts of member paths/calls, scalar conversions, ptr-int casts; 69 access-path leaves on current).",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Close value-position identity-preserving casts of member paths/calls and layout-checked first-member views (never punning) with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG10-INDIRECT-ACCESS-SOLE-RESIDUALS",
+    "class": "ACTIONABLE",
+    "evidence": "Master indirect-access sole-blocker census (reduced to 200 sole-blocked rows / 9,011 access leaves on opt-in current after CG10-OWNED-OUT-PARAMETER-MEMBER-SLOT).",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Work down remaining top sole-blocked indirect-access families (uncontracted callees, pointer stores, custody positions) with Lean parity.",
+    "depends_on": [
+      "W48-BOTTOM-UP-RESIDUAL-PLAN"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "GAPO-ROUTE-ORDER-FINDINGS",
+    "class": "ACTIONABLE",
+    "evidence": "Three route-order findings from GATEWAY-ANALYSIS-PATH-OPTIMIZATION (if-arm redundant condition_access, 11i terminating statement table on refusal, recursive_component_census missing 11p rewrite).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Clean up the three route-order discrepancies (or document each as intended in `docs/agents/gateway.md`) with a byte-identity run.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "GAPO-REMAINING-REDERIVATIONS",
+    "class": "ACTIONABLE",
+    "evidence": "Remaining analysis-path speed targets (6.65 GB AST JSON parse, per-CFG whole-unit token passes, repeated `return f(a)` classification, uncached `ClangIdentity::capture` in tests).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Optimize the top re-derivation hotspots (starting with per-CFG whole-unit token passes and `ClangIdentity::capture` caching) with byte-identity measurements.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "GAPO-CLANG-CROSS-RUN-CACHE",
+    "class": "ACTIONABLE",
+    "evidence": "Cross-run Clang cache deferred because Clang processes are only 3\u20134% of arbiter worker time (90.1 s / 2,630 s).",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Re-check Clang's share in current wall-time profiles and either implement an opt-in content-addressed cache covering all included files or record as not worth it.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "GAPO-DISPATCHER-COVERAGE",
+    "class": "ACTIONABLE",
+    "evidence": "Statement/return fallbacks are generated from `crates/gateway-rules/registry.toml` (17 rows), but condition routes and `classify_simple`'s internal chain stay in code order.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Move condition routes and `classify_simple`'s internal fallback chain into generated registry tables with byte-identity measurements.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "RETENTION-UNDECIDED-PENDING",
+    "class": "ACTIONABLE",
+    "evidence": "`retention-undecided` still reports Unknown instead of Pending with a named human-resolvable reason (16 corpus functions / 11 sole; 15 opt-in current rows).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Add a `retention-undecided` held-call reason code in `qcore_schemas::reason`, classify it as Pending in `legacy_verdict.rs`, and wire `review_holds` reporting.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "RETENTION-SUMMARY-FORWARDING",
+    "class": "ACTIONABLE",
+    "evidence": "W4 summaries do not forward `retained_by` clauses, blocking 7 LZ4 wrappers (`LZ4_compress_continue`, `_withState`, etc.).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Forward `retained_by(src, state)` in W4 inferred summaries with summary validation and Lean parity, then re-measure the 7 LZ4 wrappers.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "RETAINED-BY-BODY-CHECK",
+    "class": "ACTIONABLE",
+    "evidence": "Seven retaining declarations (LZ4 stream functions, `append_to_ring_buffer`, `rd_kafka_confval_set_type`, `rd_kafka_interceptor_method_add`) remain unchecked declared assumptions.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add structural body-checking for `resource_retained_by` clauses (verifying only the stated pointer is retained and withdrawing contradictions) with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CLASS1-UNDECLARABLE-RETAINERS",
+    "class": "ACTIONABLE",
+    "evidence": "Narrowed to `add_item_to_object` (retention beside disposition, ATS2 case 4) and `cJSON_ParseWithLengthOpts` (global holder + interior out slot).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Implement retention-beside-disposition for `add_item_to_object` (order 4 of call-boundary-relation-design) and declare `cJSON_ParseWithLengthOpts` with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "RELATIONAL-BODY-CHECK-EXACT-NULLABILITY",
+    "class": "ACTIONABLE",
+    "evidence": "Rule 11r(5) withdraws a declared return-code class on any nullability refinement difference instead of adopting C04.1's duty comparison (`ctr_attributes_set_array/_kvlist`).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Align rule 11r(5) and `QCore.RelationalPost.check` with C04.1's duty-refinement nullability comparison and re-measure.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "ABI-ENUM-UNIT-FRONTEND-FLAGS",
+    "class": "ACTIONABLE",
+    "evidence": "Rule 12u's enumeration probe reads units without per-unit `--target`, `-m32`, or `-fshort-enums` flags (0 corpus units carry them).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Pass CG30's `CTargetIdentity` flags to the rule-12u enumeration probe or refuse enumeration readings when a unit carries target-altering flags.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "ABI-DUPLICATE-TYPEDEF-READING",
+    "class": "ACTIONABLE",
+    "evidence": "`read_typedefs` still treats duplicate typedefs resolving to the same type (`__gnuc_va_list`/`__builtin_va_list`) as unreadable, withdrawing `rd_kafka_error_new_v` (4 callers blocked).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Compose duplicate typedefs of one name when their resolved readings agree (still refusing disagreements and shadowing) and re-measure `rd_kafka_error_new_v` callers.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "GUARDED-CLAUSE-WIDENING",
+    "class": "ACTIONABLE",
+    "evidence": "Rule 12w guards are admitted only on `resource_retained_by` (0 corpus contracts use them).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "When a measured callee switches custody mode on an argument value, widen guarded clauses to parameter/result modes and resets with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "NATIVE-HEADER-ABI-ENUM-CONST-PP",
+    "class": "ACTIONABLE",
+    "evidence": "`qcore_core::native_library_header` still refuses enumerations, `ptr<mut, ptr<const, u8>>`, transparent unions, and leading `__extension__` (0 manifests bind one).",
+    "effort": "S",
+    "area": "frontend",
+    "next_step": "Widen `native_library_header` pointer projection for `const T **` and `__extension__`, and supply Clang enum/transparent-union answers (or record narrower scope).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "SLOT-MOVE-FIELD-SLOT",
+    "class": "ACTIONABLE",
+    "evidence": "`flb_config_task_map_grow` reallocates `config->task_map` (field slot, not `T **` formal), blocking `map_get_task_id` (2 system rows / 1 alone).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Design and implement a field-slot reallocation clause naming parent+member with alias invalidation and Lean parity, then declare `flb_config_task_map_grow`.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "SLOT-MOVE-RETURN-CODE-SPLIT",
+    "class": "ACTIONABLE",
+    "evidence": "`resource_slot_moved` inside `resource_on_return` (C04.15) is still rejected by loader (0 measured members need it).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Admit `resource_slot_moved` inside `resource_on_return` in contract loader, rule 11r edge application, and Lean when a member needs it.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "BORROW-ENDING-PRECISION",
+    "class": "ACTIONABLE",
+    "evidence": "Rule 12y ends an interior borrow at any unrelated call/store (35 corpus leaves in 4 `rdkafka_partition.c` functions; 299 system leaves in 7 rows).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add a read-only (non-mutating) parameter/frame reading so rule 12y preserves borrows across non-mutating calls, with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "BORROW-CREATED-INSERTED-CHILD",
+    "class": "ACTIONABLE",
+    "evidence": "`cfl_kvlist_fetch` is now declared borrowed; rule 13a body-check extension to a disposition-transferred child (`get_or_create_external_metadata_kvlist`, 2 functions alone) stays open.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Extend rule 13a's structural body check to admit a child created and inserted via a rule-12s custody-taking insert, then declare `get_or_create_external_metadata_kvlist`.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "REFCOUNT-PLAIN-COUNTER-DECLARATION",
+    "class": "ACTIONABLE",
+    "evidence": "`rd_atomic32_{add,sub,set}` stay undeclared (21 current pairs, 4 corpus functions alone) because `rd_refcnt_t` aliases `rd_atomic32_t`.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add a plain-counter clause gated on Clang's non-`rd_refcnt_t` operand type (and reference reading on `rd_refcnt_t`) with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "REFCOUNT-MEMBER-REFERENCE-DROP",
+    "class": "ACTIONABLE",
+    "evidence": "Dropping a reference held in a struct member (`rd_kafka_msgbatch_destroy`, 7 replyq/eonce helpers / 39 current pairs, OpenSSL `SSL_CTX_free`/`SSL_free` on members) is refused.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Extend member-release / C04.17 rules to reference keeps and drops at member paths (including block-scope macro copies) with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "REFCOUNT-KEEP-INTO-PLACE",
+    "class": "ACTIONABLE",
+    "evidence": "Storing a kept reference straight into a member (`rko->rko_rktp = rd_kafka_toppar_keep(rktp)`) refuses as `reference-undecided` (7 corpus leaves).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Link a reference keep stored into a tracked owner's member as a rule-13b field-link hand-off with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "REFCOUNT-CONTAINER-REFERENCE-SET",
+    "class": "ACTIONABLE",
+    "evidence": "`rd_kafka_txn_clear_partitions_flag` drops every element reference in a caller's TAILQ (2 corpus functions alone); no C04.13 container reference-set clause exists.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add a container reference-set drop clause (or record container references outside projection) with Lean parity and declare `rd_kafka_txn_clear_partitions_flag`.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "REFCOUNT-INFERRED-REFERENCE-RESULT",
+    "class": "ACTIONABLE",
+    "evidence": "W4 inference never publishes a returned reference result (0 measured corpus functions; every current case is declared and checked by rule 13d).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Allow W4 derived summaries to publish an owned reference result validated against family balance with Lean parity when a member needs it.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "REFCOUNT-REFERENCE-RESULT-BODY-SHAPES",
+    "class": "ACTIONABLE",
+    "evidence": "Rule 13d cannot validate conditional keeps (`rd_kafka_q_fwd_get`, `rd_kafka_toppar_broker`) or list-walk keeps (`rd_kafka_topic_find_*`), leaving 29 corpus leaves.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add path-sensitive validation for conditional keeps and list-walk keeps in rule 13d with Lean parity, then declare those lookups.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "REFCOUNT-DROP-OWN-BODY-TRANSFER",
+    "class": "ACTIONABLE",
+    "evidence": "`ut_destroy_mock_queue` (declared `resource_reference_dropped`) refuses its own body as `reference-drop-unheld` (1 function alone).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Analyze a declared reference-drop's own body with its formal bound to one held reference of the caller's object, with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "REFCOUNT-BY-VALUE-AGGREGATE-ABI",
+    "class": "ACTIONABLE",
+    "evidence": "10 librdkafka callees taking/returning `rd_kafka_replyq_t`/`rd_kafka_fetch_pos_t`/`rd_kafka_pid_t` by value stay undeclarable (10 reference families broken first).",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Add by-value aggregate ABI projection and a contract reading for a reference carried inside a by-value struct (`rd_kafka_replyq_t`) with Lean parity.",
+    "depends_on": [
+      "CG14-AGGREGATE-VALUE-POSITIONS"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "REFCOUNT-Q-POP-OWNED-OP",
+    "class": "ACTIONABLE",
+    "evidence": "`rd_kafka_q_pop` was withdrawn because declaring it surfaced 1 infeasible-path leak (`rd_kafka_metadata`) and 9 `RD_UT_ASSERT` test leaks.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add constant-test branch correlation (for `rd_kafka_metadata`) and then re-declare `rd_kafka_q_pop` with measurement.",
+    "depends_on": [
+      "CG20-SWITCH-AND-CORRELATION-PRECISION"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "REFCOUNT-FAMILY-NON-CALLEE-BREAKERS",
+    "class": "ACTIONABLE",
+    "evidence": "Remaining non-callee withdrawers of declared reference families (unresolved identities, lock address-of macros, loop re-acquisition); `scripts/withdrawers.py` not re-run since rule 38b.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Re-run `scripts/withdrawers.py` on current base to quantify post-rule-38b withdrawers and target remaining lock-macro/unresolved-identity blockers.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "VERDICT-STRUCTURAL-DECLARATION-CUSTODY-CLAUSES",
+    "class": "ACTIONABLE",
+    "evidence": "31 structurally checked declarations keep uncovered `resource_borrowed`/plain-result clauses (23 corpus, 4 system, 2 slice Safe rows in partly-validated bucket).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add an evidence-only, zero-parity-emission body reading for `resource_borrowed` and plain results of structurally checked declarations with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "VERDICT-COUNTED-USER-CLAUSE-EVIDENCE",
+    "class": "ACTIONABLE",
+    "evidence": "`legacy_counted_users.rs` records no per-clause body evidence for `resource_user_neutral()`/`resource_user_added` (4 corpus, 5 system, 1 slice partly-validated declarations).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Record exact per-clause body evidence from `legacy_counted_users.rs` (distinguishing UC-FRAME premise from proved clauses) with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "VERDICT-PREMISES-NON-RESOURCE-CONTRACTS",
+    "class": "ACTIONABLE",
+    "evidence": "14 non-resource-v1 `.qv` modules in chunkio and libevent state caller premises only in comments (15 lines; `sweep.json` pruned per `pruned-artifacts.json`).",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Add a machine-readable premise form to lifecycle/source-frame/composition contract families and attach the 15 premises with zero verdict movement.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "DECLARED-ASSUMPTION-BODY-CHECK-RESIDUALS",
+    "class": "ACTIONABLE",
+    "evidence": "Remaining non-libc declared assumptions after rule 13o (60 Unknown bodies, 31 cross-unit bodiless, 9 header bodies with builtins/macros).",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Close remaining declared-assumption body checks class-by-class (header bodies via builtin contracts, cross-unit bodies via summaries, Unknown bodies via own blockers).",
+    "depends_on": [
+      "W48-BOTTOM-UP-RESIDUAL-PLAN"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "UNBOUNDED-DEPTH-AST-READERS",
+    "class": "ACTIONABLE",
+    "evidence": "`typed_dispatch_census` and `index_extent::analyze_bounds_preprocessed` still parse Clang JSON with `disable_recursion_limit()` and no depth bound (crash hazard).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Apply rule 13o's `ADMITTED_DEPTH` (256) bound to `typed_dispatch_census` and `index_extent` (or prove stack cost bounds) and re-measure.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CORPUS-DISPATCH-BY-SOURCE-SIZE",
+    "class": "ACTIONABLE",
+    "evidence": "`pinned_route` dispatches by source byte size, starting `rdhttp.c` (small source, 400\u2013750 MB JSON) last as a 70 s tail.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Weight pinned-route dispatch by preprocessed/cached cost (or pin known heavy units first) and verify shorter corpus wall time with byte-identical outputs.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "ELABORATION-NODE-PER-HOOK-WALKS",
+    "class": "ACTIONABLE",
+    "evidence": "`elaboration_node` still re-walks a statement's whole macro-expanded subtree once per hook (59/140 samples of `rdhttp.c`).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Cache `elaboration_node` walk answers per statement across hooks (keyed by predicate, line, tokens) and verify byte-identical outputs on all three routes.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "SYSTEM-SLICE-WALL-TIME-AFTER-READING-REUSE",
+    "class": "ACTIONABLE",
+    "evidence": "Unattributed ~5% system/slice wall-time regression after rules 13s\u201313t (within 8% run-to-run spread).",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Run interleaved quiet-host per-unit CPU measurements to attribute or rule out the 5% system/slice delta.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "TOKEN-ROUTE-ELSE-IF-RECURSION-STACK",
+    "class": "ACTIONABLE",
+    "evidence": "Legacy token parser recurses per `else if` arm and overflows a 2 MiB debug stack at 130 arms (crash, not refusal).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Measure release-worker overflow depth for `else if` chains and convert the legacy token parser's `else if` loop from recursive to iterative.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "BOUNDS-BODY-EVIDENCE-UNCOVERED-CLAUSES",
+    "class": "ACTIONABLE",
+    "evidence": "Rules 14f\u201314g do not produce body evidence for `bounds_return_derived`, `bounds_return_extent`, `bounds_preserves_extents()`, `bounds_global_extent`, or byte-view writes (2 chunkio declarations partly validated).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add body checks for derived/return/preserved bounds clauses and byte-view frame walks with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG22-REGISTRY-OUTSIDE-THE-FRAME",
+    "class": "ACTIONABLE",
+    "evidence": "Registries reached through a formal or member (`rd_list_*`, `pb_write`, `msgpack_packer_init`) stay `callback-registry-undecided` (239 corpus leaves / 5 sole; 43 opt-in leaves / 8 sole).",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Add caller-object registration preconditions (summary or type-level invariant) checked against `callback_trace` with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG22-CALLBACK-CANDIDATE-CONTRACTS",
+    "class": "ACTIONABLE",
+    "evidence": "Narrowed to 41 callback candidates Unknown in their own unit (44 leaves / 43 functions / 17 sole: cmetrics/ctraces decoders, 5 librdkafka callbacks).",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Work bottom-up through the 41 Unknown callback candidates (starting with `rd_kafka_group_member_cmp` and decoder leaves) and re-measure.",
+    "depends_on": [
+      "W48-BOTTOM-UP-RESIDUAL-PLAN"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "CG22-CALLBACK-OPEN-ACTUALS",
+    "class": "ACTIONABLE",
+    "evidence": "Rule 11p leaves `rd_kafka_topic_partition_list_sort(list, NULL, NULL)` (6 sites, default comparator) and K&R `pthread_once` BitCast actuals (2 corpus, 2 system, 2 slice) as `callback-undecided`.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Add declared null-callback defaults and compatible-function-type BitCast stripping in rule 11p with Lean parity and measure.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG22-MSGPACK-PACK-INVOCATIONS",
+    "class": "ACTIONABLE",
+    "evidence": "`msgpack_pack_*` header inline family stays undeclared (system 122 leaves / 6 functions, slice 2 / 1 sole).",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Declare `resource_callback_registry_invoked` for the `msgpack_pack_*` family checked against inline bodies with frame packer holder and measure.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "NULL-CUSTODY-PREMISE-RESIDUALS",
+    "class": "USER-GATED",
+    "evidence": "37 custody Safe rows have a formal-sourced null candidate without a premise; DISCHARGE asks for a decision on whether unbound-name dereferences list a premise and whether moved-alias offsets keep the premise.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decision on whether custody's pre-existing unbound-name dereference reading lists a null premise (affecting 37+ custody Safe rows) and whether an offset of a moved alias keeps the premise in custody."
+  },
+  {
+    "id": "NULL-CLAUSE-COVERAGE",
+    "class": "ACTIONABLE",
+    "evidence": "Cross-unit travel landed (rule 14v); remaining: bounds v1 admission of float/slot params for null-only declarations (cmetrics setters) and indirect-call function-pointer null checks (235 calls / 185 functions).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Admit floating/slot parameters in null-only bounds v1 declarations (unblocking cmetrics setters) and add function-pointer null checks at indirect calls.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "NULL-GRADE-WALK-CORRESPONDENCE",
+    "class": "ACTIONABLE",
+    "evidence": "Correspondence between `crates/qcore-c-gateway/src/null_deref/walk.rs`'s five `First` sites and `QCore.NullDerefGrade` is a review premise (constraint 28), with a concrete checkable discharge.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Compute entry `qcore_core::usage::Usage` beside `First` in `null_deref/walk.rs` and assert agreement across corpus, system, and slice (or record permanent boundary at stability review).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "NULL-DEREF-FROM-INDEX-ZERO-BOUNDS",
+    "class": "ACTIONABLE",
+    "evidence": "`QCore.DerefDecomposition.checks_zero_entails_null_deref` is proved, but no analysis uses a discharged index-0 check or extent >= 1 to prove non-NULL (0 corpus declarations today).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Wire discharged index-0 bounds checks and source-established extents >= 1 into the null property as non-NULL proofs, bound to `checks_zero_entails_null_deref`.",
+    "depends_on": [
+      "CG16-BOUNDS-POINTER-EXTENTS"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "QUANT-LIVE-CUSTODY-READING",
+    "class": "ACTIONABLE",
+    "evidence": "`quant live #B` is only a checked restatement of `resource_owned(B, nonnull)` (rule 14q); custody never reads it and `resource_borrowed` does not back it (0 corpus declarations).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add a must-live custody reading at Borrowed actuals for `quant live #B` with Lean parity, or record the checked-restatement design as permanent in C09.3.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "NULL-TRIAGE-UNRESOLVED-PATHS",
+    "class": "ACTIONABLE",
+    "evidence": "After rules 15q\u201315u, 44 non-call-result strong-source NULL candidates remain unresolved (30 correlated conditions, 5 loop bounds, 3 nested cases, 3 ordered pointer comparisons, 3 unfollowed values).",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Wire frame/non-write summaries for correlated conditions and CG16 same-object ordered pointer comparisons into the null path search.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "NULL-TRIAGE-CALL-RESULT-ACHIEVABILITY",
+    "class": "ACTIONABLE",
+    "evidence": "57 strong-source NULL candidates stop at a callee's integer return value whose achievability nothing proves (`rd_slice_read` 22, `rd_atomic32_get` 4, etc.).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add an achievability contract or body-validated return-value set for integer callees (never widening to type range) and re-run null triage.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "NULL-TRAVEL-CALLER-REINFERENCE",
+    "class": "ACTIONABLE",
+    "evidence": "Cross-unit null travel (rule 14v) does not re-infer callers' own clauses; 650 travelled candidates in 364 rows come solely from the caller's untested formal (212 rows Safe -> Unknown).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Run a second null inference pass with exported cross-unit clauses in callers' environments (or count confirmed external actuals as dereferences) and re-measure the 212 rows.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "NULL-TRAVELLED-CHECK-TRIAGE",
+    "class": "ACTIONABLE",
+    "evidence": "40 strong-source candidates on travelled caller checks (38 null-literal, 2 allocation) are never path-searched because caller bodies are not kept across units.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Record per-call path-search evidence during the unit walk or re-run search on travelled checks during the fold and re-measure the 40 candidates.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "NULL-RESULT-BODY-UNPROVED",
+    "class": "ACTIONABLE",
+    "evidence": "`rd_kafka_topic_keep`'s declared non-null result stays a declared assumption across 64 units because the null walk does not follow dereferences inside called inline helpers.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Follow dominating dereferences inside called inline helpers (or atomic refcount ops) in the null walk and re-measure `rd_kafka_topic_keep` standing.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "NULL-SYSTEM-CONFIGURATION-AMBIGUITY",
+    "class": "ACTIONABLE",
+    "evidence": "129 system-route definitions export no null summary under rule 14v because each file is analyzed in two configurations.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Key exported null definitions by source identity (file + body digest) and export whenever all configurations' summaries agree, then re-measure system route.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "NULL-MEMBER-EXIT-STORE-OBJECT-IDENTITY",
+    "class": "ACTIONABLE",
+    "evidence": "Members reset to NULL on exit/unlink (`rkbuf_rkb` 3,474 candidates, `mk_list.next`/`cfl_list.next` 602 candidates) have no checked scoped non-null reading.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Develop an object-identity ownership/linked-node reading proving exit resets cannot target a live scoped object, with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "NULL-MEMBER-SCOPE-ENTRY-INFERENCE",
+    "class": "ACTIONABLE",
+    "evidence": "Only 66 broker + 10 Fluent Bit `nonnull_member_scope` entries are hand-declared; 117 broker functions with `rkb->rkb_rk` first reads remain candidates.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Infer `nonnull_member_scope` entries in-unit for stable members (analogous to rule 14p) with cross-unit travel and address-actual member paths.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "NULL-MEMBER-STABLE-CENSUS",
+    "class": "ACTIONABLE",
+    "evidence": "13 top memory-field candidate members (`elems` 169, `partitions` 148, `map` 143, `cluster` 123, `topics` 120, etc.) have not been audited for stability declarations.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Audit stores at both revisions for the top candidate members and declare/pin the stable ones (or record disqualifying exit stores).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "NULL-MEMBER-WHOLE-OBJECT-WRITES",
+    "class": "ACTIONABLE",
+    "evidence": "Rule 14t's 5 declared non-null members do not check attributable whole-object writes (`struct` assignment, `memset`/`memcpy`), unlike rule 14x.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Extend rule 14t's store check to record attributable whole-object writes (as rule 14x does) and size untyped writes.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CALLBACK-STORED-IN-FRAME-MAP",
+    "class": "ACTIONABLE",
+    "evidence": "`rd_kafka_topic_partition_list_{difference0,intersection0,union0}` (6 corpus functions alone) store callbacks in frame-local `RD_MAP_INITIALIZER`, which rule 13y rejects.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add a rule-13y body check for callbacks stored into a non-escaping frame object and invoked through it with Lean parity, then declare the 3 callees.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "BORROWED-RESULT-SUMMARY-CONFLICT",
+    "class": "ACTIONABLE",
+    "evidence": "Declaring `cio_file_hash` (`return cf->map + 2;`) as `resource_return_borrowed_from` conflicts with W4's neutral summary (`SummaryConflict`), flipping it Safe -> Unknown.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Infer borrowed results through member-read + offset in C04.3.2 (or exempt 13a-validated declarations from less-precise W4 conflict) and declare `cio_file_hash`.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "ROUTE-TABLE-CLOSURE-GENERAL-RULE-UNDRIVEN",
+    "class": "ACTIONABLE",
+    "evidence": "General closure refusal on `SOURCE_ROUTES` rows 7\u201321 (`Q600`) is driven by no fixture and its unreachability rests on an untested parser property.",
+    "effort": "S",
+    "area": "proof",
+    "next_step": "Prove or test that every parser-lifted closure satisfies `source_tasks::has_source_tasks` (documenting rows 7\u201321 unreachable by construction), or add a fixture reaching it.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "GAPO-UNCAST-ACTUALS-AFTER-LATER-LOWERINGS",
+    "class": "ACTIONABLE",
+    "evidence": "Soundness gap: at statements, rule 12h's H-U0 runs only after `classify_simple`; W44's `call_argument_access` can admit a cast actual `(void *)t` as no place without checking Borrowed state (7 indicative corpus sites).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Consult rule 12h's H-U0 on every admitted statement re-classification (W44, 10y, 11w, elaborated pieces) or decline hidden-place casts, with corpus measurement.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "GAPO-DECLINED-PROBE-CONSULTATIONS",
+    "class": "ACTIONABLE",
+    "evidence": "Declined classification probes leave contract lookups in rule 13f's consultation log, over-approximating row dependency sets.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Wrap each classification probe in a rollback-able consultation scope dropped on decline (or record over-approximation policy) and measure shrunk dependency sets.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "HOST-PRE-SPAWN-PROTOCOL-RECORD-NAMES-LIMITS",
+    "class": "ACTIONABLE",
+    "evidence": "`PROVIDER-LAUNCH-ISOLATION` fixed post-spawn enforcement recording, but pre-spawn `ProviderFailure::Protocol` classification on other profiles (including reachable `u64::MAX` timeout overflow) remains open.",
+    "effort": "S",
+    "area": "runtime",
+    "next_step": "Validate timeout clock range in `enforced_limits` and classify pre-spawn failures distinctly from post-spawn `Protocol` in `qcore-verifier-host` with a test.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "HOST-REQUEST-PROBE-OFF-LINUX-UNEXECUTED",
+    "class": "ACTIONABLE",
+    "evidence": "Off-Linux request-consumption probe (`request_pipe`, `request_consumption::holders`, `tests/request_consumption.rs`) has never been executed on macOS.",
+    "effort": "S",
+    "area": "CI",
+    "next_step": "Run `qcore-verifier-host` process rows and `tests/request_consumption.rs` on a macOS host (or macOS CI job) and record results.",
+    "depends_on": [
+      "W48-QRLIB-MACOS-CI-RUN"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "HOST-REQUEST-HOLDERS-OFF-LINUX-UNOBSERVABLE",
+    "class": "ACTIONABLE",
+    "evidence": "Off Linux, a detached descendant keeping the request pipe open with closed outputs still has timing-dependent outcome (`Holders::CountOnly`).",
+    "effort": "M",
+    "area": "runtime",
+    "next_step": "Replace pipe with an off-Linux observable peer-close transport (e.g. `socketpair`) for verifier-host requests and verify on macOS.",
+    "depends_on": [
+      "HOST-REQUEST-PROBE-OFF-LINUX-UNEXECUTED"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "PROVIDER-PACKAGE-PY-WRITES-EXECUTABLE-IN-PROCESS",
+    "class": "ACTIONABLE",
+    "evidence": "`providers/package.py` lines 782, 915, 1058 still copy provider executables in-process with `shutil.copyfile` before executing them (potential ETXTBSY if ever threaded).",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Install provider executables via an out-of-process writer in `providers/package.py` (or enforce a checked single-threaded contract).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "PREPARE-COPY-KEEPS-EXECUTABLE-MODE-IN-PROCESS",
+    "class": "ACTIONABLE",
+    "evidence": "`crates/qcore-audit/src/prepare.rs:1747` (`copy_with_times`) still copies executable files in-process with `fs::copy` preserving execute bits.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Copy non-executed Monkey scripts without execute bits (or via out-of-process writer) in `prepare.rs::copy_with_times`.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "OP-CONSTRUCTORS-UNDECLARED-RESIDUAL",
+    "class": "ACTIONABLE",
+    "evidence": "`rd_kafka_op_new_reply` (2 leaves / 1 fn), `rd_kafka_op_new_fetch_msg` (1/1), and `rd_kafka_op_new_ctrl_msg` (1/1) remain undeclared.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Read the 3 op constructor bodies at 66910c10 and 046accf6, declare owned results (and validated member states) in librdkafka provider, pin, and measure.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "OP-NEW-CB-RK-RETENTION",
+    "class": "ACTIONABLE",
+    "evidence": "`rd_kafka_op_new_cb` retains `rk` in `rko_rk`, leaving 7 callers `retention-undecided`.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "State and check the client-outlives-ops premise (draining op queues before `rd_kafka_destroy`) or per-caller proof and measure on the 7 callers.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "OP-STATE-FOLD-PER-ROW-READS",
+    "class": "ACTIONABLE",
+    "evidence": "Rule 14e's `callback_member_fold` demotes every row resting on a constructor, even rows that read no per-path state.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Record per-row state reads (by declaration and member) and narrow the rule-14e fold to demote only rows that read an unstable member, with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "OP-CALLBACK-CANDIDATES-APP-CALLBACKS",
+    "class": "ACTIONABLE",
+    "evidence": "`rd_kafka_toppar_op_serve` stays the first uncontracted `rko_serve` candidate (3 rows) and calls `rko_u.offset_commit.cb` (4 uncontracted union candidates).",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Contract `rd_kafka_toppar_op_serve` once its 4 `offset_commit.cb` union candidates (or discriminant separation) are closed and re-measure.",
+    "depends_on": [
+      "RKO-U-SHARED-BYTES-CANDIDATES"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "MEMBER-CANDIDATE-DEPENDENCIES-UNLISTED",
+    "class": "ACTIONABLE",
+    "evidence": "`HANDOFF-CANDIDATE-OWN-CALLBACKS` fixed `Parser::callback_operands`; rule 13w's registry `apply` and rule 14e's `decide_member` still omit candidate dependencies.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Record candidate dependencies via `contract_consultation::note_relied` in rule 13w's `apply` and rule 14e's `decide_member` with tests and measurement.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "SERVE0-CALLBACK-HAND-ON-WITHDRAWN",
+    "class": "USER-GATED",
+    "evidence": "Six `rd_kafka_q_*serve*` declarations remain withdrawn in `rdkafka_queue.c` because `rd_kafka_q_serve0`/`rd_kafka_q_pop_serve0` forward recursively to themselves; DISCHARGE requires a user decision on coinductive recursive forward reading.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "User decision on whether rule 15w may read a recursive exact callback forward coinductively (stronger than the current least fixed point) alongside declaring `rd_kafka_op_handle`."
+  },
+  {
+    "id": "MEMBER-PREPASS-WALL-TIME",
+    "class": "ACTIONABLE",
+    "evidence": "Member-facts pre-pass reads 845 Clang ASTs (~197\u2013269 s on 1,421 units, 8.4% of non-sync opt-in current run).",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Bootstrap the member pre-pass by reading declared records' defining units first (or reusing analyzed unit facts) and verify byte-identical closures.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "RKO-U-ARMS-BY-DISCRIMINANT",
+    "class": "ACTIONABLE",
+    "evidence": "`rd_kafka_op_s.rko_u` arms are separated only by x86-64 Clang layout, causing `offset_commit.cb`, `terminated.cb`, and `broker_monitor.cb` (all at offset 8) to collide.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Add a discriminant-keyed (`rko_type`) union arm map checked over all function-pointer writes with Lean parity to separate `rko_u` arms target-independently.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "ANONYMOUS-RECORD-POINTER-ROOT-KEYS",
+    "class": "ACTIONABLE",
+    "evidence": "A member place rooted at a pointer to an anonymous record (`mcluster->handlers[i].cb`) drops its path to `T.NAME` (0 invoked corpus members affected).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Key anonymous-record pointer roots by their declared holder path (or restrict as unread within holder) with unit tests and Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "RL-FREE-CB-CAST-AND-ELEMENT-SHIFT",
+    "class": "ACTIONABLE",
+    "evidence": "`rd_list_s.rl_free_cb` remains open over librdkafka due to C-style casts of function designators and `memmove` element shifts in unit tests.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Read casts of function designators as those designators and whole-element `memcpy`/`memmove` of same-record arrays as value-preserving copies in rule 12n with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "FB-EVENT-LOOP-RETENTION-AND-REGISTRATION",
+    "class": "ACTIONABLE",
+    "evidence": "Narrowed to (E) `flb_sched_timer_cb_create`/`_coro_cb_create` (20 calls: record returned via out slot + linked into list) and (F) `flb_input_collector_{start,pause,resume,delete,running}` by-id resolution.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add out-slot linked-record registration and `#id`-to-record resolution for Fluent Bit scheduler timers and collectors with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "MEMBER-PATH-STATES-THROUGH-INDIRECT-AND-EXTERNAL-CALLS",
+    "class": "ACTIONABLE",
+    "evidence": "`rd_kafka_admin_worker` and `rd_kafka_admin_fanout_worker` stay declared assumptions (4 Unknown rows) because rule 30 does not follow indirect `cbs->*` calls or external `rd_list_move`.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Follow closed indirect-call candidate sets and checked `rd_list_move` summary in rule 30's member-path body check and re-measure.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "MEMBER-SCOPE-RECHECK-RAW-TEXT",
+    "class": "ACTIONABLE",
+    "evidence": "Rule 12n's `TokensAbsent` scope re-check reads raw text for 88 ungenerated/non-preprocessing units, missing `##`-pasted tokens or absent generated headers.",
+    "effort": "L",
+    "area": "tooling",
+    "next_step": "Produce or stub the generated headers/sources for the 88 excluded units so rule 12n preprocesses them normally (or record a user-approved text-level premise).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CHECKPOINT-COMPOSER-DEMOTING-FOLD-REFUSES",
+    "class": "ACTIONABLE",
+    "evidence": "`compose.rs` refuses a checkpointed run whenever `callback_member_fold::fold_in` would demote a row (0 demotions on system route today).",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Apply fold demotions to streamed rows, tallies, and diagnostic counts in `compose.rs` and test equality with whole-run output.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "HANDOFF-THROUGH-A-HANDING-INVOKER",
+    "class": "ACTIONABLE",
+    "evidence": "Composing `rd_kafka_poll_cb` refuses `== KEEP` hand-off candidates at `rko_op_cb` (`rd_kafka_consume_cb` has no recorded site; invoker's own `!= PASS` hand-off not recognized).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Treat functions with no recorded site as non-naming and admit invokers whose own declared hand-off matches the returned class in rule 12m with Lean parity.",
+    "depends_on": [
+      "RKO-U-SHARED-BYTES-CANDIDATES"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "HANDOFF-MEMBER-OBJECT-BELOW-INVOKER",
+    "class": "ACTIONABLE",
+    "evidence": "Rule 12m's path search does not follow `rko_serve` invocations whose op is created in a callee below the invoker (`rd_kafka_q_serve` -> `rd_kafka_q_serve0`).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Extend rule 12m's path search to follow a supplied object into the direct callee that creates it, with Lean parity.",
+    "depends_on": [
+      "OP-CALLBACK-CANDIDATES-APP-CALLBACKS"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "HANDOFF-DIRECT-LATER-BRANCH",
+    "class": "ACTIONABLE",
+    "evidence": "Direct calls of a hand-off declaration tested after an intervening statement, in a declaration initializer, or in a `switch` stay refused (`callback-handoff-direct`; 0 corpus rows).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Carry rule 12m's direct-call hand-off split across unwritten statements and init-declarators to the body's result test with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "HANDOFF-INVOKER-CONVERTED-RESULT",
+    "class": "ACTIONABLE",
+    "evidence": "Soundness gap: rule 12m's candidate route `check_path` does not consult `Site::result_converted`, unlike the direct-call reading (0 corpus rows affected today).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Make rule 12m's `check_path` refuse any site where `Site::result_converted` is true, with a negative control test and Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "RKO-U-SHARED-BYTES-CANDIDATES",
+    "class": "ACTIONABLE",
+    "evidence": "`rko_u.offset_commit.cb` and `rko_u.terminated.cb` close over 4 uncontracted candidates sharing union bytes 8..16 (blocking 4 corpus rows).",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Declare the 4 candidates (`rd_kafka_offset_broker_commit_cb`, `rd_kafka_decommissioned_broker_thread_join`, `rd_kafka_coord_rkb_monitor_cb`, `rd_kafka_txn_coord_monitor_cb`) at both revisions or separate arms via `RKO-U-ARMS-BY-DISCRIMINANT`.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "BOUNDS-ALLOCATION-SIZED-BY-ANOTHER-TYPE",
+    "class": "ACTIONABLE",
+    "evidence": "`flb_processor_instance_create` has 49 `bounds-missing-extent` accesses because `flb_calloc` establishes no byte size and `void * -> T *` does not check `sizeof(T)`.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Establish byte sizes on `flb_calloc`/`calloc`/`malloc` results and check `offset + width <= size` at `void * -> T *` conversions with Lean parity.",
+    "depends_on": [
+      "CG17-FLEXIBLE-EXTENT-UNESTABLISHED"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "FB-PROCESSOR-NULL-ROWS-OFF-ROUTE",
+    "class": "ACTIONABLE",
+    "evidence": "`src/flb_processor.c` is on no audited route; it has 2 unresolved post-destroy null candidates (`flb_processor_instance_create`) and 1 provisional Unsafe (`flb_processor_run`).",
+    "effort": "M",
+    "area": "runtime",
+    "next_step": "Add `src/flb_processor.c` to a measured selection, validate `flb_processor_instance_create` failure paths and `flb_processor_run` callers' `type` values before any upstream report.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "FB-EVENT-LOOP-CROSS-FUNCTION-LIFETIME",
+    "class": "ACTIONABLE",
+    "evidence": "Remaining S3/cell-protocol residuals after per-end guards: `flb_config`'s ends (`CELL-PROTOCOL-NONCELL-ACTUAL-REACHES-RECORD`), release-window frames, conditional record correlation, and threaded teardown.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Close `flb_config`'s per-end protocol (`CELL-PROTOCOL-NONCELL-ACTUAL-REACHES-RECORD`) and threaded teardown correlation with Lean parity.",
+    "depends_on": [
+      "CELL-PROTOCOL-NONCELL-ACTUAL-REACHES-RECORD"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "FB-TEARDOWN-RELEASE-ACTUAL-IDENTITIES",
+    "class": "ACTIONABLE",
+    "evidence": "Rule 43 closed list-entry releases; 42 system 'other' + 10 'formal' + 16 member-read leaves and 44 slice 'other' + 16 'formal' leaves (`flb_tail_config_create` `ctx`) remain.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Resolve remaining formal/local/member-read identities at declared Fluent Bit destroyers (starting with `flb_tail_config_create`'s `ctx` local) and re-measure system/slice.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "NULL-MEMBER-COPY-TEST-PATH",
+    "class": "ACTIONABLE",
+    "evidence": "Testing a local copy `p = ins->p; if (!p) continue;` does not discharge `ins->p` at a later `nonnull_member_scope` call (4 slice rows).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Track local-equals-member-path equalities in `null_deref/walk.rs` (invalidated on write/call for non-stable members) with Lean parity beside `QCore.NullMemberScope`.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "FB-PLUGIN-DESCRIPTOR-RESIDUAL-READERS",
+    "class": "ACTIONABLE",
+    "evidence": "80 system and 224 slice `...->p` null candidates remain (output list elements, `ctx->ins->p` member bases, 2 static functions, 4 caller rows moved Safe -> Unknown).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add container-element stable-member facts and member-base (`ctx->ins->p`) tracking to rule 14y/14z and re-measure system/slice.",
+    "depends_on": [
+      "NULL-MEMBER-SCOPE-ENTRY-INFERENCE"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "FB-LOOP-CHAIN-ACCESS-IDENTITY-BLOCKERS",
+    "class": "ACTIONABLE",
+    "evidence": "Access-gate and identity refusals on Fluent Bit event-loop chains R1\u2013R6 prevent rows from reaching rule 12t (classes b/c/d: member stores/releases, logging macros, list lookups).",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Clear top blocking classes on chains R1\u2013R6 (logging macros, member releases, `RETENTION-PATH-LOOP-DESTROY-ADMISSION`) and re-measure system/slice.",
+    "depends_on": [
+      "RETENTION-PATH-LOOP-DESTROY-ADMISSION"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "FB-UNJOINED-TEARDOWN-READINGS",
+    "class": "ACTIONABLE",
+    "evidence": "Two unvalidated teardown-without-join readings (`flb_input_thread_instance_exit` R1 and `flb_output_thread_pool_destroy` R4) remain unchecked.",
+    "effort": "M",
+    "area": "runtime",
+    "next_step": "Decide R1 and R4 through rule 10q's join census on slice/system routes or validate natively before any defect claim.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "RETENTION-DERIVED-LOOP-PATH-EQUALITIES",
+    "class": "ACTIONABLE",
+    "evidence": "Derived loop-path equalities (`config->sched->evl == config->evl`, `coll->evl == coll->instance->config->evl` under `!threaded`) are not implemented in pre-pass (0 rows blocked today).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Derive single-store guarded loop-path equalities in the run-wide pre-pass and apply them at removal/destroy in rule 12t with Lean parity.",
+    "depends_on": [
+      "FB-LOOP-CHAIN-ACCESS-IDENTITY-BLOCKERS"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "RETENTION-PATH-LOOP-DESTROY-ADMISSION",
+    "class": "ACTIONABLE",
+    "evidence": "All 11 Fluent Bit `mk_event_loop_destroy(owner->evl)` calls are refused by the access gate before rule 12t can end their records.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Admit `mk_event_loop_destroy` at a member path as ending that path's retention records (preserving member custody refusal) bound to `Event::Destroy` in Lean.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "RK-INTERCEPTOR-STATIC-LIST-CLOSURE",
+    "class": "ACTIONABLE",
+    "evidence": "Rule 12n still refuses the 14 `rd_kafka_conf_s` interceptor list invocations; only a human-reviewed runtime inventory exists.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Implement source-derived list/element/union-arm closure over all interceptor registration and invocation sites with candidate effect composition and Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "FLB-LIB-HOST-OUTER-CALLER",
+    "class": "USER-GATED",
+    "evidence": "OUTER-CONTRACT-DESIGN census M8 (`USER DECISION 2026-10-17 D4 'Later'`): library-mode host (`flb_lib`, `out_lib`, `in_lib`) outer caller vs separate profile.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide whether the outer contract vocabulary states an outer caller hosted on `flb_create`/`flb_output_set_callback` or treats the library-mode build as a separate profile."
+  },
+  {
+    "id": "OUTER-PROJECTION-CHECKPOINT-ROUTE",
+    "class": "ACTIONABLE",
+    "evidence": "`checkpoint_run.rs` refuses `QCORE_OUTER_PROJECTION`, so checkpoint-composed reports carry no runtime scope.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Store outer environment identity and per-loader reach in checkpoints and project composed rows in `compose.rs`, tested equal to whole-run output.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "LEXICAL-TYPED-TAIL-APPEND-ACTUAL-IDENTITY",
+    "class": "ACTIONABLE",
+    "evidence": "`plugins/in_tail/tail_file.c:1838` (`tail_signal_manager(file->config)`) retains `unresolved resource identity file` alongside 168 other diagnostics.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Trace `file` identity and preceding `flb_hash_table_add` literal-argument premises in `flb_tail_file_append` with Lean parity, or document refusal boundary.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "S3-RUNTIME-PROTOCOL-ENVELOPE-IDENTITY",
+    "class": "ACTIONABLE",
+    "evidence": "Internal digest-qualified S3 protocol prerequisites cannot be stated in `#premise NAME` grammar or covered by outer envelopes.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Define a reviewable source-bound outer identity/envelope surface for S3 protocol prerequisites with per-loader reach and Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "LOCAL-CONDITION-STRUCTURED-EFFECT-CONSUMERS",
+    "class": "ACTIONABLE",
+    "evidence": "Condition-bearing structured callback/reference/handoff mixtures are withheld in S3's exclusive guarded table and refused at use.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Build guard-aware body, caller, and replay consumers for conditional callback/reference/handoff mixtures with audited Lean and controls.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "S3-PREPASS-UNREAD-GRAPH-ISOLATION",
+    "class": "ACTIONABLE",
+    "evidence": "2 C++ units are now isolated per member; 34 preprocessing failures (ungenerated headers/sources) still open every callback member on corpus/system/slice.",
+    "effort": "L",
+    "area": "tooling",
+    "next_step": "Make the 34 ungenerated units readable (or prove noninterference with include/layout/alias evidence) so S3 pre-pass no longer opens unrelated closures like `rko_op_cb`.",
+    "depends_on": [
+      "MEMBER-SCOPE-RECHECK-RAW-TEXT"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "RK-OUTER-LOADER-REACH-PRECISION",
+    "class": "ACTIONABLE",
+    "evidence": "Removing unrelated Fluent Bit `.p` promises from `rd_kafka_plugin_new` left conservative RK-loader reachability turning corpus 1 / system 2 / slice 16 null rows Unknown.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Derive loader-specific reachability using callback, opaque-context, shared-state, and alias evidence with Lean parity and re-measure all routes.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "DETACH-LOOKUP-MEMBERSHIP",
+    "class": "ACTIONABLE",
+    "evidence": "Narrowed by rule 33 to string-keyed lookup (`get_object_item` body Unknown), non-literal indices, opaque defining-typedef caller aliases (`cJSON *`), and successor-link closure.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Build a checked keyed-lookup frame for `get_object_item` (closing its 2 loop conditions and 2 cursors) and non-literal index support with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "DETACH-RESULT-WRAPPER-COMPOSITION",
+    "class": "ACTIONABLE",
+    "evidence": "Array detach/delete wrappers are Safe under rule 33; the 4 object detach/delete wrappers (`cJSON_DetachItemFromObject*`, `cJSON_DeleteItemFromObject*`) stay Unknown pending string-keyed membership.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Transport Removed identity through the 4 object detach/delete wrappers once `DETACH-LOOKUP-MEMBERSHIP` supplies a checked keyed-lookup frame.",
+    "depends_on": [
+      "DETACH-LOOKUP-MEMBERSHIP"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "DETACH-LIST-REPRESENTATION-CLOSURE",
+    "class": "ACTIONABLE",
+    "evidence": "2 Safe array detach wrappers rest on DeclaredAssumption `detach_list_representation` (moving Safe -> Unknown under every loaded runtime scenario).",
+    "effort": "L",
+    "area": "proof",
+    "next_step": "Independently establish concrete cJSON list coherence, alias/lifetime validity, and no-concurrent-writer or build a covering runtime envelope.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "NATIVE-PLATFORM-MATRIX-MANAGED-WORKTREE-GIT-DIR",
+    "class": "ACTIONABLE",
+    "evidence": "Managed-worktree submodule resolution landed in `6e4f7dca8`; only the requested normal-clone verification control of the repaired fixture remains open.",
+    "effort": "S",
+    "area": "CI",
+    "next_step": "Run `native_platform_matrix` in a normal (non-worktree) clone with the pinned `third_party/libevent` submodule and record the passing receipt.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CJSON-REPRESENTATION-PROSE-AND-SOURCE-BINDING",
+    "class": "ACTIONABLE",
+    "evidence": "Local 11-case heap-domain execution landed; English-to-math equivalence, universal heap/alias/writer claims, and typed production semantic consumer remain open.",
+    "effort": "L",
+    "area": "proof",
+    "next_step": "Establish typed semantic consumer and scoped heap/trace bindings for `detach_list_representation` under `PREMISE-FLOW-PRODUCTION-DISCHARGE`.",
+    "depends_on": [
+      "PREMISE-FLOW-PRODUCTION-DISCHARGE"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "LIBC-READING-PREMISES-TYPED-DISCHARGE",
+    "class": "ACTIONABLE",
+    "evidence": "148 selected BASE observations replayed; all 8 universal atoms, full guarded-reading universe, and external libc body truth remain open.",
+    "effort": "L",
+    "area": "proof",
+    "next_step": "Complete the guarded-reading universe census and wire a checked typed consumer for `__errno_location`/`strerror` nested-call premises.",
+    "depends_on": [
+      "PREMISE-FLOW-PRODUCTION-DISCHARGE"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "PLUGIN-PREMISE-SOURCE-BINDING",
+    "class": "ACTIONABLE",
+    "evidence": "20 local fixture cases replayed; deployed artifact inventory, deployment loader/registration traces, and transitive callback/unload proofs remain open.",
+    "effort": "L",
+    "area": "providers/contracts",
+    "next_step": "Capture deployment artifact inventories and loader/registration completeness evidence over exact 9-coordinate property contexts.",
+    "depends_on": [
+      "PREMISE-FLOW-PRODUCTION-DISCHARGE"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "PLUGIN-PREMISE-OUTER-TRUTH",
+    "class": "ACTIONABLE",
+    "evidence": "`rk_plugin_library` and `flb_external_plugin` 12/14-atom catalogs remain Open; full deployed callback domains and transitive lifetime/unload proofs are missing.",
+    "effort": "L",
+    "area": "providers/contracts",
+    "next_step": "Establish deployed callback domain closure and transitive lifetime/unload proofs for `rk_plugin_library` and `flb_external_plugin`.",
+    "depends_on": [
+      "PLUGIN-PREMISE-SOURCE-BINDING",
+      "RK-INTERCEPTOR-STATIC-LIST-CLOSURE"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "PREMISE-FLOW-PRODUCTION-DISCHARGE",
+    "class": "ACTIONABLE",
+    "evidence": "169 proposed conjunction flows and 1,179 symbolic hypotheses are inline metadata only; no production semantic consumer or checked invalidation authority exists.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Select one bounded production declaration/predicate family and implement a total-or-reject checked semantic consumer with 9-coordinate evidence and Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-RETURN-CALL-DECAYED-MEMBER",
+    "class": "ACTIONABLE",
+    "evidence": "`XXH32_digest_endian` and `XXH64_digest_endian` still refuse `return XXH32_finalize(h32, state->mem32, ...)` because rule 35's decay arm is not consulted on returned-call actuals.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Extend rule 35's decayed scalar-array member admission to whole-return call actuals with audited Lean, fixture, and BASE/TIP measurement.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "SCHED-CLEANUP-CALLER-DRAIN",
+    "class": "ACTIONABLE",
+    "evidence": "`sched_thread_cleanup` is Safe (rule 34) but publishes no summary due to rule 10f(3)'s foreign-unlink gate, leaving `mk_sched_threads_purge` and `mk_sched_threads_destroy_all` Unknown.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add a checked container-drain summary effect (forgetting published sites in the caller's list) with schema, audited Lean, and measurement on both callers.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "SCHED-CLEANUP-NULL-TRAVERSAL",
+    "class": "ACTIONABLE",
+    "evidence": "`sched_thread_cleanup` and `mk_sched_threads_destroy_conn` are custody Safe but null Unknown on circular `mk_list` traversal (`->next`) and `mth->session`.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add a checked circular-list successor reading (or named null premise) and non-NULL borrowed-chain reading with Lean parity and measure null projection.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "SCHED-DESTROYER-PREMISES",
+    "class": "ACTIONABLE",
+    "evidence": "Rule 51 removed `scheduler_callback_footprint`; the other 7 `mk_http_thread_destroy` premises remain Open source truth (turning Safe -> Unknown in loaded runtime scenarios).",
+    "effort": "L",
+    "area": "providers/contracts",
+    "next_step": "Discharge or close the remaining 7 `mk_http_thread_destroy` premises (starting with parent embedding, valid membership, and borrowed chain) with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "P-RK-LOG-ENQUEUE-NO-EVENT-CALLBACK",
+    "class": "ACTIONABLE",
+    "evidence": "7 corpus callers are conditionally Safe on `rk_log_enqueue_no_event_callback` (no queue event callback on `rk->rk_logq` forward chain).",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Prove closed-world absence of `rd_kafka_q_cb_event_enable` registrations on the log queue forward chain (plus outer contract for loaded code) with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "P-RK-LOG-ENQUEUE-FORWARD-NOT-LAST",
+    "class": "ACTIONABLE",
+    "evidence": "7 corpus callers are conditionally Safe on `rk_log_enqueue_forward_not_last` (concurrent unforward+release could make logger's forward drop the last).",
+    "effort": "L",
+    "area": "proof",
+    "next_step": "Prove the queue-lock and forward-link reference discipline in `rd_kafka_q_fwd_set0`/`rd_kafka_q_destroy` under the concurrency model with audited Lean.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-EXACT-RETURN-WITNESS-PRECISION",
+    "class": "ACTIONABLE",
+    "evidence": "`mk_http_directory_redirect_check` lost a provisional allocation-failure NULL finding after fail-closed cutting of unresolved nonnullable-derived bases.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Implement checked generic witness transport for ignored derived results / allocation-base splitting with audited Lean and positive/negative controls.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "PROVIDER-CONFORMANCE-CORE-DEPS-UNGATED",
+    "class": "USER-GATED",
+    "evidence": "`providers/conformance` dev-depends on 6 core crates, but neither full nor scoped gate runs the provider suite on a core-only diff; DISCHARGE asks for a policy decision recorded in `validation.md`.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide whether a core-only diff reaching a provider member through Cargo dependencies should run the provider gate (in scoped and/or landing gates) and record the policy in `docs/agents/validation.md`."
+  },
+  {
+    "id": "PROVIDER-PYTHON-TESTS-UNGATED",
+    "class": "ACTIONABLE",
+    "evidence": "`scripts/gate_scope.py` and the standing gate still do not run `python3 -m unittest discover -s providers/tests` (26 tests) or `providers/contracts.py check`.",
+    "effort": "S",
+    "area": "CI",
+    "next_step": "Add `python3 -m unittest discover -s providers/tests` and `providers/contracts.py check` to the provider gate in `docs/agents/validation.md` and `scripts/gate_scope.py`.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "TASK-CONTEXT-GATE-ROLES",
+    "class": "ACTIONABLE",
+    "evidence": "Confirmed on base `d861b75a6`: `python3 scripts/task_context.py` still emits the full gate and scoped card gate as one undifferentiated `Required commands` block.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Label each extracted ```sh block in `scripts/task_context.py` with its `validation.md` heading (or filter by `--role card|landing`) and add a unit test.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "LEGACY-GATE-LOCK-INTERLOCK",
+    "class": "ACTIONABLE",
+    "evidence": "Confirmed in `scripts/gate_slot.py:258`: `LEGACY_LOCK = Path(\"/tmp/qcore-c-card-validation-20261022.lock\")` shared interlock is still active.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Confirm no active brief references the legacy flock path, then remove `LEGACY_LOCK` interlock from `scripts/gate_slot.py`, its tests, and `docs/agents/validation.md`.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "GATE-SCOPED-RUN-UNEXERCISED",
+    "class": "DISCHARGED",
+    "evidence": "Multiple cards have since landed on `scripts/gate_scope.py` in `mode: scoped` with `scripts/gate_lean.py` under slots and published receipts, e.g. `docs/reports/pr2-ct16-loans/README.md:195-204` (`mode: scoped`, 9/9 steps exit 0, `gate_lean.py` 2 scoped Lean audits under `slots/lean.json`, `run_test_binaries.py` 17 scoped targets / 121 passed under `slots/rust-suite.json`).",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "CMT-MAP-OPTS-CONTRACT-ADOPTION",
+    "class": "ACTIONABLE",
+    "evidence": "17 declared-model CMetrics callees (`map_lifetime.qv`, `opts_lifetime.qv`, `metric_setters.qv`) stay uncontracted (68 blocked pairs, 2 sole-blocked functions on 046accf6 current).",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Build generic checked consumers with audited Rust/Lean for CMetrics map/opts/setter declared-model effects and adopt with reviewed pins.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-CMT-SELF-INIT-DISJOINT-FRAMES",
+    "class": "ACTIONABLE",
+    "evidence": "Same-owner direct child pointer slots now survive self-init; foreign-owner, containment/collection, deeper footprints, and B08 aliases remain open.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Extend disjoint-frame preservation across checked self-initializers to containment/member/collection custody relations with audited Rust/Lean.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "RULE-AMENDMENTS-OUTSIDE-RULE-FILES",
+    "class": "ACTIONABLE",
+    "evidence": "Hand-edited amendment sections still sit outside generated rule blocks in `buffers-records.md`, `source-routes.md`, `effects.md`, `diagnostics.md`, `providers.md`, `concurrency.md`, `evidence.md`, `source-identity.md`, and `validation.md`.",
+    "effort": "M",
+    "area": "docs",
+    "next_step": "Fold each trailing topic-page amendment section into its `docs/agents/rules/<id>.md` file (or register new rule files) and regenerate with `scripts/gen_rule_docs.py`.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "MEMBER-PREPASS-MIXED-SPELLING",
+    "class": "ACTIONABLE",
+    "evidence": "`member_prepass.rs::exclusion_files` still mixes canonical source-root paths with compile-DB spellings on moved/symlinked checkouts (74 ordering diffs, double reads).",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Deduplicate and order pre-pass evidence files by located path (`crates/qcore-audit/src/input_paths.rs`) while keeping spelled paths for publication, with an identity control.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "PREPASS-CLOCK-DEPENDENT-KEY",
+    "class": "SUPERSEDED",
+    "evidence": "Fully superseded by `LIFETIME-SOURCE-IDENTITY-TIME-MACROS` (index 799), which tracks the exact same `lib/monkey/mk_bin/monkey.c` `__DATE__`/`__TIME__` clock-dependent key in `qcore_c_gateway::loop_lifetime_source::read_unit` with a stricter discharge (in-analyzer fix + unit test preprocessing twice).",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "CARD-BRIEF-AMENDMENTS-SHAPE",
+    "class": "DISCHARGED",
+    "evidence": "`docs/agents/operations.md:111-113` ('Card briefs and delegation') requires `integration-amendments.json` in schema `quirin-amendments/2` with `python3 scripts/apply_amendments.py <file> --check` exiting 0, and dozens of landed cards validate and apply without `--legacy` (e.g. `docs/reports/status-regrowth-by-prepend/integration-amendments.json`, `docs/reports/test-arch-1-adversarial-corpus/integration-amendments.json`).",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "COMPOSITION-CONTRACT-LOADER-WIRING",
+    "class": "ACTIONABLE",
+    "evidence": "CONTRACT-SUPERSESSION replaced the hard duplicate error; per-bundle digests in `Provenance.contract_bundles` remain unimplemented.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Record per-provider-bundle digests in `Provenance.contract_bundles` in `contract_loader` and `report_components` with an identity run.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "COMPOSITION-PROPERTY-AND-CHECKPOINT-ROWS",
+    "class": "ACTIONABLE",
+    "evidence": "Null, bounds, outer-projection rows and checkpoint-composed reports (`compose.rs`) still do not derive from `ComponentSidecar`.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Derive null, bounds, outer-projection, and `compose.rs` checkpoint reports from `ComponentSidecar`, verifying checkpoint sidecar byte-equality with whole runs.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "LIFETIME-SOURCE-IDENTITY-TIME-MACROS",
+    "class": "ACTIONABLE",
+    "evidence": "`qcore_c_gateway::loop_lifetime_source::read_unit` still hashes unnormalized `__DATE__`/`__TIME__` from `monkey.c` when `SOURCE_DATE_EPOCH` is unset outside `quirin-audit measure`.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Fix or normalize `__DATE__`/`__TIME__` in `loop_lifetime_source::read_unit` and add a test preprocessing a unit using both macros twice with identical keys.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "COMPOSITION-ANALYZER-IDENTITY",
+    "class": "ACTIONABLE",
+    "evidence": "`report_components::analyzer_revision` uses `qcore-audit@<version>:unrecorded-build` when `QCORE_AUDIT_BUILD_COMMIT` is unset, causing two builds to collide as `composition-conflict`.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Include the analyzer binary's SHA-256 (or mandatory build commit) in `Provenance` and add a test that two distinct binaries never share a provenance key.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "EVALUATION-PROFILES-MATRIX-ROWS",
+    "class": "ACTIONABLE",
+    "evidence": "`scripts/build_matrix.py` still leaves profile-bound corpus matrix rows hand-maintained instead of deriving figures from live `baseline.json`.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Emit each bound row's profile name, policy, and live `baseline.json` figures directly in `scripts/build_matrix.py` with tests.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "REBASE-CORPUS",
+    "class": "BOUNDARY",
+    "evidence": "Recurring standing maintenance cadence (user decision 2 of 2026-10-24): re-base live evaluation profiles onto newer Fluent Bit revisions every 1\u20132 months; no single card permanently closes it.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "MEASURE-TOOL-LANDING-PUBLISH",
+    "class": "USER-GATED",
+    "evidence": "After `LIVE-ROUTES-REBASELINE`, new-chain `land.py publish --bootstrap` is blocked on the landing host refusing unprivileged user namespaces (`kernel.apparmor_restrict_unprivileged_userns = 1`, breaking `rev:` sides).",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Host policy decision (sysctl or AppArmor profile) allowing unprivileged user namespaces on the landing host so `land.py publish --bootstrap` can run `rev:` sides and re-record the four live baselines."
+  },
+  {
+    "id": "CONTRIBUTION-LEDGERS-REGISTRY-BINDING",
+    "class": "DISCHARGED",
+    "evidence": "`crates/gateway-rules/registry.toml` exists with `[[rule]]` `id` rows in consultation order; `scripts/contribution_ledgers.py:386` (`registry_ids`) reads it; `scripts/tests/test_contribution_ledgers.py:366` (`RealRepository::test_committed_ledgers_check_and_are_consistent`) validates the real repository's registry and `contract/contributions/{33,34,35,36,37}/`.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "CONTRIBUTION-LEDGER-RULE-32-32A",
+    "class": "ACTIONABLE",
+    "evidence": "Rule 32a is a fixed hold; rule 32 still needs a refusing switch over outside callers' reading of caller-frame declarations and `--rules-off 32` contribution ledgers.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Register rule 32 with a refusing switch in `crates/gateway-rules/registry.toml`, measure `--rules-off 32` on live profiles, and write ledgers with `contribution_ledgers.py write`.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CONTRIBUTION-LEDGER-RULE-36",
+    "class": "DISCHARGED",
+    "evidence": "Card `RULE36-PILOT` (`docs/reports/rule36-pilot/README.md`) migrated rule 36 (`crates/gateway-rules/rule-36-exact-formal-return`), measured `--rules-off 36` on the three live profiles, and committed `contract/contributions/36/{eight-home,fluent-bit-system,fluent-bit-tail-pause}.json` (checked by `scripts/tests/test_contribution_ledgers.py::RealRepository`).",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "MEASURE-TOOL-PROCESS-TREE-CANCELLATION",
+    "class": "ACTIONABLE",
+    "evidence": "Interrupting a measure host or landing wrapper can leave the measure plugin and audit slot descendants alive holding slot locks.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Put spawned plugin/route children in a process group and terminate/reap the whole tree and release slot locks on host cancellation (SIGINT/SIGTERM), with a test.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "GATEWAY-RULE-API-UNREPLACED-ARMS",
+    "class": "ACTIONABLE",
+    "evidence": "Compile-time constants `ENUM_ARM` (`crates/qcore-c-gateway/src/typed_access_path.rs:51`), `ANONYMOUS_ENUM_ARM` (`typed_position_shapes.rs:274`), and `10n` remain unreplaced by registry switches.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Replace `10n` and `ENUM_ARM` compile-time constants with registry-backed switches and verify with an identity run.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "MEASURE-CORPUS-SIDE-CWD-IN-BUILD-IDENTITY",
+    "class": "SUPERSEDED",
+    "evidence": "Fully superseded by `PINNED-ROWS-BIND-WORKING-DIRECTORY` (index 872), which tracks both `projection.rs::hypothesis_context` and `boolean_source.rs`, and records the `MEASURE-CONTRACT-ONLY-SIDE-WIRING` `<mount root>/work` fix for `rev:` sides while keeping checkout/binary sides open.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "SUPERSESSION-BOUNDS-OUTER-VIEWS",
+    "class": "ACTIONABLE",
+    "evidence": "`bounds_selection` and `outer_selection` still hard-refuse duplicate declarations instead of deciding via `qcore_schemas::contract_supersession::decide` over their lock stamps.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Route duplicate bounds and outer declarations through `contract_supersession::decide` with `contract-conflict` holds, tests, and an identity run.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "SUPERSESSION-OTHER-CONSUMERS",
+    "class": "ACTIONABLE",
+    "evidence": "Non-legacy-C consumers (`qcore_verification::driver`, etc.) report a withheld conflicted callee as uncontracted rather than `contract-conflict`.",
+    "effort": "S",
+    "area": "frontend",
+    "next_step": "Surface `contract-conflict` reason for withheld callees in `qcore_verification::driver` and other environment consumers with per-route tests.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "SUPERSESSION-INCLUSION-MODULES",
+    "class": "ACTIONABLE",
+    "evidence": "`load_resource_contract_selection_stamped` refuses any supersession/conflict inside a module carrying `#include`/`inherit` evidence.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Apply supersession cuts before elaboration (or replay cuts in inclusion evidence check) and add an `#include`/`inherit` supersession test.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "PIN-LOCK-ARCHIVED-SET-SELECTION",
+    "class": "ACTIONABLE",
+    "evidence": "`providers/pin-lock-window.json` exists, but no audit or measure route can select an archived lock set by revision (`providers/pin-lock-sets/` does not exist yet).",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Add a retained-lock-set selector to audit routes and `quirin-audit measure`, refusing retired sets and recording set digests in `contract_revision`, with tests.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "PIN-CHECK-STAMP-HISTORY",
+    "class": "ACTIONABLE",
+    "evidence": "`pin --check` and `providers/contracts.py check` inspect only the working tree and do not catch lowered stamps relative to a base revision.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Add `--base <rev>` stamp-monotonicity checking to `pin --check` (or `providers/contracts.py check`) refusing non-increasing stamps on changed entries, with a test.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CONTRACT-REQUIRE-BUNDLE-SHORTHAND",
+    "class": "ACTIONABLE",
+    "evidence": "CMetrics and CFL contracts repeat long `require` lists; no pinned syntax-level requirement bundle shorthand exists.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Implement syntax-level provider requirement bundles with parser/formatter, Lean definitions/theorems, inventory/load-path pins, and refusal mutation controls.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "PIN-TRACK-TIP-WRITE-ATOMICITY",
+    "class": "ACTIONABLE",
+    "evidence": "`crates/qcore-audit/src/contract_pin.rs` `--track-tip` loop still writes locks per target before checking all targets/functions for refusal.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Compute all locks and validate all named functions in `contract_pin.rs`'s `--track-tip` branch before writing any lock file, with a multi-target refusal test.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "GATEWAY-RULES-PRODUCTION-SOURCE-SCANS",
+    "class": "ACTIONABLE",
+    "evidence": "Confirmed in `crates/qcore-verification/tests/composition_bounds.rs:301-315`: `production_sources()` checks `relative.components().nth(1) == \"src\"`, skipping `crates/gateway-rules/<pkg>/src`.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Update `production_sources()` and any other `crates/*/src` scans to include `crates/gateway-rules/*/src` and assert rule 35's package is scanned.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "RULE37-W4-ASSERT-PREMISE-VISIBILITY",
+    "class": "USER-GATED",
+    "evidence": "W4-inferred summaries of asserting wrappers carry no `asserted_allocation` premise (unlike rule 37's declared specifications); DISCHARGE asks for a policy decision.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide whether a W4-inferred summary resting on a terminating assertion must emit a named `asserted_allocation` premise or continues to rest on the standing analysed-build assumption."
+  },
+  {
+    "id": "WINDOWS-BATCHED-SUITE-FIRST-RUN",
+    "class": "ACTIONABLE",
+    "evidence": "Windows `msvc-clang-analysis` ran batched `run_test_binaries.py --jobs 1 --batch-size 32` at r107 and exposed a `test = false` lib bug (now fixed); green totals vs Linux and `deleted_bytes` have not yet been compared.",
+    "effort": "S",
+    "area": "CI",
+    "next_step": "Read the next green Windows `msvc-clang-analysis` CI run, compare its test totals against Linux, and record `deleted_bytes` from `summary.json`.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "RULE36-SOURCEHOST-TYPEDHOST-UNIFY",
+    "class": "ACTIONABLE",
+    "evidence": "Confirmed in `crates/gateway-rules/rule-36-exact-formal-return/src/source.rs:38`: `SourceHost` still duplicates `qcore-gateway-rule-api`'s `TypedHost`.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Extend `TypedHost` in `qcore-gateway-rule-api` with `node_field`/`pointer_type`, remove `SourceHost`, and rebind rule 36's package with tests.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "GATEWAY-RULE-API-RETURN-QUERY-FIRST-ROUTE",
+    "class": "ACTIONABLE",
+    "evidence": "Confirmed in `crates/qcore-gateway-rule-api/src/traits.rs:117`: `ReturnQuery` still requires non-optional `origin` and `decided`, forcing rule 36's host to pass `usize::MAX` and a dummy refusal.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Make `ReturnQuery::origin` optional and split or optionalize `decided` for first-route return queries, removing placeholders in rule 36's host.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "MEASURE-BASELINE-ROUTE-SPELLING",
+    "class": "ACTIONABLE",
+    "evidence": "Confirmed in `crates/quirin-audit-plugin-measure/inputs/live.json:27` vs `tests/units.rs:239`: `live.json` spells `docs/reports/w48-bu-single-leaf-bodies/link-map.corpus.json` while `--profile` spells `contract/evaluations/eight-home/link-map.json`, refusing baseline reuse after 5\u20138 h of TIP runs.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Compute route digests from input content digests (or unify `live.json` and `--profile` spellings) and validate baseline compatibility before running any side, with a test.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CONTRIBUTION-LEDGER-WRITE-SHARED-RECORD",
+    "class": "ACTIONABLE",
+    "evidence": "`scripts/contribution_ledgers.py` requires one amendments file to list every ledger of a shared measurement record.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Add a `--rule` filter to `contribution_ledgers.py write` and let `check_contribution` accept a card's subset when the remaining group ledgers are committed (or document single-writer procedure in `operations.md`).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "GATEWAY-RULE-API-BODY-REWRITE-POSITION",
+    "class": "ACTIONABLE",
+    "evidence": "`qcore-gateway-rule-api`'s `Position` lacks non-hold positions for CFG-build body rewrites and derivation row routes (rules 33 and 37 placed by effect).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Add non-hold `BodyRewrite` and `DerivationRow` variants to `Position` and the route map, move rules 33 and 37 there, and verify with an identity run.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "ARM-OBLIGATIONS-CROSS-UNIT-AND-THREADS",
+    "class": "ACTIONABLE",
+    "evidence": "One-hop cross-unit carry landed (`CROSS-UNIT-OBLIGATION-CARRY`); remaining: (1) spawned worker threads (`std::thread::scope`) see no frame and refuse, (2) multi-hop cross-unit replay is refused.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Pass an obligation frame handle into spawned worker threads and add bounded multi-hop cross-unit replay with tests.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "ARM-OBLIGATIONS-HOST-ATTRIBUTION",
+    "class": "ACTIONABLE",
+    "evidence": "Host-position admissions (`arm_obligations::consult`) still attribute obligations at unit grain rather than row grain (0 host packages emit obligations today).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "When a host package first emits an obligation, attribute it to active function scopes (`contract_dependencies`) with a non-reuse census and test.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "ARM-OBLIGATIONS-UNIT-GRAIN-WALL-TIME",
+    "class": "ACTIONABLE",
+    "evidence": "Wall-time cost of always-on per-function consultation logging and reach closure in `ARM-OBLIGATIONS-UNIT-GRAIN` is unmeasured (2h25m vs 1h53m single runs).",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Run interleaved BASE/TIP wall-time medians over the 54 carrying units and optimize if measurable (or record negligible cost).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "RETAINING-CALL-MINTED-NAME-LIFETIME-SUMMARIES",
+    "class": "ACTIONABLE",
+    "evidence": "Rule 38b mints W44-admitted actuals only for retaining declarations, not for inferred `ResourceContracts::lifetime_summary` callees.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Mint W44-admitted Borrowed actuals for `lifetime_summary` callees under rule 38b's conditions with fixtures and a declared measurement.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CELL-PROTOCOL-NONCELL-ACTUAL-REACHES-RECORD",
+    "class": "ACTIONABLE",
+    "evidence": "Rule 38c's `operand_protocols` marks a protocol record reached on any cell-bearing call rooted at it (even non-protocol members), withholding `flb_sched` and `flb_config` protocols.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Restrict rule 38c's `operand_protocols` to actuals naming a protocol member with Lean parity, then declare `flb_sched` and `flb_config` protocols and measure.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CELL-GUARD-DESCRIPTOR-ZERO-READ-AS-ABSENT",
+    "class": "ACTIONABLE",
+    "evidence": "Unvalidated source readings of `> 0` / `<= 0` descriptor guards (6 wrong under `[1, MAX]`, 24 under POSIX `[0, MAX]`; `census.json` pruned).",
+    "effort": "M",
+    "area": "runtime",
+    "next_step": "Validate the 6 `[1, MAX]`-wrong guards (`flb_config.c:607`, `flb_engine.c:1497/:1563`, `flb_input.c:3145`, `flb_sp.c:670`, `mk_server.c:585`) natively before any upstream report.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "EVENT-LOOP-QV-ANALYSED-CONFIGURATION-COMMENT",
+    "class": "ACTIONABLE",
+    "evidence": "Confirmed at `providers/qcore-provider-libevent/contracts/monkey/event_loop.qv:37`: comment still calls epoll 'the analysed configuration' while the corpus builds libevent.",
+    "effort": "S",
+    "area": "docs",
+    "next_step": "Fix the comment in `providers/qcore-provider-libevent/contracts/monkey/event_loop.qv:37`, run `providers/contracts.py sync`, and confirm pins unchanged via `pin --check`.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "RULE-38-VALIDITY-READING-RESULT-SET",
+    "class": "ACTIONABLE",
+    "evidence": "Timer cells' live set stays MISSING because `timerfd_create` is not in `providers/quirin-provider-libc/libc-names.txt` and rule 38 still uses W43's `facts` table at cell witnesses.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Regenerate `libc-names.txt` over a `<sys/timerfd.h>` build, declare `timerfd_create`, derive `mk_event_timeout_create`'s result set, and route rule 38's witness check through rule 38e.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CELL-GUARD-RESULT-RANGE-CORPUS-MONKEY-IDENTITY",
+    "class": "ACTIONABLE",
+    "evidence": "Soundness/identity gap: corpus standalone Monkey (libevent) units inherit `mk_event_channel_create`'s pin-derived range and written sets derived over Fluent Bit's epoll unit.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Key pin-derived ranges and written sets to the build configuration/tree they were derived from (holding them for mismatched standalone Monkey units) and re-measure corpus.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CELL-RESULT-SET-DESCRIPTOR-ZERO-POLICY",
+    "class": "USER-GATED",
+    "evidence": "Recorded user policy (2026-11-04: 'Write [1, MAX]', 'Accept the leak') excludes descriptor 0 even though native traces show `pipe2([0, 3])` when stdin is closed.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "User decision to either revisit the `[1, MAX]` live-descriptor policy back to POSIX `[0, MAX]` or adopt a pinned Fluent Bit tree that provably reserves descriptors 0\u20132 at startup."
+  },
+  {
+    "id": "FLB-PATCH-WIN64-INT-SLOT-HAZARD",
+    "class": "ACTIONABLE",
+    "evidence": "Unvalidated source reading: on Win64 `flb_pipefd_t` is 64-bit `intptr_t` while `mk_event_channel_create` writes 32-bit `int *`, leaving `-1` upper bits set after patch.",
+    "effort": "S",
+    "area": "runtime",
+    "next_step": "Build and trace the user's patch on Win64 to confirm or refute the `intptr_t` vs `int *` upper-half truncation hazard.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "FLB-PIPE-CREATE-CELL-DECLARATION",
+    "class": "ACTIONABLE",
+    "evidence": "`flb_pipe_create` and `flb_pipe_destroy` stay undeclared in resource v1 because slot cells name `#pointee` (element 0) only, not `pipefd[1]`.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add per-element slot place syntax (`pipefd[0]`, `pipefd[1]`) in G05d and declare `flb_pipe_create`/`flb_pipe_destroy` cells with Lean parity and measurement.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "DECLARED-NAMES-RESOURCE-V1-PROJECTIONS",
+    "class": "ACTIONABLE",
+    "evidence": "82 callees declared only in bounds-v1 or declared/typed models stay uncontracted in resource-v1 (313 blocked pairs, 16 sole-blocked functions on 046accf6 current).",
+    "effort": "L",
+    "area": "providers/contracts",
+    "next_step": "Author truthful resource-v1 declarations from bodies at all 3 revisions for top-ranked callees (`rd_kafka_broker_destroy_final`, `rd_kafka_op_throttle_time`, Monkey wrappers), pin, and measure.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CELL-PROTOCOL-HOLDING-REACH-NARROWING",
+    "class": "ACTIONABLE",
+    "evidence": "Outside the release window, rule 38c's `touch` still narrows reach to direct-name actuals, forwarding a holding record's fact past calls handed a member or back-pointer.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Treat any pointer-bearing call as reaching a holding protocol record (forgetting its fact unless a frame clause covers it) and measure row changes.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CELL-FRAME-REVIEW-REPORTING",
+    "class": "ACTIONABLE",
+    "evidence": "Rule 38g's held callee frames report Pending via `is_held_call` but are omitted from `pending_human_review` and `review_holds` (0 production Pending rows today).",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Include held rule-38g callee frames in the audit's `pending_human_review` section and per-row `review_holds` list with a test.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CFL-RESULT-NULLNESS-HANDOFF",
+    "class": "ACTIONABLE",
+    "evidence": "`cfl_variant_create_from_{array,kvlist}` transfer custody of `value` iff result is non-NULL; C04.13 has no pointer-result nullness disposition.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add pointer-result NULL/non-NULL dispositions (mirroring C04.13 integer classes) with gateway and Lean parity, then declare both `cfl_variant_create_from_*` functions.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "MPACK-STRUCT-RESULT-BY-VALUE",
+    "class": "ACTIONABLE",
+    "evidence": "`mpack_read_tag` (14 pairs) and `mpack_peek_tag` (4 pairs) return `mpack_tag_t` by value, which C04.1 cannot spell.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add a custody-free by-value aggregate result projection in C04.1 with ABI check and Lean parity, then declare `mpack_read_tag` and `mpack_peek_tag`.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "MPACK-GROWABLE-WRITER-DEFERRED-OUT-SLOT",
+    "class": "ACTIONABLE",
+    "evidence": "`mpack_writer_init_growable` and `mpack_writer_destroy` (3 pairs) retain a `char **` slot and deliver an owned buffer on destroy-success only.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add a deferred status-conditioned writer-holder out-slot clause with gateway and Lean parity, then declare `mpack_writer_init_growable`/`mpack_writer_destroy`.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "MPACK-READER-REFERENCED-BUFFER-RESULT",
+    "class": "ACTIONABLE",
+    "evidence": "`mpack_read_bytes_inplace` (1 pair) and `mpack_reader_remaining` (2 pairs) return a pointer into a buffer retained by `mpack_reader_init_data`, not owned by `reader`.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Declare `mpack_reader_init_data` retaining its buffer and add a derived-from-retained-storage result/out-slot mode (or NULL-constant premise) with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "LIBC-REALLOC-SIZE-ZERO",
+    "class": "USER-GATED",
+    "evidence": "`realloc` stays undeclared (6 current pairs) because glibc `realloc(p, 0)` frees `p` and returns NULL; 4 options (A nonzero precondition, B policy, C cautious failure arm, D keep undeclared) await user choice.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "User decision among options (A, recommended) `requires resource_argument(size, != 0)` C23-aligned precondition, (B) declared policy excluding size 0, (C) cautious failure arm, or (D) keep `realloc` undeclared."
+  },
+  {
+    "id": "BUILTIN-FRAME-STORAGE",
+    "class": "USER-GATED",
+    "evidence": "`__builtin_alloca` (41 current pairs / 55 sites, largest libc/builtin gap) has a recommended frame-storage reading (W48-CALLEE-DECISION-TABLE class 6) awaiting user decision.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "User decision to adopt the frame-storage reading for `__builtin_alloca` (no release obligation, release is `invalid_release`, escape is `frame-storage-escapes`, `QCore.FrameStorage`) or keep it refused."
+  },
+  {
+    "id": "GATEWAY-TESTS-CROSS-TREE-INCLUDES",
+    "class": "ACTIONABLE",
+    "evidence": "`GATE-SCOPE-LIB-UNIT-TEST-MODULES` narrowed `#[cfg(test)]` gateway includes; remaining crate-wide cross-tree includes of `proof/` and `providers/` still need a leaf test target outside `FULL_CRATES`.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Move remaining crate-wide `proof/` and `providers/` text-correspondence checks out of `FULL_CRATES` into a leaf test target and verify scoped probes.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "MEASURE-INCREMENTAL-BASELINE-COMPOSITION",
+    "class": "ACTIONABLE",
+    "evidence": "`--reuse-contract-only` is wired, but corpus reuse still saves nothing for corpus-read diffs until `PINNED-RUN-IDENTITY-PIN-EVALUATION` and `GATEWAY-WHOLE-TABLE-READS` land.",
+    "effort": "L",
+    "area": "tooling",
+    "next_step": "Complete `PINNED-RUN-IDENTITY-PIN-EVALUATION` and `GATEWAY-WHOLE-TABLE-READS` so `--reuse-contract-only` skips unchanged corpus groups and verify equality with full runs.",
+    "depends_on": [
+      "PINNED-ROWS-BIND-WORKING-DIRECTORY"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "CORPUS-ROUTES-OUT-OF-HOST",
+    "class": "ACTIONABLE",
+    "evidence": "`crates/qcore-audit` still links `quirin-source-analysis` and `pinned_route.rs`/`current_route.rs` directly.",
+    "effort": "L",
+    "area": "tooling",
+    "next_step": "Move corpus routes into an out-of-process `quirin-audit` subcommand plugin once `W45-SUBCOMMAND-CERTIFICATE-ROUTE` and `W45-SUBCOMMAND-HOST-REPORT-TRUST` close, archiving 3-profile parity first.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "VARIADIC-TAIL-BESIDE-CALLBACK-CLAUSES",
+    "class": "ACTIONABLE",
+    "evidence": "`contract_loader.rs` refuses `resource_variadic_borrowed_tail()`/`_data_tail()` beside callback clauses, leaving 18 `cmt_log_print` and 38 chunkio log calls with excess-argument refusals.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Admit variadic tail clauses beside member/synchronous callback invocations in `contract_loader.rs` and `legacy_retained_by.rs` with Lean parity and re-pin `cmt_log_print`/`cio_log_print`.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "MEMBER-CLOSURE-VOID-POINTER-SETTER-FORMAL",
+    "class": "USER-GATED",
+    "evidence": "Definition-identity closure landed; remaining item (1) needs a user decision on per-definition contracts vs cross-unit static W4 summaries for the three static `log_cb` candidates of `cio_options.log_cb`.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "User decision on keying contracts/summaries by definition for same-name static callback candidates (`log_cb` in `flb_storage.c`, `flb_fstore.c`, `cio.c`): cross-unit W4 summaries keyed by unit identity (recommended) vs per-definition source-path-qualified contracts."
+  },
+  {
+    "id": "LIBRDKAFKA-HEADER-INLINES-RESIDUAL",
+    "class": "ACTIONABLE",
+    "evidence": "19 librdkafka static header definitions (40 current pairs) remain undeclared behind by-value structs, rule 13a/13d shapes, or member drops, plus 12 `rk_plugin_callback_closure` premise metadata records.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Add symbolic premise metadata for the 12 `librdkafka/header_inlines.qv` declarations and measure `rd_tmpabuf_write0`/`_write_str0` W4 inference; move by-value structs under `MPACK-STRUCT-RESULT-BY-VALUE`.",
+    "depends_on": [
+      "MPACK-STRUCT-RESULT-BY-VALUE"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "PROVIDER-TESTS-BOUNDS-VIEW-PIN-STALE",
+    "class": "SUPERSEDED",
+    "evidence": "The stale literal table was already updated at `providers/tests/test_contract_load_path.py:774-783` (now includes `qcore-provider-libevent: [\"monkey/result_range.qv\"]` and `fluent_bit/result_range.qv`); the remaining discharge ('put providers/tests into a gate step') is fully covered by `PROVIDER-PYTHON-TESTS-UNGATED` (index 787).",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "MEMBER-CUSTODY-THROUGH-FORMAL-PARENT",
+    "class": "ACTIONABLE",
+    "evidence": "User chose option 1; rules 38i/38j/38k landed; array element releases (`A[i]` of a formal array) and running `run_current_census.py` remain open here.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Run `member-access-projection/scripts/run_current_census.py` and extend member-effect summaries to formal-array element releases (`*_destroy_array`) with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "SLOT-WAIT-DECLARED-BY-PLUGIN",
+    "class": "ACTIONABLE",
+    "evidence": "Subcommand host trusts plugin-emitted `SLOT_WAIT_MARKER` up to the 7-day `--wall-limit-ms` without verifying that descendants actually wait on a gate slot.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Have the subcommand host verify slot-wait state directly (e.g. via `gate_slot.py` ticket files) instead of trusting stdout markers, or record the wall-limit bound as permanent.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "GATE-READ-CENSUS-REFRESH",
+    "class": "ACTIONABLE",
+    "evidence": "`docs/reports/gate-scope-precise-selection/read-census.json` is a single-commit snapshot (`a9de4e8be`); new data-derived reads (e.g. `contract-inventory.lock` via `contract-load-path.json`) are unseen until re-traced.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Re-run `scripts/gate_read_census.py` on current main (including reverse-dependency widening and lock readers) and establish a refresh cadence or per-card tracer check.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "TEST-WRITES-INTO-CHECKOUT",
+    "class": "ACTIONABLE",
+    "evidence": "`qcore-audit::test::cycle19_current_command` still leaves retained audit products in `crates/qcore-audit/private/audit-retained-products/` inside the checkout.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Point `cycle19_current_command`'s retained-products dir at `CARGO_TARGET_TMPDIR` or a cleaned tempdir and assert nothing is written under `crates/qcore-audit/private/`.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CYCLE19-MANIFEST-FROM-VIEWS",
+    "class": "ACTIONABLE",
+    "evidence": "Adding a resource-v1 provider module still requires hand-editing `cycle19-resource-contracts.json` outside `providers/`, causing merge conflicts across parallel contract cards.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Generate `cycle19-resource-contracts.json` from provider resource views (or read the all-loaded selection directly) with deliberate digest re-pinning.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "MEMBER-EFFECT-DECLARED-FORM",
+    "class": "USER-GATED",
+    "evidence": "Rule 38j derives member-release effects from bodies only; 3 options for bodiless callees (1: reuse G05d member-path states, recommended; 2: new resource clause; 3: no declared form) await user choice.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "User decision among options (1, recommended) reuse G05d `quant live #P: TAG.PATH |-> #released|#stale` as the declared member-effect form, (2) introduce a separate resource clause, or (3) no declared form."
+  },
+  {
+    "id": "MEMBER-EFFECT-STORES",
+    "class": "ACTIONABLE",
+    "evidence": "Body half landed (rule 38k, `QCore.MemberHandoff`); caller half (`MEMBER-EFFECT-STORES-CALLER-HALF`, FT-4) and sub-shapes remain open; `flb_event_chunk_update` blocks `flb_engine_dispatch_retry` (2 system rows).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Implement the caller half (`MEMBER-EFFECT-STORES-CALLER-HALF`) so `flb_event_chunk_update` and rule-38k hand-off stores apply at call sites, then re-measure.",
+    "depends_on": [
+      "MEMBER-EFFECT-STORES-CALLER-HALF"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "BODY-SUMMARY-SAME-UNIT-EFFECTS",
+    "class": "ACTIONABLE",
+    "evidence": "6 Safe static same-unit callees (11 sites, 6 sole-blocked: 4 `rd_kafka_admin_result_ret_*`, `sched_thread_cleanup`, `resolve_data_point_start_timestamp`) publish no summary for derived result + out store.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Run a two-unit `QCORE_TYPED_PATH_PARITY` probe to confirm refusal causes, then add W4 summary support for borrowed derived result + scalar out store with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "NULL-LOOKUP-TIE-INFEASIBILITY",
+    "class": "USER-GATED",
+    "evidence": "Rule 39 holds back using a path-fixed lookup tie (`rd_kafka_msgq_allow_wakeup_at`) to prove a NULL candidate infeasible because the card was briefed never to make a row Safe.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "User decision permitting rule 39's lookup tie to return the cached non-null value for rule 15t infeasibility proofs (turning `rd_kafka_msgq_allow_wakeup_at` Safe, resting on the inline body)."
+  },
+  {
+    "id": "NULL-LOOKUP-STATE-INVARIANTS",
+    "class": "ACTIONABLE",
+    "evidence": "5 corpus NULL witnesses stay Unknown because rule 39 does not model `rd_tmpabuf` arena sizing (`NDEBUG`-dependent) or `rkmq_msg_cnt > 0 <=> tqh_first != NULL`.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Add checked invariant contracts (or body-derived arithmetic) with build-configuration dependence for `rd_tmpabuf` and `rkmq` invariants with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "NULL-LOOKUP-SOURCE-DEPENDENCY",
+    "class": "ACTIONABLE",
+    "evidence": "`null_deref/walk.rs` and `witness.rs` read callee contracts via `contract_dependencies::unrecorded`, so null rows/findings omit the allocation/lookup declarations they rest on.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Record `declared:NAME` dependencies whenever a null candidate source or finding relies on a resource contract, with fixtures and measured dependency diffs.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "GATE-SLOT-DRAIN-DEFAULTS-REVIEW",
+    "class": "ACTIONABLE",
+    "evidence": "Slot defaults (2 h audit stall, 2 h rust-suite drain, 5 min back-off, 60 s grace) have not been reviewed against a census of collected slot receipts.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Aggregate a period of `private/gate-slot/` receipts (stalls, abandoned drains, rust-suite wait times) and keep or tune defaults with a recorded decision.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "GATE-SLOT-DEADLINE-OVERRIDE-THROUGH-MEASURE",
+    "class": "ACTIONABLE",
+    "evidence": "`crates/quirin-audit-plugin-measure/src/sides.rs` (`GATE_VARIABLES`) does not forward `QUIRIN_GATE_STALL_TIMEOUT` or `QUIRIN_GATE_DEADLINE` to `gate_slot.py`.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Forward `QUIRIN_GATE_STALL_TIMEOUT` and `QUIRIN_GATE_DEADLINE` (or CLI flags) through `sides.rs` into `gate_slot.py` and record them in `run.json`, with a test.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "GATE-SLOT-STATUS-UNLOCKED-WAITERS",
+    "class": "ACTIONABLE",
+    "evidence": "After `GATE-SLOT-FIFO-ORDER`, jobs in a timed wait for the legacy lock and nested jobs still hold no ticket and are omitted by `gate_slot.py status`.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Acquire a per-job status lock/ticket before waiting on the legacy lock (held until exit) so `gate_slot.py status` lists every waiter and nested job, with a test.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "GATE-SLOT-DEADLINES-WITHOUT-PROC",
+    "class": "ACTIONABLE",
+    "evidence": "`gate_slot.py` stall timeout, RSS, and `status` rely on Linux `/proc` (and mis-scale macOS `ru_maxrss` bytes as KiB).",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Add macOS process-tree/RSS readings (scaling `ru_maxrss` on Darwin) or record Linux-only scope for `gate_slot.py`.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CORPUS-CHECKPOINT-BOUNDS-SELECTION",
+    "class": "ACTIONABLE",
+    "evidence": "`quirin-audit pinned --checkpoint-dir` still refuses `QCORE_BOUNDS_PROPERTY` even though stored fragments carry bounds rows and body evidence.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Checkpoint, resume, and byte-compare a bounds-selected corpus run against a whole run, then lift the `QCORE_BOUNDS_PROPERTY` refusal.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "PINNED-CHECKPOINT-INSPECTION",
+    "class": "ACTIONABLE",
+    "evidence": "`quirin-audit checkpoint verify|decompose|recompose` only reads current-route `.qo` files and refuses pinned schema-1 group files.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Extend `checkpoint verify|decompose|recompose` to pinned group checkpoints (or record `--resume` as the sole reader).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "PINNED-RESUME-FIXED-COSTS",
+    "class": "ACTIONABLE",
+    "evidence": "A 100%-reused pinned run still takes 14m25s (only 90.8 s in checkpointed phases; ~13 min in uncheckpointed pre-pass, outer reach, pins, fold, sidecars).",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Profile and checkpoint the uncheckpointed whole-run steps (starting with member pre-pass and pin evaluation) under their own identities, or record the floor.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "PINNED-CHECKPOINT-PEAK-MEMORY",
+    "class": "ACTIONABLE",
+    "evidence": "`quirin-audit pinned --checkpoint-dir` peaks at 15.8 GB (vs 10.98 GB whole run and 11 GiB slot admission) by retaining stage-1 records in memory during stage 2.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Drop stage-1 in-memory group records once written (reloading only on import-stage refusal) and measure peak RSS <= 11 GiB.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "PINNED-ROWS-BIND-WORKING-DIRECTORY",
+    "class": "ACTIONABLE",
+    "evidence": "`rev:` snapshot sides now share `<mount root>/work`, but `projection.rs::hypothesis_context` and `boolean_source.rs` still digest `current_dir()`, so checkout/binary sides never match.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Bind `hypothesis_context.build_identity` and `boolean_source.rs` to the unit's compile record instead of `std::env::current_dir()` and deliberately re-pin baselines.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CALLBACK-MEMBER-CXX-AST-STORES",
+    "class": "USER-GATED",
+    "evidence": "Postponed by user decision 2026-11-07 alongside `SIMDUTF-CXX-CALLBACKS`; leaves `cmt.log_cb` open on `flb_simdutf_connector.cpp` (43 `cmt_log_print` rows).",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "User decision to un-postpone C++ AST store reading for `flb_simdutf_connector.cpp` (option (b) design already documented in report) alongside `SIMDUTF-CXX-CALLBACKS`."
+  },
+  {
+    "id": "MEMBER-PREPASS-ASSEMBLY-UNITS",
+    "class": "ACTIONABLE",
+    "evidence": "Soundness/coverage gap: rule 12n skips assembly units (`huf_decompress_amd64.S`, `lj_vm.S`, `invokeNative_em64.s`) under C's token premise, while unpreprocessed `lj_vm.S` opens every member (demoting 4 scheduler Safe rows).",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add an evidenced external-symbol/entry-point reading for assembly units (or open every member fail-closed for every assembly unit) with Lean parity and all-route measurement.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "MEMBER-PREPASS-NOT-TEXTUAL-SKIP",
+    "class": "ACTIONABLE",
+    "evidence": "Soundness gap: C-unit token skip does not check the non-textual guard (`-include`, `-Xclang`, PCH, modules, `#pragma clang module`) that `scoped_cxx` enforces (0 flags at 046accf6).",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Apply `member_prepass::scoped_cxx`'s non-textual-unit guard to every unit's token skip test with fixtures and Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "RIPSER-CXX-CALLBACKS",
+    "class": "USER-GATED",
+    "evidence": "Explicitly postponed by user decision 2026-11-07 ('postpone to fill the gap of CXX callbacks of risper'); interim `cxx-lifetime-unmodeled` class stands until un-postponed.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "User decision to un-postpone C++ callback and lifetime modeling for Ripser (`flb_ripser_wrapper.cpp`, `ripser.cpp`)."
+  },
+  {
+    "id": "SIMDUTF-CXX-CALLBACKS",
+    "class": "USER-GATED",
+    "evidence": "Explicitly postponed by user decision 2026-11-07 ('simdutf should be treated as same manner'); interim `cxx-lifetime-unmodeled` class stands until un-postponed.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "User decision to un-postpone C++ callback and lifetime modeling for simdutf (`flb_simdutf_connector.cpp`, `simdutf.cpp`)."
+  },
+  {
+    "id": "CXX-C-ABI-BRIDGES",
+    "class": "ACTIONABLE",
+    "evidence": "User decision 2026-11-07 audits ripser and simdutf at their C ABI bridges, but no contracts exist for `flb_ripser_*` or `flb_simdutf_connector_*` and `tda.c`/`flb_unicode.c` are on no measured route.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Add header-derived C ABI bridge contracts in `quirin-provider-fluent-bit` (`providers/contracts.py sync`), select `tda.c` and `flb_unicode.c` into a measured route, and measure.",
+    "depends_on": [],
+    "user_decision": null
+  }
+]
