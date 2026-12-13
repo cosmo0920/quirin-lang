@@ -1093,10 +1093,14 @@ fn a_stale_bounds_checkpoint_recomputes_on_environment_or_refutation_change() {
     );
 
     // Save one v1 checkpoint to test cross-environment compose refusal.
-    let v1_files: Vec<PathBuf> = fs::read_dir(root.join("qo"))
+    // The files the run record names, never a directory walk.
+    let record: serde_json::Value =
+        serde_json::from_slice(&fs::read(root.join("qo/checkpoint-run.json")).unwrap()).unwrap();
+    let v1_files: Vec<PathBuf> = record["groups"]
+        .as_array()
         .unwrap()
-        .map(|e| e.unwrap().path())
-        .filter(|p| p.extension().is_some_and(|e| e == "qo"))
+        .iter()
+        .map(|group| root.join(format!("qo/{}.qo", group["group"].as_str().unwrap())))
         .collect();
     assert_eq!(v1_files.len(), 2);
     let saved_v1 = root.join("saved-v1.qo");
