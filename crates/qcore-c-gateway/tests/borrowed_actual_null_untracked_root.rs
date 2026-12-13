@@ -36,6 +36,9 @@ use qcore_c_gateway::legacy_c::{
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 // `__SIZE_TYPE__` and `__PTRDIFF_TYPE__` keep `usize`/`isize` contract
 // positions readable on both LP64 Linux and LLP64 Windows.
 const DECLARATIONS: &str = "\
@@ -328,4 +331,131 @@ fn base_refusal_does_not_suppress_call_custody_diagnostics() {
     );
     assert_eq!(status, "Unsafe");
     assert_eq!(keys, vec!["leak", "unknown_alias:p"]);
+}
+
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let contracts_sha = verdict_lock::canonical_contracts_sha256(&[(
+        "descriptor_generic.qv",
+        include_str!("fixtures/contracts/descriptor_generic.qv"),
+    )]);
+    let mut session = verdict_lock::VerdictLockSession::new("borrowed_actual_null_untracked_root");
+    let cases: &[(&str, &str)] = &[
+        (
+            "null_01_statement_const_root",
+            "long w(void) { const struct s *p = 0; k_read(p->n, 0, 0); return 0; }",
+        ),
+        (
+            "null_02_return_whole_call_const_root",
+            "long w(void) { const struct s *p = 0; return k_read(p->n, 0, 0); }",
+        ),
+        (
+            "null_03_return_b01_call_in_scalar",
+            "long w(void) { const struct s *p = 0; return 1 + k_read(p->n, 0, 0); }",
+        ),
+        (
+            "null_04_statement_mutable_root",
+            "long w(void) { struct s *p = 0; k_read(p->n, 0, 0); return 0; }",
+        ),
+        (
+            "null_05_cast_null",
+            "long w(void) { const struct s *p = (void *)0; return k_read(p->n, 0, 0); }",
+        ),
+        (
+            "null_06_pointer_member_borrowed",
+            "long w(void) { const struct s *p = 0; return k_read(0, p->buf, 0); }",
+        ),
+        (
+            "null_07_multi_hop_chain",
+            "long w(void) { const struct s *p = 0; return k_read(p->q->n, 0, 0); }",
+        ),
+        (
+            "null_08_null_joined_root_rule83",
+            "long w(const struct s *f) { const struct s *p = 0; if (f) p = f; return k_read(p->n, 0, 0); }",
+        ),
+        (
+            "null_09_condition_position",
+            "long w(void) { const struct s *p = 0; if (k_read(p->n, 0, 0) < 0) return -1; return 0; }",
+        ),
+        (
+            "null_10_assignment_position",
+            "long w(void) { const struct s *p = 0; long r = k_read(p->n, 0, 0); return r; }",
+        ),
+        (
+            "null_11_second_actual_null_first_formal",
+            "long w(const struct s *f) { const struct s *p = 0; return k_read(f->n, p->buf, 0); }",
+        ),
+        (
+            "safe_01_unbound_formal_return",
+            "long w(const struct s *p) { return k_read(p->n, 0, 0); }",
+        ),
+        (
+            "safe_02_unbound_formal_statement",
+            "long w(const struct s *p) { k_read(p->n, 0, 0); return 0; }",
+        ),
+        (
+            "safe_03_uninit_local_return",
+            "long w(void) { const struct s *p; return k_read(p->n, 0, 0); }",
+        ),
+        (
+            "safe_04_copy_of_formal_return",
+            "long w(const struct s *f) { const struct s *p = f; return k_read(p->n, 0, 0); }",
+        ),
+        (
+            "safe_05_null_guarded_local_return",
+            "long w(void) { const struct s *p = 0; if (!p) return 0; return k_read(p->n, 0, 0); }",
+        ),
+        (
+            "safe_06_null_guarded_local_statement",
+            "long w(void) { const struct s *p = 0; if (!p) return 0; k_read(p->n, 0, 0); return 0; }",
+        ),
+        (
+            "safe_07_record_value_member_return",
+            "long w(void) { struct s v; return k_read(v.n, 0, 0); }",
+        ),
+        (
+            "safe_08_record_value_member_statement",
+            "long w(void) { struct s v; k_read(v.n, 0, 0); return 0; }",
+        ),
+        (
+            "safe_09_pointer_member_of_formal",
+            "long w(const struct s *p) { return k_read(0, p->buf, 0); }",
+        ),
+        (
+            "safe_10_multi_hop_chain_of_formal",
+            "long w(const struct s *p) { return k_read(p->q->n, 0, 0); }",
+        ),
+        (
+            "safe_11_member_of_formal_return_premise",
+            "long w(const struct s *f) { const struct s *p = f->next; return k_read(p->n, 0, 0); }",
+        ),
+        (
+            "safe_12_member_of_formal_statement_premise",
+            "long w(const struct s *f) { const struct s *p = f->next; k_read(p->n, 0, 0); return 0; }",
+        ),
+        (
+            "unsafe_01_base_refusal_keeps_leak",
+            "long w(void) { const struct s *p = 0; void *h = k_alloc(8); k_read(p->n, h, 0); return 0; }",
+        ),
+    ];
+    for &(id, body) in cases {
+        let full_source = format!("{DECLARATIONS} {body}");
+        let (verdict, diagnostics, _) = outcome(body);
+        session.record(
+            id,
+            "w",
+            "descriptor_generic",
+            &contracts_sha,
+            &full_source,
+            verdict,
+            diagnostics,
+        );
+    }
+    assert_eq!(session.len(), 24);
+    session.verify_or_emit(include_str!(
+        "locks/borrowed_actual_null_untracked_root.verdicts.lock"
+    ));
 }
