@@ -282,15 +282,21 @@ impl LiteralPremises {
         self.lifecycle.contains(function)
     }
 
-    /// Card **CALLBACK-CANDIDATE-LITERAL-PREMISE** (rule 57 amended): whether
-    /// `function`, met as a callback candidate, has no contract in force
-    /// there. A candidate is a function designator, not a call: the invoker
-    /// chooses its actuals, so a declared premise is never established at an
-    /// invocation (a `_` or a supplied object never satisfies it, and a
-    /// parameter actual is the caller's, which the premise does not bound).
-    /// A poisoned set withdraws every candidate, as it renames every call.
+    /// Card **CALLBACK-CANDIDATE-LITERAL-PREMISE** (rule 57 amended) and card
+    /// **CALLBACK-CANDIDATE-OBLIGATION-PREMISE**: whether `function`, met as a
+    /// callback candidate, has no contract in force there. A candidate is a
+    /// function designator, not a call: the invoker chooses its actuals,
+    /// thread, synchronization state and lifecycle state, so neither a
+    /// declared literal-argument premise nor a declared loop-owner (rule 10p),
+    /// thread-synchronization or lifecycle obligation (rule 10q) is
+    /// established at an invocation. A poisoned set withdraws every candidate,
+    /// as it renames every call.
     pub(super) fn withdraws_candidate(&self, function: &str) -> bool {
-        self.malformed.is_some() || !self.declared(function).is_empty()
+        self.malformed.is_some()
+            || !self.declared(function).is_empty()
+            || self.loop_owner.contains(function)
+            || self.thread_sync.contains(function)
+            || self.lifecycle.contains(function)
     }
 
     /// The premises declared for `function`, in declaration order.
@@ -748,6 +754,52 @@ contract {
         for name in ["publish", "plain", "undeclared"] {
             assert!(premises.withdraws_candidate(name), "{name}");
         }
+    }
+
+    /// Card CALLBACK-CANDIDATE-OBLIGATION-PREMISE (rule 57 amended): a
+    /// declaration carrying a loop-owner (rule 10p), thread-synchronization
+    /// or lifecycle obligation (rule 10q) has no contract in force as a
+    /// callback candidate, while an obligation-free declaration is untouched
+    /// (`QCore.CallbackCandidatePremise`).
+    #[test]
+    fn an_obligation_carrying_declaration_withdraws_a_callback_candidate() {
+        let text = "\
+module contract;
+extern fn loop_op(ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_loop_owner(ins, read);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};
+extern fn sync_op(cond: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_thread_sync(cond, cond_signal);
+    ensures normal resource_borrowed(cond);
+    ensures normal resource_return_none();
+};
+extern fn life_op(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_lifecycle(ctx, start);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+extern fn plain(p: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(p);
+    ensures normal resource_return_none();
+};
+";
+        let contracts = environment(text);
+        let premises = LiteralPremises::read(&contracts);
+        assert!(premises.withdraws_candidate("loop_op"));
+        assert!(premises.withdraws_candidate("sync_op"));
+        assert!(premises.withdraws_candidate("life_op"));
+        assert!(!premises.withdraws_candidate("plain"));
+        assert!(!premises.withdraws_candidate("undeclared"));
     }
 
     // ----------------------------------------------------------------------

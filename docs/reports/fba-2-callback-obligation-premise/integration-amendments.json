@@ -1,0 +1,17 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "FBA-2",
+  "base": "56f0bf31b",
+  "measured_tip": "187f3b723",
+  "profiles": [],
+  "increment_paragraph": "**FBA-2: CALLBACK-CANDIDATE-OBLIGATION-PREMISE (2026-12-13).** Discharges `CALLBACK-CANDIDATE-OBLIGATION-PREMISE` (batch FB-A, base `56f0bf31b`, gateway rule 57 amended in place, contract specification C04.5/C04.9–C04.11; [report](../../reports/fba-2-callback-obligation-premise/README.md)). Extends `LiteralPremises::withdraws_candidate` in `crates/qcore-c-gateway/src/legacy_literal_premise.rs` to also withdraw any callback candidate carrying a declared loop-owner (rule 10p), thread-synchronization, or lifecycle obligation (rule 10q), so `Parser::candidate_withdrawn` and `Parser::candidate_contract` treat it as having no contract in force on every candidate path (invocation, composition, registry, constructed member). Adds positive and negative fixture controls across all three obligations plus registry and constructed-member paths in `crates/qcore-c-gateway/tests/callback_literal_premise.rs` (`an_obligation_carrying_candidate_has_no_contract_in_force`, LLP64-clean) and unit test `an_obligation_carrying_declaration_withdraws_a_callback_candidate` in `legacy_literal_premise.rs`. Extends Lean `QCore.CallbackCandidatePremise` (`CandidateEnvironment`, `hasObligation`, `withdrawn`) and `proof/AuditCallbackCandidatePremise.lean` with 12 new audited theorems (30 total, axioms within `propext` and `Quot.sound`). No verdict lock or corpus expectation moved.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "CALLBACK-CANDIDATE-OBLIGATION-PREMISE",
+      "operation": "retire",
+      "why": "FBA-2 (2026-12-13): extended LiteralPremises::withdraws_candidate to loop_owner (rule 10p), thread_sync, and lifecycle (rule 10q), so Parser::candidate_withdrawn and Parser::candidate_contract withdraw obligation-carrying callback candidates on every candidate path. Added positive and negative fixture controls in crates/qcore-c-gateway/tests/callback_literal_premise.rs and unit test in legacy_literal_premise.rs, extended QCore.CallbackCandidatePremise and AuditCallbackCandidatePremise.lean with 12 new audited theorems (30 total), and amended rule 57 and contract spec C04.5.",
+      "source": "docs/reports/fba-2-callback-obligation-premise/README.md"
+    }
+  ]
+}
