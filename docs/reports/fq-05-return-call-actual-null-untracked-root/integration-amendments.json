@@ -2,9 +2,9 @@
  "schema": "quirin-amendments/2",
  "card": "FQ-05",
  "base": "56f0bf31b",
- "measured_tip": "3e18d8ae3",
+ "measured_tip": "b9310b97c",
  "profiles": [],
- "increment_paragraph": "**FQ-05 (gateway rule 74va; [report](../../reports/fq-05-return-call-actual-null-untracked-root/README.md)).** C02-P's borrowed actual (`borrowed_actual_spans`, and `tail_access_spans` for declared variadic data tails) exempted a `ROOT -> FIELD` actual over a never-bound root from the lexical indirect-access gate with no base obligation for `ROOT`, so `k_read(p->n, 0, 0); return 0;` and `return k_read(p->n, 0, 0);` through `const struct s *p = 0;` were `Safe`. `borrowed_actual_base` now records each dereferenced root on `ContractCall::borrowed_actual_bases`, and `transfer` checks family S's base obligation (`base_resolves` or `is_const_cursor`) before the call's effects, refusing with `unknown_alias` without suppressing custody diagnostics; a `.` record-value read records nothing and any other spelling loses the exemption (fail-closed). Refusing only: Safe to Unknown on possibly-null roots in statement, return, call-in-scalar, assignment and condition positions; unbound formals, uninitialised locals, copies of formals, null-guarded locals and record-value reads keep `Safe`, and a root loaded from a formal's member keeps `Safe` under rule 14n's named premise. Lean `QCore.BorrowedActualNullRoot` (12 theorems, `readVectors` bound to the Rust reader); 24-case verdict lock; rule 74va enrolled in the adversarial corpus.",
+ "increment_paragraph": "**FQ-05 (gateway rule 74va; [report](../../reports/fq-05-return-call-actual-null-untracked-root/README.md)).** C02-P's borrowed actual (`borrowed_actual_spans`, and `tail_access_spans` for declared variadic data tails) exempted a `ROOT -> FIELD` actual over a never-bound root from the lexical indirect-access gate with no base obligation for `ROOT`, so `k_read(p->n, 0, 0); return 0;` and `return k_read(p->n, 0, 0);` through `const struct s *p = 0;` were `Safe`. `borrowed_actual_base` now records each dereferenced root on `ContractCall::borrowed_actual_bases`, and `transfer` checks family S's base obligation (`base_resolves` or `is_const_cursor`) before the call's effects, reading them on rule 119's derived-return CFG through the view family S uses there. It refuses with `unknown_alias` and does not suppress custody diagnostics. a `.` record-value read records nothing and any other spelling loses the exemption (fail-closed). Refusing only: Safe to Unknown on possibly-null roots in statement, return, call-in-scalar, assignment and condition positions; unbound formals, uninitialised locals, copies of formals, null-guarded locals and record-value reads keep `Safe`, and a root loaded from a formal's member keeps `Safe` under rule 14n's named premise. Lean `QCore.BorrowedActualNullRoot` (12 theorems, `readVectors` bound to the Rust reader); 24-case verdict lock; rule 74va enrolled in the adversarial corpus.",
  "status_edits": [],
  "ledger": [
   {
@@ -12,6 +12,14 @@
    "operation": "retire",
    "why": "DISCHARGED by card FQ-05 (gateway rule 74va, base 56f0bf31b). Every C02-P admitted borrowed call actual `ROOT -> FIELD ...` (borrowed_actual_spans and tail_access_spans) records ROOT on ContractCall::borrowed_actual_bases, and transfer checks family S's base obligation before the call's effects, refusing a possibly-null or null-joined root with unknown_alias. Both follow-up spellings (`k_read(p->n, 0, 0); return 0;` and `return k_read(p->n, 0, 0);` through `const struct s *p = 0;`) are pinned Unknown (unknown_alias:p) end to end with 9 further positive and 12 negative controls in tests/locks/borrowed_actual_null_untracked_root.verdicts.lock. Lean parity QCore.BorrowedActualNullRoot (the_fix_only_refuses_more, a_root_read_needs_its_base, read_vectors_hold, 12 theorems audited).",
    "source": "docs/reports/fq-05-return-call-actual-null-untracked-root/README.md"
+  },
+  {
+   "id": "RECORD-VALUE-NULL-MEMBER-DEREF",
+   "operation": "register",
+   "title": "A dereference through a null pointer member of a record value is `Safe`, as a borrowed call actual and in family S",
+   "text": "FQ-05 (rule 74va) measured at b9310b97c, using a temporary probe and descriptor_generic's `__PTRDIFF_TYPE__ k_read(int, void *, __SIZE_TYPE__)` (all Borrowed), that `struct s r = {0}; return k_read(r.q->n, 0, 0);`, its statement form `k_read(r.q->n, 0, 0); return 0;` and family S's `return r.q->n + 1;` are all `Safe`, although `r.q` is null. Rule 74va's root obligation covers a never-bound pointer root (`ROOT -> ...`). C02-P's `RECORD . PTR -> FIELD` actual is classified `Value` and keeps the base's obligation-free exemption. Family S carries no obligation for a member pointer either. The direction is admitting. DISCHARGE: give the dereferenced member of a record value (and the intermediate link of a `p->q->n` chain) a nullness obligation, decided from the record's initialiser and its member stores, or refuse it. Pin the three spellings end to end with Lean parity. Expect Safe -> Unknown on possibly-null members.",
+   "source": "docs/reports/fq-05-return-call-actual-null-untracked-root/README.md",
+   "recorded_by": "FQ-05"
   }
  ]
 }
