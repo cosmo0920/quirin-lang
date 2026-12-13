@@ -119,4 +119,29 @@ module, two tests after `the_shipped_profiles_load_and_are_internally_consistent
 
 ## Gate
 
-Recorded after the scoped gate on the records commit.
+`sh private/toolchain/env.sh python3 scripts/gate_scope.py --base 56f0bf31b
+--out private/gate-2` on `e112fba72` (fix, records and rustfmt commits; the
+commit adding this table is records-only): **exit 0**, scoped, 10 steps
+passed, no Lean step planned (no proof change). Console:
+`private/logs/gate-2.console.log`. An earlier run (`private/gate`) failed
+`fmt` on the new tests and was stopped; `e112fba72` is the rustfmt fix.
+
+| Step | Exit | Counts |
+|---|---|---|
+| submodules | 0 | libevent at `d82464a2` (pin unmoved) |
+| fmt | 0 | |
+| clippy (6 packages, all targets) + 3 scoped clippy steps | 0 | |
+| python | 0 | 922 tests, 0 skipped |
+| rust-suite | 0 | 257 units, 3288 passed, 0 failed, 10 ignored |
+| probes `reevaluation_probe`, `reevaluation_followup` | 0 | |
+
+Separately:
+
+* `gate_slot.py lean -- python3 scripts/check_lean_audits.py`: exit 0,
+  652 Lean audits (`private/logs/lean-audits.log`).
+* Windows-target Clippy, `cargo clippy -p qcore-compiler --test
+  profile_loader --target x86_64-pc-windows-msvc -- -D warnings`: exit 0
+  (`private/logs/clippy-windows.log`).
+* `cargo test -p qcore-compiler --test profile_loader`: 20 of 20 passed.
+* `apply_amendments.py --check`: exit 0. `check_report_hygiene.py`: exit 0.
+* No C fixture was added, so the LLP64 scan does not apply.
