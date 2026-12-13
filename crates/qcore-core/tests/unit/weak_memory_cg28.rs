@@ -460,6 +460,15 @@ fn fq01_lean_model_identity_matches_rust_constant() {
         extract("checkerVersion"),
         C11_N1570_ATOMIC_MODEL.checker_version
     );
+    // `admits_model` is bound to `QCore.WeakMemory.admitsModel`: equality
+    // with the one admitted identity, nothing else.
+    assert!(
+        lean.contains(
+            "def admitsModel (m : ModelIdentity) : Bool :=\n  m == c11N1570AtomicModel\n"
+        ),
+        "QCore.WeakMemory.admitsModel changed shape"
+    );
+    assert!(lean.contains("theorem foreign_model_refused"));
 
     for (name, expected) in lean_vectors() {
         let execution = lean_execution(&name);

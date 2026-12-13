@@ -53,3 +53,6 @@ import QCore.WeakMemory
 #print axioms QCore.WeakMemory.certified_event_count
 #print axioms QCore.WeakMemory.invalid_execution_obtains_no_certificate
 #print axioms QCore.WeakMemory.certified_model_fields_nonempty
+#print axioms QCore.WeakMemory.admitsModel_iff
+#print axioms QCore.WeakMemory.foreign_model_refused
+#print axioms QCore.WeakMemory.certified_model_admitted

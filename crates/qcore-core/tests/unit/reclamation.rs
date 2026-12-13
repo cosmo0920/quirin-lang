@@ -236,6 +236,11 @@ fn hazard_pointer_contract_is_checked_not_trusted() {
         panic!("{:?}", certificate.handshake);
     };
     assert!(coverage.contains("every candidate execution"));
+    // Card FQ-01: a decided handshake names the model it was decided under.
+    assert_eq!(
+        certificate.handshake_model,
+        Some(crate::weak_memory::C11_N1570_ATOMIC_MODEL)
+    );
     for helper in [
         "list_insert",
         "hp_protect",

@@ -73,7 +73,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::execution_coverage::{
     CoverageBounds, ProgramVerdict, announce_validate_handshake, check_program_executions,
 };
-use crate::weak_memory::MemoryOrder;
+use crate::weak_memory::{MemoryModelIdentity, MemoryOrder};
 
 pub type ObjectId = u32;
 pub type ReclaimThreadId = u32;
@@ -497,6 +497,10 @@ pub struct ReclamationCertificate {
     pub protocol: ReclamationProtocol,
     pub steps: usize,
     pub handshake: HandshakeBasis,
+    /// Card FQ-01 (`G1-WM-CERTIFICATE-MODEL-IDENTITY`): the weak-memory model
+    /// the handshake was decided under, when it was decided
+    /// (`HandshakeBasis::ExecutionCoverage`); `None` when it is `Declared`.
+    pub handshake_model: Option<MemoryModelIdentity>,
     pub assumptions: Vec<String>,
 }
 
@@ -533,12 +537,13 @@ pub fn check_reclamation(
     }
     let fragment =
         announce_validate_handshake(contract.handshake.access_order, contract.handshake.fences);
-    let handshake = match check_program_executions(&fragment, HANDSHAKE_BOUNDS) {
-        ProgramVerdict::RaceFree(evidence) => {
-            HandshakeBasis::ExecutionCoverage(evidence.assumption())
-        }
+    let (handshake, handshake_model) = match check_program_executions(&fragment, HANDSHAKE_BOUNDS) {
+        ProgramVerdict::RaceFree(evidence) => (
+            HandshakeBasis::ExecutionCoverage(evidence.assumption()),
+            Some(evidence.memory_model),
+        ),
         ProgramVerdict::Race { .. } => return Err(ReclamationRefusal::HandshakeRaces),
-        ProgramVerdict::Unknown(_) => HandshakeBasis::Declared,
+        ProgramVerdict::Unknown(_) => (HandshakeBasis::Declared, None),
     };
     let mut events = Vec::new();
     let mut used = BTreeSet::new();
@@ -634,6 +639,7 @@ pub fn check_reclamation(
         protocol: contract.protocol,
         steps: events.len(),
         handshake,
+        handshake_model,
         assumptions,
     })
 }

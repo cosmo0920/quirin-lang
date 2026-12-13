@@ -286,7 +286,7 @@ pub use verifier_plugin::{
 pub use weak_memory::{
     C11_N1570_ATOMIC_MODEL, C11Execution, C11ExecutionCertificate, MemoryEvent, MemoryEventId,
     MemoryEventKind, MemoryLocation, MemoryModelIdentity, MemoryOrder, MemoryThreadId,
-    RelationEdge, WeakMemoryError, check_c11_execution,
+    RelationEdge, WeakMemoryError, admits_model, check_c11_execution,
 };
 pub use whole_program::{
     CallSite, CheckedFunction, CheckedProgram, FunctionSemantics,

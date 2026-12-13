@@ -644,6 +644,24 @@ fn fq01_certificate_carries_c11_n1570_model_identity() {
     assert_eq!(certificate.model.standard, "C11 (N1570)");
     assert_eq!(certificate.model.fragment, "atomic-fragment");
     assert_eq!(certificate.model.checker_version, "qcore-weak-memory-v1");
+    assert!(admits_model(&certificate.model));
+    // A foreign identity is not admitted (`QCore.WeakMemory.foreign_model_refused`).
+    for foreign in [
+        MemoryModelIdentity {
+            standard: "C++20",
+            ..C11_N1570_ATOMIC_MODEL
+        },
+        MemoryModelIdentity {
+            fragment: "mixed-size",
+            ..C11_N1570_ATOMIC_MODEL
+        },
+        MemoryModelIdentity {
+            checker_version: "qcore-weak-memory-v2",
+            ..C11_N1570_ATOMIC_MODEL
+        },
+    ] {
+        assert!(!admits_model(&foreign), "{foreign:?}");
+    }
 
     // Negative control: an illegal order on a plain store obtains no certificate.
     let invalid = C11Execution {

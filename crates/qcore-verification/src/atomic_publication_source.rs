@@ -28,7 +28,8 @@ use qcore_core::execution_coverage::{
 };
 use qcore_core::{
     AtomicPublicationCertificate as CoreCertificate, AtomicPublicationProgram,
-    C11_N1570_ATOMIC_MODEL, MemoryModelIdentity, MemoryOrder, check_atomic_publication,
+    C11_N1570_ATOMIC_MODEL, MemoryModelIdentity, MemoryOrder, admits_model,
+    check_atomic_publication,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -53,6 +54,32 @@ pub enum AtomicPublicationRefusal {
     /// Card CG29: the extracted shape was not shown race-free over every
     /// candidate execution (a racing execution, or an exceeded bound).
     ExecutionCoverage(Box<ProgramVerdict>),
+    /// Card FQ-01 (`G1-WM-CERTIFICATE-MODEL-IDENTITY`): the core model's
+    /// execution certificate and the execution-coverage evidence do not both
+    /// name the one admitted weak-memory model, so the two results are not
+    /// comparable (REEVALUATION_SPEC §2) and the composition is refused.
+    ModelIdentityMismatch {
+        certificate: MemoryModelIdentity,
+        coverage: MemoryModelIdentity,
+    },
+}
+
+/// Card FQ-01: the model identity a composed publication verdict carries.
+/// Both inputs must be the admitted model (`admits_model`) and equal;
+/// otherwise the composition is refused (fail-closed), never published
+/// under either identity.
+pub fn composed_model_identity(
+    certificate: MemoryModelIdentity,
+    coverage: MemoryModelIdentity,
+) -> Result<MemoryModelIdentity, AtomicPublicationRefusal> {
+    if certificate == coverage && admits_model(&certificate) {
+        Ok(certificate)
+    } else {
+        Err(AtomicPublicationRefusal::ModelIdentityMismatch {
+            certificate,
+            coverage,
+        })
+    }
 }
 
 #[must_use]
@@ -89,7 +116,8 @@ pub fn check_atomic_publication_source(
             ProgramVerdict::RaceFree(evidence) => evidence,
             other => return Err(AtomicPublicationRefusal::ExecutionCoverage(Box::new(other))),
         };
-    let memory_model = model.execution.model;
+    let memory_model =
+        composed_model_identity(model.execution.model, execution_coverage.memory_model)?;
     Ok(AtomicPublicationCertificate {
         property: "successful release/acquire publication orders one payload write before one payload read",
         semantic_profile: "c11-bounded-atomic-publication-v1",

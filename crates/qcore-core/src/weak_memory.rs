@@ -231,6 +231,15 @@ pub const C11_N1570_ATOMIC_MODEL: MemoryModelIdentity = MemoryModelIdentity {
     checker_version: "qcore-weak-memory-v1",
 };
 
+/// Whether a certificate or verdict's model identity is the one this checker
+/// admits (`QCore.WeakMemory.admitsModel`). A consumer that combines or
+/// compares weak-memory evidence refuses any other identity (fail-closed,
+/// REEVALUATION_SPEC §2: select the same model before comparing verdicts).
+#[must_use]
+pub fn admits_model(model: &MemoryModelIdentity) -> bool {
+    *model == C11_N1570_ATOMIC_MODEL
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct C11ExecutionCertificate {
     pub model: MemoryModelIdentity,

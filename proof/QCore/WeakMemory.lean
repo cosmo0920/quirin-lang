@@ -853,4 +853,26 @@ theorem certified_model_fields_nonempty (x : Execution) (c : Certificate)
   rw [hm]
   decide
 
+/-- Whether an identity is the one model `check` admits
+(`qcore_core::weak_memory::admits_model`). A consumer that composes or
+compares weak-memory evidence refuses every other identity. -/
+def admitsModel (m : ModelIdentity) : Bool :=
+  m == c11N1570AtomicModel
+
+theorem admitsModel_iff (m : ModelIdentity) :
+    admitsModel m = true ↔ m = c11N1570AtomicModel := by
+  unfold admitsModel
+  simp
+
+/-- Fail-closed: any identity other than C11 (N1570), atomic fragment,
+`qcore-weak-memory-v1` is refused. -/
+theorem foreign_model_refused (m : ModelIdentity) (h : m ≠ c11N1570AtomicModel) :
+    admitsModel m = false := by
+  unfold admitsModel
+  simp [h]
+
+theorem certified_model_admitted (x : Execution) (c : Certificate)
+    (h : certify x = some c) : admitsModel c.model = true :=
+  (admitsModel_iff c.model).mpr (certified_model_is_c11_n1570 x c h)
+
 end QCore.WeakMemory

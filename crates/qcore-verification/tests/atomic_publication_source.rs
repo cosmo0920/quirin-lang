@@ -257,3 +257,48 @@ fn cg29_extracted_shape_is_race_free_over_every_execution() {
         ));
     }
 }
+
+/// Card FQ-01 (`G1-WM-CERTIFICATE-MODEL-IDENTITY`): the composed
+/// publication verdict publishes a model identity only when the execution
+/// certificate and the coverage evidence both name the admitted model.
+/// A foreign identity on either side is refused (fail-closed). Needs no
+/// Clang: it exercises the composition guard directly.
+#[test]
+fn fq01_composed_model_identity_refuses_a_foreign_model() {
+    use qcore_core::{C11_N1570_ATOMIC_MODEL, MemoryModelIdentity};
+    use qcore_verification::atomic_publication_source::composed_model_identity;
+    assert_eq!(
+        composed_model_identity(C11_N1570_ATOMIC_MODEL, C11_N1570_ATOMIC_MODEL),
+        Ok(C11_N1570_ATOMIC_MODEL)
+    );
+    let foreign = [
+        MemoryModelIdentity {
+            standard: "C++20",
+            ..C11_N1570_ATOMIC_MODEL
+        },
+        MemoryModelIdentity {
+            fragment: "mixed-size",
+            ..C11_N1570_ATOMIC_MODEL
+        },
+        MemoryModelIdentity {
+            checker_version: "qcore-weak-memory-v2",
+            ..C11_N1570_ATOMIC_MODEL
+        },
+    ];
+    for other in foreign {
+        for (certificate, coverage) in [
+            (other, C11_N1570_ATOMIC_MODEL),
+            (C11_N1570_ATOMIC_MODEL, other),
+            (other, other),
+        ] {
+            assert_eq!(
+                composed_model_identity(certificate, coverage),
+                Err(AtomicPublicationRefusal::ModelIdentityMismatch {
+                    certificate,
+                    coverage
+                }),
+                "{certificate:?} / {coverage:?}"
+            );
+        }
+    }
+}
