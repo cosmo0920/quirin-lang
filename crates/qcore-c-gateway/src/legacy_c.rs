@@ -5031,6 +5031,7 @@ fn alias_bases(
     crate::typedef_alias_actual::AliasBases::read(
         model,
         types,
+        &texts,
         &texts[open + 1..close],
         &texts[body_start + 1..body_end],
     )

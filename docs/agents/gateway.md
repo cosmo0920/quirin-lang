@@ -13766,12 +13766,29 @@ vectors test; [report](../reports/forget-mark-borrowed-use/README.md).
      qualifier, storage class or array), the shared reader committed to no type
      for `B` (`Opaque`), and `F` is a pointer member of `TAG` (W44's own
      `pointer_member`), the actual `B->F` is recognised as for `struct TAG * B`:
-     a pointer-valued read whose base is a record base. (2) **Position.** The
+     a pointer-valued read whose base is a record base. (2) **A struct the
+     shared reader refused.** The shared record reader refuses a whole body
+     holding a nested definition (librdkafka's writer has
+     `struct { size_t of; int64_t timestamp; } msetw_firstmsg;`), so neither
+     rule 61's table nor W44's member test answers for it. Where every
+     `typedef` statement of `A` at file scope is exactly
+     `typedef struct TAG A ;` or `typedef struct TAG { … } A ;` (one
+     declarator) naming one `TAG`, the unit holds exactly one
+     `struct TAG { … }` and no `union TAG { … }` definition, and `F` is
+     declared at that body's top level exactly `T * F ;` or
+     `struct T * F ;` (one `*`, no qualifier, array, parenthesis or width)
+     with `F` spelled exactly once in the whole body (so no nested or
+     anonymous member, C11 6.7.2.1p13, also answers to `F`), the base reads
+     as `struct TAG *` for that member only (`PartialRecords`,
+     `top_level_pointer_members`; read once per function from the unit's
+     tokens, only for aliases rule 61's table refused). A keyword-spelled base
+     of such a struct is not read (CG10-W44-NESTED-RECORD-KEYWORD-BASE).
+     (3) **Position.** The
      table is given only where the position admits a read (`Borrowed` or a data
      tail; rule 12k's reading, which reads every actual as a `Borrowed` one,
      too). A release keeps MEMBER-RELEASE-UNTYPED-BASE's typed route with
      Clang's agreement, unchanged; a custody, excess or uncontracted position
-     keeps its refusal. (3) **Unchanged.** Every W44 premise after recognition
+     keeps its refusal. (4) **Unchanged.** Every W44 premise after recognition
      decides as for the keyword spelling: the typed read of the base (W43's
      `IndirectScalarAccess`: unbound, target-free non-null, or one known live
      identity, else `UnknownAlias`; a released identity a `use_after_release`
@@ -13790,7 +13807,7 @@ vectors test; [report](../reports/forget-mark-borrowed-use/README.md).
      `a_refused_alias_keeps_the_refusal`,
      `a_non_pointer_member_keeps_the_refusal`,
      `a_refused_reading_is_never_a_candidate`,
-     `a_non_admitting_position_reads_no_alias`), bound to the Rust decision by
+     `a_non_admitting_position_reads_no_alias`, `a_read_member_is_the_designated_pointer`, `a_name_spelled_twice_is_never_read`, `a_nested_member_is_never_read`), bound to the Rust decision by
      the `decision-vectors/1` rows
      `crates/qcore-c-gateway/tests/vectors/typedef_alias_actual.vectors.json`
      (`QCore.Vectors.TypedefAliasActualVectors`,

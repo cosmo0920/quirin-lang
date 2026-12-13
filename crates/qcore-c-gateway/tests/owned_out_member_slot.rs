@@ -347,5 +347,5 @@ fn the_refusal_text_is_the_gates() {
 // FQ-12 as `a_writer_base_spelled_through_a_defining_typedef_keeps_w44s_refusal`
 // (`Unknown`), is read by gateway rule 61a and moves to `Safe`; it lives,
 // verdict-locked, in `tests/typedef_alias_actual.rs`
-// (`accepted_gzip`, `keyword_spelling_gzip`;
+// (`accepted_gzip`;
 // `locks/typedef_alias_actual.verdicts.lock`).

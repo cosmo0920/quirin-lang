@@ -2047,7 +2047,13 @@ mod tests {
         let body: &'static str = Box::leak(body.to_owned().into_boxed_str());
         let types = FunctionTypes::read(&model, &texts(parameters), &texts(body), &BTreeSet::new());
         let collections = CollectionTypes::read(&model, &texts(parameters), &texts(body));
-        let aliases = AliasBases::read(&model, &types, &texts(parameters), &texts(body));
+        let aliases = AliasBases::read(
+            &model,
+            &types,
+            &texts(unit),
+            &texts(parameters),
+            &texts(body),
+        );
         Facts {
             model,
             types,
@@ -2115,7 +2121,7 @@ mod tests {
             let body = texts(body);
             let types = FunctionTypes::read(&model, &parameters, &body, &BTreeSet::new());
             let collections = CollectionTypes::read(&model, &parameters, &body);
-            let aliases = AliasBases::read(&model, &types, &parameters, &body);
+            let aliases = AliasBases::read(&model, &types, &unit_texts, &parameters, &body);
             recognise(&texts(argument), &model, &types, &collections, &aliases)
         };
         let read = recognised("w_t * w , int n", "", "w -> w_rkb").expect("alias base");

@@ -32,7 +32,13 @@
 //! [`TypedAccessModel::struct_alias_tag`]), a base declared exactly `A * B`
 //! has type `struct TAG *`. This module decides, per base, exactly that:
 //!
-//! * the alias agrees and its struct is complete (rule 61's facts);
+//! * the alias agrees and its struct has one non-union definition: rule 61's
+//!   facts (one complete definition), or, (2), where the shared record reader
+//!   refused the body (librdkafka's writer holds a nested
+//!   `struct { … } msetw_firstmsg;`), the unit's own `typedef` statements of
+//!   `A`, each exactly `typedef struct TAG A ;` or
+//!   `typedef struct TAG { … } A ;`, and exactly one `struct TAG { … }` and no
+//!   `union TAG { … }` definition ([`PartialRecords`]);
 //! * the base's declaration is exactly `A * B` (a formal parameter group, or a
 //!   body statement `A * B ;` / `A * B = … ;`): one declarator, one `*`, no
 //!   qualifier, storage class or array;
@@ -40,7 +46,11 @@
 //!   together, by the shared declaration reader's own count;
 //! * the shared reader committed to no type for it (`Opaque`), so a base it
 //!   already reads as a struct pointer is never read twice;
-//! * the member `F` is a pointer member of `TAG` (W44's own member test).
+//! * the member `F` is a pointer member of `TAG`: W44's own member test over
+//!   a completely read struct, or, (2), a top-level member declared exactly
+//!   `T * F ;` or `struct T * F ;` whose name the body spells exactly once, so
+//!   no nested or anonymous member answers to `F`
+//!   ([`top_level_pointer_members`]).
 //!
 //! Every W44 premise after recognition (the `Borrowed` or data-tail position,
 //! the typed read of the base, the second obligation) is unchanged and still
@@ -57,7 +67,8 @@ use crate::typed_field_access::{DeclaredType, FunctionTypes, TypedAccessModel, i
 pub(crate) struct AliasBaseFacts {
     /// Every typedef declaration of the alias names one struct.
     pub(crate) alias_agrees: bool,
-    /// That struct has exactly one complete, non-union definition.
+    /// That struct has exactly one non-union definition, read completely by
+    /// the shared reader or, (2), by [`PartialRecords`].
     pub(crate) record_complete: bool,
     /// The base's declaration is exactly `A * B`.
     pub(crate) exact_spelling: bool,
@@ -85,12 +96,18 @@ pub(crate) const fn admits(facts: AliasBaseFacts) -> bool {
 #[derive(Clone, Debug, Default)]
 pub(crate) struct AliasBases {
     tags: BTreeMap<String, String>,
+    /// (2) For a base whose struct the shared reader did not read completely:
+    /// the struct's pointer members read by [`top_level_pointer_members`]. A
+    /// base absent here has a completely read struct, whose members the
+    /// shared reader decides.
+    partial: BTreeMap<String, BTreeSet<String>>,
 }
 
 impl AliasBases {
     /// No base is read: the answer at a position that admits no read.
     pub(crate) const EMPTY: Self = Self {
         tags: BTreeMap::new(),
+        partial: BTreeMap::new(),
     };
 
     /// Read the alias-spelled bases of one function: `parameters` is the token
@@ -99,6 +116,7 @@ impl AliasBases {
     pub(crate) fn read(
         model: &TypedAccessModel,
         types: &FunctionTypes,
+        unit: &[&str],
         parameters: &[&str],
         body: &[&str],
     ) -> Self {
@@ -143,23 +161,39 @@ impl AliasBases {
                 note(&mut candidates, name, alias);
             }
         }
-        let mut tags = BTreeMap::new();
-        for (name, alias) in candidates {
-            let Some(alias) = alias else {
-                continue;
-            };
+        let candidates = candidates
+            .into_iter()
+            .filter_map(|(name, alias)| alias.map(|alias| (name, alias)))
             // A name any parenthesised formal group mentions (a
             // function-pointer formal, which the unique count does not read)
             // is never read.
-            if groups.iter().any(|group| {
-                group.iter().any(|text| matches!(*text, "(" | ")")) && group.contains(&name)
-            }) {
-                continue;
-            }
-            let tag = model.struct_alias_tag(alias);
+            .filter(|(name, _)| {
+                !groups.iter().any(|group| {
+                    group.iter().any(|text| matches!(*text, "(" | ")")) && group.contains(name)
+                })
+            })
+            .collect::<Vec<_>>();
+        // (2) The aliases whose struct the shared reader did not read
+        // completely, read once from the unit's own tokens.
+        let unread = candidates
+            .iter()
+            .filter(|(_, alias)| model.struct_alias_tag(alias).is_none())
+            .map(|(_, alias)| *alias)
+            .collect::<BTreeSet<_>>();
+        let partial_records = PartialRecords::read(unit, &unread);
+        let mut tags = BTreeMap::new();
+        let mut partial = BTreeMap::new();
+        for (name, alias) in candidates {
+            let (tag, members) = match model.struct_alias_tag(alias) {
+                Some(tag) => (Some(tag), None),
+                None => match partial_records.get(alias) {
+                    Some((tag, members)) => (Some(tag.as_str()), Some(members)),
+                    None => (None, None),
+                },
+            };
             let facts = AliasBaseFacts {
                 alias_agrees: tag.is_some(),
-                record_complete: tag.is_some_and(|tag| model.record_definition_is_complete(tag)),
+                record_complete: tag.is_some(),
                 exact_spelling: true,
                 unique: unique.contains(name),
                 shared_opaque: types.declared_type(name) == Some(&DeclaredType::Opaque),
@@ -170,9 +204,12 @@ impl AliasBases {
                 && admits(facts)
             {
                 tags.insert(name.to_owned(), tag.to_owned());
+                if let Some(members) = members {
+                    partial.insert(name.to_owned(), members.clone());
+                }
             }
         }
-        Self { tags }
+        Self { tags, partial }
     }
 
     /// The struct tag `base` reads as for a `base->field` pointer read, when
@@ -185,8 +222,207 @@ impl AliasBases {
         pointer_member: impl Fn(&str, &str) -> bool,
     ) -> Option<&str> {
         let tag = self.tags.get(base)?;
-        pointer_member(tag, field).then_some(tag.as_str())
+        let member = match self.partial.get(base) {
+            Some(members) => members.contains(field),
+            None => pointer_member(tag, field),
+        };
+        member.then_some(tag.as_str())
     }
+}
+
+/// Card FQ-12, rule 61a (2): the structs of aliases the shared record reader
+/// did not read completely (librdkafka's writer holds a nested
+/// `struct { … } msetw_firstmsg;`, which refuses its whole body there), read
+/// from the unit's tokens for one question only: which members are pointers.
+/// Per alias: the struct tag and its top-level pointer members.
+struct PartialRecords {
+    records: BTreeMap<String, (String, BTreeSet<String>)>,
+}
+
+impl PartialRecords {
+    fn read(unit: &[&str], aliases: &BTreeSet<&str>) -> Self {
+        let mut records = BTreeMap::new();
+        if aliases.is_empty() {
+            return Self { records };
+        }
+        // Every `typedef` statement at file scope that declares an alias of
+        // interest; each must be exactly `typedef struct TAG A ;` or
+        // `typedef struct TAG { … } A ;`, all naming one `TAG`.
+        let mut heads: BTreeMap<&str, Option<&str>> = BTreeMap::new();
+        let mut depth = 0usize;
+        let mut index = 0usize;
+        while index < unit.len() {
+            match unit[index] {
+                "{" => depth += 1,
+                "}" => depth = depth.saturating_sub(1),
+                "typedef" if depth == 0 => {
+                    let Some(end) = statement_end(unit, index) else {
+                        return Self { records };
+                    };
+                    let statement = &unit[index..end];
+                    for declared in declared_names(statement) {
+                        if aliases.contains(declared) {
+                            let head = exact_struct_head(statement, declared);
+                            heads
+                                .entry(declared)
+                                .and_modify(|existing| {
+                                    if *existing != head {
+                                        *existing = None;
+                                    }
+                                })
+                                .or_insert(head);
+                        }
+                    }
+                    index = end;
+                    continue;
+                }
+                _ => {}
+            }
+            index += 1;
+        }
+        for (alias, head) in heads {
+            let Some(tag) = head else {
+                continue;
+            };
+            if let Some(body) = unique_struct_body(unit, tag) {
+                records.insert(
+                    alias.to_owned(),
+                    (tag.to_owned(), top_level_pointer_members(body)),
+                );
+            }
+        }
+        Self { records }
+    }
+
+    fn get(&self, alias: &str) -> Option<&(String, BTreeSet<String>)> {
+        self.records.get(alias)
+    }
+}
+
+/// The index of the `;` that ends the statement starting at `start`, at brace
+/// and parenthesis depth zero.
+fn statement_end(texts: &[&str], start: usize) -> Option<usize> {
+    let mut depth = 0usize;
+    for (offset, text) in texts.iter().enumerate().skip(start) {
+        match *text {
+            "{" | "(" | "[" => depth += 1,
+            "}" | ")" | "]" => depth = depth.checked_sub(1)?,
+            ";" if depth == 0 => return Some(offset),
+            _ => {}
+        }
+    }
+    None
+}
+
+/// Every name a `typedef` statement declares: the last name of each
+/// top-level, comma-separated declarator after the braces of a definition.
+fn declared_names<'a>(statement: &[&'a str]) -> Vec<&'a str> {
+    let mut names = Vec::new();
+    let mut depth = 0usize;
+    let mut last: Option<&str> = None;
+    for text in statement {
+        match *text {
+            "{" | "(" | "[" => depth += 1,
+            "}" | ")" | "]" => depth = depth.saturating_sub(1),
+            "," if depth == 0 => {
+                names.extend(last.take());
+            }
+            name if depth == 0 && is_name(name) => last = Some(name),
+            _ => {}
+        }
+    }
+    names.extend(last);
+    names
+}
+
+/// `TAG` when the statement is exactly `typedef struct TAG A` or
+/// `typedef struct TAG { … } A` (without its `;`).
+fn exact_struct_head<'a>(statement: &[&'a str], alias: &str) -> Option<&'a str> {
+    match statement {
+        ["typedef", "struct", tag, name] if is_name(tag) && *name == alias => Some(tag),
+        ["typedef", "struct", tag, "{", .., "}", name] if is_name(tag) && *name == alias => {
+            // The braces must close exactly before the alias.
+            let close = matching_brace(statement, 3)?;
+            (close + 2 == statement.len()).then_some(*tag)
+        }
+        _ => None,
+    }
+}
+
+fn matching_brace(texts: &[&str], open: usize) -> Option<usize> {
+    let mut depth = 0usize;
+    for (index, text) in texts.iter().enumerate().skip(open) {
+        match *text {
+            "{" => depth += 1,
+            "}" => {
+                depth = depth.checked_sub(1)?;
+                if depth == 0 {
+                    return Some(index);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// The body of the one definition `struct TAG { … }` in the unit; `None` when
+/// there is none, more than one, or a `union TAG` definition.
+fn unique_struct_body<'a, 'b>(unit: &'b [&'a str], tag: &str) -> Option<&'b [&'a str]> {
+    let mut found = None;
+    for index in 0..unit.len().saturating_sub(2) {
+        if unit[index + 1] != tag || unit[index + 2] != "{" {
+            continue;
+        }
+        match unit[index] {
+            "union" => return None,
+            "struct" => {
+                if found.is_some() {
+                    return None;
+                }
+                let close = matching_brace(unit, index + 2)?;
+                found = Some(&unit[index + 3..close]);
+            }
+            _ => {}
+        }
+    }
+    found
+}
+
+/// The members of a struct body declared at its top level exactly
+/// `T * F ;` or `struct T * F ;` (one `*`, no qualifier, array, parenthesis or
+/// width) whose name `F` is spelled exactly once in the whole body, so no
+/// nested or anonymous member can also answer to `F`.
+fn top_level_pointer_members(body: &[&str]) -> BTreeSet<String> {
+    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+    for text in body {
+        *counts.entry(text).or_default() += 1;
+    }
+    let mut members = BTreeSet::new();
+    let mut depth = 0usize;
+    let mut start = 0usize;
+    for (index, text) in body.iter().enumerate() {
+        match *text {
+            "{" => depth += 1,
+            "}" => {
+                depth = depth.saturating_sub(1);
+            }
+            ";" if depth == 0 => {
+                let member = &body[start..index];
+                start = index + 1;
+                let field = match member {
+                    [name, "*", field] if is_name(name) => *field,
+                    ["struct", tag, "*", field] if is_name(tag) => *field,
+                    _ => continue,
+                };
+                if is_name(field) && counts.get(field) == Some(&1) {
+                    members.insert(field.to_owned());
+                }
+            }
+            _ => {}
+        }
+    }
+    members
 }
 
 /// One parameter list's declaration groups, split at the commas outside
@@ -243,7 +479,7 @@ mod tests {
         let parameter_texts: Vec<&str> = parameters.split_ascii_whitespace().collect();
         let body_texts: Vec<&str> = body.split_ascii_whitespace().collect();
         let types = FunctionTypes::read(&model, &parameter_texts, &body_texts, &BTreeSet::new());
-        AliasBases::read(&model, &types, &parameter_texts, &body_texts).tags
+        AliasBases::read(&model, &types, &unit_texts, &parameter_texts, &body_texts).tags
     }
 
     const WRITER: &str = "typedef struct b_s b_t ; \
@@ -316,7 +552,7 @@ mod tests {
         let model = TypedAccessModel::read(&unit_texts);
         let parameters = ["w_t", "*", "w"];
         let types = FunctionTypes::read(&model, &parameters, &[], &BTreeSet::new());
-        let bases = AliasBases::read(&model, &types, &parameters, &[]);
+        let bases = AliasBases::read(&model, &types, &unit_texts, &parameters, &[]);
         let pointer = |tag: &str, field: &str| {
             model.borrowable_field(tag, field) && !model.scalar_field(tag, field)
         };
@@ -324,6 +560,66 @@ mod tests {
         assert_eq!(bases.tag_for_member("w", "w_level", pointer), None);
         assert_eq!(bases.tag_for_member("w", "missing", pointer), None);
         assert_eq!(bases.tag_for_member("x", "w_rkb", pointer), None);
+    }
+
+    /// Rule 61a (2): librdkafka's writer holds a nested member definition, so
+    /// the shared reader reads none of its members; its top-level pointer
+    /// members are read from the unit's tokens.
+    const NESTED: &str = "typedef struct b_s b_t ; \
+        typedef struct w_s { b_t * w_rkb ; int w_level ; \
+        struct { int of ; b_t * inner ; } w_first ; struct { b_t * hidden ; } ; \
+        b_t * twice ; struct { b_t * twice ; } w_other ; \
+        const b_t * qualified ; b_t * * deep ; } w_t ;";
+
+    fn nested_bases(unit: &str, parameters: &[&str]) -> AliasBases {
+        let unit_texts: Vec<&str> = unit.split_ascii_whitespace().collect();
+        let model = TypedAccessModel::read(&unit_texts);
+        let types = FunctionTypes::read(&model, parameters, &[], &BTreeSet::new());
+        AliasBases::read(&model, &types, &unit_texts, parameters, &[])
+    }
+
+    #[test]
+    fn a_partly_read_struct_answers_its_top_level_pointer_members_only() {
+        let unit_texts: Vec<&str> = NESTED.split_ascii_whitespace().collect();
+        let model = TypedAccessModel::read(&unit_texts);
+        assert_eq!(
+            model.struct_alias_tag("w_t"),
+            None,
+            "the shared reader refuses it"
+        );
+        let bases = nested_bases(NESTED, &["w_t", "*", "w"]);
+        let never = |_: &str, _: &str| false;
+        assert_eq!(bases.tag_for_member("w", "w_rkb", never), Some("w_s"));
+        // A scalar, a nested or anonymous member, a name spelled twice, a
+        // qualified or two-star member: none is read.
+        for field in [
+            "w_level",
+            "inner",
+            "hidden",
+            "twice",
+            "qualified",
+            "deep",
+            "w_first",
+        ] {
+            assert_eq!(bases.tag_for_member("w", field, never), None, "{field}");
+        }
+    }
+
+    #[test]
+    fn a_partly_read_struct_needs_one_agreeing_struct_definition() {
+        // Two definitions, a union of the tag, a disagreeing alias.
+        let twice = "typedef struct w_s { char * p ; struct { int a ; } n ; } w_t ; \
+            struct w_s { char * p ; } ;";
+        assert!(nested_bases(twice, &["w_t", "*", "w"]).tags.is_empty());
+        let union = "typedef struct w_s w_t ; union w_s { char * p ; struct { int a ; } n ; } ;";
+        assert!(nested_bases(union, &["w_t", "*", "w"]).tags.is_empty());
+        let disagree = "typedef struct w_s { b_t * p ; struct { int a ; } n ; } w_t ; \
+            typedef struct v_s w_t ;";
+        assert!(nested_bases(disagree, &["w_t", "*", "w"]).tags.is_empty());
+        // A second declarator of the same typedef statement.
+        let pointer = "typedef struct w_s { b_t * p ; struct { int a ; } n ; } w_t , * w_p ;";
+        let bases = nested_bases(pointer, &["w_t", "*", "w"]);
+        assert!(bases.tags.is_empty(), "{:?}", bases.tags);
     }
 
     fn parse(row: &crate::decision_vectors::VectorRow) -> AliasBaseFacts {

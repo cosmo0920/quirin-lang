@@ -155,4 +155,60 @@ theorem a_non_admitting_position_reads_no_alias (p : Position) (h : p.admits = f
     (tag : Option String) : aliasAt p tag = none := by
   simp [aliasAt, h]
 
+/-! ## A partly read struct (rule 61a (2)) -/
+
+/-- One member declaration anywhere in a struct body, nested and anonymous
+    members included: its name, whether it is declared at the body's top level,
+    and whether its declaration is exactly `T * F` (one star, no qualifier,
+    array, parenthesis or width). -/
+structure Member where
+  name : String
+  topLevel : Bool
+  exactPointer : Bool
+  deriving DecidableEq, Repr
+
+/-- `top_level_pointer_members`: `F` is spelled by exactly one member
+    declaration of the whole body, and that one is a top-level `T * F`. -/
+def readsPointer (body : List Member) (f : String) : Bool :=
+  (body.filter (fun m => m.name == f)).length == 1 &&
+    body.any (fun m => m.name == f && m.topLevel && m.exactPointer)
+
+/-- **The member read is the one `B->F` designates**: every member of the body
+    that answers to `F` (a nested anonymous member's included, C11 6.7.2.1p13)
+    is the top-level pointer member read. -/
+theorem a_read_member_is_the_designated_pointer (body : List Member) (f : String)
+    (h : readsPointer body f = true) :
+    ∀ m ∈ body, m.name = f → m.topLevel = true ∧ m.exactPointer = true := by
+  simp only [readsPointer, Bool.and_eq_true, beq_iff_eq, List.any_eq_true] at h
+  obtain ⟨hlen, w, hw, hwp⟩ := h
+  obtain ⟨x, hx⟩ := List.length_eq_one_iff.mp hlen
+  intro m hm hname
+  have hmf : m ∈ body.filter (fun m => m.name == f) :=
+    List.mem_filter.mpr ⟨hm, by simp [hname]⟩
+  have hwf : w ∈ body.filter (fun m => m.name == f) :=
+    List.mem_filter.mpr ⟨hw, by simp [hwp.1.1]⟩
+  rw [hx, List.mem_singleton] at hmf hwf
+  rw [hmf, ← hwf]
+  exact ⟨hwp.1.2, hwp.2⟩
+
+/-- A name two member declarations spell (a nested or anonymous member beside
+    the top-level one) is never read. -/
+theorem a_name_spelled_twice_is_never_read (body : List Member) (f : String)
+    (h : 2 ≤ (body.filter (fun m => m.name == f)).length) : readsPointer body f = false := by
+  simp only [readsPointer, Bool.and_eq_false_iff, beq_eq_false_iff_ne]
+  exact Or.inl (by omega)
+
+/-- A member declared only inside a nested definition is never read. -/
+theorem a_nested_member_is_never_read (body : List Member) (f : String)
+    (h : ∀ m ∈ body, m.name = f → m.topLevel = false) : readsPointer body f = false := by
+  cases hr : readsPointer body f with
+  | false => rfl
+  | true =>
+    simp only [readsPointer, Bool.and_eq_true, List.any_eq_true] at hr
+    obtain ⟨_, w, hw, hwp⟩ := hr
+    simp only [beq_iff_eq] at hwp
+    have := h w hw hwp.1.1
+    rw [this] at hwp
+    exact absurd hwp.1.2 (by simp)
+
 end QCore.TypedefAliasActual

@@ -43,7 +43,10 @@ const RDKAFKA: &str = include_str!(
     "../../../providers/qcore-provider-librdkafka/contracts/librdkafka/compress_out.qv"
 );
 
-/// librdkafka's writer is a defining alias (`rdkafka_msgset_writer.c:50-94`);
+/// librdkafka's writer is a defining alias (`rdkafka_msgset_writer.c:50-94`)
+/// holding a nested `struct { … } msetw_firstmsg;`, which the shared record
+/// reader refuses whole (rule 61a (2) reads its top-level pointer members);
+/// `flat_t` is a defining alias the shared reader reads completely;
 /// `fwd_t` is a forward alias beside its defining one (`rdkafka.h`'s shape),
 /// `uw_t` a union alias and `pw_t` a pointer alias.
 const DECLARATIONS: &str = "\
@@ -61,7 +64,8 @@ rd_kafka_resp_err_t uncontracted_compress(rd_kafka_broker_t *rkb, rd_slice_t *sl
   void **outbuf, size_t *outlenp); \
 struct iovec { void *iov_base; size_t iov_len; }; \
 typedef struct rd_kafka_msgset_writer_s { rd_kafka_broker_t *msetw_rkb; int msetw_MsgVersion; \
-  int level; } rd_kafka_msgset_writer_t; \
+  int level; struct { size_t of; long long timestamp; } msetw_firstmsg; } rd_kafka_msgset_writer_t; \
+typedef struct flat_s { rd_kafka_broker_t *msetw_rkb; int level; } flat_t; \
 typedef struct fwd_s fwd_t; typedef struct fwd_s { rd_kafka_broker_t *rkb; } fwd_t; \
 typedef union uw_u { rd_kafka_broker_t *msetw_rkb; int level; } uw_t; \
 typedef struct pw_s { rd_kafka_broker_t *msetw_rkb; } *pw_t;\n";
@@ -157,6 +161,13 @@ const ACCEPTED: &[(&str, &str)] = &[
            rd_kafka_resp_err_t err; \
            err = rd_kafka_lz4_compress(msetw->msetw_rkb, msetw->msetw_MsgVersion >= 1 ? 1 : 0, \
              1, slice, &ciov->iov_base, &ciov->iov_len); \
+           return (err ? -1 : 0); }",
+    ),
+    (
+        "a completely read defining alias",
+        "int subject(flat_t *msetw, rd_slice_t *slice, struct iovec *ciov) { \
+           rd_kafka_resp_err_t err; \
+           err = rd_kafka_snappy_compress_slice(msetw->msetw_rkb, slice, &ciov->iov_base, &ciov->iov_len); \
            return (err ? -1 : 0); }",
     ),
     (
@@ -289,6 +300,9 @@ fn the_base_keeps_its_typed_read_obligation() {
 /// keyword spelling, and a base this body released.
 const CONTROLS: &[(&str, &str)] = &[
     (
+        // The keyword spelling of the measured writer: the shared reader
+        // refuses its body (the nested member) and rule 61a does not read a
+        // keyword spelling (CG10-W44-NESTED-RECORD-KEYWORD-BASE).
         "keyword_spelling_gzip",
         "int subject(struct rd_kafka_msgset_writer_s *msetw, rd_slice_t *slice, struct iovec *ciov) { \
            rd_kafka_resp_err_t err; \
@@ -365,6 +379,6 @@ fn verdict_lock_matches() {
             measured.descriptions,
         );
     }
-    assert_eq!(session.len(), 14);
+    assert_eq!(session.len(), 15);
     session.verify_or_emit(include_str!("locks/typedef_alias_actual.verdicts.lock"));
 }
