@@ -44,7 +44,7 @@ void uncontracted_fn(const void *p); \
 void uncontracted_size(__SIZE_TYPE__ n); \
 typedef union { char b[40]; long long a; } mtx_t; \
 typedef struct other { int x; } other_t; \
-typedef struct t { mtx_t lock; int cnt; char *name; void *data; struct t *next; char buf[16]; } t_t;";
+typedef struct t { mtx_t lock; int cnt; char *name; void *data; struct t *next; char buf[16]; volatile char *vname; } t_t;";
 
 fn contracts() -> ResourceContracts {
     load_resource_contract_sources(&BTreeMap::from([
@@ -270,6 +270,10 @@ fn identity_preserving_pointer_casts_in_typed_actuals_are_admitted() {
             "int w(t_t *t) {\n return (int)d_len((const char *)t->name) + 1;\n}",
         ),
         (
+            "a chain through void * composing to a typed view",
+            "int w(t_t *t) {\n d_len((struct other *)(void *)t->data);\n return 0;\n}",
+        ),
+        (
             "nested identity-preserving casts",
             "int w(t_t *t) {\n d_len((const void *)(const unsigned char *)t->name);\n return 0;\n}",
         ),
@@ -311,6 +315,18 @@ fn pointer_cast_negative_controls_refuse() {
         (
             "released base behind a cast is not Safe",
             "int w(void) {\n t_t *t = k_alloc(sizeof(t_t));\n if (!t) return 0;\n k_free(t);\n d_len((const unsigned char *)t->name);\n return 0;\n}",
+        ),
+        (
+            "two non-punned links composing to a punned view refuse",
+            "int w(t_t *t) {\n d_len((struct other *)(void *)t->next);\n return 0;\n}",
+        ),
+        (
+            "a cast dropping volatile from its operand refuses",
+            "int w(t_t *t) {\n d_len((const char *)t->vname);\n return 0;\n}",
+        ),
+        (
+            "a refused inner link refuses the chain",
+            "int w(t_t *t) {\n d_len((const void *)(int *)t->next);\n return 0;\n}",
         ),
         (
             "uncontracted callee with cast actual refuses",

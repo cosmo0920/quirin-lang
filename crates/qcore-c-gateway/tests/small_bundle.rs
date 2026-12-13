@@ -189,12 +189,16 @@ fn rule_74_inherits_rule_71a_s_residual_on_a_const_typedef_base() {
         ),
         INDIRECT,
     );
+    // Pin moved deliberately by card FL-05 (W44-CALL-ARGUMENT-UNTYPED-ACTUAL,
+    // amending rule 10k): the typed actual reader now peels the byte view and
+    // reads `item->valuestring`, so the residual is the uncontracted callee
+    // itself; the row stays Unknown. BEFORE: wanted `INDIRECT`.
     assert_unknown_with(
         &format!(
             "{CJSON} int subject(const cJSON *item, void *p) \
              {{ return un_peek((unsigned char *)item->valuestring, p); }}"
         ),
-        INDIRECT,
+        "call to uncontracted function `un_peek`",
     );
     // Each ingredient alone is read: a tagged `const struct`, a non-const
     // typedef'd base, a `const` view.

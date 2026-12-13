@@ -29,3 +29,7 @@ explicit identity-preserving pointer casts and unevaluated `sizeof` operands in 
 #print axioms QCore.TypedActualCastSizeof.pointer_cast_admit_characterization
 #print axioms QCore.TypedActualCastSizeof.unevaluated_sizeof_vectors_hold
 #print axioms QCore.TypedActualCastSizeof.pointer_cast_vectors_hold
+#print axioms QCore.TypedActualCastSizeof.cast_chain_refuses_refused_link
+#print axioms QCore.TypedActualCastSizeof.cast_chain_refuses_punned_composition
+#print axioms QCore.TypedActualCastSizeof.cast_chain_admit_characterization
+#print axioms QCore.TypedActualCastSizeof.cast_chain_vectors_hold

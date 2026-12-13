@@ -148,6 +148,27 @@ theorem pointer_cast_admit_characterization (input : PointerCastActualInput) :
       cases pos <;> cases cls <;> cases vol <;> cases pt <;>
         simp [admitPointerCastActual, isIdentityPreservingPointerCast]
 
+/-- `typed_actual_cast_sizeof::admit_cast_chain`: a chain of explicit casts
+peeled around one actual is admitted only when every link is admitted and so
+is the composed conversion from the innermost operand to the outermost result
+(two non-punned links through `void *` can compose to a punned view). -/
+def admitCastChain (linksAdmitted : Bool) (composed : PointerCastActualInput) : Bool :=
+  linksAdmitted && admitPointerCastActual composed
+
+theorem cast_chain_refuses_refused_link (composed : PointerCastActualInput) :
+    admitCastChain false composed = false := by
+  rfl
+
+theorem cast_chain_refuses_punned_composition (pos : ActualPosition) (links vol : Bool)
+    (pt : CastPointee) :
+    admitCastChain links ⟨pos, .punnedView, vol, pt⟩ = false := by
+  cases links <;> cases pos <;> cases vol <;> cases pt <;> rfl
+
+theorem cast_chain_admit_characterization (links : Bool) (composed : PointerCastActualInput) :
+    admitCastChain links composed = true ↔
+      links = true ∧ admitPointerCastActual composed = true := by
+  cases links <;> simp [admitCastChain]
+
 /-- Shared decision vectors matching `UNEVALUATED_SIZEOF_VECTORS` in Rust. -/
 def unevaluatedSizeofVectors : List (UnevaluatedSizeofInput × Bool) :=
   [ (⟨.borrowed, true, .unevaluated⟩, true)
@@ -183,6 +204,17 @@ def pointerCastVectors : List (PointerCastActualInput × Bool) :=
 
 theorem pointer_cast_vectors_hold :
     pointerCastVectors.all (fun row => admitPointerCastActual row.1 == row.2) = true := by
+  decide
+
+/-- Shared decision vectors matching `CAST_CHAIN_VECTORS` in Rust. -/
+def castChainVectors : List (Bool × PointerCastActualInput × Bool) :=
+  [ (true, ⟨.borrowed, .byteView, false, .byte⟩, true)
+  , (true, ⟨.borrowed, .punnedView, false, .taggedStruct⟩, false)
+  , (false, ⟨.borrowed, .qualifier, false, .byte⟩, false)
+  ]
+
+theorem cast_chain_vectors_hold :
+    castChainVectors.all (fun row => admitCastChain row.1 row.2.1 == row.2.2) = true := by
   decide
 
 end QCore.TypedActualCastSizeof

@@ -54,7 +54,9 @@
 //!    non-identity-preserving class (`PointerToInteger`, `IntegerToPointer`,
 //!    `NullPointer`, `FunctionPointer`, `Scalar`, `Atomic`, `AddressSpace`,
 //!    `FunctionObject`, `Discard`, `Unlisted`) and every `volatile`/`_Atomic`
-//!    cast result stays refused.
+//!    pointee on either side of a cast stays refused. A chain of explicit
+//!    casts is peeled only when every link and the composed conversion are
+//!    admitted ([`admit_cast_chain`]); otherwise nothing is peeled.
 //!
 //! Lean parity: `proof/QCore/TypedActualCastSizeof.lean`
 //! (`proof/AuditTypedActualCastSizeof.lean`), sharing
@@ -204,7 +206,7 @@ pub(crate) fn cast_pointee(to_text: &str) -> CastPointee {
 pub struct PointerCastActualInput {
     pub position: ActualPosition,
     pub cast_class: CastClass,
-    /// Whether the cast result pointee is `volatile` or `_Atomic`.
+    /// Whether the cast's result or operand pointee is `volatile` or `_Atomic`.
     pub volatile_or_atomic_result: bool,
     /// Positive classification of the cast result's pointee type.
     pub pointee: CastPointee,
@@ -224,6 +226,42 @@ pub const fn admit_pointer_cast_actual(input: PointerCastActualInput) -> bool {
         && !matches!(input.pointee, CastPointee::Other)
 }
 
+/// Pure decision for a chain of explicit casts peeled around one actual
+/// (`(struct list *)(void *)&c->waiters`): every link must be admitted by
+/// [`admit_pointer_cast_actual`], **and** so must the composed conversion
+/// from the innermost operand's type to the outermost result type. Two links
+/// that are each non-punned (`ByteView` to `void *`, then `TypedView` out of
+/// it) can compose to a `PunnedView` between unrelated object types; the
+/// composition keeps rule 12h's punned refusal from being laundered through
+/// `void *`.
+#[must_use]
+pub const fn admit_cast_chain(links_admitted: bool, composed: PointerCastActualInput) -> bool {
+    links_admitted && admit_pointer_cast_actual(composed)
+}
+
+/// The decision input for an explicit cast from `from_text` to `to_text` of
+/// class `class`. A `volatile` or `_Atomic` pointee on **either** side counts:
+/// a cast that drops `volatile` from its operand is refused like one that
+/// adds it.
+fn cast_input(
+    class: ConversionClass,
+    from_text: &str,
+    to_text: &str,
+    position: ActualPosition,
+) -> PointerCastActualInput {
+    let (_, to_qualifiers) = type_class(to_text);
+    let (_, from_qualifiers) = type_class(from_text);
+    PointerCastActualInput {
+        position,
+        cast_class: CastClass::from_conversion_class(class),
+        volatile_or_atomic_result: to_qualifiers.volatile
+            || to_qualifiers.atomic
+            || from_qualifiers.volatile
+            || from_qualifiers.atomic,
+        pointee: cast_pointee(to_text),
+    }
+}
+
 /// Peel parentheses, value-preserving implicit casts (`LValueToRValue`,
 /// `NoOp`, `BitCast`), and admitted explicit identity-preserving pointer casts
 /// (`CStyleCastExpr`) around a typed call actual.
@@ -231,15 +269,22 @@ pub const fn admit_pointer_cast_actual(input: PointerCastActualInput) -> bool {
 /// Returns `(peeled_node, peeled_explicit_cast)`:
 /// - When no explicit cast was peeled, `peeled_explicit_cast` is `false` and
 ///   `peeled_node` matches `strip_pointer_value` exactly.
-/// - When an explicit cast is NOT admitted by [`admit_pointer_cast_actual`]
-///   (for example a scalar cast `(int)p->n`, a `PointerToInteger` cast, or a
-///   `volatile` cast), peeling stops at that cast node so the caller's
-///   existing scalar/refusal paths decide it fail-closed.
+/// - When any explicit cast of the chain is NOT admitted by
+///   [`admit_pointer_cast_actual`] (for example a scalar cast `(int)p->n`, a
+///   `PointerToInteger` cast, or a `volatile` cast), nothing is peeled: the
+///   outermost explicit cast is returned with `false`, so the caller's
+///   existing paths decide it fail-closed exactly as before this card.
+/// - When the links of a chain are admitted but their composition is not
+///   ([`admit_cast_chain`]), nothing is peeled: the outermost explicit cast
+///   is returned with `false`, which the caller refuses as before.
 pub(crate) fn peel_pointer_actual(
     mut node: &Value,
     position: ActualPosition,
 ) -> Option<(&Value, bool)> {
-    let mut peeled_explicit_cast = false;
+    // The outermost explicit cast met and its result type, and the operand
+    // type of the innermost explicit cast peeled so far.
+    let mut outermost: Option<(&Value, &str)> = None;
+    let mut innermost_from: Option<&str> = None;
     loop {
         match kind(node) {
             "ParenExpr" => {
@@ -254,28 +299,41 @@ pub(crate) fn peel_pointer_actual(
                 node = children(node).first()?;
             }
             "CStyleCastExpr" => {
+                // A refused link refuses the whole chain: nothing is peeled.
+                let refused = Some((outermost.map_or(node, |(outer, _)| outer), false));
                 let Some(class) = classify_node(node) else {
-                    return Some((node, peeled_explicit_cast));
+                    return refused;
                 };
                 let Some(to_text) = qual(node) else {
-                    return Some((node, peeled_explicit_cast));
+                    return refused;
                 };
-                let (_, qualifiers) = type_class(to_text);
-                let input = PointerCastActualInput {
-                    position,
-                    cast_class: CastClass::from_conversion_class(class),
-                    volatile_or_atomic_result: qualifiers.volatile || qualifiers.atomic,
-                    pointee: cast_pointee(to_text),
+                let operand = children(node).first()?;
+                let Some(from_text) = qual(operand) else {
+                    return refused;
                 };
-                if admit_pointer_cast_actual(input) {
-                    peeled_explicit_cast = true;
-                    node = children(node).first()?;
-                } else {
-                    return Some((node, peeled_explicit_cast));
+                if !admit_pointer_cast_actual(cast_input(class, from_text, to_text, position)) {
+                    return refused;
                 }
+                if outermost.is_none() {
+                    outermost = Some((node, to_text));
+                }
+                innermost_from = Some(from_text);
+                node = operand;
             }
-            _ => return Some((node, peeled_explicit_cast)),
+            _ => break,
         }
+    }
+    let Some((outer, to_text)) = outermost else {
+        return Some((node, false));
+    };
+    // Every link was admitted on the way in; decide the composition.
+    let composed = innermost_from.map(|from_text| {
+        let class = crate::cast_semantics::classify("BitCast", from_text, to_text);
+        cast_input(class, from_text, to_text, position)
+    });
+    match composed {
+        Some(composed) if admit_cast_chain(true, composed) => Some((node, true)),
+        _ => Some((outer, false)),
     }
 }
 
@@ -473,6 +531,42 @@ pub(crate) const POINTER_CAST_VECTORS: &[(PointerCastActualInput, bool)] = &[
     ),
 ];
 
+/// Shared decision vectors for [`admit_cast_chain`], mirrored entry for
+/// entry in `QCore.TypedActualCastSizeof.castChainVectors`.
+#[cfg(test)]
+pub(crate) const CAST_CHAIN_VECTORS: &[(bool, PointerCastActualInput, bool)] = &[
+    (
+        true,
+        PointerCastActualInput {
+            position: ActualPosition::Borrowed,
+            cast_class: CastClass::ByteView,
+            volatile_or_atomic_result: false,
+            pointee: CastPointee::Byte,
+        },
+        true,
+    ),
+    (
+        true,
+        PointerCastActualInput {
+            position: ActualPosition::Borrowed,
+            cast_class: CastClass::PunnedView,
+            volatile_or_atomic_result: false,
+            pointee: CastPointee::TaggedStruct,
+        },
+        false,
+    ),
+    (
+        false,
+        PointerCastActualInput {
+            position: ActualPosition::Borrowed,
+            cast_class: CastClass::Qualifier,
+            volatile_or_atomic_result: false,
+            pointee: CastPointee::Byte,
+        },
+        false,
+    ),
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -488,6 +582,17 @@ mod tests {
     fn pointer_cast_decision_vectors_hold() {
         for (input, expected) in POINTER_CAST_VECTORS {
             assert_eq!(admit_pointer_cast_actual(*input), *expected, "{input:?}");
+        }
+    }
+
+    #[test]
+    fn cast_chain_decision_vectors_hold() {
+        for (links, composed, expected) in CAST_CHAIN_VECTORS {
+            assert_eq!(
+                admit_cast_chain(*links, *composed),
+                *expected,
+                "{composed:?}"
+            );
         }
     }
 

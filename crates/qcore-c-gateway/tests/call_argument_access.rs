@@ -384,13 +384,18 @@ fn a_pointer_member_address_keeps_the_refusal() {
 
 #[test]
 fn an_expression_size_is_not_folded() {
+    // Pin flipped deliberately by card FL-05 (W44-CALL-ARGUMENT-UNTYPED-ACTUAL,
+    // amending rule 10k): the typed actual reader reads the unevaluated
+    // `sizeof(*r)` operand as reading nothing (C11 6.5.3.4p2) and `r->count`
+    // under the never-bound premise, so the binding and its release resolve.
+    // BEFORE: ("Unknown", [GATE, "unknown_alias:p"]).
     expect(
-        "`sizeof(*r) * r->count` keeps the refusal (W44-COLLECTION-ALLOCATION's shape), and \
-         the refused binding keeps its release unresolved",
+        "`sizeof(*r) * r->count` is read by the typed actual reader (W44-COLLECTION-ALLOCATION's \
+         shape), and the binding's release resolves",
         "void w(struct x_rec *r) { char *p = x_alloc(sizeof(*r) * r->count); if (!p) return; \
          x_free(p); }",
-        "Unknown",
-        &[GATE, "unknown_alias:p"],
+        "Safe",
+        &[],
     );
 }
 

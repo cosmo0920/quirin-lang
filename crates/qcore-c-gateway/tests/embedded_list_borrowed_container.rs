@@ -208,9 +208,19 @@ fn outside_the_rule_the_gate_or_another_route_decides() {
         descriptions.iter().any(|d| d == INDIRECT),
         "{descriptions:?}"
     );
-    // A cast container actual: not an embedded container spelling.
+    // A cast container actual: not an embedded container spelling. Pin
+    // flipped deliberately by card FL-05 (W44-CALL-ARGUMENT-UNTYPED-ACTUAL,
+    // amending rule 10k): the chain `(struct list *)(void *)` round-trips to
+    // the member's own type (composed class `Qualifier`), so the typed actual
+    // reader peels it at `el_count`'s `Borrowed` position, as
+    // `el_count(&c->in.on_new)` above. BEFORE: not Safe, `[INDIRECT]`.
     let (status, descriptions) =
         run("int subject(struct conf *c) { return el_count((struct list *)(void *)&c->waiters); }");
+    assert_eq!(status, AnalysisStatus::Safe, "{descriptions:?}");
+    // A chain composing to a punned view (`struct ics` read as a `struct
+    // list`) keeps the gate's refusal.
+    let (status, descriptions) =
+        run("int subject(struct conf *c) { return el_count((struct list *)(void *)&c->in); }");
     assert_ne!(status, AnalysisStatus::Safe, "{descriptions:?}");
     assert_eq!(descriptions, [INDIRECT.to_owned()]);
     // A released container (a custody position): rule 38i names its premise.
