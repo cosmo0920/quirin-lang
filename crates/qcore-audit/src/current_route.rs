@@ -280,17 +280,6 @@ pub fn run_current_route_with_options(
     if checkpoints.is_some() && function_linker_dir.is_some() {
         return Err("checkpoint mode and function-linker mode are exclusive; choose one".into());
     }
-    if function_linker_dir.is_some()
-        && route
-            .contracts
-            .extension()
-            .is_some_and(|ext| !ext.checkers.is_empty())
-    {
-        return Err(format!(
-            "{}: the function linker cannot join user checker verdicts",
-            crate::user_plugins::UNRUN_BINDINGS
-        ));
-    }
     let stated_links = LinkMap::load_selected()?;
     // Card LINK-STANDING (rule 40): a supplied link-resolution artifact is
     // the run's resolution, derived instead of stated.
@@ -304,8 +293,8 @@ pub fn run_current_route_with_options(
     }
     let opted = stated_links.is_some() || derived_resolution.is_some();
     // Card CURRENT-RUN-WORKER-SPIN: per-phase and per-unit progress on
-    // standard error for the cross-unit route (or when asked).
-    crate::route_progress::enable_if(opted);
+    // standard error for the cross-unit route, `--verbose` runs, or when asked.
+    crate::route_progress::enable_if(opted || verbose);
     if opted && route.mode.is_contracts_only() {
         return Err("cross-unit imports require configured home and caller units".into());
     }
@@ -792,12 +781,26 @@ pub fn run_current_route_with_options(
                     let mut effective = base_refutations.clone();
                     effective.extend(table.iter().map(|(k, v)| (k.clone(), v.clone())));
                     audit.set_refuted_table(&effective);
+                    let progress = crate::route_progress::Phase::begin(
+                        if table.is_empty() {
+                            format!("slice {label} (loaded contracts)")
+                        } else {
+                            format!("slice {label} (refutation table)")
+                        },
+                        slice_tasks.len(),
+                        route.jobs,
+                    );
                     let mut outcomes = Vec::new();
                     let stopped = run_ordered(
                         slice_tasks.clone(),
                         route.jobs,
                         Some(slice_dispatch.clone()),
-                        |task| (task.group, evaluate_task(&audit, &task).park()),
+                        |task| {
+                            let outcome = progress
+                                .unit(&task_label(&root, &task), || evaluate_task(&audit, &task))
+                                .park();
+                            (task.group, outcome)
+                        },
                         |(group, outcome): (usize, crate::current::ParkedEntryOutcome)| {
                             let failed = outcome.result.is_err();
                             outcomes.push((group, outcome));
@@ -805,6 +808,11 @@ pub fn run_current_route_with_options(
                         },
                     )
                     .err();
+                    progress.end(if stopped.is_some() {
+                        "stopped at a failed unit"
+                    } else {
+                        ""
+                    });
                     (outcomes, stopped)
                 },
                 |outcomes| {
@@ -1382,6 +1390,11 @@ fn run_function_linker_route(
     let store = BinaryFragmentStore::new(fragments_dir, MAX_OBJECT_BYTES)?;
     let compiler_identity =
         serde_json::to_value(audit.compiler()).map_err(|error| error.to_string())?;
+    let plugin_links = audit.plugin_links();
+    let plugin_links_sha256 = plugin_links
+        .as_ref()
+        .map(|links| links.digest())
+        .transpose()?;
     let parity_context = |task: &ConfiguredTask<'_>,
                           expected_source: &Path|
      -> Result<crate::linker_parity::UnitParityContext, String> {
@@ -1398,6 +1411,7 @@ fn run_function_linker_route(
             compiler: compiler_identity.clone(),
             dependencies: audit.dependencies().clone(),
             source_profile_sha256: audit.source_profile_sha256().to_owned(),
+            plugin_links_sha256: plugin_links_sha256.clone(),
         })
     };
     let total_tasks = tasks.len();
@@ -1436,6 +1450,26 @@ fn run_function_linker_route(
             None
         };
         let _contracts_cleanup = FileCleanup(shared_contracts_file.clone());
+        let shared_plugin_links_file = match (&isolated_exe, &plugin_links) {
+            (Some(_), Some(links)) => {
+                fs::create_dir_all(fragments_dir)
+                    .map_err(|error| format!("{}: {error}", fragments_dir.display()))?;
+                let path = fragments_dir.join(format!(
+                    "run-contracts-{}{}-plugin-links.json",
+                    std::process::id(),
+                    if phase_digest.is_empty() {
+                        ""
+                    } else {
+                        "-refuted"
+                    }
+                ));
+                let bytes = links.to_json_bytes()?;
+                fs::write(&path, bytes).map_err(|error| format!("{}: {error}", path.display()))?;
+                Some(path)
+            }
+            _ => None,
+        };
+        let _plugin_links_cleanup = FileCleanup(shared_plugin_links_file.clone());
         if verbose {
             let mode_label = if isolated_exe.is_some() {
                 "isolated worker process(es)"
@@ -1610,6 +1644,7 @@ fn run_function_linker_route(
                                 command: entry.command.clone(),
                                 task_digest: task_digest.clone(),
                                 contracts_file: shared_contracts_file.clone(),
+                                plugin_links_file: shared_plugin_links_file.clone(),
                                 parity: Some(parity),
                             };
                             fs::write(
@@ -1704,6 +1739,7 @@ fn run_function_linker_route(
                             task_digest,
                             contracts,
                             &parity,
+                            plugin_links.clone(),
                         )?;
                         drop(source);
                         let manifest = store.read_manifest(&receipt.manifest_id)?;

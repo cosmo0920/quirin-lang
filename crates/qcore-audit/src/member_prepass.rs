@@ -999,18 +999,26 @@ pub fn run(
             }
             continue;
         }
+        let round_progress = crate::route_progress::Phase::begin(
+            format!("member facts pre-pass round {rounds}"),
+            selected.len(),
+            jobs,
+        );
         let _ = crate::parallel::run_ordered(
             selected,
             jobs,
             None,
             |index| {
+                let unit_label = label(&entries[index]);
                 (
                     index,
-                    read_facts_in(
-                        &entries[index],
-                        (!lifetime.is_empty()).then_some(contracts),
-                        Some(&handoff_retain),
-                    ),
+                    round_progress.unit(&unit_label, || {
+                        read_facts_in(
+                            &entries[index],
+                            (!lifetime.is_empty()).then_some(contracts),
+                            Some(&handoff_retain),
+                        )
+                    }),
                 )
             },
             |(index, result)| {
@@ -1050,6 +1058,7 @@ pub fn run(
                 Ok::<(), ()>(())
             },
         );
+        round_progress.end("read");
     }
     // The units the final tokens make relevant but that are not read: a
     // unit that is not C naming a token, a unit whose preprocessing failed

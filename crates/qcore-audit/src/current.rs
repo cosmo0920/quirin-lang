@@ -434,6 +434,10 @@ impl CurrentAudit {
         self.verbose = verbose;
     }
 
+    pub(crate) fn plugin_links(&self) -> Option<std::sync::Arc<crate::user_plugins::PluginLinks>> {
+        self.report.plugin_links()
+    }
+
     /// Card MEMBER-PREPASS-OTHER-ROUTES (rule 12n, R1): every later unit is
     /// analysed with the run's member facts installed, and the fold reads
     /// them. Set before any unit is analysed.

@@ -185,11 +185,11 @@ impl Options {
         }
     }
 
-    // Only the standard and checkpoint routes fold checker contributions.
-    // Never clear a cache that this invocation would not select itself.
+    // Select the default `.qc` function-linker route unless the user opted out
+    // with `--no-function-linker` or forwarded an explicit mode flag.
+    // Stage 1 (`extract_gated`) joins user-crate checker verdicts when present.
     fn use_default_fragments(&self) -> bool {
-        self.checker_selection().is_none()
-            && !self.no_function_linker
+        !self.no_function_linker
             && !self
                 .forwarded
                 .iter()
@@ -1899,7 +1899,7 @@ mod tests {
             ]))
             .unwrap()
             .1;
-            assert!(!options.use_default_fragments());
+            assert!(options.use_default_fragments());
             let current = argv(&options);
             let value =
                 |key: &str| &current[current.iter().position(|arg| arg == key).unwrap() + 1];
@@ -1910,19 +1910,24 @@ mod tests {
             );
             assert_eq!(value("--jobs"), "8");
             assert!(current.iter().any(|arg| arg == "--verbose"));
-            assert!(!current.iter().any(|arg| arg == "--function-linker"));
+            assert_eq!(
+                Path::new(value("--function-linker")),
+                out.join("function-fragments")
+            );
 
             let plain = parse(&args(&["--run", flag, "--no-function-linker"]))
                 .unwrap()
                 .1;
+            assert!(!plain.use_default_fragments());
             assert!(!argv(&plain).iter().any(|arg| arg == "--function-linker"));
 
-            // An explicit incompatible linker request must still reach the
-            // current route's hard refusal. Never silently discard user flags.
+            // Forwarded explicit modes override the default fragments dir
+            // without duplicating `--function-linker`.
             for mode in ["--checkpoint-dir", "--function-linker"] {
                 let opts = parse(&args(&["--run", flag, "--", mode, "custom"]))
                     .unwrap()
                     .1;
+                assert!(!opts.use_default_fragments());
                 let current = argv(&opts);
                 assert!(current.ends_with(&[mode.to_owned(), "custom".to_owned()]));
                 assert_eq!(

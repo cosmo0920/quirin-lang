@@ -738,6 +738,10 @@ impl AuditReport {
         self.plugin_links = Some(links);
     }
 
+    pub(crate) fn plugin_links(&self) -> Option<std::sync::Arc<crate::user_plugins::PluginLinks>> {
+        self.plugin_links.clone()
+    }
+
     /// Append a [`Self::fragment`]'s rows after this report's rows and add its
     /// diagnostic counts.
     ///

@@ -72,6 +72,11 @@ pub struct UnitParityContext {
     pub compiler: Value,
     pub dependencies: BTreeMap<String, String>,
     pub source_profile_sha256: String,
+    /// SHA-256 of the run's user-crate checker verdicts (`PluginLinks`), when
+    /// any checker binding is active; included in [`gate_digest`] so `.qc`
+    /// manifests are never reused across different checker verdicts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plugin_links_sha256: Option<String>,
 }
 
 /// The opt-in selections whose rows only the standard route publishes.
@@ -151,19 +156,22 @@ pub fn distinct_labels(labels: impl IntoIterator<Item = String>) -> Vec<String> 
 pub fn gate_digest(context: &UnitParityContext) -> String {
     qcore_schemas::sha256_hex(
         format!(
-            "{GATE_VERSION}\0{}\0{}\0{}\0{}\0{:?}",
+            "{GATE_VERSION}\0{}\0{}\0{}\0{}\0{:?}\0{}",
             context.library,
             context.file,
             context.revision,
             context.source_profile_sha256,
             context.dependencies,
+            context.plugin_links_sha256.as_deref().unwrap_or(""),
         )
         .as_bytes(),
     )
 }
 
 /// Stage 1 under the gate: analyse the unit through the standard projection
-/// once, then extract its fragments floored by the published row.
+/// once (joining any user-crate checker verdicts in `plugin_links`), then
+/// extract its fragments floored by the published row.
+#[allow(clippy::too_many_arguments)]
 pub fn extract_gated(
     store: &BinaryFragmentStore,
     entry: &CompileEntry,
@@ -172,6 +180,7 @@ pub fn extract_gated(
     task_digest: String,
     contracts: &ResourceContracts,
     context: &UnitParityContext,
+    plugin_links: Option<std::sync::Arc<crate::user_plugins::PluginLinks>>,
 ) -> Result<ExtractionReceipt, String> {
     let prepared = prepare_translation_unit(unit);
     let mut typed = BTreeMap::new();
@@ -179,6 +188,14 @@ pub fn extract_gated(
         let compiler = ClangIdentity::capture()?;
         if serde_json::to_value(&compiler).map_err(|error| error.to_string())? != context.compiler {
             return Err("the worker's compiler identity differs from the run's".into());
+        }
+        if let Some(expected_digest) = &context.plugin_links_sha256 {
+            let links = plugin_links
+                .as_ref()
+                .ok_or("missing user-crate checker links in isolated worker")?;
+            if links.digest()? != *expected_digest {
+                return Err("user-crate checker links digest mismatch in isolated worker".into());
+            }
         }
         let validation = prepared.validation_error().map(ToString::to_string);
         let identity = compile_task_identity(
@@ -196,6 +213,9 @@ pub fn extract_gated(
             context.dependencies.clone(),
         )?;
         let mut report = AuditReport::new(&context.revision);
+        if let Some(links) = plugin_links {
+            report.set_plugin_links(links);
+        }
         let mut counts = AuditCounts::default();
         let mut out = String::new();
         qcore_c_gateway::with_audit_unit_lifetimes(|| {
@@ -310,7 +330,7 @@ pub(crate) fn gate_from_row(row: &mut Value, contracts: &ResourceContracts) -> U
                 .as_str()
                 .and_then(|status| status.parse::<Verdict>().ok())
                 .unwrap_or(Verdict::Unknown);
-            let explanation = function["diagnostics"]
+            let mut explanation: Vec<(usize, String)> = function["diagnostics"]
                 .as_array()
                 .into_iter()
                 .flatten()
@@ -324,6 +344,23 @@ pub(crate) fn gate_from_row(row: &mut Value, contracts: &ResourceContracts) -> U
                     )
                 })
                 .collect();
+            for link in function["plugin_links"].as_array().into_iter().flatten() {
+                let link_verdict = link["verdict"].as_str().unwrap_or("Unknown");
+                if link_verdict == "Safe" {
+                    continue;
+                }
+                let callee = link["callee"].as_str().unwrap_or("<callee>");
+                let plugin = link["plugin"].as_str().unwrap_or("<plugin>");
+                let detail = link["reasons"]
+                    .as_array()
+                    .and_then(|reasons| reasons.first())
+                    .and_then(|reason| reason["detail"].as_str())
+                    .unwrap_or("checker verdict joined");
+                explanation.push((
+                    0,
+                    format!("checker {plugin} ({callee}): {link_verdict}: {detail}"),
+                ));
+            }
             Some((name, (verdict, explanation)))
         })
         .collect();
@@ -354,6 +391,46 @@ mod tests {
         assert_eq!(gate.functions["f"].0, Verdict::Safe);
         assert_eq!(gate.functions["g"].0, Verdict::Unknown);
         assert_eq!(gate.functions["g"].1[0].0, 3);
+    }
+
+    #[test]
+    fn gate_from_row_preserves_joined_checker_verdict_and_diagnostics() {
+        let mut row = json!({
+            "status": "Pending",
+            "reason": "checker requires human review",
+            "functions": [
+                {
+                    "function": "caller",
+                    "status": "Pending",
+                    "host_status": "Safe",
+                    "diagnostics": [],
+                    "plugin_links": [
+                        {
+                            "callee": "sqlite3_open",
+                            "plugin": "quirin-provider-sqlite",
+                            "verdict": "Pending",
+                            "reasons": [{"code": "external_checker_review", "detail": "body assertion requires review"}]
+                        },
+                        {
+                            "callee": "sqlite3_close",
+                            "plugin": "quirin-provider-sqlite",
+                            "verdict": "Safe",
+                            "reasons": []
+                        }
+                    ]
+                }
+            ]
+        });
+        let gate = gate_from_row(&mut row, &ResourceContracts::default());
+        assert_eq!(
+            gate.unit.expect("Pending unit floor").verdict,
+            Verdict::Pending
+        );
+        let (verdict, diagnostics) = &gate.functions["caller"];
+        assert_eq!(*verdict, Verdict::Pending);
+        assert_eq!(diagnostics.len(), 1);
+        assert!(diagnostics[0].1.contains("quirin-provider-sqlite"));
+        assert!(diagnostics[0].1.contains("sqlite3_open"));
     }
 
     #[test]

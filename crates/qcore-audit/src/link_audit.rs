@@ -61,6 +61,10 @@ pub struct UnitExtractRequest {
     pub command: String,
     pub task_digest: String,
     pub contracts_file: Option<PathBuf>,
+    /// Serialized [`crate::user_plugins::PluginLinks`] when user-crate checker
+    /// bindings are active for this run.
+    #[serde(default)]
+    pub plugin_links_file: Option<PathBuf>,
     /// Card FB-PLUGIN-CHUNK-LIFECYCLE-AUDIT (rule 110): the standard
     /// route's per-unit context; with it the worker extracts under the gate.
     #[serde(default)]
@@ -497,6 +501,16 @@ fn run_isolated_unit_extract(out_dir: &Path, req_path: &Path) -> Result<(), Stri
         }
         None => ResourceContracts::default(),
     };
+    let plugin_links = match &request.plugin_links_file {
+        Some(path) => {
+            let raw = fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+            Some(std::sync::Arc::new(
+                crate::user_plugins::PluginLinks::from_json_bytes(&raw)
+                    .map_err(|e| format!("{}: {e}", path.display()))?,
+            ))
+        }
+        None => None,
+    };
     let entry = CompileEntry {
         directory: request.directory,
         command: request.command,
@@ -525,6 +539,7 @@ fn run_isolated_unit_extract(out_dir: &Path, req_path: &Path) -> Result<(), Stri
             request.task_digest,
             &contracts,
             parity,
+            plugin_links,
         )?;
         drop(source);
         return print_receipt(&receipt);

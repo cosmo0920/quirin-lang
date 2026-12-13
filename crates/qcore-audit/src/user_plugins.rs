@@ -248,8 +248,170 @@ pub struct PluginLinks {
 }
 
 impl PluginLinks {
-    fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.links.is_empty()
+    }
+
+    /// Canonical JSON bytes for passing checker verdicts to isolated
+    /// `--function-linker` Stage 1 workers.
+    pub(crate) fn to_json_bytes(&self) -> Result<Vec<u8>, String> {
+        #[derive(serde::Serialize)]
+        struct WireLink<'a> {
+            plugin: &'a str,
+            user_crate: &'a str,
+            module: &'a str,
+            answer: &'a Answer,
+            package: &'a Value,
+            verdict: Verdict,
+            reasons: &'a [VerdictReason],
+            taint: &'a TaintMask,
+        }
+        let wire: BTreeMap<&str, Vec<WireLink<'_>>> = self
+            .links
+            .iter()
+            .map(|(callee, links)| {
+                (
+                    callee.as_str(),
+                    links
+                        .iter()
+                        .map(|link| WireLink {
+                            plugin: &link.plugin,
+                            user_crate: &link.user_crate,
+                            module: &link.module,
+                            answer: &link.answer,
+                            package: &link.package,
+                            verdict: link.verdict.verdict(),
+                            reasons: link.verdict.reasons(),
+                            taint: &link.taint,
+                        })
+                        .collect(),
+                )
+            })
+            .collect();
+        serde_json::to_vec(&wire).map_err(|error| format!("plugin links encode: {error}"))
+    }
+
+    /// Reconstruct [`PluginLinks`] from canonical JSON bytes through
+    /// [`ReasonedVerdict`]'s checked constructors (fail-closed on any
+    /// malformed verdict/reason pair).
+    pub(crate) fn from_json_bytes(bytes: &[u8]) -> Result<Self, String> {
+        use qcore_schemas::reason::ReasonCategory;
+        use qcore_schemas::verdict::PendingReason;
+
+        #[derive(serde::Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct WireLink {
+            plugin: String,
+            user_crate: String,
+            module: String,
+            answer: Answer,
+            package: Value,
+            verdict: Verdict,
+            reasons: Vec<VerdictReason>,
+            taint: TaintMask,
+        }
+
+        fn rebuild_verdict(
+            verdict: Verdict,
+            reasons: Vec<VerdictReason>,
+        ) -> Result<ReasonedVerdict, String> {
+            match verdict {
+                Verdict::Safe => {
+                    if !reasons.is_empty() {
+                        return Err("Safe plugin link cannot carry non-empty reasons".into());
+                    }
+                    Ok(ReasonedVerdict::safe())
+                }
+                Verdict::Pending => {
+                    if reasons.is_empty() {
+                        return Err("Pending plugin link missing reason".into());
+                    }
+                    let mut folded = ReasonedVerdict::safe();
+                    for reason in reasons {
+                        let cat: ReasonCategory = reason.code.parse().map_err(|_| {
+                            format!("invalid Pending reason category `{}`", reason.code)
+                        })?;
+                        let pending = PendingReason::from_category(cat).ok_or_else(|| {
+                            format!("non-pending reason category `{}`", reason.code)
+                        })?;
+                        folded = folded.join(ReasonedVerdict::pending(pending, reason.detail));
+                    }
+                    Ok(folded)
+                }
+                Verdict::Unknown => {
+                    if reasons.is_empty() {
+                        return Err("Unknown plugin link missing reason".into());
+                    }
+                    let mut folded = ReasonedVerdict::safe();
+                    for reason in reasons {
+                        let cat: ReasonCategory = reason.code.parse().map_err(|_| {
+                            format!("invalid Unknown reason category `{}`", reason.code)
+                        })?;
+                        let part = if let Some(pending) = PendingReason::from_category(cat) {
+                            ReasonedVerdict::pending(pending, reason.detail)
+                        } else {
+                            ReasonedVerdict::unknown(cat, reason.detail).map_err(|_| {
+                                format!("invalid Unknown category `{}`", reason.code)
+                            })?
+                        };
+                        folded = folded.join(part);
+                    }
+                    if folded.verdict() != Verdict::Unknown {
+                        return Err("Unknown plugin link did not reconstruct as Unknown".into());
+                    }
+                    Ok(folded)
+                }
+                Verdict::Unsafe => {
+                    if reasons.is_empty() {
+                        return Err("Unsafe plugin link missing violation reason".into());
+                    }
+                    let mut folded = ReasonedVerdict::safe();
+                    for reason in reasons {
+                        let part = if let Ok(cat) = reason.code.parse::<ReasonCategory>() {
+                            if let Some(pending) = PendingReason::from_category(cat) {
+                                ReasonedVerdict::pending(pending, reason.detail)
+                            } else {
+                                ReasonedVerdict::unknown(cat, reason.detail).map_err(|_| {
+                                    format!("invalid Unsafe-joined category `{}`", reason.code)
+                                })?
+                            }
+                        } else {
+                            ReasonedVerdict::violation(reason.code, reason.detail)
+                        };
+                        folded = folded.join(part);
+                    }
+                    if folded.verdict() != Verdict::Unsafe {
+                        return Err("Unsafe plugin link did not reconstruct as Unsafe".into());
+                    }
+                    Ok(folded)
+                }
+            }
+        }
+
+        let wire: BTreeMap<String, Vec<WireLink>> = serde_json::from_slice(bytes)
+            .map_err(|error| format!("plugin links decode: {error}"))?;
+        let mut links = BTreeMap::new();
+        for (callee, entries) in wire {
+            let mut built = Vec::with_capacity(entries.len());
+            for entry in entries {
+                built.push(Link {
+                    plugin: entry.plugin,
+                    user_crate: entry.user_crate,
+                    module: entry.module,
+                    answer: entry.answer,
+                    package: entry.package,
+                    verdict: rebuild_verdict(entry.verdict, entry.reasons)?,
+                    taint: entry.taint,
+                });
+            }
+            links.insert(callee, built);
+        }
+        Ok(Self { links })
+    }
+
+    /// SHA-256 digest of these checker links for Stage 1 `.qc` cache keying.
+    pub(crate) fn digest(&self) -> Result<String, String> {
+        Ok(qcore_schemas::sha256_hex(&self.to_json_bytes()?))
     }
 }
 

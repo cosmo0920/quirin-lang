@@ -28,6 +28,7 @@
 //! homes each caller may reach and how many it holds (and so replays) under
 //! the per-unit replay budget.
 
+use std::borrow::Cow;
 use std::io::Write as _;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -65,7 +66,7 @@ fn line(text: &str) {
 
 /// One phase of the route over a known number of units.
 pub struct Phase {
-    name: &'static str,
+    name: Cow<'static, str>,
     total: usize,
     done: AtomicUsize,
     start: Instant,
@@ -74,7 +75,8 @@ pub struct Phase {
 impl Phase {
     /// Announce a phase of `total` units on `jobs` workers.
     #[must_use]
-    pub fn begin(name: &'static str, total: usize, jobs: usize) -> Self {
+    pub fn begin(name: impl Into<Cow<'static, str>>, total: usize, jobs: usize) -> Self {
+        let name = name.into();
         line(&format!("{name}: begin, {total} unit(s), {jobs} worker(s)"));
         Self {
             name,
