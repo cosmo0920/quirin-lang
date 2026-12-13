@@ -1350,7 +1350,13 @@ mod tests {
             "def selectionVectors : List (List KeyedEntry × Option String × Bool × Option Nat) := [",
         );
         assert_eq!(rows.len(), 7);
-        let cases: [(&[(usize, Option<&str>)], Option<&str>, bool, Option<usize>); 7] = [
+        type SelectionCase<'a> = (
+            &'a [(usize, Option<&'a str>)],
+            Option<&'a str>,
+            bool,
+            Option<usize>,
+        );
+        let cases: [SelectionCase<'_>; 7] = [
             (&[(10, Some("alpha")), (20, Some("Beta"))], None, true, None),
             (
                 &[(10, Some("alpha")), (20, Some("Beta"))],
