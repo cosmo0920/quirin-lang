@@ -1,0 +1,2978 @@
+[
+  {
+    "id": "W43-COLLECTION-ACCUSING-UNEXERCISED-IN-CORPUS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w43-indexed-resource-collections/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Attribute element-collection accusing leaves in the first arbiter where a corpus collection array resolves.",
+    "depends_on": [
+      "W44-COLLECTION-ARRAYS-STILL-UNRESOLVED"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "W43-COLLECTION-UNREACHED-ELEMENT-NODE",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/archive/waves-40-47/w43-indexed-resource-collections/README.md; check_legacy_safety_certificate in crates/qcore-c-gateway/src/legacy_c.rs:3248",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide whether an unreached modelled element node needs no firewall containment or must be rejected when it has no settled incoming state."
+  },
+  {
+    "id": "W43-DESC-NATIVE-COVERAGE-GAPS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w43-descriptor-native-check/README.md.",
+    "effort": "M",
+    "area": "runtime",
+    "next_step": "Add pinned Fluent Bit native scenarios for unobserved descriptor callees or record a declared shared-library boundary.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W43-DESC-FLB-CONFIG-CHANNEL-DOUBLE-CLOSE",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/archive/waves-40-47/w43-descriptor-native-check/README.md; docs/reports/cell-result-set-alignment/README.md (native observation, nothing filed upstream)",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide whether to report the flb_config_exit ch_event.fd / ch_manager[0] double-close upstream to Fluent Bit or leave it unreported."
+  },
+  {
+    "id": "W43-DESC-FLB-SCHED-TIMER-DOUBLE-CLOSE",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/archive/waves-40-47/w43-descriptor-native-check/README.md (native observation, source-confirmed)",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide whether to report the flb_sched_destroy timer_fd double-close upstream to Fluent Bit or leave it unreported."
+  },
+  {
+    "id": "W43-DESC-FLB-STORAGE-SCAN-DOUBLE-FREE",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/archive/waves-40-47/w43-descriptor-native-check/README.md (native observation, mode 0300 storage root)",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide whether to route the flb_storage_destroy ChunkIO double-free finding upstream to Fluent Bit or leave it unreported."
+  },
+  {
+    "id": "W43-DESC-MONKEY-BIND-FAILURE-LEAK",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/archive/waves-40-47/w43-descriptor-native-check/README.md (native observation on Monkey socket driver)",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide whether to route the mk_socket_server bind/listen-failure socket leak upstream to Monkey or leave it unreported."
+  },
+  {
+    "id": "W43-DESC-FLB-PROXY-HANDLE-UNRELEASED",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/archive/waves-40-47/w43-descriptor-native-check/README.md (native observation on proxy registration failure)",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide whether to route the unreleased proxy dl handle upstream or accept the process-lifetime handle as intended."
+  },
+  {
+    "id": "W43-DESC-OBSERVER-ORDERING-BOUNDARY",
+    "class": "BOUNDARY",
+    "evidence": "docs/reports/archive/waves-40-47/w43-descriptor-native-check/README.md; fundamental boundary of native call interposition (multithreaded ordering race and reused-fd generation identity, parallel to CT50-PROOF-ADDRESS-REUSE-UNPROVED).",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "W43-DESC-CTR-RANDOM-ZERO-DESCRIPTOR",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/archive/waves-40-47/w43-descriptor-native-check/README.md (native observation under closed stdin)",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide whether to route the ctr_random_get fd > 0 (descriptor 0 leak) finding upstream to ctraces or leave it unreported."
+  },
+  {
+    "id": "W43-DESC-FLB-CONFIG-DATA-PIPE-ZERO-GUARD",
+    "class": "DISCHARGED",
+    "evidence": "Discharged via the 'or a recorded decision' arm: docs/reports/cell-result-set-alignment/README.md records USER DECISION 2026-11-04 ('Accept the leak') for the > 0 guard leaving fd 0 unclosed; remaining analyzer policy is tracked separately under CELL-RESULT-SET-DESCRIPTOR-ZERO-POLICY.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "W44-CHAIN-NESTED-AGGREGATE",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w44-indirect-chain-access/README.md, docs/reports/access-path-residual-census/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Type record-valued members in the lexical declaration reader with Lean parity and re-measure opt-in current.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W44-CHAIN-TYPEDEF-ROOT",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w44-indirect-chain-access/README.md, docs/reports/access-path-residual-census/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Resolve typedef struct T T_t / T_t * in TypedAccessModel::classify_specifiers with Lean parity and re-measure.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W44-CHAIN-UNDECLARED-ROOT",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w44-indirect-chain-access/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Type unshadowed file-scope record pointers under CTWIN-PUBLISH premise or narrow unreadable-declaration refusals.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W44-CHAIN-SUBSCRIPT",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w44-indirect-chain-access/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Admit scalar-indexed array-of-record elements as chain links with base dereference obligations and Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W44-CHAIN-INCOMPLETE-RECORD",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w44-indirect-chain-access/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Narrow lexical whole-record refusals for bit-field, nested-aggregate and two-definition records across typed routes.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W44-CHAIN-CALL",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w44-indirect-chain-access/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Compose chain reader and per-link obligations inside modeled call arguments with Lean parity.",
+    "depends_on": [
+      "W44-CALL-ARGUMENT-UNTYPED-ACTUAL"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "W44-CHAIN-NON-SCALAR-MEMBER",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w44-indirect-chain-access/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Extend member-link machinery past first selection for chains ending in pointer/array/aggregate members.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W44-CHAIN-BOUND-ROOT",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w44-indirect-chain-access/README.md.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Replace syntactic UntrackedBases::never_bound with flow-sensitive containment facts and Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W44-CHAIN-CLASS-NOT-A-CHAIN",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w44-indirect-chain-access/README.md, docs/reports/access-path-residual-census/README.md.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Run ACCESS-PATH-RESIDUAL-CENSUS corrected classifiers on the opt-in current route and retire this measurement correction.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W44-CALLEE-BODY-DOES-NOT-VALIDATE",
+    "class": "BOUNDARY",
+    "evidence": "docs/reports/archive/waves-40-47/w44-corpus-callee-summaries/README.md & w48-bottom-up-callee-bodies/README.md; measured consequence of constraint 4's fail-closed summary premise ('Discharge condition: none by a summary route'; moves only as other cards model callee bodies).",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "W44-CALLEE-CROSS-UNIT-SUMMARY",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w44-cross-unit-summary/README.md, docs/reports/archive/language-and-tooling/body-summary-reuse/README.md, docs/reports/archive/language-and-tooling/current-run-worker-spin/README.md.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Close remaining cross-unit link standing and Unknown home-body blockers on the scaled cross-unit summary route.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W44-CALLEE-EXTERNAL-INLINE-DEFINITION",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w44-corpus-callee-summaries/README.md, docs/reports/archive/contracts-and-premises/cfl-mpack-external-declarations/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add link-identity check for C99 external inline definitions or declare remaining mpack inline callees.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W44-CALLEE-NO-CORPUS-BODY",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w44-corpus-callee-summaries/README.md, docs/reports/archive/contracts-and-premises/cfl-mpack-external-declarations/README.md, docs/reports/librdkafka-header-inlines/README.md, docs/reports/w44-callee-no-corpus-body/README.md, docs/reports/c-identity-sites-after-unbalanced-body/README.md, docs/reports/w44-callee-remainder/README.md.",
+    "effort": "L",
+    "area": "providers/contracts",
+    "next_step": "Declare remaining uncontracted no-body callees in their owning provider/plugin crates (Fluent Bit, libc, OpenSSL, zlib/zstd/SASL).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W44-CALLEE-DESTRUCTOR-SUMMARY",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w44-corpus-callee-summaries/README.md, docs/reports/w48-sched-cleanup-production/README.md.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Model list-walk and member-release shapes in destructor bodies so W4 validates Released summaries.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W44-CONDITION-CALL-INDIRECT-ARGUMENT",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w44-branch-condition-calls/README.md, docs/reports/w48-bu-single-leaf-bodies/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Re-measure call-indirect-argument condition leaves after K1/CG10/W48 lifts and admit remaining safe actual shapes.",
+    "depends_on": [
+      "W44-CALL-ARGUMENT-UNTYPED-ACTUAL"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "W44-CONDITION-CALL-UNCONTRACTED",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w44-branch-condition-calls/README.md, docs/reports/archive/gateway-and-clang/ag3-condition-return-calls/README.md.",
+    "effort": "L",
+    "area": "providers/contracts",
+    "next_step": "Contract or summarize the 298 uncontracted callees named in AG3 condition leaves (top: rd_list_elem, rd_kafka_conf_is_modified).",
+    "depends_on": [
+      "W44-CALLEE-NO-CORPUS-BODY"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "W44-CONDITION-CALL-FREE-OPERAND",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w44-branch-condition-calls/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Admit remaining 63 call-free condition operands (array sizeof queries and __builtin_expect) via elaborator.",
+    "depends_on": [
+      "CG08-CAST-AND-QUERY-RESIDUALS"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "W44-CONDITION-CALL-ASSIGNMENT",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w44-branch-condition-calls/README.md, docs/reports/archive/wave-48/k2-no-typed-access/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Route condition assignment destinations through typed statement store classifier with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W44-CONDITION-CALL-RECURSIVE-LOCAL",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w44-branch-condition-calls/README.md.",
+    "effort": "M",
+    "area": "proof",
+    "next_step": "Extend QCore.NeutralPrefixPreservation to desugared ContractCall nodes and admit post-publication recursive callees.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W44-CONDITION-CALL-ERRNO-RESIDUAL",
+    "class": "DISCHARGED",
+    "evidence": "Discharged by commit bb6c2b0c3 (W48-BOTTOM-UP-BATCH3): crates/qcore-c-gateway/src/scalar_accessor_condition.rs (eligible, callee), crates/qcore-c-gateway/src/legacy_condition_desugar.rs:630 (scalar_accessor_condition), proof/QCore/ScalarAccessorCondition.lean, and __errno_location declared in providers/quirin-provider-libc/.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "W44-CONDITION-CALL-REFUSED-SHAPES",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w44-branch-condition-calls/README.md, docs/reports/archive/language-and-tooling/current-access-alias-census/README.md, docs/reports/archive/wave-48/k7-residual-causes/README.md, docs/reports/archive/wave-48/k2-no-typed-access/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Admit remaining K2 condition shapes (negated direct calls, nested calls, function pointers, loop macros) by shape.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W44-CONDITION-DISCARDED-DERIVED-RESULT",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/archive/waves-40-47/w44-branch-condition-calls/README.md; confirmed still awaiting integrator decision in CG04",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide whether a discarded derived call result in a condition stays lowered as a discarded None or must bind a synthetic temporary."
+  },
+  {
+    "id": "W44-B02-RESIDUAL-DESCRIPTOR-READ",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w44-branch-condition-calls/README.md.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Apply descriptor_custody::value_carries_descriptor to B02/B03 residual in legacy_condition_routes.rs:146 with tests.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "REFUSED-HANDOFF-WITHDRAWN-ACCUSATIONS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w44-leak-pin-audit/README.md.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Contract or model refused statements withdrawing the 128 validated leak leaves and re-attribute returning accusations.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "LEAK-PATH-SCALAR-CORRELATION",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w44-leak-pin-audit/README.md, docs/reports/archive/language-and-tooling/loop-reacquisition-leak-accusation/README.md.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Add bounded scalar-flag/pass-counter branch correlation with Lean parity to decide the 7 infeasible leak witnesses.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "REFUSED-HANDON-LINE-GRANULARITY",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w44-leak-pin-audit/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Key refused hand-on tables by statement-granular typed_place_origin and refine union join with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "REFUSED-OPERAND-MEMBER-VALUE-READ",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w44-leak-pin-audit/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add typed member-value check to refused hand-on reader for self-referencing members (e.g. p->head.next) with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "REFUSED-HANDON-UNKNOWN-ALIAS-SHIFT",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w44-leak-pin-audit/README.md.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Localise the 3 unknown_alias removals in rd_string_render to a specific transfer and pin a reduced fixture.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W44-FIRST-EQUAL-IS-A-COMPARISON",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w44-assignment-destination-suffix-place/README.md.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Replace texts.iter().position(|t| *t == '=') at crates/qcore-c-gateway/src/legacy_classify.rs:874 with top-level simple assignment scan.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W44-TAIL-NAME-ACTUALS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/w44-libc-residuals/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Admit live tracked identity as borrowed data tail read (unblocking cb_debug_chunk_complete) with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W44-PRINTF-NESTED-INNER-CALLEES",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/w44-libc-residuals/README.md.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Contract/summarize remaining 61 uncontracted printf inner callees and resolve the 2 remaining non-footprint leaves.",
+    "depends_on": [
+      "CG05-UNCONTRACTED-INNER-CALLEES"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "W44-AUDIT-CRITICAL-UNIT",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w44-audit-parallel-units/README.md, docs/reports/audit-wall-time-measure/README.md, docs/reports/audit-dispatch-window-serialises-heavy-units/README.md.",
+    "effort": "L",
+    "area": "tooling",
+    "next_step": "Parallelise per-function analysis within a unit or cut per-unit cost of rdkafka_admin.c and rdkafka_mock_handlers.c.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W44-CLANG-IDENTITY-RECAPTURE",
+    "class": "DISCHARGED",
+    "evidence": "Discharged by commit fd07ab8b7: crates/qcore-c-gateway/src/clang.rs:253 (captured_once) caches ClangIdentity::capture once per ResolutionKey (QCORE_CLANG/PATH), re-captures on change, never caches errors, and is pinned by unit tests at crates/qcore-c-gateway/src/clang.rs:528-586.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "W44-TEST-CRITICAL-PATH-ROUTE-PARITY",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w44-test-suite-wall-time/README.md, docs/plans/gate-time-reduction/README.md.",
+    "effort": "M",
+    "area": "CI",
+    "next_step": "Share retained-backend fixture in compiler/tests/unsupported_close_route_parity.rs:180 and gate heavy parity binaries on route seams.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W44-PROVIDER-SUITE-SERIAL",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w44-test-suite-wall-time/README.md.",
+    "effort": "M",
+    "area": "CI",
+    "next_step": "Time provider workspace test binaries individually and extend scripts/run_test_binaries.py EXCLUSIVE audit if non-provider binaries dominate.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W44-CALL-ARGUMENT-UNCONTRACTED",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/w44-indirect-call-argument-access/README.md, docs/reports/archive/language-and-tooling/current-access-alias-census/README.md, docs/reports/archive/wave-48/k1-call-actual-access/README.md.",
+    "effort": "L",
+    "area": "providers/contracts",
+    "next_step": "Contract or summarize run-defined uncontracted callees behind K1 statement/condition call-actual leaves.",
+    "depends_on": [
+      "W44-CALLEE-NO-CORPUS-BODY"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "W44-CALL-ARGUMENT-UNTYPED-ACTUAL",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/w44-indirect-call-argument-access/README.md, docs/reports/archive/language-and-tooling/current-access-alias-census/README.md, docs/reports/archive/wave-48/k1-call-actual-access/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Admit casts and sizeof(*v) unevaluated operands in typed call actuals (remaining 5 freed-alone functions after K1 rule 75).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W44-CALL-RESULT-INDIRECT-DESTINATION",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/w44-indirect-call-argument-access/README.md, docs/reports/archive/gateway-and-clang/member-access-projection/README.md, docs/reports/archive/gateway-and-clang/member-effect-summary/README.md, docs/reports/archive/gateway-and-clang/ag1-indirect-member-access/README.md.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Admit call-result stores into formal parents, nested members, elements, pointer-typedef members and one-arm stores with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W44-CALL-ARGUMENT-CUSTODY-POSITION",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/w44-indirect-call-argument-access/README.md, docs/reports/archive/wave-48/k1-call-actual-access/README.md.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Extend projection to name member- and element-held identities at custody-taking call positions with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W44-CALL-ARGUMENT-NON-STATEMENT",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/w44-indirect-call-argument-access/README.md, docs/reports/archive/language-and-tooling/current-access-alias-census/README.md, docs/reports/archive/wave-48/k1-call-actual-access/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Close remaining condition/for/return call-actual residuals (function-pointer actuals, pointer ?: returns, calls through formals).",
+    "depends_on": [
+      "W44-CALL-ARGUMENT-UNTYPED-ACTUAL"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "W44-CALL-ARGUMENT-PROBE-REFUSED",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/w44-indirect-call-argument-access/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Resolve the 52 remaining probe-refused call-argument statements via their owning refusal cards and re-measure.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W44-CALL-ARGUMENT-ACCUSING-UNEXERCISED-IN-CORPUS",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/w44-indirect-call-argument-access/README.md; unit-tested and proved in QCore.CallArgumentAccess.a_released_base_refuses_and_is_accused",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide whether unit/fixture tests and Lean proof suffice for the unexercised-in-corpus use_after_release arm or whether to wait for a corpus witness."
+  },
+  {
+    "id": "W44-CALL-ARGUMENT-FAMILY-WINDOW",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/w44-indirect-call-argument-access/README.md.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Update census residual scripts to read the call stream before W43's shape classifier.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W44-COLLECTION-ARRAYS-STILL-UNRESOLVED",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w44-collection-allocation/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Ensure non-null narrowing/element lowering resolves an admitted T ** collection array in corpus arbiter.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W44-CONTRACT-MANIFEST-ORDER-DIGEST",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/archive/waves-40-47/w44-provider-resource-view/README.md; contract/profiles/cycle19-resource-contracts.json still interleaves crates",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide whether to reorder cycle19-resource-contracts.json to load-path order (deliberately moving the manifest digest) or accept order-sensitivity by design."
+  },
+  {
+    "id": "W44-RESOURCE-VIEW-REFUSAL-UNCLASSIFIED",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w44-provider-resource-view/README.md.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Classify non-resource vocabulary vs malformed resource module in loader and make providers/contracts.py fail on malformed modules.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W44-NO-BUILD-HEADER-PROVENANCE",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w44-contracts-only-no-build/README.md.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Record per-unit included header paths and SHA-256 digests from preprocessed line markers in quirin-audit contracts.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W44-NO-BUILD-GENERATED-CONFIGURATION",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w44-contracts-only-no-build/README.md.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Add a declared, digest-bound generated-header/definitions configuration input for quirin-audit contracts.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-RETURN-POINTER-RESULT-READS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-return-expression-families/README.md, docs/reports/archive/gateway-and-clang/ag3-condition-return-calls/README.md, docs/reports/archive/wave-48/k7-residual-causes/README.md, docs/reports/archive/wave-48/k6-direct-position-access/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Distinguish pointer loads from interior addresses by member typing in return position with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-RETURN-BOUND-BASE-POSITIONS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-return-expression-families/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Desugar short-circuit dereferences and admit chained/record-object scalar returns on bound bases.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-MEMBER-RELEASE-PREMISES",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-callee-summary-cascade/README.md, docs/reports/archive/gateway-and-clang/member-access-projection/README.md, docs/reports/archive/gateway-and-clang/member-effect-summary/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Extend member-release rules beyond 5k/38j to loop releases, element releases A[i], non-null releases and copied bases.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-MEMBER-RELEASE-UNTYPED-DECLARATIONS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-callee-summary-cascade/README.md, docs/reports/archive/gateway-and-clang/member-access-projection/README.md, docs/reports/archive/gateway-and-clang/member-effect-component-scope/README.md, docs/reports/archive/gateway-and-clang/member-release-untyped-base/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Resolve unreadable declarations and typedef pointer bases/members in shared TypedAccessModel across non-release positions.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-MEMBER-RELEASE-CHAINS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-callee-summary-cascade/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Admit member-chain actuals (a->b->c) at nullable Released positions with chain obligations and 5k premises.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-CALLEE-CASCADE-RESIDUAL",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-callee-summary-cascade/README.md.",
+    "effort": "L",
+    "area": "providers/contracts",
+    "next_step": "Work remaining 26 multi-caller callees in W48-CALLEE-DECISION-TABLE classes and re-run cascade rank.",
+    "depends_on": [
+      "W44-CALLEE-NO-CORPUS-BODY"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "W45-SUB-OBJECT-STORE-MEMBER-UNRESOLVED",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-sub-object-stores/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add per-member record reader / enum-typedef scalar reading for lexical scalar sub-object stores with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-SUB-OBJECT-STORE-CHAIN",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-sub-object-stores/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Admit scalar sub-object stores through nested aggregates and chains with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-SUB-OBJECT-STORE-ROOT-UNRESOLVED",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-sub-object-stores/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add synthetic untagged-struct tags and pointer-typedef roots for lexical scalar sub-object stores with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-SUB-OBJECT-STORE-FORMAL-VALUE",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-sub-object-stores/README.md, docs/reports/archive/contracts-and-premises/contract-adoption-not-in-force/README.md, docs/reports/librdkafka-header-inlines/README.md.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Add derived Stored (and removal inverse) summary mode for storing one formal into another formal's record with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-SUB-OBJECT-STORE-OWNED-VALUE",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-sub-object-stores/README.md.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Add inferred/validated summary mode for storing an owned value into a formal's record with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-SUB-OBJECT-STORE-VALUE-SHAPES",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-sub-object-stores/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Admit typed pointer reads, other-object addresses and arithmetic as sub-object store values with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-SUB-OBJECT-STORE-PREFIX",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-sub-object-stores/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Admit cast roots in lexical sub-object store route and (*PP)->f roots through T ** bases with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "FB-AUDIT-03-ZERO-PROGRESS",
+    "class": "BOUNDARY",
+    "evidence": "docs/reports/archive/waves-40-47/w45-fb-backlog-fault-injection/README.md; investigation question discharged observed-local under gdb fault injection; unforced production claim explicitly out of scope and FB-ENGINE-PROGRESS tracked separately.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "FB-AUDIT-03-PARTIAL-FANOUT",
+    "class": "BOUNDARY",
+    "evidence": "docs/reports/archive/waves-40-47/w45-fb-backlog-fault-injection/README.md; investigation question discharged observed-local (ASan UAF under forced flb_calloc failure); semantic card FB-BACKLOG-CUSTODY tracked separately.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "FB-AUDIT-03-LEDGER-BOUND",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-fb-backlog-fault-injection/followups.json.",
+    "effort": "S",
+    "area": "runtime",
+    "next_step": "Run pinned native Fluent Bit ledger boundary trace at F+B+P=L and L+1 testing SIZE_MAX and ssize_t cast.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "FB-AUDIT-03-CROSS-OUTPUT-EVICTION",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-fb-backlog-fault-injection/followups.json.",
+    "effort": "S",
+    "area": "runtime",
+    "next_step": "Run pinned two-output eviction trace confirming sb_release_output_queue_space wrapper removal and single chunk close.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-REVIEW-POSITION-PRECISE-HOLD",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-contract-deferred-review/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add partial-application semantics for clause-level review markers when deferred positions carry no tracked identity, with Lean proof.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-REVIEW-HELD-CALL-SITE-COUNT",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-contract-deferred-review/README.md.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Count textual call sites rewritten by review_hold::hold_call_sites per unit and publish beside recorded refusals.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-REVIEW-CONFIG-ROUTE-SECTION",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-contract-deferred-review/README.md.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Wire qcore_audit::pending_review::section and console tally into configured route in crates/qcore-audit/src/lib.rs with a test.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-REVIEW-HELD-DIAGNOSTIC-CATEGORY",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-contract-deferred-review/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add dedicated LegacyDiagnosticKind and report category for held/withdrawn calls with deliberate baseline re-pin.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-REVIEW-INHERIT-OWN-MARKER",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-contract-deferred-review/README.md.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Allow a contract-level review marker after 'contract inherit PARENT' in C15/G05a with Lean propagation parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-FOR-CLAUSE-ORIGINAL-SPELLING",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-parenthesised-callee/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Classify for-loop init/increment clauses from original token spelling instead of split_for_clauses, retiring rule 10c(3).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-CALLEE-EXPRESSION-FORMS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-parenthesised-callee/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Admit (&f)(x), function-pointer cast callees and conditional callee desugaring with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-FB-SYSTEM-SLICE-RESIDUALS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-fb-system-selection/README.md, docs/reports/fb-chunk-lifecycle-contracts/README.md.",
+    "effort": "L",
+    "area": "providers/contracts",
+    "next_step": "Close remaining W45-FB-SYNC-PREMISES, source candidates (BC-1, BX-1/2, N1-N3), and P1 slice blockers on fluent-bit-system.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-TSAN-QUIET-WAIT-ENFORCED-BEHAVIOURALLY",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-tsan-rows-load-sensitive/README.md.",
+    "effort": "S",
+    "area": "CI",
+    "next_step": "Add a static shape test over SCHEDULE_FORCING and PTHREAD_BINDING rejecting calls or release-ordered atomics inside sched_yield loops.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "FB-RETRY-TIMER-ALLOC-FAULT",
+    "class": "BOUNDARY",
+    "evidence": "docs/reports/archive/waves-40-47/w45-fb-retry-fault-injection/README.md; C1 investigation discharged observed-local under gdb fault injection (timer reclaimed at teardown); semantic card FB-RETRY-LIFETIME tracked separately.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "FB-SINGLEPLEX-QUEUE-ALLOC-FAULT",
+    "class": "BOUNDARY",
+    "evidence": "docs/reports/archive/waves-40-47/w45-fb-retry-fault-injection/README.md; C2 investigation discharged observed-local under simulated FLB_OUTPUT_SYNCHRONOUS flag; semantic card FB-RETRY-LIFETIME tracked separately.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "FB-SINGLEPLEX-RETRY-FLUSH-FAULT",
+    "class": "BOUNDARY",
+    "evidence": "docs/reports/archive/waves-40-47/w45-fb-retry-fault-injection/README.md; C3 investigation discharged observed-local under simulated flag at 864c3d97 (code changed at 046accf6 per WAVE-45-RECORD-ERRATA); semantic card FB-RETRY-LIFETIME tracked separately.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "W45-FB-OR6-ELEMENT-IDENTITY",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-fb-retry-lifetime/README.md, docs/reports/archive/language-and-tooling/list-entry-release-identity/README.md, docs/reports/fb-retry-or6-element-identity/README.md, docs/reports/fb-retry-lifecycle-contracts/README.md.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Support ElementsReleased summaries on mutually recursive components so flush_one/flush_next publish OR-6.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-FB-OR7-FLUSH-CREATE-OPAQUE",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-fb-retry-lifetime/README.md, docs/reports/fb-retry-lifecycle-contracts/README.md.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Declare neutral user effect of flb_processor_is_active (and callees reached by flb_output_flush_create) to decide OR-7's -1 clause.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-FB-OR1-FLUSH-ONE-UNATTRIBUTED",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-fb-retry-lifetime/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add element-aware exit clause for flb_output_task_queue_flush_one once OR-6 publishes.",
+    "depends_on": [
+      "W45-FB-OR6-ELEMENT-IDENTITY"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "W45-FB-USERS-RELEASE-CHECK",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-fb-retry-lifetime/README.md, docs/reports/fb-retry-lifecycle-contracts/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add may-destroy custody mode for borrowed formals with Lean parity, then declare flb_task_users_release and flb_task_users_dec(FLB_TRUE).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-FB-CROSS-UNIT-USER-PREMISES",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-fb-retry-lifetime/README.md.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Add flb_output_thread.c to a selection and declare/derive neutrality of flb_sched_request_invalidate and flb_task_clear_route_retry_context.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-CONTAINER-ROOT-REACH",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-fb-retry-lifetime/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add owner-child nested-container publication relation with Lean parity for the 8 remaining corpus sites in 5 functions.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-REVISION-PIN-ROUTES",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-contract-revision-mode/README.md.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Inventory all verdict-publishing routes and make non-audit routes evaluate pins or refuse pinned contracts with tests.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-REVISION-LOCK-NOT-PACKAGED",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-contract-revision-mode/README.md.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Package contracts.lock with SHA-256 pin in provider packages and verify in providers/package.py verify when packaged loading is added.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-REVISION-SCANNER-LEXICAL",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-contract-revision-mode/README.md.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Bind pinned-source identity to preprocessed definitions seen by analysed units and measure false-mismatch delta vs c_identity.rs.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-REVISION-HOLD-REPORTING",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-contract-revision-mode/README.md.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Apply held-call textual count and dedicated diagnostic category to contract-pin-mismatch holds.",
+    "depends_on": [
+      "W45-REVIEW-HELD-CALL-SITE-COUNT",
+      "W45-REVIEW-HELD-DIAGNOSTIC-CATEGORY"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "W45-REVISION-COMPARE-MATCHED-IDENTITY",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-contract-revision-mode/README.md.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Extend quirin-audit compare to report pinned contracts whose matched_reviewed_at identity changed, with a two-revision fixture test.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-FB-BACKLOG-REFERENCE-VOCABULARY",
+    "class": "STALE-WORDING",
+    "evidence": "providers/quirin-provider-fluent-bit/contracts/fluent_bit/storage_backlog.qcore no longer exists; moved/renamed to providers/quirin-provider-fluent-bit/contracts/fluent_bit/plugins/storage_backlog.qv.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "W45-FB-BACKLOG-MAP-ARMS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-fb-backlog-custody/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add per-arm disposition or caller-side relation for NULL pointer returns with Lean parity to decide flb_input_chunk_map OB-4/OB-5.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-FB-BACKLOG-REACHABLE-RELEASE",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-fb-backlog-custody/README.md, docs/reports/archive/language-and-tooling/list-entry-release-identity/README.md, docs/reports/fb-chunk-lifecycle-contracts/README.md, docs/reports/fb-retry-lifecycle-contracts/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add declared form of ElementsReleased (and member-reachable release clause) with Lean parity for backlog/chunk/retry teardown callees.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-FB-BACKLOG-PUBLICATION-BLOCKED",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-fb-backlog-custody/README.md, docs/reports/fb-chunk-lifecycle/README.md, docs/reports/fb-backlog-accounting/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Admit backlog->ins->fs_backlog_chunks_size chain read and add membership-uniqueness clause to decide OB-1.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-ILI-PREMISES",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-fb-backlog-custody/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Refine intrusive-list iteration callee-frame/guard premises and admit remaining 43 element + 34 header leaves.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-PLUGIN-COUNTEREXAMPLE-CHECKER",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-user-contract-plugins/README.md.",
+    "effort": "L",
+    "area": "runtime",
+    "next_step": "Implement a trusted-core CounterexampleChecker validating plugin Unsafe witnesses against core obligations with mutation tests.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-PLUGIN-LINK-CFG-PREMISE",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-user-contract-plugins/README.md.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Record applied contracts on each function's gateway summary (or prove every applied contract lowers to ContractCall) with per-route tests.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-PLUGIN-OBLIGATION-PROPERTY",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-user-contract-plugins/README.md, docs/reports/provider-launch/README.md.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Replace generic parameter_mode_respected on remaining v1 user binding claims with a dedicated checked-claim obligation property.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-PLUGIN-EXECUTION-PROFILE",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-user-contract-plugins/README.md, docs/reports/provider-launch-isolation/README.md.",
+    "effort": "S",
+    "area": "runtime",
+    "next_step": "Add configurable execution-profile/confinement selection for inline and repository bindings, failing closed when unenforced.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-CHECKPOINT-CONTRACTS-AND-CONFIGURED-ROUTES",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-audit-checkpoints/README.md.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Wire group-by-group --checkpoint-dir sealing, resume and compose into no_build.rs and run_config_with_jobs with byte-identity tests.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-CHECKPOINT-CERTIFICATE-BODIES",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-audit-checkpoints/README.md.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Make LegacySafetyCertificate and callee summaries serializable and add checkpoint schema v2 sections for them.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-CHECKPOINT-JOBS-MEMORY",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-audit-checkpoints/README.md.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Add memory-aware unit admission (RSS or per-unit weight budget) in checkpointed runs and remeasure corpus RSS.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-CHECKPOINT-RESUME-PREPARATION-DUPLICATE",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-audit-checkpoints/README.md.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Extract one shared unit preparation helper used by both current.rs evaluate_entry_into and checkpoint_run::fingerprint_task with a test.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-CHECKPOINT-GROUPS-IN-FLIGHT",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-audit-checkpoints/README.md.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Add --max-groups-in-flight M to checkpoint_run so groups overlap while sealing in plan order, measured at 1/4/16 jobs.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-FORMAL-ENTRY-UNLINK",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/w45-container-root-reach/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add 'unlinks then releases' summary vocabulary for formal-entry destructors (cio_chunk_close, flb_input_chunk_destroy) with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-FOREIGN-UNLINK-RESIDUAL-SHAPES",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/w45-container-root-reach/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Admit remaining 6 foreign-unlink shapes (static-duration container returns, initialised element names, embedded elements, unlinked members).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-CONTAINER-CLAUSE-BODY-CHECK",
+    "class": "STALE-WORDING",
+    "evidence": "providers/qcore-provider-libevent/contracts/monkey/intrusive_list.qcore was renamed to providers/qcore-provider-libevent/contracts/monkey/intrusive_list.qv (and cfl/intrusive_list.qv also carries container clauses).",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "W45-UNCHECKED-DECLARATIONS-TRUSTED",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-refuted-contract-withdrawal/README.md.",
+    "effort": "L",
+    "area": "providers/contracts",
+    "next_step": "Establish or move behind resource_body_checked the 22+ unchecked declarations with analysed bodies (or flag them on Safe rows).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-REFUTED-HOLD-UNIT-REASON",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-refuted-contract-withdrawal/README.md.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Add a summary component for refuted and mode-withdrawn holds ahead of source categories in ReasonCategory::classify.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-PRODUCTION-WALKS-READ-WORKING-TREE",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/w45-test-hygiene/README.md.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Switch repository generators and package scripts (9 listed readers) to tracked-file discovery and record loader policy.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-FB-BACKLOG-TRANSIENT-STICKY-ERROR",
+    "class": "BOUNDARY",
+    "evidence": "docs/reports/archive/waves-40-47/w45-fb-engine-progress/README.md; E2 investigation discharged observed-local under gdb fault injection; unforced trigger outside scope and semantic bound tracked separately.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "W45-FB-RETRY-UNSPENT-RESCHEDULE",
+    "class": "BOUNDARY",
+    "evidence": "docs/reports/archive/waves-40-47/w45-fb-engine-progress/README.md; E3 observation discharged observed-local (source comment at flb_engine_dispatch.c:116-123 states reschedule is intended).",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "W45-FB-RING-BUFFER-DRAIN-UNBOUNDED",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-fb-engine-progress/census/census.json.",
+    "effort": "S",
+    "area": "runtime",
+    "next_step": "Run native Fluent Bit trace with a threaded producer at/above drain rate vs quiescent control to bound EP-L047.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-FB-SCHED-RANDOM-RANGE",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-fb-engine-progress/census/census.json.",
+    "effort": "S",
+    "area": "runtime",
+    "next_step": "Run native trace with scheduler.cap = scheduler.base - 1 vs default control to record EP-L096 outcome.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-FB-ENGINE-REVISITS-UNEXERCISED",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-fb-engine-progress/census/census.json.",
+    "effort": "M",
+    "area": "runtime",
+    "next_step": "Run native fault-injected traces with controls for cross-invocation revisit sites EP-V2, EP-V3 and EP-V4.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-FB-CIO-MAP-FAILED-STATE",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-fb-engine-progress/README.md.",
+    "effort": "S",
+    "area": "runtime",
+    "next_step": "Run native trace forcing one real mmap failure on a backlog chunk to observe cio_chunk_is_up and next access.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-FB-BACKLOG-EXIT-WRAPPERS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-fb-engine-progress/census/census.json.",
+    "effort": "S",
+    "area": "runtime",
+    "next_step": "Run ASan exit-time trace on a fan-out fixture to check whether sb_destroy_backlogs leaks its own queue wrappers.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-SUBCOMMAND-CERTIFICATE-ROUTE",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-audit-subcommand-plugins/README.md, docs/reports/archive/wave-48/w48-openssl-contract-plugin/README.md, docs/reports/archive/wave-48/w48-libcurl-contract-plugin/README.md, docs/reports/provider-admission/README.md.",
+    "effort": "L",
+    "area": "runtime",
+    "next_step": "Implement a versioned trusted-core certificate checker for subcommand plugin claims (e.g. OpenSSL/libcurl check records) issuing CoreCertificate.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-SUBCOMMAND-CONFINEMENT",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-audit-subcommand-plugins/README.md.",
+    "effort": "M",
+    "area": "runtime",
+    "next_step": "Run external quirin-audit subcommands under linux-confined-v1 with tests refusing outside writes and escaping descendants.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-SUBCOMMAND-NON-UNIX",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-audit-subcommand-plugins/README.md.",
+    "effort": "M",
+    "area": "runtime",
+    "next_step": "Implement Windows job-object containment with quotas for external subcommands and run integration tests on Windows CI.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-JSON-TEXT-DUPLICATE",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-audit-subcommand-plugins/README.md.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Replace crates/qcore-audit/src/prepare_json.rs (PyJson) with quirin_audit_plugin::json_text::JsonText and delete prepare_json.rs.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-SUBCOMMAND-HOST-REPORT-TRUST",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-audit-subcommand-plugins/README.md.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Bind --audit-report host verdicts to a verified .qo or invocation digest chain, failing closed to Unknown on unbound/tampered reports.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "GATEWAY-W45-REFUSAL-ARMS-UNREACHED",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/language-and-tooling/stability-reeval-5/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add fixtures driving each listed undriven 10d/10e/5l refusal arm and rename/re-aim tests/refused_call_hand_on.rs:113.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "PENDING-UNTYPED-OUTSIDE-REASONEDVERDICT",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/language-and-tooling/stability-reeval-5/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Carry typed PendingReason on held diagnostics and require a human-resolvable reason code on all Pending read-back paths.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "PIN-NOT-IN-LOCK-ARM-UNREACHED",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/language-and-tooling/stability-reeval-5/README.md.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Add fixtures driving empty-identities lock entry, pin --check stale arms, and audit-route unknown lock_version.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "SUBCOMMAND-FAILURE-ARMS-UNREACHED",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/language-and-tooling/stability-reeval-5/README.md.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Add host-level tests in subcommand_plugins.rs driving plugin-spawn, plugin-escaped-descendant and exit-0 plugin-reported-failure.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CHECKPOINT-REFUTED-DIGEST-MISMATCH-UNDRIVEN",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/language-and-tooling/stability-reeval-5/README.md.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Add checkpoint_cli.rs fixtures driving phase-1/phase-2 refuted-table digest mismatch and every listed resume/compose refusal arm.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CHECKPOINT-TWO-PHASE-RESUME-NEVER-REUSES",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/language-and-tooling/stability-reeval-5/README.md.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Use phase-qualified .qo paths in checkpoint_run.rs so resumed two-phase runs reuse phase-2 groups, with a test.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CHECKPOINT-PHASE-ONE-REPORT-PUBLISHED",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/language-and-tooling/stability-reeval-5/README.md.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Compose phase 1 to a temporary path in checkpoint_run.rs and rename into place only after the final phase succeeds, with a test.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "REFUTED-TABLE-FIXPOINT-UNCHECKED",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/language-and-tooling/stability-reeval-5/README.md.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Assert phase-2 published refutations are a subset of the applied table in refuted_contracts.rs (iterating boundedly or refusing), with a test.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "REFUTED-TWO-PHASE-ROUTE-UNTESTED",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/language-and-tooling/stability-reeval-5/README.md.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Add a qcore-audit integration test with a self-refuting body and cross-unit caller checking two phases, jobs 1 vs N, and whole vs checkpointed.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "LEAN-PARITY-TRANSCRIPTION-CENSUS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/language-and-tooling/stability-reeval-5/README.md.",
+    "effort": "L",
+    "area": "proof",
+    "next_step": "Add mechanical vector/digest bindings for remaining transcription Lean modules or disclose review-maintained correspondence in gateway verdict assumptions.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "LEAN-MODELS-TAKE-RECOGNISER-OUTPUT-AS-PREMISE",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/language-and-tooling/stability-reeval-5/README.md.",
+    "effort": "L",
+    "area": "proof",
+    "next_step": "Census Lean modules taking Bool/enum recogniser flags and add token-level models or shared token-vector tables for Unknown->Safe rules.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "LOOPWINDOWS-LEND-CLASS-MAPPING-UNCHECKED",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/language-and-tooling/stability-reeval-5/README.md.",
+    "effort": "S",
+    "area": "proof",
+    "next_step": "Extend compiler/tests/composed_window_reach.rs shared grammar to build Lend, Load, Extent and Release events (or a checked mapping table).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "AUDIT-ROW-ASSUMPTIONS-UNRECORDED",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/language-and-tooling/stability-reeval-5/README.md, docs/reports/archive/language-and-tooling/arm-obligations/README.md.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Record declared-contract premises on per-function/per-unit audit rows (or linked row-keyed sidecar) beside rule_obligations.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "TRAVERSAL-DERIVED-EXIT-STEPPED-ANY-NO-LEAN",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/language-and-tooling/stability-reeval-5/README.md.",
+    "effort": "S",
+    "area": "proof",
+    "next_step": "Add Lean theorem in IndexTraversal.lean / DerivedResultInference.lean proving Any-stepped exits are never published derived and Forward-stepped are interior.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CHECKOUT-CRLF-DIGEST-ACCEPTANCE-UNSCOPED",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/language-and-tooling/stability-reeval-5/README.md.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Unify CRLF digest relaxation host scope across bundle.rs, pinned_lifecycle.rs and native_platform_matrix.rs with a CR-rejection control.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "WINDOWS-F02-RUN-REVISION-UNBOUND",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/language-and-tooling/stability-reeval-5/README.md.",
+    "effort": "S",
+    "area": "CI",
+    "next_step": "Re-record the Windows F02 run logs with commit SHA and tree digest beside docs/reports/archive/language-and-tooling/windows-test-portability/.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "FEATURE-GATED-SINK-GUARD-OUTSIDE-STANDING-GATE",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/language-and-tooling/stability-reeval-5/README.md.",
+    "effort": "S",
+    "area": "CI",
+    "next_step": "Add `cargo test -p qcore-c-gateway --features indirect-census --lib` to the standing gate / runner or document CI-only policy.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CARD-TIP-CITATION-SQUASHED-WIP",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/language-and-tooling/stability-reeval-5/README.md.",
+    "effort": "S",
+    "area": "docs",
+    "next_step": "Append an erratum note to w45-user-contract-plugins/README.md correcting 'test-only clippy fix' and require reachable refs/tree digests.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "STATUS-LATEST-GATE-STALE",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/language-and-tooling/stability-reeval-5/README.md, docs/reports/status-compact/README.md.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Add a Python test verifying docs/STATUS.md's 'Latest validated gate' figures match the cited integration/gate.json.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "WAVE-45-RECORD-ERRATA",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/language-and-tooling/stability-reeval-5/README.md.",
+    "effort": "S",
+    "area": "docs",
+    "next_step": "Append errata notes beside the 6 listed frozen wave-45 records and cross-reference FB-AUDIT-03-ZERO-PROGRESS / W45-FB-BACKLOG-TRANSIENT-STICKY-ERROR.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "NATIVE-OBSERVATION-UPSTREAM-WORDING",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/language-and-tooling/stability-reeval-5/README.md.",
+    "effort": "S",
+    "area": "docs",
+    "next_step": "Append an observed-local erratum note beside w43-descriptor-native-check/README.md:71 and wave-45.md:28.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "PROVISIONAL-UNSAFE-VALIDATION-STANDARD-UNSTATED",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/archive/language-and-tooling/stability-reeval-5/README.md (explicitly marked 'A user policy decision')",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Define in spec \u00a7L20 or docs/agents/operations.md what 'validated' means for a provisional Unsafe (projection path under named premises vs proved branch feasibility)."
+  },
+  {
+    "id": "W45-FB-SYNCHRONOUS-PREMISE-UNEVIDENCED",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/language-and-tooling/stability-reeval-5/README.md.",
+    "effort": "S",
+    "area": "docs",
+    "next_step": "Archive the grep command, exit code and matches verifying no in-tree plugin sets FLB_OUTPUT_SYNCHRONOUS at 046accf6 and 864c3d97.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "EP-CENSUS-PREMISE-ON-UNDECIDED-OBLIGATION",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/language-and-tooling/stability-reeval-5/README.md.",
+    "effort": "S",
+    "area": "docs",
+    "next_step": "Append a note/overlay to the engine loop census marking premise PW (OB-3) undecided until OB-3 is decided.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "FB-PLAN-CARDS-UNTRACKED",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/language-and-tooling/stability-reeval-5/README.md, docs/reports/fb-backlog-accounting/README.md.",
+    "effort": "S",
+    "area": "docs",
+    "next_step": "Update docs/plans/fluent-bit-system-coverage/README.md status cells and register FB-SYSTEM-EXTENSIONS / FB-BACKLOG-ACCOUNTING if still prospective.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "MACOS-GATE-FAILURES-UNTRACKED",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/language-and-tooling/stability-reeval-5/README.md.",
+    "effort": "M",
+    "area": "CI",
+    "next_step": "Classify the 13 Rust and 15 Python macOS gate failures in docs/development/platform-evidence.md and repair fixture assumptions.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-DOCS-PRESERVATION-VERIFIER-DECAYED",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/language-and-tooling/docs-compact-9/README.md.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Replace the decayed preservation verify.py with a live Python check over the 59 still-preserved blocks or formally retire the pin.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-RECONCILIATION-SUBSTRING-CLAIMS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/language-and-tooling/docs-compact-9/README.md.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Anchor reconciliation_sweep.py --check substring assertions to tokens/fields (or mark the three historical claims) so '281' cannot match inside '17,281'.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-SR5-DECLARED-RELEASE-DOES-NOT-CASCADE",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-sr5-soundness/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add a contract clause stating member-release cascade (or none) on declared releases and check it in rule 5k.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-SR5-PENDING-INVENTORY-ARM-UNDRIVEN",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-sr5-soundness/README.md.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Add a fixture in crates/qcore-audit/tests/sr5_pending_gates.rs with an undecided conditional group beside a held call to drive the Pending inventory arm.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W46-HEADER-INLINE-DECLARED-UNCHECKED",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w46-external-callee-contracts/README.md, docs/reports/librdkafka-header-inlines/README.md.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Measure and lift W4 body refusals for unchecked static-inline declarations (mk_utils_libc_error, rd_atomic*, rd_file_read, header_inlines.qv) or record their permanent refusals.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W46-EXTERNAL-RESIDUAL-RANKING",
+    "class": "SUPERSEDED",
+    "evidence": "Superseded by W47-EXTERNAL-RESIDUAL-RANKING-R2 (index 472, docs/reports/archive/waves-40-47/w47-callee-closure-r2/README.md), which carries all 30 functions in the same classes plus the 53-function one-other-blocker tier and subsequent W48 updates.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "W46-LEXICAL-GATE-NON-ACCESS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w46-access-path-census/README.md, docs/reports/archive/gateway-and-clang/member-access-projection/README.md, docs/reports/archive/language-and-tooling/current-access-alias-census/README.md, docs/reports/archive/wave-48/k2-no-typed-access/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Close remaining K2 no-typed-access leaves (cast-address actuals, initialized multi-declarators, _Generic strchr) after rule 79.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W46-LIBEVENT-DEBUG-GETTER-CALLBACKS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w46-libc-event-contract-gaps/README.md.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Add source-profile callback-exclusion premise or callback-effect clause for Libevent debug/count getters and pin body variants.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W46-MONKEY-BACKEND-QUERY-ARMS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w46-libc-event-contract-gaps/README.md.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Review all five Monkey _mk_event_backend implementations and static-result mode before adding a pinned declaration.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W46-METRIC-TRACE-REACHABLE-OWNERSHIP",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w46-metric-trace-contract-gaps/README.md.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Add member-owner lifetime/replacement relation with Lean parity to declare ctr_id_get_buf, ctr_id_set and trace setters.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W46-METRIC-TRACE-CALLBACK-PREMISES",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w46-metric-trace-contract-gaps/README.md, docs/reports/archive/contracts-and-premises/cfl-mpack-external-declarations/README.md, docs/reports/archive/language-and-tooling/log-print-body-contracts/README.md.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Close S3-PREPASS-UNREAD-GRAPH-ISOLATION and VARIADIC-TAIL-BESIDE-CALLBACK-CLAUSES for cmt_log_print and state ctr_mpack_consume_* callback premises.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W46-FLUENT-METADATA-CALLBACK-EFFECT",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w46-fluent-event-contract-gaps/README.md, docs/reports/archive/language-and-tooling/log-print-body-contracts/README.md, docs/reports/fb-chunk-lifecycle-contracts/README.md, docs/reports/w45-fb-backlog-cio-return-codes/README.md, docs/reports/w45-fb-backlog-cio-neutral-log-reach/README.md, docs/reports/member-closure-void-pointer-setter-formal/README.md, docs/reports/member-closure-definition-identity/README.md, docs/reports/missing-contracts-28-fstore-storage/README.md.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Key cross-unit static log_cb definitions in member closure, add view-lifetime reading for metadata views, and revisit fstore_storage.qv.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W46-FLUENT-ACCOUNTING-LOG-CALLBACK-EFFECT",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w46-fluent-event-contract-gaps/README.md, docs/reports/fb-backlog-accounting/README.md, docs/reports/fb-chunk-lifecycle-contracts/README.md, docs/reports/w45-fb-backlog-cio-neutral-log-reach/README.md, docs/reports/member-closure-void-pointer-setter-formal/README.md, docs/reports/member-closure-definition-identity/README.md.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Support non-parameter member-invocation objects and variadic-tail callback clauses so flb_log_print states its cmt.log_cb reach.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W46-FLUENT-TLS-RETAINED-RESULT",
+    "class": "STALE-WORDING",
+    "evidence": "Entry states flb_output_thread_instance_get 'stays undeclared', but FB-RETRY-LIFECYCLE-CONTRACTS declared it in providers/quirin-provider-fluent-bit/contracts/fluent_bit/retry_lifecycle.qv:87.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "W46-FLUENT-FLUSH-LIFECYCLE-BOUNDARY",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w46-fluent-event-contract-gaps/README.md.",
+    "effort": "L",
+    "area": "providers/contracts",
+    "next_step": "State and check flush create/destroy/finished/dispatch lifecycle effects with Lean parity while preserving OR-1/OR-7 refutations.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W46-ROUTING-QUERY-EXTENTS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w46-fluent-routing-query-contracts/README.md.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Author reviewed bounds v1 extent declarations for input_chunk_has_magic_bytes/flb_routes_mask_is_empty and wire bounds transport.",
+    "depends_on": [
+      "CG16-BOUNDS-CONTRACT-TRANSPORT"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "W46-ACCESS-PATH-PARITY",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/w46-access-path-statements/README.md.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Define semantic equivalence across legacy and typed access-plan vocabularies and resolve scalar/chain disagreements before retiring any route.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-ACCESS-PATH-POSITION-RESIDUALS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-access-path-positions/README.md, docs/reports/archive/language-and-tooling/current-access-alias-census/README.md, docs/reports/archive/wave-48/k6-direct-position-access/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Close remaining K6 direct-position residuals (identity cast return, call-actual root pointer returns, typedef switch ?:, _Generic condition).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-ALIAS-CALLEE-BORROWED-CLOSURE",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-alias-residuals-census/README.md, docs/reports/archive/language-and-tooling/current-access-alias-census/README.md, docs/reports/archive/wave-48/k5-local-origin-aliases/README.md, docs/reports/archive/wave-48/k4-formal-custody-aliases/README.md.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Discharge K4 formal-handed-uncontracted leaves via bottom-up callee closure and Borrowed-position/member-read closure rules with Lean parity.",
+    "depends_on": [
+      "W44-CALLEE-NO-CORPUS-BODY"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "W47-ALIAS-TYPED-SCALAR-NAMES",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-alias-residuals-census/README.md, docs/reports/archive/language-and-tooling/current-access-alias-census/README.md, docs/reports/archive/gateway-and-clang/ag2-unresolved-alias/README.md, docs/reports/archive/wave-48/k5-local-origin-aliases/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Read Clang non-pointer types for remaining K5 non-pointer-name leaves (automatic byte arrays, static const tables, struct stat copies, formals).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-ALIAS-NONNULL-ALLOCATOR-RESULTS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-alias-residuals-census/README.md, docs/reports/archive/language-and-tooling/current-access-alias-census/README.md, docs/reports/archive/wave-48/k5-local-origin-aliases/README.md.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Add W4-checked non-null result contracts for remaining abort-on-OOM wrappers (rd_malloc, rd_strndup, rd_realloc) with abort premise.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-ALIAS-FLOW-RESIDUALS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-alias-residuals-census/README.md, docs/reports/archive/language-and-tooling/current-access-alias-census/README.md, docs/reports/archive/gateway-and-clang/ag2-unresolved-alias/README.md, docs/reports/archive/wave-48/k5-local-origin-aliases/README.md.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Close remaining K5 local-origin alias residuals (call-result base loads, __builtin_expect root closure, loop-carried loaded derefs).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-EXTERNAL-RESIDUAL-RANKING-R2",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-callee-closure-r2/README.md, docs/reports/archive/wave-48/w48-libcurl-contract-plugin/README.md.",
+    "effort": "L",
+    "area": "providers/contracts",
+    "next_step": "Work remaining W48-CALLEE-DECISION-TABLE classes and transparent-union accept4/bind reader gaps and re-rank.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-ARENA-INTERIOR-READING",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-callee-closure-r2/README.md.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Retire interim interior reading of cfl_arena_calloc once W47-ARENA-POOL-RESULT-MODE lands.",
+    "depends_on": [
+      "W47-ARENA-POOL-RESULT-MODE"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "W47-SUMMARY-ARGUMENT-CONDITIONAL-NULL",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-callee-closure-r2/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add argument-conditional nullness (result NULL when param k is NULL) to inferred W4 summaries with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-ARENA-POOL-RESULT-MODE",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-callee-closure-r2/README.md.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Design and implement pool/arena resource kind in C04 invalidated by destroy/reset, with Lean parity and cfl_arena_* contracts.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-JOIN-AST-CONSERVATIVE-CLASSES",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-lexical-closure-nested-assignment/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Have AST never-bound closure recognize rule 5l container_of elements and rule 5i sub-object stores with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-PARENTHESISED-WRITE-READERS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-lexical-closure-nested-assignment/README.md.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Switch token-adjacency write readers (container_publication, list_iteration, member_release, return/sub-object) to lexical_nested_assignment::written_names.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-PUBLICATION-NESTED-STORE-READER",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-lexical-closure-nested-assignment/README.md.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Route publication.rs member-store scan through lexical_nested_assignment so nested static stores fail closed.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-TAIL-REQUEST-CONTROL-API",
+    "class": "BOUNDARY",
+    "evidence": "docs/reports/archive/waves-40-47/w47-tail-pause-bindings/README.md; no cross-thread request/ack control API exists in Fluent Bit at 90978ac6 to bind (upstream Fluent Bit design dependency outside Quirin).",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "W47-TAIL-PAUSE-BINDING-RESIDUALS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-tail-pause-bindings/bindings.json.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Bind or formally scope out residuals R1, R3, R4, R5, R6 of the in_tail pause/resume census.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-COUNTED-USER-MEMBER-NAME-MATCH",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-tail-pause-bindings/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Key legacy_counted_users.rs::counter_write by record type as well as member name with QCore.CountedUsers parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-TAIL-PAUSE-TEST-UNIT",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-tail-pause-bindings/README.md.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Add a pinned FLB_TESTS_RUNTIME prepare variant and acutest profile or record test-harness exclusion boundary.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-LOOP-OWNER-UNDECLARABLE-OPERATIONS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-loop-owner-contracts/README.md, docs/reports/fb-chunk-lifecycle-contracts/README.md.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Add requires resource_loop_owner(...) to the 7 declared collector-registration and Monkey event-loop contracts and check via census.",
+    "depends_on": [
+      "W47-LOOP-OWNER-AUDIT-ROUTE"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "W47-LOOP-OWNER-FIELD-KEYED-V-AND-F",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-loop-owner-contracts/README.md.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Add instance-sensitive vtable dispatch and threaded-flag configuration flow to the loop-owner census.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-LOOP-OWNER-AUDIT-ROUTE",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-loop-owner-contracts/README.md.",
+    "effort": "L",
+    "area": "tooling",
+    "next_step": "Wire whole-program loop-owner census results into per-unit audit routes with digest-bound inputs.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-LOOP-OWNER-INSTANCE-FLOW",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-loop-owner-contracts/README.md.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Derive general P-INSTANCE, immutable threaded flag and engine-thread config identity in loop-owner census.",
+    "depends_on": [
+      "W47-P-INSTANCE-CONTEXT",
+      "W47-PREMISES-THREADED-SET-BEFORE-START"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "W47-LOOP-OWNER-COROUTINE-POST-YIELD",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-loop-owner-coroutine-hop/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Derive post-yield coroutine resumer from thread-local flb_engine_evl_set/get bindings for the remaining 5 plugin sites.",
+    "depends_on": [
+      "W47-PREMISES-CURRENT-HANDLE"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "W47-CONDVAR-JOIN-DESCENDANT-JOINS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-condvar-join-stop-paths/README.md.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Add CFG goto reading and raise/resolve nesting/hop limits in condvar/join census so engine-thread descendant joins derive within budget.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-CONDVAR-JOIN-AUDIT-ROUTE",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-condvar-join-publication/README.md.",
+    "effort": "L",
+    "area": "tooling",
+    "next_step": "Wire whole-program condvar/join census results into per-unit audit routes beside W47-LOOP-OWNER-AUDIT-ROUTE.",
+    "depends_on": [
+      "W47-LOOP-OWNER-AUDIT-ROUTE"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "W47-CONDVAR-JOIN-CENSUS-READING-GAPS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-condvar-join-publication/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add pre-spawn caller-object phase, nested-base keys and CFG goto/switch reading to condvar/join census.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-CONDVAR-JOIN-PREMISES",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-flb-lib-lifecycle/README.md.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Add points-to/data-flow derivation for P-SYNC-INSTANCE, P-JOIN-IDENTITY, P-RETAIN and P-LIFECYCLE-INSTANCE in condvar census.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-LOOP-OWNER-UNTYPED-SITES",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-loop-owner-typed-dispatch/README.md.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Type untyped field-dispatch sites (including mk_http.c:746 and generated-header units) or prove excluded plugins outside program.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-CONDVAR-JOIN-INSTANCE-IDENTITY",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-condvar-join-stop-paths/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Derive flb_create allocation freshness for chunk-trace pipeline contexts and read the 3 remaining join identities.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-CONDVAR-JOIN-SELF-IDENTIFIER",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-condvar-join-stop-paths/README.md.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Apply configured reading to condvar census file set (excluding Windows-only winpthreads.c) and close evthread_pthread.c paths.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-ENGINE-THREAD-JOIN-CANDIDATES",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-flb-lib-strict-pairing/README.md.",
+    "effort": "M",
+    "area": "runtime",
+    "next_step": "Run TSan/fault-injection native observations for remaining candidates (ii) unsynchronised ctx->status read and (iv) output pool skipped join.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-LIB-ENGINE-THREAD-REVIEW",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/archive/waves-40-47/w47-flb-lib-strict-pairing/README.md; providers/quirin-provider-fluent-bit/contracts/fluent_bit/lib_engine_thread.qv (6 review-held declarations)",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Human reviewer must settle the custody clauses for flb_start, flb_stop, flb_destroy, flb_input_thread_instance_exit, flb_output_thread_pool_destroy, and flb_downstream_worker_runtime_stop (remove markers, rewrite, or delete)."
+  },
+  {
+    "id": "W47-INSTANCE-FLOW-CONTRACT-REVIEW",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/r131-instance-constructors/README.md; providers/quirin-provider-fluent-bit/contracts/fluent_bit/input_instance.qv (4 declarations, 5 held clauses remain after R131)",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Human reviewer must settle the 5 remaining held clauses on flb_create, flb_input, flb_service_set, and flb_config_set_property (flb_input data marker still rewrite_before_acceptance)."
+  },
+  {
+    "id": "W45-REVIEW-HOLD-CROSS-UNIT-REFUTATION",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-review-hold-preempts-statement-refusal/README.md.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Compute first-phase cross-unit refutation table from held-declaration second analyses as well and include its digest in run identity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W45-HELD-UNIT-REASON-CODE-NAMES-HOLD-FIRST",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w45-review-hold-preempts-statement-refusal/README.md.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Count standing reasons separately in unit summary and emit human-resolvable reason_code only for Pending units.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-FB-PIN-EXPORT-IDENTITIES",
+    "class": "STALE-WORDING",
+    "evidence": "providers/quirin-provider-fluent-bit/contracts.lock currently contains 0 entries for 90978ac6 (voided/dropped in later lock updates including 0b537ce48 and R131-INSTANCE-CONSTRUCTORS), making '13 recorded, 51 in force' stale.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "W47-PIN-MISMATCH-ROW-REASON",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-review-hold-concrete-reason/README.md.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Publish pin_holds (withheld declaration and mismatch reason) on every function row holding a contract-pin-mismatch call with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-EXTERN-ROUTE-REVIEW-CATEGORY",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-review-hold-concrete-reason/README.md.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Include marker clause, reason and category in qcore_contract::extern_bridge::pending_review_refusal (Q023) and update tests.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-LIFECYCLE-PATH-FEASIBILITY",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-flb-lib-strict-pairing/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Track helper NULL returns into caller guards in lifecycle census to prune infeasible undetermined continuations.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-CONDVAR-JOIN-RESPAWN-COLLAPSE",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-flb-lib-lifecycle/README.md.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Mark per-spawn-site identity or unresolved when condvar/join path reader sees a live entry respawned.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-LIFECYCLE-CREATOR-CONTRACT",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-flb-lib-lifecycle/README.md.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Add result-side lifecycle creator clause checked against creator body to replace FLUENT_BIT_LIFECYCLE_CREATORS table.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-PREDEFINED-FACTS-UNGENERATED-SOURCES",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-loop-owner-predefined-macro-arms/README.md.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Run predefined-macro derivation on a prepared build that generates all 34 bison/flex/luajit sources so census headers decide.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-CONFIGURED-READING-MULTI-COMMAND-OWNED",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-loop-owner-predefined-macro-arms/README.md.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Use union (not intersection) of per-file compile commands' -D sets before deciding an owned FLB_ macro undefined in thread_entry_census.rs.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-PREDEFINED-VALUE-COMPARISONS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-loop-owner-predefined-macro-arms/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Evaluate predefined macro integer comparisons (#if __GNUC__ >= 4) from recorded -dM values with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-PREMISES-CURRENT-HANDLE",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-premises-coro-plugin/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Derive per flb_coro_get/co_active site (25 sites) that the published handle is resumed only on its own thread's loop after yield.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-PREMISES-THREADED-SET-BEFORE-START",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-premises-coro-plugin/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Derive for the 6 remaining is_threaded write sites that each precedes flb_input_instance_init on every path.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-PREMISES-PLUGIN-DIR-UNDERIVED-REGISTRATIONS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-premises-coro-plugin/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Key ne.c:157 cb_init dispatch by record type and track context-field instance stores for the 27 underived plugin registrations.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-PREMISES-CORO-PLUGIN-CONTRACTS",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/archive/waves-40-47/w47-premises-coro-plugin/README.md (declaring flb_coro_get and flb_input_set_property held moves corpus/system/slice rows Unknown -> Pending)",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide whether to add review-held provider declarations for flb_coro_get and flb_input_set_property in fluent_bit/, accepting the Unknown -> Pending verdict movement on corpus/system/slice."
+  },
+  {
+    "id": "W47-PREMISES-CREATIONS-SUCCEED",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-premises-instance/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Condition fixed-test discharge on flb_create/flb_input creation success or derive collector callback unreachable on failure.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-P-INSTANCE-CONTEXT",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-premises-instance/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add data-flow derivation of ctx->ins through ins->context (flb_input_set_context) for the 128 plugin-context collector sites.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-FIELDS-BY-MEMBER-VOID-ESCAPES",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-premises-instance/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Follow the 18 non-discard void* instance escapes across functions to typed readbacks or releases and tie in_blob.c:761 to non-instance.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-INSTANCE-CONTRACT-REASONS-AFTER-PREMISES",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-premises-instance/README.md.",
+    "effort": "S",
+    "area": "providers/contracts",
+    "next_step": "Reword stale P-FRESH-CONTEXT/P-REGISTERED-DESCRIPTORS/P-HEAD-INSTANCE reasons in fluent_bit/input_instance.qv and re-pin.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-STRICT-PAIR-CALLER-CANDIDATES",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-flb-lib-strict-pairing/README.md.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Add acutest TEST_ASSERT abort entry to lifecycle census binding table to eliminate core_internal_logger.c:177 reader artifact.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-FLB-CREATE-STOP-UNSTARTED",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-flb-lib-strict-pairing/README.md.",
+    "effort": "S",
+    "area": "runtime",
+    "next_step": "Run fault-injected native trace on mk_event_channel_create failure in flb_create or derive creator local via W47-LIFECYCLE-CREATOR-CONTRACT.",
+    "depends_on": [
+      "W47-LIFECYCLE-CREATOR-CONTRACT"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "W47-STRICT-PAIR-BODY-RESIDUALS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-flb-lib-strict-pairing/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Read mk_utils_worker_spawn return against pthread_create to put L7 in force and resolve flb_start restart policy.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-CLOSURE-MACRO-CALLS-NAME-KEYED",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-premises-holder-region/README.md.",
+    "effort": "M",
+    "area": "tooling",
+    "next_step": "Extend token-dump macro-call extraction to every compile command reached by widened closure to retire name-keyed fallback.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W47-REGION-MACRO-FACTS-FILE-LIST",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/waves-40-47/w47-premises-holder-region/README.md.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Emit region part files from the census example and read them in region_facts.py instead of hardcoding REGION_FILES.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QR-TYPES-MSVC-NATIVE",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/w48-qr-scalar-types/README.md.",
+    "effort": "M",
+    "area": "CI",
+    "next_step": "Build and run the W48 fixed-width, FFI, record and task native test suites under MSVC /W4 /WX on Windows CI.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QR-TYPED-ERROR-CONTINUING-ARMS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/w48-qr-scalar-types-r2/README.md.",
+    "effort": "M",
+    "area": "frontend",
+    "next_step": "Add slot-map join for continuing match arms on source.scalar-calls.v1 with C if/else emission and Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QR-ERROR-VARIANT-INSPECTION",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/w48-qr-scalar-types-r2/README.md.",
+    "effort": "M",
+    "area": "frontend",
+    "next_step": "Add ArithmeticError variant pattern matching / rendering on scalar and task routes with Lean parity and native runs.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG10-COMMON-TYPED-PLACE",
+    "class": "SUPERSEDED",
+    "evidence": "Candidate card landed as gateway rule 10t (crates/qcore-c-gateway/src/typed_place.rs, proof/QCore/TypedPlace.lean); remaining work is superseded by CG10-TYPED-PLACE-RESIDUALS (index 537) and the separately open absorbed entries (W44-CHAIN-NESTED-AGGREGATE, W43-INDIRECT-UNTYPED-SINGLE-ACCESS, REFUSED-HANDON-LINE-GRANULARITY); CG10-BOUND-UNTRACKED-ROOTS landed and retired as rule 11d.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "CG11-POINTER-VALUED-STORES",
+    "class": "SUPERSEDED",
+    "evidence": "Candidate card landed as gateway rule 10v (proof/QCore/PointerStore.lean); remaining work is superseded by CG11-UNRESOLVED-OWNER-POINTER-STORES (540), CG11-POINTER-STORE-SUMMARY-MODE (541), CG11-UNREAD-POINTER-PLACES (543), W45-SUB-OBJECT-STORE-FORMAL-VALUE (361), W45-SUB-OBJECT-STORE-OWNED-VALUE (362), W44-CALL-RESULT-INDIRECT-DESTINATION (341), and CG13-UNION-LEAVES-OTHER-CAUSES (545).",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "CG12-VOID-VIEW-READBACK",
+    "class": "SUPERSEDED",
+    "evidence": "Candidate card landed as gateway rule 11j (proof/QCore/VoidViewReadback.lean); remaining work is superseded by CG12-READBACK-NO-STORE-BASE (612), CG12-VIEW-RESIDUAL-FORMS (613), and W47-FIELDS-BY-MEMBER-VOID-ESCAPES (515).",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "CG14-AGGREGATE-VALUES-AND-INITIALIZERS",
+    "class": "SUPERSEDED",
+    "evidence": "Candidate card landed as gateway rule 11f (proof/QCore/AggregateValue.lean); remaining work is superseded by CG14-POINTER-BEARING-COPIES-AND-INITIAL-ALIASES (603), CG14-AGGREGATE-VALUE-POSITIONS (604), CG14-DECLARATION-FORMS (605), and CG01-T-CONSUMER-ADMISSIONS (532) for route T.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "CG16-INDEX-AND-OFFSET-EXTENTS",
+    "class": "SUPERSEDED",
+    "evidence": "Candidate card landed as gateway rule 11s (crates/qcore-core/src/index_extent.rs, proof/QCore/IndexExtent.lean); its remaining discharge clauses are explicitly superseded by CG16-BOUNDS-CONTRACT-TRANSPORT (635), CG16-BOUNDS-POINTER-EXTENTS (636), CG16-BOUNDS-UNSUPPORTED-FORMS (637), and CG16-BOUNDS-SYMBOLIC-RANGES (638).",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "CG27-LOOPS-RECURSION-BUDGETS",
+    "class": "SUPERSEDED",
+    "evidence": "Candidate card landed as gateway rule 11x (proof/QCore/LoopInvariants.lean); its remaining work is explicitly superseded by CG27-LOOP-RECURSION-RESIDUALS (630).",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "CG30-DIALECTS-FLAGS-TYPES",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/gateway-and-clang/cg30-dialects-flags-types/README.md.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Adopt demanded C23/C2y features, non-LP64 targets keyed on CTargetIdentity, and CTypeId-based reader admissions with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG01-T-CONSUMER-ADMISSIONS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/gateway-and-clang/cg01-t-operator-closure/README.md.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Audit and extend NodeAdmission/ControlAdmission across the 19 LEGACY route-T import sites as new profile functions demand them.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG00-G-CORRECTION-RESIDUALS",
+    "class": "STALE-WORDING",
+    "evidence": "E14 (char c = 'a') was flipped to Safe by AG2 rule 62 (crates/qcore-c-gateway/tests/clang_gap_phase1.rs:178-181) and N14 (_BitInt) is now refused by name under CG30 rule 11y (crates/qcore-c-gateway/tests/clang_gap_phase4.rs:691-701); C11 (cleanup attribute) and C12 (inline asm) remain.",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": null
+  },
+  {
+    "id": "W48-QR-VALUE-STATEMENT-EXPRESSIONS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/wave-48/w48-qr-scalar-types-r3/README.md.",
+    "effort": "M",
+    "area": "frontend",
+    "next_step": "Reuse scalar expression parser/bidirectional typing for nested value expressions across extern, task and buffer routes.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QR-EXTERN-VALUE-BRANCHES",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/wave-48/w48-qr-scalar-types-r3/README.md.",
+    "effort": "M",
+    "area": "frontend",
+    "next_step": "Admit G02i if-branches over extern bool values with both arms checked against custody ledger and native runs.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QR-EXTERN-TARGET-WIDTH-OUTCOME",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/wave-48/w48-qr-scalar-types-r3/README.md.",
+    "effort": "S",
+    "area": "frontend",
+    "next_step": "Refuse or narrowest-width-check isize/usize declared outcomes when no recorded target is present after fixture census.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG10-TYPED-PLACE-RESIDUALS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/gateway-and-clang/cg10-common-typed-place/README.md.",
+    "effort": "L",
+    "area": "gateway",
+    "next_step": "Emit per-statement refusal rows splitting the 6,354 unread M01 statements and add occurrence identity for position operands.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG02-COMMA-OPERAND-RESIDUALS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/gateway-and-clang/cg02-elaboration-core/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Admit pointer-valued member stores and value ?: regions under comma returns (67 nanopb PB_RETURN_ERROR leaves).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG02-FOR-CLAUSE-SEQUENCES",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/gateway-and-clang/cg02-elaboration-core/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Represent For init/increment as clause blocks and lower them through CG02 elaborator (109 leaves over 71 functions).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG11-UNRESOLVED-OWNER-POINTER-STORES",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/gateway-and-clang/cg11-pointer-valued-stores/README.md, docs/reports/archive/language-and-tooling/current-access-alias-census/README.md, docs/reports/archive/wave-48/k3-pointer-valued-stores/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Close remaining unresolved-owner identity-free pointer stores and K3 acquired-record/formal-member store residuals.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG11-POINTER-STORE-SUMMARY-MODE",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/gateway-and-clang/cg11-pointer-valued-stores/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add inferred/validated summary mode recording formal slots overwritten with identity-free values with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG11-FUNCTION-POINTER-PARAMETER-CLOSURE",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/gateway-and-clang/cg11-pointer-valued-stores/README.md.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Teach formal reader to parse function-pointer declarators as one formal so other formals stay eligible for never-bound closure.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG11-UNREAD-POINTER-PLACES",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/gateway-and-clang/cg11-pointer-valued-stores/README.md, docs/reports/archive/language-and-tooling/current-access-alias-census/README.md, docs/reports/archive/wave-48/k3-pointer-valued-stores/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Admit cast, array, call and volatile roots in typed_place::read_place so rule 10v can decide their pointer stores.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG13-UNION-PUNNING-FLOW-INSENSITIVE",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/gateway-and-clang/cg13-union-and-bitfield-places/README.md, docs/reports/otel-proto-audit/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add dominating tag-test/store live-member reading for union pointer reads (123 guarded OpenTelemetry oneof sites) with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG13-UNION-LEAVES-OTHER-CAUSES",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/gateway-and-clang/cg13-union-and-bitfield-places/README.md, docs/reports/archive/language-and-tooling/current-access-alias-census/README.md, docs/reports/archive/wave-48/k7-residual-causes/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Close remaining union-co-occurring leaves (union member address actuals, calls, pointer stores) across owning cards.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG03-RETURN-OPERAND-RESIDUALS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/gateway-and-clang/cg03-call-summary-instantiation/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Close remaining 71 scalar return-operand consultations across CG06, uncontracted callees, and typed actuals.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG03-RECURSIVE-COMPONENT-ADMISSIONS",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/archive/gateway-and-clang/cg03-call-summary-instantiation/README.md (rule 10u vs older statement/whole-call return consumers)",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide whether a recursive-component provisional summary is admission evidence outside the statement fixed point or whether older consumers should adopt rule 10u's refusal."
+  },
+  {
+    "id": "CG03-TYPED-SUBSTITUTION-RESIDUALS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/gateway-and-clang/cg03-call-summary-instantiation/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Admit offset-pointer actuals (with CG16 extents) and scalar out-pointer derivations for the 18 refused typed substitutions.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG04-UNCONSULTED-CONDITION-LEAVES",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/gateway-and-clang/cg04-condition-acquisition/README.md.",
+    "effort": "S",
+    "area": "gateway",
+    "next_step": "Emit a consultation parity row for every refused controlling expression to classify the 129 unconsulted leaves.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG05-UNCONTRACTED-INNER-CALLEES",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/gateway-and-clang/cg05-nested-call-effects/README.md.",
+    "effort": "M",
+    "area": "providers/contracts",
+    "next_step": "Declare or summarize top uncontracted inner callees (rd_kafka_err2str, XXH_readLE64_align, rd_kafka_msgq_len) for nested calls.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG05-CALL-ROOTED-PLACES",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/gateway-and-clang/cg05-nested-call-effects/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Support typed places rooted at a call result (binding result to a reserved place before CG10 hops) for the 223 leaves.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QR-TYPES-ERROR-PAYLOAD",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/wave-48/w48-qr-scalar-types-r6/README.md.",
+    "effort": "M",
+    "area": "frontend",
+    "next_step": "Extend TaskFunction::error_payloads and ErrorType to carry typed own<Buffer<T>> payloads with Lean parity and native runs.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QR-F02-TYPED-PAYLOADS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/wave-48/w48-qr-scalar-types-r6/README.md.",
+    "effort": "M",
+    "area": "proof",
+    "next_step": "Add typed Buffer payload variants (including float NaN rule) to F02 ObservedEvent and prove conservativity in QCore.TaskTraceFixedOutcomes.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG06-VALUE-CONNECTIVE-RESIDUALS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/gateway-and-clang/cg06-value-connectives-and-conditional/README.md, docs/reports/archive/wave-48/k6-direct-position-access/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Close remaining rule 10z/11m value-connective residuals (I04 run identity, leaf cap, uncontracted siblings, _Generic conditions).",
+    "depends_on": [
+      "CG05-UNCONTRACTED-INNER-CALLEES"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QR-FFI-MUT-POINTER",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/wave-48/w48-qr-c-struct-import/README.md.",
+    "effort": "M",
+    "area": "frontend",
+    "next_step": "Support ptr<mut, STRUCT> FFI calls via declared post-state or listed-field havoc reusing W48-QR-USABLE-RECORDS field writes.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QR-FFI-NESTED-AND-ARRAY-FIELDS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/wave-48/w48-qr-c-struct-import/README.md.",
+    "effort": "M",
+    "area": "frontend",
+    "next_step": "Support nested imported structs and fixed-length G02t scalar arrays in source.ffi.v1 with recursive layout/offsetof assertions.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QR-FFI-LAYOUT-ATTRIBUTES",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/wave-48/w48-qr-c-struct-import/README.md.",
+    "effort": "M",
+    "area": "frontend",
+    "next_step": "Read Clang-reported packed/aligned/bit-field layouts in ffi_layout with well-defined emitted C read proof or record permanent refusal.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QR-FFI-CLI-CONTRACT-SELECTION",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/wave-48/w48-qr-c-struct-import/README.md.",
+    "effort": "S",
+    "area": "tooling",
+    "next_step": "Add a total-or-reject extern-contract selection flag to quirin check/emit CLI so examples/ffi/header_sum.qr runs from CLI.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QR-FFI-ROUTE-SCOPE",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/wave-48/w48-qr-c-struct-import/README.md.",
+    "effort": "M",
+    "area": "frontend",
+    "next_step": "Compose source.ffi.v1 unsafe-FFI assumption with value statements, branches, loops, buffers and library-mode modules.",
+    "depends_on": [
+      "W48-QR-FFI-NESTED-AND-ARRAY-FIELDS"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QR-FFI-HEADER-IDENTITY-AT-BUILD",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/wave-48/w48-qr-c-struct-import/README.md.",
+    "effort": "S",
+    "area": "frontend",
+    "next_step": "Carry checked header SHA-256 into build verification and normalize certificate header identity to relative paths.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QR-OWNED-RECORD-ACROSS-CALL",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/w48-qr-usable-records/README.md.",
+    "effort": "L",
+    "area": "frontend",
+    "next_step": "Add own<R>/borrow<R> record parameters and move/borrow arguments on source.resource-calls.v1 with Lean parity and ASan/LSan runs.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QR-RECORD-WHOLE-MOVE",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/w48-qr-usable-records/README.md.",
+    "effort": "S",
+    "area": "frontend",
+    "next_step": "Add explicit whole-record move syntax (let g = move f;) re-keying leaf slots with use-after-move refusal and Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QR-NESTED-OWNED-SUBRECORD-MOVE",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/w48-qr-usable-records/README.md.",
+    "effort": "M",
+    "area": "frontend",
+    "next_step": "Add MoveOutRecord IR op re-keying owned sub-record leaves and leaving drop-tolerated holes with Lean parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QR-RECORD-FIELD-WHOLE-WRITE",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/w48-qr-usable-records/README.md.",
+    "effort": "S",
+    "area": "frontend",
+    "next_step": "Admit whole sub-record field writes (copy for scalar records, leaf-wise refill for owned records) on buffer and task routes.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QR-SCALAR-CALLS-FIELD-WRITE",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/w48-qr-usable-records/README.md.",
+    "effort": "S",
+    "area": "frontend",
+    "next_step": "Admit mut effect (or local-record write rule) on source.scalar-calls.v1 to allow p.x = e field writes.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QR-RECORD-THROWS-RESULT",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/w48-qr-usable-records/README.md.",
+    "effort": "S",
+    "area": "frontend",
+    "next_step": "Emit struct out-parameter for throwing functions returning a record and bind record slots in Result::Ok arms.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QR-EXTERN-ROUTE-UNREAD-RECORD-DECLARATION",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/w48-qr-usable-records/README.md.",
+    "effort": "S",
+    "area": "frontend",
+    "next_step": "Refuse unread record type declarations on source.extern.v1 (and other non-record routes) at each route's error code.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QR-TASK-RECORD-ARM-MERGE",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/wave-48/w48-qr-task-record-captures/README.md.",
+    "effort": "S",
+    "area": "frontend",
+    "next_step": "Join disagreeing scalar leaf slot maps across continuing match arms on the scoped-task route.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QR-TASK-RECORD-EPOCH",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/wave-48/w48-qr-task-record-captures/README.md.",
+    "effort": "M",
+    "area": "frontend",
+    "next_step": "Derive epoch allocation/credit/recovery shape over record leaf captures and owned record results with QCore.ScalarEpochTasks parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QR-TASK-RECORD-F02",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/wave-48/w48-qr-task-record-captures/README.md.",
+    "effort": "S",
+    "area": "proof",
+    "next_step": "Add ObservedOutcome::Record over leaf outcomes to F02 trace parser with CT03 conservativity proof.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QR-TASK-FFI-STRUCT-WORKER",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/wave-48/w48-qr-task-record-captures/README.md.",
+    "effort": "L",
+    "area": "frontend",
+    "next_step": "Compose source.ffi.v1 with scoped-task route so imported structs (and closures capturing them) cross spawns under AssumedVerdict.",
+    "depends_on": [
+      "W48-QR-FFI-ROUTE-SCOPE"
+    ],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QR-TASK-RECORD-BYTE-ACCESS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/wave-48/w48-qr-task-record-captures/README.md.",
+    "effort": "S",
+    "area": "frontend",
+    "next_step": "Resolve record field paths in qcore_buffer_read(r.buf, i) and raise E::V(r.buf) on the scoped-task route.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QR-TASK-LEAF-SHARE-BOUNDS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/wave-48/w48-qr-task-record-captures/README.md.",
+    "effort": "S",
+    "area": "frontend",
+    "next_step": "Relax global read-share and share-beside-lease bounds to per-resource in frontend ledger, updating read_loans/read_shares tests and Lean.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "LOOP-GENERATION-COUNTER-CORRELATION",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/gateway-and-clang/cg04-loop-site-generations/README.md, docs/reports/archive/language-and-tooling/loop-reacquisition-leak-accusation/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Add counted-loop pass == k guard correlation with Lean parity to resolve remaining snappy.c/rd_gz_decompress pass-guarded acquisitions.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "CG08-CAST-AND-QUERY-RESIDUALS",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/gateway-and-clang/cg08-casts-and-type-queries/README.md.",
+    "effort": "M",
+    "area": "gateway",
+    "next_step": "Close remaining CG08 residuals (explicit (bool)p null refinement, Monkey SizeOf Clang constant, data-only pointer-int comparison, sizeof/cast leaves).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QR-CLOSURE-VALUES",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/wave-48/w48-qr-closures/README.md.",
+    "effort": "L",
+    "area": "frontend",
+    "next_step": "Add affine closure value types to the scoped-task route with creation-time capture transferability and QCore.Closures parity.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QR-CLOSURE-EPOCH",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/archive/wave-48/w48-qr-closures/README.md (explicitly 'a language decision' for epoch plan spelling)",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Choose the language syntax for an epoch plan entry accounting for a lifted closure (position-keyed vs inline plan clause beside the closure)."
+  },
+  {
+    "id": "W48-QR-CLOSURE-MUTEX",
+    "class": "USER-GATED",
+    "evidence": "docs/reports/archive/wave-48/w48-qr-closures/README.md (explicitly asks for a language decision on source.mutex.guard.v1)",
+    "effort": null,
+    "area": null,
+    "next_step": null,
+    "depends_on": null,
+    "user_decision": "Decide whether a closure on source.mutex.guard.v1 is a lexical child scope with a capture list (moving share ... under M into it) or a spawned worker."
+  },
+  {
+    "id": "W48-QR-CLOSURE-ROUTES",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/wave-48/w48-qr-closures/README.md.",
+    "effort": "S",
+    "area": "frontend",
+    "next_step": "Lower closure capture lists on source.bitfield-concurrency.v1 preserving DisjointFootprintsV1 certificates.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QR-CLOSURE-FIRST-REFUSAL-ORDER",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/wave-48/w48-qr-closures/README.md.",
+    "effort": "S",
+    "area": "frontend",
+    "next_step": "Collect closure spawn-site environment without aborting on earlier enclosing refusals so worker-first refusal order matches twin, or document rule.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QR-FLOAT-MSVC-NATIVE",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/wave-48/w48-qr-floating-point/README.md.",
+    "effort": "S",
+    "area": "CI",
+    "next_step": "Run W48 float boundary/renderer/payload native suites on Windows/MSVC (/fp:strict) and macOS/arm64 (-ffp-contract=off).",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-SEQUENTIAL-UNREAD-EFFECT-NAMES",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/wave-48/w48-qr-floating-point/README.md.",
+    "effort": "S",
+    "area": "frontend",
+    "next_step": "Validate effect-row names on the sequential cleanup route, refusing unknown or repeated effect names.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QR-FLOAT-RENDER-ROUNDTRIP-PROOF",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/wave-48/w48-qr-float-ieee-lean/README.md.",
+    "effort": "M",
+    "area": "proof",
+    "next_step": "Prove Dragon4 dec renderer round-trip and shortest-digit properties against QCore.Ieee754.round and bind Rust vectors.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QR-FLOAT-TOINT-BOOL-TARGET",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/wave-48/w48-qr-float-ieee-lean/README.md.",
+    "effort": "S",
+    "area": "proof",
+    "next_step": "Update proof/QCore/FloatTypes.lean:196 toInt to refuse .bool (matching QCore.Ieee754.toInt and Rust) with a .bool vector row.",
+    "depends_on": [],
+    "user_decision": null
+  },
+  {
+    "id": "W48-QR-FLOAT-NAN-BYTE-VIEW",
+    "class": "ACTIONABLE",
+    "evidence": "Verified still open on base d861b75a6; source: docs/reports/archive/wave-48/w48-qr-float-buffer-payloads/README.md.",
+    "effort": "S",
+    "area": "frontend",
+    "next_step": "Canonicalise NaN bit patterns on typed float Buffer writes/allocations in Rust reference and emitted C for byte-exact native runs.",
+    "depends_on": [],
+    "user_decision": null
+  }
+]

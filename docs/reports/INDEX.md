@@ -712,6 +712,16 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [frame-holder-shadowed-name](archive/language-and-tooling/frame-holder-shadowed-name/README.md) | FRAME-HOLDER-SHADOWED-NAME |
 
+| [ft-1-followup-triage](ft-1-followup-triage/README.md) | FT-1: Follow-up triage (indices 0–292) |
+
+| [ft-2-followup-triage](ft-2-followup-triage/README.md) | FT-2: Follow-up triage (indices 293–585) |
+
+| [ft-3-followup-triage](ft-3-followup-triage/README.md) | FT-3: Follow-up triage (indices 586–878) |
+
+| [ft-4-followup-triage](ft-4-followup-triage/README.md) | FT-4: Follow-up Triage (Indices 879–1168) |
+
+| [ft-integration](ft-integration/README.md) | FT-INTEGRATION: the named follow-up triage and its ranked queue |
+
 ## G
 
 | Card directory | Original report title |
