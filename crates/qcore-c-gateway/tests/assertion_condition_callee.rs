@@ -36,6 +36,9 @@
 //! negative enumerator, so Clang gives it `int` on both targets (rule 12u),
 //! as the contract's `i32` reads.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -159,13 +162,40 @@ fn analyze(body: &str, declared: bool) -> Run {
         check_legacy_safety_certificate(certificate).expect("a Safe result rechecks");
     }
     let result = &summary_of(&outcome).functions["t"];
-    Run {
+    let run = Run {
         status: result.status,
         diagnostics: result
             .diagnostics
             .iter()
             .map(|diagnostic| diagnostic.kind.clone())
             .collect(),
+    };
+    // The case's own contract set is part of the source the lock digests.
+    let mut keys = run.diagnostics.iter().map(key).collect::<Vec<_>>();
+    keys.sort();
+    keys.dedup();
+    verdict_lock::record_running_case(
+        &format!("// declared: {declared}\n{source}"),
+        match run.status {
+            AnalysisStatus::Safe => "Safe",
+            AnalysisStatus::Unsafe => "Unsafe",
+            _ => "Unknown",
+        },
+        keys,
+    );
+    run
+}
+
+fn key(kind: &LegacyDiagnosticKind) -> String {
+    match kind {
+        LegacyDiagnosticKind::UnknownAlias { variable } => format!("unknown_alias:{variable}"),
+        LegacyDiagnosticKind::Leak { .. } => "leak".to_owned(),
+        LegacyDiagnosticKind::Unsupported { description } => format!("unsupported:{description}"),
+        other => format!("{other:?}")
+            .split([' ', '{'])
+            .next()
+            .unwrap_or("")
+            .to_owned(),
     }
 }
 
@@ -253,4 +283,44 @@ fn the_declaration_borrows_every_parameter() {
     assert!(declaration.contains("resource_premise(rk_plugin_callback_closure,"));
     assert!(!declaration.contains("resource_released"));
     assert!(!declaration.contains("resource_retained_by"));
+}
+
+/// Every case above, replayed through `analyze` and pinned by
+/// `locks/assertion_condition_callee.verdicts.lock` (verdict, diagnostic
+/// keys, source and contract digests). The source digest covers whether the
+/// case loads the production module; the contract digest covers both
+/// modules. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let contracts_sha = verdict_lock::canonical_contracts_sha256(&[
+        ("object.qcore", OBJECT),
+        ("librdkafka/topic_partition_constructors.qv", CONSTRUCTORS),
+    ]);
+    let session = verdict_lock::replay_suite(
+        "assertion_condition_callee",
+        "t",
+        "object+librdkafka/topic_partition_constructors",
+        &contracts_sha,
+        &[
+            (
+                "the_declared_condition_publishes_the_failing_assertion_leak",
+                the_declared_condition_publishes_the_failing_assertion_leak as fn(),
+            ),
+            (
+                "the_undeclared_condition_is_refused",
+                the_undeclared_condition_is_refused as fn(),
+            ),
+            (
+                "a_release_before_the_assertion_owes_nothing",
+                a_release_before_the_assertion_owes_nothing as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/assertion_condition_callee.verdicts.lock"
+    ));
 }
