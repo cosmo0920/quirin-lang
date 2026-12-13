@@ -1,0 +1,17 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FBA-1",
+ "base": "56f0bf31b",
+ "measured_tip": "dcb520ce3",
+ "profiles": [],
+ "increment_paragraph": "**FBA-1 / FLB-INPUT-DOWNSTREAM-SET-RETENTION** (provider contracts only, `fluent_bit/http_common_downstream.qv`; [report](../../reports/fba-1-downstream-set-retention/README.md)). The landed declaration of `flb_input_downstream_set(stream, ins)` stated `resource_borrowed(stream)`, but at Fluent Bit `1a9b0d532` (`src/flb_input.c:3442-3460`) a threaded input links `&stream->base._head` into `&ins->downstreams`, so `ins` retains `stream` when `flb_input_is_threaded(ins)` holds. Resource v1 cannot state that: C04.14 forbids reducing a retained pointer to a plain borrow, C04.14.1 guards a retention only on an integer parameter, and holder paths take no guard. The declaration is withdrawn and the locks resynced (crate 718 pinned, module 7 -> 6 declarations). Measured on the current route at `1a9b0d532` over every unit defining or calling the function, one binary on both sides: rows 43 Safe / 4 Pending / 166 Unknown / 1 Unsafe on both sides, no status move; 12 rows change leaves, each at a `flb_input_downstream_set` call that is now uncontracted.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "FLB-INPUT-DOWNSTREAM-SET-RETENTION",
+   "operation": "retire",
+   "why": "DISCHARGED by FBA-1 (base 56f0bf31b, semantic dcb520ce3): the flb_input_downstream_set declaration is withdrawn from providers/quirin-provider-fluent-bit/contracts/fluent_bit/http_common_downstream.qv, with contracts.lock and contract-inventory.lock resynced in the same commit, so callers fail closed on an uncontracted call. Resource v1 cannot state the retention, which is conditional on flb_input_is_threaded(ins), a predicate of a pointer argument: C04.14.1 guards only on an integer parameter, and C04.14.3 holder paths take no guard. An unconditional retained_by would be sound but would gain nothing, because every caller passes member actuals and formal holders that rule 12t refuses. Measured on the current route at 1a9b0d532 (13 units, 214 rows): no status move; 12 rows change leaves at the call sites (docs/reports/fba-1-downstream-set-retention/run/moved-rows.json).",
+   "source": "docs/reports/fba-1-downstream-set-retention/README.md"
+  }
+ ]
+}
