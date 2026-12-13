@@ -161,7 +161,7 @@ was rerun on the committed tree.
 | scoped Clippy (6 targets, `-D warnings`) | 0 | |
 | `run_test_binaries.py` (rust-suite) | 0 | 13 units; 1,836 passed, 0 failed, 2 ignored |
 | python (gate run) | 1 | 922 tests, 1 failure: stale `docs/reports/INDEX.md` |
-| python (rerun after index commit) | PYRERUN_EXIT | PYRERUN_COUNT |
+| python (rerun after index commit) | 0 | 922 tests, 0 failures, 0 skipped (at `b215e8da1`) |
 | `gate_slot.py lean -- check_lean_audits.py` | 0 | 652 audits |
 | Windows Clippy, `-p qcore-c-gateway --all-targets --target x86_64-pc-windows-msvc -D warnings` | 0 | |
 | LLP64 fixture scan over changed tests | 0 | 0 counted, 80 found |
