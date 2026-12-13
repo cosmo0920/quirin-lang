@@ -1,0 +1,37 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "FQ-12",
+  "base": "bfdd25118",
+  "measured_tip": "1392538d8",
+  "profiles": [],
+  "increment_paragraph": "**FQ-12** (base `bfdd25118`, measured tip `1392538d8`, discharges `CG10-W44-TYPEDEF-DEFINING-BASE-ACTUAL`; gateway rule 61a, Lean `QCore.TypedefAliasActual`; [report](../../reports/fq-12-cg10-w44-typedef-defining-base-actual/README.md)). Rule W44's `B->F` pointer read now reads a base declared exactly once as exactly `A * B` through a struct alias the shared reader answers `Opaque` for, at positions that admit a read only, as its `struct TAG *` spelling: (1) through rule 61's alias table, or (2) where the shared record reader refused the struct's body (librdkafka's writer holds a nested `struct { … } msetw_firstmsg;`), through the unit's exact `typedef struct TAG [{ … }] A;` statements, one non-union `struct TAG { … }` definition, and a top-level `T * F ;` whose name the body spells once. Every later W44 obligation is unchanged and `typed_field_access.rs` is not edited. 11 audited theorems plus 64 `decision-vectors/1` rows; new locked suite `tests/typedef_alias_actual.rs` (15 cases) and two adversarial never-Safe cases. Opt-in `current --monkey-linked` over Fluent Bit `046accf6`: 1,163 / 7 / 3,613 / 21 → 1,166 / 7 / 3,610 / 21, exactly `rd_kafka_msgset_writer_compress_{gzip,lz4,snappy}` Unknown → Safe (on their pinned declarations), 37 Unknown rows re-attributed, no Safe → non-Safe move, no new Unsafe; rule 61a (1) alone moved nothing. Registers `CG10-W44-NESTED-RECORD-KEYWORD-BASE`.",
+  "status_edits": [
+    {
+      "section": "### Measured since the baselines",
+      "old": "yet validated against source (`CG10-OOM-DECLARATIONS-UNVALIDATED`). No combined",
+      "new": "yet validated against source (`CG10-OOM-DECLARATIONS-UNVALIDATED`); FQ-12 1,163 → 1,166 Safe on base `bfdd25118`, the three librdkafka compressor rows on the same declarations. No combined"
+    }
+  ],
+  "ledger": [
+    {
+      "id": "CG10-W44-TYPEDEF-DEFINING-BASE-ACTUAL",
+      "operation": "retire",
+      "source": "docs/reports/fq-12-cg10-w44-typedef-defining-base-actual/README.md",
+      "why": "DISCHARGED by FQ-12 (gateway rule 61a, Lean QCore.TypedefAliasActual): rule W44's `B->F` pointer read reads a base declared exactly once as exactly `A * B` through an agreeing struct alias the shared reader answers `Opaque` for, at admitting positions only, (1) through rule 61's alias table or (2) where the shared record reader refused the struct (the writer's nested `struct { … } msetw_firstmsg;`, a second cause the entry did not name) through the unit's exact typedef statements, one non-union definition and a top-level `T * F ;` spelled once. Measured arbiter (opt-in current --monkey-linked, Fluent Bit 046accf6, base bfdd25118 1,163/7/3,613/21 -> tip 1392538d8 1,166/7/3,610/21): rd_kafka_msgset_writer_compress_gzip, _lz4 and _snappy Unknown -> Safe, 37 Unknown rows re-attributed, no Safe -> non-Safe move, no new Unsafe. Locked suite tests/typedef_alias_actual.rs; adversarial cases typedef-alias-actual-released-base and typedef-alias-actual-custody-position."
+    },
+    {
+      "id": "CG10-OWNED-OUT-PARAMETER-MEMBER-SLOT",
+      "operation": "retire",
+      "source": "docs/reports/fq-12-cg10-w44-typedef-defining-base-actual/README.md",
+      "why": "DISCHARGED: its last DISCHARGE clause (CG10-W44-TYPEDEF-DEFINING-BASE-ACTUAL's card re-measures the three librdkafka rows) is met by FQ-12's measurement (opt-in current --monkey-linked, Fluent Bit 046accf6, base bfdd25118 -> tip 1392538d8): rd_kafka_msgset_writer_compress_{gzip,lz4,snappy} Unknown -> Safe under rule 72's slot reading and rule 61a, so all 13 rows of the entry are Safe. Their five declarations stay trusted under CG10-OOM-DECLARATIONS-UNVALIDATED."
+    },
+    {
+      "id": "CG10-W44-NESTED-RECORD-KEYWORD-BASE",
+      "operation": "register",
+      "source": "docs/reports/fq-12-cg10-w44-typedef-defining-base-actual/README.md",
+      "recorded_by": "FQ-12",
+      "title": "Rule W44 reads no pointer member through a keyword-spelled `struct TAG *` base whose body the shared record reader refused (a nested member definition)",
+      "text": "FQ-12 found that the shared record reader (typed_field_access.rs, record_body_refusal) refuses a whole struct body holding a nested definition (librdkafka's rd_kafka_msgset_writer_s with `struct { size_t of; int64_t timestamp; } msetw_firstmsg;`), so W44's pointer_member test fails for every member. Rule 61a (2) reads such a struct's top-level pointer members only through an alias spelling; the same call through `struct rd_kafka_msgset_writer_s *msetw` keeps the gate's refusal (locked control keyword_spelling_gzip in tests/typedef_alias_actual.rs). Not measured on the corpus. DISCHARGE: a reading of top-level pointer members of such a struct for keyword-spelled bases (sharing rule 61a (2)'s PartialRecords), or the shared record reader taught nested named members under a re-pinned digest, with Lean parity and a measured arbiter; or a census showing no corpus row it would move."
+    }
+  ]
+}

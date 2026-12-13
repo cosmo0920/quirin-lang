@@ -722,6 +722,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [forget-published-stale-mark](forget-published-stale-mark/README.md) | FORGET-PUBLISHED-STALE-MARK: rule 43's forget reads the may-published set, so it is monotone |
 
+| [fq-12-cg10-w44-typedef-defining-base-actual](fq-12-cg10-w44-typedef-defining-base-actual/README.md) | FQ-12: rule W44 reads a member actual through a struct-alias base |
+
 | [frame-holder-shadowed-name](archive/language-and-tooling/frame-holder-shadowed-name/README.md) | FRAME-HOLDER-SHADOWED-NAME |
 
 | [ft-1-followup-triage](ft-1-followup-triage/README.md) | FT-1: Follow-up triage (indices 0–292) |

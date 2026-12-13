@@ -1,0 +1,4 @@
+{"base_leaves": ["20127: indirect memory access is outside the resource projection"], "file": "lib/librdkafka-2.15.0/src/rdkafka_msgset_writer.c", "function": "rd_kafka_msgset_writer_compress_gzip", "move": "Unknown -> Safe", "occurrence": 1, "tip_declarations": ["rd_kafka_gzip_compress"], "tip_summaries": []}
+{"base_leaves": ["20173: indirect memory access is outside the resource projection"], "file": "lib/librdkafka-2.15.0/src/rdkafka_msgset_writer.c", "function": "rd_kafka_msgset_writer_compress_lz4", "move": "Unknown -> Safe", "occurrence": 1, "tip_declarations": ["rd_kafka_lz4_compress"], "tip_summaries": []}
+{"base_leaves": ["20163: indirect memory access is outside the resource projection"], "file": "lib/librdkafka-2.15.0/src/rdkafka_msgset_writer.c", "function": "rd_kafka_msgset_writer_compress_snappy", "move": "Unknown -> Safe", "occurrence": 1, "tip_declarations": ["rd_kafka_snappy_compress_slice"], "tip_summaries": []}
+{"moves": {"Unknown -> Safe": 3}}
