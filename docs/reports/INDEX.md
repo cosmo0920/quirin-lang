@@ -722,6 +722,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [forget-published-stale-mark](forget-published-stale-mark/README.md) | FORGET-PUBLISHED-STALE-MARK: rule 43's forget reads the may-published set, so it is monotone |
 
+| [fq-11-k6-return-identity-cast](fq-11-k6-return-identity-cast/README.md) | FQ-11: an identity cast of a returned pointer load (K6-RETURN-IDENTITY-CAST) |
+
 | [frame-holder-shadowed-name](archive/language-and-tooling/frame-holder-shadowed-name/README.md) | FRAME-HOLDER-SHADOWED-NAME |
 
 | [ft-1-followup-triage](ft-1-followup-triage/README.md) | FT-1: Follow-up triage (indices 0–292) |

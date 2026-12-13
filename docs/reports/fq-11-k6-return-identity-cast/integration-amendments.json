@@ -1,0 +1,23 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "FQ-11-K6-RETURN-IDENTITY-CAST",
+  "base": "bfdd25118",
+  "measured_tip": "d73055551",
+  "profiles": [],
+  "increment_paragraph": "**FQ-11 K6-RETURN-IDENTITY-CAST** (rolling queue Batch D, base `bfdd25118`; gateway rule 10k (2) amended, Lean `QCore.ReturnCastView`; [report](../../reports/fq-11-k6-return-identity-cast/README.md)). Rule 10k (2)'s typed return reader stripped only implicit `LValueToRValue`/`NoOp`/`BitCast` conversions, so an explicit cast of a returned load was no value form: `return (void *)rl->rl_elems[idx];` kept the return refusal although `return rl->rl_elems[idx];` was decided. A top-level explicit cast of the returned value that rule 12h classes as `qualifier`, `byte-view` or `typed-view` (no `volatile`/`_Atomic` result pointee, a result the positive pointer test admits) is now read as its operand, which must be a pointer read under the unchanged never-bound, not-`may_bind` root premise; the reader read no explicit cast of a returned value before, so the reading only answers returns it refused. A punned view, a function-pointer or function/object conversion, an integer or null made a pointer, a qualified result and a cast of a decayed array keep the refusal. `QCore.ReturnCastView` gains `stripsReturnCast` and eight audited theorems bound to `RETURN_IDENTITY_CAST_VECTORS`. No pinned verdict, lock or expectation moved. `rd_list_elem` itself stays Unknown: its `likely` guard puts `rl` in a `__builtin_expect` actual, which rule 5b's closure binds, refusing the uncast return identically (K5-BUILTIN-EXPECT-ROOT-CLOSURE, amended with the row).",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "K6-RETURN-IDENTITY-CAST",
+      "operation": "retire",
+      "why": "DISCHARGED by FQ-11 (gateway rule 10k (2) amended): the typed return reader reads a top-level explicit cast of the returned value that rule 12h classes as `qualifier`, `byte-view` or `typed-view` (no `volatile`/`_Atomic` result pointee, a result the positive pointer test admits) as its operand, which must be a pointer read under the unchanged never-bound, not-`may_bind` root premise (`typed_access_positions::{strips_return_cast, returned_cast_operand}`). A punned view, function-pointer and function/object conversions, an integer or null made a pointer, a qualified result and a cast of a decayed array keep the refusal. Controls in `access_path_positions.rs` and `typed_access_positions::tests` (a released or premise-refused root, an integer, a function-pointer, a function/object and a punned cast refused); Lean `QCore.ReturnCastView` (`return_identity_cast_vectors_hold`, `only_identity_classes_are_stripped`, `a_qualified_result_keeps_the_refusal`, `a_non_identity_cast_keeps_the_refusal`, `a_stripped_cast_returns_the_same_identity`, `a_stripped_cast_is_its_operand`, `a_kept_cast_refuses`, `the_cast_reading_only_adds`), bound to `RETURN_IDENTITY_CAST_VECTORS`. No pinned verdict moved; `rd_list_elem`'s production row stays Unknown on its other blocker, K5-BUILTIN-EXPECT-ROOT-CLOSURE (amended).",
+      "source": "docs/reports/fq-11-k6-return-identity-cast/README.md"
+    },
+    {
+      "id": "K5-BUILTIN-EXPECT-ROOT-CLOSURE",
+      "operation": "amend",
+      "text": "FQ-11 (base bfdd25118): rd_list_elem (rdlist.c:328) is a second row: after K6-RETURN-IDENTITY-CAST its `return (void *)rl->rl_elems[idx];` is read as the uncast load, and the body without its `likely` guard is Safe, but `if (__builtin_expect(!!(idx < rl->rl_cnt), 1))` binds `rl` in the closure, so rule 10k (2)'s pointer-return premise refuses the cast and the uncast return alike (`access_path_positions.rs::an_identity_cast_of_a_returned_load_certifies` pins both Unknown with the return refusal; re-pin them Safe on discharge).",
+      "source": "docs/reports/fq-11-k6-return-identity-cast/README.md"
+    }
+  ]
+}

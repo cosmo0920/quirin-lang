@@ -454,6 +454,27 @@ fn an_identity_cast_of_a_returned_load_certifies() {
         let body = format!("{list}{body}");
         assert_eq!(outcome(&body), safe(), "{body}");
     }
+    // `rd_list_elem` as the K6 re-census read it (rdlist.c:328, the unit's
+    // `-E -P` spelling, K6-DIRECT-POSITION-ACCESS `probes/probes5.txt`).
+    // Without its `likely` guard the cast return certifies; with it, `rl`
+    // inside the `__builtin_expect` actual is bound by rule 5b's closure,
+    // which refuses the uncast return identically
+    // (K5-BUILTIN-EXPECT-ROOT-CLOSURE), so the row keeps that refusal.
+    let rd_list = "typedef struct rd_list_s { int rl_size; int rl_cnt; void **rl_elems; \
+        int rl_flags; } rd_list_t; ";
+    let unguarded = format!(
+        "{rd_list}void *w(const rd_list_t *rl, int idx) {{ if (idx < rl->rl_cnt) \
+         return (void *)rl->rl_elems[idx]; return ((void *)0); }}"
+    );
+    assert_eq!(outcome(&unguarded), safe(), "{unguarded}");
+    for returned in ["(void *)rl->rl_elems[idx]", "rl->rl_elems[idx]"] {
+        let likely = format!(
+            "{rd_list}void *w(const rd_list_t *rl, int idx) {{ \
+             if (__builtin_expect(!!(idx < rl->rl_cnt), 1)) return {returned}; \
+             return ((void *)0); }}"
+        );
+        assert_eq!(outcome(&likely), unknown(&[RETURN]), "{likely}");
+    }
 }
 
 /// The negative controls: a released root is never read through the cast,
