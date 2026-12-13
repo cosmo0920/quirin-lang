@@ -2231,8 +2231,8 @@
       "sha256": "eb60fb5f386bef9ea0af4be3d02584980f1516ea95897953d92b2a951552a9c9"
     },
     "fluent_bit/http_common_downstream.qv": {
-      "clause_count": 34,
-      "declaration_count": 7,
+      "clause_count": 30,
+      "declaration_count": 6,
       "declarations": [
         {
           "clauses": 7,
@@ -2307,18 +2307,6 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 4,
-          "name": "flb_input_downstream_set",
-          "resource_mode": {
-            "parameters": [
-              "borrowed",
-              "borrowed"
-            ],
-            "result": "none"
-          },
-          "resource_table": "functions"
-        },
-        {
           "clauses": 5,
           "name": "flb_io_net_read",
           "resource_mode": {
@@ -2336,7 +2324,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "d453c6bc734477cad26aa27eb9eb023c3180264ba89039da363e86c5695ec04b"
+      "sha256": "30dd2b2ade6fbf7931243d2240b6723e10816ccb6e5040e7a7da3443c32a54f3"
     },
     "fluent_bit/http_response_props_time.qv": {
       "clause_count": 46,
