@@ -225,7 +225,7 @@ W44-AUDIT-CRITICAL-UNIT, amended with the measured per-unit cost on
 |---|---|---:|---|---|
 | scoped gate | `sh private/toolchain/env.sh python3 scripts/gate_scope.py --base 56f0bf31b --out private/gate` (on `69621efba`) | 0 | 3 steps: submodules, `cargo fmt --check`, Python 922 tests, 0 skipped; no crates, no Lean, no provider gate | `private/gate/gate.json` |
 | Lean audits | `python3 scripts/gate_slot.py lean -- python3 scripts/check_lean_audits.py` | 0 | 652 audits passed | `private/lean-audits.log` |
-| Python rerun | PYTHONRERUN | | | |
+| Python rerun (report committed, `31012a0e5`) | `python3 scripts/gate_slot.py short -- python3 -m unittest discover -s scripts/tests` | 0 | 922 tests OK | `private/python-rerun.log` |
 | amendments | `python3 scripts/apply_amendments.py <file> --check` | 0 | 2 amends | |
 | report hygiene | `python3 scripts/check_report_hygiene.py` | 0 | | |
 | side-tree builds | `scripts/build-side.sh` in a `build` slot, both trees | 0, 0 | | `private/fq07/build-*.log` |
