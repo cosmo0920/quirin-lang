@@ -1131,12 +1131,43 @@ impl Parser<'_> {
         // member read. Both are *reads*; the destination side of the lexical
         // gate below is untouched, which is what keeps such a place from ever
         // being bound. See [`crate::borrowed_actual`].
-        let mut borrowed_actuals = crate::borrowed_actual::borrowed_actual_spans(
-            &texts,
-            self.contracts,
-            &self.typed_model,
-            &self.typed_types,
-            &self.typed_bases,
+        //
+        // Card FQ-05 (RETURN-CALL-ACTUAL-NULL-UNTRACKED-ROOT, gateway rule
+        // 74va): every C02-P admitted `ROOT -> ...` actual records `ROOT` for
+        // family S's base obligation on the resulting `ContractCall`; a `.`
+        // record-value read records nothing, and any unexpected spelling
+        // declines fail-closed.
+        let mut borrowed_actuals = Vec::new();
+        let mut borrowed_actual_bases = Vec::new();
+        let mut push_c02p_actuals =
+            |spans: Vec<(usize, usize)>, target: &mut Vec<(usize, usize)>| {
+                for (start, end) in spans {
+                    let Some(slice) = texts.get(start..end) else {
+                        continue;
+                    };
+                    match crate::borrowed_actual::borrowed_actual_base(slice) {
+                        crate::borrowed_actual::BorrowedActualBase::Value => {
+                            target.push((start, end));
+                        }
+                        crate::borrowed_actual::BorrowedActualBase::Root(root) => {
+                            target.push((start, end));
+                            if !borrowed_actual_bases.iter().any(|known| known == root) {
+                                borrowed_actual_bases.push(root.to_owned());
+                            }
+                        }
+                        crate::borrowed_actual::BorrowedActualBase::Declined => {}
+                    }
+                }
+            };
+        push_c02p_actuals(
+            crate::borrowed_actual::borrowed_actual_spans(
+                &texts,
+                self.contracts,
+                &self.typed_model,
+                &self.typed_types,
+                &self.typed_bases,
+            ),
+            &mut borrowed_actuals,
         );
         // O04-READ-BOUND: the complementary read half of B08's premise set — a
         // whole `Borrowed` actual `BASE - > FIELD` on an aggregate base *this*
@@ -1210,7 +1241,7 @@ impl Parser<'_> {
                 )
             })
         });
-        borrowed_actuals.extend(tail_accesses);
+        push_c02p_actuals(tail_accesses, &mut borrowed_actuals);
         // Card CONSTRUCTOR-RESIDUALS: an outer argument that is exactly a
         // dereference of an admitted nested call's result — `errno`, spelled
         // `(*__errno_location ())` after preprocessing. Its span leaves the
@@ -2085,6 +2116,7 @@ impl Parser<'_> {
                     reallocation_reads,
                     member_release_actuals: Vec::new(),
                     characterised_touched: None,
+                    borrowed_actual_bases,
                     scalar_actuals,
                     container,
                     retention: None,

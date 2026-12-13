@@ -801,6 +801,35 @@ pub(crate) fn is_opaque_field_read(
     is_admitted_access_chain(right, model, types, bases)
 }
 
+/// Card **FQ-05** (`RETURN-CALL-ACTUAL-NULL-UNTRACKED-ROOT`, gateway rule
+/// 74va): what a C02-P admitted borrowed call actual dereferences.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum BorrowedActualBase<'a> {
+    /// Record-value member access (`s.field` or `s.ptr->field`): the root `s`
+    /// is a record value, not a pointer dereferenced here.
+    Value,
+    /// Pointer-rooted member access (`p->field` or `p->q->field`): `p` is
+    /// dereferenced and carries family S's base obligation in `ContractCall`.
+    Root(&'a str),
+    /// Any other spelling: fail-closed, not exempted.
+    Declined,
+}
+
+/// Rule 74va's reading of one C02-P admitted borrowed call actual.
+///
+/// `ROOT - > FIELD ...` with two identifiers dereferences `ROOT`;
+/// `RECORD . FIELD ...` with two identifiers reads a record value's member and
+/// dereferences no root pointer; every other spelling declines (fail-closed).
+pub(crate) fn borrowed_actual_base<'a>(slice: &'a [&'a str]) -> BorrowedActualBase<'a> {
+    match slice {
+        [root, "-", ">", field, ..] if is_name(root) && is_name(field) => {
+            BorrowedActualBase::Root(root)
+        }
+        [root, ".", field, ..] if is_name(root) && is_name(field) => BorrowedActualBase::Value,
+        _ => BorrowedActualBase::Declined,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use qcore_schemas::contract::{
@@ -1305,5 +1334,50 @@ mod tests {
         let fixture = fixture("borrow ( base -> one , base -> two ) ;");
         assert!(!spans(&fixture, "borrow ( base -> one , base -> two ) ;").is_empty());
         assert!(opaque_read(&fixture, "base -> one"));
+    }
+
+    /// Card **FQ-05** (`RETURN-CALL-ACTUAL-NULL-UNTRACKED-ROOT`, gateway rule
+    /// 74va): the Rust reader `borrowed_actual_base` agrees with every row of
+    /// `QCore.BorrowedActualNullRoot.readVectors`.
+    #[test]
+    fn rule_74va_read_vectors_hold() {
+        const LEAN: &str = include_str!("../../../proof/QCore/BorrowedActualNullRoot.lean");
+        let body = LEAN
+            .split("def readVectors : ")
+            .nth(1)
+            .expect("readVectors");
+        let body = &body[..body.find("\n]").expect("end")];
+        let rows: Vec<(String, String)> = body
+            .split("\n  (\"")
+            .skip(1)
+            .map(|row| {
+                let mut fields = row.split('"');
+                let spelling = fields.next().expect("spelling").to_owned();
+                let rest = fields.collect::<Vec<_>>().join("\"");
+                let class = if rest.contains(".value") {
+                    "value".to_owned()
+                } else if rest.contains(".declined") {
+                    "declined".to_owned()
+                } else {
+                    let root = rest
+                        .split(".root \"")
+                        .nth(1)
+                        .and_then(|tail| tail.split('"').next())
+                        .expect("root name");
+                    format!("root {root}")
+                };
+                (spelling, class)
+            })
+            .collect();
+        assert!(rows.len() >= 13, "{rows:?}");
+        for (spelling, expected) in rows {
+            let tokens: Vec<&str> = spelling.split_whitespace().collect();
+            let actual = match borrowed_actual_base(&tokens) {
+                BorrowedActualBase::Value => "value".to_owned(),
+                BorrowedActualBase::Root(root) => format!("root {root}"),
+                BorrowedActualBase::Declined => "declined".to_owned(),
+            };
+            assert_eq!(actual, expected, "{spelling}");
+        }
     }
 }

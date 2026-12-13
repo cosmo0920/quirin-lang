@@ -4391,6 +4391,29 @@ pub(super) fn transfer_base(
         }
         return state;
     }
+    // Card FQ-05 (RETURN-CALL-ACTUAL-NULL-UNTRACKED-ROOT, gateway rule 74va):
+    // every never-bound root dereferenced by a C02-P borrowed call actual
+    // (`ROOT -> FIELD` or chain) carries family S's base obligation, checked
+    // before the call's effects without suppressing them.
+    if let LegacyInstruction::ContractCall {
+        borrowed_actual_bases,
+        ..
+    } = &node.instruction
+    {
+        for base in borrowed_actual_bases {
+            let resolves = null_premise_route::base_resolves(function, node.line, &state, base)
+                || context.traversal.custody_free.is_const_cursor(base);
+            if !resolves {
+                diagnostics.insert(LegacyDiagnostic {
+                    function: function.to_owned(),
+                    line: node.line,
+                    kind: LegacyDiagnosticKind::UnknownAlias {
+                        variable: base.clone(),
+                    },
+                });
+            }
+        }
+    }
     // C02-P-ALIAS: every modeled read of a pointer this rule relates to another
     // declared name refuses when that peer was released on this path and
     // neither discharge applies. Reported before the instruction's own effects,
@@ -5184,6 +5207,7 @@ pub(super) fn transfer_base(
             reallocation_reads,
             member_release_actuals: _,
             characterised_touched: _,
+            borrowed_actual_bases: _,
         } => {
             // Card FLB-SDS-REALLOC-CONTRACTS (rule 109): a reallocating call
             // whose other actual names the reallocated object is refused.

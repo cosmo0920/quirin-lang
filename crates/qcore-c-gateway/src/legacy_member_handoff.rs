@@ -640,6 +640,7 @@ fn consumption(name: &str) -> LegacyInstruction {
         reallocation_reads: Vec::new(),
         member_release_actuals: Vec::new(),
         characterised_touched: None,
+        borrowed_actual_bases: Vec::new(),
     }
 }
 
