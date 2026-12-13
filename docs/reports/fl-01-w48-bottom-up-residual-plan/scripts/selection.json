@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "name": "fl-01-cjson",
+  "description": "Card FL-01: librdkafka's vendored cJSON.c (the keyed detach/delete wrappers) and rdkafka_sasl_oauthbearer_oidc.c (their only production caller) at the pinned Fluent Bit source 66910c10a, BASE/TIP probe only.",
+  "groups": [
+    {
+      "library": "librdkafka",
+      "label": "fl-01-cjson",
+      "files": [
+        "lib/librdkafka-2.15.0/src/cJSON.c",
+        "lib/librdkafka-2.15.0/src/rdkafka_sasl_oauthbearer_oidc.c"
+      ]
+    }
+  ]
+}

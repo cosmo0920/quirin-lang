@@ -1,0 +1,817 @@
+{
+ "schema": "fl-01-cjson-measurement/1",
+ "route": "quirin-audit current over scripts/selection.json (cJSON.c and rdkafka_sasl_oauthbearer_oidc.c of librdkafka-2.15.0) at the pinned Fluent Bit source 66910c10a, prepared inputs private/live-inputs/build/cycle19, QCORE_CLANG=/usr/lib/llvm-21/bin/clang, --jobs 2, no cross-unit link map",
+ "sides": {
+  "base": {
+   "analyzer_revision": "56f0bf31bfa3095a7e5fdeb65e48043e6252ad81",
+   "binary_sha256": "38baefe3aa6785c1a4d0ec6eaf6ea01935872bdddd327123392ea4ef7046df7e",
+   "report_sha256": "9a20fdf9ed67b2b7a2e1f86e27df0926b03ad8b372aa7df0dccba5615cbab05a",
+   "null_jsonl_sha256": "3c4f388136e4e83d6c357eb39d9ca833193953216693e26e2dd4fb24704fa0e2",
+   "units": [
+    {
+     "file": "lib/librdkafka-2.15.0/src/cJSON.c",
+     "status": "Unknown",
+     "reason": "resource projection unresolved: 291 unsupported operation(s), 163 unresolved alias(es), 0 custody summary conflict(s)",
+     "rows": {
+      "Safe": 42,
+      "Unknown": 71
+     }
+    },
+    {
+     "file": "lib/librdkafka-2.15.0/src/rdkafka_sasl_oauthbearer_oidc.c",
+     "status": "Unsafe",
+     "reason": null,
+     "rows": {
+      "Safe": 3,
+      "Unknown": 22,
+      "Unsafe": 3
+     }
+    }
+   ],
+   "diagnostic_counts": {
+    "leak": 40,
+    "unknown_alias": 279,
+    "unsupported": 495
+   },
+   "null_records": 144,
+   "custody": {
+    "None": 3,
+    "Safe": 45,
+    "Unknown": 93,
+    "Unsafe": 3
+   },
+   "combined": {
+    "Safe": 44,
+    "Unknown": 97,
+    "Unsafe": 3
+   },
+   "rows": {
+    "cJSON_DetachItemFromObject": {
+     "status": "Unknown",
+     "diagnostics": [
+      "unmodeled call, aggregate or indirect access in return expression @lib/librdkafka-2.15.0/src/cJSON.c:2298"
+     ],
+     "contract_dependencies": {
+      "declarations": [
+       "cJSON_DetachItemViaPointer",
+       "get_object_item"
+      ],
+      "hypothesis_dependencies": {
+       "cJSON_DetachItemViaPointer": [
+        "detach_chain",
+        "detach_distinct",
+        "detach_empty",
+        "detach_first_prev",
+        "detach_last_next",
+        "detach_link_targets",
+        "detach_no_writer",
+        "detach_parent_outside",
+        "detach_predecessor",
+        "legacy_atom_00000000"
+       ]
+      },
+      "summaries": [
+       "cJSON_GetObjectItem"
+      ]
+     }
+    },
+    "cJSON_DetachItemFromObjectCaseSensitive": {
+     "status": "Unknown",
+     "diagnostics": [
+      "unmodeled call, aggregate or indirect access in return expression @lib/librdkafka-2.15.0/src/cJSON.c:2305"
+     ],
+     "contract_dependencies": {
+      "declarations": [
+       "cJSON_DetachItemViaPointer",
+       "get_object_item"
+      ],
+      "hypothesis_dependencies": {
+       "cJSON_DetachItemViaPointer": [
+        "detach_chain",
+        "detach_distinct",
+        "detach_empty",
+        "detach_first_prev",
+        "detach_last_next",
+        "detach_link_targets",
+        "detach_no_writer",
+        "detach_parent_outside",
+        "detach_predecessor",
+        "legacy_atom_00000000"
+       ]
+      },
+      "summaries": [
+       "cJSON_GetObjectItemCaseSensitive"
+      ]
+     }
+    },
+    "cJSON_DeleteItemFromObject": {
+     "status": "Unknown",
+     "diagnostics": [
+      "nested call `cJSON_DetachItemFromObject` inside a modeled call is outside the resource projection @lib/librdkafka-2.15.0/src/cJSON.c:2310"
+     ],
+     "contract_dependencies": {
+      "declarations": [
+       "cJSON_Delete"
+      ],
+      "hypothesis_dependencies": {}
+     }
+    },
+    "cJSON_DeleteItemFromObjectCaseSensitive": {
+     "status": "Unknown",
+     "diagnostics": [
+      "nested call `cJSON_DetachItemFromObjectCaseSensitive` inside a modeled call is outside the resource projection @lib/librdkafka-2.15.0/src/cJSON.c:2315"
+     ],
+     "contract_dependencies": {
+      "declarations": [
+       "cJSON_Delete"
+      ],
+      "hypothesis_dependencies": {}
+     }
+    },
+    "cJSON_DetachItemFromArray": {
+     "status": "Safe",
+     "diagnostics": [],
+     "contract_dependencies": {
+      "declarations": [
+       "cJSON_DetachItemViaPointer"
+      ],
+      "hypothesis_dependencies": {
+       "cJSON_DetachItemViaPointer": [
+        "detach_chain",
+        "detach_distinct",
+        "detach_empty",
+        "detach_first_prev",
+        "detach_last_next",
+        "detach_link_targets",
+        "detach_no_writer",
+        "detach_parent_outside",
+        "detach_predecessor",
+        "legacy_atom_00000000"
+       ]
+      },
+      "null_premises": [
+       "null-deref:get_array_item:2770:current_child"
+      ],
+      "summaries": [
+       "get_array_item"
+      ]
+     }
+    },
+    "cJSON_DeleteItemFromArray": {
+     "status": "Safe",
+     "diagnostics": [],
+     "contract_dependencies": {
+      "declarations": [
+       "cJSON_Delete",
+       "cJSON_DetachItemViaPointer"
+      ],
+      "hypothesis_dependencies": {
+       "cJSON_DetachItemViaPointer": [
+        "detach_chain",
+        "detach_distinct",
+        "detach_empty",
+        "detach_first_prev",
+        "detach_last_next",
+        "detach_link_targets",
+        "detach_no_writer",
+        "detach_parent_outside",
+        "detach_predecessor",
+        "legacy_atom_00000000"
+       ]
+      },
+      "null_premises": [
+       "null-deref:get_array_item:2770:current_child"
+      ],
+      "summaries": [
+       "get_array_item"
+      ]
+     }
+    },
+    "cJSON_DetachItemViaPointer": {
+     "status": "Unknown",
+     "diagnostics": [
+      "unmodeled call, aggregate or indirect access in branch condition @lib/librdkafka-2.15.0/src/cJSON.c:2245",
+      "unmodeled call, aggregate or indirect access in branch condition @lib/librdkafka-2.15.0/src/cJSON.c:2250",
+      "indirect memory access is outside the resource projection @lib/librdkafka-2.15.0/src/cJSON.c:2253",
+      "unresolved resource identity `item` @lib/librdkafka-2.15.0/src/cJSON.c:2255",
+      "indirect memory access is outside the resource projection @lib/librdkafka-2.15.0/src/cJSON.c:2258",
+      "unmodeled call, aggregate or indirect access in branch condition @lib/librdkafka-2.15.0/src/cJSON.c:2261",
+      "indirect memory access is outside the resource projection @lib/librdkafka-2.15.0/src/cJSON.c:2264",
+      "unresolved resource identity `item` @lib/librdkafka-2.15.0/src/cJSON.c:2266",
+      "indirect memory access is outside the resource projection @lib/librdkafka-2.15.0/src/cJSON.c:2269",
+      "indirect memory access is outside the resource projection @lib/librdkafka-2.15.0/src/cJSON.c:2273",
+      "indirect memory access is outside the resource projection @lib/librdkafka-2.15.0/src/cJSON.c:2274"
+     ],
+     "contract_dependencies": {
+      "declarations": [
+       "cJSON_DetachItemViaPointer"
+      ],
+      "hypothesis_dependencies": {
+       "cJSON_DetachItemViaPointer": [
+        "detach_chain",
+        "detach_distinct",
+        "detach_empty",
+        "detach_first_prev",
+        "detach_last_next",
+        "detach_link_targets",
+        "detach_no_writer",
+        "detach_parent_outside",
+        "detach_predecessor",
+        "legacy_atom_00000000"
+       ]
+      }
+     }
+    },
+    "get_object_item": {
+     "status": "Unknown",
+     "diagnostics": [
+      "unresolved resource identity `current_element` @lib/librdkafka-2.15.0/src/cJSON.c:1948",
+      "unmodeled call, aggregate or indirect access in loop condition @lib/librdkafka-2.15.0/src/cJSON.c:1955",
+      "unresolved resource identity `current_element` @lib/librdkafka-2.15.0/src/cJSON.c:1961",
+      "unresolved resource identity `current_element` @lib/librdkafka-2.15.0/src/cJSON.c:1965"
+     ],
+     "contract_dependencies": {
+      "declarations": [
+       "get_object_item",
+       "strcmp"
+      ],
+      "hypothesis_dependencies": {},
+      "null_premises": [
+       "null-deref:get_object_item:2801:current_element"
+      ]
+     }
+    },
+    "cJSON_GetObjectItem": {
+     "status": "Safe",
+     "diagnostics": [],
+     "contract_dependencies": {
+      "declarations": [
+       "get_object_item"
+      ],
+      "hypothesis_dependencies": {}
+     }
+    },
+    "cJSON_GetObjectItemCaseSensitive": {
+     "status": "Safe",
+     "diagnostics": [],
+     "contract_dependencies": {
+      "declarations": [
+       "get_object_item"
+      ],
+      "hypothesis_dependencies": {}
+     }
+    }
+   }
+  },
+  "tip-803c91cae": {
+   "analyzer_revision": "803c91cae",
+   "binary_sha256": "f800b9e26f95443e7f1023005427aea905c17aabb68d6faf38b2529e99195249",
+   "report_sha256": "18f2ce4aefb153805070c17af452f9000348ce6a895b1ebf4ea4b137c2ced1a3",
+   "null_jsonl_sha256": "fae3d6ec542c142c88f88478389f259dfea5c57cce6684c88e62308304e53b71",
+   "units": [
+    {
+     "file": "lib/librdkafka-2.15.0/src/cJSON.c",
+     "status": "Unknown",
+     "reason": "resource projection unresolved: 291 unsupported operation(s), 163 unresolved alias(es), 0 custody summary conflict(s)",
+     "rows": {
+      "Safe": 42,
+      "Unknown": 71
+     }
+    },
+    {
+     "file": "lib/librdkafka-2.15.0/src/rdkafka_sasl_oauthbearer_oidc.c",
+     "status": "Unsafe",
+     "reason": null,
+     "rows": {
+      "Safe": 3,
+      "Unknown": 22,
+      "Unsafe": 3
+     }
+    }
+   ],
+   "diagnostic_counts": {
+    "leak": 40,
+    "unknown_alias": 279,
+    "unsupported": 495
+   },
+   "null_records": 144,
+   "custody": {
+    "None": 3,
+    "Safe": 45,
+    "Unknown": 93,
+    "Unsafe": 3
+   },
+   "combined": {
+    "Safe": 44,
+    "Unknown": 97,
+    "Unsafe": 3
+   },
+   "rows": {
+    "cJSON_DetachItemFromObject": {
+     "status": "Unknown",
+     "diagnostics": [
+      "unmodeled call, aggregate or indirect access in return expression @lib/librdkafka-2.15.0/src/cJSON.c:2298"
+     ],
+     "contract_dependencies": {
+      "declarations": [
+       "cJSON_DetachItemViaPointer",
+       "get_object_item"
+      ],
+      "hypothesis_dependencies": {
+       "cJSON_DetachItemViaPointer": [
+        "detach_chain",
+        "detach_distinct",
+        "detach_empty",
+        "detach_first_prev",
+        "detach_last_next",
+        "detach_link_targets",
+        "detach_no_writer",
+        "detach_parent_outside",
+        "detach_predecessor",
+        "legacy_atom_00000000"
+       ]
+      },
+      "summaries": [
+       "cJSON_GetObjectItem"
+      ]
+     }
+    },
+    "cJSON_DetachItemFromObjectCaseSensitive": {
+     "status": "Unknown",
+     "diagnostics": [
+      "unmodeled call, aggregate or indirect access in return expression @lib/librdkafka-2.15.0/src/cJSON.c:2305"
+     ],
+     "contract_dependencies": {
+      "declarations": [
+       "cJSON_DetachItemViaPointer",
+       "get_object_item"
+      ],
+      "hypothesis_dependencies": {
+       "cJSON_DetachItemViaPointer": [
+        "detach_chain",
+        "detach_distinct",
+        "detach_empty",
+        "detach_first_prev",
+        "detach_last_next",
+        "detach_link_targets",
+        "detach_no_writer",
+        "detach_parent_outside",
+        "detach_predecessor",
+        "legacy_atom_00000000"
+       ]
+      },
+      "summaries": [
+       "cJSON_GetObjectItemCaseSensitive"
+      ]
+     }
+    },
+    "cJSON_DeleteItemFromObject": {
+     "status": "Unknown",
+     "diagnostics": [
+      "nested call `cJSON_DetachItemFromObject` inside a modeled call is outside the resource projection @lib/librdkafka-2.15.0/src/cJSON.c:2310"
+     ],
+     "contract_dependencies": {
+      "declarations": [
+       "cJSON_Delete"
+      ],
+      "hypothesis_dependencies": {}
+     }
+    },
+    "cJSON_DeleteItemFromObjectCaseSensitive": {
+     "status": "Unknown",
+     "diagnostics": [
+      "nested call `cJSON_DetachItemFromObjectCaseSensitive` inside a modeled call is outside the resource projection @lib/librdkafka-2.15.0/src/cJSON.c:2315"
+     ],
+     "contract_dependencies": {
+      "declarations": [
+       "cJSON_Delete"
+      ],
+      "hypothesis_dependencies": {}
+     }
+    },
+    "cJSON_DetachItemFromArray": {
+     "status": "Safe",
+     "diagnostics": [],
+     "contract_dependencies": {
+      "declarations": [
+       "cJSON_DetachItemViaPointer"
+      ],
+      "hypothesis_dependencies": {
+       "cJSON_DetachItemViaPointer": [
+        "detach_chain",
+        "detach_distinct",
+        "detach_empty",
+        "detach_first_prev",
+        "detach_last_next",
+        "detach_link_targets",
+        "detach_no_writer",
+        "detach_parent_outside",
+        "detach_predecessor",
+        "legacy_atom_00000000"
+       ]
+      },
+      "null_premises": [
+       "null-deref:get_array_item:2770:current_child"
+      ],
+      "summaries": [
+       "get_array_item"
+      ]
+     }
+    },
+    "cJSON_DeleteItemFromArray": {
+     "status": "Safe",
+     "diagnostics": [],
+     "contract_dependencies": {
+      "declarations": [
+       "cJSON_Delete",
+       "cJSON_DetachItemViaPointer"
+      ],
+      "hypothesis_dependencies": {
+       "cJSON_DetachItemViaPointer": [
+        "detach_chain",
+        "detach_distinct",
+        "detach_empty",
+        "detach_first_prev",
+        "detach_last_next",
+        "detach_link_targets",
+        "detach_no_writer",
+        "detach_parent_outside",
+        "detach_predecessor",
+        "legacy_atom_00000000"
+       ]
+      },
+      "null_premises": [
+       "null-deref:get_array_item:2770:current_child"
+      ],
+      "summaries": [
+       "get_array_item"
+      ]
+     }
+    },
+    "cJSON_DetachItemViaPointer": {
+     "status": "Unknown",
+     "diagnostics": [
+      "unmodeled call, aggregate or indirect access in branch condition @lib/librdkafka-2.15.0/src/cJSON.c:2245",
+      "unmodeled call, aggregate or indirect access in branch condition @lib/librdkafka-2.15.0/src/cJSON.c:2250",
+      "indirect memory access is outside the resource projection @lib/librdkafka-2.15.0/src/cJSON.c:2253",
+      "unresolved resource identity `item` @lib/librdkafka-2.15.0/src/cJSON.c:2255",
+      "indirect memory access is outside the resource projection @lib/librdkafka-2.15.0/src/cJSON.c:2258",
+      "unmodeled call, aggregate or indirect access in branch condition @lib/librdkafka-2.15.0/src/cJSON.c:2261",
+      "indirect memory access is outside the resource projection @lib/librdkafka-2.15.0/src/cJSON.c:2264",
+      "unresolved resource identity `item` @lib/librdkafka-2.15.0/src/cJSON.c:2266",
+      "indirect memory access is outside the resource projection @lib/librdkafka-2.15.0/src/cJSON.c:2269",
+      "indirect memory access is outside the resource projection @lib/librdkafka-2.15.0/src/cJSON.c:2273",
+      "indirect memory access is outside the resource projection @lib/librdkafka-2.15.0/src/cJSON.c:2274"
+     ],
+     "contract_dependencies": {
+      "declarations": [
+       "cJSON_DetachItemViaPointer"
+      ],
+      "hypothesis_dependencies": {
+       "cJSON_DetachItemViaPointer": [
+        "detach_chain",
+        "detach_distinct",
+        "detach_empty",
+        "detach_first_prev",
+        "detach_last_next",
+        "detach_link_targets",
+        "detach_no_writer",
+        "detach_parent_outside",
+        "detach_predecessor",
+        "legacy_atom_00000000"
+       ]
+      }
+     }
+    },
+    "get_object_item": {
+     "status": "Unknown",
+     "diagnostics": [
+      "unresolved resource identity `current_element` @lib/librdkafka-2.15.0/src/cJSON.c:1948",
+      "unmodeled call, aggregate or indirect access in loop condition @lib/librdkafka-2.15.0/src/cJSON.c:1955",
+      "unresolved resource identity `current_element` @lib/librdkafka-2.15.0/src/cJSON.c:1961",
+      "unresolved resource identity `current_element` @lib/librdkafka-2.15.0/src/cJSON.c:1965"
+     ],
+     "contract_dependencies": {
+      "declarations": [
+       "get_object_item",
+       "strcmp"
+      ],
+      "hypothesis_dependencies": {},
+      "null_premises": [
+       "null-deref:get_object_item:2801:current_element"
+      ]
+     }
+    },
+    "cJSON_GetObjectItem": {
+     "status": "Safe",
+     "diagnostics": [],
+     "contract_dependencies": {
+      "declarations": [
+       "get_object_item"
+      ],
+      "hypothesis_dependencies": {}
+     }
+    },
+    "cJSON_GetObjectItemCaseSensitive": {
+     "status": "Safe",
+     "diagnostics": [],
+     "contract_dependencies": {
+      "declarations": [
+       "get_object_item"
+      ],
+      "hypothesis_dependencies": {}
+     }
+    }
+   }
+  },
+  "tip": {
+   "analyzer_revision": "f6c7619d1",
+   "binary_sha256": "9d019f063fe9fcad523967192ecb7a3d59679da2327eeae8c0423cfa8c024230",
+   "report_sha256": "6f7836e284487e6353ea2d3cf8cc79a84b21c8544fc49cb9fa951c1039f6e8a2",
+   "null_jsonl_sha256": "94957e7449f24f28faba929269d8d693c843c3b724d9ad2df0e80f450221d189",
+   "units": [
+    {
+     "file": "lib/librdkafka-2.15.0/src/cJSON.c",
+     "status": "Unknown",
+     "reason": "resource projection unresolved: 287 unsupported operation(s), 163 unresolved alias(es), 0 custody summary conflict(s)",
+     "rows": {
+      "Safe": 46,
+      "Unknown": 67
+     }
+    },
+    {
+     "file": "lib/librdkafka-2.15.0/src/rdkafka_sasl_oauthbearer_oidc.c",
+     "status": "Unsafe",
+     "reason": null,
+     "rows": {
+      "Safe": 3,
+      "Unknown": 22,
+      "Unsafe": 3
+     }
+    }
+   ],
+   "diagnostic_counts": {
+    "leak": 40,
+    "unknown_alias": 279,
+    "unsupported": 491
+   },
+   "null_records": 144,
+   "custody": {
+    "None": 3,
+    "Safe": 49,
+    "Unknown": 89,
+    "Unsafe": 3
+   },
+   "combined": {
+    "Safe": 48,
+    "Unknown": 93,
+    "Unsafe": 3
+   },
+   "rows": {
+    "cJSON_DetachItemFromObject": {
+     "status": "Safe",
+     "diagnostics": [],
+     "contract_dependencies": {
+      "declarations": [
+       "cJSON_DetachItemViaPointer",
+       "get_object_item"
+      ],
+      "hypothesis_dependencies": {
+       "cJSON_DetachItemViaPointer": [
+        "detach_chain",
+        "detach_distinct",
+        "detach_empty",
+        "detach_first_prev",
+        "detach_last_next",
+        "detach_link_targets",
+        "detach_no_writer",
+        "detach_parent_outside",
+        "detach_predecessor",
+        "legacy_atom_00000000"
+       ]
+      },
+      "summaries": [
+       "cJSON_GetObjectItem"
+      ]
+     }
+    },
+    "cJSON_DetachItemFromObjectCaseSensitive": {
+     "status": "Safe",
+     "diagnostics": [],
+     "contract_dependencies": {
+      "declarations": [
+       "cJSON_DetachItemViaPointer",
+       "get_object_item"
+      ],
+      "hypothesis_dependencies": {
+       "cJSON_DetachItemViaPointer": [
+        "detach_chain",
+        "detach_distinct",
+        "detach_empty",
+        "detach_first_prev",
+        "detach_last_next",
+        "detach_link_targets",
+        "detach_no_writer",
+        "detach_parent_outside",
+        "detach_predecessor",
+        "legacy_atom_00000000"
+       ]
+      },
+      "summaries": [
+       "cJSON_GetObjectItemCaseSensitive"
+      ]
+     }
+    },
+    "cJSON_DeleteItemFromObject": {
+     "status": "Safe",
+     "diagnostics": [],
+     "contract_dependencies": {
+      "declarations": [
+       "cJSON_Delete",
+       "cJSON_DetachItemViaPointer",
+       "get_object_item"
+      ],
+      "hypothesis_dependencies": {
+       "cJSON_DetachItemViaPointer": [
+        "detach_chain",
+        "detach_distinct",
+        "detach_empty",
+        "detach_first_prev",
+        "detach_last_next",
+        "detach_link_targets",
+        "detach_no_writer",
+        "detach_parent_outside",
+        "detach_predecessor",
+        "legacy_atom_00000000"
+       ]
+      },
+      "summaries": [
+       "cJSON_GetObjectItem"
+      ]
+     }
+    },
+    "cJSON_DeleteItemFromObjectCaseSensitive": {
+     "status": "Safe",
+     "diagnostics": [],
+     "contract_dependencies": {
+      "declarations": [
+       "cJSON_Delete",
+       "cJSON_DetachItemViaPointer",
+       "get_object_item"
+      ],
+      "hypothesis_dependencies": {
+       "cJSON_DetachItemViaPointer": [
+        "detach_chain",
+        "detach_distinct",
+        "detach_empty",
+        "detach_first_prev",
+        "detach_last_next",
+        "detach_link_targets",
+        "detach_no_writer",
+        "detach_parent_outside",
+        "detach_predecessor",
+        "legacy_atom_00000000"
+       ]
+      },
+      "summaries": [
+       "cJSON_GetObjectItemCaseSensitive"
+      ]
+     }
+    },
+    "cJSON_DetachItemFromArray": {
+     "status": "Safe",
+     "diagnostics": [],
+     "contract_dependencies": {
+      "declarations": [
+       "cJSON_DetachItemViaPointer"
+      ],
+      "hypothesis_dependencies": {
+       "cJSON_DetachItemViaPointer": [
+        "detach_chain",
+        "detach_distinct",
+        "detach_empty",
+        "detach_first_prev",
+        "detach_last_next",
+        "detach_link_targets",
+        "detach_no_writer",
+        "detach_parent_outside",
+        "detach_predecessor",
+        "legacy_atom_00000000"
+       ]
+      },
+      "null_premises": [
+       "null-deref:get_array_item:2770:current_child"
+      ],
+      "summaries": [
+       "get_array_item"
+      ]
+     }
+    },
+    "cJSON_DeleteItemFromArray": {
+     "status": "Safe",
+     "diagnostics": [],
+     "contract_dependencies": {
+      "declarations": [
+       "cJSON_Delete",
+       "cJSON_DetachItemViaPointer"
+      ],
+      "hypothesis_dependencies": {
+       "cJSON_DetachItemViaPointer": [
+        "detach_chain",
+        "detach_distinct",
+        "detach_empty",
+        "detach_first_prev",
+        "detach_last_next",
+        "detach_link_targets",
+        "detach_no_writer",
+        "detach_parent_outside",
+        "detach_predecessor",
+        "legacy_atom_00000000"
+       ]
+      },
+      "null_premises": [
+       "null-deref:get_array_item:2770:current_child"
+      ],
+      "summaries": [
+       "get_array_item"
+      ]
+     }
+    },
+    "cJSON_DetachItemViaPointer": {
+     "status": "Unknown",
+     "diagnostics": [
+      "unmodeled call, aggregate or indirect access in branch condition @lib/librdkafka-2.15.0/src/cJSON.c:2245",
+      "unmodeled call, aggregate or indirect access in branch condition @lib/librdkafka-2.15.0/src/cJSON.c:2250",
+      "indirect memory access is outside the resource projection @lib/librdkafka-2.15.0/src/cJSON.c:2253",
+      "unresolved resource identity `item` @lib/librdkafka-2.15.0/src/cJSON.c:2255",
+      "indirect memory access is outside the resource projection @lib/librdkafka-2.15.0/src/cJSON.c:2258",
+      "unmodeled call, aggregate or indirect access in branch condition @lib/librdkafka-2.15.0/src/cJSON.c:2261",
+      "indirect memory access is outside the resource projection @lib/librdkafka-2.15.0/src/cJSON.c:2264",
+      "unresolved resource identity `item` @lib/librdkafka-2.15.0/src/cJSON.c:2266",
+      "indirect memory access is outside the resource projection @lib/librdkafka-2.15.0/src/cJSON.c:2269",
+      "indirect memory access is outside the resource projection @lib/librdkafka-2.15.0/src/cJSON.c:2273",
+      "indirect memory access is outside the resource projection @lib/librdkafka-2.15.0/src/cJSON.c:2274"
+     ],
+     "contract_dependencies": {
+      "declarations": [
+       "cJSON_DetachItemViaPointer"
+      ],
+      "hypothesis_dependencies": {
+       "cJSON_DetachItemViaPointer": [
+        "detach_chain",
+        "detach_distinct",
+        "detach_empty",
+        "detach_first_prev",
+        "detach_last_next",
+        "detach_link_targets",
+        "detach_no_writer",
+        "detach_parent_outside",
+        "detach_predecessor",
+        "legacy_atom_00000000"
+       ]
+      }
+     }
+    },
+    "get_object_item": {
+     "status": "Unknown",
+     "diagnostics": [
+      "unresolved resource identity `current_element` @lib/librdkafka-2.15.0/src/cJSON.c:1948",
+      "unmodeled call, aggregate or indirect access in loop condition @lib/librdkafka-2.15.0/src/cJSON.c:1955",
+      "unresolved resource identity `current_element` @lib/librdkafka-2.15.0/src/cJSON.c:1961",
+      "unresolved resource identity `current_element` @lib/librdkafka-2.15.0/src/cJSON.c:1965"
+     ],
+     "contract_dependencies": {
+      "declarations": [
+       "get_object_item",
+       "strcmp"
+      ],
+      "hypothesis_dependencies": {},
+      "null_premises": [
+       "null-deref:get_object_item:2801:current_element"
+      ]
+     }
+    },
+    "cJSON_GetObjectItem": {
+     "status": "Safe",
+     "diagnostics": [],
+     "contract_dependencies": {
+      "declarations": [
+       "get_object_item"
+      ],
+      "hypothesis_dependencies": {}
+     }
+    },
+    "cJSON_GetObjectItemCaseSensitive": {
+     "status": "Safe",
+     "diagnostics": [],
+     "contract_dependencies": {
+      "declarations": [
+       "get_object_item"
+      ],
+      "hypothesis_dependencies": {}
+     }
+    }
+   }
+  }
+ }
+}

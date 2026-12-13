@@ -66,12 +66,24 @@ pub const RESULT_PLACE: &str = "__qcore_selection_result";
 /// A frame body is short: anything longer is refused before any other read.
 pub const FRAME_SPAN: usize = 64;
 
+/// Whether a selection frame selects by non-negative integer index (`F(P, W)`)
+/// or by string key (`F(P, K)`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SelectionKind {
+    /// Indexed selection: `if (W < 0) return NULL; return D(P, L(P, (size_t)W));`.
+    Indexed,
+    /// Keyed selection: `R *T = W(P, K); return D(P, T);`. Callers never
+    /// expand a keyed frame until string-key membership is tracked.
+    Keyed,
+}
+
 /// A checked selection frame, built by the host after its own checks (the
 /// detach's same-item declaration and premise, the lookup's borrowed summary
-/// and complete indexed frame, the release's nullable mode, the owner's
+/// and complete indexed/keyed frame, the release's nullable mode, the owner's
 /// record and `size_t`, and the definition's linkage).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Frame {
+    pub kind: SelectionKind,
     pub disposition: Disposition,
     pub owner: String,
     pub index: String,
@@ -152,6 +164,53 @@ pub fn detach_body(
     .then_some((detach, lookup))
 }
 
+/// Keyed `F`'s body shape, `{` through `}`, for the owner pointee spelling
+/// `pointee` and formals `owner` and `key`:
+/// `{ <pointee> * T = W ( owner , key ) ; return D ( owner , T ) ; }`.
+/// Returns `(detach, lookup_wrapper)`.
+#[must_use]
+pub fn keyed_detach_body(
+    body: &[&str],
+    pointee: &[&str],
+    owner: &str,
+    key: &str,
+    function: &str,
+) -> Option<(String, String)> {
+    let body = normalized(body);
+    let prefix = pointee.len();
+    if body.len() != prefix + 20 {
+        return None;
+    }
+    if body.first().map(String::as_str) != Some("{")
+        || !body[1..1 + prefix]
+            .iter()
+            .map(String::as_str)
+            .eq(pointee.iter().copied())
+    {
+        return None;
+    }
+    let tail = &body[1 + prefix..];
+    let local = tail.get(1)?.clone();
+    let lookup = tail.get(3)?.clone();
+    let detach = tail.get(11)?.clone();
+    let expected = [
+        "*", &local, "=", &lookup, "(", owner, ",", key, ")", ";", "return", &detach, "(", owner,
+        ",", &local, ")", ";", "}",
+    ];
+    (tail.iter().map(String::as_str).eq(expected)
+        && identifier(&local)
+        && identifier(&lookup)
+        && identifier(&detach)
+        && !local.starts_with(RESERVED)
+        && local != lookup
+        && local != detach
+        && lookup != detach
+        && ![owner, key, function].contains(&local.as_str())
+        && ![owner, key, function].contains(&lookup.as_str())
+        && ![owner, key, function].contains(&detach.as_str()))
+    .then_some((detach, lookup))
+}
+
 /// `G`'s body shape, `{` through `}`, for the formals `owner` and `index`:
 /// the release and the selection detach it composes.
 #[must_use]
@@ -189,8 +248,8 @@ pub fn own_body(body: &[&str], frame: &Frame) -> Option<Vec<(String, usize)>> {
     let (owner, index) = (frame.owner.as_str(), frame.index.as_str());
     let (lookup, detach) = (frame.lookup.as_str(), frame.detach.as_str());
     let mut texts: Vec<&str> = Vec::new();
-    match frame.disposition {
-        Disposition::Returned => {
+    match (frame.kind, frame.disposition) {
+        (SelectionKind::Indexed, Disposition::Returned) => {
             let second = body[..last]
                 .iter()
                 .enumerate()
@@ -224,7 +283,7 @@ pub fn own_body(body: &[&str], frame: &Frame) -> Option<Vec<(String, usize)>> {
             out.extend(texts.iter().map(|text| ((*text).to_owned(), second)));
             Some(out)
         }
-        Disposition::Released => {
+        (SelectionKind::Indexed, Disposition::Released) => {
             body.get(1)?;
             let release = frame.release.as_deref()?;
             texts.push("{");
@@ -249,6 +308,51 @@ pub fn own_body(body: &[&str], frame: &Frame) -> Option<Vec<(String, usize)>> {
                 ")",
             ]);
             texts.extend([";", "}", release, "(", RESULT_PLACE, ")", ";", "}"]);
+            Some(texts.iter().map(|text| ((*text).to_owned(), 1)).collect())
+        }
+        (SelectionKind::Keyed, Disposition::Returned) => {
+            body.get(1)?;
+            texts.push("{");
+            for place in [ITEM_PLACE, RESULT_PLACE] {
+                texts.extend(pointee.iter().copied());
+                texts.extend(["*", place, "=", "(", "(", "void", "*", ")", "0", ")", ";"]);
+            }
+            texts.extend([ITEM_PLACE, "=", lookup, "(", owner, ",", index, ")", ";"]);
+            texts.extend([
+                RESULT_PLACE,
+                "=",
+                detach,
+                "(",
+                owner,
+                ",",
+                ITEM_PLACE,
+                ")",
+                ";",
+            ]);
+            texts.extend(["return", RESULT_PLACE, ";", "}"]);
+            Some(texts.iter().map(|text| ((*text).to_owned(), 1)).collect())
+        }
+        (SelectionKind::Keyed, Disposition::Released) => {
+            body.get(1)?;
+            let release = frame.release.as_deref()?;
+            texts.push("{");
+            for place in [RESULT_PLACE, ITEM_PLACE] {
+                texts.extend(pointee.iter().copied());
+                texts.extend(["*", place, "=", "(", "(", "void", "*", ")", "0", ")", ";"]);
+            }
+            texts.extend([ITEM_PLACE, "=", lookup, "(", owner, ",", index, ")", ";"]);
+            texts.extend([
+                RESULT_PLACE,
+                "=",
+                detach,
+                "(",
+                owner,
+                ",",
+                ITEM_PLACE,
+                ")",
+                ";",
+            ]);
+            texts.extend([release, "(", RESULT_PLACE, ")", ";", "}"]);
             Some(texts.iter().map(|text| ((*text).to_owned(), 1)).collect())
         }
     }
@@ -310,6 +414,9 @@ fn caller_statement(
 ) -> Option<(usize, Vec<String>)> {
     let callee = statement_callee(body, at)?;
     let frame = frames.get(callee)?;
+    if !caller_expands(frame.kind) {
+        return None;
+    }
     let rest = &body[at..];
     let (prefix, destination, declaration) = statement_prefix(rest);
     let [_, "(", parent, ",", constant, ")", ";", ..] = &rest[prefix..] else {
@@ -575,6 +682,206 @@ pub fn selection(children: &[usize], which: i64) -> Option<usize> {
         .and_then(|index| children.get(index).copied())
 }
 
+/// Facts required to admit a checked string-keyed removed-selection frame.
+/// Every fact is required; omitting any one refuses the frame fail-closed.
+/// Shared with `QCore.KeyedRemovedSelection.KeyedFrameFacts`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct KeyedFrameFacts {
+    /// The owner's pointee resolves, by the unit's type model, to the
+    /// lookup's single complete `struct` definition in the TU.
+    pub complete_record: bool,
+    /// The record declares mutable unqualified `child` and `next` self-links.
+    pub child_next_fields: bool,
+    /// The record declares mutable unqualified `char *string`.
+    pub string_field: bool,
+    /// The underlying keyed lookup (`get_object_item`) matches the exact
+    /// read-only traversal frame.
+    pub readonly_lookup_body: bool,
+    /// Both the keyed lookup (3-arg) and its 2-arg wrapper carry exact
+    /// borrowed-from contracts/summaries.
+    pub borrowed_lookup_contracts: bool,
+    /// The 2-arg wrapper matches `{ return L(P, K, 0/1); }`.
+    pub lookup_wrapper_body: bool,
+    /// The detach callee carries the exact same-item `Removed` contract and
+    /// named `detach_list_representation` premise.
+    pub detach_contract: bool,
+    /// Every participating definition in the unit runs this body (no
+    /// external-linkage `inline`).
+    pub runs_this_body: bool,
+}
+
+/// A keyed selection frame is admitted only when every fact holds.
+#[must_use]
+pub const fn accept_keyed_frame(f: KeyedFrameFacts) -> bool {
+    f.complete_record
+        && f.child_next_fields
+        && f.string_field
+        && f.readonly_lookup_body
+        && f.borrowed_lookup_contracts
+        && f.lookup_wrapper_body
+        && f.detach_contract
+        && f.runs_this_body
+}
+
+/// Whether caller statements of a frame of this kind may expand into the
+/// frame's constituent calls. Only indexed frames expand (at decimal-constant
+/// call sites); keyed frames never do until string-key membership is tracked
+/// (fail-closed). Shared with `QCore.KeyedRemovedSelection.callerExpand`; the
+/// caller expansion consults it.
+#[must_use]
+pub const fn caller_expands(kind: SelectionKind) -> bool {
+    matches!(kind, SelectionKind::Indexed)
+}
+
+/// Finite model of string-keyed selection over `(child_id, key)` pairs.
+/// Returns `None` when `key` is `None` (NULL) or no child matches.
+#[must_use]
+pub fn keyed_selection(
+    entries: &[(usize, Option<&str>)],
+    key: Option<&str>,
+    case_sensitive: bool,
+) -> Option<usize> {
+    let target = key?;
+    for &(child, entry_key) in entries {
+        let Some(k) = entry_key else {
+            if case_sensitive {
+                return None;
+            }
+            continue;
+        };
+        let matched = if case_sensitive {
+            k == target
+        } else {
+            k.eq_ignore_ascii_case(target)
+        };
+        if matched {
+            return Some(child);
+        }
+    }
+    None
+}
+
+/// Shared with `QCore.KeyedRemovedSelection.frameVectors`.
+pub const KEYED_FRAME_VECTORS: [(KeyedFrameFacts, bool); 9] = [
+    (
+        KeyedFrameFacts {
+            complete_record: true,
+            child_next_fields: true,
+            string_field: true,
+            readonly_lookup_body: true,
+            borrowed_lookup_contracts: true,
+            lookup_wrapper_body: true,
+            detach_contract: true,
+            runs_this_body: true,
+        },
+        true,
+    ),
+    (
+        KeyedFrameFacts {
+            complete_record: false,
+            child_next_fields: true,
+            string_field: true,
+            readonly_lookup_body: true,
+            borrowed_lookup_contracts: true,
+            lookup_wrapper_body: true,
+            detach_contract: true,
+            runs_this_body: true,
+        },
+        false,
+    ),
+    (
+        KeyedFrameFacts {
+            complete_record: true,
+            child_next_fields: false,
+            string_field: true,
+            readonly_lookup_body: true,
+            borrowed_lookup_contracts: true,
+            lookup_wrapper_body: true,
+            detach_contract: true,
+            runs_this_body: true,
+        },
+        false,
+    ),
+    (
+        KeyedFrameFacts {
+            complete_record: true,
+            child_next_fields: true,
+            string_field: false,
+            readonly_lookup_body: true,
+            borrowed_lookup_contracts: true,
+            lookup_wrapper_body: true,
+            detach_contract: true,
+            runs_this_body: true,
+        },
+        false,
+    ),
+    (
+        KeyedFrameFacts {
+            complete_record: true,
+            child_next_fields: true,
+            string_field: true,
+            readonly_lookup_body: false,
+            borrowed_lookup_contracts: true,
+            lookup_wrapper_body: true,
+            detach_contract: true,
+            runs_this_body: true,
+        },
+        false,
+    ),
+    (
+        KeyedFrameFacts {
+            complete_record: true,
+            child_next_fields: true,
+            string_field: true,
+            readonly_lookup_body: true,
+            borrowed_lookup_contracts: false,
+            lookup_wrapper_body: true,
+            detach_contract: true,
+            runs_this_body: true,
+        },
+        false,
+    ),
+    (
+        KeyedFrameFacts {
+            complete_record: true,
+            child_next_fields: true,
+            string_field: true,
+            readonly_lookup_body: true,
+            borrowed_lookup_contracts: true,
+            lookup_wrapper_body: false,
+            detach_contract: true,
+            runs_this_body: true,
+        },
+        false,
+    ),
+    (
+        KeyedFrameFacts {
+            complete_record: true,
+            child_next_fields: true,
+            string_field: true,
+            readonly_lookup_body: true,
+            borrowed_lookup_contracts: true,
+            lookup_wrapper_body: true,
+            detach_contract: false,
+            runs_this_body: true,
+        },
+        false,
+    ),
+    (
+        KeyedFrameFacts {
+            complete_record: true,
+            child_next_fields: true,
+            string_field: true,
+            readonly_lookup_body: true,
+            borrowed_lookup_contracts: true,
+            lookup_wrapper_body: true,
+            detach_contract: true,
+            runs_this_body: false,
+        },
+        false,
+    ),
+];
+
 /// Shared with `QCore.RemovedSelection.materializeVectors`.
 pub const MATERIALIZE_VECTORS: [(MaterializeFacts, bool); 6] = [
     (
@@ -824,6 +1131,7 @@ mod tests {
 
     fn frame(disposition: Disposition) -> Frame {
         Frame {
+            kind: SelectionKind::Indexed,
             disposition,
             owner: "array".into(),
             index: "which".into(),
@@ -1006,5 +1314,188 @@ mod tests {
             }
         }
         assert_eq!(dependencies, ["qcore-gateway-rule-api"]);
+    }
+
+    #[test]
+    fn lean_keyed_frame_vectors_match_the_rust_decision() {
+        let lean_keyed = include_str!("../../../../proof/QCore/KeyedRemovedSelection.lean");
+        let rows = table(
+            lean_keyed,
+            "def frameVectors : List (KeyedFrameFacts × Bool) := [",
+        );
+        assert_eq!(rows.len(), KEYED_FRAME_VECTORS.len());
+        for (row, (facts, expected)) in rows.iter().zip(KEYED_FRAME_VECTORS) {
+            let (inside, result) = row.trim_start_matches("(⟨").split_once("⟩,").unwrap();
+            let values = bools(inside);
+            assert_eq!(
+                values,
+                [
+                    facts.complete_record,
+                    facts.child_next_fields,
+                    facts.string_field,
+                    facts.readonly_lookup_body,
+                    facts.borrowed_lookup_contracts,
+                    facts.lookup_wrapper_body,
+                    facts.detach_contract,
+                    facts.runs_this_body,
+                ]
+            );
+            let result = result.trim().trim_end_matches(',').trim_end_matches(')');
+            assert_eq!(result == "true", expected);
+            assert_eq!(accept_keyed_frame(facts), expected);
+        }
+    }
+
+    #[test]
+    fn lean_caller_expand_matches_the_rust_decision() {
+        let lean_keyed = include_str!("../../../../proof/QCore/KeyedRemovedSelection.lean");
+        let definition = lean_keyed
+            .split_once("def callerExpand : SelectionKind → Bool\n")
+            .unwrap()
+            .1;
+        let arms = definition
+            .lines()
+            .take_while(|line| line.trim_start().starts_with('|'))
+            .map(str::trim)
+            .collect::<Vec<_>>();
+        assert_eq!(arms, ["| .indexed => true", "| .keyed => false"]);
+        assert!(caller_expands(SelectionKind::Indexed));
+        assert!(!caller_expands(SelectionKind::Keyed));
+    }
+
+    #[test]
+    fn lean_keyed_selection_vectors_match_the_rust_model() {
+        let lean_keyed = include_str!("../../../../proof/QCore/KeyedRemovedSelection.lean");
+        let rows = table(
+            lean_keyed,
+            "def selectionVectors : List (List KeyedEntry × Option String × Bool × Option Nat) := [",
+        );
+        assert_eq!(rows.len(), 7);
+        type SelectionCase<'a> = (
+            &'a [(usize, Option<&'a str>)],
+            Option<&'a str>,
+            bool,
+            Option<usize>,
+        );
+        let cases: [SelectionCase<'_>; 7] = [
+            (&[(10, Some("alpha")), (20, Some("Beta"))], None, true, None),
+            (
+                &[(10, Some("alpha")), (20, Some("Beta"))],
+                Some("alpha"),
+                true,
+                Some(10),
+            ),
+            (
+                &[(10, Some("alpha")), (20, Some("Beta"))],
+                Some("beta"),
+                true,
+                None,
+            ),
+            (
+                &[(10, Some("alpha")), (20, Some("Beta"))],
+                Some("beta"),
+                false,
+                Some(20),
+            ),
+            (&[(10, None), (20, Some("beta"))], Some("beta"), true, None),
+            (
+                &[(10, None), (20, Some("beta"))],
+                Some("beta"),
+                false,
+                Some(20),
+            ),
+            (&[], Some("alpha"), false, None),
+        ];
+        for (entries, target, cs, expected) in cases {
+            assert_eq!(keyed_selection(entries, target, cs), expected);
+        }
+    }
+
+    #[test]
+    fn keyed_frame_shapes_own_expansion_and_refused_caller_expansion() {
+        let detach = split(
+            "{ cJSON * to_detach = cJSON_GetObjectItem ( object , string ) ; \
+             return cJSON_DetachItemViaPointer ( object , to_detach ) ; }",
+        );
+        assert_eq!(
+            keyed_detach_body(
+                &detach,
+                &["cJSON"],
+                "object",
+                "string",
+                "cJSON_DetachItemFromObject"
+            ),
+            Some((
+                "cJSON_DetachItemViaPointer".to_owned(),
+                "cJSON_GetObjectItem".to_owned(),
+            ))
+        );
+        // Mutating the local, owner, or return shape refuses.
+        let wrong_local = split(
+            "{ cJSON * to_detach = cJSON_GetObjectItem ( object , string ) ; \
+             return cJSON_DetachItemViaPointer ( object , other ) ; }",
+        );
+        assert_eq!(
+            keyed_detach_body(
+                &wrong_local,
+                &["cJSON"],
+                "object",
+                "string",
+                "cJSON_DetachItemFromObject"
+            ),
+            None
+        );
+        let keyed_detach = Frame {
+            kind: SelectionKind::Keyed,
+            disposition: Disposition::Returned,
+            owner: "object".into(),
+            index: "string".into(),
+            pointee: vec!["cJSON".into()],
+            record: "cJSON".into(),
+            lookup: "cJSON_GetObjectItem".into(),
+            detach: "cJSON_DetachItemViaPointer".into(),
+            release: None,
+            inner: None,
+        };
+        let keyed_release = Frame {
+            kind: SelectionKind::Keyed,
+            disposition: Disposition::Released,
+            release: Some("cJSON_Delete".into()),
+            inner: Some("cJSON_DetachItemFromObject".into()),
+            ..keyed_detach.clone()
+        };
+        let own_detach = own_body(&detach, &keyed_detach).expect("keyed detach own_body");
+        let words = own_detach
+            .iter()
+            .map(|(w, _)| w.as_str())
+            .collect::<Vec<_>>();
+        assert!(words.contains(&ITEM_PLACE));
+        assert!(words.contains(&RESULT_PLACE));
+        assert!(words.contains(&"cJSON_GetObjectItem"));
+        assert!(words.contains(&"cJSON_DetachItemViaPointer"));
+
+        let release =
+            split("{ cJSON_Delete ( cJSON_DetachItemFromObject ( object , string ) ) ; }");
+        let own_release = own_body(&release, &keyed_release).expect("keyed release own_body");
+        let rwords = own_release
+            .iter()
+            .map(|(w, _)| w.as_str())
+            .collect::<Vec<_>>();
+        assert!(rwords.contains(&"cJSON_Delete"));
+
+        // Keyed frames NEVER expand at caller sites (fail-closed).
+        assert!(!caller_expands(SelectionKind::Keyed));
+        assert!(caller_expands(SelectionKind::Indexed));
+        let frames = BTreeMap::from([
+            ("cJSON_DetachItemFromObject".to_owned(), keyed_detach),
+            ("cJSON_DeleteItemFromObject".to_owned(), keyed_release),
+        ]);
+        for caller in [
+            "{ cJSON_DetachItemFromObject ( p , 0 ) ; }",
+            "{ cJSON_DeleteItemFromObject ( p , 0 ) ; }",
+            "{ cJSON * r = cJSON_DetachItemFromObject ( p , k ) ; }",
+        ] {
+            assert_eq!(expand_callers(&split(caller), &frames), None, "{caller}");
+        }
     }
 }

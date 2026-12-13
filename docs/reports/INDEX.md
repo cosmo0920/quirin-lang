@@ -710,6 +710,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fba-integration](fba-integration/README.md) | FBA-INTEGRATION: FT-4 Batch A, immediate soundness fixes |
 
+| [fl-01-w48-bottom-up-residual-plan](fl-01-w48-bottom-up-residual-plan/README.md) | FL-01: string-keyed removed-selection frames (W48-BOTTOM-UP-RESIDUAL-PLAN, first slice) |
+
 | [flb-sds-realloc-contracts](flb-sds-realloc-contracts/README.md) | FLB-SDS-REALLOC-CONTRACTS |
 
 | [fluent-bit-contracts-2026-09-05](archive/language-and-tooling/fluent-bit-contracts-2026-09-05/README.md) | QCore contracts against actual Fluent Bit source — 2026-09-05 |

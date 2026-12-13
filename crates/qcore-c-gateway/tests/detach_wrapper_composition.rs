@@ -47,13 +47,13 @@ extern fn dt_touch(parent: ptr<mut, u8>) -> unit contract {
 const DECLARATIONS: &str = "struct cJSON *dt_alloc(void); void dt_free(struct cJSON*); void dt_store(struct cJSON*,struct cJSON*); void dt_touch(struct cJSON*);";
 const REPRESENTATION: &str = "#parent in #live && (quant all #c in #owned(#parent): #c in #children(#parent)) && (quant all #c in #children(#parent): #c in #owned(#parent) && #c in #live) && (quant all #c in #child(#parent): #c in #first(#parent)) && (quant all #c in #first(#parent): #c in #child(#parent)) && (quant all #b in #children(#parent): quant all #a in #pred(#parent, #b): #b in #next(#a)) && (quant all #c in #children(#parent): #c in #next_reach(#c) -> #false) && ((quant all #c in #child(#parent): #false) -> quant all #c in #children(#parent): #false) && ((quant all #c in #children(#parent): #false) -> quant all #c in #child(#parent): #false) && (quant all #b in #children(#parent): quant all #a in #pred(#parent, #b): #a in #prev(#b)) && (quant all #f in #first(#parent): quant all #l in #last(#parent): #l in #prev(#f)) && #nodup(#parent) && (quant all #c in #children(#parent): quant all #y in #next(#c) | #prev(#c): #y in #children(#parent) && #y in #live) && (quant all #l in #last(#parent): quant all #y in #next(#l): #false) && (#parent in #children(#parent) -> #false) && #concurrent |-> #keeps_links(#parent)";
 const ARRAY_WRAPPERS: [&str; 2] = ["cJSON_DetachItemFromArray", "cJSON_DeleteItemFromArray"];
-const UNCHANGED: [&str; 5] = [
+const OBJECT_WRAPPERS: [&str; 4] = [
     "cJSON_DetachItemFromObject",
     "cJSON_DetachItemFromObjectCaseSensitive",
     "cJSON_DeleteItemFromObject",
     "cJSON_DeleteItemFromObjectCaseSensitive",
-    "cJSON_DetachItemViaPointer",
 ];
+const UNCHANGED: [&str; 1] = ["cJSON_DetachItemViaPointer"];
 
 fn environment_from(module: &str) -> ResourceContracts {
     qcore_contract::contract_loader::load_resource_contract_sources(
@@ -86,7 +86,7 @@ fn retained_frames_promote_exactly_the_two_array_wrappers() {
     }
     for (label, source) in sources {
         let program = unit(&source, "cJSON_DetachItemFromArray", &environment());
-        for wrapper in ARRAY_WRAPPERS {
+        for wrapper in ARRAY_WRAPPERS.into_iter().chain(OBJECT_WRAPPERS) {
             let row = &program.functions[wrapper];
             assert_eq!(
                 row.status,
@@ -100,32 +100,6 @@ fn retained_frames_promote_exactly_the_two_array_wrappers() {
             assert_eq!(row.status, AnalysisStatus::Unknown, "{label} {function}");
             assert!(!row.diagnostics.is_empty(), "{label} {function}");
         }
-        for function in [
-            "cJSON_DetachItemFromObject",
-            "cJSON_DetachItemFromObjectCaseSensitive",
-        ] {
-            assert!(
-                program.functions[function]
-                    .diagnostics
-                    .iter()
-                    .any(|d| format!("{:?}", d.kind).contains(
-                        "unmodeled call, aggregate or indirect access in return expression"
-                    )),
-                "{label} {function}: the string-keyed boundary is unchanged"
-            );
-        }
-        for function in [
-            "cJSON_DeleteItemFromObject",
-            "cJSON_DeleteItemFromObjectCaseSensitive",
-        ] {
-            assert!(
-                program.functions[function]
-                    .diagnostics
-                    .iter()
-                    .any(|d| format!("{:?}", d.kind).contains("inside a modeled call")),
-                "{label} {function}: the nested object detach still refuses"
-            );
-        }
         // The rows run the frame's own constituent calls: the declared detach
         // (with its named representation premise) and the checked lookup.
         let cfg = &program.functions["cJSON_DeleteItemFromArray"].cfg;
@@ -136,6 +110,27 @@ fn retained_frames_promote_exactly_the_two_array_wrappers() {
             "cJSON_Delete",
         ] {
             assert!(callees.contains(callee), "{label}: {callees:?}");
+        }
+        let obj_cfg = &program.functions["cJSON_DeleteItemFromObject"].cfg;
+        let obj_callees = qcore_c_gateway::contract_dependencies::cfg_callees(obj_cfg);
+        for callee in [
+            "cJSON_GetObjectItem",
+            "cJSON_DetachItemViaPointer",
+            "cJSON_Delete",
+        ] {
+            assert!(obj_callees.contains(callee), "{label}: {obj_callees:?}");
+        }
+        let obj_cs_cfg = &program.functions["cJSON_DeleteItemFromObjectCaseSensitive"].cfg;
+        let obj_cs_callees = qcore_c_gateway::contract_dependencies::cfg_callees(obj_cs_cfg);
+        for callee in [
+            "cJSON_GetObjectItemCaseSensitive",
+            "cJSON_DetachItemViaPointer",
+            "cJSON_Delete",
+        ] {
+            assert!(
+                obj_cs_callees.contains(callee),
+                "{label}: {obj_cs_callees:?}"
+            );
         }
     }
 }
@@ -369,6 +364,112 @@ fn transported_identity_and_frames_replay_independently() {
         assert!(
             check_legacy_safety_certificate(&changed).is_err(),
             "edited source cannot replay the original proof: {from}"
+        );
+    }
+}
+
+#[test]
+fn keyed_object_wrappers_mutations_and_callers_stay_fail_closed() {
+    let base = frame();
+    // Mutating the keyed lookup frame or record field rejects all four object wrappers.
+    for (from, to) in [
+        (
+            "current_element = object->child;",
+            "current_element = object->next;",
+        ),
+        (
+            "current_element = current_element->next;",
+            "current_element = object->next;",
+        ),
+        ("char *string;", "const char *string;"),
+        (
+            "strcmp(name, current_element->string)",
+            "strcmp(name, name)",
+        ),
+        (
+            "static cJSON *get_object_item(",
+            "inline cJSON *get_object_item(",
+        ),
+    ] {
+        let changed = base.replace(from, to);
+        assert_ne!(changed, base, "mutation must edit source: {from}");
+        let program = unit(&changed, "cJSON_DetachItemFromObject", &environment());
+        for wrapper in OBJECT_WRAPPERS {
+            assert_eq!(
+                status(&program, wrapper),
+                AnalysisStatus::Unknown,
+                "{wrapper} must refuse after {from} -> {to}"
+            );
+        }
+    }
+    // Mutating one wrapper rejects its own detach/delete pair while leaving the sibling intact.
+    for (from, to, refused) in [
+        (
+            "return get_object_item(object, string, ((cJSON_bool)0));",
+            "return get_object_item(object, string, ((cJSON_bool)2));",
+            ["cJSON_DetachItemFromObject", "cJSON_DeleteItemFromObject"],
+        ),
+        (
+            "return get_object_item(object, string, ((cJSON_bool)0));",
+            "return get_object_item(object, string, ((float)0));",
+            ["cJSON_DetachItemFromObject", "cJSON_DeleteItemFromObject"],
+        ),
+        (
+            "return get_object_item(object, string, ((cJSON_bool)1));",
+            "return get_object_item(object, string, (cJSON_bool)1);",
+            [
+                "cJSON_DetachItemFromObjectCaseSensitive",
+                "cJSON_DeleteItemFromObjectCaseSensitive",
+            ],
+        ),
+        (
+            "cJSON * cJSON_GetObjectItem(",
+            "inline cJSON * cJSON_GetObjectItem(",
+            ["cJSON_DetachItemFromObject", "cJSON_DeleteItemFromObject"],
+        ),
+        (
+            "cJSON * cJSON_DetachItemFromObject(",
+            "inline cJSON * cJSON_DetachItemFromObject(",
+            ["cJSON_DetachItemFromObject", "cJSON_DeleteItemFromObject"],
+        ),
+    ] {
+        let changed = base.replace(from, to);
+        assert_ne!(changed, base, "mutation must edit source: {from}");
+        let program = unit(&changed, "cJSON_DetachItemFromObject", &environment());
+        for wrapper in refused {
+            assert_eq!(
+                status(&program, wrapper),
+                AnalysisStatus::Unknown,
+                "{wrapper} must refuse after {from} -> {to}"
+            );
+        }
+    }
+    // Renaming the detach representation premise refuses all four object wrappers.
+    let renamed_premise =
+        PRODUCTION_MODULE.replace("detach_list_representation", "other_representation");
+    assert_ne!(renamed_premise, PRODUCTION_MODULE);
+    let without_premise = environment_from(&renamed_premise);
+    let program = unit(&base, "cJSON_DetachItemFromObject", &without_premise);
+    for wrapper in OBJECT_WRAPPERS {
+        assert_eq!(
+            status(&program, wrapper),
+            AnalysisStatus::Unknown,
+            "{wrapper} must refuse without detach_list_representation"
+        );
+    }
+    // Callers of keyed object wrappers never expand and stay Unknown (fail-closed).
+    for body in [
+        "struct cJSON *p=dt_alloc(); struct cJSON *i=dt_alloc(); dt_store(p,i); p->child=i; struct cJSON *r=cJSON_DetachItemFromObject(p,\"k\"); dt_free(p); dt_free(r);",
+        "struct cJSON *p=dt_alloc(); struct cJSON *i=dt_alloc(); dt_store(p,i); p->child=i; cJSON_DeleteItemFromObject(p,\"k\"); dt_free(p);",
+        "struct cJSON *p=dt_alloc(); struct cJSON *i=dt_alloc(); dt_store(p,i); p->child=i; struct cJSON *r=cJSON_DetachItemFromObjectCaseSensitive(p,\"k\"); dt_free(p); dt_free(r);",
+        "struct cJSON *p=dt_alloc(); struct cJSON *i=dt_alloc(); dt_store(p,i); p->child=i; cJSON_DeleteItemFromObjectCaseSensitive(p,\"k\"); dt_free(p);",
+    ] {
+        let source = format!("{base}\n{DECLARATIONS}\nvoid subject(void) {{ {body} }}");
+        let program = unit(&source, "subject", &environment());
+        assert_eq!(
+            status(&program, "subject"),
+            AnalysisStatus::Unknown,
+            "keyed caller must stay Unknown (no string-key membership): {body}"
         );
     }
 }

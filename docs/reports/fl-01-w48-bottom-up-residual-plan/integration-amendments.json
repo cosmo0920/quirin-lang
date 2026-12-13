@@ -1,0 +1,49 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "FL-01",
+  "base": "56f0bf31b",
+  "measured_tip": "f6c7619d1",
+  "profiles": [],
+  "increment_paragraph": "**FL-01 (2026-12-13, base `56f0bf31b`, tip `f6c7619d1`; [report](../../reports/fl-01-w48-bottom-up-residual-plan/README.md)).** First sound slice of `W48-BOTTOM-UP-RESIDUAL-PLAN`. Gateway rule 33 gains checked string-keyed removed-selection frames. A keyed detach `F` (`R *T = W(P, K); return D(P, T);`) sits over the exact read-only `child`/`next`/`string` lookup `get_object_item` and its exact wrapper (flag `0`/`1` or `((T)0|1)`); a keyed release `G` is `X(F(P, K));`. The frame is admitted only through the Lean-bound `accept_keyed_frame` (eight required facts). Callers never expand (`caller_expands(Keyed) = false`), and no contract is published. A fresh BASE/TIP `quirin-audit current` run over the pinned `cJSON.c` and its only production caller unit moves exactly `cJSON_DetachItemFromObject`, `cJSON_DetachItemFromObjectCaseSensitive`, `cJSON_DeleteItemFromObject` and `cJSON_DeleteItemFromObjectCaseSensitive` from Unknown to Safe, each conditional on `detach_list_representation` and the `get_object_item` declaration. NULL dictionaries are unchanged, and the pinned corpus was not run. The first TIP run moved nothing: the retained fixture had misspelled cJSON's `false`/`true` flag, and the reader and fixture are now fixed to the production text. `QCore.KeyedRemovedSelection` adds 15 audited theorems (Lean audits 652 to 653). Caller key resolution and comparator effects stay open.",
+  "status_edits": [
+    {
+      "section": "### Conformance, proof and corpus",
+      "old": "toolchain **`leanprover/lean4:v4.35.0`**; **652** audits",
+      "new": "toolchain **`leanprover/lean4:v4.35.0`**; **653** audits"
+    }
+  ],
+  "ledger": [
+    {
+      "id": "W48-BOTTOM-UP-RESIDUAL-PLAN",
+      "operation": "amend",
+      "source": "docs/reports/fl-01-w48-bottom-up-residual-plan/README.md",
+      "text": "AMENDED FL-01 (base 56f0bf31b, tip f6c7619d1, gateway rule 33): the cJSON object Removed-result transport is closed for the wrappers' own rows. Checked string-keyed frames make cJSON_DetachItemFromObject, cJSON_DetachItemFromObjectCaseSensitive, cJSON_DeleteItemFromObject and cJSON_DeleteItemFromObjectCaseSensitive Safe, conditional on detach_list_representation and the get_object_item declaration. Fresh BASE/TIP current-route run over the pinned cJSON.c and rdkafka_sasl_oauthbearer_oidc.c: exactly these four rows Unknown→Safe, NULL dictionaries unchanged; the pinned corpus was not run (predicted +4 Safe, those rows only), and no planner figure is claimed. QCore.KeyedRemovedSelection has 15 audited theorems. REMAINING, and only this: (1) caller-side string-key membership: keyed frames never expand, so the oauthbearer callers of cJSON_DeleteItemFromObjectCaseSensitive stay Unknown until a caller's key resolves to the chain's first matching child; (2) the logger's own rows (rd_kafka_log0/rd_kafka_log_buf, logger-effects-v1's 15 obligations) and the three caller-frame premises; (3) the scheduler residuals SCHED-DESTROYER-PREMISES, SCHED-CLEANUP-NULL-TRAVERSAL and SCHED-CLEANUP-CALLER-DRAIN, plus the uncleared mk_thread TLS key; (4) the eleven remaining single-leaf bodies named in the W48-BU-SINGLE-LEAF-BODIES amendment above (XXH32/XXH64_digest_endian under W48-RETURN-CALL-DECAYED-MEMBER, rd_kafka_queue_get_sasl, rd_kafka_broker_ApiVersion_at_least, thrd_setname, rd_kafka_MemberDescription_copy, rd_kafka_group_result_copy, rd_kafka_topic_partition_list_grow, rd_map_init, mk_iov_free_marked, rd_kafka_topic_partition_list_cmp); (5) the full CMetrics getter chain (named CMT-MAP-METRIC-GET-OWNERSHIP-CHAIN above, not a registered id), mtx_destroy (CG25-IN-PLACE-RESIDUAL-PAIRS) and W48-EXACT-RETURN-WITNESS-PRECISION; (6) pointer/status carriers, unsupported casts/stores/effects, configured unresolved end identities and source-binding/guarded truth obligations. DISCHARGE: each numbered item with audited Rust/Lean and a fresh BASE/TIP measurement; census quantities are never promised gains."
+    },
+    {
+      "id": "DETACH-RESULT-WRAPPER-COMPOSITION",
+      "operation": "amend",
+      "source": "docs/reports/fl-01-w48-bottom-up-residual-plan/README.md",
+      "text": "AMENDED FL-01 (tip f6c7619d1): the four object wrappers' own rows are discharged. Checked keyed frames (rule 33) make cJSON_DetachItemFromObject[CaseSensitive] and cJSON_DeleteItemFromObject[CaseSensitive] Safe on the pinned cJSON.c (fresh BASE/TIP, those four rows only). REMAINING: caller key resolution (keyed frames never expand) and the guarded/lifetime combinations, which remain refused."
+    },
+    {
+      "id": "DETACH-LOOKUP-MEMBERSHIP",
+      "operation": "amend",
+      "source": "docs/reports/fl-01-w48-bottom-up-residual-plan/README.md",
+      "text": "NARROWED by FL-01: string-keyed lookup now has a checked frame. read_keyed matches get_object_item's exact read-only child/next/string traversal, and QCore.KeyedRemovedSelection proves a keyed selection is a chain member. This decides the four object wrapper rows. Remaining here: a caller resolving a key (none expands), nonliteral/formal caller indices, opaque defining-typedef caller record aliases, successor-link closure through contained children, and wrapper callers outside the main-source or W44 callee scope."
+    },
+    {
+      "id": "DETACH-LIST-REPRESENTATION-CLOSURE",
+      "operation": "append",
+      "source": "docs/reports/fl-01-w48-bottom-up-residual-plan/README.md",
+      "text": "FL-01 adds four Safe dependents: the cJSON object detach/delete wrappers, each resting on the unchanged DeclaredAssumption. No closure is claimed."
+    },
+    {
+      "id": "KEYED-LOOKUP-COMPARATOR-EFFECTS",
+      "operation": "register",
+      "source": "docs/reports/fl-01-w48-bottom-up-residual-plan/README.md",
+      "recorded_by": "FL-01",
+      "title": "Check the keyed lookup's comparator calls leave the child/next chain unchanged",
+      "text": "Rule 33's keyed frame (FL-01, legacy_lookup::read_keyed) accepts any identifier as the two comparators in get_object_item's loop conditions (strcmp and case_insensitive_strcmp in cJSON). It does not check that they leave the parent's child/next chain unchanged. That trust is the body-reading trust rule 13a already places in get_object_item's borrowed-from declaration (loop-condition calls are not read). The four promoted cJSON object wrapper rows rest on it. DISCHARGE: require each comparator to have an in-force declaration or a checked body with no store or call that can reach the record (borrowed arguments, scalar result, no container or global effect), with Lean parity and a fresh measurement; otherwise refuse."
+    }
+  ]
+}
