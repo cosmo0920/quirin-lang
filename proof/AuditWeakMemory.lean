@@ -47,3 +47,9 @@ import QCore.WeakMemory
 #print axioms QCore.WeakMemory.release_sequence_ends_at_foreign_store
 #print axioms QCore.WeakMemory.cas_weak_loop_accepted
 #print axioms QCore.WeakMemory.litmus_vectors_hold
+#print axioms QCore.WeakMemory.certify_some_iff
+#print axioms QCore.WeakMemory.certify_none_iff
+#print axioms QCore.WeakMemory.certified_model_is_c11_n1570
+#print axioms QCore.WeakMemory.certified_event_count
+#print axioms QCore.WeakMemory.invalid_execution_obtains_no_certificate
+#print axioms QCore.WeakMemory.certified_model_fields_nonempty

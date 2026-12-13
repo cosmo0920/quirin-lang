@@ -27,14 +27,15 @@ use qcore_core::execution_coverage::{
     ProgramVerdict, check_program_executions,
 };
 use qcore_core::{
-    AtomicPublicationCertificate as CoreCertificate, AtomicPublicationProgram, MemoryOrder,
-    check_atomic_publication,
+    AtomicPublicationCertificate as CoreCertificate, AtomicPublicationProgram,
+    C11_N1570_ATOMIC_MODEL, MemoryModelIdentity, MemoryOrder, check_atomic_publication,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AtomicPublicationCertificate {
     pub property: &'static str,
     pub semantic_profile: &'static str,
+    pub memory_model: MemoryModelIdentity,
     pub scope: &'static str,
     pub evidence_version: &'static str,
     pub assumptions: Vec<&'static str>,
@@ -88,9 +89,11 @@ pub fn check_atomic_publication_source(
             ProgramVerdict::RaceFree(evidence) => evidence,
             other => return Err(AtomicPublicationRefusal::ExecutionCoverage(Box::new(other))),
         };
+    let memory_model = model.execution.model;
     Ok(AtomicPublicationCertificate {
         property: "successful release/acquire publication orders one payload write before one payload read",
         semantic_profile: "c11-bounded-atomic-publication-v1",
+        memory_model,
         scope: source.scope,
         evidence_version: "ct41-sync-model-v1",
         assumptions: covered_assumptions(),
@@ -181,6 +184,7 @@ pub enum AtomicPublicationVerdict {
     Safe(Box<AtomicPublicationCertificate>),
     Unknown {
         refusal: AtomicPublicationRefusal,
+        memory_model: MemoryModelIdentity,
         assumptions: Vec<&'static str>,
     },
 }
@@ -191,6 +195,15 @@ impl AtomicPublicationVerdict {
         match self {
             Self::Safe(_) => "Safe",
             Self::Unknown { .. } => "Unknown",
+        }
+    }
+
+    /// The weak-memory model identity this verdict was decided under.
+    #[must_use]
+    pub fn memory_model(&self) -> MemoryModelIdentity {
+        match self {
+            Self::Safe(certificate) => certificate.memory_model,
+            Self::Unknown { memory_model, .. } => *memory_model,
         }
     }
 
@@ -213,6 +226,7 @@ pub fn atomic_publication_verdict(
         Ok(certificate) => AtomicPublicationVerdict::Safe(Box::new(certificate)),
         Err(refusal) => AtomicPublicationVerdict::Unknown {
             refusal,
+            memory_model: C11_N1570_ATOMIC_MODEL,
             assumptions: publication_assumptions(),
         },
     }

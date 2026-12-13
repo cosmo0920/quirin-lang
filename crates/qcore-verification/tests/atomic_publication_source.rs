@@ -93,6 +93,15 @@ fn extracted_release_acquire_source_is_checked_by_the_core_model() {
         certificate.semantic_profile,
         "c11-bounded-atomic-publication-v1"
     );
+    assert_eq!(certificate.memory_model, qcore_core::C11_N1570_ATOMIC_MODEL);
+    assert_eq!(
+        certificate.model.execution.model,
+        qcore_core::C11_N1570_ATOMIC_MODEL
+    );
+    assert_eq!(
+        certificate.execution_coverage.memory_model,
+        qcore_core::C11_N1570_ATOMIC_MODEL
+    );
     assert!(
         certificate
             .model
@@ -178,6 +187,7 @@ fn cg19_publication_verdict_gates_on_the_composed_check() {
     let all_executions = qcore_c_gateway::atomic_source_route::ALL_EXECUTIONS_ASSUMPTION;
     let safe = verdict(SOURCE);
     assert_eq!(safe.status(), "Safe");
+    assert_eq!(safe.memory_model(), qcore_core::C11_N1570_ATOMIC_MODEL);
     assert!(safe.assumptions().contains(&all_executions));
     assert!(!safe.assumptions().contains(&single_graph));
     // A model refusal and a source refusal are both Unknown, with the
@@ -193,6 +203,7 @@ fn cg19_publication_verdict_gates_on_the_composed_check() {
             "{control}"
         );
         assert_eq!(unknown.status(), "Unknown");
+        assert_eq!(unknown.memory_model(), qcore_core::C11_N1570_ATOMIC_MODEL);
         assert!(unknown.assumptions().contains(&single_graph));
         assert!(!unknown.assumptions().contains(&all_executions));
     }

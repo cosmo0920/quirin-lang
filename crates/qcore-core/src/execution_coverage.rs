@@ -83,9 +83,9 @@
 use std::collections::BTreeSet;
 
 use crate::weak_memory::{
-    C11Execution, CompareExchangeStrength, FenceScope, MemoryEvent, MemoryEventId, MemoryEventKind,
-    MemoryLocation, MemoryOrder, MemoryThreadId, RelationEdge, WeakMemoryError,
-    check_c11_execution, derived_synchronizes_with,
+    C11_N1570_ATOMIC_MODEL, C11Execution, CompareExchangeStrength, FenceScope, MemoryEvent,
+    MemoryEventId, MemoryEventKind, MemoryLocation, MemoryModelIdentity, MemoryOrder,
+    MemoryThreadId, RelationEdge, WeakMemoryError, check_c11_execution, derived_synchronizes_with,
 };
 
 /// A thread-local register.
@@ -214,6 +214,7 @@ pub enum CoverageUnknown {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CoverageEvidence {
     pub standard: &'static str,
+    pub memory_model: MemoryModelIdentity,
     pub bounds: CoverageBounds,
     pub threads: usize,
     pub event_bound: usize,
@@ -264,6 +265,15 @@ impl ProgramVerdict {
             Self::RaceFree(_) => "RaceFree",
             Self::Race { .. } => "Race",
             Self::Unknown(_) => "Unknown",
+        }
+    }
+
+    /// The weak-memory model identity this verdict was decided under.
+    #[must_use]
+    pub fn memory_model(&self) -> MemoryModelIdentity {
+        match self {
+            Self::RaceFree(evidence) | Self::Race { evidence, .. } => evidence.memory_model,
+            Self::Unknown(_) => C11_N1570_ATOMIC_MODEL,
         }
     }
 }
@@ -841,6 +851,7 @@ pub fn check_program_executions(
     }
     let evidence = CoverageEvidence {
         standard: EXECUTION_COVERAGE_STANDARD,
+        memory_model: C11_N1570_ATOMIC_MODEL,
         bounds,
         threads: fragment.threads.len(),
         event_bound: events,

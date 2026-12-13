@@ -425,6 +425,7 @@ fn concurrent_kernel_compatibility_paths_are_core_types() {
     }
     same_type!(concurrency, ConcurrencyCertificate);
     same_type!(weak_memory, C11ExecutionCertificate);
+    same_type!(weak_memory, MemoryModelIdentity);
     same_type!(native_concurrency, NativeExecutionCertificate);
     same_type!(translation_validation, TranslationCertificate);
     same_type!(research_closure, ResearchClosureCertificate);

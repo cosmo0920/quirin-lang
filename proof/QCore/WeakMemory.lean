@@ -777,4 +777,80 @@ theorem litmus_vectors_hold :
     litmusVectors.all (fun v => check v.2.1 == v.2.2) = true := by
   decide
 
+/-! ## Certificate and model identity (card FQ-01 / `G1-WM-CERTIFICATE-MODEL-IDENTITY`) -/
+
+/-- Weak-memory model identity carried on every certificate and verdict
+(`qcore_core::weak_memory::MemoryModelIdentity`, R-WM1). -/
+structure ModelIdentity where
+  standard : String
+  fragment : String
+  checkerVersion : String
+deriving DecidableEq, Repr
+
+/-- The single weak-memory model admitted by `check` (`C11_N1570_ATOMIC_MODEL`). -/
+def c11N1570AtomicModel : ModelIdentity :=
+  { standard := "C11 (N1570)"
+    fragment := "atomic-fragment"
+    checkerVersion := "qcore-weak-memory-v1" }
+
+/-- Execution certificate returned when `check` accepts (`C11ExecutionCertificate`). -/
+structure Certificate where
+  model : ModelIdentity
+  eventCount : Nat
+  happensBefore : List (Nat × Nat)
+deriving DecidableEq, Repr
+
+/-- Certify an execution: returns a certificate carrying `c11N1570AtomicModel`
+exactly when `check x = []`, and `none` (fail-closed) otherwise. -/
+def certify (x : Execution) : Option Certificate :=
+  if check x == [] then
+    some { model := c11N1570AtomicModel, eventCount := x.events.length, happensBefore := x.hb }
+  else
+    none
+
+theorem certify_some_iff (x : Execution) :
+    (certify x).isSome = true ↔ check x = [] := by
+  unfold certify
+  cases h : check x with
+  | nil => simp
+  | cons _ _ => simp
+
+theorem certify_none_iff (x : Execution) :
+    certify x = none ↔ check x ≠ [] := by
+  unfold certify
+  cases h : check x with
+  | nil => simp
+  | cons _ _ => simp
+
+theorem certified_model_is_c11_n1570 (x : Execution) (c : Certificate)
+    (h : certify x = some c) : c.model = c11N1570AtomicModel := by
+  unfold certify at h
+  cases hc : check x with
+  | nil =>
+    simp [hc] at h
+    rw [← h]
+  | cons _ _ =>
+    simp [hc] at h
+
+theorem certified_event_count (x : Execution) (c : Certificate)
+    (h : certify x = some c) : c.eventCount = x.events.length := by
+  unfold certify at h
+  cases hc : check x with
+  | nil =>
+    simp [hc] at h
+    rw [← h]
+  | cons _ _ =>
+    simp [hc] at h
+
+theorem invalid_execution_obtains_no_certificate (x : Execution)
+    (h : check x ≠ []) : certify x = none :=
+  (certify_none_iff x).mpr h
+
+theorem certified_model_fields_nonempty (x : Execution) (c : Certificate)
+    (h : certify x = some c) :
+    c.model.standard ≠ "" ∧ c.model.fragment ≠ "" ∧ c.model.checkerVersion ≠ "" := by
+  have hm := certified_model_is_c11_n1570 x c h
+  rw [hm]
+  decide
+
 end QCore.WeakMemory

@@ -203,10 +203,10 @@ pub use translation_validation::{
     TranslationCertificate, TranslationValidationError, validate_cfg_boundary, validate_translation,
 };
 pub use weak_memory::{
-    C11Execution, C11ExecutionCertificate, CompareExchangeStrength, FenceScope, MemoryEvent,
-    MemoryEventId, MemoryEventKind, MemoryLocation, MemoryOrder, MemoryThreadId, RelationEdge,
-    WeakMemoryError, check_c11_execution, compare_exchange_failure_admitted,
-    event_order_represented,
+    C11_N1570_ATOMIC_MODEL, C11Execution, C11ExecutionCertificate, CompareExchangeStrength,
+    FenceScope, MemoryEvent, MemoryEventId, MemoryEventKind, MemoryLocation, MemoryModelIdentity,
+    MemoryOrder, MemoryThreadId, RelationEdge, WeakMemoryError, check_c11_execution,
+    compare_exchange_failure_admitted, event_order_represented,
 };
 
 pub mod chunk_lifecycle;
