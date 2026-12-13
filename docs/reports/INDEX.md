@@ -716,6 +716,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fl-03-w44-callee-no-corpus-body](fl-03-w44-callee-no-corpus-body/README.md) | FL-03: W44-CALLEE-NO-CORPUS-BODY, OpenSSL slice |
 
+| [fl-04-premise-flow-production-discharge](fl-04-premise-flow-production-discharge/README.md) | FL-04: PREMISE-FLOW-PRODUCTION-DISCHARGE (first slice) |
+
 | [flb-sds-realloc-contracts](flb-sds-realloc-contracts/README.md) | FLB-SDS-REALLOC-CONTRACTS |
 
 | [fluent-bit-contracts-2026-09-05](archive/language-and-tooling/fluent-bit-contracts-2026-09-05/README.md) | QCore contracts against actual Fluent Bit source — 2026-09-05 |

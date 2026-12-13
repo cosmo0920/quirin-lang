@@ -478,6 +478,7 @@ import QCore.PointerStore
 import QCore.PointerStoreDerived
 import QCore.PointerTypedefMember
 import QCore.PremiseFlow
+import QCore.PremiseFlowConsumer
 import QCore.PremiseFormula
 import QCore.PremiseFormula.CjsonGuardedSymbols
 import QCore.PremiseFormula.CjsonTypedAtoms
@@ -725,6 +726,7 @@ import QCore.Vectors.DerivedNullPremiseAndLiteralFallbackVectors
 import QCore.Vectors.FunctionLinkerParityVectors
 import QCore.Vectors.FunctionTypedefAbiVectors
 import QCore.Vectors.OutlivingStoreRefusalVectors
+import QCore.Vectors.PremiseFlowConsumerVectors
 import QCore.Vectors.ReferenceBodyValidationVectors
 import QCore.Vectors.RefusedBindingPoisonVectors
 import QCore.Vectors.ReturnExpressionEvaluationVectors

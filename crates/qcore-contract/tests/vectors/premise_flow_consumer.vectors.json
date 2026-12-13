@@ -1,0 +1,574 @@
+{
+  "lean_audit": "AuditPremiseFlowConsumer.lean",
+  "lean_module": "QCore.PremiseFlowConsumer",
+  "module": "premise_flow_consumer",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 10,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "discharged"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "corresponded"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "active_epoch_positive"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "epoch_matches"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "context_complete"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "context_matches"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "revoked"
+        }
+      ],
+      "lean_fn": "safeAdmitted",
+      "lean_output_type": "Bool",
+      "name": "safe_admission",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "sa_all_admitted",
+          "input": {
+            "active_epoch_positive": true,
+            "context_complete": true,
+            "context_matches": true,
+            "corresponded": true,
+            "discharged": true,
+            "epoch_matches": true,
+            "revoked": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "sa_flip_discharged",
+          "input": {
+            "active_epoch_positive": true,
+            "context_complete": true,
+            "context_matches": true,
+            "corresponded": true,
+            "discharged": false,
+            "epoch_matches": true,
+            "revoked": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "sa_flip_corresponded",
+          "input": {
+            "active_epoch_positive": true,
+            "context_complete": true,
+            "context_matches": true,
+            "corresponded": false,
+            "discharged": true,
+            "epoch_matches": true,
+            "revoked": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "sa_flip_active_epoch_positive",
+          "input": {
+            "active_epoch_positive": false,
+            "context_complete": true,
+            "context_matches": true,
+            "corresponded": true,
+            "discharged": true,
+            "epoch_matches": true,
+            "revoked": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "sa_flip_epoch_matches",
+          "input": {
+            "active_epoch_positive": true,
+            "context_complete": true,
+            "context_matches": true,
+            "corresponded": true,
+            "discharged": true,
+            "epoch_matches": false,
+            "revoked": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "sa_flip_context_complete",
+          "input": {
+            "active_epoch_positive": true,
+            "context_complete": false,
+            "context_matches": true,
+            "corresponded": true,
+            "discharged": true,
+            "epoch_matches": true,
+            "revoked": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "sa_flip_context_matches",
+          "input": {
+            "active_epoch_positive": true,
+            "context_complete": true,
+            "context_matches": false,
+            "corresponded": true,
+            "discharged": true,
+            "epoch_matches": true,
+            "revoked": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "sa_flip_revoked",
+          "input": {
+            "active_epoch_positive": true,
+            "context_complete": true,
+            "context_matches": true,
+            "corresponded": true,
+            "discharged": true,
+            "epoch_matches": true,
+            "revoked": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "sa_none",
+          "input": {
+            "active_epoch_positive": false,
+            "context_complete": false,
+            "context_matches": false,
+            "corresponded": false,
+            "discharged": false,
+            "epoch_matches": false,
+            "revoked": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "sa_all_true_revoked",
+          "input": {
+            "active_epoch_positive": true,
+            "context_complete": true,
+            "context_matches": true,
+            "corresponded": true,
+            "discharged": true,
+            "epoch_matches": true,
+            "revoked": true
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 32,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "any_refuted"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "flow_supported"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "guards_ok"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "alts_ok"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "terms_ok"
+        }
+      ],
+      "lean_fn": "classifyFlags",
+      "lean_output_type": "QCore.PremiseFlowConsumer.ConsumerOutcome",
+      "name": "classify",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "open",
+          "id": "cl_00000",
+          "input": {
+            "alts_ok": false,
+            "any_refuted": false,
+            "flow_supported": false,
+            "guards_ok": false,
+            "terms_ok": false
+          }
+        },
+        {
+          "expected": "open",
+          "id": "cl_00001",
+          "input": {
+            "alts_ok": false,
+            "any_refuted": false,
+            "flow_supported": false,
+            "guards_ok": false,
+            "terms_ok": true
+          }
+        },
+        {
+          "expected": "open",
+          "id": "cl_00010",
+          "input": {
+            "alts_ok": true,
+            "any_refuted": false,
+            "flow_supported": false,
+            "guards_ok": false,
+            "terms_ok": false
+          }
+        },
+        {
+          "expected": "open",
+          "id": "cl_00011",
+          "input": {
+            "alts_ok": true,
+            "any_refuted": false,
+            "flow_supported": false,
+            "guards_ok": false,
+            "terms_ok": true
+          }
+        },
+        {
+          "expected": "open",
+          "id": "cl_00100",
+          "input": {
+            "alts_ok": false,
+            "any_refuted": false,
+            "flow_supported": false,
+            "guards_ok": true,
+            "terms_ok": false
+          }
+        },
+        {
+          "expected": "open",
+          "id": "cl_00101",
+          "input": {
+            "alts_ok": false,
+            "any_refuted": false,
+            "flow_supported": false,
+            "guards_ok": true,
+            "terms_ok": true
+          }
+        },
+        {
+          "expected": "open",
+          "id": "cl_00110",
+          "input": {
+            "alts_ok": true,
+            "any_refuted": false,
+            "flow_supported": false,
+            "guards_ok": true,
+            "terms_ok": false
+          }
+        },
+        {
+          "expected": "open",
+          "id": "cl_00111",
+          "input": {
+            "alts_ok": true,
+            "any_refuted": false,
+            "flow_supported": false,
+            "guards_ok": true,
+            "terms_ok": true
+          }
+        },
+        {
+          "expected": "open",
+          "id": "cl_01000",
+          "input": {
+            "alts_ok": false,
+            "any_refuted": false,
+            "flow_supported": true,
+            "guards_ok": false,
+            "terms_ok": false
+          }
+        },
+        {
+          "expected": "open",
+          "id": "cl_01001",
+          "input": {
+            "alts_ok": false,
+            "any_refuted": false,
+            "flow_supported": true,
+            "guards_ok": false,
+            "terms_ok": true
+          }
+        },
+        {
+          "expected": "open",
+          "id": "cl_01010",
+          "input": {
+            "alts_ok": true,
+            "any_refuted": false,
+            "flow_supported": true,
+            "guards_ok": false,
+            "terms_ok": false
+          }
+        },
+        {
+          "expected": "open",
+          "id": "cl_01011",
+          "input": {
+            "alts_ok": true,
+            "any_refuted": false,
+            "flow_supported": true,
+            "guards_ok": false,
+            "terms_ok": true
+          }
+        },
+        {
+          "expected": "open",
+          "id": "cl_01100",
+          "input": {
+            "alts_ok": false,
+            "any_refuted": false,
+            "flow_supported": true,
+            "guards_ok": true,
+            "terms_ok": false
+          }
+        },
+        {
+          "expected": "open",
+          "id": "cl_01101",
+          "input": {
+            "alts_ok": false,
+            "any_refuted": false,
+            "flow_supported": true,
+            "guards_ok": true,
+            "terms_ok": true
+          }
+        },
+        {
+          "expected": "open",
+          "id": "cl_01110",
+          "input": {
+            "alts_ok": true,
+            "any_refuted": false,
+            "flow_supported": true,
+            "guards_ok": true,
+            "terms_ok": false
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "cl_01111",
+          "input": {
+            "alts_ok": true,
+            "any_refuted": false,
+            "flow_supported": true,
+            "guards_ok": true,
+            "terms_ok": true
+          }
+        },
+        {
+          "expected": "refuted",
+          "id": "cl_10000",
+          "input": {
+            "alts_ok": false,
+            "any_refuted": true,
+            "flow_supported": false,
+            "guards_ok": false,
+            "terms_ok": false
+          }
+        },
+        {
+          "expected": "refuted",
+          "id": "cl_10001",
+          "input": {
+            "alts_ok": false,
+            "any_refuted": true,
+            "flow_supported": false,
+            "guards_ok": false,
+            "terms_ok": true
+          }
+        },
+        {
+          "expected": "refuted",
+          "id": "cl_10010",
+          "input": {
+            "alts_ok": true,
+            "any_refuted": true,
+            "flow_supported": false,
+            "guards_ok": false,
+            "terms_ok": false
+          }
+        },
+        {
+          "expected": "refuted",
+          "id": "cl_10011",
+          "input": {
+            "alts_ok": true,
+            "any_refuted": true,
+            "flow_supported": false,
+            "guards_ok": false,
+            "terms_ok": true
+          }
+        },
+        {
+          "expected": "refuted",
+          "id": "cl_10100",
+          "input": {
+            "alts_ok": false,
+            "any_refuted": true,
+            "flow_supported": false,
+            "guards_ok": true,
+            "terms_ok": false
+          }
+        },
+        {
+          "expected": "refuted",
+          "id": "cl_10101",
+          "input": {
+            "alts_ok": false,
+            "any_refuted": true,
+            "flow_supported": false,
+            "guards_ok": true,
+            "terms_ok": true
+          }
+        },
+        {
+          "expected": "refuted",
+          "id": "cl_10110",
+          "input": {
+            "alts_ok": true,
+            "any_refuted": true,
+            "flow_supported": false,
+            "guards_ok": true,
+            "terms_ok": false
+          }
+        },
+        {
+          "expected": "refuted",
+          "id": "cl_10111",
+          "input": {
+            "alts_ok": true,
+            "any_refuted": true,
+            "flow_supported": false,
+            "guards_ok": true,
+            "terms_ok": true
+          }
+        },
+        {
+          "expected": "refuted",
+          "id": "cl_11000",
+          "input": {
+            "alts_ok": false,
+            "any_refuted": true,
+            "flow_supported": true,
+            "guards_ok": false,
+            "terms_ok": false
+          }
+        },
+        {
+          "expected": "refuted",
+          "id": "cl_11001",
+          "input": {
+            "alts_ok": false,
+            "any_refuted": true,
+            "flow_supported": true,
+            "guards_ok": false,
+            "terms_ok": true
+          }
+        },
+        {
+          "expected": "refuted",
+          "id": "cl_11010",
+          "input": {
+            "alts_ok": true,
+            "any_refuted": true,
+            "flow_supported": true,
+            "guards_ok": false,
+            "terms_ok": false
+          }
+        },
+        {
+          "expected": "refuted",
+          "id": "cl_11011",
+          "input": {
+            "alts_ok": true,
+            "any_refuted": true,
+            "flow_supported": true,
+            "guards_ok": false,
+            "terms_ok": true
+          }
+        },
+        {
+          "expected": "refuted",
+          "id": "cl_11100",
+          "input": {
+            "alts_ok": false,
+            "any_refuted": true,
+            "flow_supported": true,
+            "guards_ok": true,
+            "terms_ok": false
+          }
+        },
+        {
+          "expected": "refuted",
+          "id": "cl_11101",
+          "input": {
+            "alts_ok": false,
+            "any_refuted": true,
+            "flow_supported": true,
+            "guards_ok": true,
+            "terms_ok": true
+          }
+        },
+        {
+          "expected": "refuted",
+          "id": "cl_11110",
+          "input": {
+            "alts_ok": true,
+            "any_refuted": true,
+            "flow_supported": true,
+            "guards_ok": true,
+            "terms_ok": false
+          }
+        },
+        {
+          "expected": "refuted",
+          "id": "cl_11111",
+          "input": {
+            "alts_ok": true,
+            "any_refuted": true,
+            "flow_supported": true,
+            "guards_ok": true,
+            "terms_ok": true
+          }
+        }
+      ]
+    }
+  ]
+}
