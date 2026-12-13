@@ -1,0 +1,9 @@
+#!/bin/sh
+# $1 = tree root, $2 = label
+cd "$1" || exit 2
+for pair in pb_decode:pb_decode pb_encode:pb_encode; do
+  f=${pair%%:*}; e=${pair##*:}
+  FQ17_SOURCES=/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/fq-17/private/measure/$f.i FQ17_ENTRY=$e \
+    cargo test -p qcore-c-gateway --test fq17_units -- --nocapture > /home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/fq-17/private/measure/$2-$f.log 2>&1
+  echo "$2 $f exit=$?"
+done
