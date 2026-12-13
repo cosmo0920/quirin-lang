@@ -194,6 +194,21 @@ fn rename(state: &mut AbstractState, from: usize, into: usize) {
     }
     super::released_binding_route::rename(state, from, into);
     replace_in(&mut state.published, from, into);
+    // Card FBA-4 (`LERI-PUBLISHED-ARM-LINK-MEMBER`): the published link member
+    // follows its site; disagreement or an unrecorded side drops it.
+    match (
+        state.published_members.remove(&from),
+        state.published_members.get(&into),
+    ) {
+        (Some(member), None) if !into_present => {
+            state.published_members.insert(into, member);
+        }
+        (Some(member), Some(existing)) if existing == &member => {}
+        (None, Some(_)) if !from_present => {}
+        _ => {
+            state.published_members.remove(&into);
+        }
+    }
     // Card FORGET-PUBLISHED-STALE-MARK: the may-published set follows.
     replace_in(&mut state.published_may, from, into);
     // Card FORGET-MARK-BORROWED-USE: the forget marks follow.

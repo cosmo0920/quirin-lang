@@ -78,6 +78,7 @@ pub(super) fn publish(state: &mut AbstractState, site: usize) {
 pub(super) fn unpublish(state: &mut AbstractState, site: usize) {
     state.published.remove(&site);
     state.published_may.remove(&site);
+    state.published_members.remove(&site);
 }
 
 /// The join of the may-published sets: a site some arriving path published.
@@ -99,6 +100,7 @@ pub(super) fn forgettable(state: &AbstractState) -> BTreeSet<usize> {
 pub(super) fn forget(state: &mut AbstractState) {
     state.published.clear();
     state.published_may.clear();
+    state.published_members.clear();
 }
 
 /// Whether some call of `cfg` applies an `ElementsReleased` clause.

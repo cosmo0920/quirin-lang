@@ -64,5 +64,13 @@ P-CRR-MEMBER and the Rust correspondence are trust boundary 28's, pinned by
 #print axioms QCore.ElementLinkPremises.a_memberless_destroyer_refuses
 #print axioms QCore.ElementLinkPremises.a_memberless_destroyer_takes_no_element
 
+-- Published arm (card FBA-4, LERI-PUBLISHED-ARM-LINK-MEMBER).
+#print axioms QCore.ElementLinkPremises.an_admitted_published_unlink_removes_the_object
+#print axioms QCore.ElementLinkPremises.a_mismatched_published_member_leaves_the_object_linked
+#print axioms QCore.ElementLinkPremises.an_unrecorded_publication_member_refuses
+#print axioms QCore.ElementLinkPremises.a_memberless_destroyer_takes_no_published_object
+#print axioms QCore.ElementLinkPremises.the_published_join_agrees
+#print axioms QCore.ElementLinkPremises.the_published_check_only_refuses
+
 -- The Rust vectors.
 #print axioms QCore.ElementLinkPremises.vectors_hold
