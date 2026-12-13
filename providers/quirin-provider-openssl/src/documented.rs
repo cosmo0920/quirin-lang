@@ -3879,6 +3879,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         registers_with_arg(2, "ssl_ctx_st.custom_ext_add_cb", 4),
         CUSTOM_EXT,
     ),
+    // Card FL-03 (W44-CALLEE-NO-CORPUS-BODY).
+    entry(
+        "SSL_CTX_check_private_key",
+        "SSL_CTX_use_certificate",
+        "1.0.2",
+        DOC_1_0_2,
+        Plain,
+    ),
     with(
         "SSL_CTX_free",
         "SSL_CTX_free",
@@ -4506,6 +4514,8 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "X509_LOOKUP_meth_set_shutdown",
         "x509_lookup_method_st.lookup_meth_shutdown",
     ),
+    // Card FL-03 (W44-CALLEE-NO-CORPUS-BODY).
+    entry("X509_NAME_cmp", "X509_cmp", "1.1.1", DOC_1_1_1, Plain),
     entry(
         "X509_STORE_CTX_get_current_cert",
         "X509_STORE_CTX_get_error",

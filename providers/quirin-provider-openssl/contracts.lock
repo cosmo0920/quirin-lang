@@ -344,6 +344,12 @@
       "pinned_at": "2026-11-18T14:56:16Z"
     },
     {
+      "function": "SSL_CTX_check_private_key",
+      "module": "openssl/ssl_ctx.qv",
+      "contract_sha256": "83b13f1106b956b67216f081e3557fd55bc3aefb362e3b7a93259fd7de5f177d",
+      "pinned_at": "2026-12-13T10:23:10Z"
+    },
+    {
       "function": "SSL_CTX_free",
       "module": "openssl/ssl.qv",
       "contract_sha256": "8e0a0713601fec19568909d5a6a32cc9253bd05b0bd3f947418eaab5755a743c",
@@ -840,6 +846,12 @@
       "module": "openssl/x509_lookup_slots.qv",
       "contract_sha256": "de933860d57b6ff9cca59d63deb489dd8e8600cef6f236edbdff90f292889b03",
       "pinned_at": "2026-11-20T06:22:15Z"
+    },
+    {
+      "function": "X509_NAME_cmp",
+      "module": "openssl/x509_store.qv",
+      "contract_sha256": "c63e50b29b7cd254935f003b552d84f97c1170896793df75d270e0afd329e15a",
+      "pinned_at": "2026-12-13T10:23:10Z"
     },
     {
       "function": "X509_STORE_CTX_get_current_cert",

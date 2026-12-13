@@ -58,6 +58,10 @@ mod c_identity_unbalanced_body;
 #[path = "cfl_mpack_external_declarations/w44_callee_remainder.rs"]
 mod w44_callee_remainder;
 
+/// Card FL-03 (W44-CALLEE-NO-CORPUS-BODY OpenSSL slice) controls.
+#[path = "cfl_mpack_external_declarations/w44_openssl_slice.rs"]
+mod w44_openssl_slice;
+
 const LIBC_MEMORY: &str =
     include_str!("../../../providers/quirin-provider-libc/contracts/libc/memory.qv");
 const MPACK_WRITER: &str =
