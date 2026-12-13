@@ -305,6 +305,15 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
             "volatile-member-access",
         ],
     },
+    // --- Card FQ-12 (rule 61a) ---
+    RuleEntryPoint {
+        rule_id: "61a",
+        entry_point: "typedef_alias_actual::AliasBases::tag_for_member",
+        adversarial_case_ids: &[
+            "typedef-alias-actual-released-base",
+            "typedef-alias-actual-custody-position",
+        ],
+    },
 ];
 
 /// Assert that every rule in `qcore_c_gateway::gateway_rules::REGISTRY` is

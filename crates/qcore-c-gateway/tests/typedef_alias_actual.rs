@@ -24,6 +24,9 @@
 
 use std::collections::BTreeMap;
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
     UnrestrictedLegacyResult, analyze_unrestricted_c11,
@@ -279,4 +282,89 @@ fn the_base_keeps_its_typed_read_obligation() {
            err = rd_kafka_snappy_compress_slice(w->msetw_rkb, slice, &ciov->iov_base, &ciov->iov_len); \
            return (err ? -1 : 0); }");
     assert_ne!(run.status, AnalysisStatus::Safe, "{run:?}");
+}
+
+/// Controls that are neither the measured shapes nor refusals: the keyword
+/// spelling of the measured call, a release of an alias-spelled member and its
+/// keyword spelling, and a base this body released.
+const CONTROLS: &[(&str, &str)] = &[
+    (
+        "keyword_spelling_gzip",
+        "int subject(struct rd_kafka_msgset_writer_s *msetw, rd_slice_t *slice, struct iovec *ciov) { \
+           rd_kafka_resp_err_t err; \
+           err = rd_kafka_gzip_compress(msetw->msetw_rkb, 1, slice, &ciov->iov_base, &ciov->iov_len); \
+           return (err ? -1 : 0); }",
+    ),
+    (
+        "release_alias_spelling",
+        "void subject(rd_kafka_msgset_writer_t *msetw) { free(msetw->msetw_rkb); }",
+    ),
+    (
+        "release_keyword_spelling",
+        "void subject(struct rd_kafka_msgset_writer_s *msetw) { free(msetw->msetw_rkb); }",
+    ),
+    (
+        "released_base_refused",
+        "int subject(rd_slice_t *slice, struct iovec *ciov) { \
+           rd_kafka_msgset_writer_t *w = malloc(sizeof *w); rd_kafka_resp_err_t err; \
+           if (w == 0) return -1; \
+           w->msetw_rkb = 0; free(w); \
+           err = rd_kafka_snappy_compress_slice(w->msetw_rkb, slice, &ciov->iov_base, &ciov->iov_len); \
+           return (err ? -1 : 0); }",
+    ),
+];
+
+/// Every case's verdict, complete diagnostic vector, source digest and
+/// contract digest, pinned by `locks/typedef_alias_actual.verdicts.lock`.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let contracts_sha = verdict_lock::canonical_contracts_sha256(&[
+        ("libc/memory.qv", LIBC_MEMORY),
+        ("librdkafka/compress_out.qv", RDKAFKA),
+    ]);
+    let mut session = verdict_lock::VerdictLockSession::new("typedef_alias_actual");
+    let named = |prefix: &str, label: &str| {
+        let slug = label
+            .chars()
+            .map(|ch| if ch.is_ascii_alphanumeric() { ch } else { '_' })
+            .collect::<String>();
+        format!("{prefix}_{slug}")
+    };
+    let cases = ACCEPTED
+        .iter()
+        .map(|(label, source)| (named("accepted", label), *source))
+        .chain(
+            REFUSED
+                .iter()
+                .map(|(label, source)| (named("refused", label), *source)),
+        )
+        .chain(
+            CONTROLS
+                .iter()
+                .map(|(label, source)| ((*label).to_owned(), *source)),
+        )
+        .collect::<Vec<_>>();
+    for (id, source) in &cases {
+        let measured = run(source);
+        let verdict = match measured.status {
+            AnalysisStatus::Safe => "Safe",
+            AnalysisStatus::Unsafe => "Unsafe",
+            AnalysisStatus::Unknown => "Unknown",
+            AnalysisStatus::Pending => "Pending",
+        };
+        session.record(
+            id.as_str(),
+            "subject",
+            "libc_memory+librdkafka_compress_out",
+            &contracts_sha,
+            &format!("{DECLARATIONS}\n{source}\n"),
+            verdict,
+            measured.descriptions,
+        );
+    }
+    assert_eq!(session.len(), 14);
+    session.verify_or_emit(include_str!("locks/typedef_alias_actual.verdicts.lock"));
 }

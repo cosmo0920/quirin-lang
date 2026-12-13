@@ -366,6 +366,38 @@
         "117",
         "QCore.InOutReallocSlot"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "typedef struct a61_s { void *p; } a61_t; void subject(void) { a61_t *w = q_alloc(); q_free(w); q_observe(w->p); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "typedef-alias-actual-released-base",
+      "origin": "rule 61a",
+      "reason": "A pointer member read at a Borrowed position through a struct-alias base this body already released: rule 61a recognises the actual, and W43's typed read of the base must still refuse the released identity.",
+      "rule_refs": [
+        "61a",
+        "QCore.TypedefAliasActual"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "typedef struct a61c_s { void *p; } a61c_t; void subject(a61c_t *w) { q_transfer(w->p); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "typedef-alias-actual-custody-position",
+      "origin": "rule 61a",
+      "reason": "A pointer member of a caller's struct-alias base handed to a consuming position: rule 61a reads aliases only where the position admits a read, so the custody position keeps its refusal.",
+      "rule_refs": [
+        "61a",
+        "QCore.TypedefAliasActual"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",

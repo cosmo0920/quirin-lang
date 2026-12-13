@@ -1,0 +1,146 @@
+{
+  "cases": {
+    "accepted_a_forward_and_a_defining_alias": {
+      "contracts": "libc_memory+librdkafka_compress_out",
+      "contracts_sha256": "eede86eae21f6714ded9b358bec4ba6d07875d135d227ff8a925d65d566c6336",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "905527579089f7bd66f69d880622ff6acd363d3d8e3c7b8bdd8d3655d48eeb29",
+      "verdict": "Safe"
+    },
+    "accepted_a_local_copy_of_a_formal": {
+      "contracts": "libc_memory+librdkafka_compress_out",
+      "contracts_sha256": "eede86eae21f6714ded9b358bec4ba6d07875d135d227ff8a925d65d566c6336",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f4c95dad673806e94574e2132d2b38c8203b11e5ffe72119ba55b21c6dd73eca",
+      "verdict": "Safe"
+    },
+    "accepted_gzip": {
+      "contracts": "libc_memory+librdkafka_compress_out",
+      "contracts_sha256": "eede86eae21f6714ded9b358bec4ba6d07875d135d227ff8a925d65d566c6336",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "27135cb8cf257c2342f1dfbfaff85b4ae9648a4ae454d482f5e65ec2fa96d040",
+      "verdict": "Safe"
+    },
+    "accepted_lz4": {
+      "contracts": "libc_memory+librdkafka_compress_out",
+      "contracts_sha256": "eede86eae21f6714ded9b358bec4ba6d07875d135d227ff8a925d65d566c6336",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "785c73f2116b5e4a98e6dff8e26b37c42ac718b83a41618946ef00fc3de36a3f",
+      "verdict": "Safe"
+    },
+    "accepted_snappy": {
+      "contracts": "libc_memory+librdkafka_compress_out",
+      "contracts_sha256": "eede86eae21f6714ded9b358bec4ba6d07875d135d227ff8a925d65d566c6336",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "be0c602e9ad0a2b1067cc3a58e54916aab91322afd24162a956d3ef742ebc4e6",
+      "verdict": "Safe"
+    },
+    "keyword_spelling_gzip": {
+      "contracts": "libc_memory+librdkafka_compress_out",
+      "contracts_sha256": "eede86eae21f6714ded9b358bec4ba6d07875d135d227ff8a925d65d566c6336",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ce3cfc31296bc398ea796b998d8735993ecf07ccf509e367b8d87757eb36e014",
+      "verdict": "Safe"
+    },
+    "refused_a_base_redeclared_in_an_inner_scope": {
+      "contracts": "libc_memory+librdkafka_compress_out",
+      "contracts_sha256": "eede86eae21f6714ded9b358bec4ba6d07875d135d227ff8a925d65d566c6336",
+      "diagnostics": [
+        "indirect memory access is outside the resource projection",
+        "local declaration may shadow a formal resource identity",
+        "local declaration may shadow a formal resource identity: `msetw` is not one declaration"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6364a96b379441f478f8920f14176db78896c191432cb590a75b8caa8b2459f0",
+      "verdict": "Unknown"
+    },
+    "refused_a_pointer_alias": {
+      "contracts": "libc_memory+librdkafka_compress_out",
+      "contracts_sha256": "eede86eae21f6714ded9b358bec4ba6d07875d135d227ff8a925d65d566c6336",
+      "diagnostics": [
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "716869b62633c97b69a71e9ad6685caf39cbc1fcbdf98441b3821fa66e81aa73",
+      "verdict": "Unknown"
+    },
+    "refused_a_qualified_declaration": {
+      "contracts": "libc_memory+librdkafka_compress_out",
+      "contracts_sha256": "eede86eae21f6714ded9b358bec4ba6d07875d135d227ff8a925d65d566c6336",
+      "diagnostics": [
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e5566cc7d80937d6993fbbff9c02cbb332a147e73d707604e484d0b554d0c122",
+      "verdict": "Unknown"
+    },
+    "refused_a_union_alias": {
+      "contracts": "libc_memory+librdkafka_compress_out",
+      "contracts_sha256": "eede86eae21f6714ded9b358bec4ba6d07875d135d227ff8a925d65d566c6336",
+      "diagnostics": [
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0620629448eff2dcea6935e14d9c0d548673486ac19428aa0616941b9573aa8c",
+      "verdict": "Unknown"
+    },
+    "refused_an_uncontracted_callee": {
+      "contracts": "libc_memory+librdkafka_compress_out",
+      "contracts_sha256": "eede86eae21f6714ded9b358bec4ba6d07875d135d227ff8a925d65d566c6336",
+      "diagnostics": [
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a14852d54f355f57abaf9f05d57684276f9fd70f056d3403f2b2f81f9b68bbb7",
+      "verdict": "Unknown"
+    },
+    "release_alias_spelling": {
+      "contracts": "libc_memory+librdkafka_compress_out",
+      "contracts_sha256": "eede86eae21f6714ded9b358bec4ba6d07875d135d227ff8a925d65d566c6336",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f043d4bb7eb68b40dfda1e1d0da773d9e027d9bd4c9b86fe4607439bba32c892",
+      "verdict": "Safe"
+    },
+    "release_keyword_spelling": {
+      "contracts": "libc_memory+librdkafka_compress_out",
+      "contracts_sha256": "eede86eae21f6714ded9b358bec4ba6d07875d135d227ff8a925d65d566c6336",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "555f42e8cbac7b41b44910bb2f014fa650af9c5ccba6291c22154f05bc4298b9",
+      "verdict": "Safe"
+    },
+    "released_base_refused": {
+      "contracts": "libc_memory+librdkafka_compress_out",
+      "contracts_sha256": "eede86eae21f6714ded9b358bec4ba6d07875d135d227ff8a925d65d566c6336",
+      "diagnostics": [
+        "UnknownAlias { variable: \"w\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7ab0ac4dc5658544d413e63efe3e586451dbdf2ab81f60ca69857d85902c5215",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "typedef_alias_actual"
+}
