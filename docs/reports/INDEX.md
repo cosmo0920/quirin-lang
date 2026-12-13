@@ -742,6 +742,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-05-return-call-actual-null-untracked-root](fq-05-return-call-actual-null-untracked-root/README.md) | FQ-05: RETURN-CALL-ACTUAL-NULL-UNTRACKED-ROOT |
 
+| [fq-06-gate-scope-read-census-floor](fq-06-gate-scope-read-census-floor/README.md) | FQ-06: GATE-SCOPE-READ-CENSUS-FLOOR |
+
 | [frame-holder-shadowed-name](archive/language-and-tooling/frame-holder-shadowed-name/README.md) | FRAME-HOLDER-SHADOWED-NAME |
 
 | [ft-1-followup-triage](ft-1-followup-triage/README.md) | FT-1: Follow-up triage (indices 0–292) |

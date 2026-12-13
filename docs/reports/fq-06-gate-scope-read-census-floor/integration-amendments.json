@@ -1,0 +1,17 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-06",
+ "base": "56f0bf31b",
+ "measured_tip": "f51a7e519",
+ "increment_paragraph": "**FQ-06 (GATE-SCOPE-READ-CENSUS-FLOOR).** Fixed `scripts/tests/test_gate_scope_census.py` so `unit_targets`/`unit_ids` filter to cargo test-run targets (`target.test`), removing 58 structurally untraceable root targets (53 examples, 1 custom-build, 1 `test=false` lib, 3 `test=false` bins; 0 in `read-census.json`) that inflated the denominator from 759 to 817 at `56f0bf31b` (749/759 = 98.68% observed, 10 unobserved), and replaced the opaque `0.9` float ratio in `test_the_census_covers_the_suite` with `check_census_coverage`, which fails closed on an empty census, majority unobserved, or >50 unobserved testable units while naming every unobserved unit and its `gate_read_census.py record --packages` command, and excuses test targets whose sources were added since `QUIRIN_CARD_GATE_BASE` on card gates (strict on `--landing`). Added 7 positive and negative controls in `CensusCoverageCheckControls`; no Rust, contract, or Lean changes. Scoped gate (no `--full`) on the card tip: see the report's gate table. Retires `GATE-SCOPE-READ-CENSUS-FLOOR`; `GATE-READ-CENSUS-REFRESH` remains open.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "GATE-SCOPE-READ-CENSUS-FLOOR",
+   "operation": "retire",
+   "why": "DISCHARGED by FQ-06 (f51a7e519): unit_targets/unit_ids in scripts/tests/test_gate_scope_census.py now filter to cargo test-run targets (target.test, excluding the 58 non-testable root targets that inflated 749/759 to 749/817 at 56f0bf31b), and test_the_census_covers_the_suite replaces the fixed 0.9 ratio with check_census_coverage, which fails closed on empty/majority-unobserved/>50 unobserved testable units while naming every unobserved unit and --packages hint, excuses card-added test targets under QUIRIN_CARD_GATE_BASE (strict on --landing), and adds 7 positive/negative unit controls with the Python suite green (929 tests, 0 failed).",
+   "source": "docs/reports/fq-06-gate-scope-read-census-floor/README.md"
+  }
+ ],
+ "profiles": []
+}
