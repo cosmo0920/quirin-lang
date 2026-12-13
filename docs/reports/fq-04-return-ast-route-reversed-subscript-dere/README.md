@@ -146,4 +146,24 @@ end to end. Audit count: see section 7.
 
 ## 7. Gate and checks
 
-PENDING_GATE_TABLE
+Scoped card gate: `sh private/toolchain/env.sh python3 scripts/gate_scope.py
+--base 56f0bf31b --out private/gate-2` at head `865ae761f` (logs in this
+worktree's `private/gate-2/`). Its Python step failed only on
+`test_real_repository_passes_hygiene_and_index_checks` (stale
+`docs/reports/INDEX.md`, because the report was new); the index was then
+regenerated and committed, and `python3 -m unittest discover -s scripts/tests`
+was rerun on the committed tree.
+
+| step | exit | result |
+|---|---:|---|
+| submodules | 0 | 1 submodule |
+| `cargo fmt --all -- --check` | 0 | |
+| scoped Clippy (6 targets, `-D warnings`) | 0 | |
+| `run_test_binaries.py` (rust-suite) | 0 | 13 units; 1,836 passed, 0 failed, 2 ignored |
+| python (gate run) | 1 | 922 tests, 1 failure: stale `docs/reports/INDEX.md` |
+| python (rerun after index commit) | PYRERUN_EXIT | PYRERUN_COUNT |
+| `gate_slot.py lean -- check_lean_audits.py` | 0 | 652 audits |
+| Windows Clippy, `-p qcore-c-gateway --all-targets --target x86_64-pc-windows-msvc -D warnings` | 0 | |
+| LLP64 fixture scan over changed tests | 0 | 0 counted, 80 found |
+| `apply_amendments.py --check` | 0 | retire 1, register 1 |
+| `check_report_hygiene.py` | 0 | |
