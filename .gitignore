@@ -11,3 +11,4 @@
 # hygiene"): never the shared scratchpad, never under /target/.
 /measure/
 /private/
+pin-lock-sets/

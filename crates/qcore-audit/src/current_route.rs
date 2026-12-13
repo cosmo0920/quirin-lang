@@ -254,7 +254,13 @@ fn linked_monkey(
 
 /// Run the route; `Ok(true)` when any unit hit a gateway failure.
 pub fn run_current_route(route: &CurrentRoute<'_>) -> Result<bool, String> {
-    run_current_route_with_options(route, None, None, false)
+    run_current_route_with_options(
+        route,
+        None,
+        None,
+        false,
+        crate::contract_revision::ContractScanMode::Strict,
+    )
 }
 
 /// Card **W45-AUDIT-CHECKPOINTS**: run the route, or, with `checkpoints`,
@@ -266,7 +272,13 @@ pub fn run_current_route_with_checkpoints(
     route: &CurrentRoute<'_>,
     checkpoints: Option<&crate::checkpoint_run::CheckpointOptions>,
 ) -> Result<bool, String> {
-    run_current_route_with_options(route, checkpoints, None, false)
+    run_current_route_with_options(
+        route,
+        checkpoints,
+        None,
+        false,
+        crate::contract_revision::ContractScanMode::Strict,
+    )
 }
 
 /// Run the configured current-revision route with optional `.qo` checkpoints
@@ -276,6 +288,7 @@ pub fn run_current_route_with_options(
     checkpoints: Option<&crate::checkpoint_run::CheckpointOptions>,
     function_linker_dir: Option<&Path>,
     verbose: bool,
+    contract_scan_mode: crate::contract_revision::ContractScanMode,
 ) -> Result<bool, String> {
     if checkpoints.is_some() && function_linker_dir.is_some() {
         return Err("checkpoint mode and function-linker mode are exclusive; choose one".into());
@@ -316,13 +329,14 @@ pub fn run_current_route_with_options(
             .map(Path::to_path_buf)
             .collect(),
     );
-    let mut audit = CurrentAudit::with_probe_databases(
+    let mut audit = CurrentAudit::with_probe_databases_and_scan_mode(
         &root,
         profile,
         route.contracts,
         route.mode,
         route.plugin_checkers,
         probe_databases,
+        contract_scan_mode,
     )?;
     audit.set_verbose(verbose);
     if let Some(selection) = route.selection {

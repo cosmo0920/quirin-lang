@@ -134,6 +134,7 @@ pub struct CurrentAudit {
     /// Card LIBRARY-VERSION-PROBE-ROUTE-DATABASE: the compile databases the
     /// library version probe reads, for every slice too.
     probe_databases: crate::library_version::ProbeDatabases,
+    contract_scan_mode: crate::contract_revision::ContractScanMode,
     verbose: bool,
 }
 
@@ -306,12 +307,34 @@ impl CurrentAudit {
         checkers: crate::user_plugins::PluginCheckers<'_>,
         probe_databases: crate::library_version::ProbeDatabases,
     ) -> Result<Self, String> {
+        Self::with_probe_databases_and_scan_mode(
+            checkout,
+            profile,
+            input,
+            mode,
+            checkers,
+            probe_databases,
+            crate::contract_revision::ContractScanMode::Strict,
+        )
+    }
+
+    /// [`Self::with_probe_databases`] with an explicit
+    /// [`crate::contract_revision::ContractScanMode`].
+    pub fn with_probe_databases_and_scan_mode(
+        checkout: &Path,
+        profile: &LoadedProfile,
+        input: &ContractInput,
+        mode: EvidenceMode,
+        checkers: crate::user_plugins::PluginCheckers<'_>,
+        probe_databases: crate::library_version::ProbeDatabases,
+        contract_scan_mode: crate::contract_revision::ContractScanMode,
+    ) -> Result<Self, String> {
         let checkout = checkout.canonicalize().map_err(|error| error.to_string())?;
         let revision = crate::checkout_head(&checkout)?;
         let mut contracts = input.load_for_audit()?;
         // Card W45-CONTRACT-REVISION-MODE: every pinned contract is compared
         // with its lock over the checkout's HEAD before any unit is analysed.
-        let pins = crate::contract_revision::apply_pins_probing(
+        let pins = crate::contract_revision::apply_pins_probing_with_mode(
             &mut contracts,
             &crate::contract_revision::ModuleOwners::for_manifest(
                 input.manifest_path(),
@@ -319,6 +342,7 @@ impl CurrentAudit {
             )?,
             &checkout,
             &probe_databases,
+            contract_scan_mode,
         )?;
         // Card CHUNKIO-META-LEN-BOUNDS-CONTRACTS: the bounds environment.
         crate::bounds_selection::select_for_route(
@@ -425,6 +449,7 @@ impl CurrentAudit {
             cross_unit_homes: Vec::new(),
             link_standing: None,
             probe_databases,
+            contract_scan_mode,
             verbose: false,
         })
     }
@@ -607,7 +632,7 @@ impl CurrentAudit {
             return Err("library slice has different user checker obligations".into());
         }
         let mut contracts = slice_input.load_for_audit()?;
-        let pins = crate::contract_revision::apply_pins_probing(
+        let pins = crate::contract_revision::apply_pins_probing_with_mode(
             &mut contracts,
             &crate::contract_revision::ModuleOwners::for_manifest(
                 slice_input.manifest_path(),
@@ -615,6 +640,7 @@ impl CurrentAudit {
             )?,
             &self.checkout,
             &self.probe_databases,
+            self.contract_scan_mode,
         )?;
         crate::bounds_selection::select_for_route(
             "configured",

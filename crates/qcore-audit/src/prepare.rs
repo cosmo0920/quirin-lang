@@ -172,6 +172,7 @@ struct Options {
     clear_cache: bool,
     fluent_bit_core: bool,
     fluent_bit_plugin: bool,
+    contract_scan_mode: Option<crate::contract_revision::ContractScanMode>,
 }
 
 impl Options {
@@ -230,6 +231,23 @@ fn parse(arguments: &[String]) -> Result<(Step, Options), String> {
         if flag == "--verbose" || flag == "-v" {
             options.verbose = true;
             index += 1;
+            continue;
+        }
+        if flag == "--contract-scan-mode" {
+            if step != Step::All {
+                return Err(format!(
+                    "--contract-scan-mode applies to `prepare --run`\n{USAGE}"
+                ));
+            }
+            if options.contract_scan_mode.is_some() {
+                return Err("--contract-scan-mode is given twice".into());
+            }
+            let raw = rest
+                .get(index + 1)
+                .ok_or("--contract-scan-mode requires `strict`, `signature`, or `loose`")?;
+            options.contract_scan_mode =
+                Some(crate::contract_revision::ContractScanMode::parse(raw)?);
+            index += 2;
             continue;
         }
         if flag == "--no-function-linker" {
@@ -1406,6 +1424,12 @@ fn chained_current_arguments(
     if options.use_default_fragments() {
         let fragments_dir = output.join("function-fragments");
         current.extend(["--function-linker".into(), text(&fragments_dir)?.into()]);
+    }
+    if let Some(scan_mode) = options.contract_scan_mode {
+        current.extend([
+            "--contract-scan-mode".into(),
+            scan_mode.as_str().into(),
+        ]);
     }
     if options.verbose
         && !options

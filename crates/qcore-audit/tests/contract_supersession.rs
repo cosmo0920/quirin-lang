@@ -333,11 +333,8 @@ fn the_window_keeps_at_most_five_lock_sets_on_disk() {
     assert_eq!(tie_of(&root), revision(5));
     assert!(pin_window::check(&root).unwrap().is_empty());
     assert!(
-        root.join(format!(
-            "pin-lock-sets/{}/crate/contracts.lock",
-            revision(1)
-        ))
-        .is_file()
+        !root.join("pin-lock-sets").exists(),
+        "pin-lock-sets directory must never be created on disk"
     );
     // A sixth set is refused, and nothing is written.
     let before = fs::read(pin_window::manifest_path(&root)).unwrap();
@@ -349,7 +346,7 @@ fn the_window_keeps_at_most_five_lock_sets_on_disk() {
     let (window, retired) = pin_window::add(&root, &revision(6), true).unwrap();
     assert_eq!(retired.unwrap().fluent_bit_revision, revision(1));
     assert_eq!(window.latest(), revision(6));
-    assert!(!root.join(format!("pin-lock-sets/{}", revision(1))).exists());
+    assert!(!root.join("pin-lock-sets").exists());
     assert!(pin_window::check(&root).unwrap().is_empty());
     let read = PinLockWindow::read(&pin_window::manifest_path(&root)).unwrap();
     assert_eq!(
@@ -365,19 +362,186 @@ fn the_window_keeps_at_most_five_lock_sets_on_disk() {
             revision(6),
         ]
     );
-    // An edited archive, a stray archive and a live lock tied elsewhere are
-    // reported.
+    // Any pin-lock-sets directory on disk (edited or stray) is completely
+    // ignored, while a live lock tied elsewhere is still reported.
     let archived = root.join(format!(
         "pin-lock-sets/{}/crate/contracts.lock",
         revision(2)
     ));
+    fs::create_dir_all(archived.parent().unwrap()).unwrap();
     fs::write(&archived, "{}").unwrap();
     fs::create_dir_all(root.join(format!("pin-lock-sets/{}", revision(9)))).unwrap();
+    assert!(
+        pin_window::check(&root).unwrap().is_empty(),
+        "pin-lock-sets directories on disk must be ignored"
+    );
     fs::write(
         root.join("crate/contracts.lock"),
         lock(4, "f", &"a".repeat(64), None, Some(&revision(2))),
     )
     .unwrap();
     let problems = pin_window::check(&root).unwrap();
-    assert_eq!(problems.len(), 3, "{problems:?}");
+    assert_eq!(problems.len(), 1, "{problems:?}");
+}
+
+#[test]
+fn contract_scan_modes_relax_body_drift_while_failing_closed_on_signature_change() {
+    use qcore_audit::c_identity::{SiteKind, SourceSite};
+    use qcore_audit::contract_revision::{
+        ContractScanMode, PinStanding, pin_standing_with_mode,
+    };
+    use qcore_audit::contract_tip::TipResolver;
+    use qcore_schemas::contract_revision::PinMismatchReason;
+
+    let contract_sha = "a".repeat(64);
+    let decl_sha = "1".repeat(64);
+    let decl_sha_changed = "2".repeat(64);
+    let body_sha_v1 = "b".repeat(64);
+    let body_sha_v2 = "c".repeat(64);
+
+    let reviewed_sites = vec![SourceSite {
+        path: "src/foo.c".to_owned(),
+        kind: SiteKind::Definition,
+        declaration_sha256: decl_sha.clone(),
+        body_sha256: Some(body_sha_v1),
+    }];
+    let body_drifted_sites = vec![SourceSite {
+        path: "src/moved_foo.c".to_owned(),
+        kind: SiteKind::Definition,
+        declaration_sha256: decl_sha.clone(),
+        body_sha256: Some(body_sha_v2.clone()),
+    }];
+    let signature_changed_sites = vec![SourceSite {
+        path: "src/foo.c".to_owned(),
+        kind: SiteKind::Definition,
+        declaration_sha256: decl_sha_changed,
+        body_sha256: Some(body_sha_v2),
+    }];
+
+    let lock = ContractLock {
+        lock_version: 4,
+        generated_by: "quirin-audit pin".to_owned(),
+        note: String::new(),
+        owner: "test-provider".to_owned(),
+        normalisation: "c-tokens-v1".to_owned(),
+        fluent_bit_revision: Some(revision(1)),
+        pinned: vec![qcore_audit::contract_revision::PinnedEntry {
+            function: "flb_foo".to_owned(),
+            module: "test/foo.qv".to_owned(),
+            contract_sha256: contract_sha.clone(),
+            pinned_at: Some("2026-12-13T00:00:00Z".to_owned()),
+            derivation: None,
+            identities: vec![qcore_audit::contract_revision::ReviewedIdentity {
+                reviewed_at: vec![qcore_audit::contract_revision::ReviewedSource {
+                    kind: "git".to_owned(),
+                    revision: Some(revision(1)),
+                }],
+                sites: reviewed_sites,
+            }],
+        }],
+        flexible: Vec::new(),
+        tip: Vec::new(),
+        library_versions: std::collections::BTreeMap::new(),
+    };
+    let mut tips = TipResolver::default();
+
+    // 1. Strict mode withholds body/path drift.
+    let (strict_standing, strict_drift) = pin_standing_with_mode(
+        Some(&lock),
+        "flb_foo",
+        &contract_sha,
+        &body_drifted_sites,
+        "test/foo.qv",
+        &mut tips,
+        ContractScanMode::Strict,
+    );
+    assert!(matches!(
+        strict_standing,
+        PinStanding::Mismatch {
+            reason: PinMismatchReason::SourceChanged,
+            ..
+        }
+    ));
+    assert!(strict_drift.is_none());
+
+    // 2. Signature mode keeps body/path drift in force and records drifted callee.
+    let (sig_standing, sig_drift) = pin_standing_with_mode(
+        Some(&lock),
+        "flb_foo",
+        &contract_sha,
+        &body_drifted_sites,
+        "test/foo.qv",
+        &mut tips,
+        ContractScanMode::Signature,
+    );
+    assert!(matches!(sig_standing, PinStanding::InForce { .. }));
+    let drift = sig_drift.expect("drifted callee recorded");
+    assert_eq!(drift.function, "flb_foo");
+    assert_eq!(drift.reason, "body-or-path-drift");
+
+    // 3. Signature mode STILL fails closed when C declaration/prototype changes.
+    let (sig_changed_standing, sig_changed_drift) = pin_standing_with_mode(
+        Some(&lock),
+        "flb_foo",
+        &contract_sha,
+        &signature_changed_sites,
+        "test/foo.qv",
+        &mut tips,
+        ContractScanMode::Signature,
+    );
+    assert!(matches!(
+        sig_changed_standing,
+        PinStanding::Mismatch {
+            reason: PinMismatchReason::SourceChanged,
+            ..
+        }
+    ));
+    assert!(sig_changed_drift.is_none());
+
+    // 4. Signature mode STILL fails closed when contract text changes.
+    let (contract_changed_standing, _) = pin_standing_with_mode(
+        Some(&lock),
+        "flb_foo",
+        &"f".repeat(64),
+        &body_drifted_sites,
+        "test/foo.qv",
+        &mut tips,
+        ContractScanMode::Signature,
+    );
+    assert!(matches!(
+        contract_changed_standing,
+        PinStanding::Mismatch {
+            reason: PinMismatchReason::ContractChanged,
+            ..
+        }
+    ));
+
+    // 5. Loose mode keeps contract in force even without a lock and records drift.
+    let (loose_standing, loose_drift) = pin_standing_with_mode(
+        None,
+        "flb_foo",
+        &contract_sha,
+        &signature_changed_sites,
+        "test/foo.qv",
+        &mut tips,
+        ContractScanMode::Loose,
+    );
+    assert!(matches!(loose_standing, PinStanding::InForce { .. }));
+    let loose_drift = loose_drift.expect("unpinned callee recorded");
+    assert_eq!(loose_drift.reason, PinMismatchReason::NoLock.as_str());
+
+    // 6. CLI parser accepts all three modes and rejects unknown ones.
+    assert_eq!(
+        ContractScanMode::parse("strict").unwrap(),
+        ContractScanMode::Strict
+    );
+    assert_eq!(
+        ContractScanMode::parse("signature").unwrap(),
+        ContractScanMode::Signature
+    );
+    assert_eq!(
+        ContractScanMode::parse("loose").unwrap(),
+        ContractScanMode::Loose
+    );
+    assert!(ContractScanMode::parse("invalid").is_err());
 }

@@ -433,6 +433,157 @@ impl PinStanding {
     }
 }
 
+/// How pinned declarations are matched against the audited source tree.
+///
+/// * [`Self::Strict`] (default): exact `SourceSite` match (`path`, `kind`,
+///   `declaration_sha256`, `body_sha256`) against a reviewed lock identity.
+/// * [`Self::Signature`]: matches `(kind, declaration_sha256)` ignoring `path`
+///   and `body_sha256` (contract text and enum sites must still match the
+///   lock); declarations whose body or path drifted are recorded in
+///   `scan_mode.drifted_callees` under an explicit run assumption.
+/// * [`Self::Loose`]: keeps every declared contract in force by name and
+///   declared QCore signature without requiring a lock match; records every
+///   unpinned or drifted callee in `scan_mode.drifted_callees` under an
+///   explicit run assumption.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ContractScanMode {
+    #[default]
+    Strict,
+    Signature,
+    Loose,
+}
+
+impl ContractScanMode {
+    /// Canonical CLI / report spelling.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Strict => "strict",
+            Self::Signature => "signature",
+            Self::Loose => "loose",
+        }
+    }
+
+    /// Parse a CLI `--contract-scan-mode` value.
+    ///
+    /// # Errors
+    ///
+    /// Unknown mode name.
+    pub fn parse(value: &str) -> Result<Self, String> {
+        match value {
+            "strict" => Ok(Self::Strict),
+            "signature" => Ok(Self::Signature),
+            "loose" => Ok(Self::Loose),
+            other => Err(format!(
+                "unknown --contract-scan-mode `{other}`; expected `strict`, `signature`, or `loose`"
+            )),
+        }
+    }
+
+    /// Explicit assumption statement recorded in non-strict runs.
+    #[must_use]
+    pub const fn assumption_statement(self) -> &'static str {
+        match self {
+            Self::Strict => "",
+            Self::Signature => {
+                "signature-mode contract scan: pinned contracts whose C declaration/prototype and enum sites match a reviewed lock identity remain in force even when the callee body or file path drifted; drifted callees are listed in `scan_mode.drifted_callees`"
+            }
+            Self::Loose => {
+                "loose contract scan: declared contracts bind by function name and declared QCore signature without requiring a matching lock identity; unpinned or drifted callees are listed in `scan_mode.drifted_callees`"
+            }
+        }
+    }
+}
+
+/// One declaration kept in force only because a non-strict
+/// [`ContractScanMode`] relaxed a pin mismatch.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DriftedCallee {
+    pub function: String,
+    pub module: String,
+    pub reason: String,
+    pub detail: String,
+}
+
+/// Compare two site sets by `(SiteKind, declaration_sha256)` only, ignoring
+/// file paths and definition body digests.
+fn sites_match_signature(expected: &[SourceSite], found: &[SourceSite]) -> bool {
+    fn sig(sites: &[SourceSite]) -> BTreeSet<(crate::c_identity::SiteKind, &str)> {
+        sites
+            .iter()
+            .map(|site| (site.kind, site.declaration_sha256.as_str()))
+            .collect()
+    }
+    sig(expected) == sig(found)
+}
+
+/// Compare one pinned declaration under `mode`. In [`ContractScanMode::Strict`]
+/// this is identical to [`pin_standing`].
+#[must_use]
+pub fn pin_standing_with_mode(
+    lock: Option<&ContractLock>,
+    function: &str,
+    contract_sha256: &str,
+    sites: &[SourceSite],
+    module: &str,
+    tips: &mut TipResolver,
+    mode: ContractScanMode,
+) -> (PinStanding, Option<DriftedCallee>) {
+    let strict = pin_standing(lock, function, contract_sha256, sites, module, tips);
+    if mode == ContractScanMode::Strict {
+        return (strict, None);
+    }
+    let PinStanding::Mismatch { reason, detail, .. } = strict else {
+        return (strict, None);
+    };
+    match mode {
+        ContractScanMode::Strict => unreachable!(),
+        ContractScanMode::Signature => {
+            if reason == PinMismatchReason::SourceChanged
+                && let Some(entry) =
+                    lock.and_then(|lock| lock.pinned.iter().find(|e| e.function == function))
+                && entry.contract_sha256 == contract_sha256
+                && let Some(identity) = entry
+                    .identities
+                    .iter()
+                    .find(|identity| sites_match_signature(&identity.sites, sites))
+            {
+                return (
+                    PinStanding::InForce {
+                        reviewed_at: identity.reviewed_at.clone(),
+                    },
+                    Some(DriftedCallee {
+                        function: function.to_owned(),
+                        module: module.to_owned(),
+                        reason: "body-or-path-drift".to_owned(),
+                        detail,
+                    }),
+                );
+            }
+            (
+                PinStanding::Mismatch {
+                    reason,
+                    detail,
+                    tip: None,
+                },
+                None,
+            )
+        }
+        ContractScanMode::Loose => (
+            PinStanding::InForce {
+                reviewed_at: Vec::new(),
+            },
+            Some(DriftedCallee {
+                function: function.to_owned(),
+                module: module.to_owned(),
+                reason: reason.as_str().to_owned(),
+                detail,
+            }),
+        ),
+    }
+}
+
 /// Compare one pinned declaration (its contract digest and the audited
 /// sites) with its lock entry. The single decision both an audit and
 /// `quirin-audit pin --check` use. A tip entry (card CONTRACT-PIN-TIP-MODE)
@@ -1051,6 +1202,10 @@ pub struct PinEvaluation {
     /// Card QUIRIN-AUDIT-CONNECT: the declared contract dependencies'
     /// evaluation, empty when no declaration states one.
     contract_dependencies: crate::declared_dependencies::Evaluation,
+    /// Active contract scan mode (`strict` by default).
+    scan_mode: ContractScanMode,
+    /// Declarations kept in force by a non-strict `scan_mode`.
+    drifted_callees: Vec<DriftedCallee>,
 }
 
 /// Compare every pinned declaration in force with its lock over the source at
@@ -1067,11 +1222,12 @@ pub fn apply_pins(
     owners: &ModuleOwners,
     source_root: &Path,
 ) -> Result<PinEvaluation, String> {
-    apply_pins_probing(
+    apply_pins_probing_with_mode(
         contracts,
         owners,
         source_root,
         &crate::library_version::ProbeDatabases::None,
+        ContractScanMode::Strict,
     )
 }
 
@@ -1088,13 +1244,37 @@ pub fn apply_pins_probing(
     source_root: &Path,
     databases: &crate::library_version::ProbeDatabases,
 ) -> Result<PinEvaluation, String> {
+    apply_pins_probing_with_mode(
+        contracts,
+        owners,
+        source_root,
+        databases,
+        ContractScanMode::Strict,
+    )
+}
+
+/// [`apply_pins_probing`] under an explicit [`ContractScanMode`].
+///
+/// # Errors
+///
+/// As [`apply_pins`].
+pub fn apply_pins_probing_with_mode(
+    contracts: &mut ResourceContracts,
+    owners: &ModuleOwners,
+    source_root: &Path,
+    databases: &crate::library_version::ProbeDatabases,
+    scan_mode: ContractScanMode,
+) -> Result<PinEvaluation, String> {
     let digests =
         qcore_contract::contract_revision::declaration_digests(contracts.source_assumptions())?;
     // Card SUPPLIED-OWNED-RETURN-CODE-HANDOFF (rule 13l): the `@` names whose
     // enumerations join each declaration's identity.
     let c_names =
         qcore_contract::contract_revision::declaration_c_names(contracts.source_assumptions())?;
-    let mut evaluation = PinEvaluation::default();
+    let mut evaluation = PinEvaluation {
+        scan_mode,
+        ..PinEvaluation::default()
+    };
     // Card CONTRACT-PIN-TIP-MODE: a malformed repository variable refuses.
     let mut tips = TipResolver::from_environment()?;
     let mut locks: BTreeMap<PathBuf, ContractLock> = BTreeMap::new();
@@ -1158,7 +1338,11 @@ pub fn apply_pins_probing(
         let sites = crate::c_identity::identity_sites(&found, &name, &c_names)
             .unwrap_or_else(|_| found.get(&name).cloned().unwrap_or_default());
         let identities = entry.map(|e| e.identities.clone()).unwrap_or_default();
-        let standing = pin_standing(lock, &name, &digest, &sites, &module, &mut tips);
+        let (standing, drifted) =
+            pin_standing_with_mode(lock, &name, &digest, &sites, &module, &mut tips, scan_mode);
+        if let Some(drifted) = drifted {
+            evaluation.drifted_callees.push(drifted);
+        }
         let notice = standing.notice(&name);
         let tip = standing.tip().cloned();
         let (reason, detail, matched) = match standing {
@@ -1344,6 +1528,10 @@ pub struct SectionTemplate {
     /// (and so byte-identical to before) when no declaration states one.
     #[serde(default, skip_serializing_if = "Value::is_null")]
     pub contract_dependencies: Value,
+    /// Non-strict contract scan mode record (`signature` / `loose`), absent
+    /// (and so byte-identical to before) under the default `strict` mode.
+    #[serde(default, skip_serializing_if = "Value::is_null")]
+    pub scan_mode: Value,
     /// Per pinned outcome, in evaluation order: its record without the
     /// report-dependent keys, and whether it is in force.
     pub pinned: Vec<PinnedTemplate>,
@@ -1507,6 +1695,15 @@ pub fn template(contracts: &ResourceContracts, evaluation: &PinEvaluation) -> Se
             .record
             .clone()
             .unwrap_or(Value::Null),
+        scan_mode: if evaluation.scan_mode == ContractScanMode::Strict {
+            Value::Null
+        } else {
+            json!({
+                "mode": evaluation.scan_mode.as_str(),
+                "statement": evaluation.scan_mode.assumption_statement(),
+                "drifted_callees": evaluation.drifted_callees,
+            })
+        },
         pinned,
         flexible,
         inventory,
@@ -1638,6 +1835,20 @@ pub fn render(template: &SectionTemplate, facts: &ReportFacts) -> Value {
     }
     if !template.contract_dependencies.is_null() {
         section["contract_dependencies"] = template.contract_dependencies.clone();
+    }
+    if !template.scan_mode.is_null() {
+        let mode = template.scan_mode["mode"].as_str().unwrap_or_default();
+        let drifted_count = template.scan_mode["drifted_callees"]
+            .as_array()
+            .map_or(0, Vec::len);
+        section["scan_mode"] = template.scan_mode.clone();
+        section["counts"]["drifted_callees"] = json!(drifted_count);
+        section["assumptions"]["scan_mode"] = json!({
+            "name": format!("contract-scan-mode-{mode}"),
+            "mode": mode,
+            "statement": template.scan_mode["statement"],
+            "drifted_callees": drifted_count,
+        });
     }
     add_tip_tracking(&mut section, template);
     section

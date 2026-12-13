@@ -67,7 +67,7 @@ pub const USAGE: &str = "usage: quirin-audit current [--config FILE] [--checkout
 [--monkey-source-report PATH] [--binding-directory DIR] [--provider NAME[:MODULE]]... \
 [--load-path PATH] [--contract-manifest PATH] [--contracts-only] [--quirin-providers-only] \
 [--selection FILE] [--jobs N] [--memory-budget-mib N] [--checkpoint-dir DIR [--resume]] \
-[--function-linker DIR] [--verbose]";
+[--function-linker DIR] [--contract-scan-mode strict|signature|loose] [--verbose]";
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(untagged)]
@@ -130,6 +130,9 @@ struct CurrentConfig {
     /// function fragments under this directory.
     #[serde(default)]
     function_linker_dir: Option<PathBuf>,
+    /// Contract pin scan mode (`strict`, `signature`, or `loose`).
+    #[serde(default)]
+    contract_scan_mode: Option<crate::contract_revision::ContractScanMode>,
     /// Named only to be refused with a reason: this route admits no process
     /// package or source-contract evidence.
     #[serde(default)]
@@ -161,6 +164,7 @@ struct Settings {
     checkpoint_dir: Option<PathBuf>,
     resume: Option<bool>,
     function_linker_dir: Option<PathBuf>,
+    contract_scan_mode: Option<crate::contract_revision::ContractScanMode>,
     verbose: bool,
 }
 
@@ -266,6 +270,16 @@ fn parse_command_line(
                 }
                 settings.jobs = Some(crate::parallel::resolve_jobs(Some(text))?);
             }
+            "--contract-scan-mode" => {
+                if settings.contract_scan_mode.is_some() {
+                    return Err("--contract-scan-mode is given twice".into());
+                }
+                let raw = value.ok_or(
+                    "--contract-scan-mode requires `strict`, `signature`, or `loose`",
+                )?;
+                settings.contract_scan_mode =
+                    Some(crate::contract_revision::ContractScanMode::parse(raw)?);
+            }
             "--contracts-only" => {
                 settings.mode = Some(EvidenceMode::ContractsOnly);
                 takes_value = false;
@@ -349,6 +363,7 @@ fn read_config(path: &Path) -> Result<(Settings, Vec<u8>), String> {
             checkpoint_dir: anchor_all(config.checkpoint_dir),
             resume: config.resume,
             function_linker_dir: anchor_all(config.function_linker_dir),
+            contract_scan_mode: config.contract_scan_mode,
             verbose: false,
         },
         bytes,
@@ -719,6 +734,12 @@ fn run(arguments: &[String]) -> Result<bool, String> {
         command_line.function_linker_dir,
         configuration.function_linker_dir,
     )?;
+    let contract_scan_mode = one(
+        "contract_scan_mode",
+        command_line.contract_scan_mode,
+        configuration.contract_scan_mode,
+    )?
+    .unwrap_or_default();
     if checkpoints.is_some() && function_linker_dir.is_some() {
         return Err(
             "--checkpoint-dir and --function-linker are exclusive execution modes; give one".into(),
@@ -747,6 +768,7 @@ fn run(arguments: &[String]) -> Result<bool, String> {
         checkpoints.as_ref(),
         function_linker_dir.as_deref(),
         command_line.verbose,
+        contract_scan_mode,
     )?;
     if let Some(report) = &report {
         let digest = |path: &Option<PathBuf>| -> Result<Value, String> {
