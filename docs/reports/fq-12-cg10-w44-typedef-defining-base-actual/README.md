@@ -194,4 +194,27 @@ signature), `legacy_c.rs` (Parser fields), `legacy_probe_state.rs`
 
 ## 9. Gate
 
-GATE_SECTION
+Scoped card gate on `1392538d8` (`sh private/toolchain/env.sh python3
+scripts/gate_scope.py --base bfdd25118 --out private/gate-3`, exit 1 on the
+Python step only; logs under this worktree's `private/gate-3/`):
+
+| step | exit | counts |
+|---|---:|---|
+| submodules | 0 | 1 checked out |
+| `cargo fmt --all -- --check` | 0 | |
+| `cargo clippy --all-targets -- -D warnings` | 0 | |
+| Lean (`scripts/check_lean_audits.py`, proof root changed: all) | 0 | 654 audits |
+| Python (`python3 -m unittest discover -s scripts/tests`) | 1 | 922 tests, 1 failure: the report index, stale until this report's commit |
+| Python rerun after the report commit `eecd07b73` | 0 | 922 tests OK (`private/fq12/python-rerun.log`) |
+| Rust suite (`scripts/run_test_binaries.py`) | 0 | 761 units / 807 summaries, 11,092 passed, 0 failed, 25 ignored |
+| `reevaluation_probe`, `reevaluation_followup` | 0, 0 | |
+
+Also: Windows-target Clippy (`CARGO_TARGET_DIR=private/win-target cargo clippy
+--locked --offline -p qcore-c-gateway --all-targets --target
+x86_64-pc-windows-msvc -- -D warnings`) exit 0 on the tip's code
+(`private/fq12/clippy-win2.log`); the LLP64 fixture scan over the changed tests
+exit 0, 0 counted; `python3 scripts/gateway_verdicts.py check --base
+bfdd25118` exit 0 (7 locks, 310 suites); `python3 scripts/apply_amendments.py
+… --check` exit 0; `scripts/check_report_hygiene.py` passed. Earlier gate
+attempts `private/gate-1` and `private/gate-2` were stopped (by their PIDs)
+when the tree moved under them; neither is evidence.
