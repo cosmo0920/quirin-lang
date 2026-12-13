@@ -720,6 +720,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [ft-4-followup-triage](ft-4-followup-triage/README.md) | FT-4: Follow-up Triage (Indices 879–1168) |
 
+| [ft-integration](ft-integration/README.md) | FT-INTEGRATION: the named follow-up triage and its ranked queue |
+
 ## G
 
 | Card directory | Original report title |

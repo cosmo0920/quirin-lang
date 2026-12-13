@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/ft. USER DECISIONS 2026-12-13: \"Launch a card for the remaining named followups\"; \"Land it when the gate passes and clean up\". Contents: FT-1..FT-4 triage all 1,169 named_followups on base d861b75a6 (961 actionable, 84 user-gated, 47 boundary, 33 discharged, 15 superseded, 29 stale wording); 48 retired and 29 amended with evidence; ranked queue docs/reports/ft-integration/queue.json. Records only. Written by headless Antigravity from base d861b75a6; merged with --no-ff onto main d861b75a6, generated index regenerated. Full landing gate via scripts/gate_scope.py --full --landing through private/toolchain/env.sh on the records tip (raw record private/ft-gates/full/gate.json); figures in standing_gate. land.py publish is owed.",
+  "workspace_tests": null,
+  "provider_tests": null,
+  "python_evidence_validator_tests": null,
+  "reevaluation_probe_exit": null,
+  "reevaluation_followup_exit": null,
+  "cargo_fmt": null,
+  "cargo_clippy": null,
+  "standing_gate": "PENDING",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 652
+}
