@@ -148,4 +148,27 @@ No corpus re-pin is therefore due from this card.
 
 ## Gate
 
-Recorded after the scoped gate on the implementation commit.
+Scoped card gate on `da59c93bf` (`sh private/toolchain/env.sh python3
+scripts/gate_scope.py --base bfdd25118 --out <worktree>/private/gate`),
+[gate.json](gate.json): **exit 0**. Selection: full Rust suite (the diff
+reaches `qcore-c-gateway`), the whole Lean audit run (the generated
+`proof/QCore.lean` root changed), the Python suite. A first run on
+`2e56bb885` exited 1 on one Python row,
+`test_no_unenrolled_hand_copied_vector_modules` (the hand-copied
+`RETURN_IDENTITY_CAST_VECTORS`; every other step passed, Rust suite 11,079
+passed / 0 failed); `da59c93bf` moved the rows to a single-source vector file
+and the gate was rerun in full (log `private/gate-run.log`, superseded).
+
+| Command / step | Exit | Counts / notes | Log |
+|---|---|---|---|
+| `gate_scope.py` — `submodules` | 0 | 1 submodule | `private/gate/submodules.log` |
+| `gate_scope.py` — `fmt` | 0 | clean | `private/gate/fmt.log` |
+| `gate_scope.py` — `clippy` | 0 | clean | `private/gate/clippy.log` |
+| `gate_scope.py` — `lean` | 0 | 653 / 653 audits | `private/gate/lean.log` |
+| `gate_scope.py` — `python` | 0 | 922 tests, 0 skipped | `private/gate/python.log` |
+| `gate_scope.py` — `rust-suite` | 0 | 760 units; 11,079 passed, 0 failed, 25 ignored | `private/gate/rust-suite.log` |
+| `gate_scope.py` — `probe-reevaluation_probe`, `probe-reevaluation_followup` | 0, 0 | clean | `private/gate/probe-*.log` |
+| `gate_slot.py lean -- python3 scripts/check_lean_audits.py` (on `2e56bb885`) | 0 | 653 / 653 | `private/lean-audits.log` |
+| `cargo clippy --target x86_64-pc-windows-msvc -p qcore-c-gateway --all-targets -- -D warnings` (on `da59c93bf`) | 0 | clean | `private/win-clippy2.log` |
+| LLP64 fixture scan over the changed tests | 0 | 0 counted, 0 found | stdout |
+| `apply_amendments.py … --check`; `check_report_hygiene.py` | 0, 0 | valid; clean | stdout |
