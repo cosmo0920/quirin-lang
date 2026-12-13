@@ -157,6 +157,7 @@ fn lean_refusal(text: &str) -> fn(&AtomicRouteRefusal) -> bool {
         ".invalidOrder" => |r| matches!(r, AtomicRouteRefusal::InvalidOrder(_)),
         ".unevaluatedOrder" => |r| matches!(r, AtomicRouteRefusal::UnevaluatedOrder(_)),
         ".byPointer" => |r| matches!(r, AtomicRouteRefusal::ByPointer(_)),
+        ".mixedSizeOrOverlapping" => |r| matches!(r, AtomicRouteRefusal::MixedSizeOrOverlapping(_)),
         ".unlisted" => |r| matches!(r, AtomicRouteRefusal::Unlisted(_)),
         other => panic!("unmapped Lean refusal {other}"),
     }
@@ -691,4 +692,123 @@ fn cg19_qualified_forms_and_single_graph_assumption() {
     ));
     assert!(SINGLE_GRAPH_ASSUMPTION.contains("one supplied candidate execution graph"));
     assert!(ALL_EXECUTIONS_ASSUMPTION.contains("every candidate execution"));
+}
+
+/// Card G1-WM-MIXED-SIZE-ROUTE-CONTROL: `objectShapeVectors` in
+/// `QCore.AtomicSourceRoute` match `classify_object_shape`, `route_object_shape`
+/// and `classify_builtin`; `classify_qualified` refuses union arms, bit-fields
+/// and pointer casts while admitting a direct struct member.
+#[test]
+fn g1_lean_object_shape_vectors_match_classify_builtin() {
+    let rows = block(
+        "def objectShapeVectors : List (String × Option Int × ObjectAccessShape × Outcome) := [",
+    )
+    .lines()
+    .filter(|line| line.trim_start().starts_with('('))
+    .map(str::to_owned)
+    .collect::<Vec<_>>();
+    assert_eq!(rows.len(), 7);
+    let shape_of = |text: &str| match text.trim() {
+        ".direct" => ObjectAccessShape::Direct,
+        ".unionArm" => ObjectAccessShape::UnionArm,
+        ".bitfield" => ObjectAccessShape::Bitfield,
+        ".pointerCast" => ObjectAccessShape::PointerCast,
+        other => panic!("unmapped Lean object shape {other}"),
+    };
+    let object_for = |shape: ObjectAccessShape| match shape {
+        ObjectAccessShape::Direct => pointer_operand("p"),
+        ObjectAccessShape::UnionArm => json!({
+            "kind": "UnaryOperator", "opcode": "&", "type": {"qualType": "_Atomic(int) *"},
+            "inner": [{"kind": "MemberExpr", "name": "a", "isArrow": true,
+                "type": {"qualType": "_Atomic(int)"},
+                "inner": [{"kind": "ImplicitCastExpr", "castKind": "LValueToRValue",
+                    "type": {"qualType": "union U *"},
+                    "inner": [{"kind": "DeclRefExpr", "type": {"qualType": "union U *"},
+                        "referencedDecl": {"kind": "ParmVarDecl", "name": "u"}}]}]}]
+        }),
+        ObjectAccessShape::Bitfield => json!({
+            "kind": "UnaryOperator", "opcode": "&", "type": {"qualType": "unsigned int *"},
+            "inner": [{"kind": "MemberExpr", "name": "lo", "isArrow": true, "isBitfield": true,
+                "type": {"qualType": "unsigned int"},
+                "inner": [{"kind": "ImplicitCastExpr", "castKind": "LValueToRValue",
+                    "type": {"qualType": "struct S *"},
+                    "inner": [{"kind": "DeclRefExpr", "type": {"qualType": "struct S *"},
+                        "referencedDecl": {"kind": "ParmVarDecl", "name": "s"}}]}]}]
+        }),
+        ObjectAccessShape::PointerCast => json!({
+            "kind": "CStyleCastExpr", "castKind": "BitCast", "type": {"qualType": "char *"},
+            "inner": [pointer_operand("p")]
+        }),
+    };
+    for row in &rows {
+        let name = quoted(row)[0];
+        let rest = row.split_once("\", ").unwrap().1;
+        let fields = rest.splitn(3, ", ").collect::<Vec<_>>();
+        let order = match fields[0].trim() {
+            "none" => None,
+            some => Some(some.trim_start_matches("some ").parse::<i64>().unwrap()),
+        };
+        let shape = shape_of(fields[1]);
+        let outcome = tuple_tail(fields[2]);
+        let obj = object_for(shape);
+        assert_eq!(classify_object_shape(&obj), shape, "{row}");
+        assert_eq!(
+            route_object_shape(name, shape).is_ok(),
+            shape == ObjectAccessShape::Direct,
+            "{row}"
+        );
+        let mut node = atomic_expr(name, order);
+        node["inner"][0] = obj;
+        let answer =
+            classify_builtin(&node, &|_| None).map(|routed| (routed.operation, routed.order));
+        check_outcome(answer, outcome);
+    }
+    // Qualified `_Atomic` forms refuse union arms, bit-fields and pointer casts.
+    let qualified_load = |lvalue: Value| {
+        json!({"kind": "ImplicitCastExpr", "castKind": "AtomicToNonAtomic",
+            "type": {"qualType": "int"},
+            "inner": [{"kind": "ImplicitCastExpr", "castKind": "LValueToRValue",
+                "type": {"qualType": "_Atomic(int)"},
+                "inner": [lvalue]}]})
+    };
+    let union_lvalue = json!({"kind": "MemberExpr", "name": "a", "isArrow": true,
+        "type": {"qualType": "_Atomic(int)"},
+        "inner": [{"kind": "ImplicitCastExpr", "castKind": "LValueToRValue",
+            "type": {"qualType": "union U *"},
+            "inner": [{"kind": "DeclRefExpr", "type": {"qualType": "union U *"},
+                "referencedDecl": {"kind": "ParmVarDecl", "name": "u"}}]}]});
+    assert!(matches!(
+        classify_qualified(&qualified_load(union_lvalue)),
+        Some(Err(AtomicRouteRefusal::MixedSizeOrOverlapping(_)))
+    ));
+    let bitfield_lvalue = json!({"kind": "MemberExpr", "name": "lo", "isArrow": true, "isBitfield": true,
+        "type": {"qualType": "_Atomic(int)"},
+        "inner": [{"kind": "ImplicitCastExpr", "castKind": "LValueToRValue",
+            "type": {"qualType": "struct S *"},
+            "inner": [{"kind": "DeclRefExpr", "type": {"qualType": "struct S *"},
+                "referencedDecl": {"kind": "ParmVarDecl", "name": "s"}}]}]});
+    assert!(matches!(
+        classify_qualified(&qualified_load(bitfield_lvalue)),
+        Some(Err(AtomicRouteRefusal::MixedSizeOrOverlapping(_)))
+    ));
+    let cast_lvalue = json!({"kind": "UnaryOperator", "opcode": "*",
+        "type": {"qualType": "_Atomic(char)"},
+        "inner": [{"kind": "CStyleCastExpr", "castKind": "BitCast",
+            "type": {"qualType": "_Atomic(char) *"},
+            "inner": [pointer_operand("a")]}]});
+    assert!(matches!(
+        classify_qualified(&qualified_load(cast_lvalue)),
+        Some(Err(AtomicRouteRefusal::MixedSizeOrOverlapping(_)))
+    ));
+    // Positive control: a direct non-bitfield member of a `struct` is admitted.
+    let struct_lvalue = json!({"kind": "MemberExpr", "name": "a", "isArrow": true,
+        "type": {"qualType": "_Atomic(int)"},
+        "inner": [{"kind": "ImplicitCastExpr", "castKind": "LValueToRValue",
+            "type": {"qualType": "struct S *"},
+            "inner": [{"kind": "DeclRefExpr", "type": {"qualType": "struct S *"},
+                "referencedDecl": {"kind": "ParmVarDecl", "name": "s"}}]}]});
+    assert!(matches!(
+        classify_qualified(&qualified_load(struct_lvalue)),
+        Some(Ok(routed)) if routed.operation == Operation::Load
+    ));
 }

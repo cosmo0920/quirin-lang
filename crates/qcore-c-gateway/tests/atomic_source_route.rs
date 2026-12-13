@@ -217,3 +217,159 @@ fn g_routes_qualified_stores_and_names_qualified_rmw() {
     let run = g("void subject(_Atomic int *a) { *a = opaque(); }");
     assert!(run.unknown(), "{run:?}");
 }
+
+/// Card G1-WM-MIXED-SIZE-ROUTE-CONTROL: executed C-source controls showing
+/// that the atomic source route refuses mixed-size and overlapping accesses
+/// (union arm, char-pointer / differently-sized pointer cast, and bit-field)
+/// as `Unknown` and never produces a represented `MemoryEventKind`.
+#[test]
+fn g1_mixed_size_union_char_pointer_and_bitfield_controls_refuse() {
+    if !clang_atomic_ast_available() {
+        return;
+    }
+    use qcore_c_gateway::atomic_source_route::{AtomicRouteRefusal, atomic_nodes, consume_only};
+    use qcore_c_gateway::legacy_c::{C11TranslationUnit, validate_unrestricted_c11};
+    use qcore_c_gateway::typed_c_ast::translation_unit_ast;
+
+    let parse_atomics = |source: &str| {
+        let unit = C11TranslationUnit {
+            source,
+            ..Default::default()
+        };
+        let preprocessed = validate_unrestricted_c11(&unit).expect("valid C11 fixture");
+        let ast = translation_unit_ast(&preprocessed, &unit).expect("Clang AST");
+        let mut results = Vec::new();
+        atomic_nodes(&ast, &consume_only, &mut results);
+        assert!(
+            !results.is_empty(),
+            "expected at least one atomic node in fixture: {source}"
+        );
+        for item in &results {
+            assert!(
+                matches!(item, Err(AtomicRouteRefusal::MixedSizeOrOverlapping(_))),
+                "expected MixedSizeOrOverlapping refusal, got {item:?} for: {source}"
+            );
+        }
+    };
+
+    // 1. Union arm: named union and anonymous typedef union, builtins and
+    // qualified `_Atomic` operator forms.
+    for source in [
+        "union U { _Atomic int a; char b; }; int subject(union U *u) { return __c11_atomic_load(&u->a, __ATOMIC_SEQ_CST); }",
+        "union U { _Atomic int a; char b; }; int subject(union U *u) { return __atomic_load_n(&u->b, __ATOMIC_RELAXED); }",
+        "union U { _Atomic int a; char b; }; void subject(union U *u) { u->a = 1; }",
+        "typedef union { _Atomic int a; char b; } U; int subject(U *u) { return __c11_atomic_load(&u->a, __ATOMIC_SEQ_CST); }",
+    ] {
+        parse_atomics(source);
+        let run = g(source);
+        assert!(
+            run.unknown(),
+            "Route G must refuse union arm: {source}: {run:?}"
+        );
+    }
+    // Qualified `_Atomic` load through a union arm (`u->a`) is refused by the
+    // atomic source route (never a represented event) and by Route T.
+    parse_atomics("union U { _Atomic int a; char b; }; int subject(union U *u) { return u->a; }");
+    assert!(
+        !t_refusal("union U { _Atomic int a; char b; }; int subject(union U *u) { return u->a; }")
+            .is_empty()
+    );
+    // Route T refuses both the union parameter and the mixed-size builtin call.
+    assert!(
+        !t_refusal(
+            "union U { _Atomic int a; char b; }; int subject(union U *u) { return __c11_atomic_load(&u->a, 5); }"
+        )
+        .is_empty()
+    );
+    // On a non-`_Atomic` `int *` parameter, Route T reaches `typed_source_refusal`
+    // directly and surfaces the named mixed-size refusal.
+    assert!(
+        t_refusal("int subject(int *a) { return __atomic_load_n((char *)a, 0); }")
+            .contains("mixed-size and overlapping accesses are outside the weak-memory model")
+    );
+
+    // 2. Char pointer / differently-sized pointer cast to an atomic object.
+    for source in [
+        "int subject(_Atomic int *a) { return __atomic_load_n((char *)a, __ATOMIC_RELAXED); }",
+        "void subject(_Atomic int *a) { __atomic_store_n((unsigned char *)a, 1, __ATOMIC_RELEASE); }",
+        "int subject(_Atomic int *a) { return __c11_atomic_load((_Atomic char *)a, __ATOMIC_RELAXED); }",
+        "void subject(_Atomic int *a) { *(_Atomic char *)a = 1; }",
+    ] {
+        parse_atomics(source);
+        let run = g(source);
+        assert!(
+            run.unknown(),
+            "Route G must refuse char-pointer cast: {source}: {run:?}"
+        );
+    }
+    // Qualified `_Atomic` load through a cast pointer (`*(_Atomic char *)a`) is
+    // refused by the atomic source route (never a represented event) and by Route T.
+    parse_atomics("int subject(_Atomic int *a) { return *(_Atomic char *)a; }");
+    assert!(
+        t_refusal("int subject(_Atomic int *a) { return *(_Atomic char *)a; }")
+            .starts_with("atomic-qualified type `")
+    );
+    assert!(
+        t_refusal("int subject(_Atomic int *a) { return __atomic_load_n((char *)a, 0); }")
+            .starts_with("atomic-qualified type `")
+    );
+    // Two-step char-pointer alias of an atomic object also stays Unknown in G.
+    let aliased_char = g(
+        "int subject(_Atomic int *a) { unsigned char *p = (unsigned char *)a; return __atomic_load_n(p, __ATOMIC_RELAXED); }",
+    );
+    assert!(aliased_char.unknown(), "{aliased_char:?}");
+
+    // 3. Bit-field overlapping an atomic object (union with bit-field arm,
+    // union direct bit-field, and cast of bit-field struct to unsigned *).
+    for source in [
+        "union U { _Atomic int a; struct { unsigned lo : 4; unsigned hi : 4; } bits; }; int subject(union U *u) { return __c11_atomic_load(&u->a, __ATOMIC_SEQ_CST); }",
+        "struct S { unsigned lo : 4; unsigned hi : 28; }; unsigned subject(struct S *s) { return __atomic_load_n((unsigned *)s, __ATOMIC_RELAXED); }",
+    ] {
+        parse_atomics(source);
+        let run = g(source);
+        assert!(
+            run.unknown(),
+            "Route G must refuse bit-field overlapping atomic: {source}: {run:?}"
+        );
+    }
+    // Non-atomic bit-field arm of a union holding an `_Atomic` object:
+    // produces zero represented atomic events; its store is refused by Route G
+    // (union bit-field) and its read is refused by Route T.
+    let union_bf_read = "union U { _Atomic int a; unsigned lo : 4; }; unsigned subject(union U *u) { return u->lo; }";
+    let union_bf_write =
+        "union U { _Atomic int a; unsigned lo : 4; }; void subject(union U *u) { u->lo = 1; }";
+    for source in [union_bf_read, union_bf_write] {
+        let unit = C11TranslationUnit {
+            source,
+            ..Default::default()
+        };
+        let preprocessed = validate_unrestricted_c11(&unit).expect("valid C11 fixture");
+        let ast = translation_unit_ast(&preprocessed, &unit).expect("Clang AST");
+        let mut results = Vec::new();
+        atomic_nodes(&ast, &consume_only, &mut results);
+        assert!(
+            results.is_empty(),
+            "union bit-field access must emit no atomic event: {results:?}"
+        );
+    }
+    assert!(!t_refusal(union_bf_read).is_empty());
+    let run = g(union_bf_write);
+    assert!(run.unknown(), "{run:?}");
+
+    // Positive control: a direct non-bitfield member of a named `struct` is
+    // still routed to a represented event (no over-refusal of struct members).
+    {
+        let source = "struct S { _Atomic int a; int b; }; int subject(struct S *s) { return __c11_atomic_load(&s->a, __ATOMIC_SEQ_CST); }";
+        let unit = C11TranslationUnit {
+            source,
+            ..Default::default()
+        };
+        let preprocessed = validate_unrestricted_c11(&unit).expect("valid C11 fixture");
+        let ast = translation_unit_ast(&preprocessed, &unit).expect("Clang AST");
+        let mut results = Vec::new();
+        atomic_nodes(&ast, &consume_only, &mut results);
+        assert_eq!(results.len(), 1);
+        let routed = results[0].as_ref().expect("direct struct member routed");
+        assert!(routed.event_kind(1, 0).is_some());
+    }
+}

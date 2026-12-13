@@ -143,8 +143,21 @@ deriving DecidableEq, Repr
 
 inductive Refusal where
   | consumeLoad | consumeOrder | legacySync | invalidOrder | unevaluatedOrder
-  | unevaluatedStrength | byPointer | nonScalarValue | unsupportedShape | unlisted
+  | unevaluatedStrength | byPointer | nonScalarValue | mixedSizeOrOverlapping
+  | unsupportedShape | unlisted
 deriving DecidableEq, Repr
+
+/-- Card G1-WM-MIXED-SIZE-ROUTE-CONTROL: whether an atomic access's object
+operand is a direct same-size lvalue or an overlapping / mixed-size view. -/
+inductive ObjectAccessShape where
+  | direct | unionArm | bitfield | pointerCast
+deriving DecidableEq, Repr
+
+/-- `route_object_shape`: only a direct same-size object is admitted; union
+arms, bit-fields and pointer casts are refused as `mixedSizeOrOverlapping`. -/
+def routeObject : ObjectAccessShape → Except Refusal Unit
+  | .direct => .ok ()
+  | .unionArm | .bitfield | .pointerCast => .error .mixedSizeOrOverlapping
 
 /-- `route_order`: C11 7.17.7.1p2 and 7.17.7.2p2; an initialisation is not an
 atomic operation and takes no order; a read-modify-write, a compare-exchange's
@@ -207,6 +220,51 @@ def route (name : String) (order : Option Int) :
           match routeOrder op o with
           | .error r => .error r
           | .ok m => .ok (op, some m)
+
+/-- `classify_builtin` with its object-access shape check
+(card G1-WM-MIXED-SIZE-ROUTE-CONTROL). -/
+def routeWithObject (name : String) (order : Option Int) (shape : ObjectAccessShape) :
+    Except Refusal (Operation × Option ModelOrder) :=
+  match route name order with
+  | .error r => .error r
+  | .ok (op, m) =>
+    match routeObject shape with
+    | .error r => .error r
+    | .ok () => .ok (op, m)
+
+theorem union_arm_refused :
+    routeObject .unionArm = .error .mixedSizeOrOverlapping := rfl
+
+theorem bitfield_refused :
+    routeObject .bitfield = .error .mixedSizeOrOverlapping := rfl
+
+theorem pointer_cast_refused :
+    routeObject .pointerCast = .error .mixedSizeOrOverlapping := rfl
+
+/-- No union-arm, bit-field or pointer-cast access is ever routed to a
+represented event. -/
+theorem non_direct_object_never_routed (name : String) (order : Option Int)
+    (shape : ObjectAccessShape) (h : shape ≠ .direct)
+    (r : Operation × Option ModelOrder) :
+    routeWithObject name order shape ≠ .ok r := by
+  unfold routeWithObject
+  cases route name order with
+  | error _ => simp
+  | ok p =>
+    cases shape with
+    | direct => exact absurd rfl h
+    | unionArm => simp [routeObject]
+    | bitfield => simp [routeObject]
+    | pointerCast => simp [routeObject]
+
+/-- Any access routed with an object shape has a direct same-size object. -/
+theorem routed_with_object_is_direct (name : String) (order : Option Int)
+    (shape : ObjectAccessShape) (r : Operation × Option ModelOrder)
+    (h : routeWithObject name order shape = .ok r) :
+    shape = .direct := by
+  by_cases hs : shape = .direct
+  · exact hs
+  · exact absurd h (non_direct_object_never_routed name order shape hs r)
 
 /-- A routed order is one the model represents for the operation. -/
 theorem routed_order_is_represented (op : Operation) (o : SourceOrder) (m : ModelOrder)
@@ -663,6 +721,28 @@ def orderVectors : List (Operation × Int × Outcome) := [
 
 theorem order_vectors_hold :
     orderVectors.all (fun v => orderOutcome v.1 v.2.1 == v.2.2) = true := by
+  decide
+
+def objectShapeOutcome (name : String) (order : Option Int) (shape : ObjectAccessShape) : Outcome :=
+  match routeWithObject name order shape with
+  | .ok (op, m) => .routed op m
+  | .error r => .refused r
+
+/-- Card G1-WM-MIXED-SIZE-ROUTE-CONTROL: object-shape vectors (builtin, order,
+object shape, outcome), bound to `classify_builtin` / `route_object_shape` by
+the Rust unit test. -/
+def objectShapeVectors : List (String × Option Int × ObjectAccessShape × Outcome) := [
+  ("__c11_atomic_load", some 5, .direct, .routed .load (some .seqCst)),
+  ("__c11_atomic_load", some 5, .unionArm, .refused .mixedSizeOrOverlapping),
+  ("__c11_atomic_load", some 5, .bitfield, .refused .mixedSizeOrOverlapping),
+  ("__c11_atomic_load", some 5, .pointerCast, .refused .mixedSizeOrOverlapping),
+  ("__atomic_load_n", some 0, .pointerCast, .refused .mixedSizeOrOverlapping),
+  ("__c11_atomic_store", some 3, .unionArm, .refused .mixedSizeOrOverlapping),
+  ("__atomic_fetch_add", some 4, .pointerCast, .refused .mixedSizeOrOverlapping)
+]
+
+theorem object_shape_vectors_hold :
+    objectShapeVectors.all (fun v => objectShapeOutcome v.1 v.2.1 v.2.2.1 == v.2.2.2) = true := by
   decide
 
 end QCore.AtomicSourceRoute
