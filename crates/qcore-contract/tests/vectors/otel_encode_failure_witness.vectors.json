@@ -1,0 +1,116 @@
+{
+  "lean_audit": "AuditOtelEncodeFailureWitness.lean",
+  "lean_module": "QCore.OtelEncodeFailureWitness",
+  "module": "otel_encode_failure_witness",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 4,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Loop",
+          "name": "loop"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "fail_index"
+        }
+      ],
+      "lean_fn": "arrayLeaked",
+      "lean_output_type": "Bool",
+      "name": "array_leaked",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "spans_fail_first",
+          "input": {
+            "fail_index": 0,
+            "loop": "spans"
+          }
+        },
+        {
+          "expected": false,
+          "id": "spans_fail_second",
+          "input": {
+            "fail_index": 1,
+            "loop": "spans"
+          }
+        },
+        {
+          "expected": true,
+          "id": "scope_fail_first",
+          "input": {
+            "fail_index": 0,
+            "loop": "scopeSpans"
+          }
+        },
+        {
+          "expected": false,
+          "id": "scope_fail_second",
+          "input": {
+            "fail_index": 1,
+            "loop": "scopeSpans"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 4,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Loop",
+          "name": "loop"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "fail_index"
+        }
+      ],
+      "lean_fn": "elementsLeaked",
+      "lean_output_type": "Nat",
+      "name": "elements_leaked",
+      "output_kind": "nat",
+      "vectors": [
+        {
+          "expected": 0,
+          "id": "spans_fail_first",
+          "input": {
+            "fail_index": 0,
+            "loop": "spans"
+          }
+        },
+        {
+          "expected": 0,
+          "id": "spans_fail_second",
+          "input": {
+            "fail_index": 1,
+            "loop": "spans"
+          }
+        },
+        {
+          "expected": 0,
+          "id": "scope_fail_first",
+          "input": {
+            "fail_index": 0,
+            "loop": "scopeSpans"
+          }
+        },
+        {
+          "expected": 1,
+          "id": "scope_fail_second",
+          "input": {
+            "fail_index": 1,
+            "loop": "scopeSpans"
+          }
+        }
+      ]
+    }
+  ]
+}
