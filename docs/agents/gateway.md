@@ -3794,7 +3794,9 @@ own anchor here.
     seq_cst; a store relaxed, release or seq_cst); read-modify-writes,
     compare-exchange, fences, a consume load (by value or by the enumerator
     `memory_order_consume`), an invalid or unevaluated order, a generic
-    by-pointer form, a pointer or aggregate value and every unlisted builtin
+    by-pointer form, a pointer or aggregate value, a mixed-size or overlapping
+    access (union arm, bit-field, or pointer cast; card
+    G1-WM-MIXED-SIZE-ROUTE-CONTROL) and every unlisted builtin
     of the families refuse by name, CG28 owning the unrepresented events.
     **Amended by [rule 11t](#constraint-11t)** (CG28-WEAK-MEMORY-EVENTS):
     read-modify-writes, compare-exchanges and fences are now routed events;
@@ -3841,9 +3843,12 @@ own anchor here.
     (corpus `66910c10`): see the report. `QCore.AtomicSourceRoute` (the form
     table, `routed_plain_agrees_with_model`, the per-class refusals,
     `consume_load_refused`, `order_one_never_routed`, `unlisted_refused`,
+    `union_arm_refused`, `bitfield_refused`, `pointer_cast_refused`,
+    `non_direct_object_never_routed`, `routed_with_object_is_direct`,
+    `object_shape_vectors_hold`,
     agreement with `QCore.AtomicPublication` on Clang's numbering, the
     publication verdict's single-graph assumption and gate), bound to
-    `ATOMIC_FORM_TABLE`, `decode_order`, `route_order` and
+    `ATOMIC_FORM_TABLE`, `decode_order`, `route_order`, `route_object_shape` and
     `event_order_represented` by `tests/unit/atomic_source_route.rs`;
     [report](../reports/archive/gateway-and-clang/cg19-atomic-source-route/README.md).
 

@@ -47,6 +47,12 @@ by CG28-WEAK-MEMORY-EVENTS (rule 11t). -/
 #print axioms QCore.AtomicSourceRoute.failed_publication_is_unknown
 #print axioms QCore.AtomicSourceRoute.undecided_publication_is_unknown
 #print axioms QCore.AtomicSourceRoute.safe_publication_only_when_checked
+#print axioms QCore.AtomicSourceRoute.union_arm_refused
+#print axioms QCore.AtomicSourceRoute.bitfield_refused
+#print axioms QCore.AtomicSourceRoute.pointer_cast_refused
+#print axioms QCore.AtomicSourceRoute.non_direct_object_never_routed
+#print axioms QCore.AtomicSourceRoute.routed_with_object_is_direct
 #print axioms QCore.AtomicSourceRoute.route_vectors_hold
 #print axioms QCore.AtomicSourceRoute.cas_vectors_hold
 #print axioms QCore.AtomicSourceRoute.order_vectors_hold
+#print axioms QCore.AtomicSourceRoute.object_shape_vectors_hold

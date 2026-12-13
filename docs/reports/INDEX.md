@@ -736,6 +736,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-01-g1-wm-certificate-model-identity](fq-01-g1-wm-certificate-model-identity/README.md) | FQ-01: G1-WM-CERTIFICATE-MODEL-IDENTITY |
 
+| [fq-02-g1-wm-mixed-size-route-control](fq-02-g1-wm-mixed-size-route-control/README.md) | FQ-02: G1-WM-MIXED-SIZE-ROUTE-CONTROL |
+
 | [frame-holder-shadowed-name](archive/language-and-tooling/frame-holder-shadowed-name/README.md) | FRAME-HOLDER-SHADOWED-NAME |
 
 | [ft-1-followup-triage](ft-1-followup-triage/README.md) | FT-1: Follow-up triage (indices 0–292) |

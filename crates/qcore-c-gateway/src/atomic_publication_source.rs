@@ -363,7 +363,10 @@ fn route_flag_access<'a>(
         R::UnevaluatedOrder(_) | R::InvalidOrder(_) | R::UnevaluatedStrength(_) => {
             AtomicPublicationSourceRefusal::UnsupportedMemoryOrder
         }
-        R::ConsumeLoad(_) | R::ConsumeOrder(_) | R::LegacySync(_) => {
+        R::ConsumeLoad(_)
+        | R::ConsumeOrder(_)
+        | R::LegacySync(_)
+        | R::MixedSizeOrOverlapping(_) => {
             AtomicPublicationSourceRefusal::NamedAtomicRefusal(refusal.reason())
         }
         R::ByPointer(_) | R::NonScalarValue(_) | R::UnsupportedShape(_) | R::Unlisted(_) => {

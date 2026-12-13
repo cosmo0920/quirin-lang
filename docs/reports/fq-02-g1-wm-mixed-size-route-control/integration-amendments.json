@@ -1,0 +1,23 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-02",
+ "base": "56f0bf31b",
+ "measured_tip": "53a6300eb",
+ "increment_paragraph": "**FQ-02 G1-WM-MIXED-SIZE-ROUTE-CONTROL** (2026-12-13; base `56f0bf31b`). The atomic source route (gateway rule 11i) now classifies each atomic access's object operand (`classify_object_shape`: direct, union arm, bit-field, pointer cast) and routes only a direct same-size lvalue (`route_object_shape`). A union member, a member whose base type Clang does not spell as `struct` (fail-closed: a typedef name the node cannot tell from a union), a bit-field and an explicit or `BitCast` pointer reinterpretation are refused by name as `MixedSizeOrOverlapping`, so `Unknown`, never a represented `MemoryEventKind`. The check covers `classify_builtin` (object, compare-exchange `expected`, by-pointer `value`) and `classify_qualified` (`_Atomic` lvalue loads and stores), and `atomic_publication_source` maps the refusal to its named-refusal arm. Before this card a `__c11_atomic_load(&u->a, ...)` through a union arm, an `__atomic_load_n((char *)a, ...)` on an `_Atomic int` and a `*(_Atomic char *)a` access were admitted as represented events; the bit-field arm is defensive, since C has no addressable or `_Atomic` bit-field. `QCore.AtomicSourceRoute` gains `ObjectAccessShape`, `routeObject`, `routeWithObject` and six audited theorems (`union_arm_refused`, `bitfield_refused`, `pointer_cast_refused`, `non_direct_object_never_routed`, `routed_with_object_is_direct`, `object_shape_vectors_hold`), bound to Rust by `g1_lean_object_shape_vectors_match_classify_builtin`. Executed Clang C-source controls (`g1_mixed_size_union_char_pointer_and_bitfield_controls_refuse`) cover each shape through routes G and T, with a direct struct-member positive control. No pinned verdict, lock or expectation moves. The follow-up is retired; the typedef-record over-refusal is registered as `G1-WM-TYPEDEF-RECORD-MEMBER-PRECISION`. ([report](../../reports/fq-02-g1-wm-mixed-size-route-control/README.md))",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "G1-WM-MIXED-SIZE-ROUTE-CONTROL",
+   "operation": "retire",
+   "why": "DISCHARGED by FQ-02: atomic_source_route classify_object_shape/route_object_shape refuse union-arm, bit-field and pointer-cast object operands as MixedSizeOrOverlapping (Unknown) in classify_builtin and classify_qualified; union-arm and pointer-cast accesses were admitted before and are now refused (the bit-field arm is defensive). Lean QCore.AtomicSourceRoute ObjectAccessShape/routeObject/routeWithObject with union_arm_refused, bitfield_refused, pointer_cast_refused, non_direct_object_never_routed, routed_with_object_is_direct, object_shape_vectors_hold (audited, no project axioms), bound by g1_lean_object_shape_vectors_match_classify_builtin. Executed C-source controls per shape (union arm, char-pointer cast, bit-field; plain char-pointer access emits no atomic event) in g1_mixed_size_union_char_pointer_and_bitfield_controls_refuse, with a direct struct-member positive control. No verdict moves.",
+   "source": "docs/reports/fq-02-g1-wm-mixed-size-route-control/README.md"
+  },
+  {
+   "id": "G1-WM-TYPEDEF-RECORD-MEMBER-PRECISION",
+   "operation": "register",
+   "title": "The atomic source route refuses an atomic member reached through a typedef-named struct base as if it were a union arm",
+   "text": "FQ-02's classify_object_shape reads only the MemberExpr node: a member whose base type Clang spells without `struct` (e.g. `typedef struct { _Atomic int a; } S; S *s; &s->a`, where Clang gives qualType `S *` and no desugaredQualType) cannot be told from a union arm and is refused as MixedSizeOrOverlapping (Unknown, fail-closed). Sound but imprecise. DISCHARGE: resolve the base's record kind through the translation unit's typedef declarations (or the member's FieldDecl parent), admit a resolved struct member with Lean parity and a positive control, keep unions and unresolved bases refused.",
+   "source": "docs/reports/fq-02-g1-wm-mixed-size-route-control/README.md"
+  }
+ ]
+}
