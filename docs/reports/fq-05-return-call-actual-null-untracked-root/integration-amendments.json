@@ -1,0 +1,17 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-05",
+ "base": "56f0bf31b",
+ "measured_tip": "3e18d8ae3",
+ "profiles": [],
+ "increment_paragraph": "**FQ-05 (gateway rule 74va; [report](../../reports/fq-05-return-call-actual-null-untracked-root/README.md)).** C02-P's borrowed actual (`borrowed_actual_spans`, and `tail_access_spans` for declared variadic data tails) exempted a `ROOT -> FIELD` actual over a never-bound root from the lexical indirect-access gate with no base obligation for `ROOT`, so `k_read(p->n, 0, 0); return 0;` and `return k_read(p->n, 0, 0);` through `const struct s *p = 0;` were `Safe`. `borrowed_actual_base` now records each dereferenced root on `ContractCall::borrowed_actual_bases`, and `transfer` checks family S's base obligation (`base_resolves` or `is_const_cursor`) before the call's effects, refusing with `unknown_alias` without suppressing custody diagnostics; a `.` record-value read records nothing and any other spelling loses the exemption (fail-closed). Refusing only: Safe to Unknown on possibly-null roots in statement, return, call-in-scalar, assignment and condition positions; unbound formals, uninitialised locals, copies of formals, null-guarded locals and record-value reads keep `Safe`, and a root loaded from a formal's member keeps `Safe` under rule 14n's named premise. Lean `QCore.BorrowedActualNullRoot` (12 theorems, `readVectors` bound to the Rust reader); 24-case verdict lock; rule 74va enrolled in the adversarial corpus.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "RETURN-CALL-ACTUAL-NULL-UNTRACKED-ROOT",
+   "operation": "retire",
+   "why": "DISCHARGED by card FQ-05 (gateway rule 74va, base 56f0bf31b). Every C02-P admitted borrowed call actual `ROOT -> FIELD ...` (borrowed_actual_spans and tail_access_spans) records ROOT on ContractCall::borrowed_actual_bases, and transfer checks family S's base obligation before the call's effects, refusing a possibly-null or null-joined root with unknown_alias. Both follow-up spellings (`k_read(p->n, 0, 0); return 0;` and `return k_read(p->n, 0, 0);` through `const struct s *p = 0;`) are pinned Unknown (unknown_alias:p) end to end with 9 further positive and 12 negative controls in tests/locks/borrowed_actual_null_untracked_root.verdicts.lock. Lean parity QCore.BorrowedActualNullRoot (the_fix_only_refuses_more, a_root_read_needs_its_base, read_vectors_hold, 12 theorems audited).",
+   "source": "docs/reports/fq-05-return-call-actual-null-untracked-root/README.md"
+  }
+ ]
+}
