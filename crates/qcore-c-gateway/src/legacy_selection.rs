@@ -77,8 +77,9 @@ use std::collections::BTreeSet;
 use qcore_gateway_rule_api::traits::RulePackage;
 use qcore_gateway_rule_api::{BodyQuery, EntryRow, StatementExpansion};
 use rule_33_removed_selection::{
-    Disposition, ExitFacts, FRAME_SPAN, ITEM_PLACE, MaterializeFacts, RESERVED, RemovedSelection,
-    Returned, Selected, SelectionKind, ValidationRun, materialize as decide,
+    Disposition, ExitFacts, FRAME_SPAN, ITEM_PLACE, KeyedFrameFacts, MaterializeFacts, RESERVED,
+    RemovedSelection, Returned, Selected, SelectionKind, ValidationRun, accept_keyed_frame,
+    materialize as decide,
 };
 
 use super::{
@@ -417,19 +418,38 @@ fn keyed_detach_frame(
     contracts: &ResourceContracts,
 ) -> Option<Frame> {
     let (pointee, owner, key, detach, lookup) = keyed_detach_shape(tokens, function)?;
-    if !runs_this_body(tokens, function) || !runs_this_body(tokens, &lookup) {
+    // `read_keyed_wrapper` admits the wrapper only over an inner lookup that
+    // `read_keyed` matched: the exact read-only `child`/`next` traversal over
+    // one complete record with exact mutable `child`, `next` and
+    // `char *string` fields. Those four facts are therefore established
+    // jointly by one reading; every fact is still required separately by the
+    // Lean-bound `accept_keyed_frame`.
+    let wrapper = super::lookup_route::read_keyed_wrapper(tokens, &lookup);
+    let read = wrapper.is_some();
+    let facts = KeyedFrameFacts {
+        complete_record: wrapper
+            .as_ref()
+            .is_some_and(|wrapper| typed_record(tokens, &pointee, &wrapper.record)),
+        child_next_fields: read,
+        string_field: read,
+        readonly_lookup_body: read,
+        borrowed_lookup_contracts: borrowed_lookup(contracts, &lookup)
+            && wrapper
+                .as_ref()
+                .is_some_and(|wrapper| borrowed_keyed_lookup_3(contracts, &wrapper.callee)),
+        lookup_wrapper_body: read,
+        detach_contract: same_item_detach(contracts, &detach),
+        runs_this_body: runs_this_body(tokens, function)
+            && runs_this_body(tokens, &lookup)
+            && wrapper
+                .as_ref()
+                .is_some_and(|wrapper| runs_this_body(tokens, &wrapper.callee)),
+    };
+    if !accept_keyed_frame(facts) {
         return None;
     }
-    if !same_item_detach(contracts, &detach) || !borrowed_lookup(contracts, &lookup) {
-        return None;
-    }
-    let wrapper = super::lookup_route::read_keyed_wrapper(tokens, &lookup)?;
-    if !runs_this_body(tokens, &wrapper.callee)
-        || !borrowed_keyed_lookup_3(contracts, &wrapper.callee)
-    {
-        return None;
-    }
-    typed_record(tokens, &pointee, &wrapper.record).then_some(Frame {
+    let wrapper = wrapper?;
+    Some(Frame {
         kind: SelectionKind::Keyed,
         disposition: Disposition::Returned,
         owner,

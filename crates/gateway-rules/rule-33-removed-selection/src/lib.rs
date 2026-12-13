@@ -414,7 +414,7 @@ fn caller_statement(
 ) -> Option<(usize, Vec<String>)> {
     let callee = statement_callee(body, at)?;
     let frame = frames.get(callee)?;
-    if frame.kind != SelectionKind::Indexed {
+    if !caller_expands(frame.kind) {
         return None;
     }
     let rest = &body[at..];
@@ -687,7 +687,8 @@ pub fn selection(children: &[usize], which: i64) -> Option<usize> {
 /// Shared with `QCore.KeyedRemovedSelection.KeyedFrameFacts`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct KeyedFrameFacts {
-    /// The owner record is a single complete `struct` definition in the TU.
+    /// The owner's pointee resolves, by the unit's type model, to the
+    /// lookup's single complete `struct` definition in the TU.
     pub complete_record: bool,
     /// The record declares mutable unqualified `child` and `next` self-links.
     pub child_next_fields: bool,
@@ -722,11 +723,14 @@ pub const fn accept_keyed_frame(f: KeyedFrameFacts) -> bool {
         && f.runs_this_body
 }
 
-/// Caller statements of a keyed frame never expand until string-key
-/// membership is tracked (fail-closed).
+/// Whether caller statements of a frame of this kind may expand into the
+/// frame's constituent calls. Only indexed frames expand (at decimal-constant
+/// call sites); keyed frames never do until string-key membership is tracked
+/// (fail-closed). Shared with `QCore.KeyedRemovedSelection.callerExpand`; the
+/// caller expansion consults it.
 #[must_use]
-pub const fn keyed_caller_expand() -> bool {
-    false
+pub const fn caller_expands(kind: SelectionKind) -> bool {
+    matches!(kind, SelectionKind::Indexed)
 }
 
 /// Finite model of string-keyed selection over `(child_id, key)` pairs.
@@ -1343,6 +1347,23 @@ mod tests {
     }
 
     #[test]
+    fn lean_caller_expand_matches_the_rust_decision() {
+        let lean_keyed = include_str!("../../../../proof/QCore/KeyedRemovedSelection.lean");
+        let definition = lean_keyed
+            .split_once("def callerExpand : SelectionKind → Bool\n")
+            .unwrap()
+            .1;
+        let arms = definition
+            .lines()
+            .take_while(|line| line.trim_start().starts_with('|'))
+            .map(str::trim)
+            .collect::<Vec<_>>();
+        assert_eq!(arms, ["| .indexed => true", "| .keyed => false"]);
+        assert!(caller_expands(SelectionKind::Indexed));
+        assert!(!caller_expands(SelectionKind::Keyed));
+    }
+
+    #[test]
     fn lean_keyed_selection_vectors_match_the_rust_model() {
         let lean_keyed = include_str!("../../../../proof/QCore/KeyedRemovedSelection.lean");
         let rows = table(
@@ -1463,7 +1484,8 @@ mod tests {
         assert!(rwords.contains(&"cJSON_Delete"));
 
         // Keyed frames NEVER expand at caller sites (fail-closed).
-        assert!(!keyed_caller_expand());
+        assert!(!caller_expands(SelectionKind::Keyed));
+        assert!(caller_expands(SelectionKind::Indexed));
         let frames = BTreeMap::from([
             ("cJSON_DetachItemFromObject".to_owned(), keyed_detach),
             ("cJSON_DeleteItemFromObject".to_owned(), keyed_release),

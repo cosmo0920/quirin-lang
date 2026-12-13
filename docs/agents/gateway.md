@@ -11098,12 +11098,17 @@ that only when every arriving edge has it.
     nullable heap release `X`. Each keyed frame's own row validates under the
     same selection entry (`materialize` + `accept_exit`) and carries both
     `D`'s `detach_list_representation` premise and `L`'s declared lookup
-    assumption. Callers of keyed frames **never expand** (`callerExpand
-    .keyed = false`) and no `ResourceFunctionContract` is published for them,
-    so every caller keeps the uncontracted-call refusal until string-key
-    membership is tracked. `QCore.KeyedRemovedSelection` (15 audited theorems,
-    `AuditKeyedRemovedSelection.lean`, shared `frameVectors` and
-    `selectionVectors`).
+    assumption. The frame is admitted only through `accept_keyed_frame`
+    (every one of its eight facts required). Callers of keyed frames **never
+    expand** (`caller_expands(Keyed) = false`, Lean `callerExpand`) and no
+    `ResourceFunctionContract` is published for them, so every caller keeps
+    the uncontracted-call refusal until string-key membership is tracked. The
+    two comparator calls in `L`'s loop conditions are matched by name shape
+    only: that they do not mutate the `child`/`next` chain is the same
+    body-reading trust rule 13a already places in `L`'s borrowed-from
+    declaration, not a checked effect. `QCore.KeyedRemovedSelection`
+    (15 audited theorems, `AuditKeyedRemovedSelection.lean`, shared
+    `frameVectors` and `selectionVectors`, and the `callerExpand` arms).
 
     The rule's body is the package `crates/gateway-rules/rule-33-removed-selection`
     (card RULE33-PILOT: the frame bodies' word shapes, the caller expansion,
