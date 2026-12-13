@@ -64,7 +64,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 
-use qcore_contract::bounds_contract::{BoundsContracts, load_bounds_contract_sources};
+use qcore_contract::bounds_contract::{BoundsContracts, load_published_bounds_contracts};
+use qcore_contract::contract_loader::PublishedModuleRef;
 use qcore_contract::load_path_manifest::{LoadPathManifest, load_contract_load_path_manifest};
 use qcore_schemas::sha256_hex;
 use serde_json::{Value, json};
@@ -394,19 +395,19 @@ pub fn manifest_load_path(
 ///
 /// A view the bounds loader refuses refuses the whole selection.
 pub fn load_views(manifest: &LoadPathManifest) -> Result<(BoundsContracts, Vec<Value>), String> {
-    let (sources, modules) = selected_sources(manifest)?;
-    if sources.is_empty() {
+    let (selection, modules) = selected_refs(manifest)?;
+    if selection.is_empty() {
         return Ok((BoundsContracts::default(), modules));
     }
-    let contracts = load_bounds_contract_sources(&sources)
+    let contracts = load_published_bounds_contracts(&manifest.load_path, &selection)
         .map_err(|error| format!("the bounds views do not load together: {error}"))?;
     Ok((contracts, modules))
 }
 
-fn selected_sources(
+fn selected_refs(
     manifest: &LoadPathManifest,
-) -> Result<(BTreeMap<String, String>, Vec<Value>), String> {
-    let mut sources = BTreeMap::new();
+) -> Result<(Vec<PublishedModuleRef>, Vec<Value>), String> {
+    let mut selection = Vec::new();
     let mut modules = Vec::new();
     for (crate_name, view) in &manifest.bounds_views {
         let krate = manifest.load_path.crate_named(crate_name).ok_or_else(|| {
@@ -421,10 +422,13 @@ fn selected_sources(
                 "module": module,
                 "sha256": sha256_hex(text.as_bytes()),
             }));
-            sources.insert(format!("{crate_name}:{module}"), text.clone());
+            selection.push(PublishedModuleRef {
+                crate_name: crate_name.clone(),
+                module: module.clone(),
+            });
         }
     }
-    Ok((sources, modules))
+    Ok((selection, modules))
 }
 
 /// The bounds lock of the crate owning a `crate:module` key, when the file
@@ -835,7 +839,15 @@ pub fn select_for_route(
             json!(qcore_contract::deref_parts::canonical_digests(&contracts));
         record["live_backing"] = json!(live_backing);
     }
-    let (sources, _) = selected_sources(&manifest)?;
+    // Card FL-02 (`CG16-BOUNDS-CONTRACT-TRANSPORT`, G05a): retain inclusion
+    // evidence in the selection record when any module used `#include` or
+    // `contract inherit`; absent otherwise, so runs without inclusion keep
+    // their bytes.
+    if !contracts.inclusion_evidence.is_empty() {
+        record["inclusion_evidence"] =
+            serde_json::to_value(&contracts.inclusion_evidence).map_err(|e| e.to_string())?;
+    }
+    let sources = contracts.source_assumptions.clone();
     install(contracts, record, sources)
 }
 
@@ -857,7 +869,7 @@ contract {
 ";
 
     fn contracts() -> BoundsContracts {
-        load_bounds_contract_sources(&BTreeMap::from([(
+        qcore_contract::bounds_contract::load_bounds_contract_sources(&BTreeMap::from([(
             "qcore-provider-libevent:monkey/r.qv".to_owned(),
             RANGE.to_owned(),
         )]))
@@ -906,11 +918,12 @@ contract {
     #[test]
     fn only_a_derived_unheld_written_set_is_in_force() {
         use qcore_schemas::result_range::written_set_key;
-        let contracts = load_bounds_contract_sources(&BTreeMap::from([(
-            "quirin-provider-fluent-bit:fluent_bit/r.qv".to_owned(),
-            WRITTEN.to_owned(),
-        )]))
-        .unwrap();
+        let contracts =
+            qcore_contract::bounds_contract::load_bounds_contract_sources(&BTreeMap::from([(
+                "quirin-provider-fluent-bit:fluent_bit/r.qv".to_owned(),
+                WRITTEN.to_owned(),
+            )]))
+            .unwrap();
         let record = |written: Value| {
             json!({"pins": {"outcomes": [{"function": "g", "derivation": {
                 "written_sets": written, "helpers": [], "rests_on": []}}]}})

@@ -76,6 +76,9 @@ pub struct ComposeSummary {
     /// Card W45-REFUTED-CONTRACT-WITHDRAWAL: the composed rows' own
     /// refutations.
     pub refutations: qcore_schemas::contract_refutation::RefutationTable,
+    /// Card FL-02 (`CG16-BOUNDS-CONTRACT-TRANSPORT`): the composed bounds
+    /// evidence's own refutations (empty when bounds were not selected).
+    pub bounds_refutations: BTreeSet<String>,
 }
 
 struct Member {
@@ -107,6 +110,13 @@ fn disagreement(left: &RunIdentity, right: &RunIdentity) -> Option<&'static str>
         Some("environment")
     } else if left.member_facts_sha256 != right.member_facts_sha256 {
         Some("member facts")
+    } else if left.bounds_environment_sha256.is_some() != right.bounds_environment_sha256.is_some()
+    {
+        Some("bounds selection")
+    } else if left.bounds_refuted_table_sha256 != right.bounds_refuted_table_sha256 {
+        Some("bounds refutation table")
+    } else if left.bounds_environment_sha256 != right.bounds_environment_sha256 {
+        Some("bounds environment")
     } else {
         None
     }
@@ -290,12 +300,46 @@ pub fn compose(
         outputs.monkey_source_report,
         outputs.binding_directory,
     )?;
+    // Card FL-02 (`CG16-BOUNDS-CONTRACT-TRANSPORT`): if the bounds property
+    // is requested at composition time, require the checkpoints to carry a
+    // bounds selection (fail-closed, never writing empty/partial bounds from
+    // non-bounds checkpoints) and write the exact bounds outputs.
+    let bounds_refutations = crate::bounds_evidence::refutation_table(&totals.bounds_evidence);
+    if let Some(bounds_path) = std::env::var_os(crate::projection::BOUNDS_SELECTION) {
+        let Some(selection) = global.bounds_selection.as_ref() else {
+            return Err(format!(
+                "cannot compose the bounds selection ({}): these checkpoints were recorded without \
+                 bounds rows or a bounds environment",
+                crate::projection::BOUNDS_SELECTION
+            ));
+        };
+        let selection = selection.to_json()?;
+        let record = selection
+            .get("record")
+            .filter(|value| !value.is_null())
+            .cloned();
+        let specs: Vec<crate::bounds_evidence::BoundsDeclarationSpec> = serde_json::from_value(
+            selection
+                .get("declarations")
+                .cloned()
+                .unwrap_or_else(|| json!([])),
+        )
+        .map_err(|error| format!("malformed bounds declaration metadata in checkpoint: {error}"))?;
+        crate::report::write_bounds_selection_files(
+            Path::new(&bounds_path),
+            &totals.bounds_rows,
+            &totals.bounds_evidence,
+            record,
+            &specs,
+        )?;
+    }
     Ok(ComposeSummary {
         groups: groups.len(),
         verdict: totals.verdict,
         units: counts["units"],
         gateway_failures: counts["gateway_failures"],
         refutations: refuted_rows.published().clone(),
+        bounds_refutations,
     })
 }
 
@@ -632,6 +676,8 @@ struct Totals {
     plain_us: u64,
     syntax_us: u64,
     marked_us: u64,
+    bounds_rows: Vec<Value>,
+    bounds_evidence: Vec<Value>,
 }
 
 impl Default for Totals {
@@ -646,6 +692,8 @@ impl Default for Totals {
             plain_us: 0,
             syntax_us: 0,
             marked_us: 0,
+            bounds_rows: Vec::new(),
+            bounds_evidence: Vec::new(),
         }
     }
 }
@@ -690,6 +738,12 @@ impl Totals {
         self.plain_us += provenance.plain_preprocessing_elapsed_us;
         self.syntax_us += provenance.syntax_validation_elapsed_us;
         self.marked_us += provenance.line_marked_preprocessing_elapsed_us;
+        for row in contracts.bounds_rows {
+            self.bounds_rows.push(row.to_json()?);
+        }
+        for evidence in contracts.bounds_evidence {
+            self.bounds_evidence.push(evidence.to_json()?);
+        }
         Ok(())
     }
 }
@@ -753,6 +807,21 @@ fn write_report(
 mod tests {
     use super::*;
     use crate::checkpoint::{CountsRecord, unit_verdict};
+
+    /// Card FL-02 (rule 14j): two checkpoints compose exactly when the bounds
+    /// side of their identities agree, as
+    /// `QCore.BoundsTransport.boundsIdentityMismatch` decides.
+    #[test]
+    fn checkpoint_vectors_match_lean() {
+        use crate::checkpoint::tests::{CHECKPOINT_VECTORS, bounds_identity};
+        for (left, right, expected) in CHECKPOINT_VECTORS {
+            assert_eq!(
+                disagreement(&bounds_identity(left), &bounds_identity(right)),
+                expected,
+                "{left:?} vs {right:?}"
+            );
+        }
+    }
 
     fn group(verdicts: &[&str]) -> ResultSection {
         let mut counts = CountsRecord::default();

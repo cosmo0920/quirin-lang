@@ -509,42 +509,189 @@ fn tip_vectors_match_lean() {
     }
 }
 
-/// Rule 14j: inclusion and inheritance (G05a) stay outside the bounds
-/// vocabulary. A bounds module that includes another and inherits a bounds
-/// declaration is accepted by neither loader, so the generated views leave it
-/// out (the probe), and a load path that names it in a bounds view refuses the
-/// whole selection rather than load it un-elaborated.
+/// Card FL-02 (`CG16-BOUNDS-CONTRACT-TRANSPORT`, gateway rule 14j, G05a):
+/// a published bounds module may `#include` a published bounds module and
+/// `contract inherit NS::PARENT;`:
+///
+/// * `probe_resource_views` puts a valid inheriting bounds module into
+///   `bounds_view` (and never `resource_view`), while leaving an invalid one
+///   (unqualified `contract inherit hget;` from an included module, `QI018`)
+///   out of every view;
+/// * an **inherited review marker** (`bounds_review_pending` on the parent)
+///   holds the child (`Pending`, never `Safe`);
+/// * once resolved and pinned (`pin --bounds`), the child is in force (`Safe`)
+///   and the selection record carries `inclusion_evidence`;
+/// * a **changed parent** changes the child's elaborated text digest and takes
+///   the child out of its pin (`contract-changed` → `Pending`, never `Safe`).
 #[test]
-fn an_inheriting_bounds_module_never_reaches_a_bounds_view() {
+fn g05a_bounds_inclusion_and_inheritance_end_to_end() {
     let fixture = Fixture::new(PICK_KEEPS);
     let contracts = fixture
         .0
         .join("providers/quirin-provider-alpha/contracts/alpha");
+    // Add a header function `hget2` and caller `child_caller` to the audited tree.
     fs::write(
-        contracts.join("child.qv"),
-        "module contract;\n#include \"quirin-provider-alpha:alpha/meta.qv\";\n\
-         extern fn hget2(m: ptr<mut, u8>) -> u8\ncontract inherit hget;\n",
+        fixture.0.join("tree/meta.h"),
+        format!(
+            "{HEADER}\nstatic inline unsigned char hget2(char *m)\n{{\n    return (unsigned char) (m[2] ^ m[3]);\n}}\n"
+        ),
     )
     .unwrap();
+    fs::write(
+        fixture.0.join("tree/use_header.c"),
+        format!(
+            "{USE_HEADER}\nunsigned char child_caller(void)\n{{\n    char buf[4];\n    buf[2] = 1;\n    buf[3] = 2;\n    return hget2(buf);\n}}\n"
+        ),
+    )
+    .unwrap();
+
+    // 1. Invalid child (unqualified parent from an included module, QI018) is
+    //    left out of every view by probe_resource_views.
+    let bad_child = "module contract;\n#include \"quirin-provider-alpha:alpha/meta.qv\";\n\
+         extern fn hget2(m: ptr<mut, u8>) -> u8\ncontract inherit hget;\n";
+    let good_child = "module contract;\n#include \"quirin-provider-alpha:alpha/meta.qv\";\n\
+         extern fn hget2(m: ptr<mut, u8>) -> u8\ncontract inherit alpha::hget;\n";
+    fs::write(contracts.join("bad_child.qv"), bad_child).unwrap();
+    fs::write(contracts.join("child.qv"), good_child).unwrap();
+
     let load_path = fixture.0.join("providers/contract-load-path.json");
-    let mut manifest: Value = serde_json::from_slice(&fs::read(&load_path).unwrap()).unwrap();
-    manifest["crates"][0]["modules"] = json!(["alpha/child.qv", "alpha/heap.qv", "alpha/meta.qv"]);
-    manifest["crates"][0]["published"] =
-        json!({"alpha/meta.qv": qcore_schemas::sha256_hex(BOUNDS.as_bytes())});
-    fs::write(&load_path, serde_json::to_string_pretty(&manifest).unwrap()).unwrap();
+    let update_manifest = |meta_text: &str, modules: Value, bounds_view: Value| {
+        let mut manifest: Value = serde_json::from_slice(&fs::read(&load_path).unwrap()).unwrap();
+        manifest["crates"][0]["modules"] = modules;
+        manifest["crates"][0]["published"] =
+            json!({"alpha/meta.qv": qcore_schemas::sha256_hex(meta_text.as_bytes())});
+        manifest["crates"][0]["bounds_view"] = bounds_view;
+        fs::write(&load_path, serde_json::to_string_pretty(&manifest).unwrap()).unwrap();
+    };
+    update_manifest(
+        BOUNDS,
+        json!([
+            "alpha/bad_child.qv",
+            "alpha/child.qv",
+            "alpha/heap.qv",
+            "alpha/meta.qv"
+        ]),
+        json!(["alpha/meta.qv"]),
+    );
+
     let probed = qcore_audit::providers::probe_resource_views(&load_path).unwrap();
     let views = &probed["crates"]["quirin-provider-alpha"];
-    assert_eq!(views["bounds_view"], json!(["alpha/meta.qv"]), "{probed:#}");
+    assert_eq!(
+        views["bounds_view"],
+        json!(["alpha/child.qv", "alpha/meta.qv"]),
+        "{probed:#}"
+    );
     assert_eq!(
         views["resource_view"],
         json!(["alpha/heap.qv"]),
         "{probed:#}"
     );
-    manifest["crates"][0]["bounds_view"] = json!(["alpha/child.qv", "alpha/meta.qv"]);
-    fs::write(&load_path, serde_json::to_string_pretty(&manifest).unwrap()).unwrap();
-    let selection =
-        qcore_contract::load_path_manifest::load_contract_load_path_manifest(&load_path)
-            .map_err(|e| e.to_string())
-            .and_then(|manifest| qcore_audit::bounds_selection::load_views(&manifest).map(|_| ()));
-    assert!(selection.is_err(), "{selection:?}");
+    // The refused child has served its control; the crate's owned modules
+    // must match its contract directory from here on (QI014).
+    fs::remove_file(contracts.join("bad_child.qv")).unwrap();
+
+    if !clang_available() {
+        return;
+    }
+
+    // 2. Inherited review marker: parent carries `bounds_review_pending`, so
+    //    even after pinning, the child stays held (`Pending`, never `Safe`).
+    let held_parent = BOUNDS.replace(
+        "    quant checks map, Idx #i: 2 <= #i && #i < 4;",
+        "    requires bounds_review_pending(\"layout under review\", \"reviewer\");\n    quant checks map, Idx #i: 2 <= #i && #i < 4;",
+    );
+    fs::write(contracts.join("meta.qv"), &held_parent).unwrap();
+    update_manifest(
+        &held_parent,
+        json!(["alpha/child.qv", "alpha/heap.qv", "alpha/meta.qv"]),
+        json!(["alpha/child.qv", "alpha/meta.qv"]),
+    );
+    fixture.pin(&[]);
+    let (rows, record, _) = fixture.audit(None);
+    assert_eq!(verdict(&rows, "child_caller"), "Pending", "{rows:#?}");
+    assert_eq!(
+        record["body_evidence"]["declarations"]["hget2"]["body_standing"], "held",
+        "{record:#}"
+    );
+    assert!(
+        record["inclusion_evidence"]["quirin-provider-alpha:alpha/child.qv"].is_object(),
+        "{record:#}"
+    );
+
+    // 3. Resolved parent and pinned child: `child_caller` is `Safe`.
+    fs::write(contracts.join("meta.qv"), BOUNDS).unwrap();
+    update_manifest(
+        BOUNDS,
+        json!(["alpha/child.qv", "alpha/heap.qv", "alpha/meta.qv"]),
+        json!(["alpha/child.qv", "alpha/meta.qv"]),
+    );
+    fixture.pin(&[]);
+    let (rows, record, _) = fixture.audit(None);
+    assert_eq!(verdict(&rows, "child_caller"), "Safe", "{rows:#?}");
+    assert_eq!(
+        record["body_evidence"]["declarations"]["hget2"]["body_standing"], "validated",
+        "{record:#}"
+    );
+
+    // 4. Changed parent takes the child out of its pin (`contract-changed`):
+    //    edit parent's quant predicate without re-pinning `hget2`.
+    let changed_parent = BOUNDS.replace(
+        "quant checks map, Idx #i: 2 <= #i && #i < 4;",
+        "quant checks map, Idx #i: 1 <= #i && #i < 4;",
+    );
+    fs::write(contracts.join("meta.qv"), &changed_parent).unwrap();
+    update_manifest(
+        &changed_parent,
+        json!(["alpha/child.qv", "alpha/heap.qv", "alpha/meta.qv"]),
+        json!(["alpha/child.qv", "alpha/meta.qv"]),
+    );
+    let (rows, record, _) = fixture.audit(None);
+    let outcome = record["pins"]["outcomes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|o| o["function"] == "hget2")
+        .unwrap()
+        .clone();
+    assert_eq!(outcome["reason"], "contract-changed", "{outcome:#}");
+    assert_eq!(verdict(&rows, "child_caller"), "Pending", "{rows:#?}");
+    assert_eq!(
+        record["body_evidence"]["declarations"]["hget2"]["body_standing"], "held",
+        "{record:#}"
+    );
+}
+
+/// Card FL-02 (rule 14j) parity: no production bounds module uses G05a, so the
+/// published loader reads every production bounds view exactly as the
+/// path-less loader read it before the card (same declarations, module
+/// digests and environment digest, no inclusion evidence), and the bounds
+/// selection of the audit routes is unchanged.
+#[test]
+fn production_bounds_views_load_unchanged_through_the_published_loader() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let manifest = qcore_contract::load_path_manifest::load_contract_load_path_manifest(
+        &root.join("providers/contract-load-path.json"),
+    )
+    .unwrap();
+    let (published, modules) = qcore_audit::bounds_selection::load_views(&manifest).unwrap();
+    let mut raw = std::collections::BTreeMap::new();
+    for (crate_name, view) in &manifest.bounds_views {
+        let krate = manifest.load_path.crate_named(crate_name).unwrap();
+        for module in view {
+            raw.insert(
+                format!("{crate_name}:{module}"),
+                krate.modules[module].clone(),
+            );
+        }
+    }
+    assert!(
+        !raw.is_empty(),
+        "the production load path names bounds views"
+    );
+    let pathless = qcore_contract::bounds_contract::load_bounds_contract_sources(&raw).unwrap();
+    assert_eq!(published.functions, pathless.functions);
+    assert_eq!(published.sources, pathless.sources);
+    assert_eq!(published.digest(), pathless.digest());
+    assert!(published.inclusion_evidence.is_empty());
+    assert_eq!(modules.len(), raw.len());
 }

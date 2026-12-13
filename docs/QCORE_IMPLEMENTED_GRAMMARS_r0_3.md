@@ -4342,7 +4342,7 @@ requires resource_guarded_decomposition_v1(
 `crates/qcore-frontend/src/contract_inclusion.rs` and `crates/qcore-contract/src/contract_inclusion.rs` implement a pre-consumer **elaboration layer** for `resource_contract_v1` modules, resolving cross-crate `#include` directives against the published provider load path (`providers/contract-load-path.json`) and expanding `contract inherit` declarations before [G05](#g05-resource-loader-v1) parses the module.
 
 - **Fail-closed in the raw frontend:** G01's structural parser (`parse_source_program`) deliberately **refuses** both `#include` and `contract inherit` with a `Q000` parse error naming the contract loader, ensuring an unelaborated module can never reach any consumer.
-- **Disallowed in `bounds_contract_v1`:** [G05b](#g05b-bounds-contract-v1) explicitly rejects `#include` and `contract inherit` (gateway rule [14j](agents/gateway.md#constraint-14j)).
+- **Bounds modules (`bounds_contract_v1`):** since card FL-02, a published [G05b](#g05b-bounds-contract-v1) module may `#include` and `contract inherit` under the same elaboration, admitted only when every inherited declaration loads as bounds v1 and equals its parent up to positional parameter renaming (quant check predicates, counts, frames, derived relations and review markers included), with its inclusion evidence retained and replayed; custody trait bindings (`quant #via`) are refused, and a path-less bounds load refuses inclusion (`QI013`) (gateway rule [14j](agents/gateway.md#constraint-14j)).
 
 ### Consolidated Grammar
 
@@ -4430,7 +4430,7 @@ extern fn flb_strdup(s: ptr<const, u8>) -> ptr<mut, u8>
 
 `bounds_contract_v1` is a standalone, total-or-reject contract loader (`crates/qcore-contract/src/bounds_contract.rs`) over the `G01` structural contract envelope, implementing contract specification [§C09.1](QCORE_CONTRACT_SPEC_r0_3.md#c091-reviewed-index-and-extent-contracts-planned). Its predicates (`bounds_*`) and the resource loader's predicates (`resource_*`) are disjoint, so each loader rejects modules belonging to the other. Bounds modules are published in a provider crate's `bounds_view` on the contract load path (never in its `resource_view`) and pinned using `C06.2`'s lock format in `bounds-contracts.lock`.
 
-Unlike `G05a`, **no `#include` or `contract inherit` exists for bounds contracts**: the bounds loader rejects inclusion and inheritance directives, generated bounds views omit modules carrying them, and load-path selections naming one in a bounds view fail closed.
+`#include` and `contract inherit` ([G05a](#g05a-contract-inclusion-and-inheritance)) are elaborated only against a published load path (`load_published_bounds_contracts`): an inherited declaration must load as bounds v1 and agree with its parent positionally (quant check predicates, counts, frames, derived relations and review markers), its inclusion evidence is retained in the selection record and replayed, and a module that fails the gate is left out of every generated bounds view, so a load path naming it in one fails closed. The path-less loader (`load_bounds_contract_sources`) refuses inclusion (`QI013`). An inherited review marker holds the child, and a changed parent changes the child's elaborated text digest and takes it out of its pin (gateway rule [14j](agents/gateway.md#constraint-14j)).
 
 ### Consolidated Grammar
 

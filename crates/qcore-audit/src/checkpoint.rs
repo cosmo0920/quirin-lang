@@ -66,7 +66,12 @@ pub const FORMAT_VERSION: u16 = 1;
 // (rule 12n): their digest in the run identity, the fold's environment and the
 // run's closure of each invoked member in the global section, and each unit's
 // recorded member and state facts in its contracts section.
-pub const SCHEMA_VERSION: u32 = 5;
+// Card FL-02 (`CG16-BOUNDS-CONTRACT-TRANSPORT`): schema 6 carries the bounds
+// selection (`QCORE_BOUNDS_PROPERTY`): the bounds environment digest and
+// bounds refutation table digest in the run identity, the bounds selection
+// record and declaration metadata in the global section, and each unit's
+// bounds rows and body evidence in its contracts section.
+pub const SCHEMA_VERSION: u32 = 6;
 /// The sections of a schema-1 file, in file order.
 pub const SECTIONS: [&str; 10] = [
     "identity",
@@ -191,6 +196,16 @@ pub struct RunIdentity {
     /// decided its member invocations over them, so a changed run set
     /// recomputes every unit and never composes with another.
     pub member_facts_sha256: Option<String>,
+    /// Card FL-02 (`CG16-BOUNDS-CONTRACT-TRANSPORT`, schema 6): when the bounds
+    /// property (`QCORE_BOUNDS_PROPERTY`) is selected, SHA-256 of the bounds
+    /// environment (module digests, pin holds and selection record). `None`
+    /// when bounds are not selected.
+    pub bounds_environment_sha256: Option<String>,
+    /// Card FL-02 (`CG16-BOUNDS-CONTRACT-TRANSPORT`, schema 6): when the bounds
+    /// property (`QCORE_BOUNDS_PROPERTY`) is selected, SHA-256 of the applied
+    /// bounds refutation table (`BoundsContracts::refuted`). `None` when
+    /// bounds are not selected.
+    pub bounds_refuted_table_sha256: Option<String>,
 }
 
 /// The analyzer build.
@@ -483,6 +498,12 @@ pub struct GlobalSection {
     /// pre-pass's evidence section. `None` when no declaration invokes a
     /// member or states a result state.
     pub member_fold: Option<BinaryValue>,
+    /// Card FL-02 (`CG16-BOUNDS-CONTRACT-TRANSPORT`, schema 6): when
+    /// `QCORE_BOUNDS_PROPERTY` is selected, the bounds selection record and
+    /// per-declaration metadata (`BoundsDeclarationSpec`) for standalone
+    /// composition of `ROWS.contracts.json` and `body_evidence`; `None` when
+    /// bounds were not selected.
+    pub bounds_selection: Option<BinaryValue>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -572,6 +593,14 @@ pub struct ContractsSection {
     /// facts the group's unit recorded for the run's fold
     /// (`callback_member_fold::UnitFacts`), typed binary, in unit order.
     pub callback_members: Vec<BinaryValue>,
+    /// Card FL-02 (`CG16-BOUNDS-CONTRACT-TRANSPORT`, schema 6): the group's
+    /// bounds rows (`AuditReport::bounds_rows`), typed binary, in unit order;
+    /// empty when bounds were not selected.
+    pub bounds_rows: Vec<BinaryValue>,
+    /// Card FL-02 (`CG16-BOUNDS-CONTRACT-TRANSPORT`, schema 6): the group's
+    /// bounds body evidence (`AuditReport::bounds_evidence`), typed binary, in
+    /// unit order; empty when bounds were not selected.
+    pub bounds_evidence: Vec<BinaryValue>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -1365,9 +1394,42 @@ pub fn parse_text(text: &str, format: TextFormat) -> Result<Checkpoint, String> 
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use serde_json::json;
+
+    /// One side of a bounds identity: (environment digest, refutation table
+    /// digest), `None` when recorded without the bounds selection.
+    pub(crate) type BoundsSide = Option<(u8, u8)>;
+
+    /// Card FL-02 (`CG16-BOUNDS-CONTRACT-TRANSPORT`, rule 14j):
+    /// `QCore.BoundsTransport.checkpointVectors` (recorded, current, expected
+    /// mismatch).
+    pub(crate) const CHECKPOINT_VECTORS: [(BoundsSide, BoundsSide, Option<&str>); 7] = [
+        (None, None, None),
+        (Some((1, 10)), Some((1, 10)), None),
+        (None, Some((1, 10)), Some("bounds selection")),
+        (Some((1, 10)), None, Some("bounds selection")),
+        (Some((1, 10)), Some((2, 10)), Some("bounds environment")),
+        (
+            Some((1, 10)),
+            Some((1, 20)),
+            Some("bounds refutation table"),
+        ),
+        (
+            Some((1, 10)),
+            Some((2, 20)),
+            Some("bounds refutation table"),
+        ),
+    ];
+
+    /// The sample run identity carrying one vector side.
+    pub(crate) fn bounds_identity(side: BoundsSide) -> RunIdentity {
+        let mut run = sample().identity.run;
+        run.bounds_environment_sha256 = side.map(|(env, _)| format!("{env:064x}"));
+        run.bounds_refuted_table_sha256 = side.map(|(_, table)| format!("{table:064x}"));
+        run
+    }
 
     pub(crate) fn sample() -> Checkpoint {
         let row = json!({
@@ -1420,6 +1482,8 @@ mod tests {
                         value: "/usr/bin/clang".into(),
                     }],
                     member_facts_sha256: None,
+                    bounds_environment_sha256: None,
+                    bounds_refuted_table_sha256: None,
                 },
                 group: GroupIdentity {
                     label: "lib".into(),
@@ -1473,6 +1537,7 @@ mod tests {
                 revision_template: BinaryValue::from_json(&json!({"pinned":[]})).unwrap(),
                 historical_reference_revision: "h".into(),
                 member_fold: None,
+                bounds_selection: None,
             },
             preparation: RowStepSection {
                 units: vec![preparation],
@@ -1515,6 +1580,8 @@ mod tests {
                     }],
                 }],
                 callback_members: Vec::new(),
+                bounds_rows: Vec::new(),
+                bounds_evidence: Vec::new(),
             },
             result: ResultSection {
                 header: "lib: 1 selected compilation configuration(s)".into(),
