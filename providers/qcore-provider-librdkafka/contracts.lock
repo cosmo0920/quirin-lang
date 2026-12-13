@@ -9672,6 +9672,38 @@
       ]
     },
     {
+      "function": "ut_ack_get_type",
+      "module": "librdkafka/topic_partition_constructors.qv",
+      "contract_sha256": "3cdd99a02271e9ec2b707a55134d805da3add6754d115b173bd688106d7367af",
+      "pinned_at": "2026-12-13T21:38:41Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            },
+            {
+              "kind": "git",
+              "revision": "66910c10a4d7eafa810b84229cf2dcf7b0f26f97"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c",
+              "kind": "definition",
+              "declaration_sha256": "027edf01e849beb0f611c95450442834d6da1b508209e25f9ad3e3597bca0e02",
+              "body_sha256": "47d77834265c7838bac6956a024c2a8d34b0797ca9cdc8d430867ff7fcf71245"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "ut_create_mock_queue",
       "module": "librdkafka/client.qv",
       "contract_sha256": "79b9ea0526fa874ca04c9913c5195f06763902149f92a558100706f4775737dd",
