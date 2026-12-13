@@ -143,13 +143,19 @@ pub fn run_for_entries(
         let text = fs::read_to_string(&path).ok()?;
         files.push(CensusFile { path: key, text });
     }
+    // Card AUDIT-SLOT-STALL-STOPS-CPU-BOUND-PREPASS: each census stage is a
+    // progress event (the censuses add their own), so a supervisor watching
+    // for progress sees this long phase work.
+    crate::route_progress::note(&format!("sync pre-pass: {} file(s) read", files.len()));
     let mut premises = BTreeSet::new();
     let loop_decisions: Vec<(
         String,
         String,
         qcore_c_gateway::sync_run_facts::SiteDecision,
     )> = if !loop_obligations.is_empty() {
+        crate::route_progress::note("sync pre-pass: 10p loop-owner census begin");
         let loop_census = loop_owner_census::census(&files, &loop_obligations, &FLUENT_BIT_HOPS);
+        crate::route_progress::note("sync pre-pass: 10p loop-owner census end");
         premises.insert("P-INSTANCE".to_owned());
         premises.insert("10p-thread-entry-census".to_owned());
         loop_census
@@ -165,7 +171,9 @@ pub fn run_for_entries(
         String,
         qcore_c_gateway::sync_run_facts::SiteDecision,
     )> = if let Some(tables) = sync_tables.as_ref() {
+        crate::route_progress::note("sync pre-pass: 10q condvar-join census begin");
         let sync_census = condvar_join_census::census(&files, &FLUENT_BIT_HOPS, tables);
+        crate::route_progress::note("sync pre-pass: 10q condvar-join census end");
         premises.insert("P-SYNC-INSTANCE".to_owned());
         premises.insert("P-JOIN-IDENTITY".to_owned());
         premises.insert("10q-condvar-join-census".to_owned());

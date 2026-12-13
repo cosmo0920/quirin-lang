@@ -2761,8 +2761,17 @@ pub fn read_program_lifecycle(
     decide: &dyn Fn(&NullTestReading) -> Result<(), String>,
     roles: Option<&LifecycleRoles>,
 ) -> SyncReading {
+    use crate::census_progress::note;
+    note(|| format!("10q census: begin, {} file(s)", files.len()));
     let census = crate::thread_entry_census::read_program(files, hops);
+    note(|| {
+        format!(
+            "10q census: thread-entry program read, {} function(s)",
+            census.functions.len()
+        )
+    });
     let (scans, definitions) = scan(files);
+    note(|| format!("10q census: scanned, {} definition(s)", definitions.len()));
     let mut by_census = BTreeMap::new();
     for (id, definition) in definitions.iter().enumerate() {
         by_census.entry(definition.census.clone()).or_insert(id);
@@ -2929,6 +2938,7 @@ pub fn read_program_lifecycle(
             }
         }
     }
+    note(|| format!("10q census: call graph read, {} relevant", relevant.len()));
     // Statement trees and C4 for every function with a synchronization token.
     let mut trees: BTreeMap<usize, Result<Vec<Stmt>, String>> = BTreeMap::new();
     let mut functions = Vec::new();
@@ -3006,6 +3016,7 @@ pub fn read_program_lifecycle(
         }
         trees.insert(id, result);
     }
+    note(|| format!("10q census: statements read, {} tree(s)", trees.len()));
     // Card W47-CONDVAR-JOIN-STOP-PATHS: null tests, decided; thread sites.
     let types = stop_paths::types(&scans);
     let mut null_tests = stop_paths::null_tests(&scans, &definitions, &trees, &types, tables);
@@ -3035,7 +3046,16 @@ pub fn read_program_lifecycle(
         .map_or(1, std::num::NonZeroUsize::get)
         .min(8)
         .min(root_tasks.len().max(1));
+    note(|| {
+        format!(
+            "10q census: C5 begin, {} test root(s), {worker_count} worker(s)",
+            root_tasks.len()
+        )
+    });
+    let roots_total = root_tasks.len();
+    let roots_done = std::sync::atomic::AtomicUsize::new(0);
     let run_one_root = |root: usize, root_name: &str| {
+        let started = crate::census_progress::installed().then(std::time::Instant::now);
         let mut c5 = C5 {
             scans: &scans,
             definitions: &definitions,
@@ -3060,6 +3080,15 @@ pub fn read_program_lifecycle(
             lifecycle_calls: BTreeMap::new(),
         };
         c5.run_root(root);
+        if let Some(started) = started {
+            let done = roots_done.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+            note(|| {
+                format!(
+                    "10q census: C5 root done {done}/{roots_total} {root_name} in {:.1}s",
+                    started.elapsed().as_secs_f64()
+                )
+            });
+        }
         (
             c5.releases.into_values().collect::<Vec<_>>(),
             c5.lifecycle_calls.into_values().collect::<Vec<_>>(),
@@ -3098,6 +3127,12 @@ pub fn read_program_lifecycle(
     // Every spawned entry, run on its own thread to its exit (its releases
     // are not a test root's and are not recorded).
     let mut entry_exits = BTreeMap::new();
+    note(|| {
+        format!(
+            "10q census: C5 end; spawned entries begin, {} spawn(s)",
+            census.spawns.len()
+        )
+    });
     for (_, entry_id) in &census.spawns {
         let label = &census.functions[*entry_id];
         let plain = label.rsplit_once("::").map_or(label.as_str(), |(_, n)| n);
@@ -3170,6 +3205,12 @@ pub fn read_program_lifecycle(
             }
         }
         entry_exits.insert(plain.to_owned(), exit);
+        note(|| {
+            format!(
+                "10q census: spawned entry done {} {label}",
+                entry_exits.len()
+            )
+        });
     }
     // Card W47-FLB-LIB-LIFECYCLE: every declared stop and destroy, run from
     // each clause's state with the join trace on.
@@ -3202,6 +3243,7 @@ pub fn read_program_lifecycle(
         }
         None => Vec::new(),
     };
+    note(|| "10q census: entries and lifecycle read".to_owned());
     // Kept-refusal tokens at file scope (a static initialiser).
     for (file, scan) in scans.iter().enumerate() {
         for (index, token) in scan.tokens.iter().enumerate() {
@@ -3237,6 +3279,7 @@ pub fn read_program_lifecycle(
         .iter()
         .map(|d| (d.census.clone(), scans[d.file].path.clone()))
         .collect();
+    note(|| format!("10q census: read, {} site(s)", sites.len()));
     SyncReading {
         census,
         functions,

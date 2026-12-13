@@ -262,6 +262,9 @@ pub mod source_call_use;
 #[cfg(feature = "indirect-census")]
 pub mod sub_object_store_census;
 pub mod teardown_source;
+// Card AUDIT-SLOT-STALL-STOPS-CPU-BOUND-PREPASS: progress notes from inside
+// the 10p/10q censuses (evidence of progress only; no result reads them).
+pub mod census_progress;
 // Card W47-CONDVAR-JOIN-PUBLICATION (rule 10q): condvar publication and
 // join-before-release, read lexically.
 pub mod condvar_census;

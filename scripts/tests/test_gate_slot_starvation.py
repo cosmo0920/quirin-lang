@@ -188,7 +188,7 @@ class Scratch(unittest.TestCase):
                    QUIRIN_GATE_LEGACY_LOCK=str(self.legacy),
                    QUIRIN_GATE_MEMINFO=str(self.meminfo))
         for name in (slot_mod.HELD_ENV, slot_mod.STALL_ENV, slot_mod.DEADLINE_ENV,
-                     slot_mod.DRAIN_ENV):
+                     slot_mod.DRAIN_ENV, slot_mod.PROGRESS_FILE_ENV):
             env.pop(name, None)
         env.update(extra)
         return env
@@ -430,6 +430,52 @@ class Deadlines(Scratch):
             stop.set()
             toucher.join()
         self.assertEqual(completed.returncode, 0, completed.stderr)
+
+    # Card AUDIT-SLOT-STALL-STOPS-CPU-BOUND-PREPASS: the progress file the
+    # job watches is exported to it as $QCORE_AUDIT_PROGRESS_FILE, which
+    # quirin-audit's route progress rewrites on every event.
+    REPORT_PROGRESS_ENV = ("import json, os, sys\n"
+                           "print(json.dumps(os.environ.get('QCORE_AUDIT_PROGRESS_FILE')))\n")
+
+    def progress_run(self, cls, *args, **env):
+        receipt = self.root / "r.json"
+        child = (self.REPORT_PROGRESS_ENV
+                 + "path = os.environ.get('QCORE_AUDIT_PROGRESS_FILE')\n"
+                 "if path: open(path, 'w').write('progress: [0s] done\\n')\n")
+        completed = self.run_slot(cls, *args, *self.FAST, "--receipt", str(receipt), "--",
+                                  sys.executable, "-c", child, **env)
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        document = json.loads(receipt.read_text())
+        return json.loads(completed.stdout), document, receipt
+
+    def test_a_stall_timeout_exports_a_default_progress_file_and_removes_it(self):
+        exported, document, receipt = self.progress_run("audit", "--stall-timeout", "1h")
+        self.assertEqual(exported, str(receipt.with_suffix(".progress")))
+        self.assertEqual(document["limits"]["progress_file_from"], "default")
+        self.assertEqual(document["monitor"]["progress_file"], exported)
+        self.assertFalse(Path(exported).exists(), "the job's own default file is removed")
+
+    def test_the_progress_file_flag_is_exported_and_kept(self):
+        given = self.root / "given.progress"
+        exported, document, _ = self.progress_run("audit", "--progress-file", str(given))
+        self.assertEqual(exported, str(given.resolve()))
+        self.assertEqual(document["limits"]["progress_file_from"], "flag")
+        self.assertTrue(given.exists(), "a file the caller named is the caller's")
+
+    def test_an_inherited_progress_file_is_watched(self):
+        inherited = self.root / "parent.progress"
+        exported, document, _ = self.progress_run(
+            "audit", **{slot_mod.PROGRESS_FILE_ENV: str(inherited)})
+        self.assertEqual(exported, str(inherited))
+        self.assertEqual(document["limits"]["progress_file_from"], "environment")
+        self.assertEqual(document["monitor"]["progress_file"], str(inherited))
+        self.assertTrue(inherited.exists())
+
+    def test_no_stall_timeout_exports_no_progress_file(self):
+        exported, document, _ = self.progress_run("lean")
+        self.assertIsNone(exported)
+        self.assertIsNone(document["limits"]["progress_file_from"])
+        self.assertIsNone(document["monitor"]["progress_file"])
 
     def test_the_wall_clock_deadline(self):
         child = ("import time\n"

@@ -77,7 +77,14 @@ docs/plans/gate-time-reduction/README.md):
   tree changed its ``/proc/<pid>/io`` counters (``rchar``, ``wchar``,
   ``syscr``, ``syscw``, ``read_bytes``, ``write_bytes``: output to a terminal,
   pipe or log is a ``write`` and counts), the tree gained or lost no process and
-  the ``--progress-file`` (if given) changed neither size nor mtime.
+  the progress file changed neither size nor mtime.  The progress file is
+  ``--progress-file``, else one ``$QCORE_AUDIT_PROGRESS_FILE`` already names,
+  else, under a stall timeout, ``<receipt>.progress`` (removed afterwards);
+  it is exported to the command as ``QCORE_AUDIT_PROGRESS_FILE``, which
+  ``quirin-audit`` rewrites on every progress event, its long whole-program
+  sync pre-pass's stages and test roots included (card
+  AUDIT-SLOT-STALL-STOPS-CPU-BOUND-PREPASS).  A command that never writes it
+  leaves it absent, which is never progress.
   ``--deadline D`` stops it ``D`` after it started (slot wait excluded).
   Defaults: ``audit`` 2 h stall, no wall-clock deadline; ``rust-suite`` and
   ``lean`` neither.  ``0`` or ``off`` disables one; the variables
@@ -353,6 +360,10 @@ DEFAULT_DRAIN_BACKOFF = 5 * 60.0
 DEFAULT_STOP_GRACE = 60.0
 SAMPLE_INTERVAL = 10.0
 STALL_ENV = "QUIRIN_GATE_STALL_TIMEOUT"
+# Card AUDIT-SLOT-STALL-STOPS-CPU-BOUND-PREPASS: the file `quirin-audit`'s
+# route progress rewrites on every progress event (route_progress.rs), so a
+# long phase with no I/O (the 10p/10q sync pre-pass) is still progress.
+PROGRESS_FILE_ENV = "QCORE_AUDIT_PROGRESS_FILE"
 DEADLINE_ENV = "QUIRIN_GATE_DEADLINE"
 DRAIN_ENV = "QUIRIN_GATE_DRAIN_TIMEOUT"
 STOPPED_EXIT = 124  # as timeout(1): the command was stopped by its deadline
@@ -2107,6 +2118,30 @@ def default_receipt(cls: str) -> Path:
     return REPO_ROOT / "private" / "gate-slot" / f"{stamp}-{os.getpid()}-{cls}.json"
 
 
+def pick_progress_file(flag: Optional[Path], env: dict, stall: Optional[float],
+                       receipt_path: Path) -> tuple:
+    """The progress file the monitor watches and the child is told of
+    (card AUDIT-SLOT-STALL-STOPS-CPU-BOUND-PREPASS): ``--progress-file``; else
+    one the environment already names (a nested job shares its parent's);
+    else, when a stall timeout applies, ``<receipt>.progress``, which
+    ``quirin-audit`` rewrites on every progress event.  A command that never
+    writes it leaves it absent, which is never progress, so the stall rule is
+    unchanged for it."""
+    if flag is not None:
+        return flag.resolve(), "flag"
+    inherited = env.get(PROGRESS_FILE_ENV, "")
+    if inherited:
+        return Path(inherited), "environment"
+    if stall is None:
+        return None, None
+    path = receipt_path.with_suffix(".progress")
+    try:
+        path.unlink()  # a stale file from a reused receipt path is not this run's
+    except OSError:
+        pass
+    return path, "default"
+
+
 def utc_now() -> str:
     return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
 
@@ -2148,7 +2183,9 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
                              f"(default none; ${DEADLINE_ENV} when absent)")
     parser.add_argument("--progress-file", type=Path,
                         help="a file the command updates as it works; a change of its size "
-                             "or mtime counts as progress")
+                             f"or mtime counts as progress (exported as ${PROGRESS_FILE_ENV}; "
+                             "default: an inherited one, else, under a stall timeout, "
+                             "<receipt>.progress, removed afterwards)")
     parser.add_argument("--stop-grace", metavar="DURATION",
                         help="between SIGTERM and SIGKILL when stopping "
                              f"(default {format_duration(DEFAULT_STOP_GRACE)})")
@@ -2347,6 +2384,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         write_wait_record(wait_record, "admitted", args.cls,
                           waited_seconds=gate.record["waited_seconds"])
     env["QUIRIN_GATE_CLASS"] = args.cls
+    progress_file, progress_from = pick_progress_file(
+        args.progress_file, env, limits["stall_timeout_seconds"], receipt_path)
+    if progress_file is not None:
+        env[PROGRESS_FILE_ENV] = str(progress_file)
+    limits["progress_file_from"] = progress_from
     receipt["argv_run"] = argv_run
     receipt["started"] = utc_now()
     slot = receipt["slot_record"].get("slot")
@@ -2361,7 +2403,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
           file=sys.stderr, flush=True)
     monitor = Monitor(stall=limits["stall_timeout_seconds"], deadline=limits["deadline_seconds"],
                       interval=args.sample_interval, grace=limits["stop_grace_seconds"],
-                      progress_file=args.progress_file.resolve() if args.progress_file else None,
+                      progress_file=progress_file,
                       admission_mib=admission_mib, on_sample=gate.update_note,
                       receipt=receipt_path,
                       rss_stop_mib=SHORT_HARD_STOP_MIB if args.cls == SHORT else None)
@@ -2380,6 +2422,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if closure is not None:
             closure.reopen()
         gate.release()
+        if progress_from == "default" and progress_file is not None:
+            try:  # this run's own file, named after its receipt
+                progress_file.unlink()
+            except OSError:
+                pass
     receipt["finished"] = utc_now()
     receipt["monitor"] = monitor.record
     if monitor.breach is not None:
