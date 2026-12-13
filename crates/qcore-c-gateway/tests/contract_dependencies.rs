@@ -127,6 +127,7 @@ fn call(callee: &str) -> LegacyCfgNode {
             reallocation_reads: Vec::new(),
             characterised_touched: None,
             member_release_actuals: Vec::new(),
+            borrowed_actual_bases: Vec::new(),
         },
         successors: Vec::new(),
         line: 1,

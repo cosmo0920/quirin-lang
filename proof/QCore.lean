@@ -41,6 +41,7 @@ import QCore.BooleanFieldUnit
 import QCore.BorrowLiveness
 import QCore.BorrowedActual
 import QCore.BorrowedActualArrayDecayAndScalarCast
+import QCore.BorrowedActualNullRoot
 import QCore.BorrowedPathLocal
 import QCore.BoundFieldRead
 import QCore.BoundUntracked

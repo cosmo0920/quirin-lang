@@ -740,6 +740,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-04-return-ast-route-reversed-subscript-dere](fq-04-return-ast-route-reversed-subscript-dere/README.md) | FQ-04 (`RETURN-AST-ROUTE-REVERSED-SUBSCRIPT-DEREF`): `return n[q[0]];` is admitted by family S's untracked branch, not an older Clang-AST route |
 
+| [fq-05-return-call-actual-null-untracked-root](fq-05-return-call-actual-null-untracked-root/README.md) | FQ-05: RETURN-CALL-ACTUAL-NULL-UNTRACKED-ROOT |
+
 | [frame-holder-shadowed-name](archive/language-and-tooling/frame-holder-shadowed-name/README.md) | FRAME-HOLDER-SHADOWED-NAME |
 
 | [ft-1-followup-triage](ft-1-followup-triage/README.md) | FT-1: Follow-up triage (indices 0–292) |

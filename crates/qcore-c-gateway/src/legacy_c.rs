@@ -799,6 +799,14 @@ pub enum LegacyInstruction {
         /// Read only by `link_member::reach`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         characterised_touched: Option<BTreeSet<String>>,
+        /// Card **FQ-05** (`RETURN-CALL-ACTUAL-NULL-UNTRACKED-ROOT`, gateway
+        /// rule 74va): the distinct never-bound root pointers dereferenced by
+        /// C02-P borrowed call actuals (`ROOT -> FIELD` or chains, including
+        /// variadic data-tail chains). Each carries family S's base obligation
+        /// in `transfer`, refusing a possibly-null binding with `UnknownAlias`
+        /// and recording rule 14n's premise where premised.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        borrowed_actual_bases: Vec<String>,
     },
     BranchOnNull {
         source: String,

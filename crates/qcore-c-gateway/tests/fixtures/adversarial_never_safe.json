@@ -366,6 +366,38 @@
         "117",
         "QCore.InOutReallocSlot"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct S { int n; }; int subject(void) { const struct S *p = 0; cg_sink(p->n); return 0; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "borrowed-actual-null-root-statement",
+      "origin": "FQ-05 rule 74va",
+      "reason": "A C02-P borrowed call actual through a null untracked root must refuse with unknown_alias in statement position.",
+      "rule_refs": [
+        "74va",
+        "QCore.BorrowedActualNullRoot"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct S { int n; void *buf; }; int subject(void) { const struct S *p = 0; return r_borrow_code(p->buf); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "borrowed-actual-null-root-return",
+      "origin": "FQ-05 rule 74va",
+      "reason": "A C02-P borrowed call actual through a null untracked root must refuse with unknown_alias in return position.",
+      "rule_refs": [
+        "74va",
+        "QCore.BorrowedActualNullRoot"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",
