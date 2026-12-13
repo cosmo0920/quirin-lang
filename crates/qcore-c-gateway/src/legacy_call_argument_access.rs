@@ -206,6 +206,9 @@ pub(super) struct ArgumentRead {
     /// Card W47-ACCESS-PATH-POSITIONS: the per-link obligations of a typed
     /// actual's paths (rule 10k). Empty for every lexically recognised actual.
     pub(super) chains: Vec<crate::indirect_chain_access::AccessChain>,
+    /// Card FL-05 (`W44-CALL-ARGUMENT-UNTYPED-ACTUAL`): peeled operand tokens
+    /// when an explicit identity-preserving pointer cast was read through.
+    pub(super) uncast_operand_tokens: Option<Vec<String>>,
 }
 
 impl ArgumentRead {
@@ -761,6 +764,7 @@ pub(super) fn recognise(
             record_bases: plan.record_bases,
             pointer_valued: false,
             chains: Vec::new(),
+            uncast_operand_tokens: None,
         });
     }
     // `sizeof (T) * n`: the lexical gate reads a `*` after `)` as a possible
@@ -1095,8 +1099,13 @@ impl Parser<'_> {
                 for base in &entry.read.bases {
                     push(&mut pointer_bases, base);
                 }
-                // The place as the recogniser read it: `(p)->f` is `p->f`.
-                let place = unparenthesise_names(&texts, &self.typed_types);
+                // The place as the recogniser read it: `(p)->f` is `p->f`,
+                // and an explicit cast `(T *)p->f` names the peeled operand.
+                let place_texts: Vec<&str> = match &entry.read.uncast_operand_tokens {
+                    Some(tokens) => tokens.iter().map(String::as_str).collect(),
+                    None => texts.clone(),
+                };
+                let place = unparenthesise_names(&place_texts, &self.typed_types);
                 if let Some(place) = super::canonical_place(&place) {
                     push(&mut pointer_places, &place);
                 }
@@ -1429,6 +1438,7 @@ impl Parser<'_> {
                             record_bases: typed.plan.scalar.record_bases,
                             pointer_valued: typed.pointer_valued,
                             chains: typed.plan.chains,
+                            uncast_operand_tokens: typed.uncast_operand_tokens,
                         })
                         // Card CG15-STORAGE-DURATION-AND-VOLATILE (rule 11h):
                         // the address of a static-duration object.
@@ -1661,6 +1671,7 @@ impl Parser<'_> {
                         record_bases: typed.plan.scalar.record_bases,
                         pointer_valued: typed.pointer_valued,
                         chains: typed.plan.chains,
+                        uncast_operand_tokens: typed.uncast_operand_tokens,
                     }
                 }
             };

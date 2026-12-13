@@ -230,8 +230,11 @@ fn rule_71a_keeps_every_other_returned_view_refused() {
     assert_keeps_the_gate(
         "int subject(struct S *a) { return rg_pair((U_t *)a->data, (const char *)a->name); }",
     );
-    // A scalar call inside an expression: not a whole-call return.
-    assert_not_safe("int subject(struct S *a) { return 1 + is_count((const char *)a->name); }");
+    // Pin flipped deliberately by card FL-05 (W44-CALL-ARGUMENT-UNTYPED-ACTUAL,
+    // amending rule 10k): a qualifier view `(const char *)a->name` at a
+    // `Borrowed` actual is now read directly by `StatementIndex::argument`
+    // even inside a scalar return expression. BEFORE: `assert_not_safe`.
+    assert_safe("int subject(struct S *a) { return 1 + is_count((const char *)a->name); }");
     // A releasing position: the uncast place is handed to a release.
     assert_not_safe("int subject(struct S *a) { return rg_take((void *)a->data); }");
     // A released tracked object behind a view is that object (H-U0's repair).
