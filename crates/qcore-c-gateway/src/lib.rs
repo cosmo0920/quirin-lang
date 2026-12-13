@@ -113,6 +113,8 @@ mod relational_object_type;
 // Card CALLEE-RETENTION-CLASS1 (gateway rule 12t): retained pointers; the
 // decisions are here, the G hooks in `legacy_retained_by.rs`.
 pub mod retained_by;
+// Card FQ-13 (rule 12t): the declaration a retained `&NAME` names.
+mod retention_static_object;
 // Card FB-EVENT-LOOP-RETENTION-AND-REGISTRATION (rule 12n): the body check
 // of a registration forwarded through an id.
 pub mod registration_by_id;

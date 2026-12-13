@@ -300,6 +300,10 @@ pub(crate) struct StatementIndex {
     /// file-scope thread-local (`__thread` / `_Thread_local`) object
     /// declarations.
     pub(crate) thread_local_declarations: Arc<BTreeSet<String>>,
+    /// Card **FQ-13** (`RETENTION-FILE-SCOPE-OBJECT-ADDRESS`, rule 12t): the
+    /// ids of the unit's file-scope object declarations of static, not
+    /// thread, storage duration.
+    pub(crate) static_object_declarations: Arc<BTreeSet<String>>,
     by_line: Arc<BTreeMap<usize, Vec<Vec<usize>>>>,
     /// The unit's line starts: a node's line is found by binary search.
     line_starts: Arc<Vec<usize>>,
@@ -453,6 +457,8 @@ struct AstIndex {
     no_return_declarations: Arc<BTreeSet<String>>,
     /// Card THREAD-LOCAL-CUSTODY-FREE-READ (rule 54).
     thread_local_declarations: Arc<BTreeSet<String>>,
+    /// Card FQ-13 (rule 12t).
+    static_object_declarations: Arc<BTreeSet<String>>,
     /// Card CG22-INDIRECT-CALLS-AND-CALLBACKS (rule 11p): constant tables.
     indirect_tables: Arc<crate::indirect_calls::TableFacts>,
     /// Card CG22-OP-CALLBACKS-AND-SERVED-QUEUES (rule 12n): the stores into
@@ -486,6 +492,8 @@ struct RetainedDeclarations {
     no_return_declarations: BTreeSet<String>,
     /// Card THREAD-LOCAL-CUSTODY-FREE-READ (rule 54).
     thread_local_declarations: BTreeSet<String>,
+    /// Card FQ-13 (rule 12t).
+    static_object_declarations: BTreeSet<String>,
     /// Card CG22-INDIRECT-CALLS-AND-CALLBACKS (rule 11p).
     indirect_tables: crate::indirect_calls::TableFacts,
     /// Card CG22-OP-CALLBACKS-AND-SERVED-QUEUES (rule 12n).
@@ -505,6 +513,13 @@ impl RetainedDeclarations {
             && let Some(id) = node["id"].as_str()
         {
             self.thread_local_declarations.insert(id.to_owned());
+        }
+        // Card FQ-13 (rule 12t): a file-scope object of static storage.
+        if crate::storage_duration::storage_of(&node, false)
+            == Some(crate::storage_duration::Storage::Static)
+            && let Some(id) = node["id"].as_str()
+        {
+            self.static_object_declarations.insert(id.to_owned());
         }
         collect_field_facts(&node, &mut self.fields);
         EnumFacts::collect(&node, &mut self.enums);
@@ -654,6 +669,7 @@ impl AstIndex {
             aggregates: Arc::new(retained.aggregates),
             no_return_declarations: Arc::new(retained.no_return_declarations),
             thread_local_declarations: Arc::new(retained.thread_local_declarations),
+            static_object_declarations: Arc::new(retained.static_object_declarations),
             indirect_tables: Arc::new(retained.indirect_tables),
             member_facts: Arc::new(retained.member_facts),
             state_facts: std::cell::RefCell::default(),
@@ -680,6 +696,7 @@ impl AstIndex {
             aggregates: Arc::new(retained.aggregates),
             no_return_declarations: Arc::new(retained.no_return_declarations),
             thread_local_declarations: Arc::new(retained.thread_local_declarations),
+            static_object_declarations: Arc::new(retained.static_object_declarations),
             indirect_tables: Arc::new(retained.indirect_tables),
             member_facts: Arc::new(retained.member_facts),
             state_facts: std::cell::RefCell::default(),
@@ -1134,6 +1151,7 @@ impl StatementIndex {
                 aggregates: Arc::clone(&ast.aggregates),
                 no_return_declarations: Arc::clone(&ast.no_return_declarations),
                 thread_local_declarations: Arc::clone(&ast.thread_local_declarations),
+                static_object_declarations: Arc::clone(&ast.static_object_declarations),
                 by_line: Arc::clone(by_line),
                 line_starts: Arc::clone(&ast.line_starts),
                 line_tokens: Arc::clone(&ast.line_tokens),
