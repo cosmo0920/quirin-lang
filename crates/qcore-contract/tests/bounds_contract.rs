@@ -289,3 +289,190 @@ fn a_pin_hold_holds_the_declaration_and_changes_the_digest() {
             .is_err()
     );
 }
+
+/// Card FL-02 (`CG16-BOUNDS-CONTRACT-TRANSPORT`, G05a): a published bounds
+/// module may `#include` a published bounds module and `contract inherit` its
+/// declarations under positional parameter renaming (covering quant check
+/// predicates, parameter counts, frames and derived relations); path-less
+/// loading refuses inclusion (`QI013`), and tampered evidence fails replay
+/// (`QI016`).
+#[test]
+fn g05a_bounds_inclusion_inheritance_agreement_and_replay() {
+    use qcore_contract::bounds_contract::{
+        bounds_declarations_agree, load_published_bounds_contracts,
+        verify_bounds_inclusion_evidence,
+    };
+    use qcore_contract::contract_inclusion::{ContractLoadPath, PublishedContractCrate};
+    use qcore_contract::contract_loader::PublishedModuleRef;
+    use std::collections::BTreeSet;
+
+    let parent_src = "module contract;
+
+extern fn base_scan(dst: ptr<mut, u8>, src: ptr<const, u8>, n: usize) -> u8
+contract {
+    requires bounds_contract_v1;
+    requires bounds_extent(dst, n, bytes);
+    quant checks src, Idx #i: 0 <= #i && #i < n;
+    ensures normal bounds_frame_writes(dst);
+    ensures normal bounds_frame_reads(src);
+};
+";
+    let child_src = "module contract;
+#include \"quirin-provider-parent:parent/base.qv\";
+
+extern fn child_scan(out: ptr<mut, u8>, buf: ptr<const, u8>, len: usize) -> u8
+contract inherit parent::base_scan;
+";
+
+    // Path-less entry point refuses G05a inclusion syntax with QI013.
+    let err = load_bounds_contract_sources(&one(child_src)).unwrap_err();
+    assert!(err.contains("QI013"), "{err}");
+
+    let load_path = ContractLoadPath::new(vec![
+        PublishedContractCrate {
+            name: "quirin-provider-parent".into(),
+            version: "0.1.0".into(),
+            namespace: "parent".into(),
+            dependencies: BTreeSet::new(),
+            modules: BTreeMap::from([("parent/base.qv".into(), parent_src.into())]),
+            published: BTreeSet::from(["parent/base.qv".into()]),
+        },
+        PublishedContractCrate {
+            name: "quirin-provider-child".into(),
+            version: "0.1.0".into(),
+            namespace: "child".into(),
+            dependencies: BTreeSet::from(["quirin-provider-parent".into()]),
+            modules: BTreeMap::from([("child/scan.qv".into(), child_src.into())]),
+            published: BTreeSet::new(),
+        },
+    ])
+    .unwrap();
+
+    let selection = [
+        PublishedModuleRef {
+            crate_name: "quirin-provider-parent".into(),
+            module: "parent/base.qv".into(),
+        },
+        PublishedModuleRef {
+            crate_name: "quirin-provider-child".into(),
+            module: "child/scan.qv".into(),
+        },
+    ];
+    let loaded = load_published_bounds_contracts(&load_path, &selection).unwrap();
+    assert!(loaded.functions.contains_key("base_scan"));
+    assert!(loaded.functions.contains_key("child_scan"));
+    assert!(
+        loaded
+            .inclusion_evidence
+            .contains_key("quirin-provider-child:child/scan.qv")
+    );
+    assert!(bounds_declarations_agree(
+        &loaded.functions["child_scan"],
+        &loaded.functions["base_scan"]
+    ));
+    verify_bounds_inclusion_evidence(&loaded).unwrap();
+
+    // Negative control: tampered elaborated source fails evidence replay (QI016).
+    let mut tampered = loaded.clone();
+    tampered.source_assumptions.insert(
+        "quirin-provider-child:child/scan.qv".into(),
+        parent_src.replace("base_scan", "child_scan"),
+    );
+    let replay_err = verify_bounds_inclusion_evidence(&tampered).unwrap_err();
+    assert!(replay_err.contains("QI016"), "{replay_err}");
+
+    // Negative control: agreement gate refuses changed quant predicate, count,
+    // or dropped review marker.
+    let diff_pred =
+        load_bounds_contract_sources(&one(&parent_src.replace("0 <= #i", "1 <= #i"))).unwrap();
+    assert!(!bounds_declarations_agree(
+        &diff_pred.functions["base_scan"],
+        &loaded.functions["base_scan"]
+    ));
+    let diff_count = load_bounds_contract_sources(&one(&parent_src.replace(
+        "bounds_extent(dst, n, bytes)",
+        "bounds_extent(dst, 4, bytes)",
+    )))
+    .unwrap();
+    assert!(!bounds_declarations_agree(
+        &diff_count.functions["base_scan"],
+        &loaded.functions["base_scan"]
+    ));
+}
+
+/// Card FL-02 (`CG16-BOUNDS-CONTRACT-TRANSPORT`, G05a): an inherited review
+/// marker (`bounds_review_pending`) holds the child declaration exactly as it
+/// holds the parent, and dropping it violates the agreement gate.
+#[test]
+fn g05a_bounds_inherited_review_marker_holds_child() {
+    use qcore_contract::bounds_contract::{
+        bounds_declarations_agree, load_published_bounds_contracts,
+    };
+    use qcore_contract::contract_inclusion::{ContractLoadPath, PublishedContractCrate};
+    use qcore_contract::contract_loader::PublishedModuleRef;
+    use std::collections::BTreeSet;
+
+    let parent_held = "module contract;
+
+extern fn base_scan(p: ptr<const, u8>, n: usize) -> u8
+contract {
+    requires bounds_contract_v1;
+    requires bounds_review_pending(\"layout under review\", \"reviewer\");
+    quant checks p, Idx #i: 0 <= #i && #i < n;
+};
+";
+    let child_src = "module contract;
+#include \"quirin-provider-parent:parent/base.qv\";
+
+extern fn child_scan(buf: ptr<const, u8>, len: usize) -> u8
+contract inherit parent::base_scan;
+";
+    let load_path = ContractLoadPath::new(vec![
+        PublishedContractCrate {
+            name: "quirin-provider-parent".into(),
+            version: "0.1.0".into(),
+            namespace: "parent".into(),
+            dependencies: BTreeSet::new(),
+            modules: BTreeMap::from([("parent/base.qv".into(), parent_held.into())]),
+            published: BTreeSet::from(["parent/base.qv".into()]),
+        },
+        PublishedContractCrate {
+            name: "quirin-provider-child".into(),
+            version: "0.1.0".into(),
+            namespace: "child".into(),
+            dependencies: BTreeSet::from(["quirin-provider-parent".into()]),
+            modules: BTreeMap::from([("child/scan.qv".into(), child_src.into())]),
+            published: BTreeSet::new(),
+        },
+    ])
+    .unwrap();
+    let loaded = load_published_bounds_contracts(
+        &load_path,
+        &[PublishedModuleRef {
+            crate_name: "quirin-provider-child".into(),
+            module: "child/scan.qv".into(),
+        }],
+    )
+    .unwrap();
+    let child = &loaded.functions["child_scan"];
+    assert!(child.held(), "inherited review marker must hold child");
+    assert!(
+        child
+            .holds()
+            .iter()
+            .any(|h| h.contains("layout under review")),
+        "{:?}",
+        child.holds()
+    );
+
+    // Dropping the review marker violates the agreement gate.
+    let unheld = load_bounds_contract_sources(&one(&parent_held.replace(
+        "    requires bounds_review_pending(\"layout under review\", \"reviewer\");\n",
+        "",
+    )))
+    .unwrap();
+    assert!(!bounds_declarations_agree(
+        &unheld.functions["base_scan"],
+        child
+    ));
+}

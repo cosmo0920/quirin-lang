@@ -47,7 +47,38 @@ use qcore_c_gateway::index_extent::bounds_body_standing::{
     self as standing, Rollup, Standing, UnitOutcome,
 };
 use qcore_contract::bounds_contract::BoundsContracts;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+
+/// Card FL-02 (`CG16-BOUNDS-CONTRACT-TRANSPORT`): the per-declaration metadata
+/// [`section_from_specs`] reads from a bounds environment, serialised into a
+/// `.qo` checkpoint's `global` section so checkpoint composition reproduces
+/// `body_evidence` standalone without re-loading contract files.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BoundsDeclarationSpec {
+    pub name: String,
+    pub module: String,
+    pub contract_sha256: String,
+    pub held: bool,
+    pub clauses: BTreeSet<String>,
+}
+
+/// Extract the [`BoundsDeclarationSpec`] list of an installed bounds
+/// environment, in declaration-name order.
+#[must_use]
+pub fn specs_of(contracts: &BoundsContracts) -> Vec<BoundsDeclarationSpec> {
+    contracts
+        .functions
+        .iter()
+        .map(|(name, contract)| BoundsDeclarationSpec {
+            name: name.clone(),
+            module: contract.module.clone(),
+            contract_sha256: contract.text_sha256.clone(),
+            held: contract.held(),
+            clauses: contract.clauses.iter().map(|e| e.text.clone()).collect(),
+        })
+        .collect()
+}
 
 /// What the section means, carried in the section itself.
 pub const MEANING: &str = "body evidence for bounds declarations (card CG16-BOUNDS-TRANSPORT-AND-CHUNKIO-NEIGHBOURS, gateway rules 14f-14h): each unit's first bounds phase checks the body of every declaration the unit defines (a static inline header definition in every unit that includes it, or a main-source definition) under that declaration; header definitions have no row on the audit routes, so the check is published here as evidence for the declaration, never as a verdict row. A body whose own row is Safe and does not refute covers its quant checks and preconditions; a frame clause is covered only by a positive frame check of its parameter; a derived relation, a return extent, bounds_preserves_extents() and a global extent are covered by nothing. A declaration is validated only where every unit that examined a body validated it and every clause is covered in every one; partly-validated when every examining unit validated it and some clauses are covered everywhere; held when held by a review marker or a pin; a declared-assumption otherwise (a refuting body, an unvalidated body or no examined body). The Safe roll-up classes each bounds Safe row by the declarations its analysis could have consulted (its own name and every called declared name, an over-approximation). No verdict reads any of it";
@@ -99,6 +130,17 @@ fn outcome_of(evidence: &Value) -> UnitOutcome {
 /// environment.
 #[must_use]
 pub fn section(units: &[Value], rows: &[Value], contracts: &BoundsContracts) -> Value {
+    section_from_specs(units, rows, &specs_of(contracts))
+}
+
+/// Build the `body_evidence` section from declaration specs (used both by the
+/// live route via [`section`] and by standalone `.qo` checkpoint composition).
+#[must_use]
+pub fn section_from_specs(
+    units: &[Value],
+    rows: &[Value],
+    specs: &[BoundsDeclarationSpec],
+) -> Value {
     let mut examined: BTreeMap<String, Vec<(UnitOutcome, Value)>> = BTreeMap::new();
     for unit in units {
         for evidence in unit["declarations"].as_array().into_iter().flatten() {
@@ -120,15 +162,12 @@ pub fn section(units: &[Value], rows: &[Value], contracts: &BoundsContracts) -> 
     let mut standings = BTreeMap::new();
     let mut declarations = serde_json::Map::new();
     let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
-    for (name, contract) in &contracts.functions {
-        let clauses = contract
-            .clauses
-            .iter()
-            .map(|e| e.text.clone())
-            .collect::<BTreeSet<_>>();
+    for spec in specs {
+        let name = &spec.name;
+        let clauses = &spec.clauses;
         let units = examined.get(name).cloned().unwrap_or_default();
         let outcomes = units.iter().map(|(o, _)| o.clone()).collect::<Vec<_>>();
-        let found = standing::standing(contract.held(), &clauses, &outcomes);
+        let found = standing::standing(spec.held, clauses, &outcomes);
         let covered_everywhere = clauses
             .iter()
             .filter(|clause| {
@@ -141,8 +180,8 @@ pub fn section(units: &[Value], rows: &[Value], contracts: &BoundsContracts) -> 
             .collect::<BTreeSet<_>>();
         *counts.entry(found.as_str()).or_default() += 1;
         let mut record = json!({
-            "module": contract.module,
-            "contract_sha256": contract.text_sha256,
+            "module": spec.module,
+            "contract_sha256": spec.contract_sha256,
             "body_standing": found.as_str(),
             "clauses": clauses.iter().map(|clause| {
                 (clause.clone(), json!(if matches!(found, Standing::Held) {
@@ -190,7 +229,7 @@ pub fn section(units: &[Value], rows: &[Value], contracts: &BoundsContracts) -> 
     json!({
         "meaning": MEANING,
         "counts": {
-            "declarations": contracts.functions.len(),
+            "declarations": specs.len(),
             "validated": counts.get("validated").copied().unwrap_or_default(),
             "partly_validated": counts.get("partly-validated").copied().unwrap_or_default(),
             "declared_assumption": counts.get("declared-assumption").copied().unwrap_or_default(),

@@ -91,7 +91,14 @@ pub(crate) fn run(
     audit: &CurrentAudit,
     plan: RoutePlan<'_>,
     options: &CheckpointOptions,
-) -> Result<(bool, qcore_schemas::contract_refutation::RefutationTable), String> {
+) -> Result<
+    (
+        bool,
+        qcore_schemas::contract_refutation::RefutationTable,
+        BTreeSet<String>,
+    ),
+    String,
+> {
     let census = qcore_c_gateway::active_census_sinks();
     if !census.is_empty() {
         return Err(format!(
@@ -120,14 +127,6 @@ pub(crate) fn run(
              environment or reach and its identity names neither, so a reused or composed run \
              would omit the requested projection; run without --checkpoints",
             crate::outer_selection::PROJECTION
-        ));
-    }
-    if std::env::var_os(crate::projection::BOUNDS_SELECTION).is_some() {
-        return Err(format!(
-            "checkpoints refuse the bounds selection ({}): a checkpoint carries no bounds rows, \
-             body evidence or bounds environment and its identity names none of them, so a \
-             reused or composed run would omit the requested rows; run without --checkpoints",
-            crate::projection::BOUNDS_SELECTION
         ));
     }
     // Card W45-FB-ENGINE-PROGRESS-MEASURE (rule 44): likewise for the
@@ -292,9 +291,14 @@ pub(crate) fn run(
     bytes.push(b'\n');
     let run_record = options.directory.join(RUN_RECORD);
     fs::write(&run_record, bytes).map_err(|error| format!("{}: {error}", run_record.display()))?;
-    // Card W45-REFUTED-CONTRACT-WITHDRAWAL: the composed rows' refutations,
-    // from which the route decides whether a second phase is due.
-    Ok((summary.gateway_failures != 0, summary.refutations))
+    // Card W45-REFUTED-CONTRACT-WITHDRAWAL & FL-02: the composed rows'
+    // refutations (custody and bounds), from which the route decides whether a
+    // second phase is due.
+    Ok((
+        summary.gateway_failures != 0,
+        summary.refutations,
+        summary.bounds_refutations,
+    ))
 }
 
 /// Split route tasks into library groups; every label must be a plain,
@@ -473,7 +477,10 @@ fn run_identity(
     let mut environment = Vec::new();
     for (name, value) in std::env::vars_os() {
         let Some(name) = name.to_str() else { continue };
-        if !name.starts_with("QCORE_") || name == crate::parallel::JOBS_VARIABLE {
+        if !name.starts_with("QCORE_")
+            || name == crate::parallel::JOBS_VARIABLE
+            || name == crate::projection::BOUNDS_SELECTION
+        {
             continue;
         }
         let value = value.into_string().map_err(|_| {
@@ -485,6 +492,18 @@ fn run_identity(
         });
     }
     environment.sort_by(|left, right| left.name.cmp(&right.name));
+    let (bounds_environment_sha256, bounds_refuted_table_sha256) =
+        if std::env::var_os(crate::projection::BOUNDS_SELECTION).is_some() {
+            let env = crate::bounds_selection::environment();
+            let env_digest = json_sha256(&json!({
+                "environment": env.digest(),
+                "record": crate::bounds_selection::installed_record(),
+            }))?;
+            let refuted_digest = json_sha256(&json!(env.refuted.iter().collect::<Vec<_>>()))?;
+            (Some(env_digest), Some(refuted_digest))
+        } else {
+            (None, None)
+        };
     Ok(RunIdentity {
         route: "current".into(),
         analyzer: AnalyzerIdentity {
@@ -535,6 +554,8 @@ fn run_identity(
         },
         environment,
         member_facts_sha256,
+        bounds_environment_sha256,
+        bounds_refuted_table_sha256,
     })
 }
 
@@ -576,6 +597,20 @@ fn global_section(
             }))
         })
         .transpose()?;
+    // Card FL-02 (`CG16-BOUNDS-CONTRACT-TRANSPORT`, schema 6): when bounds are
+    // selected, carry the installed selection record and declaration metadata
+    // so standalone composition reproduces `ROWS.contracts.json` and
+    // `body_evidence` byte for byte.
+    let bounds_selection = if std::env::var_os(crate::projection::BOUNDS_SELECTION).is_some() {
+        let env = crate::bounds_selection::environment();
+        let specs = crate::bounds_evidence::specs_of(&env);
+        Some(BinaryValue::from_json(&json!({
+            "record": crate::bounds_selection::installed_record(),
+            "declarations": specs,
+        }))?)
+    } else {
+        None
+    };
     Ok(GlobalSection {
         console_preamble: preamble,
         source_revision: audit.revision().to_owned(),
@@ -605,6 +640,7 @@ fn global_section(
         )?,
         historical_reference_revision: route.historical_reference_revision.to_owned(),
         member_fold,
+        bounds_selection,
     })
 }
 
@@ -695,6 +731,14 @@ fn run_difference(recorded: &RunIdentity, now: &RunIdentity) -> Option<&'static 
         Some("environment")
     } else if recorded.member_facts_sha256 != now.member_facts_sha256 {
         Some("member facts")
+    } else if recorded.bounds_environment_sha256.is_some()
+        != now.bounds_environment_sha256.is_some()
+    {
+        Some("bounds selection")
+    } else if recorded.bounds_refuted_table_sha256 != now.bounds_refuted_table_sha256 {
+        Some("bounds refutation table")
+    } else if recorded.bounds_environment_sha256 != now.bounds_environment_sha256 {
+        Some("bounds environment")
     } else {
         None
     }
@@ -886,6 +930,8 @@ fn compute_group(
         held,
         facts,
         callback_members,
+        bounds_rows,
+        bounds_evidence,
         unit_verdicts,
         diagnostic_counts,
         counts,
@@ -970,6 +1016,8 @@ fn compute_group(
                 .map(|(callee, (sites, rows))| held_record(callee, *sites, rows))
                 .collect(),
             callback_members,
+            bounds_rows,
+            bounds_evidence,
         },
         result: ResultSection {
             header,
@@ -1029,6 +1077,10 @@ struct GroupBuilder {
     /// Card MEMBER-PREPASS-OTHER-ROUTES: the member and state facts the
     /// units recorded, in unit order.
     callback_members: Vec<BinaryValue>,
+    /// Card FL-02 (`CG16-BOUNDS-CONTRACT-TRANSPORT`): the unit's bounds rows
+    /// and body evidence, in unit order.
+    bounds_rows: Vec<BinaryValue>,
+    bounds_evidence: Vec<BinaryValue>,
     diagnostic_counts: BTreeMap<String, usize>,
     counts: AuditCounts,
     sources: BTreeSet<String>,
@@ -1114,6 +1166,12 @@ impl GroupBuilder {
             self.callback_members.push(BinaryValue::from_json(
                 &serde_json::to_value(unit).map_err(|error| error.to_string())?,
             )?);
+        }
+        for row in fragment.bounds_rows() {
+            self.bounds_rows.push(BinaryValue::from_json(row)?);
+        }
+        for evidence in fragment.bounds_evidence() {
+            self.bounds_evidence.push(BinaryValue::from_json(evidence)?);
         }
         for (category, count) in fragment.diagnostic_count_map() {
             *self.diagnostic_counts.entry(category.clone()).or_default() += count;
@@ -1206,6 +1264,28 @@ impl Drop for RssSampler {
         self.stop.store(true, Ordering::Relaxed);
         if let Some(handle) = self.handle.take() {
             let _ = handle.join();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::run_difference;
+    use crate::checkpoint::tests::{CHECKPOINT_VECTORS, bounds_identity};
+
+    /// Card FL-02 (rule 14j): a cached checkpoint is reused exactly when the
+    /// bounds side of its identity equals the run's, and otherwise names the
+    /// first bounds difference, as `QCore.BoundsTransport.boundsIdentityMismatch`
+    /// decides (`checkpoint_vectors_hold`, `checkpoint_vectors_count`).
+    #[test]
+    fn checkpoint_vectors_match_lean() {
+        assert_eq!(CHECKPOINT_VECTORS.len(), 7, "checkpoint_vectors_count");
+        for (recorded, current, expected) in CHECKPOINT_VECTORS {
+            assert_eq!(
+                run_difference(&bounds_identity(recorded), &bounds_identity(current)),
+                expected,
+                "{recorded:?} vs {current:?}"
+            );
         }
     }
 }

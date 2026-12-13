@@ -631,6 +631,10 @@ impl AuditReport {
         &self.bounds_evidence
     }
 
+    pub fn bounds_rows(&self) -> &[Value] {
+        &self.bounds
+    }
+
     /// Card CG16-INDEX-AND-OFFSET-EXTENTS: write the bounds selection's rows
     /// (JSON lines) and their tally beside them, when the run selected the
     /// property. The custody report is written elsewhere and never reads these.
@@ -639,77 +643,14 @@ impl AuditReport {
             return Ok(());
         };
         let path = std::path::PathBuf::from(path);
-        let mut lines = String::new();
-        let mut tally: BTreeMap<String, BTreeMap<String, usize>> = BTreeMap::new();
-        let mut reasons: BTreeMap<String, usize> = BTreeMap::new();
-        for row in &self.bounds {
-            lines.push_str(&serde_json::to_string(row).map_err(|e| e.to_string())?);
-            lines.push('\n');
-            for key in ["custody", "combined"] {
-                let value = row[key].as_str().unwrap_or("absent").to_owned();
-                *tally
-                    .entry(key.into())
-                    .or_default()
-                    .entry(value)
-                    .or_default() += 1;
-            }
-            let bounds = row["bounds"]["verdict"]
-                .as_str()
-                .unwrap_or("absent")
-                .to_owned();
-            *tally
-                .entry("bounds".into())
-                .or_default()
-                .entry(bounds)
-                .or_default() += 1;
-            let mut codes = std::collections::BTreeSet::new();
-            for reason in row["bounds"]["reasons"].as_array().into_iter().flatten() {
-                let code = reason
-                    .as_str()
-                    .unwrap_or("")
-                    .split(':')
-                    .next()
-                    .unwrap_or("")
-                    .to_owned();
-                codes.insert(code);
-            }
-            for code in codes {
-                *reasons.entry(code).or_default() += 1;
-            }
-        }
-        fs::write(&path, lines).map_err(|e| format!("could not write {}: {e}", path.display()))?;
-        let summary = json!({
-            "schema_version": 1,
-            "property": qcore_c_gateway::index_extent::BOUNDS_PROPERTY,
-            "scope": "the bounds property of every projected function, reported separately from custody; `combined` joins the custody and bounds rows of a request naming both, a missing row counting Unknown; Unknown and Pending stay in every denominator",
-            "functions": self.bounds.len(),
-            "tally": tally,
-            "functions_by_reason_code": reasons,
-        });
-        let mut bytes = serde_json::to_vec_pretty(&summary).map_err(|e| e.to_string())?;
-        bytes.push(b'\n');
-        let summary_path = path.with_extension("summary.json");
-        fs::write(&summary_path, bytes)
-            .map_err(|e| format!("could not write {}: {e}", summary_path.display()))?;
-        // Card CHUNKIO-META-LEN-BOUNDS-CONTRACTS: the bounds environment the
-        // route installed (selection, modules, pins), beside the rows.
-        if let Some(mut record) = crate::bounds_selection::installed_record() {
-            // Card CG16-BOUNDS-TRANSPORT-AND-CHUNKIO-NEIGHBOURS: the body
-            // evidence of every declaration and the bounds Safe roll-up.
-            let evidence = crate::bounds_evidence::section(
-                &self.bounds_evidence,
-                &self.bounds,
-                &crate::bounds_selection::environment(),
-            );
-            println!("{}", crate::bounds_evidence::tally(&evidence));
-            record["body_evidence"] = evidence;
-            let mut bytes = serde_json::to_vec_pretty(&record).map_err(|e| e.to_string())?;
-            bytes.push(b'\n');
-            let contracts_path = path.with_extension("contracts.json");
-            fs::write(&contracts_path, bytes)
-                .map_err(|e| format!("could not write {}: {e}", contracts_path.display()))?;
-        }
-        Ok(())
+        let specs = crate::bounds_evidence::specs_of(&crate::bounds_selection::environment());
+        write_bounds_selection_files(
+            &path,
+            &self.bounds,
+            &self.bounds_evidence,
+            crate::bounds_selection::installed_record(),
+            &specs,
+        )
     }
 
     /// An empty report over the same revision, into which one unit's rows are
@@ -1595,6 +1536,91 @@ fn unit_diagnostic_text(diag: &Value) -> String {
     } else {
         format!("{location}: {category}: {description}{snippet}")
     }
+}
+
+/// Card CG16-INDEX-AND-OFFSET-EXTENTS & FL-02 (`CG16-BOUNDS-CONTRACT-TRANSPORT`):
+/// write the bounds selection's JSONL rows, `*.summary.json`, and (when a
+/// selection record is present) `*.contracts.json` with `body_evidence`,
+/// printing the body-evidence console tally. Shared by [`AuditReport::write_bounds_selection`]
+/// and `.qo` checkpoint composition so both write identical bytes.
+pub(crate) fn write_bounds_selection_files(
+    path: &Path,
+    bounds: &[Value],
+    bounds_evidence: &[Value],
+    record: Option<Value>,
+    specs: &[crate::bounds_evidence::BoundsDeclarationSpec],
+) -> Result<(), String> {
+    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("could not create {}: {e}", parent.display()))?;
+    }
+    let mut lines = String::new();
+    let mut tally: BTreeMap<String, BTreeMap<String, usize>> = BTreeMap::new();
+    let mut reasons: BTreeMap<String, usize> = BTreeMap::new();
+    for row in bounds {
+        lines.push_str(&serde_json::to_string(row).map_err(|e| e.to_string())?);
+        lines.push('\n');
+        for key in ["custody", "combined"] {
+            let value = row[key].as_str().unwrap_or("absent").to_owned();
+            *tally
+                .entry(key.into())
+                .or_default()
+                .entry(value)
+                .or_default() += 1;
+        }
+        let bounds = row["bounds"]["verdict"]
+            .as_str()
+            .unwrap_or("absent")
+            .to_owned();
+        *tally
+            .entry("bounds".into())
+            .or_default()
+            .entry(bounds)
+            .or_default() += 1;
+        let mut codes = std::collections::BTreeSet::new();
+        for reason in row["bounds"]["reasons"].as_array().into_iter().flatten() {
+            let code = reason
+                .as_str()
+                .unwrap_or("")
+                .split(':')
+                .next()
+                .unwrap_or("")
+                .to_owned();
+            codes.insert(code);
+        }
+        for code in codes {
+            *reasons.entry(code).or_default() += 1;
+        }
+    }
+    fs::write(path, lines).map_err(|e| format!("could not write {}: {e}", path.display()))?;
+    let summary = json!({
+        "schema_version": 1,
+        "property": qcore_c_gateway::index_extent::BOUNDS_PROPERTY,
+        "scope": "the bounds property of every projected function, reported separately from custody; `combined` joins the custody and bounds rows of a request naming both, a missing row counting Unknown; Unknown and Pending stay in every denominator",
+        "functions": bounds.len(),
+        "tally": tally,
+        "functions_by_reason_code": reasons,
+    });
+    let mut bytes = serde_json::to_vec_pretty(&summary).map_err(|e| e.to_string())?;
+    bytes.push(b'\n');
+    let summary_path = path.with_extension("summary.json");
+    fs::write(&summary_path, bytes)
+        .map_err(|e| format!("could not write {}: {e}", summary_path.display()))?;
+    // Card CHUNKIO-META-LEN-BOUNDS-CONTRACTS: the bounds environment the
+    // route installed (selection, modules, pins), beside the rows.
+    if let Some(mut record) = record {
+        // Card CG16-BOUNDS-TRANSPORT-AND-CHUNKIO-NEIGHBOURS: the body
+        // evidence of every declaration and the bounds Safe roll-up.
+        let evidence = crate::bounds_evidence::section_from_specs(bounds_evidence, bounds, specs);
+        println!("{}", crate::bounds_evidence::tally(&evidence));
+        record["body_evidence"] = evidence;
+        let mut bytes = serde_json::to_vec_pretty(&record).map_err(|e| e.to_string())?;
+        bytes.push(b'\n');
+        let contracts_path = path.with_extension("contracts.json");
+        fs::write(&contracts_path, bytes)
+            .map_err(|e| format!("could not write {}: {e}", contracts_path.display()))?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

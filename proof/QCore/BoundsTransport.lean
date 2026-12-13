@@ -17,13 +17,16 @@ import QCore.BoundsPinHold
 import QCore.RefutedContractWithdrawal
 
 /-!
-# Transport of bounds declarations on the audit routes (card CG16-BOUNDS-TRANSPORT-AND-CHUNKIO-NEIGHBOURS, rules 14h–14j)
+# Transport of bounds declarations on the audit routes (cards CG16-BOUNDS-TRANSPORT-AND-CHUNKIO-NEIGHBOURS and FL-02 `CG16-BOUNDS-CONTRACT-TRANSPORT`, rules 14h–14j)
 
 The abstract rules implemented by `crates/qcore-audit/src/refuted_contracts.rs`
 (`run_two_phases_with_bounds`), `crates/qcore-audit/src/bounds_selection.rs`
-(`apply_refutation_table`, the tip records of `apply_bounds_pins`) and
-`crates/qcore-audit/src/checkpoint_run.rs` (the refusal of a checkpointed bounds
-run), contract specification C09.1 with C06.2 and C06.4.
+(`apply_refutation_table`, `load_views`, the tip records of `apply_bounds_pins`),
+`crates/qcore-audit/src/checkpoint_run.rs` / `compose.rs` (schema-6 `.qo`
+checkpoint transport for bounds) and `crates/qcore-contract/src/bounds_contract.rs`
+(`load_published_bounds_contracts`, `bounds_declarations_agree`,
+`verify_bounds_inclusion_evidence`), contract specification C09.1 with C06.1,
+C06.2, C06.4 and G05a.
 
 * **Refutation (rule 14h).** The bounds table is the union of every unit's
   refuting bodies (`QCore.RefutedContractWithdrawal.table`, so independent of
@@ -37,16 +40,28 @@ run), contract specification C09.1 with C06.2 and C06.4.
   when its text is the pinned one, the tip resolves and the audited sites equal
   the tip's; otherwise it is held (`QCore.BoundsPinHold.standing`), and it is a
   listed assumption exactly when in force.
-* **Checkpoints (rule 14j).** A checkpoint carries no bounds row, so a run that
-  selects bounds is never composed from checkpoints: what a composition would
-  publish omits every requested row.
+* **Checkpoints (rule 14j, schema 6).** A `.qo` checkpoint carries the bounds
+  environment digest and bounds refutation table digest in `RunIdentity`, the
+  selection record and declaration metadata in `GlobalSection`, and each unit's
+  bounds rows and body evidence in `ContractsSection`. A checkpoint is reused
+  or composed only when the bounds selection, refutation table digest and
+  environment digest all match; composing a bounds selection from checkpoints
+  recorded without bounds is refused.
+* **G05a inclusion and inheritance (rule 14j).** A published bounds module
+  using `#include` or `contract inherit` is elaborated against the load path
+  and admitted only when the bounds-v1 agreement gate confirms positional
+  equality of every clause (including renamed quant predicates, counts and
+  review markers) and evidence replay succeeds. An inherited review marker
+  always holds the child; a changed parent changes the child's elaborated
+  digest and takes the child out of its pin (`contract-pin-mismatch`).
 
 ## What this is not
 
-A model of the routes' scheduling or of Git: that each route re-analyses every
-unit when either table is not empty, and that tip resolution reads the blobs it
-says it reads, are review premises bound by the Rust tests
-`crates/qcore-audit/tests/bounds_transport.rs`.
+A model of the routes' scheduling, file I/O or Git: that each route re-analyses
+every unit when either table is not empty, and that tip resolution reads the
+blobs it says it reads, are review premises bound by the Rust tests
+`crates/qcore-audit/tests/bounds_transport.rs` and
+`crates/qcore-audit/tests/checkpoint_cli.rs`.
 -/
 
 namespace QCore.BoundsTransport
@@ -145,23 +160,173 @@ theorem a_tip_assumption_is_listed_iff_in_force (t r s : Bool) :
   rw [← a_tip_is_in_force_iff]
   simp [listedAssumption]
 
-/-! ## Checkpoints -/
+/-! ## Checkpoints (schema 6, card FL-02) -/
 
-/-- What a composition from checkpoints publishes of the requested bounds
-rows: what the checkpoints carry, which is nothing. -/
-def composedRows (_requested : List Nat) : List Nat := []
+/-- A checkpoint's bounds identity: `none` when recorded without
+`QCORE_BOUNDS_PROPERTY`, `some ⟨envDigest, tableDigest⟩` when recorded with it. -/
+structure BoundsCheckpointId where
+  envDigest : Nat
+  tableDigest : Nat
+  deriving DecidableEq, Repr
 
-/-- A checkpointed run is admitted only without the bounds selection. -/
-def admitsCheckpoints (boundsSelected : Bool) : Bool := !boundsSelected
+/-- Why a cached checkpoint cannot be reused or two checkpoints cannot compose
+with respect to the bounds selection. -/
+inductive CheckpointMismatch where
+  | boundsSelection
+  | boundsRefutationTable
+  | boundsEnvironment
+  deriving DecidableEq, Repr
 
-theorem a_composition_would_omit_the_requested_rows (requested : List Nat)
-    (h : requested ≠ []) : composedRows requested ≠ requested := by
-  intro e
-  exact h (by simpa [composedRows] using e.symm)
+/-- The bounds-identity check in `checkpoint_run::run_difference` and
+`compose::disagreement`. -/
+def boundsIdentityMismatch (recorded current : Option BoundsCheckpointId) :
+    Option CheckpointMismatch :=
+  match recorded, current with
+  | none, none => none
+  | some _, none | none, some _ => some .boundsSelection
+  | some r, some c =>
+    if r.tableDigest != c.tableDigest then some .boundsRefutationTable
+    else if r.envDigest != c.envDigest then some .boundsEnvironment
+    else none
 
-theorem a_bounds_run_is_never_composed_from_checkpoints :
-    admitsCheckpoints true = false := by
+/-- Whether checkpoints carrying `carried` may compose a run where bounds
+selection is `requested`. -/
+def admitsBoundsComposition (carried : Option BoundsCheckpointId) (requested : Bool) : Bool :=
+  !requested || carried.isSome
+
+theorem checkpoint_reused_iff_identity_equal (r c : Option BoundsCheckpointId) :
+    boundsIdentityMismatch r c = none ↔ r = c := by
+  cases r with
+  | none =>
+    cases c <;> simp [boundsIdentityMismatch]
+  | some rv =>
+    cases c with
+    | none => simp [boundsIdentityMismatch]
+    | some cv =>
+      cases rv with
+      | mk re rt =>
+        cases cv with
+        | mk ce ct =>
+          simp only [boundsIdentityMismatch, bne_iff_ne, ne_eq]
+          by_cases ht : rt = ct
+          · subst ht
+            by_cases he : re = ce
+            · subst he; simp
+            · simp [he]
+          · simp [ht]
+
+theorem changed_bounds_env_refuses_reuse (e1 e2 t : Nat) (h : e1 ≠ e2) :
+    boundsIdentityMismatch (some ⟨e1, t⟩) (some ⟨e2, t⟩) = some .boundsEnvironment := by
+  simp [boundsIdentityMismatch, h]
+
+theorem changed_bounds_table_refuses_reuse (e1 e2 t1 t2 : Nat) (h : t1 ≠ t2) :
+    boundsIdentityMismatch (some ⟨e1, t1⟩) (some ⟨e2, t2⟩) = some .boundsRefutationTable := by
+  simp [boundsIdentityMismatch, h]
+
+theorem selection_mismatch_refuses_reuse (cid : BoundsCheckpointId) :
+    boundsIdentityMismatch none (some cid) = some .boundsSelection ∧
+    boundsIdentityMismatch (some cid) none = some .boundsSelection := by
+  simp [boundsIdentityMismatch]
+
+theorem composition_refuses_bounds_without_carried_selection :
+    admitsBoundsComposition none true = false := by
   decide
+
+theorem composition_admits_bounds_when_carried (cid : BoundsCheckpointId) :
+    admitsBoundsComposition (some cid) true = true := by
+  simp [admitsBoundsComposition]
+
+/-! ## G05a bounds inclusion and inheritance (card FL-02) -/
+
+/-- A bounds count resolved to a positional parameter index or a constant. -/
+inductive PosCount where
+  | const (n : Nat)
+  | param (idx : Nat)
+  deriving DecidableEq, Repr
+
+/-- A quant-check bound term resolved to a positional parameter index. -/
+structure PosBoundTerm where
+  const : Int
+  formal : Option Nat
+  deriving DecidableEq, Repr
+
+/-- A quant-check predicate resolved to positional parameter indices. -/
+inductive PosQuantPred where
+  | cmp (rel : Nat) (bound : PosBoundTerm)
+  | and (l r : PosQuantPred)
+  | or (l r : PosQuantPred)
+  deriving DecidableEq, Repr
+
+/-- One positional bounds clause for the agreement gate. -/
+structure PosBoundsClause where
+  reviewed : Bool
+  paramIdx : Nat
+  count : Option PosCount
+  pred : Option PosQuantPred
+  deriving DecidableEq, Repr
+
+/-- A positional bounds declaration for the bounds-v1 agreement gate. -/
+structure PosBoundsDecl where
+  arity : Nat
+  contractReviewed : Bool
+  clauses : List PosBoundsClause
+  deriving DecidableEq, Repr
+
+/-- The bounds-v1 agreement gate (`bounds_contract::bounds_declarations_agree`). -/
+def boundsAgreement (child parent : PosBoundsDecl) : Bool :=
+  child == parent
+
+/-- Whether a declaration carries a review hold (`bounds_review_pending`). -/
+def declReviewHeld (d : PosBoundsDecl) : Bool :=
+  d.contractReviewed || d.clauses.any (fun c => c.reviewed)
+
+/-- Effective pin standing of an inherited bounds declaration: `elaboratedDigest`
+is computed from the elaborated child text, so a changed parent changes it. -/
+def inheritedPinStanding (d : PosBoundsDecl) (elaboratedDigest pinnedDigest : Nat)
+    (sitesMatch : Bool) : Standing :=
+  let pin :=
+    if elaboratedDigest != pinnedDigest then .mismatch .contractChanged
+    else if !sitesMatch then .mismatch .sourceChanged
+    else .inForce
+  QCore.BoundsPinHold.standing (declReviewHeld d) pin
+
+theorem agreement_preserves_review_hold (child parent : PosBoundsDecl)
+    (h : boundsAgreement child parent = true) :
+    declReviewHeld child = declReviewHeld parent := by
+  have heq : child = parent := beq_iff_eq.mp h
+  rw [heq]
+
+theorem inherited_review_marker_holds_child (child parent : PosBoundsDecl)
+    (hAgree : boundsAgreement child parent = true)
+    (hRev : declReviewHeld parent = true)
+    (e p : Nat) (s : Bool) :
+    inheritedPinStanding child e p s = .held := by
+  have hc : declReviewHeld child = true := by
+    rw [agreement_preserves_review_hold child parent hAgree, hRev]
+  simp [inheritedPinStanding, hc, QCore.BoundsPinHold.standing]
+
+theorem changed_parent_invalidates_child_pin (child : PosBoundsDecl)
+    (e p : Nat) (s : Bool) (h : e ≠ p) :
+    inheritedPinStanding child e p s = .held := by
+  have hne : (e != p) = true := bne_iff_ne.mpr h
+  cases hr : declReviewHeld child <;>
+    simp [inheritedPinStanding, hne, hr, QCore.BoundsPinHold.standing]
+
+theorem disagreeing_quant_pred_refused (a : Nat) (r : Bool) (pIdx : Nat)
+    (pr1 pr2 : PosQuantPred) (h : pr1 ≠ pr2) :
+    boundsAgreement ⟨a, r, [⟨false, pIdx, none, some pr1⟩]⟩
+      ⟨a, r, [⟨false, pIdx, none, some pr2⟩]⟩ = false := by
+  simp [boundsAgreement, h]
+
+theorem disagreeing_count_refused (a : Nat) (r : Bool) (pIdx : Nat)
+    (c1 c2 : PosCount) (h : c1 ≠ c2) :
+    boundsAgreement ⟨a, r, [⟨false, pIdx, some c1, none⟩]⟩
+      ⟨a, r, [⟨false, pIdx, some c2, none⟩]⟩ = false := by
+  simp [boundsAgreement, h]
+
+theorem dropped_review_marker_refused (a : Nat) (cs : List PosBoundsClause) :
+    boundsAgreement ⟨a, false, cs⟩ ⟨a, true, cs⟩ = false := by
+  simp [boundsAgreement]
 
 /-! ## Vectors shared with Rust (`crates/qcore-audit/tests/bounds_transport.rs`) -/
 
@@ -178,5 +343,24 @@ theorem tip_vectors_hold :
     tipVectors.all (fun (t, r, s, x) => tipDecision t r s == x) = true := by decide
 
 theorem tip_vectors_count : tipVectors.length = 5 := by decide
+
+/-- (recorded, current, expected mismatch) for schema-6 bounds checkpoint identity, bound
+to `run_difference` and `compose::disagreement` by the `checkpoint_vectors_match_lean`
+unit tests in `crates/qcore-audit/src/checkpoint_run.rs` and `compose.rs`. -/
+def checkpointVectors :
+    List (Option BoundsCheckpointId × Option BoundsCheckpointId × Option CheckpointMismatch) := [
+  (none, none, none),
+  (some ⟨1, 10⟩, some ⟨1, 10⟩, none),
+  (none, some ⟨1, 10⟩, some .boundsSelection),
+  (some ⟨1, 10⟩, none, some .boundsSelection),
+  (some ⟨1, 10⟩, some ⟨2, 10⟩, some .boundsEnvironment),
+  (some ⟨1, 10⟩, some ⟨1, 20⟩, some .boundsRefutationTable),
+  (some ⟨1, 10⟩, some ⟨2, 20⟩, some .boundsRefutationTable)
+]
+
+theorem checkpoint_vectors_hold :
+    checkpointVectors.all (fun (r, c, x) => boundsIdentityMismatch r c == x) = true := by decide
+
+theorem checkpoint_vectors_count : checkpointVectors.length = 7 := by decide
 
 end QCore.BoundsTransport
