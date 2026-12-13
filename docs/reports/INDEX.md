@@ -720,6 +720,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fl-05-w44-call-argument-untyped-actual](fl-05-w44-call-argument-untyped-actual/README.md) | FL-05: casts and unevaluated `sizeof` in typed call actuals |
 
+| [fl-integration](fl-integration/README.md) | FL-INTEGRATION: five named follow-ups (FL batch) |
+
 | [flb-sds-realloc-contracts](flb-sds-realloc-contracts/README.md) | FLB-SDS-REALLOC-CONTRACTS |
 
 | [fluent-bit-contracts-2026-09-05](archive/language-and-tooling/fluent-bit-contracts-2026-09-05/README.md) | QCore contracts against actual Fluent Bit source — 2026-09-05 |
