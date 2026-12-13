@@ -333,6 +333,60 @@ fn base_refusal_does_not_suppress_call_custody_diagnostics() {
     assert_eq!(keys, vec!["leak", "unknown_alias:p"]);
 }
 
+/// On the derived-return CFG (rule 119) a summarised formal is seeded as a
+/// possibly-null derived base. Rule 74va reads its borrowed-actual bases
+/// through the same view family S reads them through, so the formal's actual
+/// `ic->in` keeps `Safe` (the `get_input_chunk_source_name` shape), while a
+/// null local root on the same CFG is still refused.
+#[test]
+fn derived_return_cfg_reads_bases_through_family_s_view() {
+    if !clang_available() {
+        return;
+    }
+    let contracts = load_resource_contract_sources(&BTreeMap::from([(
+        "derived_result_generic.qv".to_owned(),
+        include_str!("fixtures/contracts/derived_result_generic.qv").to_owned(),
+    )]))
+    .expect("the derived-result fixture loads");
+    let prelude = "char *d_alloc(__SIZE_TYPE__ n); void d_free(void *p);\n\
+        struct in_ins { char *alias; char name[64]; };\n\
+        struct ic { int fs_backlog; struct in_ins *in; };\n\
+        const char *in_name(struct in_ins *ins) {\n\
+            if (ins->alias) { return ins->alias; }\n\
+            return ins->name;\n\
+        }\n";
+    let status = |helper: &str| {
+        let source = format!(
+            "{prelude}{helper}\nvoid w(struct ic *ic) {{ const char *s = source_name(ic); (void)s; }}"
+        );
+        let result = analyze_unrestricted_c11(
+            &C11TranslationUnit {
+                source: &source,
+                ..Default::default()
+            },
+            "w",
+            &contracts,
+        )
+        .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
+        program(&result)
+            .functions
+            .get("source_name")
+            .expect("source_name analysed")
+            .status
+    };
+    assert_eq!(
+        status("static const char *source_name(struct ic *ic) { return in_name(ic->in); }"),
+        AnalysisStatus::Safe
+    );
+    assert_ne!(
+        status(
+            "static const char *source_name(struct ic *ic) { const struct ic *p = 0; \
+             if (ic->fs_backlog) { return in_name(p->in); } return in_name(ic->in); }"
+        ),
+        AnalysisStatus::Safe
+    );
+}
+
 #[test]
 fn verdict_lock_matches() {
     if !verdict_lock::require_clang_if_emitting(clang_available()) {

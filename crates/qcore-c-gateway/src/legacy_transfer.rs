@@ -4394,14 +4394,30 @@ pub(super) fn transfer_base(
     // Card FQ-05 (RETURN-CALL-ACTUAL-NULL-UNTRACKED-ROOT, gateway rule 74va):
     // every never-bound root dereferenced by a C02-P borrowed call actual
     // (`ROOT -> FIELD` or chain) carries family S's base obligation, checked
-    // before the call's effects without suppressing them.
+    // before the call's effects without suppressing them. On the derived-return
+    // CFG (rule 119) the bases are read through the same view family S reads
+    // them through, so a clean name-only derived base (the summarised formal,
+    // seeded possibly-null) resolves here exactly as it does for `ic->f + 1`.
     if let LegacyInstruction::ContractCall {
         borrowed_actual_bases,
         ..
     } = &node.instruction
+        && !borrowed_actual_bases.is_empty()
     {
+        let view = (!context.exact_return_bases.is_empty())
+            .then(|| {
+                super::derived_member_return::read_view(
+                    &state,
+                    &context.derived_bases,
+                    borrowed_actual_bases,
+                    std::iter::empty::<&str>(),
+                    |base| transfer::null_join_route::refuses_premise(&state, base),
+                )
+            })
+            .flatten();
+        let read_state = view.as_ref().unwrap_or(&state);
         for base in borrowed_actual_bases {
-            let resolves = null_premise_route::base_resolves(function, node.line, &state, base)
+            let resolves = null_premise_route::base_resolves(function, node.line, read_state, base)
                 || context.traversal.custody_free.is_const_cursor(base);
             if !resolves {
                 diagnostics.insert(LegacyDiagnostic {

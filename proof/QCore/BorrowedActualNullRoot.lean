@@ -50,7 +50,9 @@ pointer. Any other spelling declines (fail-closed) and is not exempted.
 This is not a model of the classifier or of the flow check. Each token's
 class is the Rust reader's output (trust boundary 28), bound by
 `readVectors`. The base obligation is abstracted as a predicate `ok` that the
-flow check decides.
+flow check decides. On the derived-return CFG (rule 119) the flow check reads
+the bases through family S's own view, so `ok` is family S's predicate there
+too (`a_root_read_needs_its_base`, `a_single_arrow_actual_gets_family_s_verdict`).
 -/
 
 namespace QCore.BorrowedActualNullRoot
