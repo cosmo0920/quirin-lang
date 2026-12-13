@@ -1774,6 +1774,37 @@ decided with no identity refusal; every other unknown binding keeps it.
     `may_bind` premise reads `( & p SEL ) -> f` as its plain spelling
     `p SEL . f`, which names no address of `p`; the premise itself is
     unchanged.
+    **Amendment (FL-05 / `W44-CALL-ARGUMENT-UNTYPED-ACTUAL`):** in (3)'s typed
+    call-actual reader (`StatementIndex::argument`, pure decisions in
+    `typed_actual_cast_sizeof.rs`, Lean `QCore.TypedActualCastSizeof`,
+    `AuditTypedActualCastSizeof.lean`), which reads an actual as a `Borrowed`
+    reading whatever the callee declares; the declared position is applied
+    afterwards by the contract call the statement is re-classified into, so a
+    peeled cast at a `Consumed` or `Released` position, or at an uncontracted
+    callee, stays refused as its uncast operand does: (a) an unevaluated `sizeof` operand (C11 6.5.3.4p2,
+    `cast_representation::query_operand` `Unevaluated`) reads nothing
+    (`sizeof(*v)`, `sizeof(*p->f) * p->cnt`), while evaluated/VLA or refused
+    operands stay refused and evaluated sibling sub-expressions keep their
+    obligations; (b) an explicit `CStyleCastExpr` whose conversion class in
+    rule 12h's table is a non-punned identity-preserving object-pointer view
+    (`ByteView`, `TypedView`, or `Qualifier`, never `PunnedView`) with neither
+    `volatile` nor `_Atomic` on the result pointee and whose pointee is
+    positively classified as `void`, a character type, a builtin scalar, or a
+    tagged `struct` (`CastPointee::Byte | Scalar | TaggedStruct`, matching rule
+    71a's positive pointee boundary) is peeled to its operand, which is read by
+    the existing actual reader with all root premises (`never_bound` / rule 11d
+    / rule 121) and `ArgumentReads.pointer_places` on the peeled operand;
+    `PunnedView`, every non-identity-preserving class (`PointerToInteger`,
+    `IntegerToPointer`, `NullPointer`, `FunctionPointer`, `Scalar`, `Atomic`,
+    `AddressSpace`, `FunctionObject`, `Discard`, `Unlisted`), every
+    `volatile`/`_Atomic` pointee on either side of the cast, and every `union`
+    or opaque record typedef pointee stays refused. A chain of explicit casts
+    is peeled only when every link is admitted and so is the composed
+    conversion from the innermost operand to the outermost result
+    (`admit_cast_chain`), so `(struct list *)(void *)&c->in` (a `PunnedView`
+    laundered through `void *`) stays refused; any refused link leaves the
+    whole chain unpeeled.
+    [Report](../reports/fl-05-w44-call-argument-untyped-actual/README.md).
 
 <a id="constraint-10l"></a>
 

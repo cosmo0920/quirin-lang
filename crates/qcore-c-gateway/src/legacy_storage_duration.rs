@@ -203,6 +203,7 @@ impl Parser<'_> {
             record_bases: Vec::new(),
             pointer_valued: false,
             chains: Vec::new(),
+            uncast_operand_tokens: None,
         })
     }
 

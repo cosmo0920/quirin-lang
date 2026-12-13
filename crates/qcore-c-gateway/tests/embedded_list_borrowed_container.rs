@@ -23,6 +23,9 @@
 //! The fixture contracts are `callbacks.qv`'s `c_list_*` and
 //! `embedded_list.qv`'s `el_*`: trusted test assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -61,7 +64,25 @@ fn contracts() -> ResourceContracts {
     .expect("the fixture contracts load")
 }
 
+/// Card FL-05: the analysis helper every case of this suite goes through; it
+/// reports each case to `verdict_lock_matches`'s replay (a no-op elsewhere).
 fn run(source: &str) -> (AnalysisStatus, Vec<String>) {
+    let measured = run_unrecorded(source);
+    let verdict = match measured.0 {
+        AnalysisStatus::Safe => "Safe",
+        AnalysisStatus::Unsafe => "Unsafe",
+        AnalysisStatus::Unknown => "Unknown",
+        AnalysisStatus::Pending => "Pending",
+    };
+    verdict_lock::record_running_case(
+        &format!("{PRELUDE}\n{source}\n"),
+        verdict,
+        measured.1.clone(),
+    );
+    measured
+}
+
+fn run_unrecorded(source: &str) -> (AnalysisStatus, Vec<String>) {
     let text = format!("{PRELUDE}\n{source}\n");
     let outcome = analyze_unrestricted_c11(
         &C11TranslationUnit {
@@ -208,9 +229,19 @@ fn outside_the_rule_the_gate_or_another_route_decides() {
         descriptions.iter().any(|d| d == INDIRECT),
         "{descriptions:?}"
     );
-    // A cast container actual: not an embedded container spelling.
+    // A cast container actual: not an embedded container spelling. Pin
+    // flipped deliberately by card FL-05 (W44-CALL-ARGUMENT-UNTYPED-ACTUAL,
+    // amending rule 10k): the chain `(struct list *)(void *)` round-trips to
+    // the member's own type (composed class `Qualifier`), so the typed actual
+    // reader peels it at `el_count`'s `Borrowed` position, as
+    // `el_count(&c->in.on_new)` above. BEFORE: not Safe, `[INDIRECT]`.
     let (status, descriptions) =
         run("int subject(struct conf *c) { return el_count((struct list *)(void *)&c->waiters); }");
+    assert_eq!(status, AnalysisStatus::Safe, "{descriptions:?}");
+    // A chain composing to a punned view (`struct ics` read as a `struct
+    // list`) keeps the gate's refusal.
+    let (status, descriptions) =
+        run("int subject(struct conf *c) { return el_count((struct list *)(void *)&c->in); }");
     assert_ne!(status, AnalysisStatus::Safe, "{descriptions:?}");
     assert_eq!(descriptions, [INDIRECT.to_owned()]);
     // A released container (a custody position): rule 38i names its premise.
@@ -234,4 +265,56 @@ fn outside_the_rule_the_gate_or_another_route_decides() {
         !descriptions.iter().any(|d| d == INDIRECT),
         "{descriptions:?}"
     );
+}
+
+/// Card FL-05: every case above, replayed through `run` and pinned by
+/// `locks/embedded_list_borrowed_container.verdicts.lock` (verdict, complete diagnostic vector, source
+/// and contract digests). The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let contracts_sha = verdict_lock::canonical_contracts_sha256(&[
+        (
+            "callbacks.qv",
+            include_str!("fixtures/contracts/callbacks.qv"),
+        ),
+        (
+            "embedded_list.qv",
+            include_str!("fixtures/contracts/embedded_list.qv"),
+        ),
+    ]);
+    let session = verdict_lock::replay_suite(
+        "embedded_list_borrowed_container",
+        "subject",
+        "callbacks+embedded_list",
+        &contracts_sha,
+        &[
+            (
+                "a_releasing_helper_on_a_borrowed_container_names_the_registry",
+                a_releasing_helper_on_a_borrowed_container_names_the_registry as fn(),
+            ),
+            (
+                "an_added_element_never_passes_to_a_borrowed_container",
+                an_added_element_never_passes_to_a_borrowed_container as fn(),
+            ),
+            (
+                "a_retention_in_the_callers_container_stays_undecided",
+                a_retention_in_the_callers_container_stays_undecided as fn(),
+            ),
+            (
+                "a_borrowed_only_helper_was_already_safe",
+                a_borrowed_only_helper_was_already_safe as fn(),
+            ),
+            (
+                "outside_the_rule_the_gate_or_another_route_decides",
+                outside_the_rule_the_gate_or_another_route_decides as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/embedded_list_borrowed_container.verdicts.lock"
+    ));
 }

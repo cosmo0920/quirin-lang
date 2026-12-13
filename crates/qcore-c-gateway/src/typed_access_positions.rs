@@ -60,6 +60,11 @@ pub(crate) struct ArgumentPlan {
     /// Card R135-5 (rule 121): true when admitted via a decayed fixed-size
     /// scalar array member (`decayed_address`).
     pub(crate) decayed_scalar_array: bool,
+    /// Card FL-05 (`W44-CALL-ARGUMENT-UNTYPED-ACTUAL`, amending rule 10k):
+    /// when an explicit identity-preserving pointer cast was peeled around a
+    /// typed call actual, the peeled operand's tokens so `ArgumentReads`
+    /// keeps the underlying `pointer_places` entry.
+    pub(crate) uncast_operand_tokens: Option<Vec<String>>,
 }
 
 /// Every node kind that is an expression the matcher may name. Statement
@@ -407,10 +412,34 @@ impl StatementIndex {
     ) -> Option<ArgumentPlan> {
         let actual = self.argument_node(callee, index, arity, texts, line)?;
         let mut reader = self.reader(&never_bound).recording(decisions);
+        // Card FL-05 (W44-CALL-ARGUMENT-UNTYPED-ACTUAL, amending rule 10k):
+        // unevaluated `sizeof` operands (C11 6.5.3.4p2, `QueryOperand::Unevaluated`)
+        // read nothing (as rule 41 reads them); variably modified `sizeof`
+        // operands remain refused. A scalar that reads nothing is position
+        // independent; the decision is asked at this reading's `Borrowed`.
+        reader.unevaluated_queries = crate::typed_actual_cast_sizeof::admit_unevaluated_sizeof(
+            crate::typed_actual_cast_sizeof::UnevaluatedSizeofInput {
+                position: crate::typed_actual_cast_sizeof::ActualPosition::Borrowed,
+                is_sizeof: true,
+                operand_eval: crate::typed_actual_cast_sizeof::SizeofOperandEval::Unevaluated,
+            },
+        );
         // Rule 10n: an address `&PATH` is a pointer value, never a read.
+        // Card FL-05: peel admitted explicit identity-preserving pointer casts
+        // (`ByteView`, `TypedView`, `Qualifier`; never `PunnedView`;
+        // non-volatile, non-atomic; positive pointee) around a typed call
+        // actual. The callee's declared position is applied afterwards by the
+        // contract call the statement is re-classified into.
         let mut pointer_kind = crate::borrowed_actual_decay_cast::PointerActualKind::MemberRead;
-        let pointer_valued = match strip_pointer_value(actual) {
-            Some(value)
+        let peeled = crate::typed_actual_cast_sizeof::peel_pointer_actual(
+            actual,
+            crate::typed_actual_cast_sizeof::ActualPosition::Borrowed,
+        );
+        let uncast_operand_tokens = peeled
+            .filter(|(_, peeled_cast)| *peeled_cast)
+            .and_then(|(node, _)| self.node_tokens(node));
+        let pointer_valued = match peeled {
+            Some((value, _))
                 if kind(value) == "UnaryOperator" && value["opcode"].as_str() == Some("&") =>
             {
                 reader.address(value, true)?;
@@ -420,7 +449,7 @@ impl StatementIndex {
             // Card CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 2 (rule 14d): an
             // interior offset `P ± n` of a pointer the callee could be handed
             // itself, under the address's never-bound premise.
-            Some(value) if crate::residual_access_reading::is_interior_offset(value) => {
+            Some((value, _)) if crate::residual_access_reading::is_interior_offset(value) => {
                 crate::residual_access_reading::read_interior_offset(
                     &mut reader,
                     value,
@@ -435,12 +464,13 @@ impl StatementIndex {
             // is `&PATH[0]`, read as rule 14c's scalar element address.
             // `value` refuses every decayed actual before it reads anything,
             // so asking this first changes no older answer.
-            Some(value) if crate::rule_hosts::decay_reads(value) => {
+            Some((value, _)) if crate::rule_hosts::decay_reads(value) => {
                 reader.decayed_address(value)?;
                 pointer_kind =
                     crate::borrowed_actual_decay_cast::PointerActualKind::DecayedScalarArray;
                 true
             }
+            Some((value, true)) => reader.value(value)?,
             _ => reader.value(actual)?,
         };
         // A borrowed actual hands nothing out of the body: the never-bound
@@ -476,6 +506,7 @@ impl StatementIndex {
                 pointer_kind,
                 crate::borrowed_actual_decay_cast::PointerActualKind::DecayedScalarArray
             ),
+            uncast_operand_tokens,
         })
     }
 }

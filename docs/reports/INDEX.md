@@ -718,6 +718,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fl-04-premise-flow-production-discharge](fl-04-premise-flow-production-discharge/README.md) | FL-04: PREMISE-FLOW-PRODUCTION-DISCHARGE (first slice) |
 
+| [fl-05-w44-call-argument-untyped-actual](fl-05-w44-call-argument-untyped-actual/README.md) | FL-05: casts and unevaluated `sizeof` in typed call actuals |
+
 | [flb-sds-realloc-contracts](flb-sds-realloc-contracts/README.md) | FLB-SDS-REALLOC-CONTRACTS |
 
 | [fluent-bit-contracts-2026-09-05](archive/language-and-tooling/fluent-bit-contracts-2026-09-05/README.md) | QCore contracts against actual Fluent Bit source — 2026-09-05 |

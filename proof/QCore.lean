@@ -681,6 +681,7 @@ import QCore.TypeQueryPositions
 import QCore.TypedAccessPathPositionResiduals
 import QCore.TypedAccessPathPositions
 import QCore.TypedAccessPathStatements
+import QCore.TypedActualCastSizeof
 import QCore.TypedConstPointerValue
 import QCore.TypedContractFacts
 import QCore.TypedDeclarationReading
@@ -734,6 +735,7 @@ import QCore.Vectors.ScalarGlobalAndMemberAddrVectors
 import QCore.Vectors.ScalarNoOpAliasReadVectors
 import QCore.Vectors.StatementExpressionsVectors
 import QCore.Vectors.TypeQueryAndScalarForgetVectors
+import QCore.Vectors.TypedActualCastSizeofVectors
 import QCore.Vectors.ValueConnectivesVectors
 import QCore.Vectors.VariadicNestedSiblingsVectors
 import QCore.VerdictSemigroup

@@ -31,6 +31,9 @@
 //!
 //! The fixture contracts are trusted test assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -93,7 +96,25 @@ fn clang_available() -> bool {
     }
 }
 
+/// Card FL-05: the analysis helper every case of this suite goes through; it
+/// reports each case to `verdict_lock_matches`'s replay (a no-op elsewhere).
 fn run(source: &str) -> (AnalysisStatus, Vec<String>) {
+    let measured = run_unrecorded(source);
+    let verdict = match measured.0 {
+        AnalysisStatus::Safe => "Safe",
+        AnalysisStatus::Unsafe => "Unsafe",
+        AnalysisStatus::Unknown => "Unknown",
+        AnalysisStatus::Pending => "Pending",
+    };
+    verdict_lock::record_running_case(
+        &format!("{DECLARATIONS}\n{source}\n"),
+        verdict,
+        measured.1.clone(),
+    );
+    measured
+}
+
+fn run_unrecorded(source: &str) -> (AnalysisStatus, Vec<String>) {
     let text = format!("{DECLARATIONS}\n{source}\n");
     let outcome = analyze_unrestricted_c11(
         &C11TranslationUnit {
@@ -230,8 +251,11 @@ fn rule_71a_keeps_every_other_returned_view_refused() {
     assert_keeps_the_gate(
         "int subject(struct S *a) { return rg_pair((U_t *)a->data, (const char *)a->name); }",
     );
-    // A scalar call inside an expression: not a whole-call return.
-    assert_not_safe("int subject(struct S *a) { return 1 + is_count((const char *)a->name); }");
+    // Pin flipped deliberately by card FL-05 (W44-CALL-ARGUMENT-UNTYPED-ACTUAL,
+    // amending rule 10k): a qualifier view `(const char *)a->name` at a
+    // `Borrowed` actual is now read directly by `StatementIndex::argument`
+    // even inside a scalar return expression. BEFORE: `assert_not_safe`.
+    assert_safe("int subject(struct S *a) { return 1 + is_count((const char *)a->name); }");
     // A releasing position: the uncast place is handed to a release.
     assert_not_safe("int subject(struct S *a) { return rg_take((void *)a->data); }");
     // A released tracked object behind a view is that object (H-U0's repair).
@@ -307,4 +331,67 @@ fn an_object_pointer_stored_into_a_function_pointer_member_keeps_its_refusal() {
         "struct ctx { struct { int (*log_cb)(struct ctx *, int); } options; }; \
          void subject(struct ctx *ctx, void (*log_cb)) { ctx->options.log_cb = log_cb; }",
     );
+}
+
+/// Card FL-05: every case above, replayed through `run` and pinned by
+/// `locks/reader_gaps.verdicts.lock` (verdict, complete diagnostic vector, source
+/// and contract digests). The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let contracts_sha = verdict_lock::canonical_contracts_sha256(&[
+        ("q_base.qv", include_str!("fixtures/contracts/q_base.qv")),
+        (
+            "indirect_sole.qv",
+            include_str!("fixtures/contracts/indirect_sole.qv"),
+        ),
+        (
+            "embedded_list.qv",
+            include_str!("fixtures/contracts/embedded_list.qv"),
+        ),
+        (
+            "reader_gaps.qv",
+            include_str!("fixtures/contracts/reader_gaps.qv"),
+        ),
+    ]);
+    let session = verdict_lock::replay_suite(
+        "reader_gaps",
+        "subject",
+        "q_base+indirect_sole+embedded_list+reader_gaps",
+        &contracts_sha,
+        &[
+            (
+                "rule_71_reads_a_logical_and_before_a_parenthesised_name_as_no_address",
+                rule_71_reads_a_logical_and_before_a_parenthesised_name_as_no_address as fn(),
+            ),
+            (
+                "rule_71_keeps_every_real_address_of_the_name",
+                rule_71_keeps_every_real_address_of_the_name as fn(),
+            ),
+            (
+                "rule_71a_reads_a_returned_call_with_its_views_removed",
+                rule_71a_reads_a_returned_call_with_its_views_removed as fn(),
+            ),
+            (
+                "rule_71a_keeps_every_other_returned_view_refused",
+                rule_71a_keeps_every_other_returned_view_refused as fn(),
+            ),
+            (
+                "rule_71b_reads_a_function_typedef_pointer_as_carrying_no_lifetime",
+                rule_71b_reads_a_function_typedef_pointer_as_carrying_no_lifetime as fn(),
+            ),
+            (
+                "a_function_pointer_declarator_formal_leaves_its_function_unsummarised",
+                a_function_pointer_declarator_formal_leaves_its_function_unsummarised as fn(),
+            ),
+            (
+                "an_object_pointer_stored_into_a_function_pointer_member_keeps_its_refusal",
+                an_object_pointer_stored_into_a_function_pointer_member_keeps_its_refusal as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/reader_gaps.verdicts.lock"));
 }
