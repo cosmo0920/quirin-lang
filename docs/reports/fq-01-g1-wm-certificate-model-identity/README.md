@@ -154,4 +154,23 @@ the end), `crates/qcore-core/src/lib.rs` and `compiler/src/lib.rs` (the
 
 ## 9. Gate
 
-GATE_TABLE
+Scoped gate on `44913ce76` (`gate_scope.py --base 56f0bf31b`, no `--full`,
+no `--landing`), logs under the worktree's `private/gate-2/`:
+
+| Step | Exit | Figures |
+|---|---|---|
+| submodules | 0 | `third_party/libevent` at `d82464a27` |
+| fmt | 0 | |
+| clippy (workspace, all targets, `-D warnings`) | 0 | |
+| lean (`QCore.WeakMemory` and importers) | 0 | 3 targets built, 3 audits |
+| python (`scripts/tests`) | 0 | 922 tests |
+| rust-suite (workspace) | 0 | 760 units, 11074 passed, 0 failed, 25 ignored |
+| probe `reevaluation_probe` | 0 | |
+| probe `reevaluation_followup` | 0 | |
+| **gate_scope** | **0** | 8 steps passed, `gate.json` written |
+
+Also: `check_lean_audits.py` through `gate_slot.py lean`, exit 0, 652 audits
+passed; Windows-target Clippy (`--target x86_64-pc-windows-msvc`, qcore-core,
+qcore-verification, qcore-audit, qcore-compiler, all targets, `-D warnings`),
+exit 0; `apply_amendments.py --check` exit 0; `check_report_hygiene.py`
+exit 0. No C fixture was added, so the LLP64 scan does not apply.
