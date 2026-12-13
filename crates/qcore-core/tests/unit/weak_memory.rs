@@ -609,3 +609,83 @@ fn wm05_mutex_prefix_can_remain_held_but_cannot_have_two_owners() {
     execution.mutex_order.insert(0, vec![1]);
     assert!(check_c11_execution(&execution).is_err());
 }
+
+/// Card FQ-01 (`G1-WM-CERTIFICATE-MODEL-IDENTITY`): every certificate from
+/// `check_c11_execution` names the single admitted model (R-WM1: C11 N1570,
+/// atomic fragment, checker version), and an invalid execution obtains no
+/// certificate.
+#[test]
+fn fq01_certificate_carries_c11_n1570_model_identity() {
+    let valid = C11Execution {
+        events: vec![
+            event(
+                0,
+                0,
+                MemoryEventKind::AtomicInit {
+                    location: 1,
+                    value: 0,
+                },
+            ),
+            event(
+                1,
+                1,
+                MemoryEventKind::AtomicStore {
+                    location: 1,
+                    value: 1,
+                    order: MemoryOrder::Relaxed,
+                },
+            ),
+        ],
+        modification_order: vec![RelationEdge::new(0, 1)],
+        ..C11Execution::default()
+    };
+    let certificate = check_c11_execution(&valid).expect("valid execution obtains certificate");
+    assert_eq!(certificate.model, C11_N1570_ATOMIC_MODEL);
+    assert_eq!(certificate.model.standard, "C11 (N1570)");
+    assert_eq!(certificate.model.fragment, "atomic-fragment");
+    assert_eq!(certificate.model.checker_version, "qcore-weak-memory-v1");
+    assert!(admits_model(&certificate.model));
+    // A foreign identity is not admitted (`QCore.WeakMemory.foreign_model_refused`).
+    for foreign in [
+        MemoryModelIdentity {
+            standard: "C++20",
+            ..C11_N1570_ATOMIC_MODEL
+        },
+        MemoryModelIdentity {
+            fragment: "mixed-size",
+            ..C11_N1570_ATOMIC_MODEL
+        },
+        MemoryModelIdentity {
+            checker_version: "qcore-weak-memory-v2",
+            ..C11_N1570_ATOMIC_MODEL
+        },
+    ] {
+        assert!(!admits_model(&foreign), "{foreign:?}");
+    }
+
+    // Negative control: an illegal order on a plain store obtains no certificate.
+    let invalid = C11Execution {
+        events: vec![
+            event(
+                0,
+                0,
+                MemoryEventKind::AtomicInit {
+                    location: 1,
+                    value: 0,
+                },
+            ),
+            event(
+                1,
+                1,
+                MemoryEventKind::AtomicStore {
+                    location: 1,
+                    value: 1,
+                    order: MemoryOrder::AcquireRelease,
+                },
+            ),
+        ],
+        modification_order: vec![RelationEdge::new(0, 1)],
+        ..C11Execution::default()
+    };
+    assert!(check_c11_execution(&invalid).is_err());
+}

@@ -179,6 +179,10 @@ mod tests {
     fn release_acquire_orders_payload() {
         let certificate = check_atomic_publication(&program()).unwrap();
         assert_eq!(certificate.payload_happens_before, RelationEdge::new(1, 4));
+        assert_eq!(
+            certificate.execution.model,
+            crate::weak_memory::C11_N1570_ATOMIC_MODEL
+        );
     }
 
     #[test]

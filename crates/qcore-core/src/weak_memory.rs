@@ -204,8 +204,45 @@ pub struct C11Execution {
     pub target_observation: Vec<i64>,
 }
 
+/// Identity of the weak-memory model a certificate or verdict was decided under
+/// (REEVALUATION_SPEC §§1–2; R-WM1; card FQ-01 / `G1-WM-CERTIFICATE-MODEL-IDENTITY`).
+///
+/// The checker admits exactly one model: C11 as published (N1570), atomic
+/// fragment, with no model parameter. Carrying this identity on every
+/// certificate and verdict built on it makes the semantic profile explicit
+/// before comparing verdicts across tools or revisions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct MemoryModelIdentity {
+    /// Normative memory-model standard (e.g. `"C11 (N1570)"`).
+    pub standard: &'static str,
+    /// Admitted fragment within that standard (e.g. `"atomic-fragment"`).
+    pub fragment: &'static str,
+    /// Checker version identifier (e.g. `"qcore-weak-memory-v1"`).
+    pub checker_version: &'static str,
+}
+
+/// The single weak-memory model admitted by [`check_c11_execution`] (R-WM1):
+/// C11 as published (N1570), atomic fragment (plain loads/stores, RMWs,
+/// compare-exchange, thread/signal fences, release sequences, S, non-atomic
+/// races, mutex histories, spawn/join edges; no consume, no mixed-size).
+pub const C11_N1570_ATOMIC_MODEL: MemoryModelIdentity = MemoryModelIdentity {
+    standard: "C11 (N1570)",
+    fragment: "atomic-fragment",
+    checker_version: "qcore-weak-memory-v1",
+};
+
+/// Whether a certificate or verdict's model identity is the one this checker
+/// admits (`QCore.WeakMemory.admitsModel`). A consumer that combines or
+/// compares weak-memory evidence refuses any other identity (fail-closed,
+/// REEVALUATION_SPEC §2: select the same model before comparing verdicts).
+#[must_use]
+pub fn admits_model(model: &MemoryModelIdentity) -> bool {
+    *model == C11_N1570_ATOMIC_MODEL
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct C11ExecutionCertificate {
+    pub model: MemoryModelIdentity,
     pub event_count: usize,
     pub happens_before: Vec<RelationEdge>,
     pub source_observation: Vec<i64>,
@@ -313,6 +350,7 @@ pub fn check_c11_execution(
 
     if errors.is_empty() {
         Ok(C11ExecutionCertificate {
+            model: C11_N1570_ATOMIC_MODEL,
             event_count: execution.events.len(),
             happens_before: happens_before.into_iter().collect(),
             source_observation: execution.source_observation.clone(),

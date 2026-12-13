@@ -75,10 +75,18 @@ struct Stages {
 }
 
 #[derive(Debug, Serialize)]
+struct MemoryModelReport {
+    standard: String,
+    fragment: String,
+    checker_version: String,
+}
+
+#[derive(Debug, Serialize)]
 struct AtomicPublicationReport {
     artifact: String,
     property: String,
     semantic_profile: String,
+    memory_model: MemoryModelReport,
     scope: String,
     bounds: Vec<String>,
     assumptions: Vec<String>,
@@ -158,10 +166,16 @@ pub fn run_atomic_publication_config(path: &Path) -> Result<bool, String> {
             None,
         ),
     };
+    let memory_model = verdict.memory_model();
     let report = AtomicPublicationReport {
         artifact: config.artifact.clone(),
         property: property.to_owned(),
         semantic_profile: semantic_profile.to_owned(),
+        memory_model: MemoryModelReport {
+            standard: memory_model.standard.to_owned(),
+            fragment: memory_model.fragment.to_owned(),
+            checker_version: memory_model.checker_version.to_owned(),
+        },
         scope: scope.to_owned(),
         bounds: vec![
             format!("publisher_invocations = {}", config.publisher_invocations),
@@ -277,6 +291,12 @@ int consume(void) { int seen = atomic_load_explicit(&done, memory_order_acquire)
         let (safe, report) = run(SOURCE, &root.join("safe"));
         assert_eq!(safe, Ok(true));
         assert_eq!(report["result"], "Safe");
+        assert_eq!(report["memory_model"]["standard"], "C11 (N1570)");
+        assert_eq!(report["memory_model"]["fragment"], "atomic-fragment");
+        assert_eq!(
+            report["memory_model"]["checker_version"],
+            "qcore-weak-memory-v1"
+        );
         assert!(
             report["stages"]["publish"]
                 .as_str()
@@ -290,6 +310,12 @@ int consume(void) { int seen = atomic_load_explicit(&done, memory_order_acquire)
         let (unknown, report) = run(&relaxed, &root.join("relaxed"));
         assert_eq!(unknown, Ok(false));
         assert_eq!(report["result"], "Unknown");
+        assert_eq!(report["memory_model"]["standard"], "C11 (N1570)");
+        assert_eq!(report["memory_model"]["fragment"], "atomic-fragment");
+        assert_eq!(
+            report["memory_model"]["checker_version"],
+            "qcore-weak-memory-v1"
+        );
         assert!(
             report["refusal"]
                 .as_str()

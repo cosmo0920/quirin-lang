@@ -434,3 +434,53 @@ fn cg28_seq_cst_rmw_and_fence_join_s() {
         );
     }
 }
+
+/// Card FQ-01 (`G1-WM-CERTIFICATE-MODEL-IDENTITY`): the Lean model's
+/// `c11N1570AtomicModel` identity matches Rust's `C11_N1570_ATOMIC_MODEL`,
+/// and every accepted litmus vector obtains a certificate with that identity
+/// while every refused vector obtains none.
+#[test]
+fn fq01_lean_model_identity_matches_rust_constant() {
+    let lean = lean();
+    let block = lean
+        .split("def c11N1570AtomicModel : ModelIdentity :=\n")
+        .nth(1)
+        .expect("c11N1570AtomicModel in WeakMemory.lean");
+    let block = &block[..block.find('}').expect("closing brace")];
+    let extract = |key: &str| -> String {
+        let after = block
+            .split(&format!("{key} := \""))
+            .nth(1)
+            .unwrap_or_else(|| panic!("missing Lean field {key}"));
+        after[..after.find('"').expect("closing quote")].to_owned()
+    };
+    assert_eq!(extract("standard"), C11_N1570_ATOMIC_MODEL.standard);
+    assert_eq!(extract("fragment"), C11_N1570_ATOMIC_MODEL.fragment);
+    assert_eq!(
+        extract("checkerVersion"),
+        C11_N1570_ATOMIC_MODEL.checker_version
+    );
+    // `admits_model` is bound to `QCore.WeakMemory.admitsModel`: equality
+    // with the one admitted identity, nothing else.
+    assert!(
+        lean.contains(
+            "def admitsModel (m : ModelIdentity) : Bool :=\n  m == c11N1570AtomicModel\n"
+        ),
+        "QCore.WeakMemory.admitsModel changed shape"
+    );
+    assert!(lean.contains("theorem foreign_model_refused"));
+
+    for (name, expected) in lean_vectors() {
+        let execution = lean_execution(&name);
+        if expected.is_empty() {
+            let cert = check_c11_execution(&execution)
+                .unwrap_or_else(|e| panic!("accepted vector {name} failed: {e:?}"));
+            assert_eq!(cert.model, C11_N1570_ATOMIC_MODEL, "vector {name}");
+        } else {
+            assert!(
+                check_c11_execution(&execution).is_err(),
+                "refused vector {name} must not obtain a certificate"
+            );
+        }
+    }
+}
