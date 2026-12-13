@@ -387,9 +387,7 @@ fn the_window_keeps_at_most_five_lock_sets_on_disk() {
 #[test]
 fn contract_scan_modes_relax_body_drift_while_failing_closed_on_signature_change() {
     use qcore_audit::c_identity::{SiteKind, SourceSite};
-    use qcore_audit::contract_revision::{
-        ContractScanMode, PinStanding, pin_standing_with_mode,
-    };
+    use qcore_audit::contract_revision::{ContractScanMode, PinStanding, pin_standing_with_mode};
     use qcore_audit::contract_tip::TipResolver;
     use qcore_schemas::contract_revision::PinMismatchReason;
 

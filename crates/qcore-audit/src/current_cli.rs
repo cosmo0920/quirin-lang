@@ -274,9 +274,8 @@ fn parse_command_line(
                 if settings.contract_scan_mode.is_some() {
                     return Err("--contract-scan-mode is given twice".into());
                 }
-                let raw = value.ok_or(
-                    "--contract-scan-mode requires `strict`, `signature`, or `loose`",
-                )?;
+                let raw = value
+                    .ok_or("--contract-scan-mode requires `strict`, `signature`, or `loose`")?;
                 settings.contract_scan_mode =
                     Some(crate::contract_revision::ContractScanMode::parse(raw)?);
             }

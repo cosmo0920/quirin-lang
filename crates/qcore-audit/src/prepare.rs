@@ -1426,10 +1426,7 @@ fn chained_current_arguments(
         current.extend(["--function-linker".into(), text(&fragments_dir)?.into()]);
     }
     if let Some(scan_mode) = options.contract_scan_mode {
-        current.extend([
-            "--contract-scan-mode".into(),
-            scan_mode.as_str().into(),
-        ]);
+        current.extend(["--contract-scan-mode".into(), scan_mode.as_str().into()]);
     }
     if options.verbose
         && !options

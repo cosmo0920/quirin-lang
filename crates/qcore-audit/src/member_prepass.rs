@@ -1254,8 +1254,8 @@ pub fn facts_sha256(facts: &RunMemberFacts) -> Result<String, String> {
         }
         fn compress(&mut self, block: &[u8; 64]) {
             let mut w = [0_u32; 64];
-            for (i, chunk) in block.chunks_exact(4).enumerate() {
-                w[i] = u32::from_be_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
+            for (slot, chunk) in w.iter_mut().zip(block.as_chunks::<4>().0) {
+                *slot = u32::from_be_bytes(*chunk);
             }
             for i in 16..64 {
                 let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
@@ -1266,14 +1266,14 @@ pub fn facts_sha256(facts: &RunMemberFacts) -> Result<String, String> {
                     .wrapping_add(s1);
             }
             let [mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut h] = self.state;
-            for i in 0..64 {
+            for (&k, &wi) in Self::K.iter().zip(&w) {
                 let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
                 let ch = (e & f) ^ ((!e) & g);
                 let temp1 = h
                     .wrapping_add(s1)
                     .wrapping_add(ch)
-                    .wrapping_add(Self::K[i])
-                    .wrapping_add(w[i]);
+                    .wrapping_add(k)
+                    .wrapping_add(wi);
                 let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
                 let maj = (a & b) ^ (a & c) ^ (b & c);
                 let temp2 = s0.wrapping_add(maj);
@@ -1303,11 +1303,10 @@ pub fn facts_sha256(facts: &RunMemberFacts) -> Result<String, String> {
                     self.buffered = 0;
                 }
             }
-            for chunk in bytes.chunks_exact(64) {
-                let block: &[u8; 64] = chunk.try_into().expect("64-byte chunk");
+            let (chunks, rem) = bytes.as_chunks::<64>();
+            for block in chunks {
                 self.compress(block);
             }
-            let rem = bytes.chunks_exact(64).remainder();
             if !rem.is_empty() {
                 self.block[..rem.len()].copy_from_slice(rem);
                 self.buffered = rem.len();

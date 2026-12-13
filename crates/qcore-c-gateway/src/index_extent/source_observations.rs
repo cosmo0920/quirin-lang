@@ -143,11 +143,20 @@ pub(crate) fn collect(
     })
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct GuardKey {
+    base_id: String,
+    fields: Vec<String>,
+}
+
 #[derive(Default, Clone)]
 struct State {
     missing: BTreeMap<String, String>,
     /// A named call result and the slots that call received directly by address.
     statuses: BTreeMap<String, (String, Vec<(usize, String)>)>,
+    /// Automatic variables definitely initialized whenever a pure guard
+    /// predicate (`x` or `p->f`) holds with the recorded truth value.
+    guarded_init: BTreeMap<(GuardKey, bool), BTreeSet<String>>,
     returned: bool,
 }
 
@@ -159,6 +168,13 @@ impl State {
             self.missing.extend(other.missing);
             self.statuses
                 .retain(|id, sites| other.statuses.get(id) == Some(sites));
+            self.guarded_init.retain(|key, vars| {
+                let Some(other_vars) = other.guarded_init.get(key) else {
+                    return false;
+                };
+                vars.retain(|id| other_vars.contains(id));
+                !vars.is_empty()
+            });
         }
     }
 
@@ -168,6 +184,91 @@ impl State {
             outputs.retain(|(_, output)| output != id);
         }
     }
+
+    fn invalidate_guard_base(&mut self, base_id: &str) {
+        self.guarded_init
+            .retain(|(key, _), _| key.base_id != base_id);
+    }
+
+    fn invalidate_pointer_guards(&mut self, base_id: &str) {
+        self.guarded_init
+            .retain(|(key, _), _| !(key.base_id == base_id && !key.fields.is_empty()));
+    }
+}
+
+fn guard_path(node: &Value) -> Option<GuardKey> {
+    let node = operand(node);
+    if let Some((id, _, _)) = decl_ref(node) {
+        return Some(GuardKey {
+            base_id: id.to_owned(),
+            fields: Vec::new(),
+        });
+    }
+    if kind(node) == "MemberExpr"
+        && let Some(field) = node["name"].as_str()
+        && let Some(base) = kids(node).next()
+        && let Some(mut key) = guard_path(base)
+    {
+        key.fields.push(field.to_owned());
+        return Some(key);
+    }
+    None
+}
+
+fn extract_guard(node: &Value) -> Option<(GuardKey, bool)> {
+    let value = status_operand(node);
+    if kind(value) == "UnaryOperator"
+        && value["opcode"] == "!"
+        && let Some(inner) = kids(value).next()
+    {
+        let (key, truth) = extract_guard(inner)?;
+        return Some((key, !truth));
+    }
+    if kind(value) == "BinaryOperator"
+        && let [left, right] = crate::typed_c_ast::children(value)
+    {
+        match value["opcode"].as_str() {
+            Some("==") => {
+                if signed_int_literal(right) == Some(0) || is_null_expr(right) {
+                    return guard_path(left).map(|key| (key, false));
+                }
+                if signed_int_literal(left) == Some(0) || is_null_expr(left) {
+                    return guard_path(right).map(|key| (key, false));
+                }
+                return None;
+            }
+            Some("!=") => {
+                if signed_int_literal(right) == Some(0) || is_null_expr(right) {
+                    return guard_path(left).map(|key| (key, true));
+                }
+                if signed_int_literal(left) == Some(0) || is_null_expr(left) {
+                    return guard_path(right).map(|key| (key, true));
+                }
+                return None;
+            }
+            _ => return None,
+        }
+    }
+    guard_path(value).map(|key| (key, true))
+}
+
+fn is_null_expr(node: &Value) -> bool {
+    let node = operand(node);
+    matches!(kind(node), "GNUNullExpr") || signed_int_literal(node) == Some(0)
+}
+
+fn lvalue_base_id(node: &Value) -> Option<&str> {
+    let node = operand(node);
+    if let Some((id, _, _)) = decl_ref(node) {
+        return Some(id);
+    }
+    if matches!(
+        kind(node),
+        "MemberExpr" | "ArraySubscriptExpr" | "UnaryOperator"
+    ) {
+        return kids(node).next().and_then(lvalue_base_id);
+    }
+    None
 }
 
 struct Review<'a> {
@@ -253,8 +354,9 @@ impl Review<'_> {
                 return;
             }
             // A label may be reached from another path or backward jump; drop
-            // prior call-status correlations conservatively.
+            // prior call-status and guard correlations conservatively.
             state.statuses.clear();
+            state.guarded_init.clear();
             for child in children {
                 self.walk(child, state);
             }
@@ -293,7 +395,10 @@ impl Review<'_> {
                 if let Some((id, _, _)) = decl_ref(left) {
                     state.missing.remove(id);
                     state.forget_status(id);
+                    state.invalidate_guard_base(id);
                     self.save_status(id, status_operand(right), state);
+                } else if let Some(base_id) = lvalue_base_id(left) {
+                    state.invalidate_guard_base(base_id);
                 }
                 let lhs = strip(left);
                 if kind(lhs) == "ArraySubscriptExpr"
@@ -306,8 +411,35 @@ impl Review<'_> {
                     self.writes.insert(offset, name.to_owned());
                 }
             }
+            ("BinaryOperator", [left, right])
+                if matches!(node["opcode"].as_str(), Some("&&" | "||")) =>
+            {
+                self.walk(left, state);
+                let mut rhs_state = state.clone();
+                let rhs_truth = node["opcode"] == "&&";
+                self.on_edge(left, rhs_truth, &mut rhs_state);
+                self.walk(right, &mut rhs_state);
+                state.join(rhs_state);
+            }
             ("IfStmt", [condition, yes, rest @ ..]) => {
                 self.walk(condition, state);
+                let before_missing: BTreeSet<String> = state.missing.keys().cloned().collect();
+                const SENTINEL: &str = "";
+                let guard = extract_guard(condition);
+                if let Some((ref key, truth)) = guard {
+                    // Sentinel marker: removed if `yes` or `no` mutates `key.base_id`.
+                    // Non-empty set ensures nested `IfStmt` joins preserve the sentinel.
+                    state
+                        .guarded_init
+                        .entry((key.clone(), truth))
+                        .or_default()
+                        .insert(SENTINEL.to_owned());
+                    state
+                        .guarded_init
+                        .entry((key.clone(), !truth))
+                        .or_default()
+                        .insert(SENTINEL.to_owned());
+                }
                 let mut other = state.clone();
                 let known = strip(condition)["value"]
                     .as_str()
@@ -320,7 +452,54 @@ impl Review<'_> {
                 if let [no] = rest {
                     self.walk(no, &mut other);
                 }
+                let mut learned: Vec<((GuardKey, bool), BTreeSet<String>)> = Vec::new();
+                if let Some((key, truth)) = guard {
+                    let yes_guard_ok = state
+                        .guarded_init
+                        .get_mut(&(key.clone(), truth))
+                        .is_some_and(|vars| vars.remove(SENTINEL));
+                    let no_guard_ok = other
+                        .guarded_init
+                        .get_mut(&(key.clone(), !truth))
+                        .is_some_and(|vars| vars.remove(SENTINEL));
+                    if let Some(vars) = state.guarded_init.get_mut(&(key.clone(), !truth)) {
+                        vars.remove(SENTINEL);
+                    }
+                    if let Some(vars) = other.guarded_init.get_mut(&(key.clone(), truth)) {
+                        vars.remove(SENTINEL);
+                    }
+                    state.guarded_init.retain(|_, vars| !vars.is_empty());
+                    other.guarded_init.retain(|_, vars| !vars.is_empty());
+                    // Soundness: only record a correlated guard when NEITHER
+                    // branch mutated the guard's base object.
+                    if yes_guard_ok && no_guard_ok {
+                        if !state.returned {
+                            let inited: BTreeSet<String> = before_missing
+                                .iter()
+                                .filter(|id| !state.missing.contains_key(id.as_str()))
+                                .cloned()
+                                .collect();
+                            if !inited.is_empty() {
+                                learned.push(((key.clone(), truth), inited));
+                            }
+                        }
+                        if !other.returned {
+                            let inited: BTreeSet<String> = before_missing
+                                .iter()
+                                .filter(|id| !other.missing.contains_key(id.as_str()))
+                                .cloned()
+                                .collect();
+                            if !inited.is_empty() {
+                                learned.push(((key, !truth), inited));
+                            }
+                        }
+                    }
+                }
                 state.join(other);
+                for (k, vars) in learned {
+                    state.guarded_init.entry(k).or_default().extend(vars);
+                }
+                state.guarded_init.retain(|_, vars| !vars.is_empty());
             }
             ("ReturnStmt", _) => {
                 for child in children {
@@ -468,8 +647,12 @@ impl Review<'_> {
                     }
                 }
                 for (i, arg) in args.iter().enumerate() {
+                    if let Some((id, _, _)) = decl_ref(operand(arg)) {
+                        state.invalidate_pointer_guards(id);
+                    }
                     if let Some(id) = address_actual(arg) {
                         state.forget_status(id);
+                        state.invalidate_guard_base(id);
                         if let Some(name) = &callee
                             && self.contracts.relational_contract(name).is_none()
                             && let Some(contract) = self.contracts.functions().get(name)
@@ -570,6 +753,14 @@ impl Review<'_> {
                 }
                 Some("&&" | "||") => return,
                 _ => {}
+            }
+        }
+        if let Some((key, key_truth)) = extract_guard(value) {
+            let effective = if truth { key_truth } else { !key_truth };
+            if let Some(vars) = state.guarded_init.get(&(key, effective)).cloned() {
+                for id in vars {
+                    state.missing.remove(&id);
+                }
             }
         }
         let (status, relation) = match crate::typed_c_ast::children(value) {
@@ -741,5 +932,86 @@ void unguarded(void) {
         let obs = observe(source, &contracts);
         assert!(!obs.contains_key("guarded_negative"), "{obs:?}");
         assert!(obs.contains_key("unguarded"), "{obs:?}");
+    }
+
+    #[test]
+    fn correlated_guard_and_short_circuit_prove_init_only_when_guard_unmutated() {
+        let source = r#"
+struct ctx { const char *limit; };
+void sink(int x);
+void mutate(struct ctx *c);
+
+void correlated_ok(struct ctx *c, int other) {
+    int current_size;
+    int max_size;
+    if (c->limit) {
+        max_size = 100;
+        if (max_size <= 0) {
+            return;
+        }
+        current_size = 10;
+        if (current_size >= max_size) {
+            return;
+        }
+    }
+    sink(other);
+    if (c->limit && current_size < max_size) {
+        sink(current_size);
+        sink(max_size);
+    }
+    if (c->limit) {
+        sink(max_size);
+    }
+}
+
+void correlated_unguarded_use(struct ctx *c) {
+    int max_size;
+    if (c->limit) {
+        max_size = 100;
+    }
+    sink(max_size);
+}
+
+void correlated_mutated_by_call(struct ctx *c) {
+    int max_size;
+    if (c->limit) {
+        max_size = 100;
+    }
+    mutate(c);
+    if (c->limit) {
+        sink(max_size);
+    }
+}
+
+void correlated_mutated_in_else(int flag) {
+    int x;
+    if (flag) {
+        x = 1;
+    } else {
+        flag = 1;
+    }
+    if (flag) {
+        sink(x);
+    }
+}
+"#;
+        let obs = observe(source, &ResourceContracts::default());
+        assert!(
+            !obs.contains_key("correlated_ok"),
+            "expected correlated_ok clean, got {:?}",
+            obs.get("correlated_ok")
+        );
+        assert!(
+            obs.contains_key("correlated_unguarded_use"),
+            "unguarded use must stay Unknown"
+        );
+        assert!(
+            obs.contains_key("correlated_mutated_by_call"),
+            "pointer passed to call must invalidate guard"
+        );
+        assert!(
+            obs.contains_key("correlated_mutated_in_else"),
+            "guard mutated in else branch must stay Unknown"
+        );
     }
 }
