@@ -217,4 +217,94 @@ theorem resolve_vectors_hold :
       = true := by
   decide
 
+/-!
+## Prior-declaration internal linkage (C11 6.2.2p3–5)
+
+Card **MEMBER-CLOSURE-INTERNAL-BY-PRIOR-DECLARATION** (gateway rule 12n,
+amended in place): a function definition without `static` after a visible
+`static` declaration in the same translation unit has internal linkage
+(C11 6.2.2p4–5). `MemberFacts::internal` walks Clang's `previousDecl` chain
+so such a definition is recorded as internal, rather than read as external.
+-/
+
+/-- Whether a `FunctionDecl` has internal linkage under C11 6.2.2p3–5:
+either its own `storageClass` is `static` (`isStatic`), or its `previousDecl`
+refers to an earlier internal declaration in `priorInternal`. -/
+def declIsInternal (priorInternal : List String) (isStatic : Bool)
+    (previousDecl : Option String) : Bool :=
+  isStatic || match previousDecl with
+    | some p => priorInternal.contains p
+    | none => false
+
+/-- One `FunctionDecl` in a translation unit's declaration sequence: its AST
+node id, optional `previousDecl` id, and whether its own storage class is
+`static`. -/
+structure DeclNode where
+  id : String
+  previousDecl : Option String
+  isStatic : Bool
+  deriving DecidableEq, Repr
+
+/-- Propagate internal linkage across a declaration sequence in source order
+and return whether the final declaration has internal linkage. -/
+def finalDeclInternal (decls : List DeclNode) : Bool :=
+  (decls.foldl (fun (acc : List String × Bool) d =>
+    let internal := declIsInternal acc.1 d.isStatic d.previousDecl
+    let next := if internal then acc.1 ++ [d.id] else acc.1
+    (next, internal)) ([], false)).2
+
+/-- **A declaration with `static` storage class has internal linkage.** -/
+theorem static_decl_is_internal (prior : List String) (prev : Option String) :
+    declIsInternal prior true prev = true := rfl
+
+/-- **A redeclaration whose `previousDecl` is internal has internal linkage
+even without `static` (C11 6.2.2p4–5).** -/
+theorem prior_static_makes_redecl_internal {prior : List String} {p : String}
+    (isStatic : Bool) (h : prior.contains p = true) :
+    declIsInternal prior isStatic (some p) = true := by
+  simp only [declIsInternal, h, Bool.or_true]
+
+/-- **A non-static declaration without a prior internal declaration is not
+internal.** -/
+theorem external_without_prior_static_is_not_internal {prior : List String}
+    {prev : Option String} (h : ∀ p, prev = some p → prior.contains p = false) :
+    declIsInternal prior false prev = false := by
+  cases prev with
+  | none => rfl
+  | some p => simp only [declIsInternal, h p rfl, Bool.false_or]
+
+/-- **A definition made internal by a prior `static` declaration is qualified
+as its unit's static, never as `@external`, and is never read by name in
+another unit.** -/
+theorem prior_internal_never_read_by_name_in_other_unit {prior : List String}
+    {p idU name : String} {ownV : Option String} {sV : Bool} {c : Candidate}
+    (hp : prior.contains p = true)
+    (hc : candidate true (declIsInternal prior false (some p)) (some idU) name = some c)
+    (hne : ownV ≠ some idU) :
+    resolve ownV sV c = none := by
+  have hint : declIsInternal prior false (some p) = true :=
+    prior_static_makes_redecl_internal false hp
+  rw [hint] at hc
+  have hdef : c = ⟨name, some (.unit idU)⟩ := by
+    simp [candidate, denotation] at hc
+    exact hc.symm
+  rw [hdef]
+  exact another_units_static_is_never_read_by_name hne
+
+/-- The Rust `LINKAGE_VECTORS` (`callback_member_closure::LINKAGE_VECTORS`). -/
+def linkageVectors : List (List DeclNode × Bool) :=
+  [ ([⟨"0x1", none, true⟩], true),
+    ([⟨"0x1", none, false⟩], false),
+    ([⟨"0x1", none, true⟩, ⟨"0x2", some "0x1", false⟩], true),
+    ([⟨"0x1", none, true⟩, ⟨"0x2", some "0x1", false⟩, ⟨"0x3", some "0x2", false⟩], true),
+    ([⟨"0x1", none, false⟩, ⟨"0x2", some "0x1", false⟩], false),
+    ([⟨"0x1", none, true⟩, ⟨"0x2", none, false⟩], false),
+    ([⟨"0x2", some "0x99", false⟩], false) ]
+
+/-- **The linkage vectors hold.** -/
+theorem linkage_vectors_hold :
+    linkageVectors.all (fun (decls, expected) => finalDeclInternal decls == expected)
+      = true := by
+  decide
+
 end QCore.MemberDefinitionIdentity
