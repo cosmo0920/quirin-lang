@@ -11188,7 +11188,10 @@ that only when every arriving edge has it.
     may sit beside member-path states.
     Amended by [rule 46](#constraint-46): a destroyer takes a foreign element
     only when its declaration names the member every `container_of` binding
-    of the element names (`resource_unpublished(p, MEMBER)`).
+    of the element names (`resource_unpublished(p, MEMBER)`), and takes a
+    published object only when its declaration names the member every arriving
+    path's publication linked (`mk_list_add(&x->M, ...)`, card FBA-4 /
+    `LERI-PUBLISHED-ARM-LINK-MEMBER`).
 
 <a id="constraint-35"></a>
 
@@ -13040,6 +13043,23 @@ vectors test; [report](../reports/forget-mark-borrowed-use/README.md).
     `a_kill_is_removed_only_for_scalar_calls`, `vectors_hold`), bound to
     `KILL_VECTORS`; measured in the
     [report](../reports/link-record-kill-policy-scalar-calls/README.md).
+    Amended in place by card FBA-4 (`LERI-PUBLISHED-ARM-LINK-MEMBER`): rule
+    34's published arm (rule 10d's restored site) records the link member each
+    publication spelled (`AbstractState::published_members`, joined by
+    equality) and admits an element destroyer only when its declared link
+    member equals that recorded member (`link_member::published_admits`); a
+    mismatched member, an unrecorded or disagreed publication member, or a
+    memberless destroyer refuses (`Unknown`, zero accusations). Lean parity in
+    `QCore.ElementLinkPremises`
+    (`an_admitted_published_unlink_removes_the_object`,
+    `a_mismatched_published_member_leaves_the_object_linked`,
+    `an_unrecorded_publication_member_refuses`,
+    `a_memberless_destroyer_takes_no_published_object`,
+    `the_published_join_agrees`, `the_published_check_only_refuses`,
+    `publishedVectors` in `vectors_hold`), bound to `PUBLISHED_VECTORS` and
+    `published_arm_checks_publication_link_member` in
+    `crates/qcore-c-gateway/tests/link_member_premises.rs`;
+    [report](../reports/fba-4-published-arm-link-member/README.md).
 
 <a id="constraint-48"></a>
 

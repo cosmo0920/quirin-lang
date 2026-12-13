@@ -294,8 +294,71 @@ theorem a_mismatched_member_leaves_the_element_linked (mem : Memberships) (L : N
 theorem a_memberless_destroyer_takes_no_element (members : List String) :
     foreignAdmits none members = false := rfl
 
+-- Card FBA-4 (LERI-PUBLISHED-ARM-LINK-MEMBER): the published arm (rule 34 / 10d).
+
+/-- Rule 34/46's published-arm decision (`published_admits`): the destroyer
+names its link member, and every arriving path published the object through
+that same member. -/
+def publishedAdmits (link : Option String) (publishedMember : Option String) : Bool :=
+  match link, publishedMember with
+  | some m, some p => p == m
+  | _, _ => false
+
+/-- Rule 34's published arm before FBA-4: no link-member comparison. -/
+def publishedBefore (_link : Option String) (_publishedMember : Option String) : Bool := true
+
+/-- Join of recorded publication members across arriving paths: keeps the
+member only when both paths agree. -/
+def joinPublishedMember (a b : Option String) : Option String :=
+  match a, b with
+  | some m, some n => if m == n then some m else none
+  | _, _ => none
+
+theorem an_admitted_published_unlink_removes_the_object (mem : Memberships) (L : Nat)
+    (p : String) (link : Option String)
+    (hthrough : throughOnly mem L p)
+    (hadm : publishedAdmits link (some p) = true) :
+    ∃ m, link = some m ∧ ¬ linkedIn (unlinkMember mem m) L := by
+  cases link with
+  | none => simp [publishedAdmits] at hadm
+  | some m =>
+    refine ⟨m, rfl, ?_⟩
+    simp only [publishedAdmits, beq_iff_eq] at hadm
+    rintro ⟨n, hn⟩
+    simp only [unlinkMember] at hn
+    split at hn
+    · simp at hn
+    · rename_i hne
+      have := hthrough.2 n hn
+      exact hne (this.trans hadm)
+
+theorem a_mismatched_published_member_leaves_the_object_linked (mem : Memberships) (L : Nat)
+    (p m : String) (hthrough : throughOnly mem L p) (hne : p ≠ m) :
+    linkedIn (unlinkMember mem m) L ∧ publishedAdmits (some m) (some p) = false := by
+  constructor
+  · refine ⟨p, ?_⟩
+    simp [unlinkMember, hne, hthrough.1]
+  · simp [publishedAdmits, hne]
+
+theorem an_unrecorded_publication_member_refuses (link : Option String) :
+    publishedAdmits link none = false := by
+  cases link <;> rfl
+
+theorem a_memberless_destroyer_takes_no_published_object (publishedMember : Option String) :
+    publishedAdmits none publishedMember = false := rfl
+
+theorem the_published_join_agrees (a b : Option String) (m : String)
+    (h : joinPublishedMember a b = some m) :
+    a = some m ∧ b = some m := by
+  cases a <;> cases b <;> simp [joinPublishedMember] at h
+  exact ⟨congrArg some h.2, congrArg some (h.1.symm.trans h.2)⟩
+
+theorem the_published_check_only_refuses (link publishedMember : Option String)
+    (_h : publishedAdmits link publishedMember = true) :
+    publishedBefore link publishedMember = true := rfl
+
 -- The Rust vectors (`FOREIGN_VECTORS`, `INIT_VECTORS`, `HELD_VECTORS`,
--- checked by the unit tests of
+-- `PUBLISHED_VECTORS`, checked by the unit tests of
 -- `crates/qcore-c-gateway/src/legacy_link_member.rs`).
 
 def foreignVectors : List (Option String × List String × Bool) :=
@@ -318,10 +381,18 @@ def heldVectors : List (Option String × List String × Bool) :=
     (some "_head", ["_rotate_head"], false),
     (none, ["_head"], false) ]
 
+def publishedVectors : List (Option String × Option String × Bool) :=
+  [ (some "_head", some "_head", true),
+    (some "_head", some "_rotate_head", false),
+    (some "_head", none, false),
+    (none, some "_head", false),
+    (none, none, false) ]
+
 theorem vectors_hold :
     foreignVectors.all (fun (l, ms, out) => foreignAdmits l ms == out) = true ∧
     initVectors.all (fun (p, w, out) => initialisedMember p w == out) = true ∧
-    heldVectors.all (fun (l, r, out) => heldDecides l r == out) = true := by
+    heldVectors.all (fun (l, r, out) => heldDecides l r == out) = true ∧
+    publishedVectors.all (fun (l, p, out) => publishedAdmits l p == out) = true := by
   decide
 
 end QCore.ElementLinkPremises

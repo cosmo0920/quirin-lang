@@ -702,6 +702,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fba-3-constructor-registration-store](fba-3-constructor-registration-store/README.md) | FBA-3: a constructor's callback-parameter registration is a run store |
 
+| [fba-4-published-arm-link-member](fba-4-published-arm-link-member/README.md) | FBA-4: LERI-PUBLISHED-ARM-LINK-MEMBER — check publication link member on rule 34's published arm |
+
 | [flb-sds-realloc-contracts](flb-sds-realloc-contracts/README.md) | FLB-SDS-REALLOC-CONTRACTS |
 
 | [fluent-bit-contracts-2026-09-05](archive/language-and-tooling/fluent-bit-contracts-2026-09-05/README.md) | QCore contracts against actual Fluent Bit source — 2026-09-05 |

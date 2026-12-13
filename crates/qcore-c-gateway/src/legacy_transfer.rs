@@ -299,6 +299,12 @@ pub(super) struct AbstractState {
     /// Empty in every function that calls no declared publication, which keeps
     /// the join, and with it the work-list schedule, as it was (constraint 6).
     pub(super) published: BTreeSet<usize>,
+    /// Card **FBA-4** (`LERI-PUBLISHED-ARM-LINK-MEMBER`, gateway rule 34/46):
+    /// the link member each published site was linked through on every
+    /// arriving path (`mk_list_add(&x->M, ...)` → `(site, M)`). Joined by
+    /// intersection; empty in every function that calls no declared
+    /// publication, which keeps the join as it was.
+    pub(super) published_members: BTreeMap<usize, String>,
     /// Card **FORGET-PUBLISHED-STALE-MARK** (gateway rule 43): the sites some
     /// arriving path published ([`forget_published_route`]), a superset of
     /// `published`. Joined by union; empty in every function that calls no
@@ -545,6 +551,10 @@ impl AbstractState {
             .extend(incoming.lookup_aliases.iter().cloned());
         self.join_field_links(incoming);
         container_publication::join(&mut self.published, &incoming.published);
+        container_publication::join_members(
+            &mut self.published_members,
+            &incoming.published_members,
+        );
         forget_published_route::join(&mut self.published_may, &incoming.published_may);
         // Card FORGET-MARK-BORROWED-USE: the forget marks, by union.
         forget_marked_use_route::join(&mut self.forget_marked, &incoming.forget_marked);

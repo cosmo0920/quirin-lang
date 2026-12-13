@@ -139,6 +139,34 @@ pub(crate) fn held_decides(link: Option<&str>, ready: &BTreeSet<String>) -> bool
     link.is_some_and(|link| ready.contains(link))
 }
 
+/// Card FBA-4 (`LERI-PUBLISHED-ARM-LINK-MEMBER`, gateway rule 34/46):
+/// an element destroyer takes a published object only when its declaration
+/// names a link member (`resource_unpublished(p, M)`) and every arriving path
+/// published the object through that same member (`mk_list_add(&x->M, ...)`).
+pub(crate) fn published_admits(link: Option<&str>, published_member: Option<&str>) -> bool {
+    matches!((link, published_member), (Some(link), Some(member)) if link == member)
+}
+
+/// The refusal of a published object a destroyer may not take.
+pub(crate) fn published_refusal(
+    called: &str,
+    name: &str,
+    published_member: Option<&str>,
+    link: Option<&str>,
+) -> String {
+    let published = published_member.map_or_else(
+        || "this function does not record a single link member for its publication".to_owned(),
+        |member| format!("its publication linked it through `{member}`"),
+    );
+    let declared = link.map_or_else(
+        || "names no link member".to_owned(),
+        |link| format!("unlinks `{link}`"),
+    );
+    format!(
+        "unlink by `{called}` of `{name}`, which this function published, but {published}, while the declaration {declared}"
+    )
+}
+
 /// P-LERI-HELD-LINKS at `site`.
 pub(in crate::legacy_c) fn held_admits(
     state: &AbstractState,
@@ -602,6 +630,21 @@ pub(crate) const HELD_VECTORS: &[HeldVector] = &[
     (None, &["_head"], false),
 ];
 
+/// Card FBA-4 (`LERI-PUBLISHED-ARM-LINK-MEMBER`): the published-arm decision
+/// vectors (`QCore.ElementLinkPremises.publishedVectors`): declared link
+/// member, recorded publication member, admitted.
+#[cfg(test)]
+pub(crate) type PublishedVector = (Option<&'static str>, Option<&'static str>, bool);
+
+#[cfg(test)]
+pub(crate) const PUBLISHED_VECTORS: &[PublishedVector] = &[
+    (Some("_head"), Some("_head"), true),
+    (Some("_head"), Some("_rotate_head"), false),
+    (Some("_head"), None, false),
+    (None, Some("_head"), false),
+    (None, None, false),
+];
+
 /// The vectors `QCore.ScalarCallKillPolicy.vectors_hold` checks: a call's
 /// actuals, its nested calls' actuals, and whether its writes are decided
 /// before and after the refinement.
@@ -718,6 +761,13 @@ mod tests {
                 held_decides(*link, &set(ready)),
                 *admitted,
                 "{link:?} {ready:?}"
+            );
+        }
+        for (link, published, admitted) in PUBLISHED_VECTORS {
+            assert_eq!(
+                published_admits(*link, *published),
+                *admitted,
+                "published {link:?} {published:?}"
             );
         }
     }

@@ -1,0 +1,24 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FBA-4",
+ "base": "56f0bf31b",
+ "measured_tip": "cda756fc3",
+ "profiles": [],
+ "increment_paragraph": "**FBA-4 (`LERI-PUBLISHED-ARM-LINK-MEMBER`)** (rule 34's published arm, amended in rule 46; Lean `QCore.ElementLinkPremises`; [report](../../reports/fba-4-published-arm-link-member/README.md)). `Operand::Published` now records the link member spelled by the publication actual (`&B->M` via `entry_member`), stored on `AbstractState::published_members` (joined by equality across arriving paths, cleared on `unpublish`/`forget`, and renamed in `legacy_loop_generations::rename`). At an element destroyer (`apply_destroyers`), rule 34's published arm admits a restored site only when `link_member::published_admits` holds: the destroyer declares a link member (`resource_unpublished(p, MEMBER)`) and every arriving path published the site through that same member. A mismatched member, an unrecorded or disagreed publication member, or a memberless destroyer refuses (`Unknown`, zero accusations; the refused entry pointer is marked unknown so the same call's subsequent release does not emit an unvalidated `ReleaseAfterEscape`). Lean parity extends `QCore.ElementLinkPremises` and `AuditElementLinkPremises.lean` with six theorems (`an_admitted_published_unlink_removes_the_object`, `a_mismatched_published_member_leaves_the_object_linked`, `an_unrecorded_publication_member_refuses`, `a_memberless_destroyer_takes_no_published_object`, `the_published_join_agrees`, `the_published_check_only_refuses`) and `publishedVectors` in `vectors_hold`, bound to `PUBLISHED_VECTORS` and five positive/negative fixtures in `crates/qcore-c-gateway/tests/link_member_premises.rs`. No existing pinned verdict or corpus row moved. New follow-up: `LERI-PRECONDITION-PUBLISHED-MEMBER` (rule 91's `check_preconditions` published arm does not yet compare `published_members`).",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "LERI-PUBLISHED-ARM-LINK-MEMBER",
+   "operation": "retire",
+   "why": "DISCHARGED by card FBA-4 (base 56f0bf31b, measured tip cda756fc3): Operand::Published records the spelled link member into AbstractState::published_members (joined by equality, cleared on unpublish/forget, renamed in loop generations), rule 34's published arm refuses an element destroyer unless link_member::published_admits holds (matching declared and published member), with Lean parity in QCore.ElementLinkPremises (6 new theorems + publishedVectors in vectors_hold, audited in AuditElementLinkPremises.lean) and 5 positive/negative fixtures in link_member_premises.rs.",
+   "source": "docs/reports/fba-4-published-arm-link-member/README.md"
+  },
+  {
+   "id": "LERI-PRECONDITION-PUBLISHED-MEMBER",
+   "operation": "register",
+   "title": "Rule 91's check_preconditions admits a published object without comparing its publication link member",
+   "text": "In crates/qcore-c-gateway/src/legacy_carried_link.rs (check_preconditions), a caller handing a published object to a callee with requires resource_links_valid(p, MEMBER) sets published = state.published.contains(&site) && state.resources.get(&site) == Some(&ESCAPED) without comparing MEMBER against AbstractState::published_members.get(&site). An object published through another member (or an unrecorded/disagreed member) would discharge the callee's link precondition for MEMBER. Found during FBA-4 (LERI-PUBLISHED-ARM-LINK-MEMBER); outside FBA-4's scope (rule 34's published arm). DISCHARGE: compare state.published_members.get(&site) against member in legacy_carried_link::check_preconditions (using link_member::published_admits), add positive/negative fixtures and Lean parity in QCore.CarriedLinkObligation.",
+   "source": "docs/reports/fba-4-published-arm-link-member/README.md"
+  }
+ ]
+}
