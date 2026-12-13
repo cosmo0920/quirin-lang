@@ -178,7 +178,7 @@ contract, contract lock or pinned expectation changes.
 
 ## 9. Gate
 
-All commands ran through `private/toolchain/env.sh` on tip `7c46d8250`.
+All commands ran through `private/toolchain/env.sh`. The targeted rows ran on `7c46d8250`; the final scoped gate ran on `23abb10f3`.
 Logs are under the worktree's `private/`.
 
 | Command | Exit | Result |
@@ -190,5 +190,6 @@ Logs are under the worktree's `private/`.
 | `cargo clippy ... --target x86_64-pc-windows-msvc --keep-going -D warnings` | 0 | clean |
 | `gen_decision_vectors.py --check` | 0 | 23 vector files |
 | `llp64_fixture_scan.py --stdin` (changed tests) | 0 | 0 counted |
-| `gate_scope.py --base 56f0bf31b --out private/gate-2` | GATE | GATE_RESULT |
-| `gate_slot.py lean -- python3 scripts/check_lean_audits.py` | LEANALL | LEANALL_RESULT |
+| `gate_scope.py --base 56f0bf31b --out private/gate-2` (tip `7c46d8250`) | 1 | Python 922, 1 failed (vector audit, fixed in `b8360bf79`); fmt, Clippy, Lean 653 audits, Rust suite 11,080 passed / 0 failed / 25 ignored (761 units), both probes exit 0 |
+| `gate_scope.py --base 56f0bf31b --out private/gate-3` (tip `23abb10f3`) | 0 | fmt 0, Clippy 0, Lean 653 audits 0, Python 922 tests 0, Rust suite 761 units, 11,080 passed, 0 failed, 25 ignored, both reevaluation probes 0 |
+| `check_lean_audits.py` (the gate's Lean step, through `gate_slot.py lean`) | 0 | 653 audits |
