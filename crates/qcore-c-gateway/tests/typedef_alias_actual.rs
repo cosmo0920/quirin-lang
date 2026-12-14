@@ -102,15 +102,18 @@ struct Run {
 }
 
 fn run(source: &str) -> Run {
-    let text = format!("{DECLARATIONS}\n{source}\n");
-    let contracts = production();
+    run_with(DECLARATIONS, &production(), source)
+}
+
+fn run_with(declarations: &str, contracts: &ResourceContracts, source: &str) -> Run {
+    let text = format!("{declarations}\n{source}\n");
     let outcome = analyze_unrestricted_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
-        &contracts,
+        contracts,
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     let summary = match &outcome {
@@ -328,6 +331,70 @@ const CONTROLS: &[(&str, &str)] = &[
     ),
 ];
 
+/// Integration fix (FL-05 cast boundary): the fixture of FL-05's cast
+/// controls (`fl_05_typed_actual_cast_sizeof.rs`), whose base is a defining
+/// struct alias, with FL-05's fixture contracts (`d_len` borrows a
+/// `const void *`).
+const CAST_DECLARATIONS: &str = "\
+__SIZE_TYPE__ d_len(const void *s); \
+typedef union { char b[40]; long long a; } mtx_t; \
+typedef struct t { mtx_t lock; int cnt; char *name; void *data; struct t *next; } t_t;\n";
+
+const CAST_DESCRIPTOR: &str = include_str!("fixtures/contracts/descriptor_generic.qv");
+const CAST_DERIVED: &str = include_str!("fixtures/contracts/derived_result_generic.qv");
+
+fn cast_contracts() -> ResourceContracts {
+    load_resource_contract_sources(&BTreeMap::from([
+        (
+            "descriptor_generic.qv".to_owned(),
+            CAST_DESCRIPTOR.to_owned(),
+        ),
+        (
+            "derived_result_generic.qv".to_owned(),
+            CAST_DERIVED.to_owned(),
+        ),
+    ]))
+    .expect("the fixture contracts load")
+}
+
+/// A cast rule 10k's FL-05 amendment refuses (a `union` pointee, a
+/// `punned-view`) over an alias-spelled base: hook H-U (rule 12h (3)) removes
+/// it and lowers `d_len(t->data)`, which rule 61a must not read, so the
+/// statement keeps the gate's refusal. Before the fix both were `Safe`. The
+/// keyword spelling of the union cast is rule 12h's own reading (H-U removes
+/// the view and W44 reads `struct t *`), pinned as measured: rule 61a does not
+/// decide it.
+const CAST_CONTROLS: &[(&str, &str)] = &[
+    (
+        "cast_union_pointee_alias_base_refused",
+        "int subject(t_t *t) { d_len((mtx_t *)t->data); return 0; }",
+    ),
+    (
+        "cast_punned_view_alias_base_refused",
+        "int subject(t_t *t) { d_len((int *)t->next); return 0; }",
+    ),
+    (
+        "cast_union_pointee_keyword_base",
+        "int subject(struct t *t) { d_len((mtx_t *)t->data); return 0; }",
+    ),
+];
+
+#[test]
+fn a_cast_the_typed_actual_refuses_is_never_read_through_the_alias() {
+    if !clang_available() {
+        return;
+    }
+    let contracts = cast_contracts();
+    for (label, source) in &CAST_CONTROLS[..2] {
+        let run = run_with(CAST_DECLARATIONS, &contracts, source);
+        assert_ne!(run.status, AnalysisStatus::Safe, "{label}: {run:?}");
+        assert!(
+            run.descriptions.iter().any(|text| text == GATE),
+            "{label}: {run:?}"
+        );
+    }
+}
+
 /// Every case's verdict, complete diagnostic vector, source digest and
 /// contract digest, pinned by `locks/typedef_alias_actual.verdicts.lock`.
 #[test]
@@ -379,6 +446,29 @@ fn verdict_lock_matches() {
             measured.descriptions,
         );
     }
-    assert_eq!(session.len(), 15);
+    let cast_contracts = cast_contracts();
+    let cast_sha = verdict_lock::canonical_contracts_sha256(&[
+        ("descriptor_generic.qv", CAST_DESCRIPTOR),
+        ("derived_result_generic.qv", CAST_DERIVED),
+    ]);
+    for (id, source) in CAST_CONTROLS {
+        let measured = run_with(CAST_DECLARATIONS, &cast_contracts, source);
+        let verdict = match measured.status {
+            AnalysisStatus::Safe => "Safe",
+            AnalysisStatus::Unsafe => "Unsafe",
+            AnalysisStatus::Unknown => "Unknown",
+            AnalysisStatus::Pending => "Pending",
+        };
+        session.record(
+            *id,
+            "subject",
+            "descriptor_generic+derived_result_generic",
+            &cast_sha,
+            &format!("{CAST_DECLARATIONS}\n{source}\n"),
+            verdict,
+            measured.descriptions,
+        );
+    }
+    assert_eq!(session.len(), 18);
     session.verify_or_emit(include_str!("locks/typedef_alias_actual.verdicts.lock"));
 }

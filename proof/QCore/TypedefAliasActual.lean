@@ -46,7 +46,9 @@ Proved here:
   `a_non_pointer_member_keeps_the_refusal`), so `CallArgumentAccess` never uses
   the actual (`a_refused_reading_is_never_a_candidate`); a position that admits
   no read is given no alias reading at all
-  (`a_non_admitting_position_reads_no_alias`).
+  (`a_non_admitting_position_reads_no_alias`), and neither is a statement
+  hook H-U lowers as its uncast spelling (`an_uncast_statement_reads_no_alias`,
+  the FL-05 cast boundary).
 
 ## What this is not
 
@@ -154,6 +156,26 @@ def aliasAt (p : Position) (tag : Option String) : Option String :=
 theorem a_non_admitting_position_reads_no_alias (p : Position) (h : p.admits = false)
     (tag : Option String) : aliasAt p tag = none := by
   simp [aliasAt, h]
+
+/-- Integration fix (FL-05 cast boundary): the alias table a statement is
+    given. A statement hook H-U (rule 12h (3)) lowers as its uncast spelling
+    is given none, so a cast the typed actual reader refuses (rule 10k's FL-05
+    amendment: a `punned-view`, a `union` pointee) is never removed into a
+    `B->F` read through the alias (`legacy_cast_semantics.rs`,
+    `uncast_value_statement`). A statement as spelled keeps the position's
+    table. -/
+def aliasIn (uncast : Bool) (p : Position) (tag : Option String) : Option String :=
+  if uncast then none else aliasAt p tag
+
+/-- An uncast statement reads no alias, at every position. -/
+theorem an_uncast_statement_reads_no_alias (p : Position) (tag : Option String) :
+    aliasIn true p tag = none := by
+  simp [aliasIn]
+
+/-- A statement as spelled reads exactly the position's alias table. -/
+theorem a_spelled_statement_reads_the_positions_alias (p : Position) (tag : Option String) :
+    aliasIn false p tag = aliasAt p tag := by
+  simp [aliasIn]
 
 /-! ## A partly read struct (rule 61a (2)) -/
 

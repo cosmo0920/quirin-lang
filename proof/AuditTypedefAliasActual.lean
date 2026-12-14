@@ -25,6 +25,8 @@ import QCore.Vectors.TypedefAliasActualVectors
 #print axioms QCore.TypedefAliasActual.a_non_pointer_member_keeps_the_refusal
 #print axioms QCore.TypedefAliasActual.a_refused_reading_is_never_a_candidate
 #print axioms QCore.TypedefAliasActual.a_non_admitting_position_reads_no_alias
+#print axioms QCore.TypedefAliasActual.an_uncast_statement_reads_no_alias
+#print axioms QCore.TypedefAliasActual.a_spelled_statement_reads_the_positions_alias
 #print axioms QCore.TypedefAliasActual.a_read_member_is_the_designated_pointer
 #print axioms QCore.TypedefAliasActual.a_name_spelled_twice_is_never_read
 #print axioms QCore.TypedefAliasActual.a_nested_member_is_never_read

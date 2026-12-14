@@ -496,19 +496,41 @@ impl Parser<'_> {
         let (synthetic, removed) = uncast_tokens(&index, statement, tokens, &|site| {
             removable(site, &|name| descriptors.contains(name))
         })?;
+        // Card FQ-12 integration fix (rule 61a, FL-05 cast boundary): the
+        // uncast statement is lowered with no alias-spelled base. Rule 61a
+        // reads `B->F` as spelled; were it consulted here, a cast the typed
+        // actual reader refuses for the same base (rule 10k's FL-05
+        // amendment: a `punned-view`, a `union` pointee) would be removed
+        // and the uncast `B->F` admitted through the alias, so
+        // `d_len((mtx_t *)t->data)` over `t_t *t` was `Safe`.
+        let aliases = std::mem::take(&mut self.alias_bases);
+        let answer = self.lower_uncast_value(statement, tokens, &synthetic, line, &removed);
+        self.alias_bases = aliases;
+        answer
+    }
+
+    /// Hook H-U's lowering of `synthetic`, the uncast spelling of `tokens`.
+    fn lower_uncast_value(
+        &mut self,
+        statement: &Value,
+        tokens: &[Token],
+        synthetic: &[Token],
+        line: usize,
+        removed: &[&str],
+    ) -> Option<Statement> {
         let saved = self.probe_state();
-        let lowered = self.expression_statement(&synthetic, line, None);
+        let lowered = self.expression_statement(synthetic, line, None);
         if !refuses(&lowered) {
-            self.record_uncast(line, tokens, "uncast-admitted", &removed);
+            self.record_uncast(line, tokens, "uncast-admitted", removed);
             return Some(lowered);
         }
         self.restore_probe_state(&saved);
-        if let Some(widened) = self.uncast_tail(statement, &synthetic, line) {
-            self.record_uncast(line, tokens, "uncast-tail-admitted", &removed);
+        if let Some(widened) = self.uncast_tail(statement, synthetic, line) {
+            self.record_uncast(line, tokens, "uncast-tail-admitted", removed);
             return Some(widened);
         }
         self.restore_probe_state(&saved);
-        self.record_uncast(line, tokens, "uncast-refused", &removed);
+        self.record_uncast(line, tokens, "uncast-refused", removed);
         None
     }
 

@@ -218,3 +218,74 @@ bfdd25118` exit 0 (7 locks, 310 suites); `python3 scripts/apply_amendments.py
 … --check` exit 0; `scripts/check_report_hygiene.py` passed. Earlier gate
 attempts `private/gate-1` and `private/gate-2` were stopped (by their PIDs)
 when the tree moved under them; neither is evidence.
+
+## Integration fix (FL-05 cast boundary)
+
+On `integrate/fq3` (tip `dd17d6893`) FL-05's locked control "union-pointer cast
+refuses (rule 10w boundary)", `int w(t_t *t) { d_len((mtx_t *)t->data); return 0; }`,
+became `Safe`. So did the next control, `d_len((int *)t->next)` (a
+`punned-view`). FQ-12 had branched before FL-05 landed, so its own gate never
+ran these controls.
+
+**Attribution.** The `B->F` arm of `pointer_read` (rule 61a) is reached
+through hook H-U (rule 12h (3), `legacy_cast_semantics.rs`,
+`uncast_value_statement`), not through rule 12k. The statement is first
+refused: the lexical recogniser answers `Cast`, and the typed actual reader
+refuses the `union` pointee under rule 10k's FL-05 amendment. H-U is asked
+last. Its table removes an identity-preserving view of a member-chain place at
+a call actual (round 3's `place_view_at_actual`, which includes a
+`punned-view` and any pointee), and lowers the uncast `d_len(t->data)`. Before
+FQ-12 that lowering refused, because `t_t *t` was `Opaque` to the lexical
+reader and the uncast tokens match no Clang node. Rule 61a then read `t->data`
+as `struct t *`, so H-U admitted the statement. FL-05's cast boundary, which
+rule 10k's typed reader enforces, was bypassed because H-U applies its own,
+wider table.
+
+**Fix.** `uncast_value_statement` lowers the uncast statement with no
+alias-spelled base: the function's `AliasBases` are taken for the lowering and
+the tail widening, then restored. Rule 61a reads the actual only as spelled.
+H-U0 and its return form (rule 15z) are not changed. They only replace a call
+that was already admitted, and its cast was already decided by its own route.
+Lean: `QCore.TypedefAliasActual.aliasIn`, with
+`an_uncast_statement_reads_no_alias` and
+`a_spelled_statement_reads_the_positions_alias` (both audited). The decision
+vectors are unchanged. The amendment is recorded in rule 61a (3).
+
+**Controls** (`tests/typedef_alias_actual.rs`, locked, 15 → 18 cases), with
+FL-05's fixture contracts:
+
+- `cast_union_pointee_alias_base_refused` is `Unknown` with the gate's text.
+- `cast_punned_view_alias_base_refused` is `Unknown` with the gate's text.
+- `cast_union_pointee_keyword_base` is `Safe`, pinned as measured.
+
+Without the fix, the first two fail
+(`a_cast_the_typed_actual_refuses_is_never_read_through_the_alias` and
+`verdict_lock_matches`). FL-05's lock is unchanged and passes as pinned.
+
+**The keyword spelling is a divergence.** The fix does not close it. With
+`struct t *t`, `d_len((mtx_t *)t->data)` and `d_len((int *)t->next)` are `Safe`
+on `main` (`31a4bc13c`) and on this branch. H-U removes the view and W44 reads
+`struct t *` directly. That is rule 12h (3) as written, which admits
+`punned-view`s at a value position. So FL-05's controls refused only because
+their base was alias-spelled. Rule 10k's FL-05 boundary binds the typed
+reader, not H-U. Making the two spellings agree on `Unknown` would mean
+narrowing rule 12h's `place_view_at_actual` (and `QCore.CastActualPlace`,
+`PLACE_VIEW_VECTORS`) to FL-05's table. That is a main-side change with
+unmeasured corpus effect. It is left to the integrator, and is not tracked
+by this paragraph.
+
+**Checks** (targeted, on the fix's tree):
+
+| check | exit | result |
+|---|---:|---|
+| `cargo test -p qcore-c-gateway`, four suites | 0 | `fl_05_typed_actual_cast_sizeof` 6/6, `typedef_alias_actual` 8/8, `adversarial_never_safe` 6/6, `libc_reading_site_evidence` 6/6 |
+| `gateway_verdicts.py check --base 31a4bc13c` | 0 | 16 locks, 315 suites |
+| `gate_lean.py` (`QCore.TypedefAliasActual`, its vectors, `AuditTypedefAliasActual.lean`; then `QCore`) | 0 | 2 targets + 1 audit; root 1 target |
+| `gen_decision_vectors.py --check` | 0 | 27 vector files |
+| `gen_rule_docs.py --check` | 0 | 311 rule files |
+| `cargo fmt --all -- --check` | 0 | |
+| `cargo clippy -p qcore-c-gateway --lib --test typedef_alias_actual -- -D warnings` | 0 | |
+| LLP64 fixture scan over the changed tests | 0 | 0 counted |
+
+The corpus was not re-measured. FQ-12's three measured rows hold no cast, so
+the fix does not reach them.

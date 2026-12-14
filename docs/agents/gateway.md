@@ -13953,7 +13953,13 @@ vectors test; [report](../reports/forget-mark-borrowed-use/README.md).
      tail; rule 12k's reading, which reads every actual as a `Borrowed` one,
      too). A release keeps MEMBER-RELEASE-UNTYPED-BASE's typed route with
      Clang's agreement, unchanged; a custody, excess or uncontracted position
-     keeps its refusal. (4) **Unchanged.** Every W44 premise after recognition
+     keeps its refusal. A statement hook H-U ([rule 12h](#constraint-12h)
+     (3)) lowers as its uncast spelling is given no table (integration fix,
+     FL-05 cast boundary): H-U removes identity-preserving views the typed
+     actual reader refuses (a `punned-view`, a `union` pointee; rule 10k's
+     FL-05 amendment), so `d_len((mtx_t *)t->data)` over `t_t *t` would
+     otherwise be read as the uncast `t->data` (`legacy_cast_semantics.rs`,
+     `uncast_value_statement`). (4) **Unchanged.** Every W44 premise after recognition
      decides as for the keyword spelling: the typed read of the base (W43's
      `IndirectScalarAccess`: unbound, target-free non-null, or one known live
      identity, else `UnknownAlias`; a released identity a `use_after_release`
@@ -13972,7 +13978,7 @@ vectors test; [report](../reports/forget-mark-borrowed-use/README.md).
      `a_refused_alias_keeps_the_refusal`,
      `a_non_pointer_member_keeps_the_refusal`,
      `a_refused_reading_is_never_a_candidate`,
-     `a_non_admitting_position_reads_no_alias`, `a_read_member_is_the_designated_pointer`, `a_name_spelled_twice_is_never_read`, `a_nested_member_is_never_read`), bound to the Rust decision by
+     `a_non_admitting_position_reads_no_alias`, `an_uncast_statement_reads_no_alias`, `a_read_member_is_the_designated_pointer`, `a_name_spelled_twice_is_never_read`, `a_nested_member_is_never_read`), bound to the Rust decision by
      the `decision-vectors/1` rows
      `crates/qcore-c-gateway/tests/vectors/typedef_alias_actual.vectors.json`
      (`QCore.Vectors.TypedefAliasActualVectors`,
