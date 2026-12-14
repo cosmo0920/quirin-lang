@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "name": "cb2-sites",
+  "description": "CB-2 narrow selection: the two cumulative_to_delta histogram setters and the two true-positive controls.",
+  "groups": [
+    {
+      "library": "fluent_bit",
+      "label": "fluent-bit-plugin",
+      "files": [
+        "plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c",
+        "plugins/processor_labels/labels.c",
+        "plugins/processor_opentelemetry_envelope/otel_envelope.c"
+      ]
+    }
+  ]
+}

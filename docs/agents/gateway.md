@@ -5732,6 +5732,64 @@ own anchor here.
     `unknown_publication_carries_single_graph`);
     [report](../reports/archive/gateway-and-clang/cg29-execution-coverage-and-reclamation/README.md).
 
+<a id="constraint-11qc"></a>
+
+11qc. **An acquisition under a test that a later test of the same unchanged
+    operands repeats is not live on the later test's false edge.** Card
+    **CB-2** (custody breakage, evaluation rows 2-5:
+    `cumulative_to_delta_core.c`'s `series_state_update_histogram` and
+    `series_state_update_exp_histogram`), a slice of
+    `CG20-SWITCH-AND-CORRELATION-PRECISION`'s branch correlation
+    ([rule 11q](#constraint-11q)'s card). Route G joins an `if`'s arms, so
+    after `nb = NULL; if (resize == FLB_TRUE && count > 0) { nb = flb_calloc(…); … }
+    if (resize == FLB_TRUE) { … state->buf = nb; } return 0;` the second
+    test's false edge carried `nb`'s identity to `return 0` and reported a
+    leak no execution has. The premises, each positive
+    (`crate::correlated_guard`; parser half, pairing and flow in
+    `legacy_correlated_guard.rs`):
+
+    * **G1/G2.** Each condition is a conjunction (top-level `&&`) of atoms
+      whose tokens are only frame-protected names (automatic locals or
+      formals no `&` reaches, not `static`, no file-scope name), integer
+      literals, parentheses, `!` and one comparison per operator run
+      (`read_conjuncts`, `read_operator_run`); no call, member, subscript,
+      dereference, assignment, shift, arithmetic or `||`.
+    * **G3.** Every conjunct of the second test is, token for token, a
+      conjunct of the first (`entails`).
+    * **G4.** No operand of the second test is in a write position
+      (`may_write_names`) from the first test's `if` to the second's closing
+      parenthesis.
+    * **G5.** Both are statements of the function body's outermost block,
+      the first earlier; the declarator and body spell no `goto`,
+      `setjmp`/`longjmp` family name, `volatile`, `__block` or `asm`, and in
+      a unit that spells `volatile` no operand is `volatile` by Clang's facts
+      (none are read: every pair declines).
+    * **G6.** On the finished CFG (after tail splitting), neither branch node
+      lies on a cycle, and a site qualifies when every node producing it
+      (`instruction_produced_sites`) is unreachable from the entry once the
+      first test's true edge is removed; a caller-held site never qualifies
+      (`prunable_sites`).
+
+    On the second test's false edge the work list, rule 84's replay
+    (`legacy_joined_leak_witness.rs`) and the leak-witness census drop each
+    qualifying site from the resource, nullable and pointer maps; a binding
+    left with no target and possibly null is the null constant's. A site any
+    other map of the state mentions (links, containment, publication,
+    retention, references, cells, unresolved or refused marks, …) keeps the
+    edge's state, and so does a binding the drop would leave targetless and
+    non-null. The rule removes identities, never a refusal: a refused row
+    stays `Unknown`. **Do not** pair tests that are nested, inside a loop or
+    reached by a jump, compare conditions other than token for token, or
+    drop a site on the true edge. Premises stated, not proved: the token and
+    write readers and Clang's `volatile` facts (trust boundary 28).
+    `QCore.CorrelatedGuard` (`no_acquisition_on_the_false_edge`,
+    `dropping_keeps_the_concrete_states`, `refine_only_removes`,
+    `a_declined_pair_is_the_identity`, `another_edge_is_the_identity`,
+    `a_refusal_keeps_unknown`, `measured_shape_drops_the_leak`,
+    `run_vectors_hold`, `an_assignment_never_reads`);
+    `crates/qcore-c-gateway/tests/correlated_guard.rs` and its verdict lock;
+    [report](../reports/cb-2-correlated-member-store/README.md).
+
 <a id="constraint-12c"></a>
 
 12c. **A `va_arg` in a controlling expression is one protocol event per

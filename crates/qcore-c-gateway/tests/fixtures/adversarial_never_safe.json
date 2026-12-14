@@ -461,6 +461,54 @@
         "74q",
         "QCore.UnsanctionedStoreSink"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "int subject(int flag, unsigned n) { void *nb; nb = 0; if (flag == 1 && n > 0) { nb = q_maybe_alloc(); if (nb == 0) return -1; } flag = 0; if (flag == 1) { q_nullable_free(nb); } return 0; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "correlated-guard-operand-written-between",
+      "origin": "CB-2 rule 11qc",
+      "reason": "An operand of the second test written between the tests breaks the correlation; the leak on the second test's false edge is real and must stay.",
+      "rule_refs": [
+        "11qc",
+        "QCore.CorrelatedGuard"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "int subject(int flag, unsigned n) { void *nb; nb = 0; if (flag == 1) { nb = q_maybe_alloc(); if (nb == 0) return -1; } if (flag == 1 && n > 0) { q_nullable_free(nb); } return 0; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "correlated-guard-second-test-stronger",
+      "origin": "CB-2 rule 11qc",
+      "reason": "A second test with a conjunct the first lacks is not entailed; the identity is live on its false edge when n == 0.",
+      "rule_refs": [
+        "11qc",
+        "QCore.CorrelatedGuard"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "int subject(int flag, unsigned n) { void *nb; nb = 0; if (flag == 1 && n > 0) { nb = q_maybe_alloc(); if (nb == 0) return -1; } if (flag == 1) { return 1; } return 0; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "correlated-guard-true-edge-leak",
+      "origin": "CB-2 rule 11qc",
+      "reason": "The refinement drops identities only on the second test's false edge; a leak on its true edge stays.",
+      "rule_refs": [
+        "11qc",
+        "QCore.CorrelatedGuard"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",

@@ -184,6 +184,13 @@ impl Replay<'_, '_> {
                 if let Some(step) = cfg.cell_tests.get(&node_id) {
                     super::descriptor_cells_route::refine_protocol(step, edge, &mut edge_output);
                 }
+                // Card CB-2 (rule 11qc): as the work list.
+                super::correlated_guard_route::refine(
+                    node_id,
+                    edge,
+                    &mut edge_output,
+                    &context.correlated_prunes,
+                );
                 if let Some((_, refinement)) = refine_edge(
                     &node.instruction,
                     edge,

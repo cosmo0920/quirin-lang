@@ -1,0 +1,23 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "CB-2",
+ "base": "31a4bc13c",
+ "measured_tip": "84ac2a136",
+ "profiles": [],
+ "increment_paragraph": "**CB-2 (gateway rule 11qc; [report](../../reports/cb-2-correlated-member-store/README.md)).** Custody breakage, evaluation rows 2-5: Fluent Bit 26af7778b95's `series_state_update_histogram` and `series_state_update_exp_histogram` (`cumulative_to_delta_core.c`) allocate a bucket array under `if (resize == FLB_TRUE && count > 0)` and store it into the series state under `if (resize == FLB_TRUE)`; route G joined the first test's arms, so the second test's false edge carried the array to `return 0` and reported a leak no execution has. The leaf was the uncorrelated join, not the member store (the same body with the store unconditional is `Safe`). Rule 11qc drops such an identity from the second test's false edge when both tests are outermost statements whose pure conjuncts over frame-protected slots entail each other token for token, nothing between them writes the second test's operands, the body has no jump, `setjmp`, `volatile`, `__block` or `asm`, neither test is on a CFG cycle, and every producer of the identity is reached only through the first test's true edge; only where the state mentions it in its resource, pointer and nullable maps alone, and never removing a refusal. Both rows lose their leak leaves and stay `Unknown` on the refused member replacement (no `Safe`); the two true-positive controls keep their leaks. Lean `QCore.CorrelatedGuard` (12 theorems, `runVectors` bound to the Rust operator reader); 18-case verdict lock `correlated_guard`; three adversarial never-Safe cases.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "CG20-SWITCH-AND-CORRELATION-PRECISION",
+   "operation": "amend",
+   "text": "AMENDED (CB-2, gateway rule 11qc, base 31a4bc13c): the branch-correlation half is implemented for one sound shape, an acquisition under an outermost `if` whose pure conjuncts (frame-protected operands, integer literals, comparisons, `!`) entail a later outermost test's, with no operand of the later test written between them, no jump, `setjmp`, `volatile`, `__block` or `asm` in the body, neither test on a CFG cycle and every producer reached only through the first test's true edge: the later test's false edge drops the identity (QCore.CorrelatedGuard; tests/correlated_guard.rs, 6 positive and 12 negative controls). It discharges the evaluation's rows 2-5 leak leaves (cumulative_to_delta_core.c). CG00's C05 control (`if (flag) q_free(p); if (!flag) q_free(p);`) is not this shape (the acquisition is unconditional and `!flag` is no conjunct of `flag`) and is unchanged, as is C04's switch half. DISCHARGE unchanged for the switch values, negated and disjunctive correlations, tests inside loops or nested blocks, and correlations through a release rather than an acquisition.",
+   "source": "docs/reports/cb-2-correlated-member-store/README.md"
+  },
+  {
+   "id": "MEMBER-EFFECT-STORES-BORROWED-USE-AFTER",
+   "operation": "amend",
+   "text": "AMENDED (CB-2, 2026-12-14): two more instances, measured on the plugin selection's three-unit run at Fluent Bit 1a9b0d532 (sources identical to 26af7778b95): cumulative_to_delta_core.c's series_state_update_histogram (`state->last_hist_buckets = new_buckets;` at :391) and series_state_update_exp_histogram (:461, :470). Each replaces an owned member of the formal `state`: the old value is released through the formal before the store (rule 38i's member-release-through-formal at :388, :458, :467) and the place is read after it (`memcpy(state->last_hist_buckets, ...)`), so rule 38k refuses the store. After rule 11qc withdrew their correlated-guard leak leaves (evaluation rows 2-5) both rows are Unknown on these refusals alone; their custody is in fact released by series_state_destroy (:551-575). DISCHARGE unchanged; the member replacement (release of the old value, store, later borrowed reads) is the shape these rows need.",
+   "source": "docs/reports/cb-2-correlated-member-store/README.md"
+  }
+ ]
+}

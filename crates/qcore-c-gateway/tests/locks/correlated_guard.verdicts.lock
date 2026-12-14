@@ -1,0 +1,201 @@
+{
+  "cases": {
+    "neg_01_operand_written_between": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "leak"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "56151724fff0d233dfe3fdd5588c87e2a67e4d48311570017d723f4d8666f539",
+      "verdict": "Unsafe"
+    },
+    "neg_02_operand_written_in_the_guarded_arm": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "leak"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c4d23ea759e31a4b88da3b43a9ae7a26d414efa706c27219870bd77131cf2388",
+      "verdict": "Unsafe"
+    },
+    "neg_03_disjunction_does_not_entail": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "leak"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "bc9185caa724e50f5cdeb8ae849d8fe5afff819236dae09778b9ec12024d86b0",
+      "verdict": "Unsafe"
+    },
+    "neg_04_second_test_stronger_than_first": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "leak"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "bfe7457ea656506812a8a0090c27ec80ae1f5b63715802e85228a89ede78c201",
+      "verdict": "Unsafe"
+    },
+    "neg_05_address_taken_operand": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "leak",
+        "unsupported:call to uncontracted function `cb2_touch`"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "59e97ebc2bbe36424392df9747b58ce39f0be61f2603318dffef3944a08090c9",
+      "verdict": "Unsafe"
+    },
+    "neg_06_genuine_leak_on_the_true_edge": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "leak"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fcacb5ea82ffb1bd501a08fb941d1c9529e792751d1b92962d29ab114cbf7083",
+      "verdict": "Unsafe"
+    },
+    "neg_07_tests_inside_a_loop": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "DoubleRelease",
+        "leak"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "98523120566083412976435ac8eeaec65aa6db33128bea5e427aa17cba2c1cc6",
+      "verdict": "Unsafe"
+    },
+    "neg_08_second_test_not_outermost": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "leak"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "141801ed9f891faa21982cc5516abb7998eca54f1ffb816736def7b8fa9970d3",
+      "verdict": "Unsafe"
+    },
+    "neg_09_goto_in_the_body": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "leak"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b4900d4854cd6e9829263ad6f4b6bcccd786f57e271ebb666d5b04a2430b93a4",
+      "verdict": "Unsafe"
+    },
+    "neg_10_volatile_operand": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "unknown_alias:nb",
+        "unsupported:custody decision on a volatile read: the branch's arms differ in custody and the value may change asynchronously (rule 11h)",
+        "unsupported:custody through the volatile object `flag` is outside the resource projection: its value may change asynchronously (rule 11h)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6e3db47efc50c2001a1e806a27e127364b1382ba62608f213f0369f043b08a9c",
+      "verdict": "Unknown"
+    },
+    "neg_11_call_in_the_condition": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "unsupported:call to uncontracted function `opaque` in branch condition"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f93d1b26422bfe99b8a313ccdecdd97e2d98474e414a4469087af6d7da1bde54",
+      "verdict": "Unknown"
+    },
+    "neg_12_second_test_before_the_first": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "leak"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "39198ed776b87adf8f6d16d3a7a2ff056897e8b2d35f4119618d0d098e340184",
+      "verdict": "Unsafe"
+    },
+    "pos_01_conjunction_entails_its_first_atom": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a3cd1a592c113594e8d131a2e833477e8e1f02be87bcde3588158c105de8767d",
+      "verdict": "Safe"
+    },
+    "pos_02_plain_name_test_repeated": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "21c8a5efb280878d4b5a992ac4601e7743537420e9e6994a198722e3585815be",
+      "verdict": "Safe"
+    },
+    "pos_03_macro_constant_after_preprocessing": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "69b99c52fb3701f9deebabffd136ae9f22f4c60c0f5c74166cd8ab8b93671d97",
+      "verdict": "Safe"
+    },
+    "pos_04_two_interleaved_pairs": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9077af8b97118ca61238e78ef5a765ff1dcfe54f17dbee83e91bf9e7c046b3a9",
+      "verdict": "Safe"
+    },
+    "pos_05_measured_shape_member_store": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection",
+        "unsupported:release of `s->buf`, a member of the formal `s` (member-release-through-formal)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e68db3c4ec9d4880b8544b456143f6549223e7367061f0ce34886c37007763bc",
+      "verdict": "Unknown"
+    },
+    "pos_06_member_store_alone": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4b235215f01915e317e3dd4d173de25c33143aa18b308424bf21f87c93d05569",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "correlated_guard"
+}

@@ -363,6 +363,7 @@ impl Parser<'_> {
             element_condition: decision.element_condition,
             condition_plan: decision.condition_plan,
             cell_test: None,
+            correlation: None,
             then_body: vec![then_body],
             else_body: vec![else_body],
         })

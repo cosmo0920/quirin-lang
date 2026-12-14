@@ -474,6 +474,10 @@ mod owned_out_member_route;
 // flow; the formulas and the decision live in `crate::member_handoff`.
 #[path = "legacy_member_handoff.rs"]
 mod member_handoff_route;
+// Card CB-2 (rule 11qc): the correlated-guard pairing and its false-edge
+// refinement; the premises live in `crate::correlated_guard`.
+#[path = "legacy_correlated_guard.rs"]
+mod correlated_guard_route;
 // Card CG10-BOUND-UNTRACKED-ROOTS (rule 11d): the per-path bound-untracked
 // root premise, read off one state, and its census.
 #[path = "legacy_bound_untracked.rs"]
@@ -1587,6 +1591,13 @@ pub struct LegacyCfg {
     /// `ContractCall::aggregate_addresses`.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub bound_untracked_roots: BTreeSet<String>,
+    /// Card **CB-2** (rule 11qc): `second -> first` for each pair of the
+    /// outermost block's tests where the first's conjuncts entail the
+    /// second's over operands nothing between them writes. Read only by
+    /// the false-edge refinement, which decides the CFG premises itself.
+    /// Derived from source.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub correlated_guards: BTreeMap<LegacyNodeId, LegacyNodeId>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -4765,7 +4776,7 @@ fn build_function_cfg_unscoped(
         );
     }
     let publications = relational_refusal::carry(publications, &parser.refused_tests.borrow());
-    let mut cfg = CfgBuilder::build(function, &statements, publications);
+    let (mut cfg, guard_nodes) = CfgBuilder::build(function, &statements, publications);
     // Card CG25-RESOURCE-KINDS (rule 11v): no in-place effect is dropped by a
     // route that lowered its call without the object's place.
     in_place_custody::verify_cfg(&mut cfg);
@@ -4782,6 +4793,29 @@ fn build_function_cfg_unscoped(
     {
         storage_duration_route::settle_volatile(&mut cfg, &facts, function);
         parser.record_volatile_traces(&index);
+    }
+    // Card CB-2 (rule 11qc): pair the outermost block's guarded tests. A unit
+    // that spells `volatile` answers per name from Clang's facts, and
+    // declines every pair when they are unavailable.
+    if !guard_nodes.is_empty() {
+        let facts = storage_duration_route::mentions_volatile(tokens, body_start)
+            .then(|| parser.storage_facts().map(|(_, facts)| facts));
+        let check = |name: &str| {
+            facts
+                .as_ref()
+                .is_some_and(|facts| facts.as_ref().is_some_and(|facts| facts.is_volatile(name)))
+        };
+        let volatile: Option<&dyn Fn(&str) -> bool> =
+            (!matches!(facts, Some(None))).then_some(&check as &dyn Fn(&str) -> bool);
+        correlated_guard_route::settle(
+            &mut cfg,
+            &statements,
+            &guard_nodes,
+            tokens,
+            function,
+            body_start,
+            volatile,
+        );
     }
     // Card W45-CONTAINER-ROOT-REACH: the foreign unlinks, over the whole body.
     if let Some(body_end) = matching(tokens, body_start, "{", "}") {
@@ -5319,6 +5353,9 @@ enum Statement {
         /// Card **MK-EVENT-CELL-CROSS-FUNCTION** (rule 38c): the condition is
         /// a declared cell protocol's guard test; its edges read it.
         cell_test: Option<Box<descriptor_cells_route::ProtocolStep>>,
+        /// Card **CB-2** (rule 11qc): the condition read as a pure
+        /// conjunction over frame-protected names, when it is one.
+        correlation: Option<Box<correlated_guard_route::GuardSpan>>,
         then_body: Vec<Statement>,
         else_body: Vec<Statement>,
     },
@@ -5930,8 +5967,16 @@ impl Parser<'_> {
         let line = self.tokens.get(self.cursor).map_or(1, |token| token.line);
         match self.text() {
             Some("if") => {
+                let if_index = self.cursor;
                 self.cursor += 1;
                 let condition = self.take_parenthesized()?;
+                // Card CB-2 (rule 11qc): the condition's conjuncts, when pure.
+                let correlation = correlated_guard_route::read(
+                    &condition,
+                    if_index,
+                    self.cursor - 1,
+                    &self.frame_protected,
+                );
                 let condition_supported =
                     self.supported_expression(&condition, ExpressionRole::Decides);
                 // Card GATEWAY-ANALYSIS-PATH-OPTIMIZATION: the null and
@@ -6053,6 +6098,7 @@ impl Parser<'_> {
                     element_condition,
                     cell_test,
                     condition_plan,
+                    correlation,
                     then_body,
                     else_body,
                 })

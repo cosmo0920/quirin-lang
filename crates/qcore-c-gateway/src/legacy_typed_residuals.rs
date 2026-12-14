@@ -117,6 +117,7 @@ impl Parser<'_> {
                 element_condition: None,
                 condition_plan: Some(Box::new(plan)),
                 cell_test: None,
+                correlation: None,
                 then_body: Vec::new(),
                 else_body: Vec::new(),
             },

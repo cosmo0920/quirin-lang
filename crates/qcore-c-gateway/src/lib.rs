@@ -341,6 +341,9 @@ mod owned_out_member;
 // Card MEMBER-EFFECT-STORES (rule 38k): the hand-off store into a member of
 // the caller's object, its formulas and its stated premise.
 pub mod member_handoff;
+// Card CB-2 (rule 11qc): an acquisition under a test a later test of the same
+// unchanged operands repeats; the premises and the CFG decision.
+pub mod correlated_guard;
 // Card OWNED-CONSTRUCTOR-OUT-PARAMETER-DELIVERY (rule 74l): the refusal of an
 // owned result stored through an unsanctioned `*NAME` slot.
 mod owned_out_formal;

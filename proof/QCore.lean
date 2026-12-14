@@ -156,6 +156,7 @@ import QCore.ContractTipMode
 import QCore.ContractViewProjection
 import QCore.ControlFlow
 import QCore.CopyBindSocketShape
+import QCore.CorrelatedGuard
 import QCore.CountedLoopMeasure
 import QCore.CountedUsers
 import QCore.CountedUsersConditioned

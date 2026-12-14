@@ -153,6 +153,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [cb-1-out-parameter-sink](cb-1-out-parameter-sink/README.md) | CB-1: out-parameter as ownership sink |
 
+| [cb-2-correlated-member-store](cb-2-correlated-member-store/README.md) | CB-2: member store under a predicate correlated with the allocation |
+
 | [cell-guard-result-range](archive/contracts-and-premises/cell-guard-result-range/README.md) | CELL-GUARD-RESULT-RANGE |
 
 | [cell-guard-result-range-checked](archive/contracts-and-premises/cell-guard-result-range-checked/README.md) | CELL-GUARD-RESULT-RANGE-CHECKED |

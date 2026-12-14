@@ -385,6 +385,7 @@ impl Parser<'_> {
             element_condition: None,
             condition_plan: None,
             cell_test: None,
+            correlation: None,
             then_body,
             else_body,
         })

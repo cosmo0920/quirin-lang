@@ -2059,6 +2059,10 @@ pub(super) struct TransferContext<'a> {
     /// bound-untracked premise in `ScalarMemberStore` and
     /// `ContractCall::aggregate_addresses`.
     pub(super) bound_untracked_roots: BTreeSet<String>,
+    /// Card **CB-2** (rule 11qc): the sites each correlated second test's
+    /// false edge drops ([`correlated_guard_route::prunes`]); empty
+    /// elsewhere.
+    pub(super) correlated_prunes: BTreeMap<LegacyNodeId, BTreeSet<usize>>,
 }
 
 /// The kind of `site` under `kinds`: heap unless recorded otherwise.
@@ -2291,6 +2295,13 @@ fn analyze_cfg_with_entry_collected(
             .collect(),
         owned_unless: cfg.owned_unless.clone(),
         bound_untracked_roots: cfg.bound_untracked_roots.clone(),
+        correlated_prunes: BTreeMap::new(),
+    };
+    // Card CB-2 (rule 11qc): G6 on the finished CFG, the caller's sites
+    // excluded.
+    let context = TransferContext {
+        correlated_prunes: super::correlated_guard_route::prunes(&cfg, &context.caller_sites),
+        ..context
     };
     // C02-P-ALIAS: computed once, before the custody work list starts, and only
     // read below. See [`alias_facts`].
@@ -2413,6 +2424,13 @@ fn analyze_cfg_with_entry_collected(
             if let Some(step) = cfg.cell_tests.get(&node_id) {
                 super::descriptor_cells_route::refine_protocol(step, edge, &mut edge_output);
             }
+            // Card CB-2 (rule 11qc): a correlated second test's false edge.
+            super::correlated_guard_route::refine(
+                node_id,
+                edge,
+                &mut edge_output,
+                &context.correlated_prunes,
+            );
             if let Some((source, refinement)) = refine_edge(
                 &node.instruction,
                 edge,

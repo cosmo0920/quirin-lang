@@ -155,6 +155,7 @@ fn row(function: &str, applied: &[&str]) -> LegacyFunctionSummary {
             thread_local_reads: Default::default(),
             owned_unless: Default::default(),
             bound_untracked_roots: Default::default(),
+            correlated_guards: Default::default(),
         },
         exits: Vec::new(),
         counted_users: Vec::new(),
