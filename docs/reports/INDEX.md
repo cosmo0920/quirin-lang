@@ -748,6 +748,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-07-audit-dispatch-window-serialises-heavy-u](fq-07-audit-dispatch-window-serialises-heavy-u/README.md) | FQ-07: AUDIT-DISPATCH-WINDOW-SERIALISES-HEAVY-UNITS (tip device runs) |
 
+| [fq-08-libevent-core-profile-contract-spelling](fq-08-libevent-core-profile-contract-spelling/README.md) | FQ-08: LIBEVENT-CORE-PROFILE-CONTRACT-SPELLING |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [frame-holder-shadowed-name](archive/language-and-tooling/frame-holder-shadowed-name/README.md) | FRAME-HOLDER-SHADOWED-NAME |

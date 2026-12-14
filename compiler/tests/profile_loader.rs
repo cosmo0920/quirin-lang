@@ -23,6 +23,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::PathBuf;
 
+use qcore_compiler::contract_loader::load_resource_contract_manifest;
 use qcore_compiler::profile_loader::{
     FileAuditDiagnostic, LoadedProfile, PinDiagnostic, ProfileDiagnostic, load_audited_bundle,
     load_profile_directory, load_source_set_profile, sha256_hex, verify_pin,
@@ -35,6 +36,9 @@ use qcore_compiler::{PINNED_FLUENT_BIT_REVISION, ProfileDisposition, classify_li
 use qcore_schemas::profile::{
     ApiDisposition, PROFILE_MANIFEST_VERSION, SUPPORTED_PROFILE_MANIFEST_VERSIONS, WitnessCheck,
 };
+
+#[path = "../../tests/support/tracked_files.rs"]
+mod tracked_files;
 
 fn repository_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -148,6 +152,110 @@ fn the_shipped_profiles_load_and_are_internally_consistent() {
     }
     assert_eq!(SUPPORTED_PROFILE_MANIFEST_VERSIONS, &[1, 2]);
     assert_eq!(PROFILE_MANIFEST_VERSION, 2);
+}
+
+/// Card FQ-08 (LIBEVENT-CORE-PROFILE-CONTRACT-SPELLING): every shipped
+/// profile that binds a resource-contract manifest names one that loads as
+/// committed. `f4018a925` renamed `libevent_memory.qcore` to `.qv` but left
+/// `libevent-core`'s `contracts.json` naming the old file, so the configured
+/// route refused before auditing anything and no test noticed. The profiles
+/// are found from the git index, never a working-tree walk.
+#[test]
+fn every_bound_resource_contract_manifest_loads_as_committed() {
+    let profiles = profiles_root();
+    let directories: BTreeSet<PathBuf> = tracked_files::tracked_files(&profiles)
+        .into_iter()
+        .filter(|path| path.file_name().is_some_and(|name| name == "profile.json"))
+        .map(|path| path.parent().expect("profile directory").to_path_buf())
+        .collect();
+    let mut bound = BTreeSet::new();
+    for directory in &directories {
+        let profile = load_profile_directory(directory).unwrap_or_else(|error| {
+            panic!("{} must load: {error}", directory.display());
+        });
+        let Some(manifest) = profile.resource_contract_manifest_path() else {
+            continue;
+        };
+        let contracts = load_resource_contract_manifest(&manifest).unwrap_or_else(|error| {
+            panic!(
+                "{}'s resource-contract manifest {} must load as committed: {error}",
+                profile.manifest().source_set,
+                manifest.display()
+            );
+        });
+        if profile.manifest().source_set == "libevent-core" {
+            for name in [
+                "event_mm_malloc_",
+                "event_mm_calloc_",
+                "event_mm_strdup_",
+                "event_mm_realloc_",
+                "event_mm_free_",
+            ] {
+                assert!(
+                    contracts.contract(name).is_some(),
+                    "libevent-core's manifest declares {name}"
+                );
+            }
+        }
+        bound.insert(profile.manifest().source_set.clone());
+    }
+    // The positive half is not vacuous: libevent-core binds its own manifest,
+    // and the three Cycle 19 profiles bind the shared one.
+    assert_eq!(
+        bound,
+        BTreeSet::from(
+            [
+                "chunkio-core",
+                "cmetrics-counter",
+                "fluent-bit",
+                "libevent-core"
+            ]
+            .map(str::to_owned)
+        )
+    );
+}
+
+/// The negative control: the same manifest naming the pre-`f4018a925`
+/// spelling refuses the whole load (fail-closed), naming the missing module.
+#[test]
+fn a_manifest_naming_the_retired_qcore_spelling_refuses() {
+    let original = profiles_root().join("libevent-core");
+    let directory = std::env::temp_dir()
+        .join("qcore-w2-profile-tests")
+        .join("retired-qcore-spelling");
+    let _ = fs::remove_dir_all(&directory);
+    fs::create_dir_all(&directory).expect("scratch directory");
+    fs::copy(
+        original.join("libevent_memory.qv"),
+        directory.join("libevent_memory.qv"),
+    )
+    .expect("copy contract module");
+    let mut manifest: serde_json::Value = serde_json::from_str(
+        &fs::read_to_string(original.join("contracts.json")).expect("manifest"),
+    )
+    .expect("valid JSON");
+    assert_eq!(
+        manifest["modules"],
+        serde_json::json!(["libevent_memory.qv"])
+    );
+    manifest["modules"] = serde_json::json!(["libevent_memory.qcore"]);
+    fs::write(
+        directory.join("contracts.json"),
+        serde_json::to_string_pretty(&manifest).expect("serializable"),
+    )
+    .expect("write manifest");
+    let error = load_resource_contract_manifest(&directory.join("contracts.json"))
+        .expect_err("a manifest naming an absent module must refuse");
+    assert!(error.contains("libevent_memory.qcore"), "{error}");
+    // The control's only difference is the module name: restored, it loads.
+    manifest["modules"] = serde_json::json!(["libevent_memory.qv"]);
+    fs::write(
+        directory.join("contracts.json"),
+        serde_json::to_string_pretty(&manifest).expect("serializable"),
+    )
+    .expect("write manifest");
+    load_resource_contract_manifest(&directory.join("contracts.json"))
+        .expect("the corrected scratch manifest loads");
 }
 
 #[test]
