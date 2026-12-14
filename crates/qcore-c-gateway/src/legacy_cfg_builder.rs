@@ -31,6 +31,9 @@ pub(super) struct CfgBuilder {
     /// Card MK-EVENT-CELL-CROSS-FUNCTION (rule 38c): the branch nodes whose
     /// condition is a declared cell protocol's guard test.
     pub(super) cell_tests: BTreeMap<LegacyNodeId, descriptor_cells_route::ProtocolStep>,
+    /// Card CB-5 (rule 5h): the scalar observations' decision nodes.
+    pub(super) scalar_observations:
+        BTreeMap<LegacyNodeId, crate::scalar_accessor_condition::Observation>,
 }
 
 #[derive(Default)]
@@ -53,6 +56,7 @@ impl CfgBuilder {
             continue_targets: Vec::new(),
             switch_cases: Vec::new(),
             cell_tests: BTreeMap::new(),
+            scalar_observations: BTreeMap::new(),
         };
         let exit = builder.push(LegacyInstruction::NoOp, Vec::new(), 0, true);
         let entry = builder.compile_sequence(statements, exit);
@@ -80,6 +84,7 @@ impl CfgBuilder {
             thread_local_reads: Default::default(),
             owned_unless: Default::default(),
             bound_untracked_roots: Default::default(),
+            scalar_observations: builder.scalar_observations,
         }
     }
 

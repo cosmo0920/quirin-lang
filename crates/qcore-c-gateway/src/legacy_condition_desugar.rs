@@ -133,6 +133,11 @@ pub(super) struct PlanNode {
 pub(super) struct ConditionPlan {
     pub(super) nodes: Vec<PlanNode>,
     pub(super) entry: usize,
+    /// Card **CB-5** (rule 5h): the decision node of each leaf the scalar
+    /// accessor route admitted, with the comparison it observes. Empty for
+    /// every plan another route builds. Read only by the CFG builder, which
+    /// keeps it beside the node (`LegacyCfg::scalar_observations`).
+    pub(super) observations: BTreeMap<usize, crate::scalar_accessor_condition::Observation>,
 }
 
 /// Why a call-bearing condition keeps its refusal. Census vocabulary.
@@ -599,28 +604,46 @@ impl Parser<'_> {
         // the sequence points `&&`, `||` and `?` introduce, so sites are
         // numbered in the order C creates them.
         let mut plans = Vec::with_capacity(spans.len());
+        let mut observed = Vec::with_capacity(spans.len());
         for &(start, end) in &spans {
             let leaf = &condition[start..end];
-            let plan = match self.scalar_accessor_condition(leaf) {
-                Some(plan) => plan,
-                None => self.leaf_plan(leaf, position)?,
+            let (plan, observation) = match self.scalar_accessor_condition(leaf) {
+                Some(plan) => (
+                    plan,
+                    crate::scalar_accessor_condition::observation(&texts[start..end]),
+                ),
+                None => (self.leaf_plan(leaf, position)?, None),
             };
             plans.push(Some(plan));
+            observed.push(observation);
         }
         let mut counter = 0usize;
         let numbered = number(&tree, &mut counter);
         let mut nodes = Vec::new();
+        let mut decisions = vec![usize::MAX; plans.len()];
         let entry = assemble(
             &numbered,
             Target::True,
             Target::False,
             &mut plans,
             &mut nodes,
+            &mut decisions,
         );
         let Target::Node(entry) = entry else {
             return Err(Refusal::Unparsed);
         };
-        Ok(ConditionPlan { nodes, entry })
+        // Card CB-5 (rule 5h): each scalar observation's decision node.
+        let observations = observed
+            .into_iter()
+            .zip(decisions)
+            .filter_map(|(observation, node)| Some((node, observation?)))
+            .filter(|(node, _)| *node < nodes.len())
+            .collect();
+        Ok(ConditionPlan {
+            nodes,
+            entry,
+            observations,
+        })
     }
 
     /// Asked only for a controlling expression after every older whole-
@@ -1318,11 +1341,13 @@ fn assemble(
     when_false: Target,
     plans: &mut [Option<LeafPlan>],
     nodes: &mut Vec<PlanNode>,
+    decisions: &mut [usize],
 ) -> Target {
     match tree {
         Numbered::Leaf(index) => {
             let plan = plans[*index].take().expect("each leaf is assembled once");
             let decision = nodes.len();
+            decisions[*index] = decision;
             nodes.push(PlanNode {
                 instruction: plan.decision,
                 successors: vec![when_true, when_false],
@@ -1338,19 +1363,19 @@ fn assemble(
             }
             entry
         }
-        Numbered::Not(inner) => assemble(inner, when_false, when_true, plans, nodes),
+        Numbered::Not(inner) => assemble(inner, when_false, when_true, plans, nodes, decisions),
         Numbered::And(left, right) => {
-            let right_entry = assemble(right, when_true, when_false, plans, nodes);
-            assemble(left, right_entry, when_false, plans, nodes)
+            let right_entry = assemble(right, when_true, when_false, plans, nodes, decisions);
+            assemble(left, right_entry, when_false, plans, nodes, decisions)
         }
         Numbered::Or(left, right) => {
-            let right_entry = assemble(right, when_true, when_false, plans, nodes);
-            assemble(left, when_true, right_entry, plans, nodes)
+            let right_entry = assemble(right, when_true, when_false, plans, nodes, decisions);
+            assemble(left, when_true, right_entry, plans, nodes, decisions)
         }
         Numbered::Choose(condition, yes, no) => {
-            let yes_entry = assemble(yes, when_true, when_false, plans, nodes);
-            let no_entry = assemble(no, when_true, when_false, plans, nodes);
-            assemble(condition, yes_entry, no_entry, plans, nodes)
+            let yes_entry = assemble(yes, when_true, when_false, plans, nodes, decisions);
+            let no_entry = assemble(no, when_true, when_false, plans, nodes, decisions);
+            assemble(condition, yes_entry, no_entry, plans, nodes, decisions)
         }
     }
 }
@@ -1394,6 +1419,26 @@ impl CfgBuilder {
             self.nodes[id].successors = successors;
             if loop_exit {
                 self.nodes[id].loop_exit_edge = exit_edge;
+            }
+        }
+        // Card CB-5 (rule 5h): an observation is kept only where its decision
+        // node branches exactly to its two edges, so `equal_edge` still names
+        // a successor index (a switch dispatch or a dropped false exit does not).
+        for (index, observation) in &plan.observations {
+            let (Some(node), Some(&id)) = (plan.nodes.get(*index), ids.get(*index)) else {
+                continue;
+            };
+            let single = |target: &Target| match target {
+                Target::True => when_true.len() == 1,
+                Target::False => when_false.is_some(),
+                Target::Node(_) => true,
+            };
+            if node.successors.len() == 2
+                && node.successors.iter().all(single)
+                && self.nodes[id].successors.len() == 2
+                && self.nodes[id].instruction == LegacyInstruction::NoOp
+            {
+                self.scalar_observations.insert(id, observation.clone());
             }
         }
     }

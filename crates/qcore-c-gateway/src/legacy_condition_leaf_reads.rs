@@ -334,7 +334,11 @@ impl Parser<'_> {
             instruction: read,
             successors: vec![Target::True, Target::False],
         });
-        Some(Box::new(ConditionPlan { nodes, entry: 0 }))
+        Some(Box::new(ConditionPlan {
+            nodes,
+            entry: 0,
+            observations: Default::default(),
+        }))
     }
 
     /// Whether `name` designates a function rather than a function pointer
@@ -392,6 +396,7 @@ impl Parser<'_> {
                 successors: vec![Target::True, Target::False],
             }],
             entry: 0,
+            observations: Default::default(),
         }))
     }
 }

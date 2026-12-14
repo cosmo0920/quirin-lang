@@ -455,6 +455,8 @@ mod pointer_store_flow;
 pub(crate) mod keep_or_deliver;
 // Card R130-CFL-ARENA-EXT (gateway rule 111): a result owned unless its
 // selecting pointer argument is non-NULL.
+#[path = "legacy_observation_leak.rs"]
+pub(crate) mod observation_leak;
 #[path = "legacy_owned_unless.rs"]
 pub(crate) mod owned_unless;
 // Card OUT-SLOT-MEMBER-THEN-FRESH (gateway rule 96).
@@ -1557,6 +1559,14 @@ pub struct LegacyCfg {
     /// `ContractCall::aggregate_addresses`.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub bound_untracked_roots: BTreeSet<String>,
+    /// Card **CB-5** (rule 5h): the decision nodes of the scalar accessor
+    /// comparisons (`*F() == K`, `*F() != K`), each with the comparison it
+    /// observes and the successor on which `*F() == K`. The decision refines
+    /// neither successor; this is read only by the uncorrelated-observation
+    /// leak refusal (`legacy_observation_leak.rs`). Empty (and omitted) in
+    /// every body with no admitted scalar observation. Derived from source.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub scalar_observations: BTreeMap<LegacyNodeId, crate::scalar_accessor_condition::Observation>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

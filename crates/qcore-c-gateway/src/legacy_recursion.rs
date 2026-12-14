@@ -517,6 +517,12 @@ pub(crate) fn combine(mut zero: LegacyCfg, mut nonzero: LegacyCfg) -> LegacyCfg 
         .map(|(node, step)| (node + node_offset, step))
         .collect::<Vec<_>>();
     zero.cell_tests.extend(shifted);
+    // Card CB-5 (rule 5h): and each half's scalar observations theirs.
+    let observed = std::mem::take(&mut nonzero.scalar_observations)
+        .into_iter()
+        .map(|(node, observation)| (node + node_offset, observation))
+        .collect::<Vec<_>>();
+    zero.scalar_observations.extend(observed);
     // Card CELL-PROTOCOL-RELEASE-WINDOW-FRAMES (rule 38g): both halves read
     // one body, so their frame standings agree; the union is kept.
     zero.cell_frames

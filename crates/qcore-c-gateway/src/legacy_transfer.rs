@@ -2217,6 +2217,10 @@ fn split_sanctioned_cleanup_tail(cfg: &mut LegacyCfg, has_sanctioned: bool) {
             if let Some(step) = cfg.cell_tests.get(&old_id).cloned() {
                 cfg.cell_tests.insert(new_id, step);
             }
+            // Card CB-5 (rule 5h): a duplicated observation observes the same.
+            if let Some(observation) = cfg.scalar_observations.get(&old_id).cloned() {
+                cfg.scalar_observations.insert(new_id, observation);
+            }
         }
         let new_c = remap[&c];
         for succ in &mut cfg.nodes[split_pred].successors {
@@ -2736,6 +2740,9 @@ fn analyze_cfg_with_entry_collected(
     // Card R130-CFL-ARENA-EXT (rule 111 (3)): no accusation rests on an
     // undecided arm, read from the settled states.
     super::owned_unless::settle_diagnostics(&incoming, &acquisition_lines, &mut diagnostics);
+    // Card CB-5 (rule 5h): no leak rests on two uncorrelated scalar
+    // observations that only a hidden write can make disagree.
+    super::observation_leak::settle_diagnostics(&cfg, &acquisition_lines, &mut diagnostics);
     let diagnostics = diagnostics.into_iter().collect::<Vec<_>>();
     let status = classify_diagnostics(&diagnostics);
     // Card CG04-LOOP-SITE-GENERATIONS: the census of Safe results resting on

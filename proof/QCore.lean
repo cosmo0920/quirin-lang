@@ -425,6 +425,7 @@ import QCore.NullableLazyConstructor
 import QCore.NullableReferenceDrop
 import QCore.NullableRemoval
 import QCore.ObsReordering
+import QCore.ObservationLeakRefusal
 import QCore.ObservedWaitComposition
 import QCore.OnigmoContractPlugin
 import QCore.OpCallbacks
