@@ -1,0 +1,23 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-25",
+ "base": "7990ad584",
+ "measured_tip": "b942907d0",
+ "profiles": [],
+ "increment_paragraph": "**FQ-25 (`OWNED-NULLABLE-NULL-CONSTANT-ACTUAL`)** (new rule 122; contract specification C04.2, C04.5.1; Lean `QCore.OwnedNullableNullConstant`; [report](../../reports/fq-25-owned-nullable-null-constant-actual/README.md)). The classifier now reads a §C04.5.1 spelling of the pointer literal `0` (`0`, an integer suffix, matched parentheses, the exact `(void *)` cast) at a heap `resource_owned(p, nullable)` position as no object, read as borrowed with no place. This applies only where no kind or other clause names the position (no reallocated, removed or derived result, owner, container, counted-user, link, confined-write, interior or failure-use clause) and the callee is a plain-map declaration under its own name, never a minted one (`owned_null_constant.rs`; the recogniser `null_pointer_constant_spelling` in `legacy_literal_premise.rs`). Every other position, mode and spelling is read as before, so the reading only replaces the refusal `arguments do not match resource contract`. Nine audited theorems (`no_object_only_at_a_plain_nullable_owned_null_constant`, `every_old_admission_stands`, `a_no_object_reading_meets_the_requirement`, `null_never_meets_a_nonnull_requirement`, among others) are bound by `owned_null_constant.vectors.json` (7 rows). The new suite `tests/owned_nullable_null_constant.rs` has a verdict lock and 16 rows: 6 positive, 10 refused (nonnull, unguarded or freed object, `(char *) 0`, `0x0`, `(void *) 1`, realloc input, retaining declaration). `onigmo_user_crate_fixtures` moved from the legacy allowlist to a verdict lock at base behaviour. Under rule 122, `search_no_region`, `match_no_region`, `search_after_compile` and `search_after_null_exit` move from Unknown to Safe. The last two were refused only by their region's null constant, so RETAINING-OUT-SLOT-NULL-REFINEMENT is retired with them. No other lock moves. The Onigmo crate is not on Fluent Bit's shipped load path, and every in-load-path `resource_owned(p, nullable)` position is a reallocated result's input, which the reading excludes.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "OWNED-NULLABLE-NULL-CONSTANT-ACTUAL",
+   "operation": "retire",
+   "why": "DISCHARGED by card FQ-25 (base 7990ad584, lock migration 2f2c802e2, implementation b942907d0): gateway rule 122 reads a C04.5.1 spelling of the pointer literal 0 at a heap resource_owned(p, nullable) position no kind or other clause names, of a plain-map callee under its own name, as no object (owned_null_constant.rs, legacy_literal_premise::null_pointer_constant_spelling, the legacy_classify.rs hook), with Lean parity in QCore.OwnedNullableNullConstant (9 audited theorems, owned_null_constant.vectors.json) and controls in crates/qcore-c-gateway/tests/owned_nullable_null_constant.rs (verdict lock). Onigmo's search_no_region and match_no_region move Unknown -> Safe in locks/onigmo_user_crate_fixtures.verdicts.lock (rule_citation 122).",
+   "source": "docs/reports/fq-25-owned-nullable-null-constant-actual/README.md"
+  },
+  {
+   "id": "RETAINING-OUT-SLOT-NULL-REFINEMENT",
+   "operation": "retire",
+   "why": "Premise not observed; discharged with card FQ-25 (implementation b942907d0). The base-behaviour lock (2f2c802e2, locks/onigmo_user_crate_fixtures.verdicts.lock) shows search_after_compile and search_after_null_exit refused only by `arguments do not match resource contract for onig_search` (the region's null constant at resource_owned(region, nullable)), with no leaf on `reg`: the null test already refines the identity onig_new's out slot binds. With rule 122 both move Unknown -> Safe; the unguarded and failed-compile controls (unguarded_slot in tests/owned_nullable_null_constant.rs, search_failed_compile, compile_use_after_free) still refuse on the possibly-null or released object.",
+   "source": "docs/reports/fq-25-owned-nullable-null-constant-actual/README.md"
+  }
+ ]
+}
