@@ -1,0 +1,25 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-22",
+ "base": "1e576b48c",
+ "measured_tip": "52c582c47",
+ "profiles": [],
+ "increment_paragraph": "**FQ-22 (gateway rule 68a; [report](../../reports/fq-22-k4-typedef-pointer-formal-arithmetic/README.md)).** The lexical declaration reader read a formal's scalar element (W43-INDIRECT-ACCESS-GENERAL's `ScalarElement`) from its specifier list alone, and the shared classifier answers a pointer typedef (`typedef char *cfl_sds_t;`) unresolved, so `cfl_sds_t description` had no element where `char *description` has one and every consumer of that answer (W43's index traversal, the subscript and arithmetic readers, the typed roots) decided the two spellings differently: `metric_escape`'s reduction (a subscript in a loop and an arithmetic actual) kept `unknown_alias` its spelled twin does not. C11 6.7.8p3: where every typedef declaration of `A` is `typedef SPEC * A;` (rule 68's table) and `SPEC` resolves to a scalar, a formal declared exactly `A NAME` (alias alone, no qualifier, no `*`, no array) gets the element `SPEC * NAME` gets; the declared type is `Opaque` under both spellings, so the two now differ in no recorded fact. Qualified, starred and array formals, disagreeing aliases, non-scalar pointees and block-scope locals read nothing new. Typedef'd rows move Unknown -> Safe to the answer of their spelled twins (3 in the new 10-case locked suite; the K4 probe's `metric_escape` and B2), no other probe row moves. Lean `QCore.PointerTypedefFormal` (8 theorems, decision-vectors/1 rows bound to `formal_scalar_element`); rule 68a enrolled in the adversarial corpus.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "K4-TYPEDEF-POINTER-FORMAL-ARITHMETIC",
+   "operation": "retire",
+   "why": "DISCHARGED by card FQ-22 (gateway rule 68a, base 1e576b48c). The reader was the scalar-element answer of typed_field_access.rs::read_parameters: a formal `A NAME` with `typedef SPEC * A;` had none where `SPEC * NAME` has `ScalarElement::Pointer`. Rule 68a gives an exactly-spelled formal through an agreeing single-pointer typedef to a scalar its spelling's element (C11 6.7.8p3; the declared type is Opaque under both spellings). The K4 probe's typedef'd metric_escape and B2 move Unknown -> Safe at the spelled twin's answer, every other probe row unchanged; tests/pointer_typedef_formal.rs pins typedef/spelled pairs and controls in a 10-case verdict lock. Lean QCore.PointerTypedefFormal (8 theorems, decision-vectors/1 rows, audited). Corpus route not run by the card: metric_escape predicted Unknown -> Safe.",
+   "source": "docs/reports/fq-22-k4-typedef-pointer-formal-arithmetic/README.md"
+  },
+  {
+   "id": "K4-TYPEDEF-POINTER-LOCAL-ELEMENT",
+   "operation": "register",
+   "title": "A block-scope local, or a formal spelled through a pointer typedef to a struct, is still read differently from its pointer spelling",
+   "text": "FQ-22 (rule 68a) reads only a formal declared exactly `A NAME` through an agreeing `typedef SPEC * A;` with a scalar `SPEC` (typed_field_access.rs::read_parameters). Two readings of the same synonym remain: (1) a block-scope local `A NAME;` (read_locals/read_declaration) still has no scalar element (`flb_sds_t s;`, `cfl_sds_t buf;` are common in Fluent Bit), and (2) a formal or local `T_p p` with `typedef struct T *T_p;` still has declared type Opaque where `struct T *p` has RecordPointer(T). Both are C11 6.7.8p3 synonym readings over the same consumers, but their verdict movement on the corpus route is unmeasured. DISCHARGE: extend rule 68a's reading to locals and to record pointees (or record a measured reason not to), with Lean parity in QCore.PointerTypedefFormal, typedef/spelled fixture pairs, and the opt-in `current` route measured before and after.",
+   "source": "docs/reports/fq-22-k4-typedef-pointer-formal-arithmetic/README.md",
+   "recorded_by": "FQ-22"
+  }
+ ]
+}

@@ -744,6 +744,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-06-gate-scope-read-census-floor](fq-06-gate-scope-read-census-floor/README.md) | FQ-06: GATE-SCOPE-READ-CENSUS-FLOOR |
 
+| [fq-22-k4-typedef-pointer-formal-arithmetic](fq-22-k4-typedef-pointer-formal-arithmetic/README.md) | FQ-22: K4-TYPEDEF-POINTER-FORMAL-ARITHMETIC |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [frame-holder-shadowed-name](archive/language-and-tooling/frame-holder-shadowed-name/README.md) | FRAME-HOLDER-SHADOWED-NAME |
