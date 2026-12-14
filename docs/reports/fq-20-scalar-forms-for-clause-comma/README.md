@@ -136,4 +136,27 @@ and `docs/agents/README.md`.
 
 ## Gate
 
-Pending: the scoped gate runs on the records commit.
+`python3 scripts/gate_scope.py --base 1e576b48c --out private/gate-3` on
+`aedc9bed3` (records-only after the measured tip `8b2ce9fbb`), through
+`private/toolchain/env.sh`, exit 0 (`private/gate-3/gate.json`):
+
+| Step | Exit | Counts |
+|---|---|---|
+| submodules | 0 | 1 |
+| fmt | 0 | |
+| Clippy (`--all-targets -D warnings`) | 0 | |
+| Lean (`check_lean_audits.py`, proof roots changed) | 0 | 657 audits |
+| Python suite | 0 | 929 tests |
+| Rust suite | 0 | 764 units, 810 summaries; 11,143 passed, 0 failed, 25 ignored |
+| `reevaluation_probe`, `reevaluation_followup` | 0, 0 | |
+
+Also: Windows-target Clippy (`--target x86_64-pc-windows-msvc`,
+`qcore-c-gateway --all-targets`) exit 0; the LLP64 fixture scan over the
+suite exit 0 (0 counted); `gateway_verdicts.py check --base 1e576b48c` exit 0
+(14 locks); `apply_amendments.py --check` exit 0.
+
+Earlier attempts: `private/gate` (on `925ab7a14`) stopped after its Python
+step failed `test_no_unenrolled_hand_copied_vector_modules` (fixed in
+`69fb46efa`); `private/gate-2` (on `1d399abb0`) exited 1 with four Rust
+failures, the reading-site digest (fixed in `8b2ce9fbb`); every other step
+passed there.
