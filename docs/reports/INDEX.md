@@ -157,6 +157,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [cb-3-variant-adoption](cb-3-variant-adoption/README.md) | CB-3: adoption through `object_from_variant` |
 
+| [cb-4-vtable-exit-release](cb-4-vtable-exit-release/README.md) | CB-4: inline setter into the plugin context, released by the vtable |
+
 | [cell-guard-result-range](archive/contracts-and-premises/cell-guard-result-range/README.md) | CELL-GUARD-RESULT-RANGE |
 
 | [cell-guard-result-range-checked](archive/contracts-and-premises/cell-guard-result-range-checked/README.md) | CELL-GUARD-RESULT-RANGE-CHECKED |

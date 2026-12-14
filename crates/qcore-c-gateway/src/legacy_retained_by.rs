@@ -1832,6 +1832,29 @@ pub(super) fn holder_ended(state: &mut AbstractState, by: &HeldBy) {
     }
 }
 
+/// Hook (rule 12t, amended by card CB-4-VTABLE-EXIT-RELEASE): the tracked
+/// identities whose leak this exit withholds, because a path holder still
+/// retains them and [`report_exit`] refuses that record at the same exit
+/// ([`crate::retained_by::exit_withholds_leak`]). The row is then `Unknown`
+/// for the refusal, never `Safe` and never an accused leak.
+pub(super) fn exit_withheld_sites(state: &AbstractState) -> BTreeSet<usize> {
+    state
+        .retained
+        .iter()
+        .filter_map(|record @ (object, by)| {
+            let proven = state.forwarded_lifetimes.contains_key(record);
+            match object {
+                HeldObject::Site(site)
+                    if crate::retained_by::exit_withholds_leak(object, by, proven) =>
+                {
+                    Some(*site)
+                }
+                _ => None,
+            }
+        })
+        .collect()
+}
+
 /// Hook (rule 12t): at an exit, a tracked holder still holding outlives the
 /// frame; a frame holder dies here.
 pub(super) fn report_exit(

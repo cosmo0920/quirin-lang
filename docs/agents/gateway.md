@@ -8014,6 +8014,31 @@ own anchor here.
     `tests/retention_static_object.rs`;
     [report](../reports/fq-13-retention-file-scope-object-address/README.md).
 
+    **Amendment (card CB-4-VTABLE-EXIT-RELEASE; USER DIRECTION 2026-12-14,
+    "We have some custody breakage paths so we need to fix them"): a
+    path-held identity is refused at the exit, not accused.** A tracked
+    identity recorded in a path holder (`HeldObject::Site` under
+    `HeldBy::Path`, with no forwarded-lifetime proof) at an exit — an inline
+    setter's `ctx->m = p` read by rule 70 and handed the caller's own
+    allocation, as Fluent Bit's `sampling_set_context(ctx, settings)` — is
+    the record the exit already refuses (`retention-undecided`); whether the
+    path's owner took custody is exactly what that record leaves undecided,
+    so its leak is withheld there (`retained_by::exit_withholds_leak`,
+    `legacy_retained_by.rs` `exit_withheld_sites`, read beside
+    `exempt_sites` in `legacy_transfer.rs`): the row is `Unknown`, never
+    `Safe`. Every other live identity keeps its leak, including one held by
+    a frame or tracked holder or only as an interior. Records join by union,
+    so an identity held on one arm only is withheld at the joined exit too
+    (`Unknown`, the measured boundary). **Do not** withhold a leak without
+    the record's refusal at the same exit, or read the setter as a custody
+    transfer (rule 38k's hand-off at a setter call is
+    CUSTODY-BREAKAGE-SETTER-HANDOFF). `QCore.RetentionPathExitLeak`
+    (`a_withheld_leak_is_refused`, `withholding_never_yields_safe`,
+    `withholding_only_lowers_unsafe_to_unknown`,
+    `an_unheld_live_identity_still_leaks`, `exit_leak_vectors_hold` and five
+    more); `EXIT_LEAK_VECTORS`; `tests/retention_path_exit_leak.rs` (locked);
+    [report](../reports/cb-4-vtable-exit-release/README.md).
+
 <a id="constraint-12u"></a>
 
 12u. **An enumeration in a declaration's C prototype is the integer type
