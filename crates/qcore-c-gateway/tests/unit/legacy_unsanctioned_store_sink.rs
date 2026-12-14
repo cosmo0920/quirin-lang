@@ -12,49 +12,78 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! Card CB-1 (rule 74q): `stored_sites` against `SINK_VECTORS`, the vectors
-//! `QCore.UnsanctionedStoreSink.sinkVectors` states row for row.
+//! Card CB-1 (rule 74q): `stored_sites` against the single-source decision
+//! vectors `tests/vectors/unsanctioned_store_sink.vectors.json`, which the
+//! generated `QCore.Vectors.UnsanctionedStoreSinkVectors` decides with
+//! `withheldSite`.
 
 use super::super::RELEASED;
 use super::*;
+use crate::decision_vectors;
 
-fn state(live: &[usize], released: &[usize]) -> AbstractState {
+/// The site a row asks about is 1; site 2 is another live identity, the
+/// binding's target when the row says the site is not among them.
+fn state(live: bool) -> AbstractState {
     let mut state = AbstractState::default();
-    for site in live {
-        state.resources.insert(*site, LIVE);
-    }
-    for site in released {
-        state.resources.insert(*site, RELEASED);
-    }
+    state
+        .resources
+        .insert(1, if live { LIVE } else { RELEASED });
+    state.resources.insert(2, LIVE);
     state
 }
 
 #[test]
-fn sink_vectors_hold() {
-    for (label, live, released, binding, withheld) in SINK_VECTORS {
-        let state = state(live, released);
-        let pointer = binding.map(|(targets, unknown)| AbstractPointer {
-            targets: targets.iter().copied().collect(),
-            unknown,
-            ..AbstractPointer::default()
-        });
-        assert_eq!(
-            stored_sites(&state, pointer.as_ref()),
-            withheld.iter().copied().collect::<BTreeSet<_>>(),
-            "{label}"
-        );
-    }
+fn decision_vectors_hold() {
+    let vf = decision_vectors::VectorFile::from_json(include_str!(
+        "../vectors/unsanctioned_store_sink.vectors.json"
+    ));
+    let mut harness = vf.harness();
+    let rows = harness.assert_table(
+        "site",
+        |row| {
+            let state = state(row.bool("live"));
+            let pointer = row.bool("bound").then(|| AbstractPointer {
+                // A widened binding has its targets cleared by the join.
+                targets: if row.bool("unknown") && !row.bool("in_targets") {
+                    BTreeSet::new()
+                } else if row.bool("in_targets") {
+                    BTreeSet::from([1])
+                } else {
+                    BTreeSet::from([2])
+                },
+                unknown: row.bool("unknown"),
+                ..AbstractPointer::default()
+            });
+            stored_sites(&state, pointer.as_ref()).contains(&1)
+        },
+        decision_vectors::VectorRow::expected_bool,
+    );
+    assert_eq!(rows.len(), 7);
+    harness.finish();
 }
 
 #[test]
-fn the_vectors_are_the_lean_rows() {
-    // `QCore.UnsanctionedStoreSink.sink_vector_count`.
-    assert_eq!(SINK_VECTORS.len(), 7);
+fn a_widened_store_withholds_every_live_site() {
+    // The cm_utils_variant_convert shape, whole sets: three live variants and a
+    // released one behind a binding the join widened.
+    let mut state = state(true);
+    state.resources.insert(3, LIVE);
+    state.resources.insert(4, RELEASED);
+    let widened = AbstractPointer {
+        unknown: true,
+        ..AbstractPointer::default()
+    };
+    assert_eq!(
+        stored_sites(&state, Some(&widened)),
+        BTreeSet::from([1, 2, 3])
+    );
+    assert!(stored_sites(&state, None).is_empty());
 }
 
 #[test]
 fn withholding_only_adds_unresolved_sites() {
-    let mut marked = state(&[1, 2], &[3]);
+    let mut marked = state(true);
+    marked.resources.insert(3, RELEASED);
     marked.unresolved_effect_sites.insert(4);
     let before = marked.clone();
     withhold(&mut marked, &BTreeSet::from([1]));

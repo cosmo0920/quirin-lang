@@ -49,9 +49,11 @@ the state when it is `unknown` (`stored_sites`).
   exactly the W44 rule's for the stored place (`agrees_with_the_hand_on_rule`).
 * **Never `Safe`**: the rule fires only beside the store's refusal, so a row it
   withdraws is at least `Unknown` (`a_withheld_row_is_never_safe`).
-* **Vectors**: `sinkVectors` are `SINK_VECTORS` of
-  `crates/qcore-c-gateway/src/legacy_unsanctioned_store_sink.rs`, row for row
-  (`sink_vectors_hold`, `sink_vector_count`).
+* **Vectors**: `withheldSite`, the per-site decision, agrees with
+  `storedSites` (`withheld_site_agrees`); its single-source rows
+  (`unsanctioned_store_sink.vectors.json`) are decided in the generated
+  `QCore.Vectors.UnsanctionedStoreSinkVectors` and run against the Rust's
+  `stored_sites`.
 
 ## What this is not
 
@@ -156,27 +158,35 @@ theorem the_unknown_collateral :
 theorem a_withheld_row_is_never_safe (violation : Bool) : classify violation true ≠ .safe :=
   a_withdrawal_by_the_rule_is_never_safe violation
 
-/-! ## The vectors (`SINK_VECTORS`) -/
+/-! ## One site's decision (the decision vectors)
 
-/-- A vector's resources: `live` sites live, `released` sites not. -/
-def resources (live released : List Site) : Resources :=
-  ⟨live ++ released, fun x => live.contains x⟩
+`siteVectors` of `crates/qcore-c-gateway/tests/vectors/unsanctioned_store_sink.vectors.json`
+(`decision-vectors/1`, generated into `QCore.Vectors.UnsanctionedStoreSinkVectors`)
+are run against `withheldSite` here and against `stored_sites` in the Rust. -/
 
-/-- `(label, live, released, binding, withheld)`. -/
-def sinkVectors : List (String × List Site × List Site × Binding × List Site) :=
-  [ ("widened", [1, 2, 3], [], .unknown, [1, 2, 3])
-  , ("widened-beside-released", [1, 2], [3], .unknown, [1, 2])
-  , ("known", [1, 2], [], .known [1], [1])
-  , ("known-two", [1, 2, 3], [], .known [1, 2], [1, 2])
-  , ("known-released", [2], [1], .known [1], [])
-  , ("unbound", [1], [], .unbound, [])
-  , ("empty", [], [], .unknown, []) ]
+/-- One site against one stored binding: whether the value is bound, whether
+    the binding is `unknown`, whether the site is among its targets, and
+    whether the site is live. -/
+structure SiteQuery where
+  bound : Bool
+  unknown : Bool
+  inTargets : Bool
+  live : Bool
+  deriving DecidableEq, Repr
 
-theorem sink_vectors_hold :
-    sinkVectors.all (fun (_, live, released, b, withheld) =>
-      storedSites (resources live released) b == withheld) = true := by
-  decide
+/-- Whether `stored_sites` withholds the site. -/
+def withheldSite (q : SiteQuery) : Bool :=
+  q.bound && q.live && (q.unknown || q.inTargets)
 
-theorem sink_vector_count : sinkVectors.length = 7 := by decide
+/-- The binding a query describes, over one target list. -/
+def bindingOf (q : SiteQuery) (targets : List Site) : Binding :=
+  if !q.bound then .unbound else if q.unknown then .unknown else .known targets
+
+/-- The per-site decision is `storedSites`, for a site among the state's sites. -/
+theorem withheld_site_agrees (r : Resources) (q : SiteQuery) (targets : List Site) (x : Site)
+    (hx : x ∈ r.sites) (hl : r.live x = q.live) (ht : (x ∈ targets) = (q.inTargets = true)) :
+    (x ∈ storedSites r (bindingOf q targets)) = (withheldSite q = true) := by
+  cases hb : q.bound <;> cases hu : q.unknown <;> cases hi : q.inTargets <;> cases hv : q.live <;>
+    simp_all [bindingOf, storedSites, withheldSite, List.mem_filter]
 
 end QCore.UnsanctionedStoreSink

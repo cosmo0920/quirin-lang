@@ -15330,8 +15330,12 @@ through `ampersand_runs`.
     `an_unstored_site_keeps_its_report`,
     `a_widened_store_withholds_every_live_site`, `the_old_reading_accuses`,
     `the_unknown_collateral`, `a_withheld_row_is_never_safe`,
-    `sink_vectors_hold` and three more), bound to `SINK_VECTORS`;
-    `tests/unsanctioned_store_sink.rs` (verdict lock);
+    `withheld_site_agrees` and three more), bound by the single-source
+    decision vectors `tests/vectors/unsanctioned_store_sink.vectors.json`
+    (`QCore.Vectors.UnsanctionedStoreSinkVectors.site_vectors_hold`, and
+    `stored_sites` in the Rust); `tests/unsanctioned_store_sink.rs` (verdict
+    lock); adversarial cases `widened-out-slot-store-refused` and
+    `widened-out-slot-store-later-leak`;
     [report](../reports/cb-1-out-parameter-sink/README.md).
 
 <a id="constraint-74r"></a>

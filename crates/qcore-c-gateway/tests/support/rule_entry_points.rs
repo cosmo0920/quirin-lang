@@ -306,6 +306,14 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
         ],
     },
     RuleEntryPoint {
+        rule_id: "74q",
+        entry_point: "unsanctioned_store_sink::stored_sites",
+        adversarial_case_ids: &[
+            "widened-out-slot-store-refused",
+            "widened-out-slot-store-later-leak",
+        ],
+    },
+    RuleEntryPoint {
         rule_id: "74va",
         entry_point: "borrowed_actual::borrowed_actual_base",
         adversarial_case_ids: &[

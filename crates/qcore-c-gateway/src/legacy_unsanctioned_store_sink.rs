@@ -57,8 +57,9 @@
 //! `call to uncontracted function`, because a body with the refusal publishes
 //! no summary.
 //!
-//! The Lean model is `QCore.UnsanctionedStoreSink`; [`SINK_VECTORS`] are its
-//! `sinkVectors`, run against [`stored_sites`] itself.
+//! The Lean model is `QCore.UnsanctionedStoreSink`; its per-site decision
+//! `withheldSite` and [`stored_sites`] are run against the same single-source
+//! rows, `tests/vectors/unsanctioned_store_sink.vectors.json`.
 
 use std::collections::BTreeSet;
 
@@ -93,48 +94,6 @@ pub(super) fn withhold(state: &mut AbstractState, sites: &BTreeSet<usize>) {
         super::refused_operands::withdraw(state, sites);
     }
 }
-
-/// The sink vectors shared with `proof/QCore/UnsanctionedStoreSink.lean`
-/// (`sinkVectors`): `(label, live sites, released sites, stored binding,
-/// withheld sites)`. A binding is `None` (unbound), `Some((targets, false))`
-/// (known) or `Some((targets, true))` (unknown, targets cleared by the join).
-#[cfg(test)]
-pub(crate) type SinkVector = (
-    &'static str,
-    &'static [usize],
-    &'static [usize],
-    Option<(&'static [usize], bool)>,
-    &'static [usize],
-);
-
-#[cfg(test)]
-pub(crate) const SINK_VECTORS: &[SinkVector] = &[
-    // The cm_utils_variant_convert shape: a widened binding, every live site.
-    ("widened", &[1, 2, 3], &[], Some((&[], true)), &[1, 2, 3]),
-    // A widened binding leaves a released site alone.
-    (
-        "widened-beside-released",
-        &[1, 2],
-        &[3],
-        Some((&[], true)),
-        &[1, 2],
-    ),
-    // A known binding: its live targets only, another live site keeps its leak.
-    ("known", &[1, 2], &[], Some((&[1], false)), &[1]),
-    (
-        "known-two",
-        &[1, 2, 3],
-        &[],
-        Some((&[1, 2], false)),
-        &[1, 2],
-    ),
-    // A known binding to a released site hands on nothing live.
-    ("known-released", &[2], &[1], Some((&[1], false)), &[]),
-    // An unbound value (`*out = q`, `q` untracked) hands on nothing.
-    ("unbound", &[1], &[], None, &[]),
-    // Nothing live.
-    ("empty", &[], &[], Some((&[], true)), &[]),
-];
 
 #[cfg(test)]
 #[path = "../tests/unit/legacy_unsanctioned_store_sink.rs"]

@@ -13,6 +13,7 @@
 -- limitations under the License.
 
 import QCore.UnsanctionedStoreSink
+import QCore.Vectors.UnsanctionedStoreSinkVectors
 
 /-! Audited companion to CB-1 (gateway rule 74q): a refused out-slot store
 withholds every live identity the stored binding may be. -/
@@ -28,5 +29,5 @@ withholds every live identity the stored binding may be. -/
 #print axioms QCore.UnsanctionedStoreSink.the_old_reading_accuses
 #print axioms QCore.UnsanctionedStoreSink.the_unknown_collateral
 #print axioms QCore.UnsanctionedStoreSink.a_withheld_row_is_never_safe
-#print axioms QCore.UnsanctionedStoreSink.sink_vectors_hold
-#print axioms QCore.UnsanctionedStoreSink.sink_vector_count
+#print axioms QCore.UnsanctionedStoreSink.withheld_site_agrees
+#print axioms QCore.Vectors.UnsanctionedStoreSinkVectors.site_vectors_hold

@@ -15,8 +15,10 @@ was accused of the variants' leaks. New gateway rule 74q: at a refused
 unsanctioned out-slot store, every live identity the value may be (its live
 targets, or every live identity for an `unknown` binding) carries an
 unresolved effect. It only withdraws: the row keeps its refusal and moves
-`Unsafe` -> `Unknown`, never `Safe`. `QCore.UnsanctionedStoreSink` holds 13
-audited theorems bound to `SINK_VECTORS`; the new locked suite
+`Unsafe` -> `Unknown`, never `Safe`. `QCore.UnsanctionedStoreSink` and its
+generated vectors hold 13 audited theorems, bound to Rust by the
+single-source decision vectors `unsanctioned_store_sink.vectors.json`; the new
+locked suite
 `tests/unsanctioned_store_sink.rs` has 17 cases, including both Fluent Bit
 true-positive shapes, which keep their leaks. No existing suite or pin moves.
 
@@ -80,16 +82,24 @@ point of the control.
 
 - `crates/qcore-c-gateway/src/legacy_unsanctioned_store_sink.rs` (new):
   `stored_sites` (the live targets of a known binding, every live identity
-  for an `unknown` one, nothing for an unbound value), `withhold` (rule 5l's
-  `refused_operands::withdraw` cascade), `SINK_VECTORS`.
+  for an `unknown` one, nothing for an unbound value) and `withhold` (rule
+  5l's `refused_operands::withdraw` cascade).
 - `crates/qcore-c-gateway/src/legacy_transfer.rs`: the module declaration
   and one hook in `transfer_base`'s unsanctioned-destination arm. The stored
   sites are read before `reject_unsanctioned_store` poisons the bindings and
   are withheld after it. The refusal, its text and the poisoning are
   unchanged.
 - `crates/qcore-c-gateway/tests/unit/legacy_unsanctioned_store_sink.rs`
-  (new): the vectors against `stored_sites`, and the check that withholding
-  only adds unresolved sites.
+  (new): the decision vectors against `stored_sites`, the widened whole-set
+  case, and the check that withholding only adds unresolved sites.
+- `crates/qcore-c-gateway/tests/vectors/unsanctioned_store_sink.vectors.json`
+  (new, `decision-vectors/1`, 7 rows of the per-site decision) and the
+  generated `proof/QCore/Vectors/UnsanctionedStoreSinkVectors.lean`.
+- `crates/qcore-c-gateway/tests/fixtures/adversarial_never_safe.json` (two
+  cases citing 74q: `widened-out-slot-store-refused`, never `Safe`, and
+  `widened-out-slot-store-later-leak`, `Unsafe` only) and
+  `tests/support/rule_entry_points.rs` (rule 74q's entry,
+  `unsanctioned_store_sink::stored_sites`).
 - `crates/qcore-c-gateway/tests/unsanctioned_store_sink.rs` and its lock
   (new, 17 cases).
 - `proof/QCore/UnsanctionedStoreSink.lean`, `proof/AuditUnsanctionedStoreSink.lean`
@@ -111,7 +121,11 @@ edit, so no lock sync).
 - `the_old_reading_withholds_nothing`, `the_old_reading_accuses`: the defect.
 - `the_unknown_collateral`: the stated collateral, as an existence.
 - `a_withheld_row_is_never_safe`: the rule fires beside the refusal.
-- `sink_vectors_hold`, `sink_vector_count`: `sinkVectors` = `SINK_VECTORS`.
+- `withheld_site_agrees`: the per-site decision `withheldSite` is
+  `storedSites`, for every binding shape.
+- `QCore.Vectors.UnsanctionedStoreSinkVectors.site_vectors_hold` (generated):
+  the 7 single-source rows, which the Rust unit test also runs against
+  `stored_sites`.
 
 All 13 are audited in `AuditUnsanctionedStoreSink.lean` (axioms: `propext`,
 `Quot.sound` or none).

@@ -398,6 +398,37 @@
         "74va",
         "QCore.BorrowedActualNullRoot"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "int subject(int i, void **o) { void *t = 0; if (i == 1) { t = q_alloc(); } else if (i == 2) { t = q_alloc(); } else if (i == 3) { t = q_alloc(); } else if (i == 4) { t = q_alloc(); } else if (i == 5) { t = q_alloc(); } else if (i == 6) { t = q_alloc(); } else if (i == 7) { t = q_alloc(); } else if (i == 8) { t = q_alloc(); } else if (i == 9) { t = q_alloc(); } else { return 0; } *o = t; return 1; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "widened-out-slot-store-refused",
+      "origin": "CB-1 rule 74q",
+      "reason": "A store of a binding the join widened past eight sites through an unsanctioned out slot is refused; withholding the stored identities may withdraw the leak but the row keeps the refusal and is never Safe.",
+      "rule_refs": [
+        "74q",
+        "QCore.UnsanctionedStoreSink"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unsafe"
+      ],
+      "c_source": "int subject(int i, void **o) { void *t = 0; if (i == 1) { t = q_alloc(); } else if (i == 2) { t = q_alloc(); } else if (i == 3) { t = q_alloc(); } else if (i == 4) { t = q_alloc(); } else if (i == 5) { t = q_alloc(); } else if (i == 6) { t = q_alloc(); } else if (i == 7) { t = q_alloc(); } else if (i == 8) { t = q_alloc(); } else if (i == 9) { t = q_alloc(); } else { return 0; } *o = t; void *z = q_alloc(); q_observe(z); return 1; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "widened-out-slot-store-later-leak",
+      "origin": "CB-1 rule 74q",
+      "reason": "An identity acquired after the refused store was not live at it, so its leak is not withheld.",
+      "rule_refs": [
+        "74q",
+        "QCore.UnsanctionedStoreSink"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",
