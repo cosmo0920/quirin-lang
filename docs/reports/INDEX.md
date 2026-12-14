@@ -760,6 +760,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-13-retention-file-scope-object-address](fq-13-retention-file-scope-object-address/README.md) | FQ-13: RETENTION-FILE-SCOPE-OBJECT-ADDRESS |
 
+| [fq-14-otel-proto-phase-b1-caller-prediction](fq-14-otel-proto-phase-b1-caller-prediction/README.md) | FQ-14-OTEL-PROTO-PHASE-B1-CALLER-PREDICTION: native witness of the two provisional Unsafe encoder rows |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |

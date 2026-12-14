@@ -445,6 +445,7 @@ import QCore.OpensslRemainingSetters
 import QCore.OpensslUnstatedSlots
 import QCore.OrderedLifetimeReplay
 import QCore.OsEndpointPostState
+import QCore.OtelEncodeFailureWitness
 import QCore.OtelProtoObligations
 import QCore.OutParameterBodySummary
 import QCore.OutParameterScalarFramePremise
@@ -729,6 +730,7 @@ import QCore.Vectors.CustodyFreeCopyVectors
 import QCore.Vectors.DerivedNullPremiseAndLiteralFallbackVectors
 import QCore.Vectors.FunctionLinkerParityVectors
 import QCore.Vectors.FunctionTypedefAbiVectors
+import QCore.Vectors.OtelEncodeFailureWitnessVectors
 import QCore.Vectors.OutlivingStoreRefusalVectors
 import QCore.Vectors.PremiseFlowConsumerVectors
 import QCore.Vectors.ReferenceBodyValidationVectors
