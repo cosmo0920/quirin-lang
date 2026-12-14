@@ -235,7 +235,20 @@ Sibling cards FQ-31 and FQ-32 edit the same crate. The likely conflicts:
 
 ## 9. Gate
 
-See [gate table](#gate-table) below, filled from the scoped gate's record.
+**Scoped card gate.** `sh private/toolchain/env.sh python3 scripts/gate_scope.py --base 7990ad584 --out private/gate` on tree `a89b24b75`, with Clang 21 and Lean 4.35.0. Log: `private/logs/gate-1.log`; record: `private/gate/gate.json`. **Exit 0, 19 steps passed.** Neither `--full` nor `--landing` was passed.
+
+| Step | Exit | Counts |
+|---|---:|---|
+| submodules, fmt, clippy (root and the 5 scoped packages) | 0 | `third_party/libevent` at `d82464a2` |
+| Lean (all: `proof/QCore.lean` changed) | 0 | 661 audits (new `AuditOpensslClientCertEngine`) |
+| Python suite | 0 | 933 tests |
+| provider package build, verify-all, verify `qcore.libevent` | 0, 0, 0 | |
+| provider fmt, provider clippy | 0, 0 | |
+| Rust suite (scoped: 7 packages, 44 targets) | 0 | 298 units, 305 summaries; 3664 passed, 0 failed, 10 ignored, 10 filtered (4278 s, after about 57 min in the queue) |
+| provider tests | 0 | 82 summaries; 225 passed, 0 failed, 1 ignored |
+| `reevaluation_probe`, `reevaluation_followup` | 0, 0 | |
+
+The targeted checks run before the gate follow.
 
 ### Gate table
 
