@@ -5366,6 +5366,12 @@ enum Statement {
         /// `increment` and before the header (a safe list iteration's
         /// `N = C->next`). `None` for every other loop.
         list_step: Option<Box<(LegacyInstruction, usize)>>,
+        /// Card **FQ-20** (`SCALAR-FORMS-FOR-CLAUSE-COMMA`): the further
+        /// operands of a comma clause rule 41 reads (`j--, c++`), each its own
+        /// node run after `init` (respectively `increment`) and in order (C11
+        /// 6.5.17p2). Empty for every other clause.
+        init_rest: Vec<LegacyInstruction>,
+        increment_rest: Vec<LegacyInstruction>,
         body: Vec<Statement>,
     },
     DoWhile {
@@ -6176,16 +6182,31 @@ impl Parser<'_> {
                 // Card W45-PARENTHESISED-CALLEE: a clause whose stripped
                 // spelling lost its groups is never admitted from it.
                 let original = parenthesised_callee::for_clauses(&clauses);
-                let init = (!init.is_empty()).then(|| {
+                // Card FQ-20: a clause is its instructions in order; the first
+                // is the clause's node, the rest follow it.
+                let split = |mut lowered: Vec<LegacyInstruction>| {
+                    let rest = lowered.split_off(1.min(lowered.len()));
+                    (lowered.pop(), rest)
+                };
+                let (init, init_rest) = if init.is_empty() {
+                    (None, Vec::new())
+                } else {
                     let original = original.as_ref().map(|clauses| clauses[0].as_slice());
-                    Box::new((self.classify_for_clause(&init, original), line))
-                });
+                    let (first, rest) = split(self.classify_for_clause(&init, original));
+                    (first.map(|first| Box::new((first, line))), rest)
+                };
                 let increment_clause = increment.clone();
-                let increment = (!increment.is_empty()).then(|| {
+                let (increment, increment_rest) = if increment.is_empty() {
+                    (None, Vec::new())
+                } else {
                     let original = original.as_ref().map(|clauses| clauses[2].as_slice());
-                    Box::new((self.classify_for_clause(&increment, original), line))
-                });
+                    let (first, rest) = split(self.classify_for_clause(&increment, original));
+                    (first.map(|first| Box::new((first, line))), rest)
+                };
+                // A counted loop's recognition reads one init and one step.
                 let counted = (self.element_lowerings > lowered_before
+                    && init_rest.is_empty()
+                    && increment_rest.is_empty()
                     && condition_supported
                     && condition_call.is_none()
                     && null_condition.is_none())
@@ -6227,6 +6248,8 @@ impl Parser<'_> {
                     condition_plan,
                     increment,
                     list_step: None,
+                    init_rest,
+                    increment_rest,
                     body,
                 })
             }

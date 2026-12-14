@@ -13,6 +13,17 @@
 // limitations under the License.
 
 //! Card SCALAR-STATEMENT-FORMS (round 26 E): probe harness.
+//!
+//! Card FQ-20 (`SCALAR-FORMS-FOR-CLAUSE-COMMA`) migrated this suite to
+//! `locks/scalar_statement_forms.verdicts.lock` (user decision 3, card
+//! TA-2): its `for`-clause comma fixture moved from `Unknown` to `Safe`
+//! under rule 41's comma reading. Every case's verdict, complete diagnostic
+//! vector, source digest and contract digest is pinned there by
+//! `verdict_lock_matches`, which replays every test below; each test keeps
+//! its own inline expectation as well.
+
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use std::collections::BTreeMap;
 
@@ -37,7 +48,7 @@ contract { requires resource_contract_v1; ensures normal resource_released(r, no
            ensures normal resource_return_none(); };";
 
 const DECLARATIONS: &str = "\
-typedef unsigned long x_size; typedef int x_i32; typedef unsigned int x_u32; \
+typedef __SIZE_TYPE__ x_size; typedef int x_i32; typedef unsigned int x_u32; \
 char *x_fresh(x_size n); void x_free(void *p); \
 struct x_rec { int count; unsigned long total; struct x_rec *next; }; \
 struct x_pair { int a; long b; }; \
@@ -90,7 +101,19 @@ fn program(result: &UnrestrictedLegacyResult) -> &LegacyProgramSummary {
     }
 }
 
+/// The status and sorted diagnostic keys of `w`; reports each case to
+/// `verdict_lock_matches`'s replay (a no-op elsewhere).
 fn outcome(body: &str) -> (&'static str, Vec<String>) {
+    let measured = outcome_unrecorded(body);
+    verdict_lock::record_running_case(
+        &format!("{DECLARATIONS}\n{body}"),
+        measured.0,
+        measured.1.clone(),
+    );
+    measured
+}
+
+fn outcome_unrecorded(body: &str) -> (&'static str, Vec<String>) {
     let result = analyze(body);
     let status = match &result {
         UnrestrictedLegacyResult::Safe(certificate) => {
@@ -144,6 +167,7 @@ const ASSIGNMENT: &str = "unsupported:unsupported assignment expression";
 const BRACED: &str = "unsupported:braced initializer, expression, or declaration is not modeled";
 const STEP: &str = "unsupported:unmodeled increment or decrement expression";
 const INDIRECT: &str = "unsupported:indirect memory access is outside the resource projection";
+const MUTATE: &str = "unsupported:unmodeled expression may mutate a formal resource identity";
 
 // -- Admitted: steps and compound assignments ---------------------------------
 
@@ -270,14 +294,94 @@ fn an_object_of_an_inline_record_keeps_its_refusal() {
     );
 }
 
+// -- Card FQ-20: a comma of forms in a `for` clause -----------------------------
+
 #[test]
-fn a_comma_of_steps_in_a_for_clause_keeps_its_refusal() {
+fn a_comma_of_steps_in_a_for_clause_is_its_steps_in_order() {
+    // Deliberate pin move, card FQ-20 (rule 41's comma reading): was
+    // `Unknown` with the step refusal; the clause is now `j--` then `c++`.
     expect(
-        "chunk_header's `for (…; j--, c++)`: one clause, two writes",
+        "chunk_header's `for (…; j--, c++)`: one clause, two writes, in order",
         "int w(char *out) { int c = 0; int j; for (j = 5; j > 0; j--, c++) { out[c] = 'a'; } \
          return c; }",
+        "Safe",
+        &[],
+    );
+}
+
+#[test]
+fn a_comma_of_three_forms_in_either_clause_is_read_in_order() {
+    expect(
+        "`for (i = 0, k = n, s = 1; i < k; i++, k -= 2, s *= 3)`: init and step clauses",
+        "int w(int n) { int i; int k; int s; \
+         for (i = 0, k = n, s = 1; i < k; i++, k -= 2, s *= 3) { } return s + i; }",
+        "Safe",
+        &[],
+    );
+}
+
+#[test]
+fn a_comma_with_a_pointer_step_keeps_its_refusal() {
+    expect(
+        "`j--, p++`: a pointer step is not this rule's, so the whole clause refuses",
+        "int w(char *p) { int j; for (j = 5; j > 0; j--, p++) { } return j; }",
         "Unknown",
         &[STEP],
+    );
+}
+
+#[test]
+fn a_comma_with_a_volatile_operand_keeps_its_refusal() {
+    expect(
+        "`j--, v++` on a `volatile` local (rule 11h)",
+        "int w(void) { int volatile v; int j; for (j = 5; j > 0; j--, v++) { } return j; }",
+        "Unknown",
+        &[STEP],
+    );
+}
+
+#[test]
+fn a_parenthesised_comma_operand_keeps_its_refusal() {
+    expect(
+        "`(j--, c++), k++`: a parenthesised operand is no form",
+        "int w(void) { int c = 0; int k = 0; int j; \
+         for (j = 5; j > 0; (j--, c++), k++) { } return c + k; }",
+        "Unknown",
+        &[STEP],
+    );
+}
+
+#[test]
+fn a_comma_store_through_a_local_record_member_is_a_typed_path() {
+    expect(
+        "`j--, p.a += 2`: a scalar member of a local record, read as a typed path",
+        "int w(void) { struct x_pair p; int j; p.a = 0; \
+         for (j = 3; j > 0; j--, p.a += 2) { } return p.a; }",
+        "Safe",
+        &[],
+    );
+}
+
+#[test]
+fn a_comma_store_through_a_resource_record_keeps_an_older_refusal() {
+    expect(
+        "`j--, r->count += 1` through a tracked record: an older route refuses the clause \
+         with a refusal rule 41 never reads, so the rule is not asked",
+        "void w(void) { struct x_rec *r; __typeof__(r) q = 0; int j; r = x_record(); \
+         for (j = 3; j > 0; j--, r->count += 1) { } x_record_free(r); (void) q; }",
+        "Unknown",
+        &[INDIRECT, MUTATE],
+    );
+}
+
+#[test]
+fn a_comma_store_through_a_released_record_keeps_an_older_refusal() {
+    expect(
+        "`j--, r->count += 1` after the record's release: never admitted",
+        "void w(void) { struct x_rec *r; __typeof__(r) q = 0; int j; r = x_record(); \
+         x_record_free(r); for (j = 3; j > 0; j--, r->count += 1) { } (void) q; }",
+        "Unknown",
+        &[INDIRECT, MUTATE],
     );
 }
 
@@ -355,4 +459,121 @@ fn an_adjacent_sign_pair_stays_a_step() {
         "Safe",
         &[],
     );
+}
+
+// -- Card FQ-20: the verdict lock ---------------------------------------------
+
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let contracts_sha =
+        verdict_lock::canonical_contracts_sha256(&[("scalar_statement_forms.qcore", CONTRACTS)]);
+    let session = verdict_lock::replay_suite(
+        "scalar_statement_forms",
+        "w",
+        "scalar_statement_forms",
+        &contracts_sha,
+        &[
+            (
+                "steps_and_compound_assignments_of_a_clang_scalar_are_admitted",
+                steps_and_compound_assignments_of_a_clang_scalar_are_admitted,
+            ),
+            (
+                "a_for_clause_step_is_read_from_its_original_spelling",
+                a_for_clause_step_is_read_from_its_original_spelling,
+            ),
+            (
+                "a_compound_store_through_a_live_record_carries_its_obligation",
+                a_compound_store_through_a_live_record_carries_its_obligation,
+            ),
+            (
+                "a_compound_store_through_a_released_record_is_a_violation_candidate",
+                a_compound_store_through_a_released_record_is_a_violation_candidate,
+            ),
+            (
+                "several_scalar_declarators_are_their_declarators_in_order",
+                several_scalar_declarators_are_their_declarators_in_order,
+            ),
+            (
+                "a_type_declaration_runs_nothing",
+                a_type_declaration_runs_nothing,
+            ),
+            (
+                "an_unevaluated_sizeof_operand_reads_nothing",
+                an_unevaluated_sizeof_operand_reads_nothing,
+            ),
+            (
+                "a_braced_scalar_initializer_is_its_expression",
+                a_braced_scalar_initializer_is_its_expression,
+            ),
+            (
+                "a_volatile_object_keeps_its_refusal",
+                a_volatile_object_keeps_its_refusal,
+            ),
+            (
+                "pointer_arithmetic_in_the_value_keeps_its_refusal",
+                pointer_arithmetic_in_the_value_keeps_its_refusal,
+            ),
+            (
+                "an_object_of_an_inline_record_keeps_its_refusal",
+                an_object_of_an_inline_record_keeps_its_refusal,
+            ),
+            (
+                "a_comma_of_steps_in_a_for_clause_is_its_steps_in_order",
+                a_comma_of_steps_in_a_for_clause_is_its_steps_in_order,
+            ),
+            (
+                "a_comma_of_three_forms_in_either_clause_is_read_in_order",
+                a_comma_of_three_forms_in_either_clause_is_read_in_order,
+            ),
+            (
+                "a_comma_with_a_pointer_step_keeps_its_refusal",
+                a_comma_with_a_pointer_step_keeps_its_refusal,
+            ),
+            (
+                "a_comma_with_a_volatile_operand_keeps_its_refusal",
+                a_comma_with_a_volatile_operand_keeps_its_refusal,
+            ),
+            (
+                "a_parenthesised_comma_operand_keeps_its_refusal",
+                a_parenthesised_comma_operand_keeps_its_refusal,
+            ),
+            (
+                "a_comma_store_through_a_local_record_member_is_a_typed_path",
+                a_comma_store_through_a_local_record_member_is_a_typed_path,
+            ),
+            (
+                "a_comma_store_through_a_resource_record_keeps_an_older_refusal",
+                a_comma_store_through_a_resource_record_keeps_an_older_refusal,
+            ),
+            (
+                "a_comma_store_through_a_released_record_keeps_an_older_refusal",
+                a_comma_store_through_a_released_record_keeps_an_older_refusal,
+            ),
+            (
+                "a_shadowed_name_keeps_its_refusal",
+                a_shadowed_name_keeps_its_refusal,
+            ),
+            (
+                "a_declaration_with_a_pointer_declarator_keeps_its_refusal",
+                a_declaration_with_a_pointer_declarator_keeps_its_refusal,
+            ),
+            (
+                "an_enumerator_spelling_an_object_keeps_its_refusal",
+                an_enumerator_spelling_an_object_keeps_its_refusal,
+            ),
+            (
+                "a_negative_operand_is_not_a_decrement",
+                a_negative_operand_is_not_a_decrement,
+            ),
+            (
+                "an_adjacent_sign_pair_stays_a_step",
+                an_adjacent_sign_pair_stays_a_step,
+            ),
+        ],
+    );
+    assert_eq!(session.len(), 24);
+    session.verify_or_emit(include_str!("locks/scalar_statement_forms.verdicts.lock"));
 }

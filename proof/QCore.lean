@@ -742,6 +742,7 @@ import QCore.Vectors.ReturnCastViewVectors
 import QCore.Vectors.ReturnExpressionEvaluationVectors
 import QCore.Vectors.ScalarGlobalAndMemberAddrVectors
 import QCore.Vectors.ScalarNoOpAliasReadVectors
+import QCore.Vectors.ScalarStatementFormsVectors
 import QCore.Vectors.StatementExpressionsVectors
 import QCore.Vectors.TokenStepAdjacencyVectors
 import QCore.Vectors.TypeQueryAndScalarForgetVectors

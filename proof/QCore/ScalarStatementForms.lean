@@ -52,6 +52,16 @@ statement or `for` clause refused it with one of five lexical refusals.
   (`an_owned_object_stays_owed`).
 * **Obligations.** A path write needs its base live; a released base has no
   run, which the flow reports (`a_released_base_has_no_write`).
+* **A comma of forms in a `for` clause** (card FQ-20). `decideComma`
+  admits a clause of at least two operands only when each is a step,
+  compound or plain assignment that `decide` admits
+  (`comma_admits_only_admitted_operands`), so one refused operand refuses
+  the clause (`a_refused_operand_refuses_the_comma`); the Rust and Lean
+  share the generated table `QCore.Vectors.ScalarStatementFormsVectors`
+  (`comma_vectors_hold`, `comma_outcome_admitted_iff`). The clause's
+  concrete post-state is a run of its operands' nodes in order
+  (`comma_is_sequential`, C11 6.5.17p2) and preserves the frame
+  (`comma_preserves_frame`).
 * **Never `Safe` by declining.** A declined statement keeps its `Unknown`
   leaf (`a_declined_statement_is_never_safe`).
 
@@ -368,6 +378,171 @@ theorem declarators_are_sequential {σ τ : State} :
 theorem type_declaration_is_noop {σ τ : State} (h : Run .noop σ τ) : τ = σ := by
   cases h
   rfl
+
+/-! ## A comma of forms in a `for` clause (card FQ-20)
+
+`SCALAR-FORMS-FOR-CLAUSE-COMMA`: `for (…; j--, c++)`. C11 6.5.17p2
+evaluates a comma's left operand as a void expression with a sequence point
+before its right operand, and 6.8.5.3p1 evaluates the clause as a void
+expression, so the clause is its operands' stores in order. The Rust hook
+lowers it as one CFG node per operand, in order (`push_clause_rest`). -/
+
+/-- The forms a comma operand may take: an expression store. -/
+def operandForm : Form → Bool
+  | .step | .compound | .assignment => true
+  | _ => false
+
+/-- Every operand in order; the first refusal is the clause's. -/
+def decideOperands : List (Form × Destination × ValueClass) → Option Refusal
+  | [] => none
+  | (f, d, v) :: rest =>
+      if operandForm f then
+        match decide f d v with
+        | some r => some r
+        | none => decideOperands rest
+      else some .mismatched
+
+/-- Rust `scalar_statement_forms::decide_comma`: `none` admits. -/
+def decideComma (operands : List (Form × Destination × ValueClass)) : Option Refusal :=
+  if operands.length < 2 then some .mismatched else decideOperands operands
+
+/-- The clause's outcome as one enumeration (`admitted`, or the refusal),
+the output of the generated `QCore.Vectors.ScalarStatementFormsVectors`
+table, which the Rust `decide_comma` shares
+(`crates/qcore-c-gateway/tests/vectors/scalar_statement_forms.vectors.json`). -/
+inductive CommaOutcome where
+  | admitted | pointerDestination | pointerValue | volatile | aggregate | inlineRecordObject
+  | variablyModified | staticStorage | shadowedName | protectedFormal
+  | unreadDestination | unreadValue | mismatched
+  deriving DecidableEq, Repr
+
+def outcomeOf : Option Refusal → CommaOutcome
+  | none => .admitted
+  | some .pointerDestination => .pointerDestination
+  | some .pointerValue => .pointerValue
+  | some .volatile => .volatile
+  | some .aggregate => .aggregate
+  | some .inlineRecordObject => .inlineRecordObject
+  | some .variablyModified => .variablyModified
+  | some .staticStorage => .staticStorage
+  | some .shadowedName => .shadowedName
+  | some .protectedFormal => .protectedFormal
+  | some .unreadDestination => .unreadDestination
+  | some .unreadValue => .unreadValue
+  | some .mismatched => .mismatched
+
+/-- `decideComma` over the operands' three class lists, position by position
+(the vector table's call shape). -/
+def decideCommaOutcome (forms : List Form) (destinations : List Destination)
+    (values : List ValueClass) : CommaOutcome :=
+  outcomeOf (decideComma (forms.zip (destinations.zip values)))
+
+/-- `admitted` is exactly `decideComma`'s admission. -/
+theorem comma_outcome_admitted_iff (ops : List (Form × Destination × ValueClass)) :
+    outcomeOf (decideComma ops) = .admitted ↔ decideComma ops = none := by
+  cases h : decideComma ops with
+  | none => simp [outcomeOf]
+  | some r => cases r <;> simp [outcomeOf]
+
+theorem operands_admitted_each :
+    ∀ {ops : List (Form × Destination × ValueClass)}, decideOperands ops = none →
+      ∀ o ∈ ops, operandForm o.1 = true ∧ decide o.1 o.2.1 o.2.2 = none
+  | [], _, o, h => by cases h
+  | (f, d, v) :: rest, h, o, mem => by
+      simp only [decideOperands] at h
+      by_cases hf : operandForm f = true
+      · simp only [hf, ↓reduceIte] at h
+        cases hd : decide f d v with
+        | some r => rw [hd] at h; cases h
+        | none =>
+            rw [hd] at h
+            rcases List.mem_cons.mp mem with rfl | tail
+            · exact ⟨hf, hd⟩
+            · exact operands_admitted_each h o tail
+      · simp only [hf, Bool.false_eq_true, ↓reduceIte] at h
+        cases h
+
+/-- An admitted comma has at least two operands, each an expression store
+that `decide` admits on its own. -/
+theorem comma_admits_only_admitted_operands {ops : List (Form × Destination × ValueClass)}
+    (h : decideComma ops = none) :
+    2 ≤ ops.length ∧ ∀ o ∈ ops, operandForm o.1 = true ∧ decide o.1 o.2.1 o.2.2 = none := by
+  unfold decideComma at h
+  by_cases hl : ops.length < 2
+  · simp only [hl, ↓reduceIte] at h; cases h
+  · simp only [hl, ↓reduceIte] at h
+    exact ⟨by omega, operands_admitted_each h⟩
+
+/-- Fail closed: one refused operand refuses the whole clause. -/
+theorem a_refused_operand_refuses_the_comma {ops : List (Form × Destination × ValueClass)}
+    {o : Form × Destination × ValueClass} (mem : o ∈ ops) {r : Refusal}
+    (refused : decide o.1 o.2.1 o.2.2 = some r) : decideComma ops ≠ none := by
+  intro h
+  have := ((comma_admits_only_admitted_operands h).2 o mem).2
+  rw [refused] at this
+  cases this
+
+/-- A clause of one operand is no comma. -/
+theorem a_single_operand_is_no_comma (ops : List (Form × Destination × ValueClass))
+    (h : ops.length < 2) : decideComma ops = some .mismatched := by
+  unfold decideComma
+  simp only [h, ↓reduceIte]
+
+/-- A comma operand: a store to a named scalar (plain, compound, step) or a
+path store through a base. -/
+inductive Operand where
+  | assign (x : Nat) (e : Expr)
+  | compound (x : Nat) (e : Expr)
+  | step (x : Nat)
+  | path (b f : Nat) (v : Int)
+
+/-- The concrete store of one operand. -/
+def runOperand (σ : State) : Operand → Option State
+  | .assign x e => assign σ x e
+  | .compound x e => compound σ x e
+  | .step x => some (step σ x)
+  | .path b f v => pathStore σ b f v
+
+/-- The concrete clause: each operand after the one before it (C11 6.5.17p2). -/
+def comma (σ : State) : List Operand → Option State
+  | [] => some σ
+  | o :: rest => (runOperand σ o).bind (fun τ => comma τ rest)
+
+/-- The operand's node: `forget X` for a named scalar, the path write for a
+path. -/
+def lowerOperand : Operand → Instr
+  | .assign x _ | .compound x _ | .step x => .forget x
+  | .path b f _ => .write b f
+
+theorem operand_refines_lowering {σ τ : State} :
+    ∀ {o : Operand}, runOperand σ o = some τ → Run (lowerOperand o) σ τ
+  | .assign _ _, h => named_store_refines_forget h
+  | .compound _ _, h => compound_refines_forget h
+  | .step x, h => by
+      simp only [runOperand, Option.some.injEq] at h
+      subst h
+      exact step_refines_forget σ x
+  | .path _ _ _, h => path_store_refines_write h
+
+/-- The clause's concrete post-state is a run of its nodes in order. -/
+theorem comma_is_sequential {σ τ : State} :
+    ∀ {ops : List Operand}, comma σ ops = some τ → Runs (ops.map lowerOperand) σ τ
+  | [], h => by
+      simp [comma] at h
+      subst h
+      exact Runs.nil σ
+  | o :: rest, h => by
+      simp only [comma] at h
+      cases ho : runOperand σ o with
+      | none => simp [ho] at h
+      | some ρ =>
+          simp [ho] at h
+          exact Runs.cons (operand_refines_lowering ho) (comma_is_sequential h)
+
+/-- The clause rebinds no pointer and leaves the owed set unchanged. -/
+theorem comma_preserves_frame {σ τ : State} {ops : List Operand} (h : comma σ ops = some τ) :
+    τ.bindings = σ.bindings ∧ τ.owed = σ.owed :=
+  runs_preserve_frame (comma_is_sequential h)
 
 /-! ## Never `Safe` by declining -/
 

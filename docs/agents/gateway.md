@@ -12844,7 +12844,13 @@ that only when every arriving edge has it.
     `sizeof` requires type/operand analysis``: last in `expression_statement`
     (after the statement fallbacks and rules 14a/14b), and for a refused
     `for` clause (which has no fallback table) from the clause's original
-    spelling, where only a one-instruction reading answers. The statement is
+    spelling, where only a one-instruction reading answers, or (card FQ-20)
+    a comma `E1, E2, …` of two or more steps, compound or plain assignments,
+    each admitted on its own, which lowers to one loop node per operand in
+    order (C11 6.5.17p2, 6.8.5.3p1; `decide_comma`, `push_clause_rest`),
+    one refused operand refusing the clause and a parenthesised operand
+    never flattened; a counted loop is never recognised over such a clause.
+    The statement is
     matched to one Clang node by line and exact tokens (trust boundary 28).
     (1) **Steps and compound assignments** `X++`, `--X`, `X op= E` are the
     plain store `X = X op E` (C11 6.5.16.2p3, 6.5.3.1p2, 6.5.2.4p2) and get
@@ -12875,8 +12881,8 @@ that only when every arriving edge has it.
     an object of an inline record type (rule 11f's), a variably modified
     type or evaluated `sizeof`, a static or thread-duration object, a
     shadowed spelling, a protected formal, an unmatched node, a statement
-    holding braces outside forms (4) and (5), a call, a comma, a
-    conditional, and a value or place the reader refuses. **Do not** ask
+    holding braces outside forms (4) and (5), a call, a comma at statement
+    position, a conditional, and a value or place the reader refuses. **Do not** ask
     this rule before an older route of the statement (hard invariant 3; the
     `QCORE_TYPED_PATH_PARITY` stream records each consultation with
     `position: "scalar-statement-form"`), set the unevaluated-`sizeof` flag
@@ -12889,8 +12895,9 @@ that only when every arriving edge has it.
     W43/W46 rules). `QCore.ScalarStatementForms` (`decision_vectors_hold`,
     `compound_is_assignment`, `named_store_refines_forget`,
     `declarators_are_sequential`, `runs_preserve_frame`,
-    `a_released_base_has_no_write`), bound to `VECTORS` by a shared-vector
-    test; [report](../reports/archive/language-and-tooling/scalar-statement-forms/README.md).
+    `a_released_base_has_no_write`, `comma_admits_only_admitted_operands`,
+    `comma_is_sequential`), bound to `VECTORS` and the single-source
+    `tests/vectors/scalar_statement_forms.vectors.json` by shared-vector tests; [report](../reports/archive/language-and-tooling/scalar-statement-forms/README.md).
 
 <a id="constraint-42"></a>
 
