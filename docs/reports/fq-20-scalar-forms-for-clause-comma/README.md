@@ -1,7 +1,7 @@
 # FQ-20 (`SCALAR-FORMS-FOR-CLAUSE-COMMA`): rule 41 reads a `for`-clause comma as its operands in order
 
 Card **FQ-20** (`SCALAR-FORMS-FOR-CLAUSE-COMMA`, base `1e576b48c`, measured
-tip `69fb46efa`; commits `4a1de6e1b`, `69fb46efa`). Source follow-up: SCALAR-STATEMENT-FORMS
+tip `8b2ce9fbb`; commits `4a1de6e1b`, `69fb46efa`, `8b2ce9fbb`). Source follow-up: SCALAR-STATEMENT-FORMS
 ([report](../archive/language-and-tooling/scalar-statement-forms/README.md));
 triage row 71 of [FT-4](../ft-4-followup-triage/README.md) (`S`, `gateway`,
 no dependency).
@@ -55,6 +55,12 @@ and at the base `scalar_form_clause` answered only a one-instruction reading
   `proof/QCore.lean`: the comma model below. The table is single-source because
   `test_no_unenrolled_hand_copied_vector_modules` refuses a new hand-copied
   `const *_VECTORS` (the first scoped-gate attempt's one Python failure).
+- `docs/reports/libc-reading-site-evidence/bindings.json`: deliberate re-pin
+  of the `scalar-reader` digest (`legacy_condition_desugar.rs`, edited in
+  `compile_planned_for`; `fn scalar_accessor_condition` unchanged), the same
+  kind of re-pin as `720bbc0b0`. Found by the second scoped-gate attempt's
+  four Rust failures, all in `libc_reading_site_evidence` and
+  `reading_site_domain`.
 - `docs/agents/rules/41.md` (regenerated `docs/agents/gateway.md`,
   `docs/agents/README.md`): the clause reading, `decide_comma`,
   `push_clause_rest`, and the two theorems.
