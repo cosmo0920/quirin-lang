@@ -443,6 +443,8 @@ pub mod typed_source_match;
 mod typedef_aggregate_base;
 // Card CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 3 (rule 68).
 mod pointer_typedef_member;
+// Card FQ-22 (K4-TYPEDEF-POINTER-FORMAL-ARITHMETIC, rule 68a).
+mod pointer_typedef_formal;
 // Card CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 4 (rule 66).
 mod typedef_scalar_element;
 // Card CG01-T-OPERATOR-CLOSURE (rule 10r): route T's operator and literal
