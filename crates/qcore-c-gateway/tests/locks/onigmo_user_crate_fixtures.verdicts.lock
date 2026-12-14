@@ -1,0 +1,290 @@
+{
+  "cases": {
+    "backref": {
+      "contracts": "quirin-provider-onigmo",
+      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "diagnostics": [],
+      "entry": "backref",
+      "rule_citation": null,
+      "source_sha256": "6cb209873ecb47fc2a764b2bcc3c2076b5c79ac06b7332b53ceb35783b19beca",
+      "verdict": "Safe"
+    },
+    "compile_double_free": {
+      "contracts": "quirin-provider-onigmo",
+      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 63 }"
+      ],
+      "entry": "compile_double_free",
+      "rule_citation": null,
+      "source_sha256": "6cb209873ecb47fc2a764b2bcc3c2076b5c79ac06b7332b53ceb35783b19beca",
+      "verdict": "Unsafe"
+    },
+    "compile_fluent_bit": {
+      "contracts": "quirin-provider-onigmo",
+      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "diagnostics": [],
+      "entry": "compile_fluent_bit",
+      "rule_citation": null,
+      "source_sha256": "6cb209873ecb47fc2a764b2bcc3c2076b5c79ac06b7332b53ceb35783b19beca",
+      "verdict": "Safe"
+    },
+    "compile_frame": {
+      "contracts": "quirin-provider-onigmo",
+      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "diagnostics": [],
+      "entry": "compile_frame",
+      "rule_citation": null,
+      "source_sha256": "6cb209873ecb47fc2a764b2bcc3c2076b5c79ac06b7332b53ceb35783b19beca",
+      "verdict": "Safe"
+    },
+    "compile_leak": {
+      "contracts": "quirin-provider-onigmo",
+      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "diagnostics": [
+        "Leak { acquisition_line: 46 }"
+      ],
+      "entry": "compile_leak",
+      "rule_citation": null,
+      "source_sha256": "6cb209873ecb47fc2a764b2bcc3c2076b5c79ac06b7332b53ceb35783b19beca",
+      "verdict": "Unsafe"
+    },
+    "compile_use_after_free": {
+      "contracts": "quirin-provider-onigmo",
+      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "diagnostics": [
+        "UnknownAlias { variable: \"reg\" }",
+        "unsupported:arguments do not match resource contract for `onig_search`"
+      ],
+      "entry": "compile_use_after_free",
+      "rule_citation": null,
+      "source_sha256": "6cb209873ecb47fc2a764b2bcc3c2076b5c79ac06b7332b53ceb35783b19beca",
+      "verdict": "Unknown"
+    },
+    "destroy": {
+      "contracts": "quirin-provider-onigmo",
+      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "diagnostics": [],
+      "entry": "destroy",
+      "rule_citation": null,
+      "source_sha256": "6cb209873ecb47fc2a764b2bcc3c2076b5c79ac06b7332b53ceb35783b19beca",
+      "verdict": "Safe"
+    },
+    "end_library": {
+      "contracts": "quirin-provider-onigmo",
+      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "diagnostics": [
+        "unsupported:call to uncontracted function `onig_end`"
+      ],
+      "entry": "end_library",
+      "rule_citation": null,
+      "source_sha256": "6cb209873ecb47fc2a764b2bcc3c2076b5c79ac06b7332b53ceb35783b19beca",
+      "verdict": "Unknown"
+    },
+    "init_once": {
+      "contracts": "quirin-provider-onigmo",
+      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "diagnostics": [],
+      "entry": "init_once",
+      "rule_citation": null,
+      "source_sha256": "6cb209873ecb47fc2a764b2bcc3c2076b5c79ac06b7332b53ceb35783b19beca",
+      "verdict": "Safe"
+    },
+    "match_no_region": {
+      "contracts": "quirin-provider-onigmo",
+      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "diagnostics": [
+        "UnknownAlias { variable: \"reg\" }",
+        "unsupported:arguments do not match resource contract for `onig_match`"
+      ],
+      "entry": "match_no_region",
+      "rule_citation": null,
+      "source_sha256": "6cb209873ecb47fc2a764b2bcc3c2076b5c79ac06b7332b53ceb35783b19beca",
+      "verdict": "Unknown"
+    },
+    "match_region": {
+      "contracts": "quirin-provider-onigmo",
+      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "diagnostics": [],
+      "entry": "match_region",
+      "rule_citation": null,
+      "source_sha256": "6cb209873ecb47fc2a764b2bcc3c2076b5c79ac06b7332b53ceb35783b19beca",
+      "verdict": "Safe"
+    },
+    "names_each": {
+      "contracts": "quirin-provider-onigmo",
+      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "diagnostics": [],
+      "entry": "names_each",
+      "rule_citation": null,
+      "source_sha256": "6cb209873ecb47fc2a764b2bcc3c2076b5c79ac06b7332b53ceb35783b19beca",
+      "verdict": "Safe"
+    },
+    "names_kept": {
+      "contracts": "quirin-provider-onigmo",
+      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "diagnostics": [
+        "unsupported:call to `onig_foreach_name`: callback `names_keep` (from `names_keep`) has no contract in force (callback-uncontracted)"
+      ],
+      "entry": "names_kept",
+      "rule_citation": null,
+      "source_sha256": "6cb209873ecb47fc2a764b2bcc3c2076b5c79ac06b7332b53ceb35783b19beca",
+      "verdict": "Unknown"
+    },
+    "names_undeclared": {
+      "contracts": "quirin-provider-onigmo",
+      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "diagnostics": [
+        "unsupported:call to `onig_foreach_name`: the callback `f` is not a closed set of functions (formal) (callback-undecided)"
+      ],
+      "entry": "names_undeclared",
+      "rule_citation": null,
+      "source_sha256": "6cb209873ecb47fc2a764b2bcc3c2076b5c79ac06b7332b53ceb35783b19beca",
+      "verdict": "Unknown"
+    },
+    "region_arrays_only": {
+      "contracts": "quirin-provider-onigmo",
+      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "diagnostics": [
+        "unsupported:call to `onig_region_free` outside its declared literal-argument premise"
+      ],
+      "entry": "region_arrays_only",
+      "rule_citation": null,
+      "source_sha256": "6cb209873ecb47fc2a764b2bcc3c2076b5c79ac06b7332b53ceb35783b19beca",
+      "verdict": "Unknown"
+    },
+    "region_cycle": {
+      "contracts": "quirin-provider-onigmo",
+      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "diagnostics": [],
+      "entry": "region_cycle",
+      "rule_citation": null,
+      "source_sha256": "6cb209873ecb47fc2a764b2bcc3c2076b5c79ac06b7332b53ceb35783b19beca",
+      "verdict": "Safe"
+    },
+    "region_double_free": {
+      "contracts": "quirin-provider-onigmo",
+      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 114 }"
+      ],
+      "entry": "region_double_free",
+      "rule_citation": null,
+      "source_sha256": "6cb209873ecb47fc2a764b2bcc3c2076b5c79ac06b7332b53ceb35783b19beca",
+      "verdict": "Unsafe"
+    },
+    "region_leak": {
+      "contracts": "quirin-provider-onigmo",
+      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "diagnostics": [
+        "Leak { acquisition_line: 91 }"
+      ],
+      "entry": "region_leak",
+      "rule_citation": null,
+      "source_sha256": "6cb209873ecb47fc2a764b2bcc3c2076b5c79ac06b7332b53ceb35783b19beca",
+      "verdict": "Unsafe"
+    },
+    "region_variable_self": {
+      "contracts": "quirin-provider-onigmo",
+      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "diagnostics": [
+        "unsupported:call to `onig_region_free` outside its declared literal-argument premise"
+      ],
+      "entry": "region_variable_self",
+      "rule_citation": null,
+      "source_sha256": "6cb209873ecb47fc2a764b2bcc3c2076b5c79ac06b7332b53ceb35783b19beca",
+      "verdict": "Unknown"
+    },
+    "search_after_compile": {
+      "contracts": "quirin-provider-onigmo",
+      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "diagnostics": [
+        "unsupported:arguments do not match resource contract for `onig_search`"
+      ],
+      "entry": "search_after_compile",
+      "rule_citation": null,
+      "source_sha256": "6cb209873ecb47fc2a764b2bcc3c2076b5c79ac06b7332b53ceb35783b19beca",
+      "verdict": "Unknown"
+    },
+    "search_after_null_exit": {
+      "contracts": "quirin-provider-onigmo",
+      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "diagnostics": [
+        "unsupported:arguments do not match resource contract for `onig_search`"
+      ],
+      "entry": "search_after_null_exit",
+      "rule_citation": null,
+      "source_sha256": "6cb209873ecb47fc2a764b2bcc3c2076b5c79ac06b7332b53ceb35783b19beca",
+      "verdict": "Unknown"
+    },
+    "search_failed_compile": {
+      "contracts": "quirin-provider-onigmo",
+      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "diagnostics": [
+        "UnknownAlias { variable: \"reg\" }",
+        "unsupported:arguments do not match resource contract for `onig_search`"
+      ],
+      "entry": "search_failed_compile",
+      "rule_citation": null,
+      "source_sha256": "6cb209873ecb47fc2a764b2bcc3c2076b5c79ac06b7332b53ceb35783b19beca",
+      "verdict": "Unknown"
+    },
+    "search_member": {
+      "contracts": "quirin-provider-onigmo",
+      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "search_member",
+      "rule_citation": null,
+      "source_sha256": "6cb209873ecb47fc2a764b2bcc3c2076b5c79ac06b7332b53ceb35783b19beca",
+      "verdict": "Unknown"
+    },
+    "search_no_region": {
+      "contracts": "quirin-provider-onigmo",
+      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "diagnostics": [
+        "UnknownAlias { variable: \"reg\" }",
+        "unsupported:arguments do not match resource contract for `onig_search`"
+      ],
+      "entry": "search_no_region",
+      "rule_citation": null,
+      "source_sha256": "6cb209873ecb47fc2a764b2bcc3c2076b5c79ac06b7332b53ceb35783b19beca",
+      "verdict": "Unknown"
+    },
+    "search_null": {
+      "contracts": "quirin-provider-onigmo",
+      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "diagnostics": [
+        "unsupported:arguments do not match resource contract for `onig_search`"
+      ],
+      "entry": "search_null",
+      "rule_citation": null,
+      "source_sha256": "6cb209873ecb47fc2a764b2bcc3c2076b5c79ac06b7332b53ceb35783b19beca",
+      "verdict": "Unknown"
+    },
+    "search_region": {
+      "contracts": "quirin-provider-onigmo",
+      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "diagnostics": [],
+      "entry": "search_region",
+      "rule_citation": null,
+      "source_sha256": "6cb209873ecb47fc2a764b2bcc3c2076b5c79ac06b7332b53ceb35783b19beca",
+      "verdict": "Safe"
+    },
+    "search_region_after_free": {
+      "contracts": "quirin-provider-onigmo",
+      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "diagnostics": [
+        "UnknownAlias { variable: \"reg\" }",
+        "UnknownAlias { variable: \"region\" }"
+      ],
+      "entry": "search_region_after_free",
+      "rule_citation": null,
+      "source_sha256": "6cb209873ecb47fc2a764b2bcc3c2076b5c79ac06b7332b53ceb35783b19beca",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "onigmo_user_crate_fixtures"
+}

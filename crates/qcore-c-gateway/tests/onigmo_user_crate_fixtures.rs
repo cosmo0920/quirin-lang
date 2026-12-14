@@ -25,6 +25,13 @@
 //! (C06.2), the version range (rule 53) nor the plugin firewall (rule 10h)
 //! is evaluated here, so an admitted row is the host's `Safe`, which the
 //! audit routes publish `Pending` behind the crate's checker.
+//!
+//! Card FQ-25 (OWNED-NULLABLE-NULL-CONSTANT-ACTUAL) migrated the suite to
+//! `locks/onigmo_user_crate_fixtures.verdicts.lock` (every fixture row's
+//! verdict and diagnostics).
+
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use std::collections::BTreeMap;
 
@@ -370,6 +377,15 @@ fn contracts() -> ResourceContracts {
 
 /// A function's row: its status and every diagnostic, as text.
 fn row(name: &str, contracts: &ResourceContracts) -> (AnalysisStatus, Vec<String>) {
+    let (status, leaves, _) = row_with_keys(name, contracts);
+    (status, leaves)
+}
+
+/// [`row`], plus every diagnostic as a verdict-lock key.
+fn row_with_keys(
+    name: &str,
+    contracts: &ResourceContracts,
+) -> (AnalysisStatus, Vec<String>, Vec<String>) {
     let text = format!("{HEADER}{FIXTURES}");
     let outcome = analyze_unrestricted_c11(
         &C11TranslationUnit {
@@ -396,7 +412,17 @@ fn row(name: &str, contracts: &ResourceContracts) -> (AnalysisStatus, Vec<String
             other => format!("{other:?}"),
         })
         .collect();
-    (row.status, leaves)
+    let keys = row
+        .diagnostics
+        .iter()
+        .map(|diagnostic| match &diagnostic.kind {
+            LegacyDiagnosticKind::Unsupported { description } => {
+                format!("unsupported:{description}")
+            }
+            other => format!("{other:?}"),
+        })
+        .collect();
+    (row.status, leaves, keys)
 }
 
 fn has(leaves: &[String], word: &str) -> bool {
@@ -560,4 +586,70 @@ fn refusal_reasons() {
     reason("names_kept", "callback `names_keep`");
     reason("names_undeclared", "callback-undecided");
     reason("end_library", "uncontracted function `onig_end`");
+}
+
+/// Every fixture function, in source order.
+const ROWS: [&str; 27] = [
+    "init_once",
+    "compile_frame",
+    "compile_fluent_bit",
+    "compile_leak",
+    "compile_use_after_free",
+    "compile_double_free",
+    "search_failed_compile",
+    "destroy",
+    "region_cycle",
+    "region_leak",
+    "region_arrays_only",
+    "region_variable_self",
+    "region_double_free",
+    "search_region",
+    "search_region_after_free",
+    "match_region",
+    "match_no_region",
+    "search_no_region",
+    "backref",
+    "names_each",
+    "names_kept",
+    "names_undeclared",
+    "end_library",
+    "search_member",
+    "search_null",
+    "search_after_compile",
+    "search_after_null_exit",
+];
+
+/// Every fixture row's verdict, pinned by
+/// `locks/onigmo_user_crate_fixtures.verdicts.lock`.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let mut named = MODULES.to_vec();
+    named.push(("candidates.qv", CANDIDATES));
+    let contracts_sha = verdict_lock::canonical_contracts_sha256(&named);
+    let contracts = contracts();
+    let text = format!("{HEADER}{FIXTURES}");
+    let mut session = verdict_lock::VerdictLockSession::new("onigmo_user_crate_fixtures");
+    for name in ROWS {
+        let (status, _, keys) = row_with_keys(name, &contracts);
+        let verdict = match status {
+            AnalysisStatus::Safe => "Safe",
+            AnalysisStatus::Unsafe => "Unsafe",
+            AnalysisStatus::Unknown => "Unknown",
+            AnalysisStatus::Pending => "Pending",
+        };
+        session.record(
+            name,
+            name,
+            "quirin-provider-onigmo",
+            &contracts_sha,
+            &text,
+            verdict,
+            keys,
+        );
+    }
+    assert_eq!(session.len(), 27);
+    session.verify_or_emit(include_str!("locks/onigmo_user_crate_fixtures.verdicts.lock"));
 }
