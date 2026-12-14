@@ -1,0 +1,130 @@
+{
+ "fluent_bit_revision": "26af7778b95dcdd148e4abe7afdddc94a7a2dcd7",
+ "moved_rows": [
+  [
+   "plugins/processor_fts/fts_values.c",
+   "new_integer",
+   "Unsafe",
+   "Unknown"
+  ]
+ ],
+ "moved_rows_meaning": "rows whose status or diagnostics differ (contract_dependencies and hypothesis_context carry the binary identity and are not compared)",
+ "rows": [
+  {
+   "base": "Unsafe",
+   "base_leaves": [
+    {
+     "category": "leak",
+     "description": "live obligation acquired at plugins/processor_fts/fts_values.c:1405",
+     "origin": "plugins/processor_fts/fts_values.c:1413"
+    },
+    {
+     "category": "leak",
+     "description": "live obligation acquired at plugins/processor_fts/fts_values.c:1409",
+     "origin": "plugins/processor_fts/fts_values.c:1413"
+    }
+   ],
+   "function": "new_integer",
+   "moved": true,
+   "tip": "Unknown",
+   "tip_leaves": [
+    {
+     "category": "unsupported",
+     "description": "leak of the line 25033 acquisition rests on two uncorrelated `*__errno_location()` observations (`!= 34` before it, `== 34` after it): reachable only if a call between them stores 34, and no write-set of `*__errno_location()` is in force (rule 5h)",
+     "origin": "plugins/processor_fts/fts_values.c:1413"
+    },
+    {
+     "category": "unsupported",
+     "description": "leak of the line 25037 acquisition rests on two uncorrelated `*__errno_location()` observations (`!= 34` before it, `== 34` after it): reachable only if a call between them stores 34, and no write-set of `*__errno_location()` is in force (rule 5h)",
+     "origin": "plugins/processor_fts/fts_values.c:1413"
+    }
+   ],
+   "unit": "plugins/processor_fts/fts_values.c"
+  },
+  {
+   "base": "Unsafe",
+   "base_leaves": [
+    {
+     "category": "leak",
+     "description": "live obligation acquired at plugins/processor_opentelemetry_envelope/otel_envelope.c:217",
+     "origin": "plugins/processor_opentelemetry_envelope/otel_envelope.c:223"
+    }
+   ],
+   "function": "metrics_add_kvlist",
+   "moved": false,
+   "tip": "Unsafe",
+   "tip_leaves": [
+    {
+     "category": "leak",
+     "description": "live obligation acquired at plugins/processor_opentelemetry_envelope/otel_envelope.c:217",
+     "origin": "plugins/processor_opentelemetry_envelope/otel_envelope.c:223"
+    }
+   ],
+   "unit": "plugins/processor_opentelemetry_envelope/otel_envelope.c"
+  },
+  {
+   "base": "Unsafe",
+   "base_leaves": [
+    {
+     "category": "leak",
+     "description": "live obligation acquired at plugins/processor_labels/labels.c:305",
+     "origin": "plugins/processor_labels/labels.c:318"
+    }
+   ],
+   "function": "process_label_modification_kvlist_setting",
+   "moved": false,
+   "tip": "Unsafe",
+   "tip_leaves": [
+    {
+     "category": "leak",
+     "description": "live obligation acquired at plugins/processor_labels/labels.c:305",
+     "origin": "plugins/processor_labels/labels.c:318"
+    }
+   ],
+   "unit": "plugins/processor_labels/labels.c"
+  }
+ ],
+ "runs": {
+  "base": {
+   "binary_sha256": "83323e432d7f4322df83e240192c195e75950b26c45a1d36d1bf1ae8ebe72cd0",
+   "exit": 0,
+   "report_bytes": 682392,
+   "report_sha256": "c80923a97aa0a10235fa85f2f048c4c1146035bee77711ae3ad82e864116d41f",
+   "source_commit": "31a4bc13c"
+  },
+  "tip": {
+   "binary_sha256": "a042d9498911830d6c87cc6eb035a8c2f6dd1f127c1d8718b492cd14be1ff54f",
+   "exit": 0,
+   "report_bytes": 682880,
+   "report_sha256": "206141e604bd573e6ef644d2a5f8ddfe00655de51b0de82fd95aa0251ae5ac88",
+   "source_commit": "8c2e0ab87"
+  }
+ },
+ "schema": "cb-5-rows/1",
+ "totals": {
+  "base": {
+   "Safe": 11,
+   "Unknown": 106,
+   "Unsafe": 3
+  },
+  "tip": {
+   "Safe": 11,
+   "Unknown": 107,
+   "Unsafe": 2
+  }
+ },
+ "units": {
+  "plugins/processor_fts/fts_values.c": {
+   "base": "Unsafe",
+   "tip": "Unknown"
+  },
+  "plugins/processor_labels/labels.c": {
+   "base": "Unsafe",
+   "tip": "Unsafe"
+  },
+  "plugins/processor_opentelemetry_envelope/otel_envelope.c": {
+   "base": "Unsafe",
+   "tip": "Unsafe"
+  }
+ }
+}

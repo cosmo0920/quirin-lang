@@ -787,6 +787,31 @@ admission and scalar forgetting; [report](../reports/w48-bottom-up-batch5/README
     correspondence remain premises 28.
     [Report](../reports/archive/language-and-tooling/builtin-expect-null-test/README.md).
 
+    **Amendment (CB-5): uncorrelated observations refuse a leak.** Because
+    the scalar accessor decision keeps both successors, two observations of
+    one object are explored independently. A `Leak` whose acquisition is
+    reached only after a `*F() != K` edge (a must fact: any other reference
+    to `F`, an explicit `errno = …` among them, or an `== K` edge resets it)
+    and whose every path to the reporting exit then takes a `*F() == K` edge
+    with no other reference to `F` in between is reachable only if a call
+    between the reads stores `K`. No contract in force states such a store
+    (`libc/errno.qv` is custody only; C11 7.5p3 lets library calls set
+    `errno`), so the path is neither infeasible nor validated: the leak is
+    published as an `Unsupported` refusal naming both comparisons
+    (`legacy_observation_leak.rs`, after the work list settles), and the
+    function is `Unknown`, never `Safe`. The builder records each admitted
+    observation's decision node and its `== K` edge
+    (`LegacyCfg::scalar_observations`, omitted when empty) only where that
+    node branches to exactly its two edges; a leak meeting no observed pair
+    keeps its leaf, and a refusal is per leak. A genuine leak whose
+    intervening call does store `K` (`strtol`'s `ERANGE`) is refused the same
+    way: no `errno` write-set is modelled (follow-up
+    `CUSTODY-BREAKAGE-ERRNO-WRITE-SET`). `QCore.ObservationLeakRefusal` proves
+    that two reads disagree only if `K` is stored between them, that one
+    store realises the path, the transition table and the three-fact decision
+    (both bound to Rust by vectors), and that a refused or unrefused leak is
+    never `Safe`. [Report](../reports/cb-5-errno-correlation/README.md).
+
 <a id="constraint-5i"></a>
 
 5i. **An assignment's destination is its whole left-hand side.**

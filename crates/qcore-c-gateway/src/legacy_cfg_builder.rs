@@ -34,6 +34,9 @@ pub(super) struct CfgBuilder {
     /// Card CB-2 (rule 11qc): the branch node of each `if` whose condition
     /// the parser read as a pure conjunction, keyed by its `if` token.
     pub(super) guard_nodes: BTreeMap<usize, LegacyNodeId>,
+    /// Card CB-5 (rule 5h): the scalar observations' decision nodes.
+    pub(super) scalar_observations:
+        BTreeMap<LegacyNodeId, crate::scalar_accessor_condition::Observation>,
 }
 
 #[derive(Default)]
@@ -59,6 +62,7 @@ impl CfgBuilder {
             switch_cases: Vec::new(),
             cell_tests: BTreeMap::new(),
             guard_nodes: BTreeMap::new(),
+            scalar_observations: BTreeMap::new(),
         };
         let exit = builder.push(LegacyInstruction::NoOp, Vec::new(), 0, true);
         let entry = builder.compile_sequence(statements, exit);
@@ -88,6 +92,7 @@ impl CfgBuilder {
             bound_untracked_roots: Default::default(),
             correlated_guards: Default::default(),
             untracked_member_stores: Default::default(),
+            scalar_observations: builder.scalar_observations,
         };
         (cfg, builder.guard_nodes)
     }

@@ -35,6 +35,35 @@ pub(crate) fn eligible(
 /// the comparison retains both successors. No actual, write or other read
 /// can be hidden inside the scalar observation.
 pub(crate) fn callee(texts: &[&str]) -> Option<usize> {
+    parts(texts).map(|(at, _, _)| at)
+}
+
+/// Card **CB-5** (rule 5h, the uncorrelated-observation leak refusal): what
+/// one admitted leaf observes. The leaf's decision node keeps both
+/// successors and refines neither; this records only which of them is the
+/// edge on which `*callee() == literal` holds (`0`, the leaf's true edge, for
+/// `==`; `1` for `!=`). No value is inferred from it: it is read by
+/// `legacy_observation_leak.rs` alone, to name the comparison a leak path
+/// takes, never to remove a successor.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+pub struct Observation {
+    pub callee: String,
+    pub literal: String,
+    pub equal_edge: usize,
+}
+
+/// The observation of an admitted leaf: exactly the shape [`callee`] admits.
+pub(crate) fn observation(texts: &[&str]) -> Option<Observation> {
+    let (at, first, literal) = parts(texts)?;
+    Some(Observation {
+        callee: texts[at].to_owned(),
+        literal: literal.to_owned(),
+        equal_edge: usize::from(first == "!"),
+    })
+}
+
+/// The callee's index, the comparison's first token and the literal.
+fn parts<'a>(texts: &[&'a str]) -> Option<(usize, &'a str, &'a str)> {
     let mut start = 0;
     let mut end = texts.len();
     while texts.get(start) == Some(&"(") {
@@ -78,7 +107,7 @@ pub(crate) fn callee(texts: &[&str]) -> Option<usize> {
     {
         return None;
     }
-    Some(start + offset)
+    Some((start + offset, first, literal))
 }
 
 #[cfg(test)]
@@ -101,6 +130,28 @@ mod tests {
                 bits == 31
             );
         }
+    }
+
+    #[test]
+    fn an_observation_names_its_equal_edge() {
+        for (text, equal_edge) in [
+            ("( * slot ( ) ) = = 34", 0),
+            ("* slot ( ) ! = 34", 1),
+            ("( ( * slot ( ) ) ! = 34 )", 1),
+        ] {
+            let tokens = text.split_whitespace().collect::<Vec<_>>();
+            assert_eq!(
+                observation(&tokens),
+                Some(Observation {
+                    callee: "slot".to_owned(),
+                    literal: "34".to_owned(),
+                    equal_edge,
+                }),
+                "{text}"
+            );
+        }
+        let refused = "( * slot ( ) ) + 34".split_whitespace().collect::<Vec<_>>();
+        assert_eq!(observation(&refused), None);
     }
 
     #[test]

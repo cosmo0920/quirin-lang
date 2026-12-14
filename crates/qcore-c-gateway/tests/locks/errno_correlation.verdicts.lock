@@ -1,0 +1,104 @@
+{
+  "cases": {
+    "kept_01_explicit_store_between": {
+      "contracts": "errno_correlation",
+      "contracts_sha256": "7dc7f0cd96b9ff6c40639165806111e67a11a5a2a3884704696bf24ce609c249",
+      "diagnostics": [
+        "leak"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f2f0ed9550d6b66dcbc9911af5932d62f6ec24589982f00be63c07aab050c1b3",
+      "verdict": "Unsafe"
+    },
+    "kept_02_unguarded_acquisition": {
+      "contracts": "errno_correlation",
+      "contracts_sha256": "7dc7f0cd96b9ff6c40639165806111e67a11a5a2a3884704696bf24ce609c249",
+      "diagnostics": [
+        "leak"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7c7f6be18de413620ff9d7af466910bb2c6c23763a1ba80c3238815ced5b88ce",
+      "verdict": "Unsafe"
+    },
+    "kept_03_different_literals": {
+      "contracts": "errno_correlation",
+      "contracts_sha256": "7dc7f0cd96b9ff6c40639165806111e67a11a5a2a3884704696bf24ce609c249",
+      "diagnostics": [
+        "leak"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "1effd6b01087db4fa667ff3d4d7e6d10886e7b01141cffd0b5d9378aaf57a875",
+      "verdict": "Unsafe"
+    },
+    "kept_04_exit_not_reobserved": {
+      "contracts": "errno_correlation",
+      "contracts_sha256": "7dc7f0cd96b9ff6c40639165806111e67a11a5a2a3884704696bf24ce609c249",
+      "diagnostics": [
+        "leak"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "576fcd9c6d3cfb19bf26aaf6d7190f2c4c740f98074bb15520f994edb007818c",
+      "verdict": "Unsafe"
+    },
+    "kept_05_refused_beside_a_real_leak": {
+      "contracts": "errno_correlation",
+      "contracts_sha256": "7dc7f0cd96b9ff6c40639165806111e67a11a5a2a3884704696bf24ce609c249",
+      "diagnostics": [
+        "leak",
+        "unsupported:leak of the line N acquisition rests on two uncorrelated `*__errno_location()` observations (`!= 34` before it, `== 34` after it): reachable only if a call between them stores 34, and no write-set of `*__errno_location()` is in force (rule 5h)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "29140b8af55adf3b9d31a96fb8536a55d3b20c3f7f3066b7225634d90ba96e9c",
+      "verdict": "Unsafe"
+    },
+    "refused_01_ternary_new_integer_shape": {
+      "contracts": "errno_correlation",
+      "contracts_sha256": "7dc7f0cd96b9ff6c40639165806111e67a11a5a2a3884704696bf24ce609c249",
+      "diagnostics": [
+        "unsupported:leak of the line N acquisition rests on two uncorrelated `*__errno_location()` observations (`!= 34` before it, `== 34` after it): reachable only if a call between them stores 34, and no write-set of `*__errno_location()` is in force (rule 5h)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "8af40ed4184404a887d80318213a7fc59a2ed385df1dc5a169d0d0b0912527cf",
+      "verdict": "Unknown"
+    },
+    "refused_02_if_else_arms": {
+      "contracts": "errno_correlation",
+      "contracts_sha256": "7dc7f0cd96b9ff6c40639165806111e67a11a5a2a3884704696bf24ce609c249",
+      "diagnostics": [
+        "unsupported:leak of the line N acquisition rests on two uncorrelated `*__errno_location()` observations (`!= 34` before it, `== 34` after it): reachable only if a call between them stores 34, and no write-set of `*__errno_location()` is in force (rule 5h)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a5fba49b33f959d98f488a30f62d04db6e93fcb67577824d7c4cdafc6898ad5f",
+      "verdict": "Unknown"
+    },
+    "refused_03_unequal_spelling": {
+      "contracts": "errno_correlation",
+      "contracts_sha256": "7dc7f0cd96b9ff6c40639165806111e67a11a5a2a3884704696bf24ce609c249",
+      "diagnostics": [
+        "unsupported:leak of the line N acquisition rests on two uncorrelated `*__errno_location()` observations (`!= 34` before it, `== 34` after it): reachable only if a call between them stores 34, and no write-set of `*__errno_location()` is in force (rule 5h)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5a76486cd529ffc80024aa3737f48c5c5bbf3a37bd1351457b05cbdaf7730b41",
+      "verdict": "Unknown"
+    },
+    "safe_01_released_on_the_error_exit": {
+      "contracts": "errno_correlation",
+      "contracts_sha256": "7dc7f0cd96b9ff6c40639165806111e67a11a5a2a3884704696bf24ce609c249",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c95015890084c17e8c77e9cf09d03410eeb0eb0dd821ca480ff5dcd78565b66d",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "errno_correlation"
+}

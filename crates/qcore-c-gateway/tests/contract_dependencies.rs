@@ -157,6 +157,7 @@ fn row(function: &str, applied: &[&str]) -> LegacyFunctionSummary {
             bound_untracked_roots: Default::default(),
             correlated_guards: Default::default(),
             untracked_member_stores: Default::default(),
+            scalar_observations: Default::default(),
         },
         exits: Vec::new(),
         counted_users: Vec::new(),

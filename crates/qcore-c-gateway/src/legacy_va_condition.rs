@@ -142,6 +142,10 @@ impl Parser<'_> {
                 successors: vec![Target::True, Target::False],
             }],
         };
-        Some(Box::new(ConditionPlan { nodes, entry: 0 }))
+        Some(Box::new(ConditionPlan {
+            nodes,
+            entry: 0,
+            observations: Default::default(),
+        }))
     }
 }
