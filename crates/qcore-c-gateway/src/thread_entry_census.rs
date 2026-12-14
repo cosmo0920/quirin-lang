@@ -1368,6 +1368,7 @@ pub fn read_program_premised(
     typed: Option<&crate::typed_dispatch_census::TypedFacts>,
     premises: Option<&PremiseInputs>,
 ) -> CensusReading {
+    crate::census_progress::note(|| format!("thread-entry census: begin, {} file(s)", files.len()));
     let macros = files
         .iter()
         .map(|source| macro_definitions(&source.text))
@@ -1902,6 +1903,12 @@ pub fn read_program_premised(
             }
         }
     }
+    crate::census_progress::note(|| {
+        format!(
+            "thread-entry census: files read, {} definition(s)",
+            definitions.len()
+        )
+    });
     // Hop C: each entry's hand-off, its single switch back to the resumer
     // outside any loop. Its calls up to the switch run in the constructor.
     let mut handoffs: BTreeMap<usize, (usize, usize)> = BTreeMap::new();
@@ -2348,6 +2355,7 @@ pub fn read_program_premised(
     };
     program.engine_dispatcher = dispatcher(ReadMode::NonThreaded);
     program.worker_dispatcher = dispatcher(ReadMode::Threaded);
+    crate::census_progress::note(|| "thread-entry census: read".to_owned());
     program
 }
 

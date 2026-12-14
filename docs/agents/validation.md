@@ -314,8 +314,14 @@ One job cannot starve the host (requirement R11 of
   (`limits`). The script samples the command's process tree (the child and its
   descendants, every 10 s). `--stall-timeout D` stops the command when, for
   `D`, no process of the tree changed its `/proc/<pid>/io` counters (output is
-  a `write` and counts), no process started or ended, and the
-  `--progress-file` (when given) kept its size and mtime; `--deadline D` stops
+  a `write` and counts), no process started or ended, and the progress
+  file kept its size and mtime: `--progress-file`, else one
+  `QCORE_AUDIT_PROGRESS_FILE` already names, else, under a stall timeout,
+  `<receipt>.progress` (removed afterwards), exported to the command as
+  `QCORE_AUDIT_PROGRESS_FILE`. `quirin-audit` rewrites it on every progress
+  event, including each stage and C5 test root of the 10p/10q sync pre-pass,
+  which otherwise runs for hours with no I/O (card
+  `AUDIT-SLOT-STALL-STOPS-CPU-BOUND-PREPASS`); `--deadline D` stops
   it `D` after it started, slot wait excluded. Defaults: `audit` 2 h stall and
   no wall-clock deadline; `rust-suite` and `lean` neither. A measured pinned
   corpus route runs about 2 h with steady I/O, and the observed runaway spun
