@@ -834,14 +834,18 @@ impl Parser<'_> {
             }
             // Card RETENTION-NULL-CONSTANT-ACTUAL (rule 12t, amended in
             // place): a null pointer constant designates no object, so
-            // nothing is retained, whatever the holder.
-            if null_retention(actual(retention.retained)) {
+            // nothing is retained, whatever the holder. Card FQ-34: never
+            // for a retained descriptor, whose `0` is an open descriptor.
+            if !retention.descriptor && null_retention(actual(retention.retained)) {
                 continue;
             }
             let retained_text = actual(retention.retained).map(|a| a.join(" "));
-            let retained = self
-                .retained_spelling(actual(retention.retained))
-                .or_else(|| self.static_object_spelling(actual(retention.retained)));
+            let retained = if retention.descriptor {
+                self.descriptor_spelling(actual(retention.retained))
+            } else {
+                self.retained_spelling(actual(retention.retained))
+                    .or_else(|| self.static_object_spelling(actual(retention.retained)))
+            };
             let held = match retention.holder {
                 RetentionHolder::Global => Some((HolderSpelling::Global, "global".to_owned())),
                 RetentionHolder::Result => Some((HolderSpelling::Result, "result".to_owned())),
@@ -1316,6 +1320,22 @@ impl Parser<'_> {
                 }),
             _ => None,
         }
+    }
+
+    /// Card **FQ-34** (`OPENSSL-DESCRIPTOR-RETENTION`, rule 12t, amended in
+    /// place): a retained descriptor's actual, read as a descriptor name
+    /// only ([`crate::retention_descriptor::descriptor_name`]): an unrebound
+    /// formal declared once (the caller's descriptor, unless this body holds
+    /// custody of it) or any other plain name (one tracked live identity, or
+    /// undecided). No literal, null constant, static object, frame object or
+    /// interior is read: every other spelling is undecided.
+    fn descriptor_spelling(&self, actual: Option<&[&str]>) -> Option<RetainedSpelling> {
+        let name = crate::retention_descriptor::descriptor_name(actual?)?;
+        Some(if self.one_declaration_formal(name) {
+            RetainedSpelling::Formal(name.to_owned())
+        } else {
+            RetainedSpelling::Name(name.to_owned())
+        })
     }
 
     /// Card **FQ-13** (`RETENTION-FILE-SCOPE-OBJECT-ADDRESS`, rule 12t,

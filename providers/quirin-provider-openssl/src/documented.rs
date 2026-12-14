@@ -215,6 +215,11 @@ pub enum Premise {
         callback: usize,
         arguments: &'static [Option<usize>],
     },
+    /// Card **FQ-34** (`OPENSSL-DESCRIPTOR-RETENTION`, C04.14): `ensures
+    /// normal resource_kind(fd, descriptor)` beside the shape's retention of
+    /// the `i32` at this position: the holder keeps the caller's descriptor
+    /// (`SSL_set_fd`), which stays the caller's (`resource_borrowed`).
+    DescriptorKind(usize),
 }
 
 /// The name of the unstated-slots premise.
@@ -1099,6 +1104,15 @@ pub const EX_DATA_AUDIT: &[(&str, ExData)] = &[
             classes: &["BIO"],
             how: "resets the record layer (RECORD_LAYER_reset, 3.5 sources), freeing and \
                   creating memory BIOs",
+        },
+    ),
+    (
+        "SSL_set_fd",
+        // Card FQ-34.
+        ExData::Runs {
+            classes: &["BIO"],
+            how: "creates a socket (QUIC: datagram) BIO and frees the SSL's previous read and \
+                  write BIO chains (SSL_set_bio, ssl_lib.c 3.5.5)",
         },
     ),
     (
@@ -3512,6 +3526,24 @@ const SESSION_TICKET_CB: &[Premise] = &[Premise::SlotRegistered {
 /// object of an ex_data class ([`EX_DATA_AUDIT`]).
 const EX_DATA_ONLY: &[Premise] = &[Premise::ExDataCallbacks];
 
+/// Card **FQ-34** (`OPENSSL-DESCRIPTOR-RETENTION`): `SSL_set_fd(s, fd)`. The
+/// SSL at 0 keeps the caller's descriptor at 1 (the shape's retention, with
+/// its `descriptor` kind); installing the new BIO frees the SSL's previous
+/// BIO chains, which runs their callbacks, method destroy functions and
+/// ex_data free callbacks as `BIO_free` does ([`BIO_FREED`]), and removing
+/// the output buffering BIO forwards a `BIO_CTRL_POP` to the old write BIO's
+/// method ctrl (`bf_buff.c`, 3.5.5). The new BIO's method is built in.
+const SSL_FD_SET: &[Premise] = &[
+    Premise::BioFreeCallbacks,
+    Premise::ExDataCallbacks,
+    BIO_SLOTS[0],
+    BIO_SLOTS[1],
+    BIO_SLOTS[2],
+    BIO_SLOTS[9],
+    BIO_SLOTS[11],
+    Premise::DescriptorKind(1),
+];
+
 /// Card **OPENSSL-INNER-FREES-SILENT-METHOD-CALLBACKS**: a call that is not a
 /// free but frees a key or certificate inside (a replaced one, or one it read
 /// and does not keep) names the unstated-slots premise in the statement of a
@@ -4361,6 +4393,16 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
             slot: "ssl_ctx_st.cert_cb",
             retains: Some(2),
         },
+    ),
+    // Card FQ-34 (OPENSSL-DESCRIPTOR-RETENTION): no HISTORY entry on any
+    // series' page, so the bound is the oldest series checked.
+    with(
+        "SSL_set_fd",
+        "SSL_set_fd",
+        "1.0.2",
+        DOC_1_0_2,
+        Retains { item: 1, holder: 0 },
+        SSL_FD_SET,
     ),
     entry(
         "SSL_set_generate_session_id",

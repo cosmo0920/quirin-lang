@@ -88,6 +88,9 @@ inductive Shape where
 inductive Premise where
   | nullArgument (p : Nat)
   | registeredCallbacks
+  /-- Card FQ-34: `resource_kind(p, descriptor)` beside a retention of the
+  `i32` at `p` (`documented::Premise::DescriptorKind`). -/
+  | descriptorKind (p : Nat)
   deriving DecidableEq, Repr
 
 /-- The clauses (less the selector, revision and range, common to all). -/
@@ -102,11 +105,13 @@ inductive Clause where
   | retainedBy (item holder : Nat)
   | nullPremise (p : Nat)
   | callbacksPremise
+  | descriptorKind (p : Nat)
   deriving DecidableEq, Repr
 
 def premiseClause : Premise → Clause
   | .nullArgument p => .nullPremise p
   | .registeredCallbacks => .callbacksPremise
+  | .descriptorKind p => .descriptorKind p
 
 /-- Every parameter is borrowed except a non-counted release's own. -/
 def parameterClause : Shape → Nat → Clause
@@ -194,6 +199,18 @@ theorem retention_keeps_item_borrowed (item holder arity : Nat) (ps : List Premi
   · exact (premise_never_custody r item n).1 hr
   · simp [parameterClause] at hi
   · simp [shapeClauses] at hc
+
+/-- Card FQ-34 (`OPENSSL-DESCRIPTOR-RETENTION`): a retention of a descriptor
+(`SSL_set_fd`) keeps the descriptor borrowed, states its retention and its
+`descriptor` kind, and never releases it. -/
+theorem descriptor_retention_keeps_the_descriptor_borrowed (item holder arity : Nat)
+    (ps : List Premise) (h : item < arity) (hk : Premise.descriptorKind item ∈ ps) (n : Null) :
+    Clause.borrowed item ∈ expected (.retains item holder) arity ps ∧
+      Clause.retainedBy item holder ∈ expected (.retains item holder) arity ps ∧
+      Clause.descriptorKind item ∈ expected (.retains item holder) arity ps ∧
+      Clause.released item n ∉ expected (.retains item holder) arity ps := by
+  obtain ⟨hb, hr, hn⟩ := retention_keeps_item_borrowed item holder arity ps h n
+  exact ⟨hb, hr, mem_expected.mpr (Or.inl ⟨_, hk, rfl⟩), hn⟩
 
 /-- The clauses that take, release, keep or return custody. -/
 def custody : Clause → Bool

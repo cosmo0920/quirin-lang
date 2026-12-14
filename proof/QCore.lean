@@ -556,6 +556,7 @@ import QCore.ResultHolderRefusal
 import QCore.ResultSet
 import QCore.RetainedBy
 import QCore.RetainingCallMintedName
+import QCore.RetentionDescriptor
 import QCore.RetentionGuard
 import QCore.RetentionNullConstant
 import QCore.RetentionPath
@@ -735,6 +736,7 @@ import QCore.Vectors.OutlivingStoreRefusalVectors
 import QCore.Vectors.PremiseFlowConsumerVectors
 import QCore.Vectors.ReferenceBodyValidationVectors
 import QCore.Vectors.RefusedBindingPoisonVectors
+import QCore.Vectors.RetentionDescriptorVectors
 import QCore.Vectors.ReturnCastViewVectors
 import QCore.Vectors.ReturnExpressionEvaluationVectors
 import QCore.Vectors.ScalarGlobalAndMemberAddrVectors

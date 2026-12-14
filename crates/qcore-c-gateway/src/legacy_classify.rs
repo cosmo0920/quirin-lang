@@ -132,9 +132,26 @@ impl Parser<'_> {
         if let LegacyInstruction::ContractCall {
             function, nested, ..
         } = &instruction
-            && let Some(callee) = std::iter::once(function.as_str())
-                .chain(nested.iter().map(|nested| nested.function.as_str()))
-                .find(|callee| !self.declared_callees.contains(*callee))
+            && let Some(callee) =
+                std::iter::once(function.as_str())
+                    .chain(nested.iter().map(|nested| nested.function.as_str()))
+                    // Card FQ-34 (OPENSSL-DESCRIPTOR-RETENTION, rule 12t): a
+                    // retaining call carries its callee's minted name. Where the
+                    // callee's declaration retains a descriptor, it states its
+                    // effect on the descriptor it keeps (rule 12t decides it), so
+                    // the declared set is read under the callee's own name. Every
+                    // other retaining call keeps its minted name, and is refused
+                    // as before (follow-up RETAINING-CALL-DESCRIPTOR-BORROW).
+                    .map(|callee| {
+                        crate::retained_by::retained_callee(callee)
+                            .filter(|declared| {
+                                self.contracts.retaining_contract(declared).is_some_and(
+                                    |retaining| retaining.retentions.iter().any(|r| r.descriptor),
+                                )
+                            })
+                            .unwrap_or(callee)
+                    })
+                    .find(|callee| !self.declared_callees.contains(*callee))
         {
             self.restore_probe_state(saved);
             return LegacyInstruction::Unknown {

@@ -314,9 +314,9 @@ fn the_openssl_formulas_are_the_lean_definitions() {
     let lean_names: &[(&str, &[(&str, usize)])] = &[
         (
             // Card MISSING-CONTRACTS-53: EVP_default_properties_is_fips_enabled
-            // (31).
+            // (31). Card FQ-34: SSL_set_fd (32).
             "openssl_ex_data_callbacks",
-            &[("def exDataFormula : Raw :=", 31)],
+            &[("def exDataFormula : Raw :=", 32)],
         ),
         (
             "openssl_unstated_callback_slots",
@@ -340,16 +340,18 @@ fn the_openssl_formulas_are_the_lean_definitions() {
             ],
         ),
         (
+            // Card FQ-34: SSL_set_fd (11).
             "openssl_builtin_bio_methods",
-            &[("def builtinFormula : Raw :=", 10)],
+            &[("def builtinFormula : Raw :=", 11)],
         ),
         (
             "openssl_builtin_lookup_methods",
             &[("def builtinLookupFormula : Raw :=", 3)],
         ),
         (
+            // Card FQ-34: SSL_set_fd (3).
             "openssl_bio_free_callbacks",
-            &[("def bioFreeFormula : Raw :=", 2)],
+            &[("def bioFreeFormula : Raw :=", 3)],
         ),
         // Card OPENSSL-FREE-REMAINING-INDIRECT-CALLBACKS: on the eight frees
         // that run teardown functions and the fourteen calls that free inside.
@@ -386,7 +388,7 @@ fn the_openssl_formulas_are_the_lean_definitions() {
             "{name}: a statement matches no Lean definition"
         );
     }
-    assert_eq!(total, 108);
+    assert_eq!(total, 111);
 }
 
 /// Card SP3-SYMBOLIC-FLUENT-BIT-LIBC-PREMISES: the three modules of

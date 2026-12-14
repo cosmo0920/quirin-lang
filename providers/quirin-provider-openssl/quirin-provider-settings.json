@@ -758,6 +758,13 @@
     },
     {
       "functions": [
+        "SSL_set_fd"
+      ],
+      "module": "openssl/ssl_io.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
         "SSL_set_cert_cb"
       ],
       "module": "openssl/ssl_io.qv",
@@ -2473,6 +2480,17 @@
         "ptr<mut, u8>"
       ],
       "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_set_fd",
+      "module": "openssl/ssl_io.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {

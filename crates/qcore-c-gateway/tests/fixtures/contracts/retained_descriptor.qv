@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Card FQ-34 (OPENSSL-DESCRIPTOR-RETENTION, gateway rule 12t, contract spec
+// C04.14): synthetic `d_*` callees, one retaining a descriptor `fd` in a
+// `state` holder (the shape SSL_set_fd states), one in the program-lifetime
+// holder, and one retaining a pointer, for the control. Trusted test
+// assumptions, not facts about any library.
+
+extern fn d_alloc(n: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(n);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn d_free(p: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(p, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn d_open(path: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path);
+    ensures normal resource_return_owned(sentinel);
+    ensures normal resource_return_kind(descriptor);
+};
+
+extern fn d_close(fd: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(fd, valid);
+    ensures normal resource_kind(fd, descriptor);
+    ensures normal resource_return_none();
+};
+
+extern fn d_keep_fd(state: ptr<mut, u8>, fd: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(state);
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_kind(fd, descriptor);
+    ensures normal resource_retained_by(fd, state);
+    ensures normal resource_return_none();
+};
+
+extern fn d_global_fd(fd: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_kind(fd, descriptor);
+    ensures normal resource_retained_by(fd, global);
+    ensures normal resource_return_none();
+};
+
+extern fn d_reset(state: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(state);
+    ensures normal resource_holder_reset(state);
+    ensures normal resource_return_none();
+};
+
+extern fn d_keep(state: ptr<mut, u8>, src: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(state);
+    ensures normal resource_borrowed(src);
+    ensures normal resource_retained_by(src, state);
+    ensures normal resource_return_none();
+};

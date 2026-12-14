@@ -698,6 +698,12 @@
       "pinned_at": "2026-11-18T02:05:44Z"
     },
     {
+      "function": "SSL_set_fd",
+      "module": "openssl/ssl_io.qv",
+      "contract_sha256": "64eb6929fbecbe02535a9fbad670a25797a84de13458579425c4042395368659",
+      "pinned_at": "2026-12-14T16:07:43Z"
+    },
+    {
       "function": "SSL_set_generate_session_id",
       "module": "openssl/ssl_handshake_setters.qv",
       "contract_sha256": "fc1292e4ec2ece2be70f9ce3ebcebd6f3af072448105c2b5a1d54ff235166878",
