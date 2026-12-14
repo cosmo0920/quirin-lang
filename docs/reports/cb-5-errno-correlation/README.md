@@ -106,9 +106,26 @@ every helper; registered).
 
 ## 4. Production measurement (Fluent Bit `26af7778b95`)
 
-PENDING: the base and tip runs are queued in the shared audit lane; this
-section is completed from `private/repro/run-{base,tip}-*` by a records-only
-commit.
+`quirin-audit current` over the restricted database (3 units), base binary
+(`31a4bc13c`, sha256 `83323e43…`) and tip binary (`8c2e0ab87`, sha256
+`a042d949…`), both exit 0; digests and rows in [run/rows.json](run/rows.json).
+The source archive carries its pinned Git identity (`git init` plus a
+read-only `git fetch` of `26af7778b95` from the user's checkout); two earlier
+attempts are kept under `private/repro/attempt1-no-git` (every unit refused
+`stale-evidence`: no Git identity) and `attempt2-library-providers` (QI014: the
+fluent-bit core library providers need a checker package this worktree has not
+built); neither is evidence.
+
+| Site | Base verdict and leaf | Tip verdict and leaf | Reason |
+|---|---|---|---|
+| `fts_values.c` `new_integer` (row 7) | **Unsafe**: `leak` at 1413 of the acquisitions at 1405 and 1409 | **Unknown**: two rule 5h refusals at 1413 (`!= 34` before, `== 34` after) | the leak rests on two uncorrelated `errno` observations |
+| `otel_envelope.c` `metrics_add_kvlist` (TP control) | **Unsafe**: `leak` at 223 of 217 | **Unsafe**: the same leaf | no observation in the function |
+| `labels.c` `process_label_modification_kvlist_setting` (TP control) | **Unsafe**: `leak` at 318 of 305 | **Unsafe**: the same leaf | no observation in the function |
+
+Function rows: base 11 Safe / 106 Unknown / 3 Unsafe, tip 11 / 107 / 2. Units:
+`fts_values.c` Unsafe -> Unknown, the two control units Unsafe both sides.
+Exactly one row moved (`new_integer`), as predicted; no row moved toward
+`Safe`. Diagnostic counts: `leak` 4 -> 2, `unsupported` 668 -> 670.
 
 ## 5. Controls (`tests/errno_correlation.rs`, lock `errno_correlation`)
 
@@ -159,11 +176,18 @@ boundary 28); which calls store into `errno`.
 - The refusal reads exit nodes at the leak's line; a leak whose line also
   holds an unguarded exit keeps its leaf (fail-closed toward the accusation,
   never toward `Safe`).
+- **`CUSTODY-BREAKAGE-ERRNO-REFUSAL-LINE`** (registered): the refusal text
+  names the acquisition by the gateway's preprocessed line (`line 25033`),
+  while a `leak` leaf is presented with its source coordinate
+  (`fts_values.c:1405`). Presentation only; the verdict and the diagnostic's
+  own origin (`fts_values.c:1413`) are correct.
 
 ## 8. Findings
 
 - The `errno` observation route was already sound for `Safe`; the defect was
   only the accusation. No `Safe` moves.
+- The refusal's acquisition line is the preprocessed line, not the source
+  line (above).
 - Rule 5h's observation leaves the comparison literal unread on purpose; this
   card reads it only to decide whether two observations contradict, never to
   remove a successor.
@@ -178,4 +202,18 @@ plan builders, `docs/agents/rules/5h.md`, `docs/agents/gateway.md` and
 
 ## 10. Gate
 
-PENDING (filled by the records-only commit).
+Every command through `private/toolchain/env.sh` and `scripts/gate_slot.py`;
+logs under this worktree's `private/`.
+
+| Step | Exit | Counts |
+|---|---|---|
+| `scripts/gate_scope.py --base 31a4bc13c --out private/gate` on `4cf87dc2a` | 0 | 8 steps passed: submodules 0; fmt 0; Clippy 0; Lean 0 (658 audits, all: a proof root changed); Python 0 (933 tests); Rust suite 0 (767 units, 11,148 passed, 0 failed, 25 ignored, 4,521 s); both reevaluation probes 0 |
+| first attempt on `62d63e45a` | killed | stopped by me 4 min in (Lean only had run) after Windows Clippy found `useless_format` in the new test; fixed in `4cf87dc2a`; kept at `private/gate-attempt1-aborted` |
+| Windows-target Clippy (`CARGO_TARGET_DIR=private/win-target cargo clippy --workspace --all-targets --target x86_64-pc-windows-msvc --keep-going -- -D warnings`) on `62d63e45a` | 101 | the one lint above; after the fix, `-p qcore-c-gateway --all-targets` for both targets 0 |
+| `gate_lean.py --module QCore.ObservationLeakRefusal --audit AuditObservationLeakRefusal.lean` | 0 | 1 audit, no axioms beyond the standard three |
+| `cargo test -p qcore-c-gateway --lib` | 0 | 1,783 passed, 2 ignored |
+| `cargo test -p qcore-c-gateway` `errno_correlation`, `libc_reading_site_evidence`, `reading_site_domain`, `libc_reading_dependencies`, `branch_condition_calls`, `builtin_expect_null_test`, `contract_dependencies` | 0 | 7 binaries, 38 passed, 1 ignored, 0 failed (`private/targeted/integration.log`) |
+| `gateway_verdicts.py sync --suite errno_correlation`; `check --base 31a4bc13c` | 0 / 0 | 9 cases; 14 locks |
+| LLP64 scan (`git diff --name-only 31a4bc13c -- '*tests*'`) | 0 | 0 counted, 12 files |
+| `apply_amendments.py … --check`, `check_report_hygiene.py`, `build_docs_index.py`, `gen_rule_docs.py`, `gen_lean_roots.py` | 0 | |
+| production runs (§4), base / tip | 0 / 0 | |
