@@ -750,6 +750,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-08-libevent-core-profile-contract-spelling](fq-08-libevent-core-profile-contract-spelling/README.md) | FQ-08: LIBEVENT-CORE-PROFILE-CONTRACT-SPELLING |
 
+| [fq-09-user-load-path-checker-order](fq-09-user-load-path-checker-order/README.md) | FQ-09: USER-LOAD-PATH-CHECKER-ORDER |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [frame-holder-shadowed-name](archive/language-and-tooling/frame-holder-shadowed-name/README.md) | FRAME-HOLDER-SHADOWED-NAME |
