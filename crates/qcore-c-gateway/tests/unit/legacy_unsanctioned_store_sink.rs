@@ -59,7 +59,11 @@ fn withholding_only_adds_unresolved_sites() {
     let before = marked.clone();
     withhold(&mut marked, &BTreeSet::from([1]));
     assert_eq!(marked.resources, before.resources);
-    assert!(marked.unresolved_effect_sites.is_superset(&before.unresolved_effect_sites));
+    assert!(
+        marked
+            .unresolved_effect_sites
+            .is_superset(&before.unresolved_effect_sites)
+    );
     assert_eq!(
         marked.unresolved_effect_sites,
         BTreeSet::from([1, 4]),

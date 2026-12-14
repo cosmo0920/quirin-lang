@@ -112,10 +112,22 @@ pub(crate) const SINK_VECTORS: &[SinkVector] = &[
     // The cm_utils_variant_convert shape: a widened binding, every live site.
     ("widened", &[1, 2, 3], &[], Some((&[], true)), &[1, 2, 3]),
     // A widened binding leaves a released site alone.
-    ("widened-beside-released", &[1, 2], &[3], Some((&[], true)), &[1, 2]),
+    (
+        "widened-beside-released",
+        &[1, 2],
+        &[3],
+        Some((&[], true)),
+        &[1, 2],
+    ),
     // A known binding: its live targets only, another live site keeps its leak.
     ("known", &[1, 2], &[], Some((&[1], false)), &[1]),
-    ("known-two", &[1, 2, 3], &[], Some((&[1, 2], false)), &[1, 2]),
+    (
+        "known-two",
+        &[1, 2, 3],
+        &[],
+        Some((&[1, 2], false)),
+        &[1, 2],
+    ),
     // A known binding to a released site hands on nothing live.
     ("known-released", &[2], &[1], Some((&[1], false)), &[]),
     // An unbound value (`*out = q`, `q` untracked) hands on nothing.

@@ -1,0 +1,34 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "CB-1",
+ "base": "1e576b48c",
+ "measured_tip": "33b2d3f9b",
+ "increment_paragraph": "**CB-1 OUT-PARAMETER AS OWNERSHIP SINK** (2026-12-14; base `1e576b48c`; USER DIRECTION 2026-12-14 \"We have some custody breakage paths so we need to fix them\"). The external evaluation's row 1, Fluent Bit's `cm_utils_variant_convert` (26af7778), was a false-positive leak at `return FLB_TRUE;` after `*output_value = tmp;`. The store is refused (`store through `*output_value` without an out-parameter contract`). Rule 5l's refused hand-on withdraws only a stored binding's targets, and the state join had widened `tmp` past eight sites (targets cleared), so nothing was withdrawn and the exit accused the variants. Gateway rule 74q (`legacy_unsanctioned_store_sink.rs`, one hook in `legacy_transfer.rs`): at a refused unsanctioned out-slot store, every live identity the value may be (its live targets, or every live identity for an `unknown` binding) carries an unresolved effect. It only withdraws: the row keeps its refusal (`Unsafe` -> `Unknown`, never `Safe`); released identities, later leaks and leaks on paths avoiding the store keep their reports; callers keep reading the declaration. `QCore.UnsanctionedStoreSink` has 13 audited theorems bound to `SINK_VECTORS`. The new locked suite `tests/unsanctioned_store_sink.rs` has 17 cases; both Fluent Bit true-positive shapes and a caller that drops a declared delivery keep their leaks. No existing suite or pin moves. The transfer itself stays unmodelled for a widened body (CUSTODY-BREAKAGE-OUT-PARAMETER-SINK); HEAD's null guard (CUSTODY-BREAKAGE-WIDENED-NULL-GUARD) and rule 5l's other refused statements (REFUSED-HAND-ON-WIDENED-BINDING) are registered. ([report](../../reports/cb-1-out-parameter-sink/README.md))",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "CUSTODY-BREAKAGE-OUT-PARAMETER-SINK",
+   "operation": "register",
+   "title": "An owned value stored through a formal out slot by a body whose binding the join widened is withheld, not delivered",
+   "text": "Source: the external evaluation of 11 Fluent Bit processor leak findings (user, 2026-12-14), row 1, cm_utils_variant_convert (26af7778, plugins/processor_content_modifier/cm_utils.c:159-447). CB-1 (gateway rule 74q) withdrew the false leak: a refused `*X = V` store now withholds every live identity V may be, a widened binding included, so the row is Unknown with the store refusal as its leaf. What remains is the transfer itself: the declared disposition (ne 0 -> resource_out(output_value, nullable)) is read by rule 12s(2)'s class row only when the whole restricted body validates Safe, and this body keeps the widening (more than MAX_ALIAS_TARGETS = 8 sites on `tmp`), the errno indirect read and UnknownAlias input_value/tmp. DISCHARGE: a class-row reading that delivers a slot whose value is a join of fresh sites each delivered exactly once (a per-site or per-path out-slot observation instead of the widened binding), with Lean parity, measured on this row; or a record that widened bodies stay Unknown.",
+   "source": "docs/reports/cb-1-out-parameter-sink/README.md",
+   "recorded_by": "CB-1"
+  },
+  {
+   "id": "CUSTODY-BREAKAGE-WIDENED-NULL-GUARD",
+   "operation": "register",
+   "title": "A null guard over a binding the join widened accuses every site it may hold",
+   "text": "Source: the external evaluation (user, 2026-12-14), row 1 at Fluent Bit HEAD 11b1abf9c, where dafdf395f added `if (!tmp) return CFL_FALSE;` before `*output_value = tmp;` in cm_utils_variant_convert. Measured by CB-1 on the verbatim preprocessed body with the guard inserted: the guard's null edge is read over the widened `tmp` (unknown, targets cleared), which cannot be refined, so the return on that edge accuses every live site `tmp` may hold (24 leak leaves at the guard, base and tip); rule 74q does not touch it (no refused store on that edge). Not on the live pin set (26af7778 has no guard), so no corpus row moves today. DISCHARGE: a null test of a widened binding that refines per acquisition (the site whose result was just tested) or refuses rather than accuses, with fixtures and Lean parity; re-measure the row when the pins move past dafdf395f.",
+   "source": "docs/reports/cb-1-out-parameter-sink/README.md",
+   "recorded_by": "CB-1"
+  },
+  {
+   "id": "REFUSED-HAND-ON-WIDENED-BINDING",
+   "operation": "register",
+   "title": "Rule 5l's refused hand-on withdraws nothing for a widened binding outside rule 74q's store",
+   "text": "Found by CB-1: refused_operands::handed_sites reads only a handed place's targets, and the state join clears the targets of a binding it widens past eight sites (unknown). Rule 74q repairs the refused unsanctioned out-slot store only; a refused call, return, member store or other statement that hands on a widened binding still withdraws nothing, so the exit may accuse live sites the refused statement may have moved. DISCHARGE: census the refused hand-ons whose handed place is an unknown binding over the corpus, system and slice routes, then extend handed_sites to read an unknown binding as every live identity (74q's reading) with the measured withdrawals and Lean parity (QCore.RefusedHandOnCustody), or record that the census found none.",
+   "source": "docs/reports/cb-1-out-parameter-sink/README.md",
+   "recorded_by": "CB-1"
+  }
+ ]
+}

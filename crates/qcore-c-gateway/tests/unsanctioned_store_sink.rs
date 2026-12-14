@@ -134,21 +134,53 @@ fn cases() -> Vec<(&'static str, &'static str, String)> {
     let dropper = "int d(void) { char *b; if (x_conv(1, &b) == 0) return -1; return 0; }";
     vec![
         // The repaired shape: an undeclared converter, nine and ten arms.
-        ("widened_09_undeclared", "y_conv", converter("y_conv", 9, "", "")),
-        ("widened_10_undeclared", "y_conv", converter("y_conv", 10, "", "")),
+        (
+            "widened_09_undeclared",
+            "y_conv",
+            converter("y_conv", 9, "", ""),
+        ),
+        (
+            "widened_10_undeclared",
+            "y_conv",
+            converter("y_conv", 10, "", ""),
+        ),
         // The same body under the declared disposition (cm_utils.qv's shape):
         // the relational row does not validate a widened body, and the
         // ordinary reading refuses the store instead of accusing.
-        ("widened_09_declared", "x_conv", format!("{} {caller}", converter("x_conv", 9, "", ""))),
+        (
+            "widened_09_declared",
+            "x_conv",
+            format!("{} {caller}", converter("x_conv", 9, "", "")),
+        ),
         // Below the widening bound the refused hand-on rule already withdrew
         // the stored site; the declared row even validates.
-        ("known_08_undeclared", "y_conv", converter("y_conv", 8, "", "")),
-        ("known_08_declared", "x_conv", format!("{} {caller}", converter("x_conv", 8, "", ""))),
-        ("known_02_undeclared", "y_conv", converter("y_conv", 2, "", "")),
+        (
+            "known_08_undeclared",
+            "y_conv",
+            converter("y_conv", 8, "", ""),
+        ),
+        (
+            "known_08_declared",
+            "x_conv",
+            format!("{} {caller}", converter("x_conv", 8, "", "")),
+        ),
+        (
+            "known_02_undeclared",
+            "y_conv",
+            converter("y_conv", 2, "", ""),
+        ),
         // Callers read the declaration, not the body: a caller that releases
         // the delivered object is Safe, one that drops it leaks in the caller.
-        ("caller_releases_delivery", "w", format!("{} {caller}", converter("x_conv", 9, "", ""))),
-        ("caller_drops_delivery", "d", format!("{} {dropper}", converter("x_conv", 9, "", ""))),
+        (
+            "caller_releases_delivery",
+            "w",
+            format!("{} {caller}", converter("x_conv", 9, "", "")),
+        ),
+        (
+            "caller_drops_delivery",
+            "d",
+            format!("{} {dropper}", converter("x_conv", 9, "", "")),
+        ),
         // Controls inside the converter.
         // A leak acquired after the store was not live at it: kept.
         (
@@ -189,11 +221,21 @@ fn cases() -> Vec<(&'static str, &'static str, String)> {
         (
             "collateral_widened_other_live",
             "y_conv",
-            converter_else("y_conv", 9, "char *z = x_alloc(1); if (!z) return 0; ", "x_free(z); ", ""),
+            converter_else(
+                "y_conv",
+                9,
+                "char *z = x_alloc(1); if (!z) return 0; ",
+                "x_free(z); ",
+                "",
+            ),
         ),
         // A store of the null constant or of an untracked value hands on
         // nothing; the refusal stays the leaf.
-        ("null_store", "y_conv", "int y_conv(char **o) { *o = 0; return 1; }".to_owned()),
+        (
+            "null_store",
+            "y_conv",
+            "int y_conv(char **o) { *o = 0; return 1; }".to_owned(),
+        ),
         (
             "untracked_store",
             "y_conv",
