@@ -24,18 +24,41 @@ const CLASSES: [StoreClass; 4] = [
     StoreClass::UntrackedPointer,
 ];
 
-fn class(code: &str) -> StoreClass {
-    CLASSES
-        .into_iter()
-        .find(|class| class.code() == code)
-        .expect("store class")
-}
-
+/// Single-source decision vectors (`tests/vectors/untracked_member_store.vectors.json`),
+/// bound to `QCore.Vectors.UntrackedMemberStoreVectors`.
 #[test]
 fn rule_74aa_decision_vectors_hold() {
-    assert_eq!(DECISION_VECTORS.len(), CLASSES.len());
-    for &(code, decision) in DECISION_VECTORS {
-        assert_eq!(decide(class(code)).code(), decision, "{code}");
+    let vf = crate::decision_vectors::VectorFile::from_json(include_str!(
+        "../vectors/untracked_member_store.vectors.json"
+    ));
+    let mut harness = vf.harness();
+    let lean_spelling = |class: StoreClass| match class {
+        StoreClass::Scalar => "scalar",
+        StoreClass::NullConstant => "nullConstant",
+        StoreClass::BoundPointer => "boundPointer",
+        StoreClass::UntrackedPointer => "untrackedPointer",
+    };
+    let actuals = harness.assert_table(
+        "decision",
+        |row| {
+            let class = class_of(row.str("class"));
+            (lean_spelling(class), decide(class).code())
+        },
+        |row| (row.str("class"), row.expected_str()),
+    );
+    let observed = actuals.iter().map(|&(class, _)| class).collect::<Vec<_>>();
+    let expected = CLASSES.into_iter().map(lean_spelling).collect::<Vec<_>>();
+    assert_eq!(observed, expected);
+    harness.finish();
+}
+
+fn class_of(spelling: &str) -> StoreClass {
+    match spelling {
+        "scalar" => StoreClass::Scalar,
+        "nullConstant" => StoreClass::NullConstant,
+        "boundPointer" => StoreClass::BoundPointer,
+        "untrackedPointer" => StoreClass::UntrackedPointer,
+        other => panic!("unknown StoreClass `{other}`"),
     }
 }
 
@@ -47,45 +70,5 @@ fn rule_74aa_withholds_only_an_untracked_pointer() {
             class == StoreClass::UntrackedPointer,
             "{class:?}"
         );
-    }
-}
-
-#[test]
-fn rule_74aa_lean_vectors_match_the_rust_table() {
-    let lean = include_str!("../../../../proof/QCore/UntrackedMemberStore.lean");
-    let table = lean
-        .split("def decisionVectors : List (StoreClass × SummaryDecision) := [")
-        .nth(1)
-        .expect("decisionVectors");
-    let table = &table[..table.find("\n]").expect("end of vectors")];
-    let lean_code = |name: &str| -> String {
-        let name = name.trim().trim_start_matches('.');
-        let mut code = String::new();
-        for character in name.chars() {
-            if character.is_ascii_uppercase() {
-                code.push('-');
-                code.push(character.to_ascii_lowercase());
-            } else {
-                code.push(character);
-            }
-        }
-        code
-    };
-    let rows = table
-        .lines()
-        .filter(|line| line.trim_start().starts_with('('))
-        .map(|line| {
-            let line = line.trim().trim_end_matches(',');
-            let fields = line[1..line.len() - 1]
-                .split(',')
-                .map(str::trim)
-                .collect::<Vec<_>>();
-            (lean_code(fields[0]), lean_code(fields[1]))
-        })
-        .collect::<Vec<_>>();
-    assert_eq!(rows.len(), DECISION_VECTORS.len());
-    for (row, vector) in rows.iter().zip(DECISION_VECTORS) {
-        assert_eq!(row.0, vector.0);
-        assert_eq!(row.1, vector.1);
     }
 }

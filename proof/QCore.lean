@@ -738,6 +738,7 @@ import QCore.Vectors.ScalarNoOpAliasReadVectors
 import QCore.Vectors.StatementExpressionsVectors
 import QCore.Vectors.TypeQueryAndScalarForgetVectors
 import QCore.Vectors.TypedActualCastSizeofVectors
+import QCore.Vectors.UntrackedMemberStoreVectors
 import QCore.Vectors.ValueConnectivesVectors
 import QCore.Vectors.VariadicNestedSiblingsVectors
 import QCore.VerdictSemigroup

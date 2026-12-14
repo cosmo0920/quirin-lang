@@ -398,6 +398,22 @@
         "74va",
         "QCore.BorrowedActualNullRoot"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct um_o { int t; struct um_o *v; }; static struct um_o *adopt(struct um_o *v) { struct um_o *obj; obj = q_alloc(); if (!obj) { return 0; } obj->v = v; return obj; } struct um_o *subject(void) { struct um_o *v; struct um_o *o; v = q_alloc(); if (!v) { return 0; } o = adopt(v); if (!o) { q_free(v); return 0; } q_free(v); return o; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "untracked-member-store-adopted-then-released",
+      "origin": "CB-3 rule 74aa",
+      "reason": "A helper storing its formal into a member of the object it returns publishes no Borrowed summary: a caller that releases the actual after a successful call returns an object holding a dangling member.",
+      "rule_refs": [
+        "74aa",
+        "QCore.UntrackedMemberStore"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",

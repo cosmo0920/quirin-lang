@@ -56,8 +56,8 @@
 //! it needs a derived adoption summary and its call-site field link
 //! (follow-up CUSTODY-BREAKAGE-HELPER-ADOPTION).
 //!
-//! The Lean model is `QCore.UntrackedMemberStore`; [`DECISION_VECTORS`] are
-//! shared with it.
+//! The Lean model is `QCore.UntrackedMemberStore`; its decision vectors are
+//! single-source in `tests/vectors/untracked_member_store.vectors.json`.
 
 use std::collections::BTreeMap;
 
@@ -78,18 +78,6 @@ pub(crate) enum StoreClass {
     BoundPointer,
     /// A pointer the body never binds into a pointer member.
     UntrackedPointer,
-}
-
-impl StoreClass {
-    #[cfg(test)]
-    pub(crate) fn code(self) -> &'static str {
-        match self {
-            Self::Scalar => "scalar",
-            Self::NullConstant => "null-constant",
-            Self::BoundPointer => "bound-pointer",
-            Self::UntrackedPointer => "untracked-pointer",
-        }
-    }
 }
 
 /// The summary gate's decision for one store.
@@ -120,16 +108,6 @@ pub(crate) fn decide(class: StoreClass) -> SummaryDecision {
         }
     }
 }
-
-/// The decision vectors shared with `proof/QCore/UntrackedMemberStore.lean`
-/// (`decisionVectors`): `(class, decision)`.
-#[cfg(test)]
-pub(crate) const DECISION_VECTORS: &[(&str, &str)] = &[
-    ("scalar", "unchanged"),
-    ("null-constant", "unchanged"),
-    ("bound-pointer", "unchanged"),
-    ("untracked-pointer", "withhold"),
-];
 
 /// The typed facts the importer classifies an aggregate store with.
 pub(crate) struct StoreFacts<'a> {

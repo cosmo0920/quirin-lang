@@ -24,8 +24,9 @@ caller's object after the call, and the result's destructor
 
 The module has three parts:
 
-1. **The summary gate** (`StoreClass`, `SummaryDecision`, `decide`, bound to
-   `untracked_member_store.rs`'s `DECISION_VECTORS`): only an untracked
+1. **The summary gate** (`StoreClass`, `SummaryDecision`, `decide`; its
+   single-source vectors are `untracked_member_store.vectors.json`, generated
+   into `QCore.Vectors.UntrackedMemberStoreVectors`): only an untracked
    pointer into a pointer member withholds the summary.
 2. **The hazard** (`Event`, `realReleases`, `borrowedReleases`): a concrete
    model of the caller's object `a` after a successful call that stored it
@@ -73,18 +74,6 @@ def decide : StoreClass → SummaryDecision
   | .scalar => .unchanged
   | .nullConstant => .unchanged
   | .boundPointer => .unchanged
-
-/-- The vectors bound to `untracked_member_store.rs`'s `DECISION_VECTORS`. -/
-def decisionVectors : List (StoreClass × SummaryDecision) := [
-  (.scalar, .unchanged),
-  (.nullConstant, .unchanged),
-  (.boundPointer, .unchanged),
-  (.untrackedPointer, .withhold)
-]
-
-theorem decision_vectors_hold :
-    ∀ row ∈ decisionVectors, decide row.1 = row.2 := by
-  decide
 
 theorem withholds_iff_untracked_pointer (c : StoreClass) :
     decide c = .withhold ↔ c = .untrackedPointer := by

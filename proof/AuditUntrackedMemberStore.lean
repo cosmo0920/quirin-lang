@@ -13,16 +13,16 @@
 -- limitations under the License.
 
 import QCore.UntrackedMemberStore
+import QCore.Vectors.UntrackedMemberStoreVectors
 
 /-! Audited companion to card CB-3 (gateway rule 74aa): a body that stores a
 pointer it never binds into a member of an aggregate it tracks publishes no
-derived summary. The gate's decision table is bound to
-`untracked_member_store.rs`'s `DECISION_VECTORS`; the hazard theorems show the
+derived summary. The gate's decision vectors are single-source
+(`untracked_member_store.vectors.json`); the hazard theorems show the
 `Borrowed` reading the gate removes accepts a double release and accuses a
 correct caller, and the refusal theorem that a withheld summary decides no
 caller verdict. -/
 
-#print axioms QCore.UntrackedMemberStore.decision_vectors_hold
 #print axioms QCore.UntrackedMemberStore.withholds_iff_untracked_pointer
 #print axioms QCore.UntrackedMemberStore.a_linked_store_is_unchanged
 #print axioms QCore.UntrackedMemberStore.borrowed_reading_accepts_a_double_release
@@ -31,3 +31,4 @@ caller verdict. -/
 #print axioms QCore.UntrackedMemberStore.withheld_summary_never_decides
 #print axioms QCore.UntrackedMemberStore.published_summary_calls_a_double_release_safe
 #print axioms QCore.UntrackedMemberStore.published_summary_accuses_a_correct_caller
+#print axioms QCore.Vectors.UntrackedMemberStoreVectors.decision_vectors_hold
