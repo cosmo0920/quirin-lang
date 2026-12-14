@@ -5962,8 +5962,8 @@
     {
       "function": "rd_kafka_op_err_destroy",
       "module": "librdkafka/client.qv",
-      "contract_sha256": "e9bcb151cf552fec00d40ac3bc518b8644f8bb62b7cf1ad48ca1c74ba8facb8a",
-      "pinned_at": "2026-12-13T21:36:01Z",
+      "contract_sha256": "baa5a5d0e01e7ccecaca0e6626d5cacb4804d38d430ae23cb2bc9bea3ee2e48c",
+      "pinned_at": "2026-12-14T03:09:42Z",
       "identities": [
         {
           "reviewed_at": [

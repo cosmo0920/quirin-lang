@@ -137,7 +137,9 @@ mod tests {
     /// `rk_plugin_callback_closure` premise of
     /// `rd_kafka_topic_partition_destroy`: 221. R133-58 adds two, the
     /// `rk_plugin_callback_closure` premises of `rd_kafka_conf_destroy` and
-    /// `rd_kafka_poll` (`conf_poll_topic.qv`): 223.
+    /// `rd_kafka_poll` (`conf_poll_topic.qv`): 223. FQ-16 adds one, the
+    /// `rk_plugin_callback_closure` premise of `rd_kafka_op_err_destroy`
+    /// (`client.qv`): 224.
     #[test]
     fn every_premise_is_a_formula() {
         let mut premises = 0;
@@ -162,6 +164,6 @@ mod tests {
                 rest = clause;
             }
         }
-        assert_eq!(premises, 223);
+        assert_eq!(premises, 224);
     }
 }
