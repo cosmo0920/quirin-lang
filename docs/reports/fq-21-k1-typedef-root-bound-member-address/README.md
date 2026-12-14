@@ -194,4 +194,26 @@ generated `proof/QCore.lean`, `docs/agents/gateway.md`, `docs/agents/README.md`,
 
 ## 8. Gate
 
-GATE-TABLE-PLACEHOLDER
+The scoped gate ran on tip `aa6d1871e` (base `1e576b48c`; never `--full` or
+`--landing`). Logs are under the untracked `private/gate-2/` and `private/fq21/`.
+
+| command | exit | counts |
+|---|---|---|
+| `env.sh python3 scripts/gate_scope.py --base 1e576b48c --out private/gate-2`: submodules | 0 | 1 submodule |
+| fmt (`cargo fmt --all -- --check`) | 0 | |
+| clippy (`cargo clippy --all-targets -- -D warnings`) | 0 | |
+| lean (`check_lean_audits.py`, whole run: a proof root changed) | 0 | 658 audits |
+| python (`unittest discover -s scripts/tests`) | 0 | 929 tests |
+| rust suite (`run_test_binaries.py`) | 0 | 765 units, 11,144 passed, 0 failed, 25 ignored |
+| probes `reevaluation_probe`, `reevaluation_followup` | 0, 0 | |
+| gate overall | 0 | |
+| Windows Clippy: `cargo clippy -p qcore-c-gateway --all-targets --target x86_64-pc-windows-msvc -- -D warnings` (on `77e27978a`) | 0 | `private/fq21/clippy-win.log` |
+| `gateway_verdicts.py check --base 1e576b48c` | 0 | 14 locks, 313 gateway tests |
+| `gen_decision_vectors.py --check` | 0 | 25 vector files |
+| LLP64 fixture scan over the changed tests | 0 | 0 counted |
+| `apply_amendments.py … --check`, `check_report_hygiene.py` | 0, 0 | |
+
+The first scoped gate, on `77e27978a` (`private/gate/`), exited 1: the rust
+suite failed exactly two tests (11,143 passed), both in
+`k1_call_actual_access.rs`, the pins §4.1 migrated. Every other step passed
+there too (Lean 658 audits, Python 929 tests).
