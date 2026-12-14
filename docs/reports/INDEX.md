@@ -768,6 +768,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-17-k3-self-or-literal-errmsg-store](fq-17-k3-self-or-literal-errmsg-store/README.md) | FQ-17: K3-SELF-OR-LITERAL-ERRMSG-STORE |
 
+| [fq-18-ag3-errno-return](fq-18-ag3-errno-return/README.md) | FQ-18: `return errno;` as a scalar accessor return |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |

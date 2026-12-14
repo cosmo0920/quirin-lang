@@ -322,7 +322,12 @@ impl Parser<'_> {
         let outcome = match outcome {
             Ok((calls, LegacyInstruction::NoOp)) if !calls.is_empty() => Ok(calls),
             Ok(_) => Err("the residual is not a custody-neutral scalar".to_owned()),
-            Err(refusal) => Err(refusal),
+            // FQ-18 (AG3-ERRNO-RETURN): asked only after the single-leaf plan
+            // refused, from the state before it.
+            Err(refusal) => {
+                self.restore_probe_state(&saved);
+                self.scalar_accessor_return(expression).ok_or(refusal)
+            }
         };
         self.record_instantiation(
             Consumer::Return,
