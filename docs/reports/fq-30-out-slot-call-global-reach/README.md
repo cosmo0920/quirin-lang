@@ -266,5 +266,21 @@ be censused from source; the gate's pinned suites are its measurement.
 | Generators | `gen_rule_docs.py --check`, `gen_decision_vectors.py --check` | 0 | 312 rule files, 28 vector files |
 | Clippy (Windows target) | `CARGO_TARGET_DIR=private/win-target cargo clippy -p qcore-c-gateway --all-targets --target x86_64-pc-windows-msvc --keep-going -- -D warnings` | 0 | 0 warnings |
 
-The scoped gate (`gate_scope.py --base 7990ad584`) runs on the committed
-report; its result is recorded below when it finishes.
+The scoped gate (`sh private/toolchain/env.sh python3 scripts/gate_scope.py
+--base 7990ad584 --out <worktree>/private/gate`) ran on tip `db0a3e74d` and
+was stopped by the card, incomplete, after about 1 h 20 min. Its
+`rust-suite` step was still waiting in the shared audit queue (position 6, 5
+jobs ahead, unchanged for over an hour). The steps that ran:
+
+| Step | Exit | Counts |
+|---|---|---|
+| submodules | 0 | `third_party/libevent` at `d82464a2` |
+| fmt | 0 | |
+| Clippy | 0 | |
+| Lean (whole `check_lean_audits.py`, root changed) | 0 | 661 audits passed |
+| Python | 0 | `OK` |
+| rust-suite | not run | queued; stopped |
+
+The Rust suite is the integrator's to run on the merged tip. The touched
+suites above (21 related binaries, the new suite, the adversarial corpus and
+the lib units) passed.
