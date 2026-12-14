@@ -1,7 +1,7 @@
 # FQ-20 (`SCALAR-FORMS-FOR-CLAUSE-COMMA`): rule 41 reads a `for`-clause comma as its operands in order
 
 Card **FQ-20** (`SCALAR-FORMS-FOR-CLAUSE-COMMA`, base `1e576b48c`, measured
-tip `4a1de6e1b`). Source follow-up: SCALAR-STATEMENT-FORMS
+tip `69fb46efa`; commits `4a1de6e1b`, `69fb46efa`). Source follow-up: SCALAR-STATEMENT-FORMS
 ([report](../archive/language-and-tooling/scalar-statement-forms/README.md));
 triage row 71 of [FT-4](../ft-4-followup-triage/README.md) (`S`, `gateway`,
 no dependency).
