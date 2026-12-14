@@ -136,7 +136,30 @@ Pending the audit slot (the narrow route over the six units, base and tip).
 
 ## Gate
 
-Pending.
+Scoped card gate on `33867676c` (`sh private/toolchain/env.sh python3
+scripts/gate_scope.py --base 1e576b48c --out private/gate-2`), exit 0, "8
+steps passed" (log `private/gate-2/`, worktree-private):
+
+| Step | Exit | Counts |
+|---|---|---|
+| submodules | 0 | 1 submodule |
+| fmt (`cargo fmt --all -- --check`) | 0 | |
+| clippy (`cargo clippy --all-targets -- -D warnings`) | 0 | |
+| lean (`check_lean_audits.py`, a proof root changed) | 0 | 658 audits |
+| python (`unittest discover -s scripts/tests`) | 0 | 929 tests |
+| rust-suite (`run_test_binaries.py`) | 0 | 765 units, 11,138 passed, 0 failed, 25 ignored |
+| probe-reevaluation_probe, probe-reevaluation_followup | 0, 0 | |
+
+The first attempt (`private/gate/`, on `b11486650`) failed its Python step on
+three enrollment tests: rule 74q had no adversarial case or entry point, and
+the module declared a hand-copied `const SINK_VECTORS`. Commit `33867676c`
+fixed both, and that run was stopped before its rust-suite started. Also
+run: Windows-target Clippy (`cargo clippy -p qcore-c-gateway --all-targets
+--target x86_64-pc-windows-msvc -- -D warnings`, separate target dir), exit
+0; `gateway_verdicts.py check --base 1e576b48c`, OK (14 locks, 313 suites);
+`gen_decision_vectors.py --check`, OK; `apply_amendments.py --check`, valid;
+`check_report_hygiene.py`, passed; LLP64 fixture scan over the new test
+files, 0 counted.
 
 ## Findings and follow-ups
 
