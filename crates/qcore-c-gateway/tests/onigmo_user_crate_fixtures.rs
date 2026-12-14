@@ -492,6 +492,18 @@ fn admitted_shapes() {
         "backref",
         // onig_foreach_name with a candidate whose contract is the identity.
         "names_each",
+        // Card FQ-25 (OWNED-NULLABLE-NULL-CONSTANT-ACTUAL, rule 122): no
+        // region, a null pointer constant (`0`, `((void *) 0)`) at
+        // `resource_owned(region, nullable)`, designates no object. Re-pinned
+        // from Unknown (`arguments do not match resource contract`).
+        "search_no_region",
+        "match_no_region",
+        // The same search after a null test of the slot's variable: the
+        // region's null constant was the only refusal (the base lock carries
+        // no `reg` leaf), so the test refines the slot's nullable identity.
+        // Re-pinned from Unknown by card FQ-25.
+        "search_after_compile",
+        "search_after_null_exit",
     ] {
         let (status, leaves) = row(name, &contracts);
         assert_eq!(status, AnalysisStatus::Safe, "{name}: {leaves:?}");
@@ -516,17 +528,6 @@ fn refused_and_accused_near_misses() {
         // `regcomp.c:5883`, `:5892`): `reg` is owned and non-null.
         ("search_failed_compile", AnalysisStatus::Unknown),
         ("search_null", AnalysisStatus::Unknown),
-        // No region: the null pointer constant at `resource_owned(region,
-        // nullable)` is not admitted by the gateway (a precision limit,
-        // ONIGMO-NULL-REGION-ACTUAL; refusing).
-        ("search_no_region", AnalysisStatus::Unknown),
-        ("match_no_region", AnalysisStatus::Unknown),
-        // The same search after a null test of the slot's variable: the test
-        // does not refine an out slot's nullable identity of a withheld
-        // (retaining) declaration, so the non-null requirement is not shown
-        // (a precision limit, ONIGMO-OUT-SLOT-NULL-REFINEMENT; refusing).
-        ("search_after_compile", AnalysisStatus::Unknown),
-        ("search_after_null_exit", AnalysisStatus::Unknown),
         // A regex read from a member: no custody this body can show.
         ("search_member", AnalysisStatus::Unknown),
         // A region leaked, freed with `free_self` 0 (the undeclared arm), with
@@ -563,18 +564,15 @@ fn refusal_reasons() {
     reason("compile_double_free", "DoubleRelease");
     reason("region_leak", "Leak");
     reason("region_double_free", "DoubleRelease");
-    for name in [
-        "compile_use_after_free",
-        "search_failed_compile",
+    // A null constant at `resource_owned(reg, nonnull)` is still refused
+    // (card FQ-25 admits one only at a nullable position).
+    reason(
         "search_null",
-        "search_after_compile",
-        "search_after_null_exit",
-        "search_no_region",
-    ] {
-        reason(
-            name,
-            "arguments do not match resource contract for `onig_search`",
-        );
+        "arguments do not match resource contract for `onig_search`",
+    );
+    // A released or possibly-null regex at the nonnull position.
+    for name in ["compile_use_after_free", "search_failed_compile"] {
+        reason(name, "UnknownAlias { variable: \"reg\" }");
     }
     for name in ["region_arrays_only", "region_variable_self"] {
         reason(
@@ -651,5 +649,7 @@ fn verdict_lock_matches() {
         );
     }
     assert_eq!(session.len(), 27);
-    session.verify_or_emit(include_str!("locks/onigmo_user_crate_fixtures.verdicts.lock"));
+    session.verify_or_emit(include_str!(
+        "locks/onigmo_user_crate_fixtures.verdicts.lock"
+    ));
 }

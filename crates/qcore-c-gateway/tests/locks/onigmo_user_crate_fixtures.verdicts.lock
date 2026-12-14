@@ -53,8 +53,7 @@
       "contracts": "quirin-provider-onigmo",
       "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
       "diagnostics": [
-        "UnknownAlias { variable: \"reg\" }",
-        "unsupported:arguments do not match resource contract for `onig_search`"
+        "UnknownAlias { variable: \"reg\" }"
       ],
       "entry": "compile_use_after_free",
       "rule_citation": null,
@@ -93,14 +92,11 @@
     "match_no_region": {
       "contracts": "quirin-provider-onigmo",
       "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
-      "diagnostics": [
-        "UnknownAlias { variable: \"reg\" }",
-        "unsupported:arguments do not match resource contract for `onig_match`"
-      ],
+      "diagnostics": [],
       "entry": "match_no_region",
-      "rule_citation": null,
+      "rule_citation": "122",
       "source_sha256": "6cb209873ecb47fc2a764b2bcc3c2076b5c79ac06b7332b53ceb35783b19beca",
-      "verdict": "Unknown"
+      "verdict": "Safe"
     },
     "match_region": {
       "contracts": "quirin-provider-onigmo",
@@ -198,31 +194,27 @@
     "search_after_compile": {
       "contracts": "quirin-provider-onigmo",
       "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
-      "diagnostics": [
-        "unsupported:arguments do not match resource contract for `onig_search`"
-      ],
+      "diagnostics": [],
       "entry": "search_after_compile",
-      "rule_citation": null,
+      "rule_citation": "122",
       "source_sha256": "6cb209873ecb47fc2a764b2bcc3c2076b5c79ac06b7332b53ceb35783b19beca",
-      "verdict": "Unknown"
+      "verdict": "Safe"
     },
     "search_after_null_exit": {
       "contracts": "quirin-provider-onigmo",
       "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
-      "diagnostics": [
-        "unsupported:arguments do not match resource contract for `onig_search`"
-      ],
+      "diagnostics": [],
       "entry": "search_after_null_exit",
-      "rule_citation": null,
+      "rule_citation": "122",
       "source_sha256": "6cb209873ecb47fc2a764b2bcc3c2076b5c79ac06b7332b53ceb35783b19beca",
-      "verdict": "Unknown"
+      "verdict": "Safe"
     },
     "search_failed_compile": {
       "contracts": "quirin-provider-onigmo",
       "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
       "diagnostics": [
         "UnknownAlias { variable: \"reg\" }",
-        "unsupported:arguments do not match resource contract for `onig_search`"
+        "unsupported:resource call with a formal embedded in an unmodeled expression"
       ],
       "entry": "search_failed_compile",
       "rule_citation": null,
@@ -243,14 +235,11 @@
     "search_no_region": {
       "contracts": "quirin-provider-onigmo",
       "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
-      "diagnostics": [
-        "UnknownAlias { variable: \"reg\" }",
-        "unsupported:arguments do not match resource contract for `onig_search`"
-      ],
+      "diagnostics": [],
       "entry": "search_no_region",
-      "rule_citation": null,
+      "rule_citation": "122",
       "source_sha256": "6cb209873ecb47fc2a764b2bcc3c2076b5c79ac06b7332b53ceb35783b19beca",
-      "verdict": "Unknown"
+      "verdict": "Safe"
     },
     "search_null": {
       "contracts": "quirin-provider-onigmo",

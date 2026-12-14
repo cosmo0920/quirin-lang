@@ -1928,6 +1928,26 @@ impl Parser<'_> {
                     }
                     held
                 };
+                // Card FQ-25 (rule 122): a §C04.5.1 null pointer constant at
+                // a plain `resource_owned(p, nullable)` heap position
+                // designates no object, so the position checks nothing and
+                // moves nothing: it is read as borrowed, with no place. Only
+                // a declaration of the plain function map under its own name:
+                // a minted callee (a retaining declaration's custody contract,
+                // a disposition class, a hold) keeps its positions.
+                let null_owned = if reserved_spelling::is_reserved(function) {
+                    Vec::new()
+                } else {
+                    crate::owned_null_constant::null_positions(
+                        &contract,
+                        raw_arguments.as_deref(),
+                        literal_premise::null_pointer_constant_spelling,
+                    )
+                };
+                for &position in &null_owned {
+                    arguments[position] = None;
+                }
+                let contract = crate::owned_null_constant::borrowed_at(contract, &null_owned);
                 // A proved null actual of the removed result is a value,
                 // not a missing argument. `0` cannot name a C object. Raw
                 // NULL identifiers are excluded: preprocessing must establish
