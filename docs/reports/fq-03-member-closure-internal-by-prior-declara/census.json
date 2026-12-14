@@ -1,0 +1,455 @@
+{
+ "census-monkey.json": {
+  "clang_failed": [],
+  "compile_database": "fb-046accf6/monkey/monkey-build/compile_commands.json",
+  "names": {
+   "min_heap_adjust_": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 44
+   },
+   "min_heap_ctor_": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 44
+   },
+   "min_heap_dtor_": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 44
+   },
+   "min_heap_elem_init_": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 44
+   },
+   "min_heap_elt_is_top_": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 44
+   },
+   "min_heap_empty_": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 44
+   },
+   "min_heap_erase_": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 44
+   },
+   "min_heap_pop_": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 44
+   },
+   "min_heap_push_": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 44
+   },
+   "min_heap_reserve_": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 44
+   },
+   "min_heap_shift_down_": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 44
+   },
+   "min_heap_shift_up_": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 44
+   },
+   "min_heap_shift_up_unconditional_": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 44
+   },
+   "min_heap_size_": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 44
+   },
+   "min_heap_top_": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 44
+   }
+  },
+  "unit_name_pairs": 660,
+  "units": 142,
+  "units_with_a_definition_no_longer_internal": 0,
+  "units_with_a_newly_internal_definition": 44
+ },
+ "census-production.json": {
+  "clang_failed": [
+   "fb-046accf6/fluent-bit-clang-production/lib/luajit-cmake/lj_vm.S",
+   "fb-046accf6/fluent-bit-clang-source/lib/zstd-1.5.7/lib/decompress/huf_decompress_amd64.S"
+  ],
+  "compile_database": "fb-046accf6/fluent-bit-clang-production/compile_commands.json",
+  "names": {
+   "append_entry_to_prometheus_label_list": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 1
+   },
+   "append_metric_to_timeseries": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 1
+   },
+   "calculate_label_set_hash": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 1
+   },
+   "cmt_destroy_prometheus_remote_write_context": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 1
+   },
+   "count_metrics_with_matching_label_set": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 1
+   },
+   "destroy_prometheus_label_list": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 1
+   },
+   "destroy_prometheus_sample_list": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 1
+   },
+   "flb_proxy_custom_cb_exit": {
+    "designator_units": 2,
+    "pointer_parameter_units": 2,
+    "units": 2
+   },
+   "is_tagged_key": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 1
+   },
+   "msgpack_pack_array": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_bin": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_bin_body": {
+    "designator_units": 0,
+    "pointer_parameter_units": 607,
+    "units": 607
+   },
+   "msgpack_pack_bin_with_body": {
+    "designator_units": 0,
+    "pointer_parameter_units": 607,
+    "units": 607
+   },
+   "msgpack_pack_char": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_double": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_ext": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_ext_body": {
+    "designator_units": 0,
+    "pointer_parameter_units": 607,
+    "units": 607
+   },
+   "msgpack_pack_ext_with_body": {
+    "designator_units": 0,
+    "pointer_parameter_units": 607,
+    "units": 607
+   },
+   "msgpack_pack_false": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_fix_int16": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_fix_int32": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_fix_int64": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_fix_int8": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_fix_uint16": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_fix_uint32": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_fix_uint64": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_fix_uint8": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_float": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_int": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_int16": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_int32": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_int64": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_int8": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_long": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_long_long": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_map": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_nil": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_short": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_signed_char": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_str": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_str_body": {
+    "designator_units": 0,
+    "pointer_parameter_units": 607,
+    "units": 607
+   },
+   "msgpack_pack_str_with_body": {
+    "designator_units": 0,
+    "pointer_parameter_units": 607,
+    "units": 607
+   },
+   "msgpack_pack_timestamp": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_true": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_uint16": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_uint32": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_uint64": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_uint8": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_unsigned_char": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_unsigned_int": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_unsigned_long": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_unsigned_long_long": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_unsigned_short": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_v4raw": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_pack_v4raw_body": {
+    "designator_units": 0,
+    "pointer_parameter_units": 607,
+    "units": 607
+   },
+   "msgpack_packer_free": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 607
+   },
+   "msgpack_packer_init": {
+    "designator_units": 0,
+    "pointer_parameter_units": 607,
+    "units": 607
+   },
+   "msgpack_packer_new": {
+    "designator_units": 0,
+    "pointer_parameter_units": 607,
+    "units": 607
+   },
+   "onig_jis_property": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 3
+   },
+   "pack_basic_type": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 1
+   },
+   "pack_metric_metadata": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 1
+   },
+   "pb_skip_string": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 1
+   },
+   "pb_skip_varint": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 1
+   },
+   "rd_kafka_mock_coord_remove": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 1
+   },
+   "remove_from_queue": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 1
+   },
+   "render_remote_write_context_to_sds": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 1
+   },
+   "set_up_time_series_for_label_set": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 1
+   },
+   "template_data": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 1
+   },
+   "template_execute": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 1
+   },
+   "template_init": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 1
+   },
+   "uniname2ctype_p": {
+    "designator_units": 0,
+    "pointer_parameter_units": 0,
+    "units": 1
+   }
+  },
+  "unit_name_pairs": 29768,
+  "units": 1412,
+  "units_with_a_definition_no_longer_internal": 0,
+  "units_with_a_newly_internal_definition": 615
+ }
+}

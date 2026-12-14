@@ -27,6 +27,16 @@
 //! by its unmatched `start`. The cross-unit import phase also prints how many
 //! homes each caller may reach and how many it holds (and so replays) under
 //! the per-unit replay budget.
+//!
+//! Card **AUDIT-SLOT-STALL-STOPS-CPU-BOUND-PREPASS**: the whole-program
+//! `10p`/`10q` censuses of the sync pre-pass ran for hours with no I/O and
+//! no line, so `scripts/gate_slot.py`'s stall deadline stopped a working run.
+//! When progress is on, every census stage and every finished C5 test root
+//! or spawned entry is a line too (`qcore_c_gateway::census_progress`). And
+//! when `QCORE_AUDIT_PROGRESS_FILE` names a file, every progress event
+//! rewrites that file with its line, whether or not the lines go to standard
+//! error; `gate_slot.py` exports the variable for the progress file it
+//! watches. The file is evidence of progress only, like the lines.
 
 use std::borrow::Cow;
 use std::io::Write as _;
@@ -37,21 +47,51 @@ use std::time::Instant;
 /// The variable that turns progress on for every route mode.
 pub const VARIABLE: &str = "QCORE_AUDIT_PROGRESS";
 
-static ENABLED: AtomicBool = AtomicBool::new(false);
-static RUN_START: OnceLock<Instant> = OnceLock::new();
+/// The variable naming a file every progress event rewrites (card
+/// AUDIT-SLOT-STALL-STOPS-CPU-BOUND-PREPASS).
+pub const FILE_VARIABLE: &str = "QCORE_AUDIT_PROGRESS_FILE";
 
-/// Turn progress on for this process (never off again once on).
+static ENABLED: AtomicBool = AtomicBool::new(false);
+static STDERR: AtomicBool = AtomicBool::new(false);
+static RUN_START: OnceLock<Instant> = OnceLock::new();
+static FILE: OnceLock<std::path::PathBuf> = OnceLock::new();
+
+/// Turn progress on for this process (never off again once on): lines on
+/// standard error when `on` or [`VARIABLE`] is nonempty, and the progress
+/// file when [`FILE_VARIABLE`] is nonempty.
 pub fn enable_if(on: bool) {
-    if on || std::env::var_os(VARIABLE).is_some_and(|value| !value.is_empty()) {
-        RUN_START.get_or_init(Instant::now);
-        ENABLED.store(true, Ordering::Relaxed);
-    }
+    let stderr = on || std::env::var_os(VARIABLE).is_some_and(|value| !value.is_empty());
+    let file = std::env::var_os(FILE_VARIABLE).filter(|value| !value.is_empty());
+    enable_with(stderr, file.map(Into::into));
 }
 
-/// Whether progress lines are written.
+/// [`enable_if`] with its two sinks given: lines on standard error when
+/// `stderr`, and `file` rewritten on every event when given (the first file
+/// wins).
+pub fn enable_with(stderr: bool, file: Option<std::path::PathBuf>) {
+    if !stderr && file.is_none() {
+        return;
+    }
+    RUN_START.get_or_init(Instant::now);
+    if let Some(file) = file {
+        FILE.get_or_init(|| file);
+    }
+    if stderr {
+        STDERR.store(true, Ordering::Relaxed);
+    }
+    ENABLED.store(true, Ordering::Relaxed);
+    qcore_c_gateway::census_progress::install(census_line);
+}
+
+/// Whether progress events are written (as lines, to the file, or both).
 #[must_use]
 pub fn enabled() -> bool {
     ENABLED.load(Ordering::Relaxed)
+}
+
+/// The sink of the gateway's census notes.
+fn census_line(text: &str) {
+    line(text);
 }
 
 fn line(text: &str) {
@@ -61,7 +101,20 @@ fn line(text: &str) {
     let elapsed = RUN_START
         .get()
         .map_or(0.0, |start| start.elapsed().as_secs_f64());
-    let _ = writeln!(std::io::stderr().lock(), "progress: [{elapsed:.0}s] {text}");
+    let text = format!("progress: [{elapsed:.0}s] {text}");
+    if STDERR.load(Ordering::Relaxed) {
+        let _ = writeln!(std::io::stderr().lock(), "{text}");
+    }
+    if let Some(file) = FILE.get() {
+        // A rewrite changes the file's mtime even when its size stays.
+        let _ = std::fs::write(file, format!("{text}\n"));
+    }
+}
+
+/// One progress event outside a [`Phase`]'s units (a stage of a long
+/// single-threaded phase).
+pub fn note(text: &str) {
+    line(text);
 }
 
 /// One phase of the route over a known number of units.

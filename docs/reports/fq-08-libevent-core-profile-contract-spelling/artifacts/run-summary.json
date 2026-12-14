@@ -1,0 +1,343 @@
+{
+ "schema": "fq-08-libevent-core-run-summary/1",
+ "route": "quirin-audit CONFIG.json (libevent-core-audit.json.config written by quirin-audit libevent prepare; profile_directory = the committed contract/profiles/libevent-core)",
+ "tree": "card/fq-08 at 021b053df (base 56f0bf31b plus the one-word contracts.json fix and the profile_loader tests)",
+ "build_commit_stamped": "56f0bf31b (QCORE_AUDIT_BUILD_COMMIT; the binary was built before the fix commit, which changes no compiled source)",
+ "exit": 0,
+ "totals": {
+  "units": {
+   "Unknown": 21
+  },
+  "unit_reason_codes": {
+   "contract-pin-mismatch": 18,
+   "unsupported-syntax": 2,
+   "incomplete-obligation-coverage": 1
+  },
+  "function_rows": {
+   "Unknown": 591,
+   "Safe": 85,
+   "Pending": 2
+  },
+  "function_row_count": 678,
+  "refused_enumerations": 0,
+  "absent_from_raw_scan": 21,
+  "source_functions": 729,
+  "not_projected": 51
+ },
+ "pin_mismatches": [
+  {
+   "function": "event_mm_calloc_",
+   "reason": "no-lock",
+   "held_call_sites": 17,
+   "held_functions": 17,
+   "module_sha256": "e7a13aa8ed37d8a7216fc1089f0b488b1fa378df2b191192ce86cc3b446510b2"
+  },
+  {
+   "function": "event_mm_free_",
+   "reason": "no-lock",
+   "held_call_sites": 72,
+   "held_functions": 53,
+   "module_sha256": "e7a13aa8ed37d8a7216fc1089f0b488b1fa378df2b191192ce86cc3b446510b2"
+  },
+  {
+   "function": "event_mm_malloc_",
+   "reason": "no-lock",
+   "held_call_sites": 11,
+   "held_functions": 11,
+   "module_sha256": "e7a13aa8ed37d8a7216fc1089f0b488b1fa378df2b191192ce86cc3b446510b2"
+  },
+  {
+   "function": "event_mm_realloc_",
+   "reason": "no-lock",
+   "held_call_sites": 8,
+   "held_functions": 8,
+   "module_sha256": "e7a13aa8ed37d8a7216fc1089f0b488b1fa378df2b191192ce86cc3b446510b2"
+  },
+  {
+   "function": "event_mm_strdup_",
+   "reason": "no-lock",
+   "held_call_sites": 2,
+   "held_functions": 2,
+   "module_sha256": "e7a13aa8ed37d8a7216fc1089f0b488b1fa378df2b191192ce86cc3b446510b2"
+  }
+ ],
+ "units": [
+  {
+   "file": "buffer.c",
+   "status": "Unknown",
+   "reason_code": "contract-pin-mismatch",
+   "function_rows": {
+    "Safe": 8,
+    "Unknown": 93
+   },
+   "enumeration": "established",
+   "absent_from_raw_scan": 0,
+   "source_functions": 103,
+   "not_projected": 2
+  },
+  {
+   "file": "bufferevent.c",
+   "status": "Unknown",
+   "reason_code": "contract-pin-mismatch",
+   "function_rows": {
+    "Safe": 3,
+    "Unknown": 51
+   },
+   "enumeration": "established",
+   "absent_from_raw_scan": 0,
+   "source_functions": 55,
+   "not_projected": 1
+  },
+  {
+   "file": "bufferevent_filter.c",
+   "status": "Unknown",
+   "reason_code": "contract-pin-mismatch",
+   "function_rows": {
+    "Unknown": 19
+   },
+   "enumeration": "established",
+   "absent_from_raw_scan": 0,
+   "source_functions": 19,
+   "not_projected": 0
+  },
+  {
+   "file": "bufferevent_pair.c",
+   "status": "Unknown",
+   "reason_code": "contract-pin-mismatch",
+   "function_rows": {
+    "Unknown": 14
+   },
+   "enumeration": "established",
+   "absent_from_raw_scan": 0,
+   "source_functions": 14,
+   "not_projected": 0
+  },
+  {
+   "file": "bufferevent_ratelim.c",
+   "status": "Unknown",
+   "reason_code": "contract-pin-mismatch",
+   "function_rows": {
+    "Pending": 1,
+    "Safe": 6,
+    "Unknown": 37
+   },
+   "enumeration": "established",
+   "absent_from_raw_scan": 0,
+   "source_functions": 44,
+   "not_projected": 0
+  },
+  {
+   "file": "bufferevent_sock.c",
+   "status": "Unknown",
+   "reason_code": "contract-pin-mismatch",
+   "function_rows": {
+    "Safe": 1,
+    "Unknown": 20
+   },
+   "enumeration": "established",
+   "absent_from_raw_scan": 0,
+   "source_functions": 21,
+   "not_projected": 0
+  },
+  {
+   "file": "epoll.c",
+   "status": "Unknown",
+   "reason_code": "contract-pin-mismatch",
+   "function_rows": {
+    "Safe": 2,
+    "Unknown": 8
+   },
+   "enumeration": "established",
+   "absent_from_raw_scan": 0,
+   "source_functions": 10,
+   "not_projected": 0
+  },
+  {
+   "file": "event.c",
+   "status": "Unknown",
+   "reason_code": "contract-pin-mismatch",
+   "function_rows": {
+    "Safe": 25,
+    "Unknown": 160
+   },
+   "enumeration": "established",
+   "absent_from_raw_scan": 13,
+   "source_functions": 187,
+   "not_projected": 2
+  },
+  {
+   "file": "evmap.c",
+   "status": "Unknown",
+   "reason_code": "contract-pin-mismatch",
+   "function_rows": {
+    "Safe": 4,
+    "Unknown": 35
+   },
+   "enumeration": "established",
+   "absent_from_raw_scan": 0,
+   "source_functions": 41,
+   "not_projected": 2
+  },
+  {
+   "file": "evthread.c",
+   "status": "Unknown",
+   "reason_code": "contract-pin-mismatch",
+   "function_rows": {
+    "Safe": 5,
+    "Unknown": 13
+   },
+   "enumeration": "established",
+   "absent_from_raw_scan": 0,
+   "source_functions": 29,
+   "not_projected": 11
+  },
+  {
+   "file": "evutil.c",
+   "status": "Unknown",
+   "reason_code": "contract-pin-mismatch",
+   "function_rows": {
+    "Safe": 21,
+    "Unknown": 68
+   },
+   "enumeration": "established",
+   "absent_from_raw_scan": 8,
+   "source_functions": 100,
+   "not_projected": 11
+  },
+  {
+   "file": "evutil_rand.c",
+   "status": "Unknown",
+   "reason_code": "unsupported-syntax",
+   "function_rows": {
+    "Safe": 5,
+    "Unknown": 3
+   },
+   "enumeration": "established",
+   "absent_from_raw_scan": 0,
+   "source_functions": 8,
+   "not_projected": 0
+  },
+  {
+   "file": "evutil_time.c",
+   "status": "Unknown",
+   "reason_code": "contract-pin-mismatch",
+   "function_rows": {
+    "Pending": 1,
+    "Safe": 1,
+    "Unknown": 8
+   },
+   "enumeration": "established",
+   "absent_from_raw_scan": 0,
+   "source_functions": 13,
+   "not_projected": 3
+  },
+  {
+   "file": "listener.c",
+   "status": "Unknown",
+   "reason_code": "contract-pin-mismatch",
+   "function_rows": {
+    "Unknown": 16
+   },
+   "enumeration": "established",
+   "absent_from_raw_scan": 0,
+   "source_functions": 32,
+   "not_projected": 16
+  },
+  {
+   "file": "log.c",
+   "status": "Unknown",
+   "reason_code": "unsupported-syntax",
+   "function_rows": {
+    "Safe": 1,
+    "Unknown": 13
+   },
+   "enumeration": "established",
+   "absent_from_raw_scan": 0,
+   "source_functions": 14,
+   "not_projected": 0
+  },
+  {
+   "file": "poll.c",
+   "status": "Unknown",
+   "reason_code": "contract-pin-mismatch",
+   "function_rows": {
+    "Unknown": 5
+   },
+   "enumeration": "established",
+   "absent_from_raw_scan": 0,
+   "source_functions": 6,
+   "not_projected": 1
+  },
+  {
+   "file": "select.c",
+   "status": "Unknown",
+   "reason_code": "contract-pin-mismatch",
+   "function_rows": {
+    "Safe": 1,
+    "Unknown": 6
+   },
+   "enumeration": "established",
+   "absent_from_raw_scan": 0,
+   "source_functions": 8,
+   "not_projected": 1
+  },
+  {
+   "file": "signal.c",
+   "status": "Unknown",
+   "reason_code": "contract-pin-mismatch",
+   "function_rows": {
+    "Unknown": 13
+   },
+   "enumeration": "established",
+   "absent_from_raw_scan": 0,
+   "source_functions": 13,
+   "not_projected": 0
+  },
+  {
+   "file": "signalfd.c",
+   "status": "Unknown",
+   "reason_code": "contract-pin-mismatch",
+   "function_rows": {
+    "Unknown": 5
+   },
+   "enumeration": "established",
+   "absent_from_raw_scan": 0,
+   "source_functions": 5,
+   "not_projected": 0
+  },
+  {
+   "file": "strlcpy.c",
+   "status": "Unknown",
+   "reason_code": "incomplete-obligation-coverage",
+   "function_rows": {},
+   "enumeration": "established",
+   "absent_from_raw_scan": 0,
+   "source_functions": 1,
+   "not_projected": 1
+  },
+  {
+   "file": "watch.c",
+   "status": "Unknown",
+   "reason_code": "contract-pin-mismatch",
+   "function_rows": {
+    "Safe": 2,
+    "Unknown": 4
+   },
+   "enumeration": "established",
+   "absent_from_raw_scan": 0,
+   "source_functions": 6,
+   "not_projected": 0
+  }
+ ],
+ "digests": {
+  "target/release/quirin-audit": "280f76b258f38f2c5c5d6440d12871cdab730e6d25a5706a75765582db7d02ed",
+  "target/release/quirin-audit-libevent": "5bd87492b5dff97f3e98d68de594d31968c714c56ffbcefd8f0ab557d625d1a7",
+  "contract/profiles/libevent-core/contracts.json": "6e91d799e7e98c5be103117fe33ae128a12320ec554d9606fbc46904b10d31cb",
+  "contract/profiles/libevent-core/libevent_memory.qv": "e7a13aa8ed37d8a7216fc1089f0b488b1fa378df2b191192ce86cc3b446510b2",
+  "contract/profiles/libevent-core/profile.json": "2bd98177c3a57d741f15ec021dfb0b0e6b02a3642e1b9ba0559b01704eacd434",
+  "compile_commands.json": "a20b1adc6f80c16dbaa980462dcd8ed3348f7ab5ea3c058737a69358583e15b1",
+  "libevent-core-audit.json": "1fa52d0e0773ec825a424803a6440ffac31f9d94a16623fa5af88aa963685e26",
+  "libevent-core-audit.assumptions.json": "0a5afb0b474825d1c3359c9148fca240ac0440fad6df366429cad15359e0e6bd",
+  "libevent-core-audit.components.json": "44a5da3aff3fd9632aa9e41f0a7104bce86d3ab58f19cbcd77dd2065c230db0e"
+ }
+}

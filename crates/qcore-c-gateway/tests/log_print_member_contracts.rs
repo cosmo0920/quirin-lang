@@ -606,3 +606,137 @@ fn the_own_static_definition_decides_and_another_units_does_not() {
         "{leaves:?}"
     );
 }
+
+/// Card MEMBER-CLOSURE-INTERNAL-BY-PRIOR-DECLARATION (rule 12n): a function
+/// definition without `static` after a visible `static` declaration has
+/// internal linkage (C11 6.2.2p4-5). Its designator is qualified as its unit's
+/// static (`name@ID`), never `@external`, so a deciding unit with an external
+/// contract for that name refuses it; a non-static prototype + definition stays
+/// external.
+#[test]
+fn a_prior_static_declaration_records_internal_linkage_for_definition_identity() {
+    if !clang_available() {
+        return;
+    }
+    let prior_static = "static int log_cb(struct cio_ctx *c, int l, const char *f, int n, char *s);\n\
+                        int log_cb(struct cio_ctx *c, int l, const char *f, int n, char *s) { return 0; }\n\
+                        void storage_init(struct cio_options *o) { o->log_cb = log_cb; }\n";
+    let prior_static_extern = "static int log_cb(struct cio_ctx *c, int l, const char *f, int n, char *s);\n\
+                               extern int log_cb(struct cio_ctx *c, int l, const char *f, int n, char *s);\n\
+                               int log_cb(struct cio_ctx *c, int l, const char *f, int n, char *s) { return 2; }\n\
+                               void init2(struct cio_options *o) { o->log_cb = log_cb; }\n";
+    let prior_static_block_extern = "static int log_cb(struct cio_ctx *c, int l, const char *f, int n, char *s);\n\
+                                     void note(void) { extern int log_cb(struct cio_ctx *c, int l, const char *f, int n, char *s); (void)log_cb; }\n\
+                                     int log_cb(struct cio_ctx *c, int l, const char *f, int n, char *s) { return 3; }\n\
+                                     void init3(struct cio_options *o) { o->log_cb = log_cb; }\n";
+    let other_static = "static int log_cb(struct cio_ctx *c, int l, const char *f, int n, char *s) { return 1; }\n";
+
+    let a_facts = facts(prior_static);
+    let b_facts = facts(prior_static_extern);
+    let c_facts = facts(prior_static_block_extern);
+    let other_facts = facts(other_static);
+    assert!(
+        a_facts.internal.contains("log_cb"),
+        "{:?}",
+        a_facts.internal
+    );
+    assert!(
+        b_facts.internal.contains("log_cb"),
+        "{:?}",
+        b_facts.internal
+    );
+    assert!(
+        c_facts.internal.contains("log_cb"),
+        "{:?}",
+        c_facts.internal
+    );
+
+    let id_a = a_facts.unit.as_deref().unwrap().to_owned();
+    let id_b = b_facts.unit.as_deref().unwrap().to_owned();
+    let id_c = c_facts.unit.as_deref().unwrap().to_owned();
+    let closed = run(vec![
+        facts(SETTER),
+        facts(CALLERS),
+        a_facts,
+        b_facts,
+        c_facts,
+        other_facts.clone(),
+    ]);
+    assert_eq!(
+        closed.closure("cio_options.log_cb"),
+        Ok(BTreeSet::from([
+            format!("log_cb@{id_a}"),
+            format!("log_cb@{id_b}"),
+            format!("log_cb@{id_c}"),
+        ]))
+    );
+    // A deciding unit with an external contract for `log_cb` must refuse: none
+    // of the candidates is `log_cb@external`.
+    let (status, leaves) = row_of("cio_no_tail", Some(&quiet_named("log_cb")), Some(closed));
+    assert_ne!(status, AnalysisStatus::Safe, "{leaves:?}");
+    assert!(
+        leaves
+            .iter()
+            .any(|leaf| leaf.contains("callback-uncontracted")),
+        "{leaves:?}"
+    );
+
+    // Negative control: an external prototype + definition without `static`
+    // stays external (`log_cb@external`) and resolves against an external
+    // contract in a deciding unit that defines no static `log_cb`.
+    let external = "int log_cb(struct cio_ctx *c, int l, const char *f, int n, char *s);\n\
+                    int log_cb(struct cio_ctx *c, int l, const char *f, int n, char *s) { return 0; }\n\
+                    void ext_init(struct cio_options *o) { o->log_cb = log_cb; }\n";
+    let ext_facts = facts(external);
+    assert!(
+        !ext_facts.internal.contains("log_cb"),
+        "{:?}",
+        ext_facts.internal
+    );
+    let ext_run = run(vec![facts(SETTER), facts(CALLERS), ext_facts, other_facts]);
+    assert_eq!(
+        ext_run.closure("cio_options.log_cb"),
+        Ok(names(&["log_cb@external"]))
+    );
+    let (status, leaves) = row_of("cio_no_tail", Some(&quiet_named("log_cb")), Some(ext_run));
+    assert_eq!(status, AnalysisStatus::Safe, "{leaves:?}");
+}
+
+/// Card MEMBER-CLOSURE-INTERNAL-BY-PRIOR-DECLARATION (rule 12n): a helper
+/// function made internal by a prior `static` declaration scopes its `Formal`
+/// to its own unit, so an external call to a same-named helper in another unit
+/// does not contribute its actuals; without the prior `static`, the formal is
+/// external and collects actuals from both units.
+#[test]
+fn a_prior_static_declaration_narrows_formal_scoping_to_its_unit() {
+    if !clang_available() {
+        return;
+    }
+    let internal_helper = format!(
+        "{QUIET_DECL}\
+         static void set_cb(struct cio_options *o, int (*cb)(struct cio_ctx *, int, const char *, int, char *));\n\
+         void set_cb(struct cio_options *o, int (*cb)(struct cio_ctx *, int, const char *, int, char *)) {{ o->log_cb = cb; }}\n\
+         void reg(struct cio_options *o) {{ set_cb(o, quiet); }}\n"
+    );
+    let external_helper = format!(
+        "{QUIET_DECL}\
+         void set_cb(struct cio_options *o, int (*cb)(struct cio_ctx *, int, const char *, int, char *));\n\
+         void set_cb(struct cio_options *o, int (*cb)(struct cio_ctx *, int, const char *, int, char *)) {{ o->log_cb = cb; }}\n\
+         void reg(struct cio_options *o) {{ set_cb(o, quiet); }}\n"
+    );
+    let other_unit = "int foreign_cb(struct cio_ctx *, int, const char *, int, char *);\n\
+                      void set_cb(struct cio_options *o, int (*cb)(struct cio_ctx *, int, const char *, int, char *));\n\
+                      void other_reg(struct cio_options *o) { set_cb(o, foreign_cb); }\n";
+
+    let narrowed = run(vec![facts(&internal_helper), facts(other_unit)]);
+    assert_eq!(
+        narrowed.closure("cio_options.log_cb"),
+        Ok(names(&["quiet"]))
+    );
+
+    let wide = run(vec![facts(&external_helper), facts(other_unit)]);
+    assert_eq!(
+        wide.closure("cio_options.log_cb"),
+        Ok(names(&["foreign_cb", "quiet"]))
+    );
+}

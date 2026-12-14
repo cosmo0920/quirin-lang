@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/fq2 (FQ batch 2). USER DECISIONS 2026-12-13/14: \"Launch a card for the remaining named followups up to 5 cards for the most levaraged way.\"; \"Use Claude subagents for the remaining cards up to 5 cards\"; \"Land it when the gate passes and clean up\". Contents: FQ-03 (MEMBER-CLOSURE-INTERNAL-BY-PRIOR-DECLARATION), FQ-07 (AUDIT-DISPATCH-WINDOW-SERIALISES-HEAVY-UNITS, amended), FQ-08 (LIBEVENT-CORE-PROFILE-CONTRACT-SPELLING), FQ-09 (USER-LOAD-PATH-CHECKER-ORDER, retired as already discharged), FQ-10 (AUDIT-SLOT-STALL-STOPS-CPU-BOUND-PREPASS); merged with --no-ff onto main 1e576b48c; only generated files conflicted, regenerated. Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on dada4dbe9 (raw record private/fq2-gates/full/gate.json), all 14 steps exit 0: Rust 766 units / 812 summaries, 11140 passed, 0 failed, 25 ignored; provider tests 224 passed, 0 failed, 1 ignored; provider fmt, Clippy, package build/verify exit 0; fmt, Clippy and both reevaluation examples exit 0; Lean 657 audits; Python 933 tests OK. Python rerun on the records tip with QUIRIN_LANDING_GATE=1. land.py publish is owed.",
+  "workspace_tests": 11140,
+  "provider_tests": 224,
+  "python_evidence_validator_tests": 933,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate on dada4dbe9 (base 56f0bf31b), all 14 steps exit 0: Rust 766 units, 11140 passed, 0 failed, 25 ignored; providers 224 passed, 1 ignored; Lean 657 audits; Python 933 OK; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 657
+}

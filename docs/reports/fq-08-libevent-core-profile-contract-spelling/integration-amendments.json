@@ -1,0 +1,40 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "FQ-08",
+  "base": "56f0bf31b",
+  "measured_tip": "021b053df",
+  "increment_paragraph": "**FQ-08 / LIBEVENT-CORE-PROFILE-CONTRACT-SPELLING** (named follow-up of LIBEVENT-CORE-CENSUS-GUARD-CORRELATION; [report](../../reports/fq-08-libevent-core-profile-contract-spelling/README.md)). `contract/profiles/libevent-core/contracts.json` now names `libevent_memory.qv`, the spelling `f4018a925` gave the module; the file is byte-identical to the corrected per-run copy the earlier card measured with (`6e91d799…`). `compiler/tests/profile_loader.rs` gains a guard over every tracked profile that binds a resource-contract manifest (each must load as committed; libevent-core's declares the five `event_mm_*` contracts; the bound set is pinned to chunkio-core, cmetrics-counter, fluent-bit and libevent-core) and a negative control (the retired `.qcore` spelling refuses the whole load); the guard fails on the base spelling. No compiled source, Lean module, provider contract, lock or pinned verdict changes. The route as committed (`quirin-audit libevent prepare`, then the generated `libevent-core-audit.json.config` over the committed profile directory) now loads and exits 0: 21 Unknown units (18 `contract-pin-mismatch`, 2 `unsupported-syntax`, 1 `incomplete-obligation-coverage`), 678 function rows 85 Safe / 2 Pending / 591 Unknown, 0 refused enumerations, 21 `absent_from_raw_scan`, denominator 729, 51 `not_projected`. The 18 pin-mismatch units are explained: no `contracts.lock` covers the profile-local module (`no-lock`), so all five `event_mm_*` contracts are withheld at 110 call sites. The function rows differ from the 0f6e17118 figures (80 / 2 / 596; `buffer.c` 6 -> 8 Safe), a drift of main over 2,334 commits that this card does not attribute. Registered: LIBEVENT-CORE-MEASURED-ROUTE-DECISION (the remaining user decision), LIBEVENT-CORE-MEMORY-CONTRACTS-NO-LOCK, LIBEVENT-CORE-SAFE-ROW-DRIFT-UNATTRIBUTED.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "LIBEVENT-CORE-PROFILE-CONTRACT-SPELLING",
+      "operation": "retire",
+      "why": "DISCHARGED by FQ-08 at 021b053df: contract/profiles/libevent-core/contracts.json names libevent_memory.qv; compiler/tests/profile_loader.rs every_bound_resource_contract_manifest_loads_as_committed (fails on the base spelling) and a_manifest_naming_the_retired_qcore_spelling_refuses guard it; the route was rerun as committed (exit 0; figures in the report). The remaining user decision, whether libevent-core becomes a measured route, is re-registered as LIBEVENT-CORE-MEASURED-ROUTE-DECISION.",
+      "source": "docs/reports/fq-08-libevent-core-profile-contract-spelling/README.md"
+    },
+    {
+      "id": "LIBEVENT-CORE-MEASURED-ROUTE-DECISION",
+      "operation": "register",
+      "title": "Decide whether libevent-core becomes a measured route",
+      "text": "USER DECISION. The libevent-core configured route (quirin-audit libevent prepare, then quirin-audit on the generated libevent-core-audit.json.config) loads as committed since FQ-08 (21 Unknown units; 85 Safe / 2 Pending / 591 Unknown function rows at 021b053df). The measure plugin has only pinned-corpus and configured-selection route kinds, so this plain configured route cannot be a declared measurement and no baseline pins its figures. DISCHARGE: the user decides whether to add a measure-plugin route kind (and an evaluation profile) for it; if yes, implement the route kind with a pinned baseline; if no, record the decision and retire this entry.",
+      "source": "docs/reports/fq-08-libevent-core-profile-contract-spelling/README.md",
+      "recorded_by": "FQ-08"
+    },
+    {
+      "id": "LIBEVENT-CORE-MEMORY-CONTRACTS-NO-LOCK",
+      "operation": "register",
+      "title": "The libevent-core memory contracts are never in force: no contracts.lock covers the profile-local module",
+      "text": "In the libevent-core configured route at 021b053df, all five contracts of contract/profiles/libevent-core/libevent_memory.qv (event_mm_malloc_, event_mm_calloc_, event_mm_strdup_, event_mm_realloc_, event_mm_free_) are pinned and not in force with reason no-lock (no contracts.lock covers the module), so 110 call sites are held and 18 of the 21 units are Unknown with reason_code contract-pin-mismatch. The hold is correct fail-closed behaviour (W45-CONTRACT-REVISION-MODE); the route simply never applies its own contracts. DISCHARGE: either give the module a reviewed lock (or move it into a provider crate whose contracts.lock covers it, with providers/contracts.py sync and the reviewed lock diff), rerun the route and record the verdict movement, or declare the contracts flexible with a stated reason.",
+      "source": "docs/reports/fq-08-libevent-core-profile-contract-spelling/README.md",
+      "recorded_by": "FQ-08"
+    },
+    {
+      "id": "LIBEVENT-CORE-SAFE-ROW-DRIFT-UNATTRIBUTED",
+      "operation": "register",
+      "title": "libevent-core function rows moved Unknown to Safe since 0f6e17118 without attribution",
+      "text": "LIBEVENT-CORE-CENSUS-GUARD-CORRELATION measured the libevent-core route at 0f6e17118 as 80 Safe / 2 Pending / 596 Unknown function rows (buffer.c 6 Safe / 95 Unknown; bufferevent_sock.c 1 Safe / 20 Unknown). FQ-08 measured it at 021b053df (base 56f0bf31b, 2,334 commits later; the card's own change touches no compiled source) as 85 Safe / 2 Pending / 591 Unknown (buffer.c 8 Safe / 93 Unknown; bufferevent_sock.c unchanged). The earlier per-row report was pruned, so the five rows that moved to Safe are not identified and no landing between the two revisions claims them for this route. DISCHARGE: rerun the route at 0f6e17118 and at the current tip with the same prepared inputs, compare row by row, and attribute each moved row to the landing that moved it (or report it as a finding).",
+      "source": "docs/reports/fq-08-libevent-core-profile-contract-spelling/README.md",
+      "recorded_by": "FQ-08"
+    }
+  ]
+}

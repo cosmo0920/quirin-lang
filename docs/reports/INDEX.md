@@ -738,13 +738,25 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-02-g1-wm-mixed-size-route-control](fq-02-g1-wm-mixed-size-route-control/README.md) | FQ-02: G1-WM-MIXED-SIZE-ROUTE-CONTROL |
 
+| [fq-03-member-closure-internal-by-prior-declara](fq-03-member-closure-internal-by-prior-declara/README.md) | MEMBER-CLOSURE-INTERNAL-BY-PRIOR-DECLARATION (card FQ-03) |
+
 | [fq-04-return-ast-route-reversed-subscript-dere](fq-04-return-ast-route-reversed-subscript-dere/README.md) | FQ-04 (`RETURN-AST-ROUTE-REVERSED-SUBSCRIPT-DEREF`): `return n[q[0]];` is admitted by family S's untracked branch, not an older Clang-AST route |
 
 | [fq-05-return-call-actual-null-untracked-root](fq-05-return-call-actual-null-untracked-root/README.md) | FQ-05: RETURN-CALL-ACTUAL-NULL-UNTRACKED-ROOT |
 
 | [fq-06-gate-scope-read-census-floor](fq-06-gate-scope-read-census-floor/README.md) | FQ-06: GATE-SCOPE-READ-CENSUS-FLOOR |
 
+| [fq-07-audit-dispatch-window-serialises-heavy-u](fq-07-audit-dispatch-window-serialises-heavy-u/README.md) | FQ-07: AUDIT-DISPATCH-WINDOW-SERIALISES-HEAVY-UNITS (tip device runs) |
+
+| [fq-08-libevent-core-profile-contract-spelling](fq-08-libevent-core-profile-contract-spelling/README.md) | FQ-08: LIBEVENT-CORE-PROFILE-CONTRACT-SPELLING |
+
+| [fq-09-user-load-path-checker-order](fq-09-user-load-path-checker-order/README.md) | FQ-09: USER-LOAD-PATH-CHECKER-ORDER |
+
+| [fq-10-audit-slot-stall-stops-cpu-bound-prepass](fq-10-audit-slot-stall-stops-cpu-bound-prepass/README.md) | FQ-10: progress inside the sync pre-pass (AUDIT-SLOT-STALL-STOPS-CPU-BOUND-PREPASS) |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
+
+| [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |
 
 | [frame-holder-shadowed-name](archive/language-and-tooling/frame-holder-shadowed-name/README.md) | FRAME-HOLDER-SHADOWED-NAME |
 
