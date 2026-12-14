@@ -253,4 +253,35 @@ counts. Also likely: `docs/agents/rules/12t.md`, `docs/agents/gateway.md`
 
 ## Gate
 
-Filled in after the scoped gate (below).
+Scoped gate at `dcf45dcb5`: `sh private/toolchain/env.sh python3
+scripts/gate_scope.py --base 7990ad584 --out private/gate`, **exit 0, 14
+steps passed** (log `private/gate/gate.json`, `private/fq34/gate.log`).
+
+| Step | Exit | Counts |
+|---|---|---|
+| submodules | 0 | 1 checked |
+| fmt, provider-fmt | 0 | |
+| clippy, provider-clippy (`-D warnings`) | 0 | |
+| lean (`check_lean_audits.py`) | 0 | 661 audits |
+| python (`unittest discover -s scripts/tests`) | 0 | 933 tests |
+| provider-package-build, verify-all, verify | 0 | 5 packages |
+| rust-suite (`run_test_binaries.py`) | 0 | 771 units, 11,192 passed, 0 failed, 25 ignored |
+| provider-test (providers workspace) | 0 | 224 passed, 0 failed, 1 ignored |
+| reevaluation_probe, reevaluation_followup | 0 | |
+
+Targeted checks before the gate (all exit 0 unless noted):
+
+| Command | Result |
+|---|---|
+| `gate_lean.py --module QCore.RetentionDescriptor --module QCore.Vectors.RetentionDescriptorVectors --audit AuditRetentionDescriptor.lean` | 0 (first run 1: two unused simp arguments, fixed) |
+| `gate_lean.py --module QCore.OpensslCalleeShapes --audit AuditOpensslCalleeShapes.lean` | 0 |
+| `cargo test -p qcore-c-gateway --lib` and 23 retention, descriptor, OpenSSL and adversarial targets | 0 |
+| `cargo test -p qcore-contract -p qcore-schemas` | 0 |
+| `cargo test -p qcore-frontend --test premise_formula -p qcore-audit --test contract_dependencies_report` | 0 after the count re-pin (first run 101: 31 → 32) |
+| `cargo test --manifest-path providers/Cargo.toml -p quirin-provider-openssl` | 0, 27 + 2 passed (first run: two count pins, re-pinned) |
+| `gateway_verdicts.py sync --suite retention_descriptor --rule 12t`, `gateway_verdicts.py check` | 0, 21 cases; 16 locks OK |
+| `providers/contracts.py sync`, `sync-users`, `check`, `check-users`; `package.py checkers` | 0 |
+| `quirin-audit pin … --crate quirin-provider-openssl --function SSL_set_fd` | 0, 166 flexible |
+| `gen_decision_vectors.py --check`, `gen_rule_docs.py --check`, `build_docs_index.py --check`, `check_report_hygiene.py`, `apply_amendments.py --check` | 0 |
+| `cargo clippy --target x86_64-pc-windows-msvc -p qcore-schemas -p qcore-contract -p qcore-c-gateway --all-targets -- -D warnings`; provider crate clippy | 0 |
+| LLP64 fixture scan over changed test files | 0 counted |
