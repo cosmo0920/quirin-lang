@@ -191,6 +191,7 @@ pub(crate) fn read(parameters: &[&str], body: &[&str]) -> Option<Vec<Option<Stri
             .map(|text| Token {
                 text: (*text).to_owned(),
                 line: 0,
+                separated_sign: false,
             })
             .collect::<Vec<_>>();
         if group.is_empty() || *group == ["void"] || group.iter().any(|text| text.starts_with('.'))

@@ -1,0 +1,31 @@
+// Throwaway unit reproduction for card K3-SELF-OR-LITERAL-ERRMSG-STORE
+// (kept as text in the report; never a cargo target there).
+#[test]
+fn units() {
+    let Ok(paths) = std::env::var("FQ17_SOURCES") else {
+        return;
+    };
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let contracts = qcore_contract::contract_loader::load_resource_contract_manifest(
+        &root.join("cycle19-resource-contracts.json"),
+    )
+    .unwrap();
+    for path in paths.split(',') {
+        let source = std::fs::read_to_string(path).unwrap();
+        let entry = std::env::var("FQ17_ENTRY").unwrap();
+        println!("## {path}");
+        match qcore_c_gateway::legacy_c::analyze_legacy_c_translation_unit(
+            &source, &entry, &contracts,
+        ) {
+            Ok(summary) => {
+                for (name, function) in &summary.functions {
+                    println!("== {name} {:?}", function.status);
+                    for d in &function.diagnostics {
+                        println!("   {} {:?}", d.line, d.kind);
+                    }
+                }
+            }
+            Err(error) => println!("!! {error:?}"),
+        }
+    }
+}

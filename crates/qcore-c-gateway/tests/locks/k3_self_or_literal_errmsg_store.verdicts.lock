@@ -1,0 +1,267 @@
+{
+  "cases": {
+    "another_objects_value_in_own_arm": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "57dd6948e5bd9babe4b06d008525e1494de92ccc03e78c59428ac9d43481a579",
+      "verdict": "Unknown"
+    },
+    "both_arms_own": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3d374e5af548bfe753a320f503c5817d0ba71cfc6ee2c475f8761d0e0ddb7688",
+      "verdict": "Unknown"
+    },
+    "condition_not_the_place": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "803d0b2e141e3fc28861529c50ca1f5d8a6a55efbf5e704e876882656daad08e",
+      "verdict": "Unknown"
+    },
+    "formal_pointer_other_arm": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "898a432d95cba432f7020cecade9cb3a07088babd553241a6f47961fa7a6e96b",
+      "verdict": "Unknown"
+    },
+    "non_constant_value": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "13926e50130ab923b81aa95ee5b42ea8d1adb89fac3ece51a0daaa055bb3cfbf",
+      "verdict": "Unknown"
+    },
+    "pointer_result": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7df360c1ec9e8c363d8993a4158ff2a6887ca3bdfc61cc2bf1756f8e3431e81b",
+      "verdict": "Unknown"
+    },
+    "refused_store": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "bc3f2df810b5cf0384d26044586b2a959b445e7cf6dd42a2813aa6e45afc2f7c",
+      "verdict": "Unknown"
+    },
+    "release_through_kept_value": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"release of `stream->buf`, a member of the formal `stream` (member-release-through-formal)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ff070f693b47efec557067d09b2fa605ef00cce6ab94466062dc177c5a85ed83",
+      "verdict": "Unknown"
+    },
+    "released_formal_owner_return": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"stream\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7ea6a2d98226ebce08596c70053fc189004d8dd2e96717498145d41c5caf1e48",
+      "verdict": "Unknown"
+    },
+    "released_local_owner_return": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3192b793d5155ad565c6036030d413720c009a368da5a5053fbd31f7dfec20a8",
+      "verdict": "Unknown"
+    },
+    "retained_formal_comma": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e98d6f78bd6fda3653b4093ecde8de3418d9af789b729d97d2b4f7ccc2a2c9b4",
+      "verdict": "Safe"
+    },
+    "retained_formal_statement": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "cfaf6c07ade825e0c43586219220cc4232dd6340c00bccc5f622517786416f0c",
+      "verdict": "Safe"
+    },
+    "return_error_bool": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "cb62ed84170b48f62b33e9373d201dec483e771595f0507f2e3d97f5002f8d24",
+      "verdict": "Safe"
+    },
+    "return_error_guarded": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "329db8aa01c2788a48fcf5c3c83ae8fa30a09b0705c2b988d21e0b486b6a66ec",
+      "verdict": "Safe"
+    },
+    "return_error_int": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "161e017765a9ec0e44847183f495ef800e4aa34e58f89677dca9e4fd8e22b473",
+      "verdict": "Safe"
+    },
+    "return_string_store_negative_constant": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d93fb19bb98e15079556dd7fdab86ba439a85999e6bba0f08871bf7eee4a3aa9",
+      "verdict": "Safe"
+    },
+    "self_in_else_arm": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fa786f100c4144b2249512832c00240ad7647f504fddbfe672c7ebf31d8f7216",
+      "verdict": "Safe"
+    },
+    "self_or_literal_store": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e68aa183ee24a0b667ce692f6b24601e7806462e2983960cc24d0c933b7565b4",
+      "verdict": "Safe"
+    },
+    "self_or_null_void_place": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fce8ec679173f7035710a0cf5ac381ab06ffd17b66f0b06d03e830aa3f1bd542",
+      "verdict": "Safe"
+    },
+    "set_error_statement": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "42b92fb1bda4aa3c359c838cc3a3a9fc3dc3f9b03ee22614e99b192194b057b6",
+      "verdict": "Safe"
+    },
+    "string_store_comma": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3cb8c8f73690b10b13d088d708475cf3a9688a17e075a818d6470368f90c55a6",
+      "verdict": "Safe"
+    },
+    "string_store_statement": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e879d07f623c29670c87b03cc59ed6eba3118496f1a8992ff9938e83694d9dee",
+      "verdict": "Safe"
+    },
+    "summary_callee": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "fail",
+      "rule_citation": null,
+      "source_sha256": "1fe6b304cd4e8dca4dee6e7bc6752ca9529b663c7f127c780ea0d52eef610c60",
+      "verdict": "Safe"
+    },
+    "summary_caller": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `fail`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1fe6b304cd4e8dca4dee6e7bc6752ca9529b663c7f127c780ea0d52eef610c60",
+      "verdict": "Unknown"
+    },
+    "tracked_owner_store": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "bb29366fab9d333c9742f527bd3503a473c0e6a39c5a26f044ebe7c5536df162",
+      "verdict": "Unknown"
+    },
+    "two_stores": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c618acd408fa5329586e5d35f62d483c3254a3576d23bc0f8e633b79645e8521",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "k3_self_or_literal_errmsg_store"
+}

@@ -908,6 +908,8 @@ impl super::Parser<'_> {
             condition_plan: None,
             increment: Some(Box::new((increment, line))),
             list_step: list_step.map(|step| Box::new((step, line))),
+            init_rest: Vec::new(),
+            increment_rest: Vec::new(),
             body,
         };
         Ok(Some(match prefix {

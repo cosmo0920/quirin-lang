@@ -2874,3 +2874,119 @@ fn refused_binding_poison_decision_vectors_hold() {
 
     harness.finish();
 }
+
+/// Card TOKENIZER-NEGATIVE-OPERAND-DECREMENT: the tokenizer keeps the
+/// adjacency C11 6.4p4's maximal munch reads. A same-sign pair is a step
+/// (`x--`, `x-\<new-line>-`) unless white space or a comment separated it
+/// (`x - -1`, `x -/**/-1`).
+#[test]
+fn a_separated_sign_pair_is_not_a_step() {
+    let steps = |source: &str| {
+        tokenize(source)
+            .windows(2)
+            .filter(|pair| Token::is_step_pair(pair))
+            .count()
+    };
+    assert_eq!(steps("y = x - -1;"), 0);
+    assert_eq!(steps("y = x + +1;"), 0);
+    assert_eq!(steps("y = x -/**/-1;"), 0);
+    assert_eq!(steps("y = x -\n-1;"), 0);
+    assert_eq!(steps("y = x - -\n#if 1\n-1;"), 0);
+    assert_eq!(steps("x--;"), 1);
+    assert_eq!(steps("++x;"), 1);
+    assert_eq!(steps("x-\\\n-;"), 1);
+    assert_eq!(steps("y = x---1;"), 2);
+    assert_eq!(steps("y = x- --z;"), 1);
+    // Synthetic tokens carry no separation: the pair stays a step.
+    let synthetic = ["-", "-"].map(|text| Token {
+        text: text.to_owned(),
+        line: 1,
+        separated_sign: false,
+    });
+    assert!(Token::is_step_pair(&synthetic));
+    // Only a sign is ever flagged, and only after the same sign.
+    let flagged = tokenize("a - -b + -c * *d");
+    let flags = flagged
+        .iter()
+        .filter(|token| token.separated_sign)
+        .map(|token| token.text.as_str())
+        .collect::<Vec<_>>();
+    assert_eq!(flags, ["-"]);
+    // The write reader: `v = a - -2000` writes `v` alone; the text-only
+    // reader (synthetic statements) keeps reading a step that writes `a`.
+    let names = |source: &str| {
+        may_write_token_names(&tokenize(source))
+            .into_iter()
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(names("v = a - -2000;"), ["v"]);
+    assert_eq!(names("v = - -a;"), ["v"]);
+    assert_eq!(names("v = a--;"), ["a", "v"]);
+    assert_eq!(names("v = --a;"), ["a", "v"]);
+    assert_eq!(names("v = a-\\\n-;"), ["a", "v"]);
+    let texts = tokenize("v = a - -2000;");
+    let texts = texts
+        .iter()
+        .map(|token| token.text.as_str())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        may_write_names(&texts).into_iter().collect::<Vec<_>>(),
+        ["a", "v"]
+    );
+}
+
+/// Card TOKENIZER-NEGATIVE-OPERAND-DECREMENT: the Rust binding of
+/// `QCore.TokenStepAdjacency`'s two decision tables. `step_pair` builds the
+/// pair from its inputs and reads it with `Token::is_step_pair`; `lexed_pair`
+/// runs the real tokenizer over `-`, optional blank, optional splice, `-`.
+#[test]
+fn token_step_adjacency_vectors_hold() {
+    let vf = crate::decision_vectors::VectorFile::from_json(include_str!(
+        "../vectors/token_step_adjacency.vectors.json"
+    ));
+    let mut harness = vf.harness();
+    let steps = harness.assert_table(
+        "step_pair",
+        |row| {
+            let first = if row.bool("both_signs") { "-" } else { "x" };
+            let second = if row.bool("same_spelling") {
+                first
+            } else if first == "-" {
+                "+"
+            } else {
+                "y"
+            };
+            let pair =
+                [(first, false), (second, row.bool("separated"))].map(|(text, separated_sign)| {
+                    Token {
+                        text: text.to_owned(),
+                        line: 1,
+                        separated_sign,
+                    }
+                });
+            Token::is_step_pair(&pair)
+        },
+        crate::decision_vectors::VectorRow::expected_bool,
+    );
+    assert_eq!(steps.len(), 8);
+    let lexed = harness.assert_table(
+        "lexed_pair",
+        |row| {
+            let source = format!(
+                "-{}{}-",
+                if row.bool("blank_between") { " " } else { "" },
+                if row.bool("splice_between") {
+                    "\\\n"
+                } else {
+                    ""
+                },
+            );
+            let tokens = tokenize(&source);
+            assert_eq!(tokens.len(), 2, "{source:?}");
+            Token::is_step_pair(&tokens)
+        },
+        crate::decision_vectors::VectorRow::expected_bool,
+    );
+    assert_eq!(lexed.len(), 4);
+    harness.finish();
+}

@@ -144,6 +144,7 @@ mod tests {
         .map(|text| Token {
             text: text.to_owned(),
             line: 1,
+            separated_sign: false,
         })
         .collect()
     }

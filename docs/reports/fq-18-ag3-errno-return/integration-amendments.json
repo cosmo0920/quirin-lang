@@ -1,0 +1,33 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-18",
+ "base": "b5b08dea4",
+ "measured_tip": "c9b4b4a5b",
+ "increment_paragraph": "**FQ-18 (2026-12-14).** Rule 10u's scalar `return` fallback now reads `return errno;` as glibc preprocesses it, `return (*__errno_location ());`: when the single-leaf plan refuses, an operand that is exactly `*F()` or `(*F())` is admitted under W48-BOTTOM-UP-BATCH3's scalar accessor admission (no local body, in-force zero-parameter contract with result None and no container effect, one-level scalar pointer declaration, identity instantiation) plus the enclosing scalar result. The checked call is retained before an exit that escapes nothing; the returned scalar decides nothing. Lean `QCore.ScalarAccessorReturn` (10 audited theorems, 64 shared vectors). Reading-site capture uses a new `scalar-return` route that the frozen binding manifest does not bind, so its observation is omitted and counted rather than published. No pinned verdict moves; no corpus re-measure was run, so the follow-up is amended. [Report](../../reports/fq-18-ag3-errno-return/README.md).",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "AG3-ERRNO-RETURN",
+   "operation": "amend",
+   "text": "AMENDED (FQ-18, base b5b08dea4): `return (*__errno_location ());` (rd_kafka_errno's `return errno;`) in a scalar-result function is admitted by rule 10u's scalar return fallback under the W48-BOTTOM-UP-BATCH3 accessor admission plus the scalar result (Lean QCore.ScalarAccessorReturn, 10 audited theorems, 64 shared vectors; fixtures crates/qcore-c-gateway/tests/fq_18_scalar_accessor_return.rs move that shape Unknown to Safe; no pinned lock moved). REMAINS: (1) the corpus re-measure of rd_kafka_errno on the user's current run; (2) `cmt_errno()` as an actual of the cross-unit cmt_errno_print in cmt_labels_create, a different position not read here; (3) published reading-site evidence for the return position, now AG3-ERRNO-RETURN-READING-BINDING; (4) the bare spelling, now AG3-ERRNO-RETURN-BARE-SPELLING.",
+   "source": "docs/reports/fq-18-ag3-errno-return/README.md"
+  },
+  {
+   "id": "AG3-ERRNO-RETURN-READING-BINDING",
+   "operation": "register",
+   "title": "The scalar-return reading-site route is captured but not published",
+   "text": "FQ-18 added reading-site capture for `return (*__errno_location ());` under the new route `scalar-return` (local predicates exact-zero-argument-scalar-return, scalar-result-function and the condition route's six). docs/reports/libc-reading-site-evidence/bindings.json binds only `scalar-condition` and `nested-argument`, and its SHA-256 (7ca8f2c1...) is pinned by formal-leaves.json and every published receipt, so FQ-18 did not rebind it: capture() omits an unbound route and counts `route-unbound-in-binding-manifest`. DISCHARGE: rebind the manifest with `scalar-return` local predicate ids for the three __errno_location propositions and the QCore.ScalarAccessorReturn model, re-issue formal-leaves.json and the affected receipts in one reviewed change.",
+   "source": "docs/reports/fq-18-ag3-errno-return/README.md",
+   "recorded_by": "FQ-18"
+  },
+  {
+   "id": "AG3-ERRNO-RETURN-BARE-SPELLING",
+   "operation": "register",
+   "title": "`return *F ();` without parentheses is refused before rule 10u's fallback",
+   "text": "FQ-18 probe at b5b08dea4: `int q_run(void) { return *__errno_location (); }` stays Unknown (unmodeled call, aggregate or indirect access in return expression) because the fallback is asked with no `__errno_location` contract in the parser's environment, while `return (*__errno_location ());` is Safe. glibc's `errno` always produces the parenthesised form, so no corpus row is known to need it. DISCHARGE: locate the step that drops the contract for the bare spelling (suspected: the declared-ABI reader taking `* F ( )` for a declaration) and either admit it under the same premises or record the measured reason.",
+   "source": "docs/reports/fq-18-ag3-errno-return/README.md",
+   "recorded_by": "FQ-18"
+  }
+ ],
+ "profiles": []
+}

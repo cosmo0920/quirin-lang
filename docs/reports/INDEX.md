@@ -764,11 +764,23 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-15-p0-unit-test-assertion-path-leaks](fq-15-p0-unit-test-assertion-path-leaks/README.md) | FQ-15: P0-UNIT-TEST-ASSERTION-PATH-LEAKS |
 
+| [fq-16-rk-op-err-destroy-contract](fq-16-rk-op-err-destroy-contract/README.md) | FQ-16: RK-OP-ERR-DESTROY-CONTRACT |
+
+| [fq-17-k3-self-or-literal-errmsg-store](fq-17-k3-self-or-literal-errmsg-store/README.md) | FQ-17: K3-SELF-OR-LITERAL-ERRMSG-STORE |
+
+| [fq-18-ag3-errno-return](fq-18-ag3-errno-return/README.md) | FQ-18: `return errno;` as a scalar accessor return |
+
+| [fq-19-tokenizer-negative-operand-decrement](fq-19-tokenizer-negative-operand-decrement/README.md) | FQ-19: `a - -2000` is not a decrement |
+
+| [fq-20-scalar-forms-for-clause-comma](fq-20-scalar-forms-for-clause-comma/README.md) | FQ-20 (`SCALAR-FORMS-FOR-CLAUSE-COMMA`): rule 41 reads a `for`-clause comma as its operands in order |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |
 
 | [fq3-integration](fq3-integration/README.md) | FQ3-INTEGRATION: five named follow-ups (FQ batch 3) |
+
+| [fq4-integration](fq4-integration/README.md) | FQ4-INTEGRATION: five named follow-ups (FQ batch 4) |
 
 | [frame-holder-shadowed-name](archive/language-and-tooling/frame-holder-shadowed-name/README.md) | FRAME-HOLDER-SHADOWED-NAME |
 

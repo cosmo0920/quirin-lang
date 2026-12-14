@@ -1,0 +1,408 @@
+{
+ "pb_decode": {
+  "buf_read": {
+   "base": "Safe",
+   "base_diagnostics": 0,
+   "tip": "Safe",
+   "tip_diagnostics": 0
+  },
+  "decode_basic_field": {
+   "base": "Unknown",
+   "base_diagnostics": 17,
+   "tip": "Unknown",
+   "tip_diagnostics": 8
+  },
+  "decode_callback_field": {
+   "base": "Unknown",
+   "base_diagnostics": 9,
+   "tip": "Unknown",
+   "tip_diagnostics": 9
+  },
+  "decode_extension": {
+   "base": "Unknown",
+   "base_diagnostics": 4,
+   "tip": "Unknown",
+   "tip_diagnostics": 4
+  },
+  "decode_field": {
+   "base": "Unknown",
+   "base_diagnostics": 4,
+   "tip": "Unknown",
+   "tip_diagnostics": 3
+  },
+  "decode_pointer_field": {
+   "base": "Unknown",
+   "base_diagnostics": 1,
+   "tip": "Safe",
+   "tip_diagnostics": 0
+  },
+  "decode_static_field": {
+   "base": "Unknown",
+   "base_diagnostics": 21,
+   "tip": "Unknown",
+   "tip_diagnostics": 20
+  },
+  "default_extension_decoder": {
+   "base": "Unknown",
+   "base_diagnostics": 5,
+   "tip": "Unknown",
+   "tip_diagnostics": 5
+  },
+  "pb_close_string_substream": {
+   "base": "Unknown",
+   "base_diagnostics": 3,
+   "tip": "Unknown",
+   "tip_diagnostics": 3
+  },
+  "pb_dec_bool": {
+   "base": "Unknown",
+   "base_diagnostics": 1,
+   "tip": "Unknown",
+   "tip_diagnostics": 1
+  },
+  "pb_dec_bytes": {
+   "base": "Unknown",
+   "base_diagnostics": 7,
+   "tip": "Unknown",
+   "tip_diagnostics": 7
+  },
+  "pb_dec_fixed_length_bytes": {
+   "base": "Unknown",
+   "base_diagnostics": 4,
+   "tip": "Unknown",
+   "tip_diagnostics": 4
+  },
+  "pb_dec_string": {
+   "base": "Unknown",
+   "base_diagnostics": 6,
+   "tip": "Unknown",
+   "tip_diagnostics": 6
+  },
+  "pb_dec_submessage": {
+   "base": "Unknown",
+   "base_diagnostics": 7,
+   "tip": "Unknown",
+   "tip_diagnostics": 7
+  },
+  "pb_dec_varint": {
+   "base": "Unknown",
+   "base_diagnostics": 15,
+   "tip": "Unknown",
+   "tip_diagnostics": 15
+  },
+  "pb_decode": {
+   "base": "Unknown",
+   "base_diagnostics": 1,
+   "tip": "Unknown",
+   "tip_diagnostics": 1
+  },
+  "pb_decode_bool": {
+   "base": "Unknown",
+   "base_diagnostics": 2,
+   "tip": "Unknown",
+   "tip_diagnostics": 2
+  },
+  "pb_decode_ex": {
+   "base": "Unknown",
+   "base_diagnostics": 4,
+   "tip": "Unknown",
+   "tip_diagnostics": 4
+  },
+  "pb_decode_fixed32": {
+   "base": "Unknown",
+   "base_diagnostics": 3,
+   "tip": "Unknown",
+   "tip_diagnostics": 3
+  },
+  "pb_decode_fixed64": {
+   "base": "Unknown",
+   "base_diagnostics": 3,
+   "tip": "Unknown",
+   "tip_diagnostics": 3
+  },
+  "pb_decode_inner": {
+   "base": "Unknown",
+   "base_diagnostics": 22,
+   "tip": "Unknown",
+   "tip_diagnostics": 22
+  },
+  "pb_decode_svarint": {
+   "base": "Unknown",
+   "base_diagnostics": 1,
+   "tip": "Unknown",
+   "tip_diagnostics": 1
+  },
+  "pb_decode_tag": {
+   "base": "Unknown",
+   "base_diagnostics": 2,
+   "tip": "Unknown",
+   "tip_diagnostics": 2
+  },
+  "pb_decode_varint": {
+   "base": "Unknown",
+   "base_diagnostics": 2,
+   "tip": "Unknown",
+   "tip_diagnostics": 2
+  },
+  "pb_decode_varint32": {
+   "base": "Unknown",
+   "base_diagnostics": 1,
+   "tip": "Unknown",
+   "tip_diagnostics": 1
+  },
+  "pb_decode_varint32_eof": {
+   "base": "Unknown",
+   "base_diagnostics": 4,
+   "tip": "Unknown",
+   "tip_diagnostics": 4
+  },
+  "pb_field_set_to_default": {
+   "base": "Unknown",
+   "base_diagnostics": 9,
+   "tip": "Unknown",
+   "tip_diagnostics": 9
+  },
+  "pb_istream_from_buffer": {
+   "base": "Unknown",
+   "base_diagnostics": 5,
+   "tip": "Unknown",
+   "tip_diagnostics": 5
+  },
+  "pb_make_string_substream": {
+   "base": "Unknown",
+   "base_diagnostics": 3,
+   "tip": "Unknown",
+   "tip_diagnostics": 3
+  },
+  "pb_message_set_to_defaults": {
+   "base": "Unknown",
+   "base_diagnostics": 7,
+   "tip": "Unknown",
+   "tip_diagnostics": 7
+  },
+  "pb_read": {
+   "base": "Unknown",
+   "base_diagnostics": 6,
+   "tip": "Unknown",
+   "tip_diagnostics": 6
+  },
+  "pb_readbyte": {
+   "base": "Unknown",
+   "base_diagnostics": 3,
+   "tip": "Unknown",
+   "tip_diagnostics": 2
+  },
+  "pb_release": {
+   "base": "Safe",
+   "base_diagnostics": 0,
+   "tip": "Safe",
+   "tip_diagnostics": 0
+  },
+  "pb_skip_field": {
+   "base": "Unknown",
+   "base_diagnostics": 5,
+   "tip": "Unknown",
+   "tip_diagnostics": 4
+  },
+  "pb_skip_string": {
+   "base": "Unknown",
+   "base_diagnostics": 3,
+   "tip": "Unknown",
+   "tip_diagnostics": 3
+  },
+  "pb_skip_varint": {
+   "base": "Unknown",
+   "base_diagnostics": 1,
+   "tip": "Unknown",
+   "tip_diagnostics": 1
+  },
+  "read_raw_value": {
+   "base": "Unknown",
+   "base_diagnostics": 7,
+   "tip": "Unknown",
+   "tip_diagnostics": 6
+  }
+ },
+ "pb_encode": {
+  "buf_write": {
+   "base": "Unknown",
+   "base_diagnostics": 1,
+   "tip": "Unknown",
+   "tip_diagnostics": 1
+  },
+  "default_extension_encoder": {
+   "base": "Unknown",
+   "base_diagnostics": 3,
+   "tip": "Unknown",
+   "tip_diagnostics": 3
+  },
+  "encode_array": {
+   "base": "Unknown",
+   "base_diagnostics": 21,
+   "tip": "Unknown",
+   "tip_diagnostics": 21
+  },
+  "encode_basic_field": {
+   "base": "Unknown",
+   "base_diagnostics": 9,
+   "tip": "Unknown",
+   "tip_diagnostics": 9
+  },
+  "encode_callback_field": {
+   "base": "Unknown",
+   "base_diagnostics": 3,
+   "tip": "Unknown",
+   "tip_diagnostics": 3
+  },
+  "encode_extension_field": {
+   "base": "Unknown",
+   "base_diagnostics": 5,
+   "tip": "Unknown",
+   "tip_diagnostics": 5
+  },
+  "encode_field": {
+   "base": "Unknown",
+   "base_diagnostics": 6,
+   "tip": "Unknown",
+   "tip_diagnostics": 6
+  },
+  "pb_check_proto3_default_value": {
+   "base": "Unknown",
+   "base_diagnostics": 4,
+   "tip": "Unknown",
+   "tip_diagnostics": 4
+  },
+  "pb_enc_bool": {
+   "base": "Unknown",
+   "base_diagnostics": 1,
+   "tip": "Unknown",
+   "tip_diagnostics": 1
+  },
+  "pb_enc_bytes": {
+   "base": "Unknown",
+   "base_diagnostics": 4,
+   "tip": "Unknown",
+   "tip_diagnostics": 4
+  },
+  "pb_enc_fixed": {
+   "base": "Unknown",
+   "base_diagnostics": 3,
+   "tip": "Unknown",
+   "tip_diagnostics": 2
+  },
+  "pb_enc_fixed_length_bytes": {
+   "base": "Unknown",
+   "base_diagnostics": 1,
+   "tip": "Unknown",
+   "tip_diagnostics": 1
+  },
+  "pb_enc_string": {
+   "base": "Unknown",
+   "base_diagnostics": 4,
+   "tip": "Unknown",
+   "tip_diagnostics": 3
+  },
+  "pb_enc_submessage": {
+   "base": "Unknown",
+   "base_diagnostics": 5,
+   "tip": "Unknown",
+   "tip_diagnostics": 4
+  },
+  "pb_enc_varint": {
+   "base": "Unknown",
+   "base_diagnostics": 5,
+   "tip": "Unknown",
+   "tip_diagnostics": 3
+  },
+  "pb_encode": {
+   "base": "Unknown",
+   "base_diagnostics": 4,
+   "tip": "Unknown",
+   "tip_diagnostics": 4
+  },
+  "pb_encode_ex": {
+   "base": "Unknown",
+   "base_diagnostics": 4,
+   "tip": "Unknown",
+   "tip_diagnostics": 4
+  },
+  "pb_encode_fixed32": {
+   "base": "Unknown",
+   "base_diagnostics": 1,
+   "tip": "Unknown",
+   "tip_diagnostics": 1
+  },
+  "pb_encode_fixed64": {
+   "base": "Unknown",
+   "base_diagnostics": 1,
+   "tip": "Unknown",
+   "tip_diagnostics": 1
+  },
+  "pb_encode_string": {
+   "base": "Unknown",
+   "base_diagnostics": 2,
+   "tip": "Unknown",
+   "tip_diagnostics": 2
+  },
+  "pb_encode_submessage": {
+   "base": "Unknown",
+   "base_diagnostics": 12,
+   "tip": "Unknown",
+   "tip_diagnostics": 12
+  },
+  "pb_encode_svarint": {
+   "base": "Unknown",
+   "base_diagnostics": 1,
+   "tip": "Unknown",
+   "tip_diagnostics": 1
+  },
+  "pb_encode_tag": {
+   "base": "Unknown",
+   "base_diagnostics": 1,
+   "tip": "Unknown",
+   "tip_diagnostics": 1
+  },
+  "pb_encode_tag_for_field": {
+   "base": "Unknown",
+   "base_diagnostics": 2,
+   "tip": "Unknown",
+   "tip_diagnostics": 1
+  },
+  "pb_encode_varint": {
+   "base": "Unknown",
+   "base_diagnostics": 2,
+   "tip": "Unknown",
+   "tip_diagnostics": 2
+  },
+  "pb_encode_varint_32": {
+   "base": "Unknown",
+   "base_diagnostics": 1,
+   "tip": "Unknown",
+   "tip_diagnostics": 1
+  },
+  "pb_get_encoded_size": {
+   "base": "Unknown",
+   "base_diagnostics": 1,
+   "tip": "Unknown",
+   "tip_diagnostics": 1
+  },
+  "pb_ostream_from_buffer": {
+   "base": "Unknown",
+   "base_diagnostics": 2,
+   "tip": "Unknown",
+   "tip_diagnostics": 2
+  },
+  "pb_write": {
+   "base": "Unknown",
+   "base_diagnostics": 4,
+   "tip": "Unknown",
+   "tip_diagnostics": 4
+  },
+  "safe_read_bool": {
+   "base": "Safe",
+   "base_diagnostics": 0,
+   "tip": "Safe",
+   "tip_diagnostics": 0
+  }
+ }
+}

@@ -1,0 +1,185 @@
+{
+  "cases": {
+    "a_pointer_result_function_keeps_its_refusal#01": {
+      "contracts": "errno+fq_18_inserted",
+      "contracts_sha256": "f3eb945d6ce9629e7070cf2e3884cc7d566cf2070c1e0abcf77962f7ddcd0661",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "q_run",
+      "rule_citation": null,
+      "source_sha256": "6a1320d1920f04e65d85182272be15d614bd2191fb38836c1c79830a8ecc5cc7",
+      "verdict": "Unknown"
+    },
+    "every_other_shape_keeps_the_return_refusal#01": {
+      "contracts": "errno+fq_18_inserted",
+      "contracts_sha256": "f3eb945d6ce9629e7070cf2e3884cc7d566cf2070c1e0abcf77962f7ddcd0661",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "q_run",
+      "rule_citation": null,
+      "source_sha256": "18fee21646f4847548bbffcbfdf1ab59efb10379fbb7c393620d0fb354bf7659",
+      "verdict": "Unknown"
+    },
+    "every_other_shape_keeps_the_return_refusal#02": {
+      "contracts": "errno+fq_18_inserted",
+      "contracts_sha256": "f3eb945d6ce9629e7070cf2e3884cc7d566cf2070c1e0abcf77962f7ddcd0661",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "q_run",
+      "rule_citation": null,
+      "source_sha256": "dfe7fa08bc1ddcf393addd277e5bc27dc03baca917faab726c9beaf1fb152670",
+      "verdict": "Unknown"
+    },
+    "every_other_shape_keeps_the_return_refusal#03": {
+      "contracts": "errno+fq_18_inserted",
+      "contracts_sha256": "f3eb945d6ce9629e7070cf2e3884cc7d566cf2070c1e0abcf77962f7ddcd0661",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "q_run",
+      "rule_citation": null,
+      "source_sha256": "954b2b2475792adb118561ec0a73a2d82e117ae21e5a1ad5bec5b019f361fb4c",
+      "verdict": "Unknown"
+    },
+    "every_other_shape_keeps_the_return_refusal#04": {
+      "contracts": "errno+fq_18_inserted",
+      "contracts_sha256": "f3eb945d6ce9629e7070cf2e3884cc7d566cf2070c1e0abcf77962f7ddcd0661",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "q_run",
+      "rule_citation": null,
+      "source_sha256": "6c9d9556e9172369058c471fc0cc9a06a98d914649ae44d04eef7850adea2d0c",
+      "verdict": "Unknown"
+    },
+    "every_other_shape_keeps_the_return_refusal#05": {
+      "contracts": "errno+fq_18_inserted",
+      "contracts_sha256": "f3eb945d6ce9629e7070cf2e3884cc7d566cf2070c1e0abcf77962f7ddcd0661",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "q_run",
+      "rule_citation": null,
+      "source_sha256": "11c979ebfb77de35190c3413d178b35b64abaeb44443e04534690a75dea9c343",
+      "verdict": "Unknown"
+    },
+    "every_other_shape_keeps_the_return_refusal#06": {
+      "contracts": "errno+fq_18_inserted",
+      "contracts_sha256": "f3eb945d6ce9629e7070cf2e3884cc7d566cf2070c1e0abcf77962f7ddcd0661",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "q_run",
+      "rule_citation": null,
+      "source_sha256": "35764e6ac09f6a13201389cbf16d4320a2d01f6e44f557861de67012a916d14b",
+      "verdict": "Unknown"
+    },
+    "every_other_shape_keeps_the_return_refusal#07": {
+      "contracts": "errno+fq_18_inserted",
+      "contracts_sha256": "f3eb945d6ce9629e7070cf2e3884cc7d566cf2070c1e0abcf77962f7ddcd0661",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "q_run",
+      "rule_citation": null,
+      "source_sha256": "b0fc24b28b0cdaef990794f8e4fac22395c4f50a1e66b7aa30ad17abc5518ff3",
+      "verdict": "Unknown"
+    },
+    "every_other_shape_keeps_the_return_refusal#08": {
+      "contracts": "errno+fq_18_inserted",
+      "contracts_sha256": "f3eb945d6ce9629e7070cf2e3884cc7d566cf2070c1e0abcf77962f7ddcd0661",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "q_run",
+      "rule_citation": null,
+      "source_sha256": "510b996ff3fbe9e3dd33179142ee48f8a5ea30220f27dea369822c6708c8efa0",
+      "verdict": "Unknown"
+    },
+    "every_other_shape_keeps_the_return_refusal#09": {
+      "contracts": "errno+fq_18_inserted",
+      "contracts_sha256": "f3eb945d6ce9629e7070cf2e3884cc7d566cf2070c1e0abcf77962f7ddcd0661",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "q_run",
+      "rule_citation": null,
+      "source_sha256": "246777416f1d31aca82baade8c391f334052e4c2c2fae9b42ef3cddb0b146f37",
+      "verdict": "Unknown"
+    },
+    "every_other_shape_keeps_the_return_refusal#10": {
+      "contracts": "errno+fq_18_inserted",
+      "contracts_sha256": "f3eb945d6ce9629e7070cf2e3884cc7d566cf2070c1e0abcf77962f7ddcd0661",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "q_run",
+      "rule_citation": null,
+      "source_sha256": "18fee21646f4847548bbffcbfdf1ab59efb10379fbb7c393620d0fb354bf7659",
+      "verdict": "Unknown"
+    },
+    "the_admitted_return_keeps_a_live_resource_a_leak#01": {
+      "contracts": "errno+fq_18_inserted",
+      "contracts_sha256": "f3eb945d6ce9629e7070cf2e3884cc7d566cf2070c1e0abcf77962f7ddcd0661",
+      "diagnostics": [
+        "leak"
+      ],
+      "entry": "q_run",
+      "rule_citation": null,
+      "source_sha256": "9676d0294489f3251436206026a452894b443f86ec0534fac3d9751f1f39b809",
+      "verdict": "Unsafe"
+    },
+    "the_bare_spelling_stays_refused_before_this_route#01": {
+      "contracts": "errno+fq_18_inserted",
+      "contracts_sha256": "f3eb945d6ce9629e7070cf2e3884cc7d566cf2070c1e0abcf77962f7ddcd0661",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "q_run",
+      "rule_citation": null,
+      "source_sha256": "e1f6a01fd22672a9cff42b4624245e593183ebab023bfd52a6732331370ce3e0",
+      "verdict": "Unknown"
+    },
+    "the_production_errno_return_is_admitted#01": {
+      "contracts": "errno+fq_18_inserted",
+      "contracts_sha256": "f3eb945d6ce9629e7070cf2e3884cc7d566cf2070c1e0abcf77962f7ddcd0661",
+      "diagnostics": [],
+      "entry": "q_run",
+      "rule_citation": null,
+      "source_sha256": "160c57b4a624628189a8cfa077906ca133f42edc3dbfc6a81cb2ed708aacab61",
+      "verdict": "Safe"
+    },
+    "the_production_errno_return_is_admitted#02": {
+      "contracts": "errno+fq_18_inserted",
+      "contracts_sha256": "f3eb945d6ce9629e7070cf2e3884cc7d566cf2070c1e0abcf77962f7ddcd0661",
+      "diagnostics": [],
+      "entry": "q_run",
+      "rule_citation": null,
+      "source_sha256": "f716a834bd7c853a80cd0e068855e8e3bbbd3e22765112832e0f61d5395fb59d",
+      "verdict": "Safe"
+    },
+    "the_production_errno_return_is_admitted#03": {
+      "contracts": "errno+fq_18_inserted",
+      "contracts_sha256": "f3eb945d6ce9629e7070cf2e3884cc7d566cf2070c1e0abcf77962f7ddcd0661",
+      "diagnostics": [],
+      "entry": "q_run",
+      "rule_citation": null,
+      "source_sha256": "bceb20b20e5b5f8c04c62ca9600bc0993002df195148dde53fb8262c8c06fdb5",
+      "verdict": "Safe"
+    },
+    "the_production_errno_return_is_admitted#04": {
+      "contracts": "errno+fq_18_inserted",
+      "contracts_sha256": "f3eb945d6ce9629e7070cf2e3884cc7d566cf2070c1e0abcf77962f7ddcd0661",
+      "diagnostics": [],
+      "entry": "q_run",
+      "rule_citation": null,
+      "source_sha256": "75e75235f5d9c0a24e8501cbf9007f44ed7fcf17a18afb23e608e683e6a96258",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "fq_18_scalar_accessor_return"
+}

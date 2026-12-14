@@ -1,0 +1,277 @@
+{
+  "cases": {
+    "a_braced_scalar_initializer_is_its_expression#01": {
+      "contracts": "scalar_statement_forms",
+      "contracts_sha256": "2218337d18a3e298f012abbf4333f9c779cc34524deed85d873bf270cf06ea0c",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b9cf49517ced3bc5dacdb0a6e896843943be5dcef4e969a5a63d9d5c33262b66",
+      "verdict": "Safe"
+    },
+    "a_comma_of_steps_in_a_for_clause_is_its_steps_in_order#01": {
+      "contracts": "scalar_statement_forms",
+      "contracts_sha256": "2218337d18a3e298f012abbf4333f9c779cc34524deed85d873bf270cf06ea0c",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "ab32f01198f101218047097e007e94f886267c18b34a1754f64787e0062b0802",
+      "verdict": "Safe"
+    },
+    "a_comma_of_three_forms_in_either_clause_is_read_in_order#01": {
+      "contracts": "scalar_statement_forms",
+      "contracts_sha256": "2218337d18a3e298f012abbf4333f9c779cc34524deed85d873bf270cf06ea0c",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f420b4bd1f3719c290d96a2ba76b120e1e3a384030dd8ef1a3d0828eb36091de",
+      "verdict": "Safe"
+    },
+    "a_comma_store_through_a_local_record_member_is_a_typed_path#01": {
+      "contracts": "scalar_statement_forms",
+      "contracts_sha256": "2218337d18a3e298f012abbf4333f9c779cc34524deed85d873bf270cf06ea0c",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5a6cc88f4da5addb18476697045ddcaf5a0aeabc3caaf356cff106795b6f36ac",
+      "verdict": "Safe"
+    },
+    "a_comma_store_through_a_released_record_keeps_an_older_refusal#01": {
+      "contracts": "scalar_statement_forms",
+      "contracts_sha256": "2218337d18a3e298f012abbf4333f9c779cc34524deed85d873bf270cf06ea0c",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection",
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "6f7ec0ed56d7b0a30ac76755d4bc1a255fac5a28ce3300f1153f1f880320124d",
+      "verdict": "Unknown"
+    },
+    "a_comma_store_through_a_resource_record_keeps_an_older_refusal#01": {
+      "contracts": "scalar_statement_forms",
+      "contracts_sha256": "2218337d18a3e298f012abbf4333f9c779cc34524deed85d873bf270cf06ea0c",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection",
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "8eb583780e8757772a12c0f6666876ea73b0f99e3437501b9e744cdffb06b043",
+      "verdict": "Unknown"
+    },
+    "a_comma_with_a_pointer_step_keeps_its_refusal#01": {
+      "contracts": "scalar_statement_forms",
+      "contracts_sha256": "2218337d18a3e298f012abbf4333f9c779cc34524deed85d873bf270cf06ea0c",
+      "diagnostics": [
+        "unsupported:unmodeled increment or decrement expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "2e2bcb46ff34319200c633e3cc6d8b4fce679dc137cf4b653d7876f4e562ea70",
+      "verdict": "Unknown"
+    },
+    "a_comma_with_a_volatile_operand_keeps_its_refusal#01": {
+      "contracts": "scalar_statement_forms",
+      "contracts_sha256": "2218337d18a3e298f012abbf4333f9c779cc34524deed85d873bf270cf06ea0c",
+      "diagnostics": [
+        "unsupported:unmodeled increment or decrement expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "031b5edc382c9b2190ef8a2f954f4b860b62c2ac5d9fbbb29e8bba6de875bad4",
+      "verdict": "Unknown"
+    },
+    "a_compound_store_through_a_live_record_carries_its_obligation#01": {
+      "contracts": "scalar_statement_forms",
+      "contracts_sha256": "2218337d18a3e298f012abbf4333f9c779cc34524deed85d873bf270cf06ea0c",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "1db894b0e00437c16da6ad6973de004157730929b40a77addc41d00d844fc296",
+      "verdict": "Unknown"
+    },
+    "a_compound_store_through_a_released_record_is_a_violation_candidate#01": {
+      "contracts": "scalar_statement_forms",
+      "contracts_sha256": "2218337d18a3e298f012abbf4333f9c779cc34524deed85d873bf270cf06ea0c",
+      "diagnostics": [
+        "UseAfterRelease",
+        "unknown_alias:r",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "8c9df947d2ec2794f1e505f5f6946293f41d57d3c435fc6e24c2df168fa9469a",
+      "verdict": "Unsafe"
+    },
+    "a_declaration_with_a_pointer_declarator_keeps_its_refusal#01": {
+      "contracts": "scalar_statement_forms",
+      "contracts_sha256": "2218337d18a3e298f012abbf4333f9c779cc34524deed85d873bf270cf06ea0c",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c388a28a7df49a1d18ed89c0536db42d24d30258223a19b6fe2171b0af7adf08",
+      "verdict": "Safe"
+    },
+    "a_for_clause_step_is_read_from_its_original_spelling#01": {
+      "contracts": "scalar_statement_forms",
+      "contracts_sha256": "2218337d18a3e298f012abbf4333f9c779cc34524deed85d873bf270cf06ea0c",
+      "diagnostics": [
+        "unsupported:C operator `__typeof__` requires type/operand analysis"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "4e41761bb288eb85ec7c4f41dc0bd4b5ab1973135c4fa95b20e0753b6d864330",
+      "verdict": "Unknown"
+    },
+    "a_negative_operand_is_not_a_decrement#01": {
+      "contracts": "scalar_statement_forms",
+      "contracts_sha256": "2218337d18a3e298f012abbf4333f9c779cc34524deed85d873bf270cf06ea0c",
+      "diagnostics": [
+        "unsupported:call to uncontracted function `llabs`"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "25fe7de53f73e5a6b6b78e3dd8ad9129cdc9a3deae18ec8fde2f9cc14afb11a1",
+      "verdict": "Unknown"
+    },
+    "a_negative_operand_is_not_a_decrement#02": {
+      "contracts": "scalar_statement_forms",
+      "contracts_sha256": "2218337d18a3e298f012abbf4333f9c779cc34524deed85d873bf270cf06ea0c",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "d4ab19785edd0ff5abc8c51e1f24fcad572a32ef74af18a34aa7a445fade0a4b",
+      "verdict": "Safe"
+    },
+    "a_parenthesised_comma_operand_keeps_its_refusal#01": {
+      "contracts": "scalar_statement_forms",
+      "contracts_sha256": "2218337d18a3e298f012abbf4333f9c779cc34524deed85d873bf270cf06ea0c",
+      "diagnostics": [
+        "unsupported:unmodeled increment or decrement expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "eb8644ee92dba720ef5f50fd0d6c501e47d7c4fcc332f8c0e755735c76a334b5",
+      "verdict": "Unknown"
+    },
+    "a_shadowed_name_keeps_its_refusal#01": {
+      "contracts": "scalar_statement_forms",
+      "contracts_sha256": "2218337d18a3e298f012abbf4333f9c779cc34524deed85d873bf270cf06ea0c",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection",
+        "unsupported:unmodeled increment or decrement expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "585070f74c2281c686f80837e82df9a7463b88418c788eef775753480e5a87f1",
+      "verdict": "Unknown"
+    },
+    "a_type_declaration_runs_nothing#01": {
+      "contracts": "scalar_statement_forms",
+      "contracts_sha256": "2218337d18a3e298f012abbf4333f9c779cc34524deed85d873bf270cf06ea0c",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "49c723b71c34ccfb9c37c19c66ec7a3d82f4eed90272a45d1936de68d98d2af1",
+      "verdict": "Safe"
+    },
+    "a_volatile_object_keeps_its_refusal#01": {
+      "contracts": "scalar_statement_forms",
+      "contracts_sha256": "2218337d18a3e298f012abbf4333f9c779cc34524deed85d873bf270cf06ea0c",
+      "diagnostics": [
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "3e4bfadd176664d86076f870ccaf881f5b1ddb6927315ba6d4b7c1645f34c447",
+      "verdict": "Unknown"
+    },
+    "an_adjacent_sign_pair_stays_a_step#01": {
+      "contracts": "scalar_statement_forms",
+      "contracts_sha256": "2218337d18a3e298f012abbf4333f9c779cc34524deed85d873bf270cf06ea0c",
+      "diagnostics": [
+        "unsupported:unmodeled increment or decrement expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "2cffb05fa1c50aee07752d694810871c49defa72a1b80acb8d845f1a409ac89e",
+      "verdict": "Unknown"
+    },
+    "an_adjacent_sign_pair_stays_a_step#02": {
+      "contracts": "scalar_statement_forms",
+      "contracts_sha256": "2218337d18a3e298f012abbf4333f9c779cc34524deed85d873bf270cf06ea0c",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b7a6d67b91e3b89f2cf5ccf31e513df71b0a2ae7662d16ae0b0224cc125beb09",
+      "verdict": "Safe"
+    },
+    "an_enumerator_spelling_an_object_keeps_its_refusal#01": {
+      "contracts": "scalar_statement_forms",
+      "contracts_sha256": "2218337d18a3e298f012abbf4333f9c779cc34524deed85d873bf270cf06ea0c",
+      "diagnostics": [
+        "unsupported:braced initializer, expression, or declaration is not modeled"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "ced11dc77e468e40955b0093b8e896a9ee646910915e688243eff12019db78ed",
+      "verdict": "Unknown"
+    },
+    "an_object_of_an_inline_record_keeps_its_refusal#01": {
+      "contracts": "scalar_statement_forms",
+      "contracts_sha256": "2218337d18a3e298f012abbf4333f9c779cc34524deed85d873bf270cf06ea0c",
+      "diagnostics": [
+        "unsupported:braced initializer, expression, or declaration is not modeled"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e37d92dab298dd8e89f9ea139c15055ee1f73de8828d0ccb67ac24a4c13aa2a9",
+      "verdict": "Unknown"
+    },
+    "an_unevaluated_sizeof_operand_reads_nothing#01": {
+      "contracts": "scalar_statement_forms",
+      "contracts_sha256": "2218337d18a3e298f012abbf4333f9c779cc34524deed85d873bf270cf06ea0c",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f0fe1816bd542b89883a210b559703dab095de541127dc9f8d4db580230961c7",
+      "verdict": "Safe"
+    },
+    "pointer_arithmetic_in_the_value_keeps_its_refusal#01": {
+      "contracts": "scalar_statement_forms",
+      "contracts_sha256": "2218337d18a3e298f012abbf4333f9c779cc34524deed85d873bf270cf06ea0c",
+      "diagnostics": [
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "75262a66dfba2bc5d40de7e6e936b52c8e33c0071e6b4c1cb6c9eba54d9bfd6a",
+      "verdict": "Unknown"
+    },
+    "several_scalar_declarators_are_their_declarators_in_order#01": {
+      "contracts": "scalar_statement_forms",
+      "contracts_sha256": "2218337d18a3e298f012abbf4333f9c779cc34524deed85d873bf270cf06ea0c",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "fc749a9452893167562996837a2a561617ddcfc09d2ddd23d97206739b244148",
+      "verdict": "Safe"
+    },
+    "steps_and_compound_assignments_of_a_clang_scalar_are_admitted#01": {
+      "contracts": "scalar_statement_forms",
+      "contracts_sha256": "2218337d18a3e298f012abbf4333f9c779cc34524deed85d873bf270cf06ea0c",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "2b14a4ef85b790404a32c138635b24a59c52b5c3308749b76a43290452513c07",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "scalar_statement_forms"
+}

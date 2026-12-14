@@ -417,12 +417,14 @@ fn contextual_cfg_unscoped(
             abstracted.extend(spelled.iter().map(|text| Token {
                 text: (*text).to_owned(),
                 line,
+                separated_sign: false,
             }));
             index += length;
         } else if descriptor.countdowns.contains(&index) {
             abstracted.push(Token {
                 text: "0".to_owned(),
                 line: tokens[index].line,
+                separated_sign: false,
             });
             index += 3;
         } else {

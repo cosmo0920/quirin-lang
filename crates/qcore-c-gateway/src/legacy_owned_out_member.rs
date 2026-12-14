@@ -151,11 +151,13 @@ impl Parser<'_> {
                 synthetic.push(Token {
                     text: minted.clone(),
                     line: token.line,
+                    separated_sign: false,
                 });
             } else if index == start {
                 synthetic.push(Token {
                     text: "0".to_owned(),
                     line: token.line,
+                    separated_sign: false,
                 });
             } else if !(start..end).contains(&index) {
                 synthetic.push(token.clone());

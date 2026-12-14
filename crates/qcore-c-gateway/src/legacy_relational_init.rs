@@ -108,6 +108,7 @@ pub(super) fn split_tested_declarators(
             window.push(Token {
                 text: ";".to_owned(),
                 line: tokens[name].line,
+                separated_sign: false,
             });
             window.extend_from_slice(&tokens[name..=if_close]);
             rewrites(&window).then_some(())
@@ -121,6 +122,7 @@ pub(super) fn split_tested_declarators(
         target.push(Token {
             text: ";".to_owned(),
             line: tokens[name].line,
+            separated_sign: false,
         });
         copied = name;
         start = name + 1;
@@ -139,6 +141,7 @@ mod tests {
             .map(|word| Token {
                 text: word.to_owned(),
                 line: 1,
+                separated_sign: false,
             })
             .collect()
     }

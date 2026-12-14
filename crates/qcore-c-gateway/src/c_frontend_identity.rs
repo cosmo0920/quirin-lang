@@ -486,6 +486,7 @@ pub(crate) fn refuse_dialect_differences(
             .map(|text| crate::legacy_c::Token {
                 text: text.to_owned(),
                 line,
+                separated_sign: false,
             })
             .collect::<Vec<_>>();
         tokens.splice(open..=close, replacement);

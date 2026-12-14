@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1114
+  "named_followups": 1115
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -6829,11 +6829,11 @@
   "note": "providers/ is a separate Cargo workspace, excluded from the core workspace; P01 verified empirically that the core workspace builds and passes its full suite with providers/ moved out of the tree."
  },
  "validation": {
-  "note": "Landing integrate/fq3 (FQ batch 3). USER DECISIONS 2026-12-13/14: \"Use Claude subagents for the remaining cards up to 5 cards\"; \"Land it when the gate passes and clean up\"; \"Yes, make a card to narrow rule 12h (3)\". Contents: FQ-11 (K6-RETURN-IDENTITY-CAST), FQ-12 (CG10-W44-TYPEDEF-DEFINING-BASE-ACTUAL), FQ-13 (RETENTION-FILE-SCOPE-OBJECT-ADDRESS), FQ-14 (OTEL-PROTO-PHASE-B1-CALLER-PREDICTION), FQ-15 (P0-UNIT-TEST-ASSERTION-PATH-LEAKS); merged with --no-ff onto main 31a4bc13c; 10k.md, adversarial_never_safe.json and rule_entry_points.rs resolved by hand. First full landing gate on dd17d6893 failed fl_05_typed_actual_cast_sizeof (2 tests, FQ-12 x FL-05 interaction); fixed by 901401725. Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on 901401725 (raw record private/fq3-gates/full2/gate.json): Rust 770 units / 816 summaries, 11178 passed, 0 failed, 25 ignored; provider tests 224 passed, 0 failed, 1 ignored; provider fmt, Clippy, package build/verify exit 0; fmt, Clippy and both reevaluation examples exit 0; Lean 660 audits; Python 933 tests with the one expected Lean-count matrix failure, rerun on the records tip with QUIRIN_LANDING_GATE=1 after regenerating the matrix. land.py publish is owed.",
-  "workspace_tests": 11178,
+  "note": "Landing integrate/fq4 (FQ batch 4). USER DECISIONS 2026-12-13/14: \"Use Claude subagents for the remaining cards up to 5 cards\"; \"Land it when the gate passes and clean up\". Contents: FQ-16 (RK-OP-ERR-DESTROY-CONTRACT), FQ-17 (K3-SELF-OR-LITERAL-ERRMSG-STORE), FQ-18 (AG3-ERRNO-RETURN), FQ-19 (TOKENIZER-NEGATIVE-OPERAND-DECREMENT), FQ-20 (SCALAR-FORMS-FOR-CLAUSE-COMMA); merged with --no-ff onto main 7990ad584; librdkafka provider main.rs premise count (225), scalar_statement_forms.rs (FQ-19 tests enrolled in FQ-20's lock, 26 cases, 9e5cefa6e) and the bindings.json scalar-reader digest resolved by hand; FQ-17's stale status edit rewritten 660 -> 663. Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on 9e5cefa6e (raw record private/fq4-gates/full/gate.json): Rust 772 units / 818 summaries, 11221 passed, 0 failed, 25 ignored; provider tests 224 passed, 0 failed, 1 ignored; provider fmt, Clippy, package build/verify exit 0; fmt, Clippy and both reevaluation examples exit 0; Lean 663 audits; Python 933 tests with the one expected Lean-count matrix failure, rerun on the records tip with QUIRIN_LANDING_GATE=1 after regenerating the matrix. land.py publish is owed.",
+  "workspace_tests": 11221,
   "provider_tests": 224,
   "python_evidence_validator_tests": 933,
-  "lean_audits": 660,
+  "lean_audits": 663,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -7261,6 +7261,7 @@
    "AuditPointerQualifierReader.lean",
    "AuditPointerStore.lean",
    "AuditPointerStoreDerived.lean",
+   "AuditPointerStoreSelfOrNeutral.lean",
    "AuditPointerTypedefMember.lean",
    "AuditPremiseFlow.lean",
    "AuditPremiseFlowConsumer.lean",
@@ -7365,6 +7366,7 @@
    "AuditRouteSelection.lean",
    "AuditRuntimeImports.lean",
    "AuditScalarAccessorCondition.lean",
+   "AuditScalarAccessorReturn.lean",
    "AuditScalarBufferValues.lean",
    "AuditScalarCallKillPolicy.lean",
    "AuditScalarCalls.lean",
@@ -7446,6 +7448,7 @@
    "AuditThreadLocalRead.lean",
    "AuditThreadSyncRoleBinding.lean",
    "AuditTimeoutTeardown.lean",
+   "AuditTokenStepAdjacency.lean",
    "AuditTrackedSelfInit.lean",
    "AuditTrackedSelfInitDisjointFrame.lean",
    "AuditTransferability.lean",
@@ -7500,9 +7503,9 @@
   "reevaluation_followup_exit": 0,
   "cargo_fmt": "clean",
   "cargo_clippy": "clean",
-  "standing_gate": "full landing gate on 901401725 (base 56f0bf31b): Rust 770 units, 11178 passed, 0 failed, 25 ignored; providers 224 passed, 1 ignored; Lean 660 audits; Python 933 with the expected Lean-count matrix failure, rerun after regeneration; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
+  "standing_gate": "full landing gate on 9e5cefa6e (base 56f0bf31b): Rust 772 units, 11221 passed, 0 failed, 25 ignored; providers 224 passed, 1 ignored; Lean 663 audits; Python 933 with the expected Lean-count matrix failure, rerun after regeneration; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
   "full_language_conformance": false,
-  "measurement_provenance": "integrator_supplied (docs/reports/fq3-integration/integration/gate.json)"
+  "measurement_provenance": "integrator_supplied (docs/reports/fq4-integration/integration/gate.json)"
  },
  "named_followups": [
   {
@@ -11018,8 +11021,8 @@
   {
    "id": "CG02-COMMA-OPERAND-RESIDUALS",
    "title": "Comma returns the elaborator splits but whose operands stay refused by other cards' forms (67 leaves over 32 Unknown functions)",
-   "why": "Re-registers W43-RETURN-COMMA-MACRO (absorbed and retired by CG02-ELABORATION-CORE, gateway rule 10s). Re-measured on the corpus arbiter at CG02's final tip on main f1ba8da2 from the elaborator's parity rows (`position: elaboration-return`, deduplicated): 67 comma returns over 32 Unknown functions (W43's 67/32; W45's 69/34 counted two brace leaves outside this population), 0 admitted. Every one is nanopb's PB_RETURN_ERROR in a `bool` function, `return (stream->errmsg = stream->errmsg ? stream->errmsg : \"...\"), 0;`: the elaborator refuses first at the comma value's `IntegralToBoolean` conversion (CG08), and past it the left operand is a value `?:` (CG06) whose result is a pointer-valued member store (CG11). The comma itself is sequenced and splits (rule 10s). DISCHARGE: CG08 reads the ToBoolean conversion of a comma's value, CG06 the value `?:` and CG11 the pointer member store, each measured on these 67 leaves. AMENDED (CG06-VALUE-CONNECTIVES-AND-CONDITIONAL): the first refusal of these 67 returns (32 functions) is still the elaborator's `IntegralToBoolean` (CG08). Rule 10z is consulted on the same 67 returns and refuses each by position (a value region under the comma, which is CG02's to split); past both, the piece `stream->errmsg = stream->errmsg ? stream->errmsg : \"...\"` is a pointer-valued member store of a pointer read, CG11's refusal. The value `?:` itself is admitted by rule 10z wherever it stands alone. AMENDED (CG08-CASTS-AND-TYPE-QUERIES, gateway rule 11b): the elaborator now reads the comma value's `IntegralToBoolean`; the first refusal of the same 67 returns (32 functions, de-duplicated `elaboration-return` rows on its AFTER corpus) is the place reader's refusal of the pointer-valued member store `stream->errmsg = …` (`place: the typed access-path reader refused it (CG10)`, the store being CG11's), and rule 10z still refuses each by position (a region under the comma). CG08's clause of the DISCHARGE holds.",
-   "source": "docs/reports/archive/gateway-and-clang/cg02-elaboration-core/README.md",
+   "why": "Re-registers W43-RETURN-COMMA-MACRO (absorbed and retired by CG02-ELABORATION-CORE, gateway rule 10s). Re-measured on the corpus arbiter at CG02's final tip on main f1ba8da2 from the elaborator's parity rows (`position: elaboration-return`, deduplicated): 67 comma returns over 32 Unknown functions (W43's 67/32; W45's 69/34 counted two brace leaves outside this population), 0 admitted. Every one is nanopb's PB_RETURN_ERROR in a `bool` function, `return (stream->errmsg = stream->errmsg ? stream->errmsg : \"...\"), 0;`: the elaborator refuses first at the comma value's `IntegralToBoolean` conversion (CG08), and past it the left operand is a value `?:` (CG06) whose result is a pointer-valued member store (CG11). The comma itself is sequenced and splits (rule 10s). DISCHARGE: CG08 reads the ToBoolean conversion of a comma's value, CG06 the value `?:` and CG11 the pointer member store, each measured on these 67 leaves. AMENDED (CG06-VALUE-CONNECTIVES-AND-CONDITIONAL): the first refusal of these 67 returns (32 functions) is still the elaborator's `IntegralToBoolean` (CG08). Rule 10z is consulted on the same 67 returns and refuses each by position (a value region under the comma, which is CG02's to split); past both, the piece `stream->errmsg = stream->errmsg ? stream->errmsg : \"...\"` is a pointer-valued member store of a pointer read, CG11's refusal. The value `?:` itself is admitted by rule 10z wherever it stands alone. AMENDED (CG08-CASTS-AND-TYPE-QUERIES, gateway rule 11b): the elaborator now reads the comma value's `IntegralToBoolean`; the first refusal of the same 67 returns (32 functions, de-duplicated `elaboration-return` rows on its AFTER corpus) is the place reader's refusal of the pointer-valued member store `stream->errmsg = …` (`place: the typed access-path reader refused it (CG10)`, the store being CG11's), and rule 10z still refuses each by position (a region under the comma). CG08's clause of the DISCHARGE holds. FQ-17 (K3-SELF-OR-LITERAL-ERRMSG-STORE, rule 10v amended) reads the nanopb `PB_RETURN_ERROR` return comma, `return (P = V), K;` with an integer constant in a scalar-result function, as the store then `return K;`. The read is asked from rule 10s's return hook where its graph refused. The '67 a region under a comma' class is therefore read wherever its store's owner resolves untracked. In a BASE/TIP unit reproduction over nanopb pb_decode.c and pb_encode.c, RET leaves go 68 to 47; the rest follow earlier refusals that leave the owner unresolved. Other comma regions are unchanged.",
+   "source": "docs/reports/archive/gateway-and-clang/cg02-elaboration-core/README.md, docs/reports/fq-17-k3-self-or-literal-errmsg-store/README.md",
    "recorded_by": "CG02-ELABORATION-CORE"
   },
   {
@@ -13449,20 +13452,6 @@
    "recorded_by": "SCALAR-STATEMENT-FORMS"
   },
   {
-   "id": "SCALAR-FORMS-FOR-CLAUSE-COMMA",
-   "title": "A comma of scalar steps in a `for` clause",
-   "why": "SCALAR-STATEMENT-FORMS: `for (j = i - 1; j > 0; j--, c++)` (mk_lib.c chunk_header, a function blocked only by this leaf) is one clause with two scalar writes; a `for` clause lowers to one CFG node (`Statement::For`'s `increment` holds one instruction), so rule 41 answers only a one-instruction reading and refuses the comma (unread-destination). DISCHARGE: a clause lowered as a sequence of nodes (the W45 list step's second increment node is a precedent), each comma operand read by rule 41 in order (C11 6.5.17p2 sequences them), with a fixture and a measured re-pin.",
-   "source": "docs/reports/archive/language-and-tooling/scalar-statement-forms/README.md",
-   "recorded_by": "SCALAR-STATEMENT-FORMS"
-  },
-  {
-   "id": "TOKENIZER-NEGATIVE-OPERAND-DECREMENT",
-   "title": "`a - -2000` is read as a decrement by the lexical gate",
-   "why": "SCALAR-STATEMENT-FORMS' census: rd_kafka_offset2str (blocked only by this leaf) refuses `snprintf(ret[i], sizeof(ret[i]), \"TAIL(%lld)\", llabs(offset - -2000))` with `unmodeled increment or decrement expression`: the tokenizer emits one-character punctuation, so `- -` (binary minus, unary minus) and `--` are the same token pair and classify_simple_base's `has_increment` window fires. The refusal is fail-closed (no admission), but it names the wrong cause and hides the statement from every route that reads increments. DISCHARGE: the tokenizer keeps the adjacency of `--`/`++` (or the gate reads Clang's node), with a fixture of `x - -1` and of `x--`, and a measured re-pin.",
-   "source": "docs/reports/archive/language-and-tooling/scalar-statement-forms/README.md",
-   "recorded_by": "SCALAR-STATEMENT-FORMS"
-  },
-  {
    "id": "SCALAR-FORMS-NESTED-STEP",
    "title": "A scalar step nested in a store or a call actual",
    "why": "SCALAR-STATEMENT-FORMS' census: 63 `unmodeled increment or decrement expression` readings are a scalar index stepped inside another statement (`result[index++] = keyvalue`, `seen[seen_count++] = callback_entry`, `append_sample_to_metric(..., sample_index++)`); most store a pointer into an element, which is CG11's/the indexed collection's, and the call actuals are rule 10u's. Rule 41 reads only a statement whose top-level node is the step. DISCHARGE: the elaborator's piece lowering (rule 10s) reads the step as a sequenced piece where the enclosing store or call is admitted by its own rule, with fixtures and a measured re-pin; no new admission of the pointer store itself.",
@@ -14062,13 +14051,6 @@
    "recorded_by": "AG1-INDIRECT-MEMBER-ACCESS"
   },
   {
-   "id": "RK-OP-ERR-DESTROY-CONTRACT",
-   "title": "The librdkafka mock API's `return rd_kafka_op_err_destroy(rd_kafka_op_req(mcluster->ops, rko, -1));` stays refused: rd_kafka_op_err_destroy has no contract",
-   "why": "AG1-INDIRECT-MEMBER-ACCESS census on the 046accf6 current run: 8 Unknown rows are blocked by this return alone and 18 mention it (rd_kafka_mock_broker_set_down, _set_up, _set_rtt, _add, _decommission, _remove_from_metadata, rd_kafka_mock_set_apiversion, …; the other ten also store `rd_strdup` into the union member `rko->rko_u.mock.name`). rd_kafka_op_req is declared (rko consumed, owned nullable result); rd_kafka_op_err_destroy (rdkafka_op.c:903, `if (rko) { err = rko->rko_err; rd_kafka_op_destroy(rko); } return err;`) is not, and its body is in another unit, so the nested return cannot be read and rule 12k cannot name it. DISCHARGE: a provider declaration (resource_released(rko, nullable), scalar result) read off its body at the pinned revisions, with the provider gate, then the nested return under rule 10y. K1-CALL-ACTUAL-ACCESS (round 34, base 3ca85c7a6; re-census of the user's 2026-11-24 current run, 1,173 Safe / 3,750 Unknown / 11 Unsafe rows): still 8 rows blocked by this nested return alone (the rd_kafka_mock_broker_* and rd_kafka_mock_set_* setters).",
-   "source": "docs/reports/archive/gateway-and-clang/ag1-indirect-member-access/README.md, docs/reports/archive/wave-48/k1-call-actual-access/README.md",
-   "recorded_by": "AG1-INDIRECT-MEMBER-ACCESS"
-  },
-  {
    "id": "AG1-POINTER-TYPEDEF-MEMBER",
    "title": "A member declared through a pointer typedef (`cfl_sds_t name;`) or as a pointer to a defining-typedef enum is in no aggregate-store member class",
    "why": "The lexical reader records a pointer typedef unresolved, so a member spelled through one is in none of O04-B08's member classes and `ins_scope->name = cfl_sds_create(name)` stays refused on an acquired local (ctr_instrumentation_scope_create; AG1 probe s6). C11 6.7.8p3 makes the member exactly `char *`. 19 + 9 census leaf groups of owned-result stores into local members have a member type with no `*` in Clang's spelling. The same holds for a pointer to an enum defined by a typedef (`rd_kafka_share_internal_acknowledgement_type *types;`), which keeps `rd_kafka_share_ack_batch_entry_new` Unknown after rule 61 (its only leaf, `entry->types = rd_calloc(…)`). DISCHARGE: read a typedef whose every declaration is exactly `T *` over a resolved scalar or struct specifier as a single-pointer member for B08 only (as rule 61 reads the base), with Lean parity and fixtures. AMENDED (CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 3): the pointer-typedef half is discharged by gateway rule 68 (a member `A NAME;` where every typedef declaration of `A` is `typedef SPEC * A;` with one `SPEC` resolving to a scalar or a struct joins the single-pointer and borrowable member classes; QCore.PointerTypedefMember): 14 cmetrics/ctraces rows re-attributed (28 access leaves removed; 35 more rows lose unresolved-identity leaves), no status move; `ctr_instrumentation_scope_create`'s stores are read and the row is re-attributed to `unresolved resource identity ins_scope`. Open: a pointer to a defining-typedef enum (`rd_kafka_share_internal_acknowledgement_type *types;`, rd_kafka_share_ack_batch_entry_new), which is not a pointer typedef.",
@@ -14113,8 +14095,8 @@
   {
    "id": "AG3-ERRNO-RETURN",
    "title": "`return errno;` stays refused",
-   "why": "Registered by AG3-CONDITION-RETURN-CALLS. `return (*__errno_location ());` (rd_kafka_errno, one AG3-only row of the user's current run) is refused: the scalar accessor route (W48-BOTTOM-UP-BATCH3) reads `__errno_location` only in a controlling expression. DISCHARGE: the same exact scalar observation in a scalar-result return, with its reading-site evidence, fixtures and Lean parity. RE-MEASURED by K7-RESIDUAL-CAUSES (the user's 2026-11-24 current run): `errno` is the sole blocker of 2 rows, `return errno;` (rd_kafka_errno) and `cmt_errno()` in cmt_labels_create (an actual of the cross-unit cmt_errno_print, Safe in its own unit: reading the actual would exchange the refusal for the callee's).",
-   "source": "docs/reports/archive/gateway-and-clang/ag3-condition-return-calls/README.md, docs/reports/archive/wave-48/k7-residual-causes/README.md",
+   "why": "Registered by AG3-CONDITION-RETURN-CALLS. `return (*__errno_location ());` (rd_kafka_errno, one AG3-only row of the user's current run) is refused: the scalar accessor route (W48-BOTTOM-UP-BATCH3) reads `__errno_location` only in a controlling expression. DISCHARGE: the same exact scalar observation in a scalar-result return, with its reading-site evidence, fixtures and Lean parity. RE-MEASURED by K7-RESIDUAL-CAUSES (the user's 2026-11-24 current run): `errno` is the sole blocker of 2 rows, `return errno;` (rd_kafka_errno) and `cmt_errno()` in cmt_labels_create (an actual of the cross-unit cmt_errno_print, Safe in its own unit: reading the actual would exchange the refusal for the callee's). AMENDED (FQ-18, base b5b08dea4): `return (*__errno_location ());` (rd_kafka_errno's `return errno;`) in a scalar-result function is admitted by rule 10u's scalar return fallback under the W48-BOTTOM-UP-BATCH3 accessor admission plus the scalar result (Lean QCore.ScalarAccessorReturn, 10 audited theorems, 64 shared vectors; fixtures crates/qcore-c-gateway/tests/fq_18_scalar_accessor_return.rs move that shape Unknown to Safe; no pinned lock moved). REMAINS: (1) the corpus re-measure of rd_kafka_errno on the user's current run; (2) `cmt_errno()` as an actual of the cross-unit cmt_errno_print in cmt_labels_create, a different position not read here; (3) published reading-site evidence for the return position, now AG3-ERRNO-RETURN-READING-BINDING; (4) the bare spelling, now AG3-ERRNO-RETURN-BARE-SPELLING.",
+   "source": "docs/reports/archive/gateway-and-clang/ag3-condition-return-calls/README.md, docs/reports/archive/wave-48/k7-residual-causes/README.md, docs/reports/fq-18-ag3-errno-return/README.md",
    "recorded_by": "AG3-CONDITION-RETURN-CALLS"
   },
   {
@@ -14377,12 +14359,6 @@
    "id": "K3-DERIVED-STORE-LOCAL-COPY",
    "title": "Pointer arithmetic over a local copy of the destination's own pointer stays refused",
    "why": "K3-POINTER-VALUED-STORES (rule 10v amended) reads `P = Q +/- E` only when `Q` is read directly from the destination's place or object. A local copy (nanopb buf_write `pb_byte_t *dest = (pb_byte_t *) stream->state; ... stream->state = dest + count;`, lz4 LZ4_renormDictT `dictEnd = dict->dictionary + dict->dictSize; dict->dictionary = dictEnd - dict->dictSize;`) keeps the refusal: a write to the place between the copy and the store would leave the copy pointing into an object the owner no longer references. 2 rows freed alone on the 2026-11-24 `current` report. DISCHARGE: a local initialised once from the place, never rebound, with no write to the place (or its object) on any path to the store; Lean parity; measured.",
-   "source": "docs/reports/archive/wave-48/k3-pointer-valued-stores/README.md"
-  },
-  {
-   "id": "K3-SELF-OR-LITERAL-ERRMSG-STORE",
-   "title": "nanopb's PB_RETURN_ERROR store (the place's own value or a string literal) inside a return comma stays refused",
-   "why": "K3-POINTER-VALUED-STORES census: nanopb's `return (stream->errmsg = (stream)->errmsg ? (stream)->errmsg : (\"msg\")), 0;` (PB_RETURN_ERROR) is 67 RET and 4 IND `pointer-valued-store` leaves on 34 Unknown rows of the 2026-11-24 `current` report (decode_pointer_field freed alone). The value is the place's current value or a string literal, so it carries no identity, but the store sits in a return expression's comma operand, which the return route does not read. DISCHARGE: read a conditional whose arms are the destination's own value and a neutral value as rule 10v's neutral store, and the comma `(store), constant` in a return expression as the store then the constant return; Lean parity; measured.",
    "source": "docs/reports/archive/wave-48/k3-pointer-valued-stores/README.md"
   },
   {
@@ -15223,6 +15199,41 @@
    "why": "Card FQ-14 (source reading of the pinned ctr_encode_opentelemetry.c, not witnessed): set_scope_spans stores set_spans' NULL with n_spans = span_count, set_resource_spans stores set_scope_spans' NULL with n_scope_spans nonzero, and create_export_service_request stores set_resource_spans' NULL with n_resource_spans nonzero; the packer and destroy_* then read element 0 of NULL. set_resource_spans does not check initialize_resource_spans before writing rs[0], and ctr_encode_opentelemetry_create does not check req. All on allocation-failure paths. DISCHARGE: the null rows of these functions measured for the hazard (or the reason the null walk cannot see it recorded), and a native check of ctr_encode_opentelemetry_create under the FQ-14 injection before any claim beyond this record.",
    "source": "docs/reports/fq-14-otel-proto-phase-b1-caller-prediction/README.md",
    "recorded_by": "FQ-14-OTEL-PROTO-PHASE-B1-CALLER-PREDICTION"
+  },
+  {
+   "id": "RK-MOCK-NESTED-RETURN-MEMBER-ACTUAL",
+   "title": "The librdkafka mock API's `return rd_kafka_op_err_destroy(rd_kafka_op_req(mcluster->ops, rko, -1));` stays refused by the lexical gate's indirect-access refusal although every callee is declared",
+   "why": "Measured by FQ-16 on opt-in current at Fluent Bit 046accf6 (base b5b08dea4, tip f01e19909): with rd_kafka_op_err_destroy declared, the eight rows blocked by this return alone (rd_kafka_mock_broker_add, _decommission, _remove_from_metadata, _set_down, _set_rtt, _set_up, rd_kafka_mock_set_apiversion, rd_kafka_mock_telemetry_set_push_interval) keep exactly `indirect memory access is outside the resource projection` at the return, as at base. The inner call's first actual `mcluster->ops` reads memory at a Borrowed formal (`destq`); the lexical gate refuses the statement first, and rule 10y is consulted only after the classifier's nested-call refusals, while rule 12k re-attributes only an uncontracted callee. Both callees carry rk_plugin_callback_closure, so a discharged row is at best Pending. DISCHARGE: read a Borrowed member-path actual inside a nested whole-call return (rule 10y's plain/bound reading after the gate's refusal, or W44's Borrowed reading inside the nested call), with Lean parity and positive and negative controls, then measure these eight rows.",
+   "source": "docs/reports/fq-16-rk-op-err-destroy-contract/README.md",
+   "recorded_by": "FQ-16"
+  },
+  {
+   "id": "RK-OP-DESTROY-FORMAL-IDENTITY",
+   "title": "`rd_kafka_op_destroy` on a formal or loaded op is refused as `unresolved resource identity`, so a declared wrapper's own body cannot be Safe",
+   "why": "Measured by FQ-16 on opt-in current at Fluent Bit 046accf6: at base 68 leaves `unresolved resource identity rko` (and 57 more for rko_result, rko_partial, rko_fanout, response_rko, rko_orig, msg_rko) sit on `rd_kafka_op_destroy(...)` calls. Declaring rd_kafka_op_err_destroy moved its own body (rdkafka_op.c) Safe to Unknown with this leaf at `rd_kafka_op_destroy(rko);` under `if (rko)`; at base, undeclared, its body carried no obligation. DISCHARGE: bind the released identity of a formal (or a loaded op) at a type-switched release (rule 12o route) so a wrapper that hands its released formal to rd_kafka_op_destroy discharges, with Lean parity and controls; or a measured statement of why it cannot.",
+   "source": "docs/reports/fq-16-rk-op-err-destroy-contract/README.md",
+   "recorded_by": "FQ-16"
+  },
+  {
+   "id": "AG3-ERRNO-RETURN-READING-BINDING",
+   "title": "The scalar-return reading-site route is captured but not published",
+   "why": "FQ-18 added reading-site capture for `return (*__errno_location ());` under the new route `scalar-return` (local predicates exact-zero-argument-scalar-return, scalar-result-function and the condition route's six). docs/reports/libc-reading-site-evidence/bindings.json binds only `scalar-condition` and `nested-argument`, and its SHA-256 (7ca8f2c1...) is pinned by formal-leaves.json and every published receipt, so FQ-18 did not rebind it: capture() omits an unbound route and counts `route-unbound-in-binding-manifest`. DISCHARGE: rebind the manifest with `scalar-return` local predicate ids for the three __errno_location propositions and the QCore.ScalarAccessorReturn model, re-issue formal-leaves.json and the affected receipts in one reviewed change.",
+   "source": "docs/reports/fq-18-ag3-errno-return/README.md",
+   "recorded_by": "FQ-18"
+  },
+  {
+   "id": "AG3-ERRNO-RETURN-BARE-SPELLING",
+   "title": "`return *F ();` without parentheses is refused before rule 10u's fallback",
+   "why": "FQ-18 probe at b5b08dea4: `int q_run(void) { return *__errno_location (); }` stays Unknown (unmodeled call, aggregate or indirect access in return expression) because the fallback is asked with no `__errno_location` contract in the parser's environment, while `return (*__errno_location ());` is Safe. glibc's `errno` always produces the parenthesised form, so no corpus row is known to need it. DISCHARGE: locate the step that drops the contract for the bare spelling (suspected: the declared-ABI reader taking `* F ( )` for a declaration) and either admit it under the same premises or record the measured reason.",
+   "source": "docs/reports/fq-18-ag3-errno-return/README.md",
+   "recorded_by": "FQ-18"
+  },
+  {
+   "id": "TOKENIZER-STEP-ADJACENCY-OTHER-READERS",
+   "title": "Text-only `++`/`--` windows outside the step gate still read `a - -1` as a step",
+   "why": "FQ-19 kept the tokenizer's `++`/`--` adjacency (Token.separated_sign, Token::is_step_pair) but moved only classify_simple_base's has_increment and scalar_effect's write reader. Sixteen other text windows and may_write_names still test the text pair `[\"+\", \"+\"] | [\"-\", \"-\"]`: legacy_classify.rs (the scalar-operand OpaqueValue route and variadic_data_call_scalar_increment), legacy_condition_acquisition.rs, legacy_condition_call.rs, legacy_condition_desugar.rs, legacy_condition_leaf_reads.rs, legacy_call_argument_access.rs (three), index_traversal.rs, layout_extents.rs, typed_field_access.rs (two), legacy_typed_residuals.rs, neutral_position.rs, legacy_link_member.rs, and may_write_names itself (rule 10a's refused-write frame, legacy_c.rs). Each is fail-closed (a refusal or a wider poison), so none is a soundness defect; each costs precision on a negative operand after a binary sign. DISCHARGE: move each reader that a measured corpus statement reaches to Token::is_step_pair (or to tokens), with a `x - -1` fixture and a measured re-pin per reader; rule 10a's frame only with its own measurement (AOM-POISON-NOOP-INCREMENT).",
+   "source": "docs/reports/fq-19-tokenizer-negative-operand-decrement/README.md",
+   "recorded_by": "FQ-19"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."

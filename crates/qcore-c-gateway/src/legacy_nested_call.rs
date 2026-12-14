@@ -703,10 +703,12 @@ impl Parser<'_> {
                             Token {
                                 text: place.clone(),
                                 line,
+                                separated_sign: false,
                             },
                             Token {
                                 text: "=".to_owned(),
                                 line,
+                                separated_sign: false,
                             },
                         ];
                         whole.extend(spelled);
@@ -750,6 +752,7 @@ impl Parser<'_> {
         let at = |text: &str| Token {
             text: text.to_owned(),
             line,
+            separated_sign: false,
         };
         let words = texts(statement);
         let callee = *positions

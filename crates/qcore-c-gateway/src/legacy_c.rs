@@ -282,6 +282,11 @@ mod va_condition_route;
 #[path = "legacy_elaboration.rs"]
 mod elaboration_route;
 
+// Card K3-SELF-OR-LITERAL-ERRMSG-STORE (rule 10v amended): `return (STORE),
+// K;` as the store then `return K;`, from the elaborator's return hook.
+#[path = "legacy_store_comma_return.rs"]
+mod store_comma_return_route;
+
 // Card CG03-CALL-SUMMARY-INSTANTIATION (rule 10u): the one call-contract
 // application point and its new consumers (a scalar `return` operand, a call
 // whose actuals carry effects, a typed substitution), each a fallback after
@@ -612,6 +617,11 @@ pub(crate) mod checked_spec;
 // as the value of a statement.
 #[path = "legacy_scalar_return_value.rs"]
 mod scalar_return_value;
+
+// FQ-18 (follow-up AG3-ERRNO-RETURN): an external zero-argument scalar
+// accessor's dereference as a whole scalar `return` value (rule 10u).
+#[path = "legacy_scalar_accessor_return.rs"]
+mod scalar_accessor_return_route;
 
 // Card SCALAR-STATEMENT-FORMS (rule 41): Clang-typed scalar statement forms,
 // asked last for five refusals.
@@ -1324,6 +1334,26 @@ fn is_plain_name_place(place: &str) -> bool {
 /// anywhere in the body, which is what makes "a call can only write what it can
 /// reach" true of the names this set does not mention.
 fn may_write_names(texts: &[&str]) -> BTreeSet<String> {
+    may_write_names_with(texts, |at| {
+        matches!(&texts[at..at + 2], ["+", "+"] | ["-", "-"])
+    })
+}
+
+/// Card **TOKENIZER-NEGATIVE-OPERAND-DECREMENT**: [`may_write_names`] over the
+/// tokens themselves, so a same-sign pair the tokenizer separated
+/// (`v = a - -2000`) is a binary and a unary operator, not a step that writes
+/// `a`. Synthetic tokens carry no separation, so their pairs stay steps.
+pub(super) fn may_write_token_names(tokens: &[Token]) -> BTreeSet<String> {
+    let texts = tokens
+        .iter()
+        .map(|token| token.text.as_str())
+        .collect::<Vec<_>>();
+    may_write_names_with(&texts, |at| Token::is_step_pair(&tokens[at..at + 2]))
+}
+
+/// The reader behind [`may_write_names`]; `step(at)` says whether the pair at
+/// `at`, `at + 1` (both in bounds) is a `++` or `--` step.
+fn may_write_names_with(texts: &[&str], step: impl Fn(usize) -> bool) -> BTreeSet<String> {
     const OPERATORS: [&str; 12] = ["=", "!", "<", ">", "+", "-", "*", "/", "%", "&", "|", "^"];
     const COMPARISONS: [[&str; 2]; 4] = [["=", "="], ["!", "="], ["<", "="], [">", "="]];
     let mut written = BTreeSet::new();
@@ -1337,7 +1367,7 @@ fn may_write_names(texts: &[&str]) -> BTreeSet<String> {
         while prefix > 0 && texts[prefix - 1] == "(" {
             prefix -= 1;
         }
-        if prefix >= 2 && matches!(&texts[prefix - 2..prefix], ["+", "+"] | ["-", "-"]) {
+        if prefix >= 2 && step(prefix - 2) {
             written.insert((*text).to_owned());
             continue;
         }
@@ -1354,7 +1384,7 @@ fn may_write_names(texts: &[&str]) -> BTreeSet<String> {
             .last()
             .map_or(cursor, |at| at + 1);
         let run = &texts[cursor..end];
-        let assigns = if run.starts_with(&["+", "+"]) || run.starts_with(&["-", "-"]) {
+        let assigns = if run.len() >= 2 && step(cursor) {
             true
         } else if COMPARISONS.iter().any(|pair| run.starts_with(pair)) {
             false
@@ -5336,6 +5366,12 @@ enum Statement {
         /// `increment` and before the header (a safe list iteration's
         /// `N = C->next`). `None` for every other loop.
         list_step: Option<Box<(LegacyInstruction, usize)>>,
+        /// Card **FQ-20** (`SCALAR-FORMS-FOR-CLAUSE-COMMA`): the further
+        /// operands of a comma clause rule 41 reads (`j--, c++`), each its own
+        /// node run after `init` (respectively `increment`) and in order (C11
+        /// 6.5.17p2). Empty for every other clause.
+        init_rest: Vec<LegacyInstruction>,
+        increment_rest: Vec<LegacyInstruction>,
         body: Vec<Statement>,
     },
     DoWhile {
@@ -5761,6 +5797,18 @@ impl Parser<'_> {
                 Some(&plan),
             );
         }
+        self.typed_plan_instruction(tokens, plan, fallback)
+    }
+
+    /// [`Self::typed_path_statement`]'s lowering of a plan (read out
+    /// unchanged; card K3-SELF-OR-LITERAL-ERRMSG-STORE lowers a return's
+    /// comma operand with it).
+    fn typed_plan_instruction(
+        &self,
+        tokens: &[Token],
+        plan: crate::typed_access_path::StatementPlan,
+        fallback: &LegacyInstruction,
+    ) -> Option<LegacyInstruction> {
         if plan.accesses == 0 {
             if plan.pointer_store.is_some() {
                 return None;
@@ -6134,16 +6182,31 @@ impl Parser<'_> {
                 // Card W45-PARENTHESISED-CALLEE: a clause whose stripped
                 // spelling lost its groups is never admitted from it.
                 let original = parenthesised_callee::for_clauses(&clauses);
-                let init = (!init.is_empty()).then(|| {
+                // Card FQ-20: a clause is its instructions in order; the first
+                // is the clause's node, the rest follow it.
+                let split = |mut lowered: Vec<LegacyInstruction>| {
+                    let rest = lowered.split_off(1.min(lowered.len()));
+                    (lowered.pop(), rest)
+                };
+                let (init, init_rest) = if init.is_empty() {
+                    (None, Vec::new())
+                } else {
                     let original = original.as_ref().map(|clauses| clauses[0].as_slice());
-                    Box::new((self.classify_for_clause(&init, original), line))
-                });
+                    let (first, rest) = split(self.classify_for_clause(&init, original));
+                    (first.map(|first| Box::new((first, line))), rest)
+                };
                 let increment_clause = increment.clone();
-                let increment = (!increment.is_empty()).then(|| {
+                let (increment, increment_rest) = if increment.is_empty() {
+                    (None, Vec::new())
+                } else {
                     let original = original.as_ref().map(|clauses| clauses[2].as_slice());
-                    Box::new((self.classify_for_clause(&increment, original), line))
-                });
+                    let (first, rest) = split(self.classify_for_clause(&increment, original));
+                    (first.map(|first| Box::new((first, line))), rest)
+                };
+                // A counted loop's recognition reads one init and one step.
                 let counted = (self.element_lowerings > lowered_before
+                    && init_rest.is_empty()
+                    && increment_rest.is_empty()
                     && condition_supported
                     && condition_call.is_none()
                     && null_condition.is_none())
@@ -6185,6 +6248,8 @@ impl Parser<'_> {
                     condition_plan,
                     increment,
                     list_step: None,
+                    init_rest,
+                    increment_rest,
                     body,
                 })
             }

@@ -504,6 +504,7 @@ pub(crate) fn rewrite_tokens(tokens: &[Token], plan: &SlotPlan) -> Vec<Token> {
             out.push(Token {
                 text: local.to_owned(),
                 line: tokens[i + 1].line,
+                separated_sign: false,
             });
             i += 2;
         } else {

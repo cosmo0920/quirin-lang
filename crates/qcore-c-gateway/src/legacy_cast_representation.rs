@@ -523,6 +523,7 @@ pub(super) fn calls_outside_type_queries(tokens: &[Token]) -> bool {
             kept.push(Token {
                 text: "0".to_owned(),
                 line: tokens[cursor].line,
+                separated_sign: false,
             });
             cursor = close + 1;
             continue;

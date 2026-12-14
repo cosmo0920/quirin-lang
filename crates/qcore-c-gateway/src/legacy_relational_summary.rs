@@ -228,6 +228,7 @@ fn desugar_null_cmp_returns(
             out.push(Token {
                 text: text.to_owned(),
                 line,
+                separated_sign: false,
             });
         }
         copied = end + 1;
@@ -287,6 +288,7 @@ fn diverge_returns(tokens: &[Token], returns: &[(usize, usize, i64)], keep: i64)
             out.push(Token {
                 text: text.to_owned(),
                 line,
+                separated_sign: false,
             });
         }
         copied = end + 1;
@@ -432,6 +434,7 @@ mod tests {
             .map(|word| Token {
                 text: word.to_owned(),
                 line: 1,
+                separated_sign: false,
             })
             .collect()
     }

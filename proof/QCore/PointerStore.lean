@@ -86,13 +86,17 @@ inductive Value where
   the destination's own value or a pointer of its own object
   (`QCore.PointerStoreDerived`). -/
   | sameObjectDerived
+  /-- Card K3-SELF-OR-LITERAL-ERRMSG-STORE (rule 10v amended): the
+  destination's own value or a null constant or string literal, chosen by a
+  test of the destination (`QCore.PointerStoreSelfOrNeutral`). -/
+  | selfOrNeutral
   deriving DecidableEq, Repr
 
 /-- The classes whose value denotes no object with custody: static storage, a
 function, or the destination's own object. -/
 def Value.neutral : Value → Bool
   | .null | .string | .function | .functionPointerName | .selfAddress | .interiorAddress
-  | .sameObjectDerived => true
+  | .sameObjectDerived | .selfOrNeutral => true
   | _ => false
 
 /-- The identities an admitted value adds to the projection: none. A name of

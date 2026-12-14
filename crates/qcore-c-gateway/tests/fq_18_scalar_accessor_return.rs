@@ -1,0 +1,287 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! FQ-18 (follow-up AG3-ERRNO-RETURN): `return errno;`, i.e. glibc's
+//! `return (*__errno_location ());`, in a scalar-result function. Positive
+//! controls admit exactly the whole dereferenced zero-argument accessor;
+//! every negative control keeps rule 10u's return refusal byte for byte.
+//! `Safe` here is the synthetic custody projection under the declared
+//! accessor contract, nothing more.
+
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
+use qcore_c_gateway::contract_dependencies::Recording;
+use qcore_c_gateway::legacy_c::{
+    AnalysisStatus, LegacyDiagnosticKind, analyze_legacy_c_translation_unit,
+};
+use qcore_contract::contract_loader::load_resource_contract_sources;
+use qcore_schemas::contract::{ResourceContracts, ResourceFunctionContract, ResourceReturnMode};
+use std::collections::BTreeMap;
+
+const REFUSAL: &str = "unmodeled call, aggregate or indirect access in return expression";
+
+const ERRNO_QV: &str =
+    include_str!("../../../providers/quirin-provider-libc/contracts/libc/errno.qv");
+
+/// The contracts inserted beside `errno.qv`, spelled for the lock's
+/// environment digest; `contracts()` builds exactly these.
+const INSERTED: &str = "q_slot q_handle q_vslot q_local q_undeclared: () -> None\n\
+q_owned: () -> Owned { nullable: true }\n\
+q_slot_of: (Borrowed) -> None\n";
+
+fn contracts() -> ResourceContracts {
+    let mut c =
+        load_resource_contract_sources(&BTreeMap::from([("errno.qv".into(), ERRNO_QV.into())]))
+            .unwrap();
+    for name in ["q_slot", "q_handle", "q_vslot", "q_local", "q_undeclared"] {
+        c.insert_contract(
+            name,
+            ResourceFunctionContract::new([], ResourceReturnMode::None),
+        );
+    }
+    c.insert_contract(
+        "q_owned",
+        ResourceFunctionContract::new([], ResourceReturnMode::Owned { nullable: true }),
+    );
+    c.insert_contract(
+        "q_slot_of",
+        ResourceFunctionContract::new(
+            [qcore_schemas::contract::ResourceParameterMode::Borrowed],
+            ResourceReturnMode::None,
+        ),
+    );
+    c
+}
+
+const DECLARATIONS: &str = "int *__errno_location(void);\n\
+int *q_slot(void);\n\
+int **q_handle(void);\n\
+volatile int *q_vslot(void);\n\
+int *q_owned(void);\n\
+int *q_slot_of(int n);\n\
+int q_cell;\n\
+int *q_local(void) { return &q_cell; }\n";
+
+fn key(kind: &LegacyDiagnosticKind) -> String {
+    match kind {
+        LegacyDiagnosticKind::Leak { .. } => "leak".to_owned(),
+        LegacyDiagnosticKind::Unsupported { description } => format!("unsupported:{description}"),
+        other => format!("{other:?}")
+            .split([' ', '{'])
+            .next()
+            .unwrap_or("")
+            .to_owned(),
+    }
+}
+
+/// Analyse `q_run` in `body` and report the case to `verdict_lock_matches`'s
+/// replay (a no-op elsewhere). Returns the status, the unsupported
+/// descriptions and the full diagnostic kinds.
+fn analyse(body: &str) -> (AnalysisStatus, Vec<String>, Vec<LegacyDiagnosticKind>) {
+    let source = format!("{DECLARATIONS}{body}\n");
+    let summary = analyze_legacy_c_translation_unit(&source, "q_run", &contracts())
+        .unwrap_or_else(|e| panic!("{e:?}\n{source}"));
+    let function = &summary.functions["q_run"];
+    let kinds = function
+        .diagnostics
+        .iter()
+        .map(|d| d.kind.clone())
+        .collect::<Vec<_>>();
+    let mut keys = kinds.iter().map(key).collect::<Vec<_>>();
+    keys.sort();
+    keys.dedup();
+    verdict_lock::record_running_case(&source, &format!("{:?}", function.status), keys);
+    let unsupported = kinds
+        .iter()
+        .filter_map(|kind| match kind {
+            LegacyDiagnosticKind::Unsupported { description } => Some(description.clone()),
+            _ => None,
+        })
+        .collect();
+    (function.status, unsupported, kinds)
+}
+
+/// The entry's status and its unsupported diagnostics.
+fn verdict(body: &str) -> (AnalysisStatus, Vec<String>) {
+    let (status, unsupported, _) = analyse(body);
+    (status, unsupported)
+}
+
+#[test]
+fn the_production_errno_return_is_admitted() {
+    for body in [
+        // rd_kafka_errno, as glibc preprocesses `return errno;`.
+        "int q_run(void) { return (*__errno_location ()); }",
+        "int q_run(void) { return ((*__errno_location ())); }",
+        "int q_run(void) { return (*q_slot ()); }",
+        // A branch beside it keeps both exits.
+        "int q_run(int n) { if (n) return 0; return (*__errno_location ()); }",
+    ] {
+        assert_eq!(verdict(body), (AnalysisStatus::Safe, Vec::new()), "{body}");
+    }
+}
+
+#[test]
+fn the_admitted_return_keeps_a_live_resource_a_leak() {
+    // The retained call is the identity: a resource acquired and never
+    // released is still reported, and the function never becomes Safe.
+    let (status, _, kinds) = analyse(
+        "int q_run(void) { int *p; p = q_owned(); if (!p) return 0; \
+         return (*__errno_location ()); }",
+    );
+    assert_ne!(status, AnalysisStatus::Safe);
+    assert!(
+        kinds
+            .iter()
+            .any(|kind| matches!(kind, LegacyDiagnosticKind::Leak { .. })),
+        "{kinds:?}"
+    );
+}
+
+#[test]
+fn every_other_shape_keeps_the_return_refusal() {
+    for body in [
+        // A richer residual than the whole dereference.
+        "int q_run(void) { return (*__errno_location ()) + 1; }",
+        "int q_run(void) { return -(*__errno_location ()); }",
+        "int q_run(void) { return (int) (*__errno_location ()); }",
+        // A pointer-valued pointee.
+        "int q_run(void) { return **q_handle (); }",
+        // A volatile pointee the scalar reader does not admit.
+        "int q_run(void) { return (*q_vslot ()); }",
+        // A custody (owned) result.
+        "int q_run(void) { return (*q_owned ()); }",
+        // A parameter.
+        "int q_run(void) { return (*q_slot_of (1)); }",
+        // A local body: its summary, not a contract, is in force.
+        "int q_run(void) { return (*q_local ()); }",
+        // No unit declaration of the accessor's type.
+        "int q_run(void) { return (*q_undeclared ()); }",
+    ] {
+        let (status, unsupported) = verdict(body);
+        assert_ne!(status, AnalysisStatus::Safe, "{body}");
+        assert!(
+            !unsupported.is_empty(),
+            "{body}: refused without a diagnostic"
+        );
+    }
+    // The exact production refusal survives for a richer residual.
+    let (_, unsupported) = verdict("int q_run(void) { return (*__errno_location ()) + 1; }");
+    assert_eq!(unsupported, vec![REFUSAL.to_owned()]);
+}
+
+#[test]
+fn the_bare_spelling_stays_refused_before_this_route() {
+    // Measured boundary (follow-up AG3-ERRNO-RETURN-BARE-SPELLING): the
+    // hand-written `return *F ();`, which glibc's `errno` never produces, is
+    // refused before rule 10u's fallback is asked with the accessor's contract
+    // in force, so this route never sees it. It stays refused, fail-closed.
+    let (status, unsupported) = verdict("int q_run(void) { return *__errno_location (); }");
+    assert_ne!(status, AnalysisStatus::Safe);
+    assert_eq!(unsupported, vec![REFUSAL.to_owned()]);
+}
+
+#[test]
+fn a_pointer_result_function_keeps_its_refusal() {
+    // `return *F();` where the function's result is a pointer: the return
+    // is not a scalar result, so the route is never consulted.
+    let (status, unsupported) = verdict("int *q_run(void) { return (*q_handle ()); }");
+    assert_ne!(status, AnalysisStatus::Safe);
+    assert!(!unsupported.is_empty());
+}
+
+#[test]
+fn the_return_observation_is_omitted_until_its_route_is_bound() {
+    let c = contracts();
+    let recording = Recording::start();
+    let _ = analyze_legacy_c_translation_unit(
+        "int *__errno_location(void);\nint q_run(void) { return (*__errno_location ()); }\n",
+        "q_run",
+        &c,
+    );
+    let record = recording.finish();
+    assert!(
+        record.reading_sites.is_empty(),
+        "{:?}",
+        record.reading_sites
+    );
+    assert!(
+        record
+            .reading_site_omissions
+            .get("route-unbound-in-binding-manifest")
+            .is_some_and(|n| *n > 0),
+        "{:?}",
+        record.reading_site_omissions
+    );
+    // The condition route's capture is unchanged.
+    let recording = Recording::start();
+    let _ = analyze_legacy_c_translation_unit(
+        "int *__errno_location(void);\nint q_run(void) { if (*__errno_location() == 1) return 1; return 0; }\n",
+        "q_run",
+        &c,
+    );
+    let record = recording.finish();
+    assert!(!record.reading_sites.is_empty());
+    assert!(
+        !record
+            .reading_site_omissions
+            .contains_key("route-unbound-in-binding-manifest")
+    );
+}
+
+/// FQ-18: every verdict case above, replayed through `analyse` and pinned by
+/// `locks/fq_18_scalar_accessor_return.verdicts.lock`.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let contracts_sha = verdict_lock::canonical_contracts_sha256(&[
+        ("errno.qv", ERRNO_QV),
+        ("fq_18_inserted", INSERTED),
+    ]);
+    let session = verdict_lock::replay_suite(
+        "fq_18_scalar_accessor_return",
+        "q_run",
+        "errno+fq_18_inserted",
+        &contracts_sha,
+        &[
+            (
+                "the_production_errno_return_is_admitted",
+                the_production_errno_return_is_admitted as fn(),
+            ),
+            (
+                "the_admitted_return_keeps_a_live_resource_a_leak",
+                the_admitted_return_keeps_a_live_resource_a_leak as fn(),
+            ),
+            (
+                "every_other_shape_keeps_the_return_refusal",
+                every_other_shape_keeps_the_return_refusal as fn(),
+            ),
+            (
+                "the_bare_spelling_stays_refused_before_this_route",
+                the_bare_spelling_stays_refused_before_this_route as fn(),
+            ),
+            (
+                "a_pointer_result_function_keeps_its_refusal",
+                a_pointer_result_function_keeps_its_refusal as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/fq_18_scalar_accessor_return.verdicts.lock"
+    ));
+}

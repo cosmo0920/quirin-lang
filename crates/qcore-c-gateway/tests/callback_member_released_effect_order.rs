@@ -325,11 +325,12 @@ fn the_shipped_member_releases_are_the_plain_form() {
                     continue;
                 }
                 assert!(!slot, "{name}");
-                assert_eq!(
-                    mode,
-                    ResourceParameterMode::Released { nullable: false },
-                    "{name}"
-                );
+                // Card FQ-16: `rd_kafka_op_err_destroy` releases its op
+                // nullable (NULL is tolerated, `rdkafka_op.c:903-911`); rule
+                // 74j folds the candidates' non-null requirement into that
+                // position at each call (`callback_requirement_fold.rs`).
+                let nullable = name == "rd_kafka_op_err_destroy";
+                assert_eq!(mode, ResourceParameterMode::Released { nullable }, "{name}");
                 seen.push((
                     name.clone(),
                     !declaration.arms.is_empty(),
@@ -345,6 +346,7 @@ fn the_shipped_member_releases_are_the_plain_form() {
         [
             ("mk_thread_destroy".to_owned(), false, true),
             ("rd_kafka_op_destroy".to_owned(), true, false),
+            ("rd_kafka_op_err_destroy".to_owned(), true, false),
         ]
     );
 }

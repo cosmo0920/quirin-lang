@@ -364,6 +364,18 @@ Amended by [rule 11b](#constraint-11b): a type query's operand is read
 by its evaluation class from Clang's node; the marker still never
 reaches a bound or a branch.
 
+Amended by card TOKENIZER-NEGATIVE-OPERAND-DECREMENT: the step gate
+(`classify_simple_base`'s `has_increment`) and the scalar write reader behind
+the multiple-writes refusal (`may_write_token_names`) read a `++`/`--` step
+from the tokenizer's adjacency, `Token::is_step_pair`. A `+`/`-` emitted right
+after the same sign with white space or a comment between them (never only a
+line splice, C11 5.1.1.2 phase 2) carries `separated_sign`, so `a - -2000` is a
+binary and a unary minus, not a decrement of `a`. Synthetic and rewritten tokens
+carry `false` and keep the pair a step; every other text-only step reader
+(rule 10a's refused-write frame included) is unchanged. Lean parity:
+`QCore.TokenStepAdjacency` (`AuditTokenStepAdjacency.lean`), bound by
+`tests/vectors/token_step_adjacency.vectors.json`.
+
 **Lean parity.** `QCore.TypeQueryAndScalarForget`
 (`AuditTypeQueryAndScalarForget.lean`):
 `unreadable_declarations_refuse_type_query`, `alignof_without_parens_refuses`,
@@ -2882,6 +2894,30 @@ decided with no identity refusal; every other unknown binding keeps it.
     Amended by [rule 11b](#constraint-11b): the data reading takes
     `FloatingToBoolean` and the null test of a named pointer object.
 
+    **Amendment (FQ-18, follow-up AG3-ERRNO-RETURN): a scalar accessor as the
+    whole return value.** When the scalar `return` operand's single-leaf plan
+    refuses, the same fallback may read the operand as exactly `*F()` or
+    `(*F())` (redundant whole-operand parentheses allowed): glibc's
+    `return errno;`. It is rule 5h's W48-BOTTOM-UP-BATCH3 admission at a
+    second position plus the enclosing scalar result: F has no body in this
+    unit, an in-force zero-parameter contract with result None and no
+    container effect, and an unambiguous unit declaration returning one
+    pointer level over an admitted scalar; the ordinary instantiator
+    (`ResultUse::Tested`) supplies the complete checked call, which must be
+    the identity, before an exit that escapes nothing. The returned scalar is
+    never read: no value, pointer, nullness or summary fact follows, and no
+    flow obligation is placed on any base. A refusal restores the probe state
+    and keeps the original refusal text. Reading-site capture uses the route
+    `scalar-return`; the frozen binding manifest does not bind it, so its
+    observation is omitted and counted (`route-unbound-in-binding-manifest`)
+    until `AG3-ERRNO-RETURN-READING-BINDING`. The bare spelling `return *F ();`
+    is refused before this fallback (`AG3-ERRNO-RETURN-BARE-SPELLING`).
+    `QCore.ScalarAccessorReturn` (10 audited theorems) binds all 64 admission
+    vectors in Rust and proves that the admission is the condition admission
+    in a scalar-result function, that a refused call keeps its state and
+    diagnostics, and that the returned value decides nothing.
+    [Report](../reports/fq-18-ag3-errno-return/README.md).
+
 <a id="constraint-10v"></a>
 
 10v. **A pointer-valued store is read only where no custody moves: a value
@@ -2929,7 +2965,24 @@ decided with no identity refusal; every other unknown binding keeps it.
     formal's or local's name, another object's pointer, a place read through
     a pointer past the root other than the destination itself, a local copy
     of the place (it may be stale), an integer round trip or an operand the
-    typed reader refuses keeps the refusal. Every failing premise makes the node exactly
+    typed reader refuses keeps the refusal. **The own value or a neutral
+    value** (card K3-SELF-OR-LITERAL-ERRMSG-STORE,
+    `pointer_store_self_or_neutral.rs`, the same hook): `P = P ? P : N` (or
+    `P ? N : P`), the condition a read of `P`, one arm a read of `P` and the
+    other the null constant or a string literal, every `P` the destination's
+    spelling with parentheses skipped (nanopb's `PB_SET_ERROR`), is the
+    neutral class `self-or-neutral`: the owner keeps its value or gains a
+    static one (`QCore.PointerStoreSelfOrNeutral.a_self_or_neutral_store_adds_no_reference`),
+    and both reads carry the place's per-hop obligations; another condition,
+    no own arm or a non-neutral other arm keeps the refusal. A parenthesised
+    store statement `(P = V);` is read as `P = V;`. **The return comma**
+    (`legacy_store_comma_return.rs`, from rule 10s's return hook where its
+    graph refused): `return (P = V), K;` with `K` an integer constant in a
+    scalar-result function is the statement `P = V;`, lowered as the statement
+    lowering reads it (W45's sub-object store or this rule's store, else this
+    rule's reading of the store's own node with the return's refusal as its
+    fallback), then `return K;` (C11 6.5.17p2; `the_lowering_is_the_comma`);
+    anything else keeps the return's refusal. Every failing premise makes the node exactly
     the gate's refusal, byte for byte. A body with such a store publishes no
     derived summary and establishes no specification (`has_pointer_store` in
     the W4 gate): a caller would read `Borrowed` for the formal whose object
@@ -2949,7 +3002,8 @@ decided with no identity refusal; every other unknown binding keeps it.
     `QCore.PointerStore`, bound to the Rust decision table by shared-vector
     tests, and `QCore.PointerStoreDerived` for the same-object reading;
     [report](../reports/archive/gateway-and-clang/cg11-pointer-valued-stores/README.md),
-    [K3 report](../reports/archive/wave-48/k3-pointer-valued-stores/README.md).
+    [K3 report](../reports/archive/wave-48/k3-pointer-valued-stores/README.md),
+    [K3-SELF-OR-LITERAL-ERRMSG-STORE report](../reports/fq-17-k3-self-or-literal-errmsg-store/README.md).
 
 <a id="constraint-10w"></a>
 
@@ -12790,7 +12844,13 @@ that only when every arriving edge has it.
     `sizeof` requires type/operand analysis``: last in `expression_statement`
     (after the statement fallbacks and rules 14a/14b), and for a refused
     `for` clause (which has no fallback table) from the clause's original
-    spelling, where only a one-instruction reading answers. The statement is
+    spelling, where only a one-instruction reading answers, or (card FQ-20)
+    a comma `E1, E2, …` of two or more steps, compound or plain assignments,
+    each admitted on its own, which lowers to one loop node per operand in
+    order (C11 6.5.17p2, 6.8.5.3p1; `decide_comma`, `push_clause_rest`),
+    one refused operand refusing the clause and a parenthesised operand
+    never flattened; a counted loop is never recognised over such a clause.
+    The statement is
     matched to one Clang node by line and exact tokens (trust boundary 28).
     (1) **Steps and compound assignments** `X++`, `--X`, `X op= E` are the
     plain store `X = X op E` (C11 6.5.16.2p3, 6.5.3.1p2, 6.5.2.4p2) and get
@@ -12821,8 +12881,8 @@ that only when every arriving edge has it.
     an object of an inline record type (rule 11f's), a variably modified
     type or evaluated `sizeof`, a static or thread-duration object, a
     shadowed spelling, a protected formal, an unmatched node, a statement
-    holding braces outside forms (4) and (5), a call, a comma, a
-    conditional, and a value or place the reader refuses. **Do not** ask
+    holding braces outside forms (4) and (5), a call, a comma at statement
+    position, a conditional, and a value or place the reader refuses. **Do not** ask
     this rule before an older route of the statement (hard invariant 3; the
     `QCORE_TYPED_PATH_PARITY` stream records each consultation with
     `position: "scalar-statement-form"`), set the unevaluated-`sizeof` flag
@@ -12835,8 +12895,9 @@ that only when every arriving edge has it.
     W43/W46 rules). `QCore.ScalarStatementForms` (`decision_vectors_hold`,
     `compound_is_assignment`, `named_store_refines_forget`,
     `declarators_are_sequential`, `runs_preserve_frame`,
-    `a_released_base_has_no_write`), bound to `VECTORS` by a shared-vector
-    test; [report](../reports/archive/language-and-tooling/scalar-statement-forms/README.md).
+    `a_released_base_has_no_write`, `comma_admits_only_admitted_operands`,
+    `comma_is_sequential`), bound to `VECTORS` and the single-source
+    `tests/vectors/scalar_statement_forms.vectors.json` by shared-vector tests; [report](../reports/archive/language-and-tooling/scalar-statement-forms/README.md).
 
 <a id="constraint-42"></a>
 

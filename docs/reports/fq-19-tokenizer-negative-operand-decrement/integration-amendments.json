@@ -1,0 +1,25 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-19",
+ "base": "b5b08dea4",
+ "measured_tip": "8ef4d72e7",
+ "increment_paragraph": "**FQ-19 (2026-12-14).** The lexical gateway's tokenizer emits one byte per punctuator, so `x--` and `x - -2000` both read `-`, `-`, and `classify_simple_base`'s step gate refused rd_kafka_offset2str's `llabs(offset - -2000)` as an `unmodeled increment or decrement expression`. `Token` now carries `separated_sign`, set only on a `+`/`-` the tokenizer emitted right after the same sign with white space or a comment between them; a line splice never separates (C11 5.1.1.2 phase 2 deletes it before phase 3 forms tokens), and every synthetic or rewritten token carries `false`, which keeps its pair a step. The step gate and the scalar write reader behind the multiple-writes refusal read steps through `Token::is_step_pair`, so the census statement is refused for its real cause (the uncontracted callee) and `v = a - -2000` writes `v` alone. Every other text-only step reader, rule 10a's refused-write frame included, is unchanged. Lean: 11 audited theorems and two decision-vector tables bound to the real tokenizer. [Report](../../reports/fq-19-tokenizer-negative-operand-decrement/README.md).",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "TOKENIZER-NEGATIVE-OPERAND-DECREMENT",
+   "operation": "retire",
+   "why": "DISCHARGE (TOKENIZER-NEGATIVE-OPERAND-DECREMENT, FQ-19 at 88efc2939): the tokenizer keeps the adjacency of `++`/`--`: Token.separated_sign is set only on a `+`/`-` emitted after the same sign across white space or a comment (never only a line splice), and Token::is_step_pair reads a same-sign pair as a step unless its second sign is flagged; synthetic tokens carry false and stay steps. classify_simple_base's has_increment and scalar_effect's write reader (may_write_token_names) use it, so `llabs(offset - -2000)` is refused for the uncontracted callee, not as a step, and `v = a - -2000` writes v alone. Fixtures of `x - -1`, `x + +1`, `x -/**/-1`, `x--`, a spliced `x-\\<nl>-` and `llabs(offset--)` in scalar_statement_forms.rs; tokenizer self-test and vector binding in tests/unit/legacy_c.rs; Lean QCore.TokenStepAdjacency (11 theorems + 2 vector tables, AuditTokenStepAdjacency.lean). Measured: the scoped gate at 8ef4d72e7 exit 0 (11,120 Rust tests, 657 Lean audits); no verdict lock moved, only the reading-site manifest's SHA-256 of legacy_condition_desugar.rs was re-pinned. The other text-only step readers are TOKENIZER-STEP-ADJACENCY-OTHER-READERS.",
+   "source": "docs/reports/fq-19-tokenizer-negative-operand-decrement/README.md"
+  },
+  {
+   "id": "TOKENIZER-STEP-ADJACENCY-OTHER-READERS",
+   "operation": "register",
+   "title": "Text-only `++`/`--` windows outside the step gate still read `a - -1` as a step",
+   "text": "FQ-19 kept the tokenizer's `++`/`--` adjacency (Token.separated_sign, Token::is_step_pair) but moved only classify_simple_base's has_increment and scalar_effect's write reader. Sixteen other text windows and may_write_names still test the text pair `[\"+\", \"+\"] | [\"-\", \"-\"]`: legacy_classify.rs (the scalar-operand OpaqueValue route and variadic_data_call_scalar_increment), legacy_condition_acquisition.rs, legacy_condition_call.rs, legacy_condition_desugar.rs, legacy_condition_leaf_reads.rs, legacy_call_argument_access.rs (three), index_traversal.rs, layout_extents.rs, typed_field_access.rs (two), legacy_typed_residuals.rs, neutral_position.rs, legacy_link_member.rs, and may_write_names itself (rule 10a's refused-write frame, legacy_c.rs). Each is fail-closed (a refusal or a wider poison), so none is a soundness defect; each costs precision on a negative operand after a binary sign. DISCHARGE: move each reader that a measured corpus statement reaches to Token::is_step_pair (or to tokens), with a `x - -1` fixture and a measured re-pin per reader; rule 10a's frame only with its own measurement (AOM-POISON-NOOP-INCREMENT).",
+   "source": "docs/reports/fq-19-tokenizer-negative-operand-decrement/README.md",
+   "recorded_by": "FQ-19"
+  }
+ ],
+ "profiles": []
+}

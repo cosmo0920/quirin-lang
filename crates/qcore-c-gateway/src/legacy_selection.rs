@@ -614,6 +614,7 @@ pub(crate) fn expand(
     out.extend(expanded.words.into_iter().map(|(text, anchor)| Token {
         text,
         line: tokens[start + anchor].line,
+        separated_sign: false,
     }));
     out.extend_from_slice(&tokens[end + 1..]);
     Some(out)

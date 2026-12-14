@@ -106,6 +106,7 @@ impl Parser<'_> {
         residual.push(Token {
             text: "0".to_owned(),
             line: condition[start].line,
+            separated_sign: false,
         });
         residual.extend_from_slice(&condition[end..]);
         if !self.supported_expression(&residual, ExpressionRole::Decides) {

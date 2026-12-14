@@ -55,6 +55,16 @@ fn texts(tokens: &[Token]) -> Vec<&str> {
 /// One declarator's or statement's reading: its instruction.
 type Lowered = Result<LegacyInstruction, Refusal>;
 
+/// A store's reading before the decision: its destination and value
+/// classes, the reader's plan, and the named object it writes (a
+/// [`Destination::ScalarObject`] only).
+struct StoreRead<'v> {
+    destination: Destination,
+    value: ValueClass,
+    plan: StatementPlan,
+    name: Option<&'v str>,
+}
+
 impl Parser<'_> {
     /// Hook (rule 41), the last step of `expression_statement`: a statement
     /// refused with one of [`FAMILIES`].
@@ -77,20 +87,17 @@ impl Parser<'_> {
     }
 
     /// Hook (rule 41): a `for` clause refused with one of [`FAMILIES`], read
-    /// from its original spelling. A clause is one node of the loop, so only a
-    /// reading of one instruction answers.
+    /// from its original spelling. A clause that is one form answers one
+    /// instruction; card FQ-20: a comma of forms answers its operands'
+    /// instructions in order (C11 6.5.17p2), which the loop lowers as a
+    /// sequence of nodes. Several declarators never answer here.
     pub(super) fn scalar_form_clause(
         &self,
         tokens: &[Token],
         instruction: &LegacyInstruction,
-    ) -> Option<LegacyInstruction> {
-        match self
-            .scalar_form_lowering(tokens, instruction, false)?
-            .as_slice()
-        {
-            [one] => Some(one.clone()),
-            _ => None,
-        }
+    ) -> Option<Vec<LegacyInstruction>> {
+        self.scalar_form_lowering(tokens, instruction, false)
+            .filter(|lowered| !lowered.is_empty())
     }
 
     fn scalar_form_lowering(
@@ -116,18 +123,31 @@ impl Parser<'_> {
             return None;
         }
         let index = self.typed_positions_index()?;
-        let node = Self::elaboration_node(index, first.line, &wanted, &forms::candidate);
-        let outcome = match node.and_then(forms::shape) {
-            None => Err(Refusal::UnreadDestination),
-            // Braces stand only in a type declaration, an object of an inline
-            // type (refused by name below) or a scalar's braced initializer
-            // (C11 6.7.9p11), which the declarator reads; every other braced
-            // statement keeps its refusal.
-            Some(shape @ (Shape::TypeDeclaration(_) | Shape::Declarators(_))) => {
-                self.scalar_form_shape(index, &shape, statement)
-            }
+        // Card FQ-20: a `for` clause may also be matched to a comma node.
+        let accept: &dyn Fn(&Value) -> bool = if statement {
+            &forms::candidate
+        } else {
+            &forms::clause_candidate
+        };
+        let node = Self::elaboration_node(index, first.line, &wanted, accept);
+        let operands = (!statement)
+            .then(|| node.and_then(forms::comma_operands))
+            .flatten();
+        let outcome = match operands {
             Some(_) if contains_braces(tokens) => Err(Refusal::UnreadValue),
-            Some(shape) => self.scalar_form_shape(index, &shape, statement),
+            Some(operands) => self.scalar_form_comma(index, &operands),
+            None => match node.and_then(forms::shape) {
+                None => Err(Refusal::UnreadDestination),
+                // Braces stand only in a type declaration, an object of an
+                // inline type (refused by name below) or a scalar's braced
+                // initializer (C11 6.7.9p11), which the declarator reads;
+                // every other braced statement keeps its refusal.
+                Some(shape @ (Shape::TypeDeclaration(_) | Shape::Declarators(_))) => {
+                    self.scalar_form_shape(index, &shape, statement)
+                }
+                Some(_) if contains_braces(tokens) => Err(Refusal::UnreadValue),
+                Some(shape) => self.scalar_form_shape(index, &shape, statement),
+            },
         };
         record_row(json!({
             "function": self.typed_path_function,
@@ -142,6 +162,40 @@ impl Parser<'_> {
             "disagreement": outcome.is_ok(),
         }));
         outcome.ok()
+    }
+
+    /// Card FQ-20: a comma of a `for` clause. Each operand is read as its
+    /// own step, compound assignment or plain assignment, in evaluation
+    /// order, and the clause is admitted only when [`forms::decide_comma`]
+    /// admits every operand; it lowers to the operands' instructions in that
+    /// order.
+    fn scalar_form_comma(
+        &self,
+        index: &StatementIndex,
+        operands: &[&Value],
+    ) -> Result<Vec<LegacyInstruction>, Refusal> {
+        let mut classes = Vec::with_capacity(operands.len());
+        let mut lowered = Vec::with_capacity(operands.len());
+        for operand in operands {
+            let (form, place, value) = match forms::shape(operand) {
+                Some(Shape::Update { form, place, value }) => (form, place, value),
+                Some(Shape::Assignment { place, value }) => (Form::Assignment, place, Some(value)),
+                // A comma operand is an expression: no other form, and no
+                // form at all, is a store this rule reads.
+                Some(Shape::Declarators(_) | Shape::TypeDeclaration(_)) => {
+                    return Err(Refusal::Mismatched);
+                }
+                None => return Err(Refusal::UnreadDestination),
+            };
+            let read = self.scalar_form_store_read(index, place, value)?;
+            classes.push((form, read.destination, read.value));
+            lowered.push(read);
+        }
+        forms::decide_comma(&classes)?;
+        Ok(lowered
+            .into_iter()
+            .map(|read| self.scalar_form_instruction(read.plan, read.name))
+            .collect())
     }
 
     fn scalar_form_shape(
@@ -246,6 +300,19 @@ impl Parser<'_> {
         place: &Value,
         value: Option<&Value>,
     ) -> Lowered {
+        let read = self.scalar_form_store_read(index, place, value)?;
+        decide(form, read.destination, read.value)?;
+        Ok(self.scalar_form_instruction(read.plan, read.name))
+    }
+
+    /// The reading of a store of `place` (with `value`, `None` for a step):
+    /// its classes, before the decision, and the reader's plan.
+    fn scalar_form_store_read<'v>(
+        &self,
+        index: &StatementIndex,
+        place: &'v Value,
+        value: Option<&Value>,
+    ) -> Result<StoreRead<'v>, Refusal> {
         let never_bound = |name: &str| self.joined_never_bound(name);
         let mut reader = index.reader(&never_bound);
         reader.unevaluated_queries = true;
@@ -300,11 +367,15 @@ impl Parser<'_> {
                 }
             }
         };
-        decide(form, destination, value_class)?;
         let name = named
             .map(|(_, name)| name)
             .filter(|_| destination == Destination::ScalarObject);
-        Ok(self.scalar_form_instruction(reader.plan, name))
+        Ok(StoreRead {
+            destination,
+            value: value_class,
+            plan: reader.plan,
+            name,
+        })
     }
 
     /// The class of a named object, with the parser's own premises: a

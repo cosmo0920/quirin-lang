@@ -139,7 +139,9 @@ mod tests {
     /// `rk_plugin_callback_closure` premises of `rd_kafka_conf_destroy` and
     /// `rd_kafka_poll` (`conf_poll_topic.qv`): 223. FQ-15 adds one, the
     /// `rk_plugin_callback_closure` premise of the unit-test condition callee
-    /// `ut_ack_get_type` (`topic_partition_constructors.qv`): 224.
+    /// `ut_ack_get_type` (`topic_partition_constructors.qv`): 224. FQ-16 adds
+    /// one, the `rk_plugin_callback_closure` premise of
+    /// `rd_kafka_op_err_destroy` (`client.qv`): 225.
     #[test]
     fn every_premise_is_a_formula() {
         let mut premises = 0;
@@ -164,6 +166,6 @@ mod tests {
                 rest = clause;
             }
         }
-        assert_eq!(premises, 224);
+        assert_eq!(premises, 225);
     }
 }
