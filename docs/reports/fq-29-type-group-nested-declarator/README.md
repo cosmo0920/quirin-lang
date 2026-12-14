@@ -85,6 +85,11 @@ classified in §3.
 * `crates/qcore-c-gateway/tests/return_family_nested_declarator.rs` and
   `tests/locks/return_family_nested_declarator.verdicts.lock`: the new
   end-to-end suite, locked.
+* `crates/qcore-c-gateway/tests/fixtures/adversarial_never_safe.json` and
+  `tests/support/rule_entry_points.rs`: rule 74ua is enrolled in the
+  must-never-be-Safe corpus. The two cases are `nested-declarator-cast-null-root`
+  and `nested-declarator-cast-conditional-arm`, and the entry point is
+  `cast_semantics::type_group_open`.
 * Rules: the new `docs/agents/rules/74ua.md`, and `74u.md`, whose list of
   non-groups now points to 74ua. The generated `docs/agents/gateway.md` and
   `README.md` were regenerated.

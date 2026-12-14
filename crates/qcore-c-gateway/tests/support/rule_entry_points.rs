@@ -313,6 +313,15 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
             "borrowed-actual-null-root-return",
         ],
     },
+    // --- Card FQ-29 (rule 74ua) ---
+    RuleEntryPoint {
+        rule_id: "74ua",
+        entry_point: "cast_semantics::type_group_open",
+        adversarial_case_ids: &[
+            "nested-declarator-cast-null-root",
+            "nested-declarator-cast-conditional-arm",
+        ],
+    },
     // --- Card FQ-12 (rule 61a) ---
     RuleEntryPoint {
         rule_id: "61a",
