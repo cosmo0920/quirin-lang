@@ -82,6 +82,11 @@ strict widening and only replaces that refusal.
 - `proof/QCore/OwnedNullableNullConstant.lean`,
   `proof/AuditOwnedNullableNullConstant.lean` (new); `proof/QCore.lean`
   (generated).
+- `crates/qcore-c-gateway/tests/fixtures/adversarial_never_safe.json`
+  (two must-never-be-Safe cases citing rule 122: `q_mutate(0)` and
+  `q_mutate(((void *) 0))` at a nonnull owned position) and
+  `tests/support/rule_entry_points.rs` (rule 122's entry point), the
+  enrollment `test_adversarial_enrollment` requires of a new rule.
 - `docs/agents/rules/122.md` (new); `docs/agents/gateway.md` and
   `docs/agents/README.md` (generated).
 

@@ -313,6 +313,15 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
             "borrowed-actual-null-root-return",
         ],
     },
+    // --- Card FQ-25 (rule 122) ---
+    RuleEntryPoint {
+        rule_id: "122",
+        entry_point: "owned_null_constant::null_positions",
+        adversarial_case_ids: &[
+            "owned-nonnull-null-constant",
+            "owned-nonnull-void-null-constant",
+        ],
+    },
     // --- Card FQ-12 (rule 61a) ---
     RuleEntryPoint {
         rule_id: "61a",

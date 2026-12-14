@@ -430,6 +430,38 @@
         "61a",
         "QCore.TypedefAliasActual"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "void subject(void) { q_mutate(0); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "owned-nonnull-null-constant",
+      "origin": "card FQ-25 negative control (rule 122)",
+      "reason": "A null pointer constant at resource_owned(p, nonnull) meets no live object; rule 122 reads a null constant as no object only at a nullable position.",
+      "rule_refs": [
+        "122",
+        "QCore.OwnedNullableNullConstant"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "void subject(void) { q_mutate(((void *) 0)); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "owned-nonnull-void-null-constant",
+      "origin": "card FQ-25 negative control (rule 122)",
+      "reason": "The (void *) 0 spelling at resource_owned(p, nonnull) is still refused.",
+      "rule_refs": [
+        "122",
+        "QCore.OwnedNullableNullConstant"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",
