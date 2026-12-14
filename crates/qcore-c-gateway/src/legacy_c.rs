@@ -1316,6 +1316,26 @@ fn is_plain_name_place(place: &str) -> bool {
 /// anywhere in the body, which is what makes "a call can only write what it can
 /// reach" true of the names this set does not mention.
 fn may_write_names(texts: &[&str]) -> BTreeSet<String> {
+    may_write_names_with(texts, |at| {
+        matches!(&texts[at..at + 2], ["+", "+"] | ["-", "-"])
+    })
+}
+
+/// Card **TOKENIZER-NEGATIVE-OPERAND-DECREMENT**: [`may_write_names`] over the
+/// tokens themselves, so a same-sign pair the tokenizer separated
+/// (`v = a - -2000`) is a binary and a unary operator, not a step that writes
+/// `a`. Synthetic tokens carry no separation, so their pairs stay steps.
+pub(super) fn may_write_token_names(tokens: &[Token]) -> BTreeSet<String> {
+    let texts = tokens
+        .iter()
+        .map(|token| token.text.as_str())
+        .collect::<Vec<_>>();
+    may_write_names_with(&texts, |at| Token::is_step_pair(&tokens[at..at + 2]))
+}
+
+/// The reader behind [`may_write_names`]; `step(at)` says whether the pair at
+/// `at`, `at + 1` (both in bounds) is a `++` or `--` step.
+fn may_write_names_with(texts: &[&str], step: impl Fn(usize) -> bool) -> BTreeSet<String> {
     const OPERATORS: [&str; 12] = ["=", "!", "<", ">", "+", "-", "*", "/", "%", "&", "|", "^"];
     const COMPARISONS: [[&str; 2]; 4] = [["=", "="], ["!", "="], ["<", "="], [">", "="]];
     let mut written = BTreeSet::new();
@@ -1329,7 +1349,7 @@ fn may_write_names(texts: &[&str]) -> BTreeSet<String> {
         while prefix > 0 && texts[prefix - 1] == "(" {
             prefix -= 1;
         }
-        if prefix >= 2 && matches!(&texts[prefix - 2..prefix], ["+", "+"] | ["-", "-"]) {
+        if prefix >= 2 && step(prefix - 2) {
             written.insert((*text).to_owned());
             continue;
         }
@@ -1346,7 +1366,7 @@ fn may_write_names(texts: &[&str]) -> BTreeSet<String> {
             .last()
             .map_or(cursor, |at| at + 1);
         let run = &texts[cursor..end];
-        let assigns = if run.starts_with(&["+", "+"]) || run.starts_with(&["-", "-"]) {
+        let assigns = if run.len() >= 2 && step(cursor) {
             true
         } else if COMPARISONS.iter().any(|pair| run.starts_with(pair)) {
             false

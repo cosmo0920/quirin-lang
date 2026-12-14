@@ -300,6 +300,7 @@ impl Parser<'_> {
                 statement.push(Token {
                     text: "=".to_owned(),
                     line,
+                    separated_sign: false,
                 });
             }
             statement.extend_from_slice(&condition[test.callee..=test.close]);

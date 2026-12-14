@@ -315,3 +315,44 @@ fn an_enumerator_spelling_an_object_keeps_its_refusal() {
         &[BRACED],
     );
 }
+
+// -- TOKENIZER-NEGATIVE-OPERAND-DECREMENT ----------------------------------------
+
+const UNCONTRACTED_LLABS: &str = "unsupported:call to uncontracted function `llabs`";
+
+#[test]
+fn a_negative_operand_is_not_a_decrement() {
+    // rd_kafka_offset2str's `llabs(offset - -2000)`: binary minus, unary
+    // minus. The statement keeps its refusal, now for its real cause.
+    expect(
+        "`offset - -2000` in a call actual",
+        "long long llabs(long long); \
+         int w(long long offset) { (void) llabs(offset - -2000); return 0; }",
+        "Unknown",
+        &[UNCONTRACTED_LLABS],
+    );
+    expect(
+        "`x - -1`, `x + +1` and `x -/**/-1` write only their destination",
+        "int w(long long x) { long long y = x - -1; long long z = 0; z = x + +1; \
+         y = x -/**/-1; return (int) (y + z); }",
+        "Safe",
+        &[],
+    );
+}
+
+#[test]
+fn an_adjacent_sign_pair_stays_a_step() {
+    expect(
+        "`offset--` in a call actual keeps the step refusal",
+        "long long llabs(long long); \
+         int w(long long offset) { (void) llabs(offset--); return 0; }",
+        "Unknown",
+        &[STEP],
+    );
+    expect(
+        "`x--` and a spliced `x-\\<new-line>-` are steps of a declared scalar",
+        "int w(void) { int x = 3; x--; x-\\\n-; return x; }",
+        "Safe",
+        &[],
+    );
+}

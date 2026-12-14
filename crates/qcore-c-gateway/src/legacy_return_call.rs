@@ -420,10 +420,12 @@ pub(crate) fn assignment_prefix(line: usize) -> [Token; 2] {
         Token {
             text: RETURN_RESULT_PLACE.to_owned(),
             line,
+            separated_sign: false,
         },
         Token {
             text: "=".to_owned(),
             line,
+            separated_sign: false,
         },
     ]
 }

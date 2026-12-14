@@ -3204,6 +3204,7 @@ mod tests {
             .map(|word| super::super::Token {
                 text: word.to_owned(),
                 line: 1,
+                separated_sign: false,
             })
             .collect()
     }

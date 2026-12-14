@@ -440,10 +440,12 @@ impl Parser<'_> {
                     Token {
                         text: sub_object_store::STORE_TEMPORARY.to_owned(),
                         line,
+                        separated_sign: false,
                     },
                     Token {
                         text: "=".to_owned(),
                         line,
+                        separated_sign: false,
                     },
                 ];
                 rewritten.extend(tokens[tokens.len() - length..].iter().cloned());
@@ -667,6 +669,7 @@ impl Parser<'_> {
         let synthetic = |text: &str| Token {
             text: text.to_owned(),
             line,
+            separated_sign: false,
         };
         if let Some(((base, index), value)) = crate::indexed_collection::store_statement(&texts) {
             if !self.element_premises(&base, &index) {
@@ -875,9 +878,10 @@ impl Parser<'_> {
         let mentions_formal = texts
             .iter()
             .any(|name| self.protected_formals.contains(*name));
-        let has_increment = texts
-            .windows(2)
-            .any(|pair| matches!(pair, ["+", "+"] | ["-", "-"]));
+        // TOKENIZER-NEGATIVE-OPERAND-DECREMENT: a same-sign pair is a step
+        // unless the tokenizer saw white space or a comment between the two
+        // signs (`a - -2000`); synthetic tokens keep the pair a step.
+        let has_increment = tokens.windows(2).any(Token::is_step_pair);
         let mut expression_depth = 0usize;
         let nested_assignment = texts.iter().any(|text| match *text {
             "(" | "[" => {
@@ -1100,7 +1104,7 @@ impl Parser<'_> {
                 &self.typed_types,
             )
         {
-            let effect = self.scalar_effect(&texts);
+            let effect = self.scalar_effect(tokens);
             let destination = match &effect {
                 LegacyInstruction::ForgetScalar { destination } => Some(destination.clone()),
                 _ => None,
@@ -2212,7 +2216,7 @@ impl Parser<'_> {
         if let Some(equal) = assignment {
             let Some(destination) = direct_assignment_destination(&texts[..equal]) else {
                 if scalar_only {
-                    return self.scalar_effect(&texts);
+                    return self.scalar_effect(tokens);
                 }
                 return LegacyInstruction::Unknown {
                     description: "unrecognized assignment destination".to_owned(),
@@ -2255,7 +2259,7 @@ impl Parser<'_> {
                 if (scalar_only && self.typed_model.is_enum_constant(&source))
                     || file_scope_scalar_copy
                 {
-                    return self.scalar_effect(&texts);
+                    return self.scalar_effect(tokens);
                 }
                 return LegacyInstruction::Alias {
                     destination: destination.to_owned(),
@@ -2263,7 +2267,7 @@ impl Parser<'_> {
                 };
             }
             if scalar_only {
-                return self.scalar_effect(&texts);
+                return self.scalar_effect(tokens);
             }
             return LegacyInstruction::Unknown {
                 description: "unsupported assignment expression".to_owned(),

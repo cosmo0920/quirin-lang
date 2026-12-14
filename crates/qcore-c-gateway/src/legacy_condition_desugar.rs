@@ -1205,6 +1205,7 @@ fn synthetic(text: &str, at: &Token) -> Token {
     Token {
         text: text.to_owned(),
         line: at.line,
+        separated_sign: false,
     }
 }
 

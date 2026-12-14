@@ -215,6 +215,7 @@ impl Parser<'_> {
         synthetic.push(Token {
             text: base,
             line: tokens[equal].line,
+            separated_sign: false,
         });
         let saved = self.probe_state();
         let lowered = self.expression_statement(&synthetic, line, None);
@@ -259,6 +260,7 @@ impl Parser<'_> {
         let respelled = vec![Token {
             text: base,
             line: first.line,
+            separated_sign: false,
         }];
         let saved = self.probe_state();
         let lowered = self.return_statement(respelled, line);

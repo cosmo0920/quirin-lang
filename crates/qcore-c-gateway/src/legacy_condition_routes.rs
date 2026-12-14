@@ -37,8 +37,15 @@ impl Parser<'_> {
     /// Custody-neutral scalar syntax can still overwrite a branch fact.
     /// Keep a single recognized scalar write; refuse multiple writes rather
     /// than silently retaining either old value.
-    pub(super) fn scalar_effect(&self, texts: &[&str]) -> LegacyInstruction {
-        let written = may_write_names(texts)
+    ///
+    /// Card TOKENIZER-NEGATIVE-OPERAND-DECREMENT: the writes are read from the
+    /// tokens, so `v = a - -2000` writes `v` alone.
+    pub(super) fn scalar_effect(&self, tokens: &[Token]) -> LegacyInstruction {
+        let texts = &tokens
+            .iter()
+            .map(|token| token.text.as_str())
+            .collect::<Vec<_>>()[..];
+        let written = may_write_token_names(tokens)
             .into_iter()
             .filter(|name| {
                 crate::typed_field_access::is_scalar_initializer(
@@ -171,6 +178,7 @@ impl Parser<'_> {
         residual.push(Token {
             text: "0".to_owned(),
             line: condition[start].line,
+            separated_sign: false,
         });
         residual.extend_from_slice(&condition[end..]);
         if !self.supported_expression(&residual, ExpressionRole::Decides) {

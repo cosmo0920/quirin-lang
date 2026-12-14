@@ -301,6 +301,7 @@ impl Parser<'_> {
                 residual.push(Token {
                     text: "0".to_owned(),
                     line: condition[index].line,
+                    separated_sign: false,
                 });
                 index = close + 1;
                 continue;

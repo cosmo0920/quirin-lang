@@ -423,10 +423,12 @@ impl Parser<'_> {
                             Token {
                                 text: name,
                                 line: at,
+                                separated_sign: false,
                             },
                             Token {
                                 text: "=".to_owned(),
                                 line: at,
+                                separated_sign: false,
                             },
                         ];
                         run.extend_from_slice(value_tokens);
