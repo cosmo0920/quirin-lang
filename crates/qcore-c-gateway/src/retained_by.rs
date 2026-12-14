@@ -101,7 +101,9 @@ pub(crate) fn retained_callee(name: &str) -> Option<&str> {
 /// What the retained pointer's actual denotes.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Retained {
-    /// Storage of static duration (a string literal).
+    /// Storage of static duration: a string literal, a predefined
+    /// identifier, or (card FQ-13, [`AddressDeclaration::FileScopeStatic`])
+    /// `&G`, `G` an unshadowed file-scope object of static storage duration.
     Static,
     /// The object an unrebound formal designates, which this body holds no
     /// custody of: the caller supplied it, so it outlives this frame.
@@ -412,6 +414,119 @@ pub const NULL_SPELLING_VECTORS: &[(&str, bool)] = &[
     ("( void * ) f ( 0 )", false),
     ("1 - 1", false),
     ("( ) 0", false),
+];
+
+/// Card **FQ-13** (`RETENTION-FILE-SCOPE-OBJECT-ADDRESS`, rule 12t, amended
+/// in place): the object a retained `&NAME` actual's name denotes in the
+/// calling function, read from its Clang declaration (`QCore.RetentionStaticObject`'s
+/// `Declaration`). Only [`AddressDeclaration::FileScopeStatic`] is read as
+/// static storage; every other class is decided as before (the old reading
+/// of such an actual is `Other`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum AddressDeclaration {
+    /// Every reference of `NAME` in the function denotes a file-scope object
+    /// of static storage duration (C11 6.2.4p3), and the function declares
+    /// nothing named `NAME`.
+    FileScopeStatic,
+    /// A file-scope `_Thread_local` / `__thread` object: per thread, so it
+    /// does not outlive a holder another thread may read.
+    FileScopeThread,
+    /// The function declares something named `NAME` (a formal, a local of any
+    /// storage class, a block-scope `extern`): shadowed or local.
+    Local,
+    /// A reference that does not denote an object (a function).
+    NotAnObject,
+    /// No reference, references to different declarations, or no AST.
+    Unresolved,
+}
+
+impl AddressDeclaration {
+    /// The retained class the reading gives.
+    #[must_use]
+    pub fn retained(self) -> Retained {
+        match self {
+            AddressDeclaration::FileScopeStatic => Retained::Static,
+            _ => Retained::Other,
+        }
+    }
+}
+
+/// Card **FQ-13**: the name of a retained actual spelled `&NAME`, matched
+/// parentheses erased around the whole and around `NAME` (`( & G )`,
+/// `& ( G )`); `None` for every other spelling (a member `&G.f`, a subscript,
+/// a cast, a call). Structural: the declaration is read separately.
+#[must_use]
+pub fn static_object_address<'a>(words: &[&'a str]) -> Option<&'a str> {
+    let ["&", rest @ ..] = erase_parentheses(words) else {
+        return None;
+    };
+    match erase_parentheses(rest) {
+        [name] if is_plain_identifier(name) && !matches!(*name, "NULL" | "nullptr") => Some(name),
+        _ => None,
+    }
+}
+
+fn erase_parentheses<'s, 'a>(mut words: &'s [&'a str]) -> &'s [&'a str] {
+    while words.len() >= 2 && words[0] == "(" && matching_close(words, 0) == Some(words.len() - 1) {
+        words = &words[1..words.len() - 1];
+    }
+    words
+}
+
+fn is_plain_identifier(word: &str) -> bool {
+    !word.is_empty()
+        && word
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || character == '_')
+        && !word.starts_with(|character: char| character.is_ascii_digit())
+}
+
+/// Card **FQ-13**: `staticObjectDecisionVectors` of
+/// `QCore.RetentionStaticObject`: declaration class, holder class, decision.
+/// A file-scope static object decides outright in every holder class; every
+/// other declaration class is refused as before.
+pub const STATIC_OBJECT_DECISION_VECTORS: &[(&str, &str, &str)] = &[
+    ("file-scope-static", "frame", "outlives"),
+    ("file-scope-static", "tracked", "outlives"),
+    ("file-scope-static", "global", "outlives"),
+    ("file-scope-static", "foreign", "outlives"),
+    ("file-scope-static", "path", "outlives"),
+    ("file-scope-thread", "frame", "undecided"),
+    ("file-scope-thread", "tracked", "undecided"),
+    ("file-scope-thread", "global", "undecided"),
+    ("file-scope-thread", "foreign", "undecided"),
+    ("file-scope-thread", "path", "undecided"),
+    ("local", "frame", "undecided"),
+    ("local", "tracked", "undecided"),
+    ("local", "global", "undecided"),
+    ("local", "foreign", "undecided"),
+    ("local", "path", "undecided"),
+    ("not-an-object", "global", "undecided"),
+    ("not-an-object", "foreign", "undecided"),
+    ("unresolved", "global", "undecided"),
+    ("unresolved", "foreign", "undecided"),
+];
+
+/// Card **FQ-13**: the spellings the structural reading accepts, with the
+/// name it reads (`None`: not an `&NAME` spelling, decided as before).
+pub const STATIC_OBJECT_SPELLING_VECTORS: &[(&str, Option<&str>)] = &[
+    ("& G", Some("G")),
+    ("( & G )", Some("G")),
+    ("( ( & G ) )", Some("G")),
+    ("& ( G )", Some("G")),
+    ("( & ( ( G ) ) )", Some("G")),
+    ("G", None),
+    ("& G . f", None),
+    ("& G -> f", None),
+    ("& G [ 0 ]", None),
+    ("( void * ) & G", None),
+    ("& ( void * ) G", None),
+    ("& * p", None),
+    ("& f ( )", None),
+    ("& & G", None),
+    ("& 0", None),
+    ("& NULL", None),
+    ("( & G ) + 1", None),
 ];
 
 /// The refusal of an undecided retention.
@@ -900,6 +1015,62 @@ mod tests {
         // A removal naming a null constant keys on no object, as before.
         assert_eq!(
             removal_key(&Retained::Nothing, &Holder::Tracked(2)).object,
+            None
+        );
+    }
+
+    /// Card FQ-13: the shared decision vectors through
+    /// [`AddressDeclaration::retained`], the spellings, and that a static
+    /// object's retention leaves every path's records as they were.
+    #[test]
+    fn static_object_vectors_bind_the_table_and_the_reading() {
+        let declaration = |name: &str| match name {
+            "file-scope-static" => AddressDeclaration::FileScopeStatic,
+            "file-scope-thread" => AddressDeclaration::FileScopeThread,
+            "local" => AddressDeclaration::Local,
+            "not-an-object" => AddressDeclaration::NotAnObject,
+            "unresolved" => AddressDeclaration::Unresolved,
+            other => panic!("unknown declaration class {other}"),
+        };
+        let holder = |name: &str| match name {
+            "path" => Holder::Path(PathRoot::Formal("h".into()), vec!["evl".into()]),
+            "frame" => Holder::Frame("L".into()),
+            "tracked" => Holder::Tracked(2),
+            "global" => Holder::Global,
+            _ => Holder::Foreign,
+        };
+        for (d, h, expected) in STATIC_OBJECT_DECISION_VECTORS {
+            let label = match decide(&declaration(d).retained(), &holder(h)) {
+                Decision::Outlives => "outlives",
+                Decision::Record(..) => "record",
+                Decision::Undecided => "undecided",
+            };
+            assert_eq!(label, *expected, "{d} {h}");
+        }
+        for (spelling, name) in STATIC_OBJECT_SPELLING_VECTORS {
+            let words = spelling.split_whitespace().collect::<Vec<_>>();
+            assert_eq!(static_object_address(&words), *name, "{spelling}");
+        }
+        for (name, _) in TRACE_VECTORS {
+            let events = trace(name);
+            for at in 0..=events.len() {
+                let mut with = events.clone();
+                with.insert(
+                    at,
+                    Event::Retain(decide(
+                        &AddressDeclaration::FileScopeStatic.retained(),
+                        &Holder::Global,
+                    )),
+                );
+                assert_eq!(replay(&with), replay(&events), "{name} at {at}");
+            }
+        }
+        assert_eq!(
+            removal_key(
+                &AddressDeclaration::FileScopeStatic.retained(),
+                &Holder::Global
+            )
+            .object,
             None
         );
     }

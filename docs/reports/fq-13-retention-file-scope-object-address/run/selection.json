@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "name": "fq-13-retention-file-scope-object-address",
+  "description": "Card FQ-13 behaviour measurement: the unit whose onig_new call passes (&OnigEncodingUTF_8) and (&OnigSyntaxRuby) at Fluent Bit 1a9b0d532.",
+  "groups": [
+    {
+      "library": "fluent_bit",
+      "label": "fb-onig-new-static-objects",
+      "files": [
+        "src/flb_regex.c"
+      ]
+    }
+  ]
+}

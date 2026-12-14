@@ -758,6 +758,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-12-cg10-w44-typedef-defining-base-actual](fq-12-cg10-w44-typedef-defining-base-actual/README.md) | FQ-12: rule W44 reads a member actual through a struct-alias base |
 
+| [fq-13-retention-file-scope-object-address](fq-13-retention-file-scope-object-address/README.md) | FQ-13: RETENTION-FILE-SCOPE-OBJECT-ADDRESS |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |

@@ -450,6 +450,12 @@ fn admitted_shapes() {
         // automatic one only named as `&einfo` (rule 12t: outlives); `enc`
         // and `syntax` null constants (no object).
         "compile_frame",
+        // Card FQ-13 (RETENTION-FILE-SCOPE-OBJECT-ADDRESS, rule 12t amended
+        // in place): Fluent Bit's `ONIG_ENCODING_UTF8`/`ONIG_SYNTAX_RUBY`,
+        // `(&OnigEncodingUTF_8)` and `(&OnigSyntaxRuby)`, are addresses of
+        // unshadowed file-scope objects of static storage, which outlive the
+        // `global` holder. Re-pinned from Unknown (`retention-undecided`).
+        "compile_fluent_bit",
         // onig_free of a caller's object.
         "destroy",
         // onig_region_new, onig_region_free(_, 1).
@@ -475,10 +481,6 @@ fn refused_and_accused_near_misses() {
     }
     let contracts = contracts();
     for (name, expected) in [
-        // `enc`/`syntax` are file-scope objects' addresses, Fluent Bit's
-        // `ONIG_ENCODING_UTF8`/`ONIG_SYNTAX_RUBY`: the `global` holder admits
-        // static storage only as a string literal (rule 12t).
-        ("compile_fluent_bit", AnalysisStatus::Unknown),
         // The slot's fresh object is never released.
         ("compile_leak", AnalysisStatus::Unsafe),
         // A use and a second release of the object `onig_free` released.
@@ -531,11 +533,6 @@ fn refusal_reasons() {
         let (_, leaves) = row(name, &contracts);
         assert!(has(&leaves, word), "{name}: {word}: {leaves:?}");
     };
-    reason(
-        "compile_fluent_bit",
-        "retains `& OnigEncodingUTF_8` in `global`",
-    );
-    reason("compile_fluent_bit", "retention-undecided");
     reason("compile_leak", "Leak");
     reason("compile_double_free", "DoubleRelease");
     reason("region_leak", "Leak");

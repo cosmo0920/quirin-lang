@@ -1,0 +1,56 @@
+{
+ "fluent_bit": "1a9b0d532",
+ "moved_rows": [],
+ "schema": "fq-13-moved-rows/1",
+ "sides": {
+  "base": {
+   "exit": 0,
+   "report_sha256": "ec19e63dc8313ee3386262aa6a563dc1840fe2bcf6fe61d99f06c839c872db37",
+   "rows": {
+    "cb_onig_named": "Unknown",
+    "check_option": "Unknown",
+    "flb_regex_create": "Unknown",
+    "flb_regex_destroy": "Unknown",
+    "flb_regex_do": "Unknown",
+    "flb_regex_exit": "Unknown",
+    "flb_regex_init": "Unknown",
+    "flb_regex_match": "Unknown",
+    "flb_regex_parse": "Unknown",
+    "flb_regex_results_get": "Safe",
+    "flb_regex_results_release": "Unknown",
+    "flb_regex_results_size": "Safe",
+    "str_to_regex": "Unknown"
+   },
+   "unit_reason": "resource projection unresolved: 24 unsupported operation(s), 12 unresolved alias(es), 0 custody summary conflict(s)",
+   "unit_status": "Unknown"
+  },
+  "change": {
+   "exit": 0,
+   "report_sha256": "a3e2f579edd883847e5d46797c815d374a10c502ef7db2524233f52464a1f28b",
+   "rows": {
+    "cb_onig_named": "Unknown",
+    "check_option": "Unknown",
+    "flb_regex_create": "Unknown",
+    "flb_regex_destroy": "Unknown",
+    "flb_regex_do": "Unknown",
+    "flb_regex_exit": "Unknown",
+    "flb_regex_init": "Unknown",
+    "flb_regex_match": "Unknown",
+    "flb_regex_parse": "Unknown",
+    "flb_regex_results_get": "Safe",
+    "flb_regex_results_release": "Unknown",
+    "flb_regex_results_size": "Safe",
+    "str_to_regex": "Unknown"
+   },
+   "unit_reason": "resource projection unresolved: 24 unsupported operation(s), 12 unresolved alias(es), 0 custody summary conflict(s)",
+   "unit_status": "Unknown"
+  }
+ },
+ "str_to_regex_leaves": [
+  "call to uncontracted function `check_option`",
+  "call to uncontracted function `onig_new`",
+  "unresolved resource identity `new_end`",
+  "unresolved resource identity `pattern`"
+ ],
+ "unit": "src/flb_regex.c"
+}
