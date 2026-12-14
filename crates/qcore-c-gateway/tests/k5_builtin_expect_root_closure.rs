@@ -156,12 +156,9 @@ impl Rows {
     }
 }
 
-/// Positive controls: a borrowed call actual read through a null untracked
-/// root is refused (`Unknown`, `unknown_alias:p`) in statement, return,
-/// B01 call-in-scalar, assignment and condition positions, for scalar and
-/// pointer members, chains, and null-joined roots.
-
-// Each case: (id, body, verdict, diagnostics).
+/// Each case: (id, body, verdict, diagnostics). The `admit_*` rows were
+/// `Unknown` at base (the bare `admit_02` was `Safe`); the `keep_*` rows keep
+/// their base answer.
 const CASES: &[(&str, &str, &str, &[&str])] = &[
     // -- Admitted: the wrapper reads as its operand --------------------------
     (

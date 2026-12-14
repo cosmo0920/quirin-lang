@@ -86,11 +86,8 @@ pub(crate) fn literal_hint_tokens(texts: &[&str], callee: usize) -> Option<usize
         match *text {
             "(" | "[" => depth += 1,
             ")" | "]" => depth = depth.checked_sub(1)?,
-            "," if depth == 0 => {
-                if comma.replace(index).is_some() {
-                    return None;
-                }
-            }
+            // A second top-level comma: `replace` answers the first.
+            "," if depth == 0 && comma.replace(index).is_some() => return None,
             _ => {}
         }
     }
