@@ -734,6 +734,18 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [forget-published-stale-mark](forget-published-stale-mark/README.md) | FORGET-PUBLISHED-STALE-MARK: rule 43's forget reads the may-published set, so it is monotone |
 
+| [fq-01-g1-wm-certificate-model-identity](fq-01-g1-wm-certificate-model-identity/README.md) | FQ-01: G1-WM-CERTIFICATE-MODEL-IDENTITY |
+
+| [fq-02-g1-wm-mixed-size-route-control](fq-02-g1-wm-mixed-size-route-control/README.md) | FQ-02: G1-WM-MIXED-SIZE-ROUTE-CONTROL |
+
+| [fq-04-return-ast-route-reversed-subscript-dere](fq-04-return-ast-route-reversed-subscript-dere/README.md) | FQ-04 (`RETURN-AST-ROUTE-REVERSED-SUBSCRIPT-DEREF`): `return n[q[0]];` is admitted by family S's untracked branch, not an older Clang-AST route |
+
+| [fq-05-return-call-actual-null-untracked-root](fq-05-return-call-actual-null-untracked-root/README.md) | FQ-05: RETURN-CALL-ACTUAL-NULL-UNTRACKED-ROOT |
+
+| [fq-06-gate-scope-read-census-floor](fq-06-gate-scope-read-census-floor/README.md) | FQ-06: GATE-SCOPE-READ-CENSUS-FLOOR |
+
+| [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
+
 | [frame-holder-shadowed-name](archive/language-and-tooling/frame-holder-shadowed-name/README.md) | FRAME-HOLDER-SHADOWED-NAME |
 
 | [ft-1-followup-triage](ft-1-followup-triage/README.md) | FT-1: Follow-up triage (indices 0–292) |

@@ -456,6 +456,87 @@ impl RoutedAtomic<'_> {
     }
 }
 
+/// Whether an atomic access's object operand is a direct same-size lvalue
+/// or an overlapping / mixed-size view (union arm, bit-field, or pointer cast).
+/// Card G1-WM-MIXED-SIZE-ROUTE-CONTROL (`QCore.AtomicSourceRoute.ObjectAccessShape`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ObjectAccessShape {
+    /// A direct same-size object expression (no union member, bit-field, or pointer cast).
+    Direct,
+    /// Access through a union member, or through a member whose base type
+    /// does not spell `struct` (a typedef name the route does not resolve,
+    /// such as a typedef of an anonymous union or struct): fail-closed, since
+    /// the node alone cannot tell such a base from a union.
+    UnionArm,
+    /// Access through a bit-field lvalue (`MemberExpr` with `isBitfield`).
+    Bitfield,
+    /// Access through an explicit cast (`CStyleCastExpr`) or `BitCast`
+    /// pointer reinterpretation (e.g., `(char *)a`, `(_Atomic char *)a`,
+    /// `(unsigned *)s`).
+    PointerCast,
+}
+
+/// Classify an atomic access's object (or pointer) operand for mixed-size or
+/// overlapping views. Fails closed on union members, unresolved record member
+/// bases (such as typedefs to anonymous unions), bit-fields, explicit casts,
+/// and implicit `BitCast` pointer conversions.
+#[must_use]
+pub fn classify_object_shape(node: &Value) -> ObjectAccessShape {
+    match kind(node) {
+        "CStyleCastExpr" => return ObjectAccessShape::PointerCast,
+        "ImplicitCastExpr" if node["castKind"].as_str() == Some("BitCast") => {
+            return ObjectAccessShape::PointerCast;
+        }
+        "MemberExpr" => {
+            if node["isBitfield"].as_bool() == Some(true) {
+                return ObjectAccessShape::Bitfield;
+            }
+            let Some(base) = children(node).first() else {
+                return ObjectAccessShape::UnionArm;
+            };
+            let base_type = type_of(base).unwrap_or_default();
+            if base_type.contains("union ") || !base_type.contains("struct ") {
+                return ObjectAccessShape::UnionArm;
+            }
+            return classify_object_shape(base);
+        }
+        "ArraySubscriptExpr" | "BinaryOperator" => {
+            for child in children(node) {
+                let child_type = type_of(child).unwrap_or_default();
+                if child_type.contains('*') || child_type.contains('[') {
+                    let shape = classify_object_shape(child);
+                    if shape != ObjectAccessShape::Direct {
+                        return shape;
+                    }
+                }
+            }
+            return ObjectAccessShape::Direct;
+        }
+        _ => {}
+    }
+    for child in children(node) {
+        let shape = classify_object_shape(child);
+        if shape != ObjectAccessShape::Direct {
+            return shape;
+        }
+    }
+    ObjectAccessShape::Direct
+}
+
+/// Route an object-access shape (`QCore.AtomicSourceRoute.routeObject`): only
+/// [`ObjectAccessShape::Direct`] is admitted; union arms, bit-fields, and
+/// pointer casts are refused as [`AtomicRouteRefusal::MixedSizeOrOverlapping`].
+pub fn route_object_shape(name: &str, shape: ObjectAccessShape) -> Result<(), AtomicRouteRefusal> {
+    match shape {
+        ObjectAccessShape::Direct => Ok(()),
+        ObjectAccessShape::UnionArm
+        | ObjectAccessShape::Bitfield
+        | ObjectAccessShape::PointerCast => {
+            Err(AtomicRouteRefusal::MixedSizeOrOverlapping(name.to_owned()))
+        }
+    }
+}
+
 /// A named refusal of the route.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AtomicRouteRefusal {
@@ -471,6 +552,10 @@ pub enum AtomicRouteRefusal {
     UnevaluatedStrength(String),
     ByPointer(String),
     NonScalarValue(String),
+    /// Card G1-WM-MIXED-SIZE-ROUTE-CONTROL: an access through a union arm,
+    /// bit-field, or cast pointer view (mixed-size / overlapping access,
+    /// outside R-WM1 and REEVALUATION_SPEC §2).
+    MixedSizeOrOverlapping(String),
     UnsupportedShape(String),
     Unlisted(String),
 }
@@ -505,6 +590,9 @@ impl AtomicRouteRefusal {
             ),
             Self::NonScalarValue(name) => format!(
                 "atomic `{name}` of a pointer or aggregate value is not routed to the weak-memory model (CG19)"
+            ),
+            Self::MixedSizeOrOverlapping(name) => format!(
+                "atomic `{name}` accesses a union arm (or a member of a record not spelt as a struct), a bit-field, or a cast pointer view; mixed-size and overlapping accesses are outside the weak-memory model (G1-WM-MIXED-SIZE-ROUTE-CONTROL)"
             ),
             Self::UnsupportedShape(name) => format!(
                 "atomic `{name}` has an operand shape the atomic route does not read (CG19)"
@@ -748,6 +836,16 @@ pub fn classify_builtin<'a>(
     {
         return Err(AtomicRouteRefusal::NonScalarValue(name));
     }
+    // Card G1-WM-MIXED-SIZE-ROUTE-CONTROL: refuse mixed-size or overlapping
+    // accesses (union arm, bit-field, or pointer cast) on the object operand
+    // (and on compare-exchange's `expected` or by-pointer `value` operands).
+    route_object_shape(&name, classify_object_shape(object))?;
+    if let Some(expected) = expected {
+        route_object_shape(&name, classify_object_shape(expected))?;
+    }
+    if value_by_pointer && let Some(value) = value {
+        route_object_shape(&name, classify_object_shape(value))?;
+    }
     let routed = RoutedAtomic {
         form: name,
         operation,
@@ -810,6 +908,9 @@ pub fn classify_qualified(node: &Value) -> Option<Result<RoutedAtomic<'_>, Atomi
     let routed = |form: &str, operation, object, value, value_type: String| {
         if !scalar_value_type(&value_type) {
             return Some(Err(AtomicRouteRefusal::NonScalarValue(form.to_owned())));
+        }
+        if let Err(refusal) = route_object_shape(form, classify_object_shape(object)) {
+            return Some(Err(refusal));
         }
         Some(Ok(RoutedAtomic {
             form: form.to_owned(),

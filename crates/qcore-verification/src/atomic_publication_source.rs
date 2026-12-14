@@ -27,7 +27,8 @@ use qcore_core::execution_coverage::{
     ProgramVerdict, check_program_executions,
 };
 use qcore_core::{
-    AtomicPublicationCertificate as CoreCertificate, AtomicPublicationProgram, MemoryOrder,
+    AtomicPublicationCertificate as CoreCertificate, AtomicPublicationProgram,
+    C11_N1570_ATOMIC_MODEL, MemoryModelIdentity, MemoryOrder, admits_model,
     check_atomic_publication,
 };
 
@@ -35,6 +36,7 @@ use qcore_core::{
 pub struct AtomicPublicationCertificate {
     pub property: &'static str,
     pub semantic_profile: &'static str,
+    pub memory_model: MemoryModelIdentity,
     pub scope: &'static str,
     pub evidence_version: &'static str,
     pub assumptions: Vec<&'static str>,
@@ -52,6 +54,32 @@ pub enum AtomicPublicationRefusal {
     /// Card CG29: the extracted shape was not shown race-free over every
     /// candidate execution (a racing execution, or an exceeded bound).
     ExecutionCoverage(Box<ProgramVerdict>),
+    /// Card FQ-01 (`G1-WM-CERTIFICATE-MODEL-IDENTITY`): the core model's
+    /// execution certificate and the execution-coverage evidence do not both
+    /// name the one admitted weak-memory model, so the two results are not
+    /// comparable (REEVALUATION_SPEC §2) and the composition is refused.
+    ModelIdentityMismatch {
+        certificate: MemoryModelIdentity,
+        coverage: MemoryModelIdentity,
+    },
+}
+
+/// Card FQ-01: the model identity a composed publication verdict carries.
+/// Both inputs must be the admitted model (`admits_model`) and equal;
+/// otherwise the composition is refused (fail-closed), never published
+/// under either identity.
+pub fn composed_model_identity(
+    certificate: MemoryModelIdentity,
+    coverage: MemoryModelIdentity,
+) -> Result<MemoryModelIdentity, AtomicPublicationRefusal> {
+    if certificate == coverage && admits_model(&certificate) {
+        Ok(certificate)
+    } else {
+        Err(AtomicPublicationRefusal::ModelIdentityMismatch {
+            certificate,
+            coverage,
+        })
+    }
 }
 
 #[must_use]
@@ -88,9 +116,12 @@ pub fn check_atomic_publication_source(
             ProgramVerdict::RaceFree(evidence) => evidence,
             other => return Err(AtomicPublicationRefusal::ExecutionCoverage(Box::new(other))),
         };
+    let memory_model =
+        composed_model_identity(model.execution.model, execution_coverage.memory_model)?;
     Ok(AtomicPublicationCertificate {
         property: "successful release/acquire publication orders one payload write before one payload read",
         semantic_profile: "c11-bounded-atomic-publication-v1",
+        memory_model,
         scope: source.scope,
         evidence_version: "ct41-sync-model-v1",
         assumptions: covered_assumptions(),
@@ -181,6 +212,7 @@ pub enum AtomicPublicationVerdict {
     Safe(Box<AtomicPublicationCertificate>),
     Unknown {
         refusal: AtomicPublicationRefusal,
+        memory_model: MemoryModelIdentity,
         assumptions: Vec<&'static str>,
     },
 }
@@ -191,6 +223,15 @@ impl AtomicPublicationVerdict {
         match self {
             Self::Safe(_) => "Safe",
             Self::Unknown { .. } => "Unknown",
+        }
+    }
+
+    /// The weak-memory model identity this verdict was decided under.
+    #[must_use]
+    pub fn memory_model(&self) -> MemoryModelIdentity {
+        match self {
+            Self::Safe(certificate) => certificate.memory_model,
+            Self::Unknown { memory_model, .. } => *memory_model,
         }
     }
 
@@ -213,6 +254,7 @@ pub fn atomic_publication_verdict(
         Ok(certificate) => AtomicPublicationVerdict::Safe(Box::new(certificate)),
         Err(refusal) => AtomicPublicationVerdict::Unknown {
             refusal,
+            memory_model: C11_N1570_ATOMIC_MODEL,
             assumptions: publication_assumptions(),
         },
     }

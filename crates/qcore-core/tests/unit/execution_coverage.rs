@@ -588,3 +588,37 @@ fn weak_compare_exchange_failures_are_enumerated() {
     assert_eq!(count(&weak), 5);
     assert_eq!(count(&strong), 4);
 }
+
+/// Card FQ-01 (`G1-WM-CERTIFICATE-MODEL-IDENTITY`): every verdict built on
+/// `check_c11_execution` carries `C11_N1570_ATOMIC_MODEL`.
+#[test]
+fn fq01_coverage_verdicts_carry_model_identity() {
+    let expected = crate::weak_memory::C11_N1570_ATOMIC_MODEL;
+
+    let race_free = check_program_executions(&fragment("mpReleaseAcquire"), wide());
+    match &race_free {
+        ProgramVerdict::RaceFree(evidence) => assert_eq!(evidence.memory_model, expected),
+        other => panic!("expected RaceFree, got {other:?}"),
+    }
+    assert_eq!(race_free.memory_model(), expected);
+
+    let race = check_program_executions(&fragment("mpRelaxed"), wide());
+    match &race {
+        ProgramVerdict::Race { evidence, .. } => assert_eq!(evidence.memory_model, expected),
+        other => panic!("expected Race, got {other:?}"),
+    }
+    assert_eq!(race.memory_model(), expected);
+
+    let unknown = check_program_executions(
+        &ProgramFragment {
+            atomic_locations: vec![(1, 0)],
+            threads: vec![vec![GuardedInstruction::always(Instruction::Loop)]],
+        },
+        wide(),
+    );
+    assert!(matches!(
+        unknown,
+        ProgramVerdict::Unknown(CoverageUnknown::Loop)
+    ));
+    assert_eq!(unknown.memory_model(), expected);
+}

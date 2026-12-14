@@ -847,6 +847,7 @@ mod tests {
             reallocation_reads: Vec::new(),
             member_release_actuals: Vec::new(),
             characterised_touched: None,
+            borrowed_actual_bases: Vec::new(),
         };
         cfg.conditional_names.insert("q".to_string());
         let reachable = BTreeSet::from([0, 1, 2, 3]);
@@ -956,6 +957,7 @@ mod tests {
             reallocation_reads: Vec::new(),
             member_release_actuals: Vec::new(),
             characterised_touched: None,
+            borrowed_actual_bases: Vec::new(),
         }
     }
 

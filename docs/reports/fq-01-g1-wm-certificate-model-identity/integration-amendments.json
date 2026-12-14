@@ -1,0 +1,16 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-01",
+ "base": "56f0bf31b",
+ "measured_tip": "44913ce76",
+ "increment_paragraph": "**FQ-01 G1-WM-CERTIFICATE-MODEL-IDENTITY** (2026-12-13; base `56f0bf31b`). The weak-memory checker's one admitted model now has a value, `qcore_core::weak_memory::C11_N1570_ATOMIC_MODEL` (standard `C11 (N1570)`, fragment `atomic-fragment`, checker version `qcore-weak-memory-v1`), and every certificate and verdict built on `check_c11_execution` carries it: `C11ExecutionCertificate.model`, `CoverageEvidence.memory_model` (`ProgramVerdict::memory_model`), the composed `AtomicPublicationCertificate` and `AtomicPublicationVerdict` (Safe and Unknown), the `quirin-audit atomic-publication` report's `memory_model` object, and `ReclamationCertificate.handshake_model` when the handshake was decided by execution coverage. Consumers check it rather than only carry it: `admits_model` accepts exactly that identity, and the atomic-publication composition refuses (`ModelIdentityMismatch`, so `Unknown`) unless the execution certificate and the coverage evidence both name it (REEVALUATION_SPEC §2: select the same model before comparing verdicts). `QCore.WeakMemory` gains `ModelIdentity`, `Certificate`, `certify` and `admitsModel`, with 9 audited theorems (no project axioms), bound to Rust by a text binding of the identity and `admitsModel` and by running every Lean litmus vector through the Rust certificate. No verdict, lock or pinned expectation moves: the admitted identity is the only one the checker produces. The follow-up is retired. ([report](../../reports/fq-01-g1-wm-certificate-model-identity/README.md))",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "G1-WM-CERTIFICATE-MODEL-IDENTITY",
+   "operation": "retire",
+   "why": "DISCHARGED by FQ-01: C11_N1570_ATOMIC_MODEL (standard C11 (N1570), fragment atomic-fragment, checker version qcore-weak-memory-v1) is carried on C11ExecutionCertificate.model, CoverageEvidence.memory_model / ProgramVerdict::memory_model, AtomicPublicationCertificate and both AtomicPublicationVerdict arms, the quirin-audit atomic-publication report, and ReclamationCertificate.handshake_model; admits_model and composed_model_identity refuse a foreign or mismatched identity (ModelIdentityMismatch, Unknown). Lean QCore.WeakMemory ModelIdentity/certify/admitsModel with 9 audited theorems (certified_model_is_c11_n1570, foreign_model_refused, certified_model_admitted, ...), bound by fq01_lean_model_identity_matches_rust_constant; controls fq01_certificate_carries_c11_n1570_model_identity, fq01_coverage_verdicts_carry_model_identity, fq01_composed_model_identity_refuses_a_foreign_model. No verdict moves.",
+   "source": "docs/reports/fq-01-g1-wm-certificate-model-identity/README.md"
+  }
+ ]
+}

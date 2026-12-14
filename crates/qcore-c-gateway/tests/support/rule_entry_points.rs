@@ -305,6 +305,14 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
             "volatile-member-access",
         ],
     },
+    RuleEntryPoint {
+        rule_id: "74va",
+        entry_point: "borrowed_actual::borrowed_actual_base",
+        adversarial_case_ids: &[
+            "borrowed-actual-null-root-statement",
+            "borrowed-actual-null-root-return",
+        ],
+    },
 ];
 
 /// Assert that every rule in `qcore_c_gateway::gateway_rules::REGISTRY` is

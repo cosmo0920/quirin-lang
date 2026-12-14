@@ -93,6 +93,15 @@ fn extracted_release_acquire_source_is_checked_by_the_core_model() {
         certificate.semantic_profile,
         "c11-bounded-atomic-publication-v1"
     );
+    assert_eq!(certificate.memory_model, qcore_core::C11_N1570_ATOMIC_MODEL);
+    assert_eq!(
+        certificate.model.execution.model,
+        qcore_core::C11_N1570_ATOMIC_MODEL
+    );
+    assert_eq!(
+        certificate.execution_coverage.memory_model,
+        qcore_core::C11_N1570_ATOMIC_MODEL
+    );
     assert!(
         certificate
             .model
@@ -178,6 +187,7 @@ fn cg19_publication_verdict_gates_on_the_composed_check() {
     let all_executions = qcore_c_gateway::atomic_source_route::ALL_EXECUTIONS_ASSUMPTION;
     let safe = verdict(SOURCE);
     assert_eq!(safe.status(), "Safe");
+    assert_eq!(safe.memory_model(), qcore_core::C11_N1570_ATOMIC_MODEL);
     assert!(safe.assumptions().contains(&all_executions));
     assert!(!safe.assumptions().contains(&single_graph));
     // A model refusal and a source refusal are both Unknown, with the
@@ -193,6 +203,7 @@ fn cg19_publication_verdict_gates_on_the_composed_check() {
             "{control}"
         );
         assert_eq!(unknown.status(), "Unknown");
+        assert_eq!(unknown.memory_model(), qcore_core::C11_N1570_ATOMIC_MODEL);
         assert!(unknown.assumptions().contains(&single_graph));
         assert!(!unknown.assumptions().contains(&all_executions));
     }
@@ -244,5 +255,50 @@ fn cg29_extracted_shape_is_race_free_over_every_execution() {
             check_program_executions(&relaxed, PUBLICATION_COVERAGE_BOUNDS),
             ProgramVerdict::Race { .. }
         ));
+    }
+}
+
+/// Card FQ-01 (`G1-WM-CERTIFICATE-MODEL-IDENTITY`): the composed
+/// publication verdict publishes a model identity only when the execution
+/// certificate and the coverage evidence both name the admitted model.
+/// A foreign identity on either side is refused (fail-closed). Needs no
+/// Clang: it exercises the composition guard directly.
+#[test]
+fn fq01_composed_model_identity_refuses_a_foreign_model() {
+    use qcore_core::{C11_N1570_ATOMIC_MODEL, MemoryModelIdentity};
+    use qcore_verification::atomic_publication_source::composed_model_identity;
+    assert_eq!(
+        composed_model_identity(C11_N1570_ATOMIC_MODEL, C11_N1570_ATOMIC_MODEL),
+        Ok(C11_N1570_ATOMIC_MODEL)
+    );
+    let foreign = [
+        MemoryModelIdentity {
+            standard: "C++20",
+            ..C11_N1570_ATOMIC_MODEL
+        },
+        MemoryModelIdentity {
+            fragment: "mixed-size",
+            ..C11_N1570_ATOMIC_MODEL
+        },
+        MemoryModelIdentity {
+            checker_version: "qcore-weak-memory-v2",
+            ..C11_N1570_ATOMIC_MODEL
+        },
+    ];
+    for other in foreign {
+        for (certificate, coverage) in [
+            (other, C11_N1570_ATOMIC_MODEL),
+            (C11_N1570_ATOMIC_MODEL, other),
+            (other, other),
+        ] {
+            assert_eq!(
+                composed_model_identity(certificate, coverage),
+                Err(AtomicPublicationRefusal::ModelIdentityMismatch {
+                    certificate,
+                    coverage
+                }),
+                "{certificate:?} / {coverage:?}"
+            );
+        }
     }
 }

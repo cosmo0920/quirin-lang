@@ -3794,7 +3794,9 @@ own anchor here.
     seq_cst; a store relaxed, release or seq_cst); read-modify-writes,
     compare-exchange, fences, a consume load (by value or by the enumerator
     `memory_order_consume`), an invalid or unevaluated order, a generic
-    by-pointer form, a pointer or aggregate value and every unlisted builtin
+    by-pointer form, a pointer or aggregate value, a mixed-size or overlapping
+    access (union arm, bit-field, or pointer cast; card
+    G1-WM-MIXED-SIZE-ROUTE-CONTROL) and every unlisted builtin
     of the families refuse by name, CG28 owning the unrepresented events.
     **Amended by [rule 11t](#constraint-11t)** (CG28-WEAK-MEMORY-EVENTS):
     read-modify-writes, compare-exchanges and fences are now routed events;
@@ -3841,9 +3843,12 @@ own anchor here.
     (corpus `66910c10`): see the report. `QCore.AtomicSourceRoute` (the form
     table, `routed_plain_agrees_with_model`, the per-class refusals,
     `consume_load_refused`, `order_one_never_routed`, `unlisted_refused`,
+    `union_arm_refused`, `bitfield_refused`, `pointer_cast_refused`,
+    `non_direct_object_never_routed`, `routed_with_object_is_direct`,
+    `object_shape_vectors_hold`,
     agreement with `QCore.AtomicPublication` on Clang's numbering, the
     publication verdict's single-graph assumption and gate), bound to
-    `ATOMIC_FORM_TABLE`, `decode_order`, `route_order` and
+    `ATOMIC_FORM_TABLE`, `decode_order`, `route_order`, `route_object_shape` and
     `event_order_represented` by `tests/unit/atomic_source_route.rs`;
     [report](../reports/archive/gateway-and-clang/cg19-atomic-source-route/README.md).
 
@@ -15758,6 +15763,60 @@ through `ampersand_runs`.
     `only_dropped_bases_are_discharged`, `const_vectors_hold`,
     `prune_vectors_hold`);
     [report](../reports/archive/gateway-and-clang/return-family-conditional-constant-pruning/README.md).
+
+<a id="constraint-74va"></a>
+
+74va. **A C02-P borrowed call actual through an untracked root keeps family S's
+    base.** Card **FQ-05** (`RETURN-CALL-ACTUAL-NULL-UNTRACKED-ROOT`),
+    registered by [rule 74v](#constraint-74v)'s card. C02-P's borrowed actual
+    (`borrowed_actual::borrowed_actual_spans` and
+    `variadic_nested::tail_access_spans`, consulted in
+    `Parser::classify_simple_base`) exempts a `ROOT -> FIELD` (or multi-hop
+    `ROOT -> F1 -> F2`) actual over a never-bound root
+    (`UntrackedBases::never_bound`, premise 4) at a `Borrowed` (or declared
+    variadic data-tail) position from the lexical indirect-access gate. Premise
+    4 says nothing about nullness, and the resulting `ContractCall` carried no
+    base obligation for `ROOT`: `k_read(p->n, 0, 0); return 0;` and
+    `return k_read(p->n, 0, 0);` through a null untracked `p` were both `Safe`.
+    That is the admitting direction.
+
+    `borrowed_actual::borrowed_actual_base` classifies each C02-P admitted
+    span. `ROOT - > FIELD ...` with two identifiers is `Root(ROOT)`: the span
+    leaves the lexical gate and `ROOT` is recorded (deduplicated) in
+    `ContractCall::borrowed_actual_bases`. `RECORD . FIELD ...` with two
+    identifiers is `Value`: the root is a record value, not a dereferenced
+    pointer, and nothing is recorded. Any other spelling is `Declined` and is
+    not exempted from the lexical gate (fail-closed). In `transfer`
+    (`legacy_transfer.rs`), before the call's effects apply and without
+    suppressing them, each base in `borrowed_actual_bases` is checked with
+    family S's base obligation (`null_premise_route::base_resolves`, plus
+    `is_const_cursor`): a possibly-null or null-joined root ([rule
+    83](#constraint-83)) refuses with `UnknownAlias`, while a target-free
+    unknown possibly-null alias discharges only under [rule
+    14n](#constraint-14n)'s named premise. On the derived-return CFG ([rule
+    119](#constraint-119)) the bases are read through family S's view
+    (`derived_member_return::read_view`), so a summarised formal seeded as a
+    possibly-null clean derived base resolves exactly as it does for family
+    S's `ic->f + 1`. Because the check sits on
+    `ContractCall`, it applies uniformly in statement, return (W4 whole call
+    and B01 call-in-scalar), assignment, condition, sub-object-store and
+    element-store positions.
+
+    Unbound formals, uninitialised locals, copies of formals, null-guarded
+    locals and record-value `.` reads keep `Safe` with no premise; member reads
+    of formals keep `Safe` under rule 14n's named premise. **Do not** exempt a
+    C02-P `->` borrowed actual without recording its root in
+    `borrowed_actual_bases`, and **do not** skip the call's custody effects on
+    a base failure. Premises stated, not proved: the token classes (trust
+    boundary 28). `QCore.BorrowedActualNullRoot`
+    (`the_fix_only_refuses_more`, `outside_c02p_unchanged`,
+    `a_value_read_is_unchanged`, `a_root_read_needs_its_base`,
+    `a_declined_read_defers`, `a_single_arrow_actual_gets_family_s_verdict`,
+    `a_chained_arrow_actual_gets_family_s_verdict`,
+    `a_discharged_root_keeps_its_admission`,
+    `the_root_is_the_dereferenced_name`, `a_value_read_starts_with_dot`,
+    `old_misses_the_base`, `read_vectors_hold`);
+    [report](../reports/fq-05-return-call-actual-null-untracked-root/README.md).
 
 <a id="constraint-75"></a>
 
