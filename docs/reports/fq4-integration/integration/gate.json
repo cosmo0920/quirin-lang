@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/fq4 (FQ batch 4). USER DECISIONS 2026-12-13/14: \"Use Claude subagents for the remaining cards up to 5 cards\"; \"Land it when the gate passes and clean up\". Contents: FQ-16 (RK-OP-ERR-DESTROY-CONTRACT), FQ-17 (K3-SELF-OR-LITERAL-ERRMSG-STORE), FQ-18 (AG3-ERRNO-RETURN), FQ-19 (TOKENIZER-NEGATIVE-OPERAND-DECREMENT), FQ-20 (SCALAR-FORMS-FOR-CLAUSE-COMMA); merged with --no-ff onto main 7990ad584; librdkafka provider main.rs premise count (225), scalar_statement_forms.rs (FQ-19 tests enrolled in FQ-20's lock, 26 cases, 9e5cefa6e) and the bindings.json scalar-reader digest resolved by hand; FQ-17's stale status edit rewritten 660 -> 663. Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on 9e5cefa6e (raw record private/fq4-gates/full/gate.json): Rust 772 units / 818 summaries, 11221 passed, 0 failed, 25 ignored; provider tests 224 passed, 0 failed, 1 ignored; provider fmt, Clippy, package build/verify exit 0; fmt, Clippy and both reevaluation examples exit 0; Lean 663 audits; Python 933 tests with the one expected Lean-count matrix failure, rerun on the records tip with QUIRIN_LANDING_GATE=1 after regenerating the matrix. land.py publish is owed.",
+  "workspace_tests": 11221,
+  "provider_tests": 224,
+  "python_evidence_validator_tests": 933,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate on 9e5cefa6e (base 56f0bf31b): Rust 772 units, 11221 passed, 0 failed, 25 ignored; providers 224 passed, 1 ignored; Lean 663 audits; Python 933 with the expected Lean-count matrix failure, rerun after regeneration; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 663
+}

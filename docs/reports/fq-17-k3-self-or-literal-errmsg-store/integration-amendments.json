@@ -8,8 +8,8 @@
   "status_edits": [
     {
       "section": "### Conformance, proof and corpus",
-      "old": "toolchain **`leanprover/lean4:v4.35.0`**; **656** audits",
-      "new": "toolchain **`leanprover/lean4:v4.35.0`**; **657** audits"
+      "old": "toolchain **`leanprover/lean4:v4.35.0`**; **660** audits",
+      "new": "toolchain **`leanprover/lean4:v4.35.0`**; **663** audits"
     }
   ],
   "ledger": [
