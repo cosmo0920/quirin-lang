@@ -125,6 +125,30 @@ pub struct Span {
 pub enum Route {
     ScalarCondition,
     NestedArgument,
+    /// FQ-18: the condition route's observation as a whole scalar `return`.
+    ScalarReturn,
+}
+
+/// Whether the frozen binding manifest binds `route`'s local predicates for
+/// every proposition of `declaration`. An unbound route is never published:
+/// its capture is omitted and counted, so no receipt the manifest cannot
+/// check exists (AG3-ERRNO-RETURN-READING-BINDING).
+fn route_bound(route: &Route, declaration: &str) -> bool {
+    static MANIFEST: std::sync::OnceLock<serde_json::Value> = std::sync::OnceLock::new();
+    let manifest =
+        MANIFEST.get_or_init(|| serde_json::from_str(BINDINGS).expect("binding manifest parses"));
+    let Ok(serde_json::Value::String(route)) = serde_json::to_value(route) else {
+        return false;
+    };
+    let Some(propositions) = manifest["propositions"].as_object() else {
+        return false;
+    };
+    let mut selected = propositions
+        .values()
+        .filter(|p| p["declaration"].as_str() == Some(declaration))
+        .peekable();
+    selected.peek().is_some()
+        && selected.all(|p| p["local_predicate_ids"][route.as_str()].is_array())
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -223,6 +247,10 @@ pub(crate) fn capture(input: Capture<'_>) {
     if !recording::collecting() || input.function.is_empty() {
         return;
     }
+    if !route_bound(&input.route, input.declaration) {
+        recording::reading_omitted("route-unbound-in-binding-manifest");
+        return;
+    }
     let Some((primary_source_sha256, primary_tokens)) = recording::reading_primary() else {
         return;
     };
@@ -260,6 +288,7 @@ pub(crate) fn capture(input: Capture<'_>) {
     let model = match input.route {
         Route::ScalarCondition => "QCore.ScalarAccessorCondition.admission_needs_every_fact",
         Route::NestedArgument => "QCore.VariadicNested.an_admitted_nested_slot_is_data",
+        Route::ScalarReturn => "QCore.ScalarAccessorReturn.admission_needs_every_fact",
     };
     let canonical_environment =
         serde_json::to_string(input.environment).expect("environment serializes");
@@ -446,6 +475,17 @@ mod tests {
             include_str!("../../../providers/quirin-provider-libc/contracts/libc/errno.qv").into(),
         )]))
         .unwrap()
+    }
+    #[test]
+    fn only_the_routes_the_frozen_manifest_binds_are_published() {
+        // Every existing capture stays publishable; the FQ-18 return route
+        // is omitted until AG3-ERRNO-RETURN-READING-BINDING binds it.
+        assert!(route_bound(&Route::ScalarCondition, "__errno_location"));
+        assert!(route_bound(&Route::NestedArgument, "__errno_location"));
+        assert!(route_bound(&Route::NestedArgument, "strerror"));
+        assert!(!route_bound(&Route::ScalarCondition, "strerror"));
+        assert!(!route_bound(&Route::ScalarReturn, "__errno_location"));
+        assert!(!route_bound(&Route::ScalarCondition, "unselected"));
     }
     #[test]
     fn transaction_discards_success_on_late_refusal_and_retains_committed_capture() {

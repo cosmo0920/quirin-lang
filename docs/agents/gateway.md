@@ -2856,6 +2856,30 @@ decided with no identity refusal; every other unknown binding keeps it.
     Amended by [rule 11b](#constraint-11b): the data reading takes
     `FloatingToBoolean` and the null test of a named pointer object.
 
+    **Amendment (FQ-18, follow-up AG3-ERRNO-RETURN): a scalar accessor as the
+    whole return value.** When the scalar `return` operand's single-leaf plan
+    refuses, the same fallback may read the operand as exactly `*F()` or
+    `(*F())` (redundant whole-operand parentheses allowed): glibc's
+    `return errno;`. It is rule 5h's W48-BOTTOM-UP-BATCH3 admission at a
+    second position plus the enclosing scalar result: F has no body in this
+    unit, an in-force zero-parameter contract with result None and no
+    container effect, and an unambiguous unit declaration returning one
+    pointer level over an admitted scalar; the ordinary instantiator
+    (`ResultUse::Tested`) supplies the complete checked call, which must be
+    the identity, before an exit that escapes nothing. The returned scalar is
+    never read: no value, pointer, nullness or summary fact follows, and no
+    flow obligation is placed on any base. A refusal restores the probe state
+    and keeps the original refusal text. Reading-site capture uses the route
+    `scalar-return`; the frozen binding manifest does not bind it, so its
+    observation is omitted and counted (`route-unbound-in-binding-manifest`)
+    until `AG3-ERRNO-RETURN-READING-BINDING`. The bare spelling `return *F ();`
+    is refused before this fallback (`AG3-ERRNO-RETURN-BARE-SPELLING`).
+    `QCore.ScalarAccessorReturn` (10 audited theorems) binds all 64 admission
+    vectors in Rust and proves that the admission is the condition admission
+    in a scalar-result function, that a refused call keeps its state and
+    diagnostics, and that the returned value decides nothing.
+    [Report](../reports/fq-18-ag3-errno-return/README.md).
+
 <a id="constraint-10v"></a>
 
 10v. **A pointer-valued store is read only where no custody moves: a value

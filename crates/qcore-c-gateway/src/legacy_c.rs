@@ -613,6 +613,11 @@ pub(crate) mod checked_spec;
 #[path = "legacy_scalar_return_value.rs"]
 mod scalar_return_value;
 
+// FQ-18 (follow-up AG3-ERRNO-RETURN): an external zero-argument scalar
+// accessor's dereference as a whole scalar `return` value (rule 10u).
+#[path = "legacy_scalar_accessor_return.rs"]
+mod scalar_accessor_return_route;
+
 // Card SCALAR-STATEMENT-FORMS (rule 41): Clang-typed scalar statement forms,
 // asked last for five refusals.
 #[path = "legacy_scalar_statement_forms.rs"]

@@ -583,6 +583,7 @@ import QCore.RkLogCallerFrame
 import QCore.RouteSelection
 import QCore.RuntimeImports
 import QCore.ScalarAccessorCondition
+import QCore.ScalarAccessorReturn
 import QCore.ScalarBufferValues
 import QCore.ScalarCallKillPolicy
 import QCore.ScalarCalls
