@@ -667,6 +667,7 @@ mod tests {
             owned_unless: Default::default(),
             bound_untracked_roots: Default::default(),
             correlated_guards: Default::default(),
+            untracked_member_stores: Default::default(),
         }
     }
 
@@ -723,6 +724,7 @@ mod tests {
             owned_unless: Default::default(),
             bound_untracked_roots: Default::default(),
             correlated_guards: Default::default(),
+            untracked_member_stores: Default::default(),
         }
     }
 
@@ -1132,6 +1134,7 @@ mod tests {
             owned_unless: Default::default(),
             bound_untracked_roots: Default::default(),
             correlated_guards: Default::default(),
+            untracked_member_stores: Default::default(),
         };
         assert_eq!(
             derive(&cfg)[2].get(&7),

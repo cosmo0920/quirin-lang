@@ -1,0 +1,83 @@
+{
+ "leaves_changed": [
+  {
+   "base": "Unknown",
+   "base_leaves": [
+    "unknown_alias: unresolved resource identity `v` @ plugins/processor_fts/fts_logs.c:1120",
+    "unsupported: call to uncontracted function `cfl_variant_create_from_kvlist` @ plugins/processor_fts/fts_logs.c:1112",
+    "unsupported: possibly-null resource `obj` returned under a non-null result mode @ plugins/processor_fts/fts_logs.c:1123"
+   ],
+   "function": "empty_object",
+   "tip": "Unknown",
+   "tip_leaves": [
+    "unknown_alias: unresolved resource identity `v` @ plugins/processor_fts/fts_logs.c:1120",
+    "unsupported: call to uncontracted function `cfl_variant_create_from_kvlist` @ plugins/processor_fts/fts_logs.c:1112",
+    "unsupported: call to uncontracted function `object_from_variant` @ plugins/processor_fts/fts_logs.c:1118"
+   ],
+   "unit": "plugins/processor_fts/fts_logs.c"
+  },
+  {
+   "base": "Unknown",
+   "base_leaves": [
+    "unknown_alias: unresolved resource identity `value` @ plugins/processor_fts/fts_logs.c:154",
+    "unknown_alias: unresolved resource identity `value` @ plugins/processor_fts/fts_logs.c:160",
+    "unsupported: call to uncontracted function `flb_mp_chunk_cobj_value_pool_get` @ plugins/processor_fts/fts_logs.c:148",
+    "unsupported: call to uncontracted function `fts_copy_value_in` @ plugins/processor_fts/fts_logs.c:149",
+    "unsupported: possibly-null resource `obj` returned under a non-null result mode @ plugins/processor_fts/fts_logs.c:163"
+   ],
+   "function": "result_object",
+   "tip": "Unknown",
+   "tip_leaves": [
+    "unknown_alias: unresolved resource identity `value` @ plugins/processor_fts/fts_logs.c:154",
+    "unknown_alias: unresolved resource identity `value` @ plugins/processor_fts/fts_logs.c:160",
+    "unsupported: call to uncontracted function `flb_mp_chunk_cobj_value_pool_get` @ plugins/processor_fts/fts_logs.c:148",
+    "unsupported: call to uncontracted function `fts_copy_value_in` @ plugins/processor_fts/fts_logs.c:149",
+    "unsupported: call to uncontracted function `object_from_variant` @ plugins/processor_fts/fts_logs.c:158"
+   ],
+   "unit": "plugins/processor_fts/fts_logs.c"
+  }
+ ],
+ "moved": [
+  {
+   "base": "Unsafe",
+   "base_leaves": [
+    "leak: live obligation acquired at plugins/processor_fts/fts_logs.c:953 @ plugins/processor_fts/fts_logs.c:963",
+    "unsupported: possibly-null resource `obj` returned under a non-null result mode @ plugins/processor_fts/fts_logs.c:963"
+   ],
+   "function": "copy_object",
+   "tip": "Unknown",
+   "tip_leaves": [
+    "unsupported: call to uncontracted function `object_from_variant` @ plugins/processor_fts/fts_logs.c:958"
+   ],
+   "unit": "plugins/processor_fts/fts_logs.c"
+  }
+ ],
+ "totals": {
+  "base": {
+   "Pending": 2,
+   "Safe": 10,
+   "Unknown": 83,
+   "Unsafe": 3
+  },
+  "tip": {
+   "Pending": 2,
+   "Safe": 10,
+   "Unknown": 84,
+   "Unsafe": 2
+  }
+ },
+ "units": {
+  "plugins/processor_fts/fts_logs.c": {
+   "base": "Unsafe",
+   "tip": "Unknown"
+  },
+  "plugins/processor_labels/labels.c": {
+   "base": "Unsafe",
+   "tip": "Unsafe"
+  },
+  "plugins/processor_opentelemetry_envelope/otel_envelope.c": {
+   "base": "Unsafe",
+   "tip": "Unsafe"
+  }
+ }
+}

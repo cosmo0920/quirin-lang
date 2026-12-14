@@ -338,6 +338,13 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
             "typedef-alias-actual-released-base",
             "typedef-alias-actual-custody-position",
         ],
+        ],
+    },
+    RuleEntryPoint {
+    RuleEntryPoint {
+        rule_id: "74aa",
+        entry_point: "untracked_member_store::withholds",
+        adversarial_case_ids: &["untracked-member-store-adopted-then-released"],
     },
 ];
 

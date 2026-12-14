@@ -87,6 +87,7 @@ impl CfgBuilder {
             owned_unless: Default::default(),
             bound_untracked_roots: Default::default(),
             correlated_guards: Default::default(),
+            untracked_member_stores: Default::default(),
         };
         (cfg, builder.guard_nodes)
     }

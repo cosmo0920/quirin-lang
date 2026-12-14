@@ -1,0 +1,25 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "CB-3",
+ "base": "31a4bc13c",
+ "measured_tip": "4b908ff1c",
+ "profiles": [],
+ "increment_paragraph": "**CB-3** (custody breakage, evaluation row 6; USER DIRECTION 2026-12-14, \"We have some custody breakage paths so we need to fix them.\"; gateway rule 74aa; Lean `QCore.UntrackedMemberStore`; [report](../../reports/cb-3-variant-adoption/README.md)). Fluent Bit's `object_from_variant` (`plugins/processor_fts/fts_logs.c`) stores its formal with `obj->variant = v` into the object it creates and returns. O04-B08 admitted the store, but `v` is never bound by the body, so it lowered to an identity-free `AggregateStore` and W4 published `Borrowed(v)`: `copy_object` was a provisional leak of the variant its returned object owns, and a caller releasing `v` after a successful call and then destroying the object was `Safe`. Rule 74a's recorded refusal (a formal stored into the body's own result is never derived) held on rule 10v's route only. `LegacyCfg::untracked_member_stores` now records, from the importer's token stream, every admitted pointer-member store of a pointer the body never binds that the CFG lowered to an `AggregateStore`; `observations_match_class` establishes no summary for such a body, so every caller sees an uncontracted callee (`Unknown`). Scalar members, the null constant and bound (field-linked) values are unchanged. New locked suite `tests/untracked_member_store.rs` (12 cases: the leak reproduction and the double-release caller move to Unknown, controls unchanged, the true-positive leak controls stay Unsafe), adversarial case `untracked-member-store-adopted-then-released`, single-source vectors. No existing gateway test or lock moved. The positive adoption reading and the destructor's member release are follow-up CUSTODY-BREAKAGE-HELPER-ADOPTION.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "CUSTODY-BREAKAGE-HELPER-ADOPTION",
+   "operation": "register",
+   "title": "A same-unit helper that adopts its formal into the object it returns, released by a foreign destructor (object_from_variant / cfl_object_destroy)",
+   "text": "Source: the user's evaluation of 11 Fluent Bit processor leak findings (2026-12-14), row 6 (`copy_object`, plugins/processor_fts/fts_logs.c:953/963 at 26af7778b95). Card CB-3 (rule 74aa) made the call fail closed: `object_from_variant` (`obj->variant = v; return obj;`) publishes no summary, so `copy_object`, `result_object` and `empty_object` are Unknown on `call to uncontracted function object_from_variant` instead of a provisional leak. What remains is the positive reading, in two parts. (1) Body and call: a derived adoption summary for a body that stores an unrebound formal `q` into a pointer member `m` of the fresh result `R` it returns (the store on every path to every exit returning `R`, no exit returning NULL reachable from the store), consumed at the call as the inline store reads: the call's result site field-links the actual's identity at `m` (O04-B08), and the result's null edge drops the result's outgoing links so the actual stays with the caller (today `remove_null_site` removes only incoming links). The summary is withheld from the plain function map (rule 74a's hazard otherwise returns). (2) Destructor: `cfl_object_destroy` (lib/cfl/src/cfl_object.c:159-170) is declared `resource_released(o, nullable)` only, so releasing an object with a field-linked variant reports the variant as a residual (P-B08-SHALLOW; fixture `control_06`); its member release needs `quant live #o: cfl_object.variant |-> #released;` (C04.19.6, a declared assumption since the body frees `o`), edited in quirin-provider-cfl with `providers/contracts.py sync`, and a census of its callers before it lands, since a member-path declaration is withheld from the plain function map. DISCHARGE: both parts with Lean parity (the adoption reading equals the inline store reading at both edges of the result) and a measured narrow run at 26af7778b95 where `copy_object` is Safe and the controls metrics_add_kvlist and process_label_modification_kvlist_setting stay provisional Unsafe.",
+   "source": "docs/reports/cb-3-variant-adoption/README.md",
+   "recorded_by": "CB-3"
+  },
+  {
+   "id": "CG10-RESULT-HOLDER-DESTRUCTOR-MEMBER-EFFECT",
+   "operation": "amend",
+   "text": "AMENDED (CB-3, gateway rule 74aa): rule 74a's refusal did not hold on the O04-B08 route. A formal (or any pointer the body never binds) stored into a pointer member of an aggregate the body tracks lowered to an identity-free `AggregateStore`, and W4 published `Borrowed` for it, so a caller releasing the actual while the returned holder keeps it was `Safe`. Rule 74aa withholds every derived summary from such a body; the retention reading this entry asks for, and the custody adoption (CUSTODY-BREAKAGE-HELPER-ADOPTION), both start from that refusal.",
+   "source": "docs/reports/cb-3-variant-adoption/README.md"
+  }
+ ]
+}

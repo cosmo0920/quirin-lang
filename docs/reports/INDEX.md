@@ -155,6 +155,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [cb-2-correlated-member-store](cb-2-correlated-member-store/README.md) | CB-2: member store under a predicate correlated with the allocation |
 
+| [cb-3-variant-adoption](cb-3-variant-adoption/README.md) | CB-3: adoption through `object_from_variant` |
+
 | [cell-guard-result-range](archive/contracts-and-premises/cell-guard-result-range/README.md) | CELL-GUARD-RESULT-RANGE |
 
 | [cell-guard-result-range-checked](archive/contracts-and-premises/cell-guard-result-range-checked/README.md) | CELL-GUARD-RESULT-RANGE-CHECKED |
