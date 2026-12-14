@@ -762,6 +762,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-14-otel-proto-phase-b1-caller-prediction](fq-14-otel-proto-phase-b1-caller-prediction/README.md) | FQ-14-OTEL-PROTO-PHASE-B1-CALLER-PREDICTION: native witness of the two provisional Unsafe encoder rows |
 
+| [fq-15-p0-unit-test-assertion-path-leaks](fq-15-p0-unit-test-assertion-path-leaks/README.md) | FQ-15: P0-UNIT-TEST-ASSERTION-PATH-LEAKS |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |
