@@ -159,8 +159,8 @@
       "sha256": "f890b04a53f975bce7e884b41889b31438dd7fc8b84ad21fe09eb8a061d45209"
     },
     "librdkafka/client.qv": {
-      "clause_count": 2477,
-      "declaration_count": 128,
+      "clause_count": 2653,
+      "declaration_count": 129,
       "declarations": [
         {
           "clauses": 5,
@@ -976,6 +976,12 @@
         {
           "clauses": 26,
           "name": "rd_kafka_op_req2",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 176,
+          "name": "rd_kafka_op_err_destroy",
           "resource_mode": null,
           "resource_table": "retaining"
         },
@@ -2308,6 +2314,12 @@
             "origin": "declared"
           }
         ],
+        "rd_kafka_op_err_destroy": [
+          {
+            "name": "rk_plugin_callback_closure",
+            "origin": "declared"
+          }
+        ],
         "rd_kafka_op_new0": [
           {
             "name": "asserted_allocation",
@@ -2617,7 +2629,7 @@
           }
         ]
       },
-      "sha256": "05945fbe9d19343ca6526636fe02ba7e091680b92a8fc6a8218c9459d15e8fc4"
+      "sha256": "f35f8f908baa81d9e382d2b33f0ce150b069894b43fd93be42a5ee45325bc505"
     },
     "librdkafka/compress_out.qv": {
       "clause_count": 24,

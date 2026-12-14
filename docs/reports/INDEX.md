@@ -764,6 +764,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-15-p0-unit-test-assertion-path-leaks](fq-15-p0-unit-test-assertion-path-leaks/README.md) | FQ-15: P0-UNIT-TEST-ASSERTION-PATH-LEAKS |
 
+| [fq-16-rk-op-err-destroy-contract](fq-16-rk-op-err-destroy-contract/README.md) | FQ-16: RK-OP-ERR-DESTROY-CONTRACT |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |

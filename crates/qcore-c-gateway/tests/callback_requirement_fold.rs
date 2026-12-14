@@ -435,20 +435,32 @@ fn the_shipped_member_releases_are_non_null() {
                 if !matches!(mode, ResourceParameterMode::Released { .. }) {
                     continue;
                 }
-                assert_eq!(
-                    mode,
-                    ResourceParameterMode::Released { nullable: false },
-                    "{name}"
-                );
+                // Card FQ-16: `rd_kafka_op_err_destroy` releases its op
+                // nullable (NULL is tolerated, `rdkafka_op.c:903-911`), the
+                // one shipped nullable member release; the fold makes a
+                // non-null requirement on it non-null (below).
+                let nullable = name == "rd_kafka_op_err_destroy";
+                assert_eq!(mode, ResourceParameterMode::Released { nullable }, "{name}");
                 for actual in actuals {
                     if let CallbackActual::Parameter { index } = actual {
                         let mode = declaration.contract.parameters[*index];
                         for nullable in [false, true] {
+                            // A nullable release keeps its mode only under a
+                            // nullable requirement; a non-null one folds it
+                            // non-null (rule 74j), never dropping it.
+                            let folded = match mode {
+                                ResourceParameterMode::Released { nullable: own } => {
+                                    ResourceParameterMode::Released {
+                                        nullable: own && nullable,
+                                    }
+                                }
+                                other => other,
+                            };
                             assert_eq!(
                                 qcore_c_gateway::callback_contracts::fold_requirement(
                                     mode, nullable
                                 ),
-                                Some(mode),
+                                Some(folded),
                                 "{name}"
                             );
                         }
@@ -460,5 +472,12 @@ fn the_shipped_member_releases_are_non_null() {
     }
     seen.sort();
     seen.dedup();
-    assert_eq!(seen, ["mk_thread_destroy", "rd_kafka_op_destroy"]);
+    assert_eq!(
+        seen,
+        [
+            "mk_thread_destroy",
+            "rd_kafka_op_destroy",
+            "rd_kafka_op_err_destroy"
+        ]
+    );
 }

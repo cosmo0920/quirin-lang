@@ -1,0 +1,97 @@
+4804 4804 set()
+('lib/librdkafka-2.15.0/src/rdkafka_broker.c', 'rd_kafka_broker_update', 1) Unknown -> Unknown
+  removed []
+  added []
+  deps base ['memcpy', 'rd_atomic32_get', 'rd_kafka_op_new0', 'rd_kafka_op_req', 'snprintf', 'strcmp', 'strlen'] tip ['memcpy', 'rd_atomic32_get', 'rd_kafka_op_err_destroy', 'rd_kafka_op_new0', 'rd_kafka_op_req', 'snprintf', 'strcmp', 'strlen']
+('lib/librdkafka-2.15.0/src/rdkafka_mock.c', 'rd_kafka_mock_broker_add', 1) Unknown -> Unknown
+  removed []
+  added []
+  deps base ['rd_kafka_op_new0', 'rd_kafka_op_req'] tip ['rd_kafka_op_err_destroy', 'rd_kafka_op_new0', 'rd_kafka_op_req']
+('lib/librdkafka-2.15.0/src/rdkafka_mock.c', 'rd_kafka_mock_broker_decommission', 1) Unknown -> Unknown
+  removed []
+  added []
+  deps base ['rd_kafka_op_new0', 'rd_kafka_op_req'] tip ['rd_kafka_op_err_destroy', 'rd_kafka_op_new0', 'rd_kafka_op_req']
+('lib/librdkafka-2.15.0/src/rdkafka_mock.c', 'rd_kafka_mock_broker_remove_from_metadata', 1) Unknown -> Unknown
+  removed []
+  added []
+  deps base ['rd_kafka_op_new0', 'rd_kafka_op_req'] tip ['rd_kafka_op_err_destroy', 'rd_kafka_op_new0', 'rd_kafka_op_req']
+('lib/librdkafka-2.15.0/src/rdkafka_mock.c', 'rd_kafka_mock_broker_set_down', 1) Unknown -> Unknown
+  removed []
+  added []
+  deps base ['rd_kafka_op_new0', 'rd_kafka_op_req'] tip ['rd_kafka_op_err_destroy', 'rd_kafka_op_new0', 'rd_kafka_op_req']
+('lib/librdkafka-2.15.0/src/rdkafka_mock.c', 'rd_kafka_mock_broker_set_rack', 1) Unknown -> Unknown
+  removed []
+  added []
+  deps base ['rd_kafka_op_new0', 'rd_kafka_op_req', 'rd_strdup'] tip ['rd_kafka_op_err_destroy', 'rd_kafka_op_new0', 'rd_kafka_op_req', 'rd_strdup']
+('lib/librdkafka-2.15.0/src/rdkafka_mock.c', 'rd_kafka_mock_broker_set_rtt', 1) Unknown -> Unknown
+  removed []
+  added []
+  deps base ['rd_kafka_op_new0', 'rd_kafka_op_req'] tip ['rd_kafka_op_err_destroy', 'rd_kafka_op_new0', 'rd_kafka_op_req']
+('lib/librdkafka-2.15.0/src/rdkafka_mock.c', 'rd_kafka_mock_broker_set_up', 1) Unknown -> Unknown
+  removed []
+  added []
+  deps base ['rd_kafka_op_new0', 'rd_kafka_op_req'] tip ['rd_kafka_op_err_destroy', 'rd_kafka_op_new0', 'rd_kafka_op_req']
+('lib/librdkafka-2.15.0/src/rdkafka_mock.c', 'rd_kafka_mock_coordinator_set', 1) Unknown -> Unknown
+  removed []
+  added []
+  deps base ['rd_kafka_op_new0', 'rd_kafka_op_req', 'rd_strdup'] tip ['rd_kafka_op_err_destroy', 'rd_kafka_op_new0', 'rd_kafka_op_req', 'rd_strdup']
+('lib/librdkafka-2.15.0/src/rdkafka_mock.c', 'rd_kafka_mock_partition_delete_records', 1) Unknown -> Unknown
+  removed []
+  added []
+  deps base ['rd_kafka_op_new0', 'rd_kafka_op_req', 'rd_strdup'] tip ['rd_kafka_op_err_destroy', 'rd_kafka_op_new0', 'rd_kafka_op_req', 'rd_strdup']
+('lib/librdkafka-2.15.0/src/rdkafka_mock.c', 'rd_kafka_mock_partition_push_leader_response', 1) Unknown -> Unknown
+  removed []
+  added []
+  deps base ['rd_kafka_op_new0', 'rd_kafka_op_req', 'rd_strdup'] tip ['rd_kafka_op_err_destroy', 'rd_kafka_op_new0', 'rd_kafka_op_req', 'rd_strdup']
+('lib/librdkafka-2.15.0/src/rdkafka_mock.c', 'rd_kafka_mock_partition_push_request_errors', 1) Unknown -> Unknown
+  removed []
+  added []
+  deps base ['rd_kafka_op_new0', 'rd_kafka_op_req', 'rd_malloc', 'rd_strdup'] tip ['rd_kafka_op_err_destroy', 'rd_kafka_op_new0', 'rd_kafka_op_req', 'rd_malloc', 'rd_strdup']
+('lib/librdkafka-2.15.0/src/rdkafka_mock.c', 'rd_kafka_mock_partition_set_follower', 1) Unknown -> Unknown
+  removed []
+  added []
+  deps base ['rd_kafka_op_new0', 'rd_kafka_op_req', 'rd_strdup'] tip ['rd_kafka_op_err_destroy', 'rd_kafka_op_new0', 'rd_kafka_op_req', 'rd_strdup']
+('lib/librdkafka-2.15.0/src/rdkafka_mock.c', 'rd_kafka_mock_partition_set_follower_wmarks', 1) Unknown -> Unknown
+  removed []
+  added []
+  deps base ['rd_kafka_op_new0', 'rd_kafka_op_req', 'rd_strdup'] tip ['rd_kafka_op_err_destroy', 'rd_kafka_op_new0', 'rd_kafka_op_req', 'rd_strdup']
+('lib/librdkafka-2.15.0/src/rdkafka_mock.c', 'rd_kafka_mock_partition_set_leader', 1) Unknown -> Unknown
+  removed []
+  added []
+  deps base ['rd_kafka_op_new0', 'rd_kafka_op_req', 'rd_strdup'] tip ['rd_kafka_op_err_destroy', 'rd_kafka_op_new0', 'rd_kafka_op_req', 'rd_strdup']
+('lib/librdkafka-2.15.0/src/rdkafka_mock.c', 'rd_kafka_mock_set_apiversion', 1) Unknown -> Unknown
+  removed []
+  added []
+  deps base ['rd_kafka_op_new0', 'rd_kafka_op_req'] tip ['rd_kafka_op_err_destroy', 'rd_kafka_op_new0', 'rd_kafka_op_req']
+('lib/librdkafka-2.15.0/src/rdkafka_mock.c', 'rd_kafka_mock_telemetry_set_push_interval', 1) Unknown -> Unknown
+  removed []
+  added []
+  deps base ['rd_kafka_op_new0', 'rd_kafka_op_req'] tip ['rd_kafka_op_err_destroy', 'rd_kafka_op_new0', 'rd_kafka_op_req']
+('lib/librdkafka-2.15.0/src/rdkafka_mock.c', 'rd_kafka_mock_telemetry_set_requested_metrics', 1) Unknown -> Unknown
+  removed []
+  added []
+  deps base ['rd_calloc', 'rd_kafka_op_new0', 'rd_kafka_op_req', 'rd_strdup'] tip ['rd_calloc', 'rd_kafka_op_err_destroy', 'rd_kafka_op_new0', 'rd_kafka_op_req', 'rd_strdup']
+('lib/librdkafka-2.15.0/src/rdkafka_mock.c', 'rd_kafka_mock_topic_create', 1) Unknown -> Unknown
+  removed []
+  added []
+  deps base ['rd_kafka_op_new0', 'rd_kafka_op_req', 'rd_strdup'] tip ['rd_kafka_op_err_destroy', 'rd_kafka_op_new0', 'rd_kafka_op_req', 'rd_strdup']
+('lib/librdkafka-2.15.0/src/rdkafka_mock.c', 'rd_kafka_mock_topic_delete', 1) Unknown -> Unknown
+  removed []
+  added []
+  deps base ['rd_kafka_op_new0', 'rd_kafka_op_req', 'rd_strdup'] tip ['rd_kafka_op_err_destroy', 'rd_kafka_op_new0', 'rd_kafka_op_req', 'rd_strdup']
+('lib/librdkafka-2.15.0/src/rdkafka_op.c', 'rd_kafka_op_err_destroy', 1) Safe -> Unknown
+  removed []
+  added ['unresolved resource identity `rko`']
+  deps base ['rd_kafka_DeleteRecords_leaders_queried_cb', 'rd_kafka_ListOffsets_leaders_queried_cb', 'rd_kafka_admin_fanout_worker', 'rd_kafka_admin_worker', 'rd_kafka_broker_monitor_op_cb', 'rd_kafka_cgrp_assignor_handle_Metadata_op', 'rd_kafka_cgrp_consumer_handle_Metadata_op', 'rd_kafka_cgrp_handle_Metadata_op', 'rd_kafka_offset_reset_op_cb', 'rd_kafka_offset_validate_op_cb', 'rd_kafka_op_destroy', 'rd_kafka_share_ack_commit_cb_register_op', 'rd_kafka_share_commit_async_fanout_op', 'rd_kafka_share_commit_sync_fanout_op', 'rd_kafka_share_fetch_fanout_op', 'rd_kafka_share_fetch_reply_op_cb', 'rd_kafka_topic_partition_list_query_leaders_async_worker_op_cb', 'rd_kafka_txn_op_abort_transaction', 'rd_kafka_txn_op_abort_transaction_ack', 'rd_kafka_txn_op_ack_init_transactions', 'rd_kafka_txn_op_begin_abort', 'rd_kafka_txn_op_begin_commit', 'rd_kafka_txn_op_begin_transaction', 'rd_kafka_txn_op_commit_transaction', 'rd_kafka_txn_op_commit_transaction_ack', 'rd_kafka_txn_op_init_transactions', 'rd_kafka_txn_op_send_offsets_to_transaction'] tip ['rd_kafka_DeleteRecords_leaders_queried_cb', 'rd_kafka_ListOffsets_leaders_queried_cb', 'rd_kafka_admin_fanout_worker', 'rd_kafka_admin_worker', 'rd_kafka_broker_monitor_op_cb', 'rd_kafka_cgrp_assignor_handle_Metadata_op', 'rd_kafka_cgrp_consumer_handle_Metadata_op', 'rd_kafka_cgrp_handle_Metadata_op', 'rd_kafka_offset_reset_op_cb', 'rd_kafka_offset_validate_op_cb', 'rd_kafka_op_destroy', 'rd_kafka_share_ack_commit_cb_register_op', 'rd_kafka_share_commit_async_fanout_op', 'rd_kafka_share_commit_sync_fanout_op', 'rd_kafka_share_fetch_fanout_op', 'rd_kafka_share_fetch_reply_op_cb', 'rd_kafka_topic_partition_list_query_leaders_async_worker_op_cb', 'rd_kafka_txn_op_abort_transaction', 'rd_kafka_txn_op_abort_transaction_ack', 'rd_kafka_txn_op_ack_init_transactions', 'rd_kafka_txn_op_begin_abort', 'rd_kafka_txn_op_begin_commit', 'rd_kafka_txn_op_begin_transaction', 'rd_kafka_txn_op_commit_transaction', 'rd_kafka_txn_op_commit_transaction_ack', 'rd_kafka_txn_op_init_transactions', 'rd_kafka_txn_op_send_offsets_to_transaction']
+('lib/librdkafka-2.15.0/src/rdkafka_subscription.c', 'rd_kafka_share_subscribe', 1) Unknown -> Unknown
+  removed []
+  added []
+  deps base ['rd_kafka_error_destroy', 'rd_kafka_op_new0', 'rd_kafka_op_req', 'rd_kafka_topic_partition_list_copy', 'rd_kafka_topic_partition_list_destroy'] tip ['rd_kafka_error_destroy', 'rd_kafka_op_err_destroy', 'rd_kafka_op_new0', 'rd_kafka_op_req', 'rd_kafka_topic_partition_list_copy', 'rd_kafka_topic_partition_list_destroy']
+('lib/librdkafka-2.15.0/src/rdkafka_subscription.c', 'rd_kafka_subscribe', 1) Unknown -> Unknown
+  removed []
+  added []
+  deps base ['rd_kafka_op_new0', 'rd_kafka_op_req', 'rd_kafka_topic_partition_list_copy', 'rd_kafka_topic_partition_list_destroy'] tip ['rd_kafka_op_err_destroy', 'rd_kafka_op_new0', 'rd_kafka_op_req', 'rd_kafka_topic_partition_list_copy', 'rd_kafka_topic_partition_list_destroy']
+('lib/librdkafka-2.15.0/src/rdkafka_subscription.c', 'rd_kafka_unsubscribe', 1) Unknown -> Unknown
+  removed []
+  added []
+  deps base ['rd_kafka_op_req2'] tip ['rd_kafka_op_err_destroy', 'rd_kafka_op_req2']

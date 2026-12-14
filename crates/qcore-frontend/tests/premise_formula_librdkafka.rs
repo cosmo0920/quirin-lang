@@ -107,11 +107,13 @@ const MODULES: &[(&str, &str)] = &[
 ];
 
 /// Each premise name with the Lean definitions its statements are, and how
-/// many clauses state each (the census at base: 220 clauses, 12 names).
+/// many clauses state each (the census at base: 220 clauses, 12 names; card
+/// FQ-16 adds `rd_kafka_op_err_destroy`'s `rk_plugin_callback_closure`
+/// clause in `client.qv`: 221).
 const LEAN_NAMES: &[(&str, &[(&str, usize)])] = &[
     (
         "rk_plugin_callback_closure",
-        &[("def closureFormula : Raw :=", 180)],
+        &[("def closureFormula : Raw :=", 181)],
     ),
     (
         "conf_property_writer",
@@ -229,7 +231,7 @@ fn the_librdkafka_formulas_are_the_lean_definitions() {
             "{name}: a statement matches no Lean definition"
         );
     }
-    assert_eq!(total, 220);
+    assert_eq!(total, 221);
 }
 
 fn terms_of(raw: &Raw, out: &mut BTreeSet<String>) {

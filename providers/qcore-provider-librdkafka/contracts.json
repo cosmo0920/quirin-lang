@@ -3,7 +3,7 @@
   "plugin_id": "qcore.librdkafka",
   "contracts": {
     "contracts/librdkafka/cjson.qv": "f890b04a53f975bce7e884b41889b31438dd7fc8b84ad21fe09eb8a061d45209",
-    "contracts/librdkafka/client.qv": "05945fbe9d19343ca6526636fe02ba7e091680b92a8fc6a8218c9459d15e8fc4",
+    "contracts/librdkafka/client.qv": "f35f8f908baa81d9e382d2b33f0ce150b069894b43fd93be42a5ee45325bc505",
     "contracts/librdkafka/compress_out.qv": "ac4fadc5ffdf844d29450e291185165701b049115b41dc2b23089aec09833627",
     "contracts/librdkafka/conf_poll_topic.qv": "552559ff0e50a98c665a29a4616c3da2f8771ce5b3c5eb951af3ec87efafde78",
     "contracts/librdkafka/header_inlines.qv": "d60dd572f68f8c6342bdb744ef2d0cf604bfe81ce4e970418707b0ddbaf0e22b",
