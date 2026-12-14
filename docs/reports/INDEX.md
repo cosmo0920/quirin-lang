@@ -151,6 +151,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [cast-formalization](archive/language-and-tooling/cast-formalization/README.md) | CAST-FORMALIZATION: one formal cast semantics for route G |
 
+| [cb-2-correlated-member-store](cb-2-correlated-member-store/README.md) | CB-2: member store under a predicate correlated with the allocation |
+
 | [cell-guard-result-range](archive/contracts-and-premises/cell-guard-result-range/README.md) | CELL-GUARD-RESULT-RANGE |
 
 | [cell-guard-result-range-checked](archive/contracts-and-premises/cell-guard-result-range-checked/README.md) | CELL-GUARD-RESULT-RANGE-CHECKED |

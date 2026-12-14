@@ -605,6 +605,13 @@ fn settle(
                 .enumerate()
                 .map(|(edge, _)| {
                     let mut edge_output = output.clone();
+                    // Card CB-2 (rule 11qc): as the work list.
+                    super::correlated_guard_route::refine(
+                        node_id,
+                        edge,
+                        &mut edge_output,
+                        &context.correlated_prunes,
+                    );
                     let refinement = refine_edge(
                         &node.instruction,
                         edge,

@@ -161,6 +161,7 @@ pub(super) fn split_tail(function: &str, statements: &mut Vec<Statement>) {
         element_condition: None,
         condition_plan: None,
         cell_test: None,
+        correlation: None,
         then_body,
         else_body,
     };

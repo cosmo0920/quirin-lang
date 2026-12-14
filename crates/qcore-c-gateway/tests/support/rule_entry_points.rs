@@ -306,6 +306,15 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
         ],
     },
     RuleEntryPoint {
+        rule_id: "11qc",
+        entry_point: "correlated_guard::prunable_sites",
+        adversarial_case_ids: &[
+            "correlated-guard-operand-written-between",
+            "correlated-guard-second-test-stronger",
+            "correlated-guard-true-edge-leak",
+        ],
+    },
+    RuleEntryPoint {
         rule_id: "74va",
         entry_point: "borrowed_actual::borrowed_actual_base",
         adversarial_case_ids: &[
