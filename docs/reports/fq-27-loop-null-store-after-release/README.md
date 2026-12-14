@@ -221,7 +221,32 @@ Totals, moved rows and changed rows come from FQ-12's
 [totals.py](scripts/totals.py), [moved.py](scripts/moved.py) and
 [changed_rows.py](scripts/changed_rows.py), copied unchanged.
 
-Result: the runs were queued for an audit slot when this section was written. Their outcome is recorded in a later records commit.
+Result ([evidence/](evidence/)). Raw reports are in this worktree's
+`private/measure/run-{base,tip}/` and are not committed.
+
+| side | tree | binary sha256 | started / finished (UTC, 2026-12-14) | exit | Safe / Pending / Unknown / Unsafe | access rows / alone / leaves | report sha256 |
+|---|---|---|---|---:|---|---|---|
+| base | `7990ad584` | `65565ab1…` | 12:55:18 / 14:47:35 | 0 | 1,171 / 7 / 3,605 / 21 | 2,068 / 225 / 8,700 | `e44cb23e…` |
+| tip | `4ad6fa0fd` | `bc377936…` | 12:55:18 / 14:47:28 | 0 | 1,171 / 7 / 3,605 / 21 | 2,068 / 225 / 8,700 | `950c7849…` |
+
+**No row moved and no row changed.**
+[moved-rows-base-tip.jsonl](evidence/moved-rows-base-tip.jsonl) is
+`{"moves": {}}`, and
+[changed-rows-base-tip.txt](evidence/changed-rows-base-tip.txt) is empty.
+Both reports have the same 4,804 function rows, and each row has the same
+status and diagnostics on both sides. Only two identity-bearing fields differ:
+`plugin_links` (55 rows) and `reading_site_evidence` (23 rows), plus the
+build identities in `hypothesis_context`. Each side reports exactly one
+`double_release` leaf, `decode_statsd_message` at `cmt_decode_statsd.c:490`.
+That is straight-line code with no loop and no null store, the census does
+not list it, and it stays.
+
+So the prediction holds with no movement. Of the 202 census sites, none
+reaches the reading in an accusing position on this route: no other row
+carries a double-release leaf at base. The change is a precision fix that is
+justified by the fixtures and theorems, and it has no measured effect on
+Fluent Bit `046accf6`. Pinned-route parity (`quirin-audit measure
+--declared`) was not run; the card measured on the opt-in route FQ-12 used.
 
 ## 6. What stays open
 
@@ -230,9 +255,12 @@ Result: the runs were queued for an audit slot when this section was written. Th
 - `COUNTED-LOOP-CONSTANT-FIRST-ITERATION` (registered): the zero-iteration
   exit leak above.
 - `LOOP-NULL-STORE-ESCAPE` (registered): `release_strips` excludes an escape.
-  A consumption under a null-accepting contract after a back-edge null store
-  presumably still reads `LIVE | ESCAPED` and reports a custody conflict. This
-  was neither probed nor sized.
+  A probe outside the committed suite used an inline `k_take` contract with
+  `resource_consumed(p, nullable)`. In it,
+  `do { k_take(p); p = 0; i++; } while (i < 2);` reports a custody conflict at
+  the consumption and a leak at the exit, the same as the control without the
+  store. The straight-line `k_take(p);` is Safe. The case was not sized on the
+  runs.
 
 ## 7. Findings
 
@@ -242,7 +270,8 @@ Result: the runs were queued for an audit slot when this section was written. Th
   store's.
 - The change can only withdraw `DoubleRelease`, so it cannot move a row to a
   worse status. A row can move only from Unsafe to Safe, or to Unknown when
-  another leaf remains.
+  another leaf remains. On Fluent Bit `046accf6` it moves nothing: the run
+  has a single double-release leaf, and that leaf is not in a loop.
 
 ## 8. Files likely to conflict
 
@@ -255,4 +284,32 @@ integrator.
 
 ## 9. Gate
 
-The scoped gate runs on the commit that adds this report. Its result is recorded in a later records commit.
+The scoped gate ran on `4be1b3c4e` (the implementation plus this report), as
+`sh private/toolchain/env.sh python3 scripts/gate_scope.py --base 7990ad584
+--out private/gate`, and exited 0 with 8 steps passed. The log is
+`private/gate.log` and the summary is `private/gate/gate.json` in the
+worktree.
+
+| step | command | exit | result |
+|---|---|---:|---|
+| submodules | `git submodule status --recursive` | 0 | 1 submodule |
+| fmt | `cargo fmt --all -- --check` | 0 | |
+| clippy | `cargo clippy --all-targets -- -D warnings` | 0 | |
+| lean | `gate_lean.py --module QCore.ReleasedBindingCorrelation --audit AuditReleasedBindingCorrelation.lean` | 0 | 1 audit |
+| python | `python3 -m unittest discover -s scripts/tests` | 0 | 933 tests |
+| rust-suite | `run_test_binaries.py` | 0 | 771 units, 11,184 passed, 0 failed, 25 ignored (18,175 s, most of it waiting in the shared queue) |
+| probes | `reevaluation_probe`, `reevaluation_followup` | 0, 0 | |
+
+Run separately:
+
+| command | exit | result |
+|---|---:|---|
+| `gate_slot.py lean -- python3 scripts/check_lean_audits.py` | 0 | 660 Lean audits passed |
+| `cargo clippy --target x86_64-pc-windows-msvc -p qcore-c-gateway --all-targets -- -D warnings` | 0 | |
+| `cargo clippy -p qcore-c-gateway --all-targets -- -D warnings` | 0 | |
+| `python3 scripts/gateway_verdicts.py check --base 7990ad584` | 0 | 17 locks, 316 top-level gateway tests |
+| `cargo test -p qcore-c-gateway --lib released_binding` | 0 | 4 passed |
+| `cargo test -p qcore-c-gateway --test builtin_expect_null_test --test parenthesised_callee --test loop_null_store_after_release` | 0 | 5 passed (1 ignored), 23 passed, 4 passed |
+| LLP64 fixture scan over the changed tests | 0 | 0 counted |
+| `python3 scripts/apply_amendments.py <amendments> --check` | 0 | |
+| `python3 scripts/check_report_hygiene.py` | 0 | |
