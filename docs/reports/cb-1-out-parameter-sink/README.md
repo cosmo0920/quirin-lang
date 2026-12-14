@@ -23,7 +23,9 @@ locked suite
 true-positive shapes, which keep their leaks. No existing suite or pin moves.
 
 [Prediction](PREDICTION.md) (committed before the implementation, `e855c44f6`)
-holds the reproduction and the attribution.
+holds the reproduction and the attribution; the route measurement below
+confirms the evaluation's leaf (`cm_utils.c:446` <- `:355`) and the
+predicted move.
 
 ## Why a refusal and not a modelled transfer
 
@@ -40,20 +42,23 @@ named refusal the row already carries, and the row is `Unknown`.
 
 ## Per-site table
 
-Gateway, the verbatim preprocessed body at 26af7778 with the contracts it
-calls restated (scratch probe, `private/cb1_probe.rs.txt`, not committed),
-and the route's own rows (narrow `current --selection`, see
-[Measurement](#measurement)):
+The route's own rows (the `fluent-bit-plugin` route's `current` arguments
+over the six units, Fluent Bit 26af7778, base binary `1e576b48c`, tip binary
+`33b2d3f9b`; [Measurement](#measurement)). Lines are 26af7778's.
 
 | Site | Base verdict and leaf | Tip verdict and leaf | Reason |
 |---|---|---|---|
-| `cm_utils_variant_convert` (gateway, verbatim body) | `Unsafe`: 4 `Leak` at `return FLB_TRUE;` beside the store refusal, the widening, the `errno` read and `UnknownAlias input_value/tmp` | `Unknown`: the same four refusals, no leak | 74q withholds the widened `tmp` at the refused store |
-| `cm_utils_variant_convert` with HEAD's `if (!tmp) return CFL_FALSE;` guard (gateway) | `Unsafe`: 24 `Leak` at the guard, 4 at the return | `Unsafe`: 24 `Leak` at the guard | The guard's null edge is read over the widened binding: CUSTODY-BREAKAGE-WIDENED-NULL-GUARD |
-| callers (`w`, `leaky` in the probe) | `Unknown` (`relational-untested`) | unchanged | They read the declaration; `!= 1` reaches disagreeing classes |
+| `cm_utils_variant_convert` (`cm_utils.c`) | `Unsafe`: `leak` at `:446` (`return FLB_TRUE;`) <- `:355` (`cfl_variant_create_from_uint64`), `:359`, `:435`, after `store through `*output_value` without an out-parameter contract` at `:445` | `Unknown`: the same leaves without the three leaks (store refusal, widening, `errno` read, `UnknownAlias`, uncontracted `cfl_variant_create_from_string_s`, `strtoimax`, `strtoumax`, `round`) | 74q withholds the widened `tmp` at the refused store |
+| callers `cm_utils_hash_transformer`, `run_action_convert` (`cm_logs.c`, `cm_metrics.c`), `span_convert_attribute` (`cm_traces.c`) | `Unknown` (`relational-untested`, among others) | unchanged, byte for byte | They read the declared disposition; `!= FLB_TRUE` reaches disagreeing classes |
+| TP control `metrics_add_kvlist` (`otel_envelope.c`) | `Unsafe`: `leak` at `:223` <- `:217` (`tmp_kvlist`) | unchanged | No store through a slot |
+| TP control `process_label_modification_kvlist_setting` (`labels.c`) | `Unsafe`: `leak` at `:318` <- `:305` (`kv_node`) | unchanged | No store through a slot |
 
-The route's rows for the site and for the two true-positive controls
-(`metrics_add_kvlist`, `process_label_modification_kvlist_setting`) are in
-[Measurement](#measurement).
+The gateway reproduction of the verbatim body, with the provider contracts it
+calls restated (scratch probe, not committed), agrees: base `Unsafe` with
+four leaks at the return, tip `Unknown`. With Fluent Bit HEAD's `if (!tmp)
+return CFL_FALSE;` guard inserted, the guard's null edge still accuses 24
+sites at base and tip; that is CUSTODY-BREAKAGE-WIDENED-NULL-GUARD, not on
+the live pin set.
 
 ## Gateway suite: base and tip
 
@@ -132,7 +137,35 @@ All 13 are audited in `AuditUnsanctionedStoreSink.lean` (axioms: `propext`,
 
 ## Measurement
 
-Pending the audit slot (the narrow route over the six units, base and tip).
+`quirin-audit current` with the `fluent-bit-plugin` route's arguments
+(`prepare --run --fb-plugin`: the fluent-bit profile directory, the selection,
+`core-library-providers.json`) over `scripts/cb1-selection.json` (`cm_utils.c`,
+`cm_logs.c`, `cm_metrics.c`, `cm_traces.c`, `labels.c`, `otel_envelope.c`),
+`scripts/run-narrow.sh`, base and tip in one `gate_slot.py audit` job, both
+exit 0. The input is a `git archive` of 26af7778, committed as a local
+repository whose tree equals 26af7778's (`511f1de49a4c`, so the
+current-checkout pinned-bytes check reads 26af7778's bytes), configured as
+`prepare` configures it, with its generated-input targets built. Raw reports
+stay in the worktree's `private/`. Their digests, the counts and the rows are
+in [narrow-measurement.json](narrow-measurement.json).
+
+| | Safe | Pending | Unknown | Unsafe |
+|---|---|---|---|---|
+| base | 17 | 10 | 80 | 3 |
+| tip | 17 | 10 | 81 | 2 |
+
+Of 110 functions, exactly one row changes: `cm_utils_variant_convert`,
+`Unsafe` -> `Unknown`, losing its three leak leaves and nothing else. The
+prediction's `measure-prediction` block (`move cm_utils_variant_convert
+Unsafe -> Unknown`) holds, with no unpredicted move. The live routes (corpus,
+twelve-home, system, slice) were not measured by the card. The scoped
+gate's rust-suite ran every pinned corpus and verdict expectation with no
+failure, so no pinned figure moved.
+
+Two earlier attempts are discarded as evidence: the first refused at the
+user-crate load path (checker packages not installed), and the second ran
+on a checkout that was not a git repository, so every unit was `Unknown`
+(`stale-evidence`). Their outputs are kept in `private/`.
 
 ## Gate
 

@@ -1,0 +1,19 @@
+{
+ "schema_version": 1,
+ "name": "cb1-narrow",
+ "description": "CB-1 narrow reproduction",
+ "groups": [
+  {
+   "library": "fluent_bit",
+   "label": "fluent-bit-plugin",
+   "files": [
+    "plugins/processor_content_modifier/cm_utils.c",
+    "plugins/processor_content_modifier/cm_logs.c",
+    "plugins/processor_content_modifier/cm_metrics.c",
+    "plugins/processor_content_modifier/cm_traces.c",
+    "plugins/processor_labels/labels.c",
+    "plugins/processor_opentelemetry_envelope/otel_envelope.c"
+   ]
+  }
+ ]
+}
