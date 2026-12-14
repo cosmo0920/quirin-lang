@@ -172,7 +172,12 @@ b5b08dea4 --out private/gate` (logs under the worktree's ignored `private/`).
 | | both reevaluation probes | 0 | |
 | | gate | 1 | |
 | fix | `cargo test -p qcore-c-gateway --test libc_reading_site_evidence --test reading_site_domain` after the re-pin | 0 | 6 + 1 passed |
-| 2 | see below | | |
+| 2, on `8ef4d72e7` (`--out private/gate-2`) | submodules, fmt, Clippy | 0 | |
+| | Lean (whole) | 0 | 657 audits |
+| | Python | 0 | 922 tests |
+| | Rust suite | 0 | 762 units, 11,120 passed, 0 failed, 25 ignored |
+| | both reevaluation probes | 0 | |
+| | gate | **0** | |
 
 Run 1's four failures were all `reading-site: artifact reference mismatch:
 legacy_condition_desugar.rs` (`libc_reading_site_evidence` 3,
