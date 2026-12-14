@@ -212,7 +212,7 @@ the worktree's `private/`. The second run's `gate.json` is copied to
 |---|---|---|---|---|---|---|---|---|
 | 1 (`private/gate/`) | `e78a79e08` | 0 | 0 | 0 | 0 (654 audits) | 1 (922 tests, 4 failures: unenrolled new suite ×3, stale INDEX) | 101 (761 units, 11079 passed, 2 failed: `onigmo_user_crate_fixtures`, the pinned move) | 0, 0 |
 | 2 (`private/gate2/`) | `c974e071e` | 0 | 0 | 0 | 0 (654 audits) | 0 (922 tests, 0 skipped) | 101 (761 units, 11077 passed, 4 failed in `qcore-audit`, see below) | 0, 0 |
-| `qcore-audit` rerun (`private/rerun-audit/`) | `90b1965b8` | | | | | | RERUN_RESULT | |
+| `qcore-audit` rerun (`private/rerun-audit/`) | `90b1965b8` | | | | | | not run: stopped in the queue (four suites ahead, about 3 h each) | |
 
 Run 1's failures are fixed on the branch: the suite was enrolled in a lock
 (`43c7aa5a9`), the row re-pinned (`cc1867a18`), and the index regenerated.
@@ -223,9 +223,11 @@ The analyser stamps `HEAD` into every report's `evidence_version`, so two
 runs of one test straddled two heads. The decoded diffs differ only in
 `contract-hypothesis-graph.v1:c974e071e…` versus `…:90b1965b8…`, and one
 test lost its freshly relinked `quirin-audit` dylib at the same moment. The
-same four tests passed in run 1. They were rerun alone, with `HEAD` held
-still, under `gate_slot.py rust-suite` (`run_test_binaries.py --no-doc
---packages qcore-audit`).
+same four tests passed in run 1. A rerun of `qcore-audit` alone under
+`gate_slot.py rust-suite` was queued with `HEAD` held still. This card
+stopped it while still queued, with four rust-suites ahead, so **the scoped
+gate has no clean run on the final tip**. The integrator's full gate on the
+merged tip is the next run of those four tests.
 
 Other checks:
 
