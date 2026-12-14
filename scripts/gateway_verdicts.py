@@ -174,7 +174,6 @@ LEGACY_UNLOCKED_GATEWAY_TESTS = frozenset({
     "cg05_nested_call_effects",
     "cg06_connective_footprints",
     "cg07_statement_expressions",
-    "cg08_casts_and_type_queries",
     "cg10_sole_residual_contracts",
     "cg11_pointer_stores",
     "cg12_void_view_readback",

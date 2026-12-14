@@ -2929,7 +2929,24 @@ decided with no identity refusal; every other unknown binding keeps it.
     formal's or local's name, another object's pointer, a place read through
     a pointer past the root other than the destination itself, a local copy
     of the place (it may be stale), an integer round trip or an operand the
-    typed reader refuses keeps the refusal. Every failing premise makes the node exactly
+    typed reader refuses keeps the refusal. **The own value or a neutral
+    value** (card K3-SELF-OR-LITERAL-ERRMSG-STORE,
+    `pointer_store_self_or_neutral.rs`, the same hook): `P = P ? P : N` (or
+    `P ? N : P`), the condition a read of `P`, one arm a read of `P` and the
+    other the null constant or a string literal, every `P` the destination's
+    spelling with parentheses skipped (nanopb's `PB_SET_ERROR`), is the
+    neutral class `self-or-neutral`: the owner keeps its value or gains a
+    static one (`QCore.PointerStoreSelfOrNeutral.a_self_or_neutral_store_adds_no_reference`),
+    and both reads carry the place's per-hop obligations; another condition,
+    no own arm or a non-neutral other arm keeps the refusal. A parenthesised
+    store statement `(P = V);` is read as `P = V;`. **The return comma**
+    (`legacy_store_comma_return.rs`, from rule 10s's return hook where its
+    graph refused): `return (P = V), K;` with `K` an integer constant in a
+    scalar-result function is the statement `P = V;`, lowered as the statement
+    lowering reads it (W45's sub-object store or this rule's store, else this
+    rule's reading of the store's own node with the return's refusal as its
+    fallback), then `return K;` (C11 6.5.17p2; `the_lowering_is_the_comma`);
+    anything else keeps the return's refusal. Every failing premise makes the node exactly
     the gate's refusal, byte for byte. A body with such a store publishes no
     derived summary and establishes no specification (`has_pointer_store` in
     the W4 gate): a caller would read `Borrowed` for the formal whose object
@@ -2949,7 +2966,8 @@ decided with no identity refusal; every other unknown binding keeps it.
     `QCore.PointerStore`, bound to the Rust decision table by shared-vector
     tests, and `QCore.PointerStoreDerived` for the same-object reading;
     [report](../reports/archive/gateway-and-clang/cg11-pointer-valued-stores/README.md),
-    [K3 report](../reports/archive/wave-48/k3-pointer-valued-stores/README.md).
+    [K3 report](../reports/archive/wave-48/k3-pointer-valued-stores/README.md),
+    [K3-SELF-OR-LITERAL-ERRMSG-STORE report](../reports/fq-17-k3-self-or-literal-errmsg-store/README.md).
 
 <a id="constraint-10w"></a>
 

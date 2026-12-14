@@ -939,10 +939,29 @@ impl Parser<'_> {
         if !holds_value_form(node) {
             return Err(Refusal::Unlisted("no value form of this card"));
         }
-        let result = {
+        let elaborated = {
             let never_bound = |name: &str| self.position_never_bound(name);
             let context = Self::elaboration_context(index, &never_bound);
-            elaboration::elaborate(node, &context)?.result
+            elaboration::elaborate(node, &context)
+        };
+        let result = match elaborated {
+            Ok(elaborated) => elaborated.result,
+            Err(refusal) => {
+                // Card K3-SELF-OR-LITERAL-ERRMSG-STORE hook (rule 10v
+                // amended): `return (STORE), K;` is the store, then `return
+                // K;`, where the graph refused (a pointer store is CG11's).
+                if let Some((store, _)) = super::store_comma_return_route::store_and_constant(node)
+                    && let Ok(wanted) = Self::node_texts(index, store)
+                {
+                    let tokens = Self::step_tokens(expression, &wanted, line);
+                    if let Some(statements) =
+                        self.store_comma_return(index, store, &tokens, expression, line)
+                    {
+                        return Ok(statements);
+                    }
+                }
+                return Err(refusal);
+            }
         };
         let operands = comma_operands(node);
         let Some((&last, leading)) = operands.split_last() else {

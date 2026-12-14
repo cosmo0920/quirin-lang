@@ -114,6 +114,7 @@ fn rule_116_neutral_constant_classes_are_exact() {
         "self-address",
         "interior-address",
         "same-object-derived",
+        "self-or-neutral",
         "formal-pointer",
         "local-pointer",
         "pointer-read",

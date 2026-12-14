@@ -128,6 +128,10 @@ pub(crate) enum ValueClass {
     /// Never neutral and never classified from an assignment: only rule
     /// 38k's lowering builds it, and its own flow decides it.
     MemberHandoff,
+    /// Card K3-SELF-OR-LITERAL-ERRMSG-STORE (rule 10v amended): the
+    /// destination's own value or a null constant or string literal, chosen
+    /// by a test of the destination ([`crate::pointer_store_self_or_neutral`]).
+    SelfOrNeutral,
 }
 
 impl ValueClass {
@@ -150,6 +154,7 @@ impl ValueClass {
             Self::OwnedOut => crate::owned_out_member::OWNED_OUT,
             Self::SameObjectDerived => "same-object-derived",
             Self::MemberHandoff => crate::member_handoff::HANDOFF,
+            Self::SelfOrNeutral => "self-or-neutral",
         }
     }
 
@@ -164,6 +169,7 @@ impl ValueClass {
                 | Self::SelfAddress
                 | Self::InteriorAddress
                 | Self::SameObjectDerived
+                | Self::SelfOrNeutral
         )
     }
 }
@@ -372,6 +378,7 @@ impl<'de> serde::Deserialize<'de> for PointerStore {
             ValueClass::OwnedOut,
             ValueClass::SameObjectDerived,
             ValueClass::MemberHandoff,
+            ValueClass::SelfOrNeutral,
         ];
         let value = classes
             .into_iter()
@@ -563,27 +570,43 @@ pub(crate) fn classify_value<'a>(
     }
 }
 
+/// A refinement [`classify_store`] applies to [`classify_value`]'s reading,
+/// with the reads its value evaluates.
+pub(crate) enum Refinement<'a> {
+    /// Card K3-POINTER-VALUED-STORES.
+    Derived(crate::pointer_store_derived::Derived<'a>),
+    /// Card K3-SELF-OR-LITERAL-ERRMSG-STORE.
+    SelfOrNeutral(crate::pointer_store_self_or_neutral::SelfOrNeutral<'a>),
+}
+
 /// Card K3-POINTER-VALUED-STORES (rule 10v amended): [`classify_value`],
 /// then arithmetic or another shape refined to
 /// [`ValueClass::SameObjectDerived`] where [`crate::pointer_store_derived`]
-/// reads it.
+/// reads it. Card K3-SELF-OR-LITERAL-ERRMSG-STORE: or another shape refined
+/// to [`ValueClass::SelfOrNeutral`] where
+/// [`crate::pointer_store_self_or_neutral`] reads it.
 pub(crate) fn classify_store<'a>(
     place: &Value,
     value: &'a Value,
     destination: &TypedPlace,
     fields: &BTreeMap<String, Option<FieldFacts>>,
-) -> (
-    ValueReading<'a>,
-    Option<crate::pointer_store_derived::Derived<'a>>,
-) {
+) -> (ValueReading<'a>, Option<Refinement<'a>>) {
     let mut reading = classify_value(value, destination, fields);
     let derived = matches!(reading.class, ValueClass::Arithmetic | ValueClass::Other)
         .then(|| crate::pointer_store_derived::read(place, value, destination, fields))
         .flatten();
-    if derived.is_some() {
+    if let Some(derived) = derived {
         reading = ValueReading::of(ValueClass::SameObjectDerived);
+        return (reading, Some(Refinement::Derived(derived)));
     }
-    (reading, derived)
+    let chosen = (reading.class == ValueClass::Other)
+        .then(|| crate::pointer_store_self_or_neutral::read(place, value, destination, fields))
+        .flatten();
+    if let Some(chosen) = chosen {
+        reading = ValueReading::of(ValueClass::SelfOrNeutral);
+        return (reading, Some(Refinement::SelfOrNeutral(chosen)));
+    }
+    (reading, None)
 }
 
 /// A place reads no pointer but its root's: a pointer root whose only hop is
@@ -648,6 +671,27 @@ fn spell(place: &TypedPlace) -> String {
         }
     }
     spelled
+}
+
+/// Card K3-SELF-OR-LITERAL-ERRMSG-STORE (rule 10v amended): the place and
+/// value of `(place = value)` (any number of parentheses) where `place` is a
+/// pointer place this rule reads. A parenthesis changes no evaluation (C11
+/// 6.5.1p5).
+pub(crate) fn parenthesised_store(node: &Value) -> Option<(&Value, &Value)> {
+    if kind(node) != "ParenExpr" {
+        return None;
+    }
+    let inner = crate::elaboration::strip_parens(node);
+    match children(inner) {
+        [place, value]
+            if kind(inner) == "BinaryOperator"
+                && inner["opcode"].as_str() == Some("=")
+                && is_pointer_place(place) =>
+        {
+            Some((place, value))
+        }
+        _ => None,
+    }
 }
 
 /// The reader hook (rule 10v): `place = value` where `place` has pointer type.
@@ -716,9 +760,19 @@ pub(crate) fn read_store(reader: &mut Reader<'_>, place: &Value, value: &Value) 
     }
     // Card K3-POINTER-VALUED-STORES hook: the derived value's pointer read
     // and offset carry their own per-hop obligations.
-    if let Some(derived) = &derived {
-        reader.path(derived.place, false, true)?;
-        reader.expression(derived.offset)?;
+    match &derived {
+        Some(Refinement::Derived(derived)) => {
+            reader.path(derived.place, false, true)?;
+            reader.expression(derived.offset)?;
+        }
+        // Card K3-SELF-OR-LITERAL-ERRMSG-STORE hook: the condition's and the
+        // own arm's reads of the place carry its per-hop obligations.
+        Some(Refinement::SelfOrNeutral(chosen)) => {
+            for read in chosen.reads {
+                reader.path(read, false, true)?;
+            }
+        }
+        None => {}
     }
     reader.plan.pointer_store = Some(PointerStore {
         root: destination.name.clone(),
