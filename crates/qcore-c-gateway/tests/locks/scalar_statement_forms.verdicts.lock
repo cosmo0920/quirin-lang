@@ -126,6 +126,26 @@
       "source_sha256": "4e41761bb288eb85ec7c4f41dc0bd4b5ab1973135c4fa95b20e0753b6d864330",
       "verdict": "Unknown"
     },
+    "a_negative_operand_is_not_a_decrement#01": {
+      "contracts": "scalar_statement_forms",
+      "contracts_sha256": "2218337d18a3e298f012abbf4333f9c779cc34524deed85d873bf270cf06ea0c",
+      "diagnostics": [
+        "unsupported:call to uncontracted function `llabs`"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "25fe7de53f73e5a6b6b78e3dd8ad9129cdc9a3deae18ec8fde2f9cc14afb11a1",
+      "verdict": "Unknown"
+    },
+    "a_negative_operand_is_not_a_decrement#02": {
+      "contracts": "scalar_statement_forms",
+      "contracts_sha256": "2218337d18a3e298f012abbf4333f9c779cc34524deed85d873bf270cf06ea0c",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "d4ab19785edd0ff5abc8c51e1f24fcad572a32ef74af18a34aa7a445fade0a4b",
+      "verdict": "Safe"
+    },
     "a_parenthesised_comma_operand_keeps_its_refusal#01": {
       "contracts": "scalar_statement_forms",
       "contracts_sha256": "2218337d18a3e298f012abbf4333f9c779cc34524deed85d873bf270cf06ea0c",
@@ -168,6 +188,26 @@
       "rule_citation": null,
       "source_sha256": "3e4bfadd176664d86076f870ccaf881f5b1ddb6927315ba6d4b7c1645f34c447",
       "verdict": "Unknown"
+    },
+    "an_adjacent_sign_pair_stays_a_step#01": {
+      "contracts": "scalar_statement_forms",
+      "contracts_sha256": "2218337d18a3e298f012abbf4333f9c779cc34524deed85d873bf270cf06ea0c",
+      "diagnostics": [
+        "unsupported:unmodeled increment or decrement expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "2cffb05fa1c50aee07752d694810871c49defa72a1b80acb8d845f1a409ac89e",
+      "verdict": "Unknown"
+    },
+    "an_adjacent_sign_pair_stays_a_step#02": {
+      "contracts": "scalar_statement_forms",
+      "contracts_sha256": "2218337d18a3e298f012abbf4333f9c779cc34524deed85d873bf270cf06ea0c",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b7a6d67b91e3b89f2cf5ccf31e513df71b0a2ae7662d16ae0b0224cc125beb09",
+      "verdict": "Safe"
     },
     "an_enumerator_spelling_an_object_keeps_its_refusal#01": {
       "contracts": "scalar_statement_forms",

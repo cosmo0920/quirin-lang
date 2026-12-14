@@ -574,6 +574,6 @@ fn verdict_lock_matches() {
             ),
         ],
     );
-    assert_eq!(session.len(), 24);
+    assert_eq!(session.len(), 26);
     session.verify_or_emit(include_str!("locks/scalar_statement_forms.verdicts.lock"));
 }
