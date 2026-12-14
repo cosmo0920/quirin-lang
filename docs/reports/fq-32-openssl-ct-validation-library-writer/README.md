@@ -238,8 +238,7 @@ deep, and the integrator's arbiter is `quirin-audit measure --declared`.
 
 ## 6. Gate
 
-The rows below are the targeted checks run before the scoped gate; the
-gate's own record follows them.
+The targeted checks ran before the scoped gate; the gate's record follows them.
 
 | Command | Exit | Counts / record |
 |---|---:|---|
@@ -247,6 +246,27 @@ gate's own record follows them.
 | `gate_slot.py lean -- gate_lean.py --module QCore.OpensslLibraryWrittenSlots --audit AuditOpensslLibraryWrittenSlots.lean` | 0 | 1 audit, `private/lean-2.log` |
 | `python3 scripts/gateway_verdicts.py check --base 7990ad584` | 0 | 16 locks, 315 suites |
 | `rustfmt --check --edition 2024` (touched files) | 0 | |
+| `providers/contracts.py check` | 0 | `private/check-1.log` |
+| `providers/package.py checkers` (after the pin, build lane) | 0 | `private/pkg-2.log` |
+| `cargo test -p qcore-frontend --test premise_formula -p qcore-c-gateway --test openssl_undeclared_handshake_callbacks --test openssl_unstated_callback_slots` (short lane) | 0 | 13, 35, 8 passed; `private/targeted-1.log` |
+| Windows-target Clippy (`--target x86_64-pc-windows-msvc`): `-p qcore-c-gateway -p qcore-frontend --all-targets`; provider `-p quirin-provider-openssl --all-targets` | 0, 0 | `private/winclippy-{1,2}.log` |
+| LLP64 fixture scan over the card's test files (plain and `--strict`) | 0, 0 | 0 counted |
+| `apply_amendments.py ... --check`, `check_report_hygiene.py` | 0, 0 | |
+
+**Scoped gate.** `sh private/toolchain/env.sh python3 scripts/gate_scope.py
+--base 7990ad584 --out private/gate`, at tip `ec287a1a1` (Clang 21, Lean
+4.35.0). It exited 0 with 14 steps passed (`private/gate-1.log`,
+`private/gate/gate.json`):
+
+| Step | Exit | Counts |
+|---|---:|---|
+| submodules, fmt, clippy (12 packages), provider fmt, provider clippy | 0 | `third_party/libevent` at `d82464a27` |
+| Lean (all) | 0 | 661 audits |
+| Python suite | 0 | 933 tests |
+| provider package build, verify-all, verify `qcore.libevent` | 0, 0, 0 | 5 packages verified |
+| Rust suite (scoped, 12 packages) | 0 | 723 units, 755 summaries; 9672 passed, 0 failed, 24 ignored, 152 filtered |
+| provider tests | 0 | 82 summaries; 225 passed, 0 failed, 1 ignored |
+| `reevaluation_probe`, `reevaluation_followup` | 0, 0 | |
 
 ## 7. Findings, follow-ups, conflicts
 
