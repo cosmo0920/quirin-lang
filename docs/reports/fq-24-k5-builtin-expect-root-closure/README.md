@@ -158,7 +158,7 @@ They are new fixtures, so no existing pin moves.
 
 Targeted runs at the tip passed with no other move:
 
-- the crate's unit tests (1,784 passed);
+- the crate's unit tests (1,784 passed at `5174957e7`);
 - every gateway suite that spells `__builtin_expect` or `likely`:
   `builtin_expect_null_test`, `clang_gap_phase4`, `condition_call_desugar`,
   `condition_leaf_reads`, `contract_noreturn_borrowed_tails`,
@@ -188,10 +188,37 @@ registered, because they are fail-closed refusals with no measured demand:
 
 ## 7. Gate
 
-See the gate table filled in at hand-back (§7a).
+The scoped gate ran on the tip `870143ab5`. It was not run with `--full` or
+`--landing`. Logs are under `private/gate-2/`, which is untracked.
+
+| Command | Exit | Counts |
+|---|---|---|
+| `env.sh python3 scripts/gate_scope.py --base 31a4bc13c --out private/gate-2`, all 8 steps | 0 | |
+| submodules / fmt / clippy (`-D warnings`) | 0 / 0 / 0 | |
+| lean (`check_lean_audits.py`, the full run, because a proof root changed) | 0 | 658 audits |
+| python (`unittest discover -s scripts/tests`) | 0 | 933 tests, 0 skipped |
+| rust-suite (`run_test_binaries.py`) | 0 | 767 units, 11,146 passed, 0 failed, 25 ignored |
+| probes `reevaluation_probe`, `reevaluation_followup` | 0 / 0 | |
+| Windows Clippy: `cargo clippy -p qcore-c-gateway --all-targets --target x86_64-pc-windows-msvc --keep-going -- -D warnings` (at `697eac421`) | 0 | |
+| `gateway_verdicts.py check --base 31a4bc13c` | 0 | 13 locks |
+| `gen_decision_vectors.py --check`, `gen_rule_docs.py --check` | 0 / 0 | 25 vector files |
+| LLP64 scan over the new test and module | 0 | 0 counted |
+| `apply_amendments.py … --check`, `check_report_hygiene.py` | 0 / 0 | |
+
+An earlier gate on `cbc128807` (`private/gate/`) was stopped by this card
+after its Python step failed: 1 of 933 tests,
+`test_no_unenrolled_hand_copied_vector_modules`. The first version declared
+hand-copied `HINT_VECTORS` and `NODE_VECTORS` constants, which that test
+refuses. Commit `697eac421` moved them to single-source decision vectors. The
+fmt, clippy and Lean steps of that run had passed (658 audits). Its Rust suite
+had not started.
 
 ## 8. Findings
 
+- A gateway module may not declare hand-copied `const *_VECTORS`. New Lean
+  bindings go through `tests/vectors/*.vectors.json` and
+  `gen_decision_vectors.py`. Older modules such as `borrowed_path_local.rs`
+  still use the hand-copied pattern.
 - The lexical `may_bind` (`bound_names`) is consulted in both arms of rule
   5b's `position_pointer_root` (lexical-answers and AST-answers). Unwrapping
   only the AST closure would not have moved the follow-up's row.
