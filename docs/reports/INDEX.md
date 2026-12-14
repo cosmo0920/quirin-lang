@@ -1363,6 +1363,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [r129-integration](r129-integration/README.md) | R129-INTEGRATION: integration decisions for batch r129 |
 
+| [r12h-narrow-place-view](r12h-narrow-place-view/README.md) | R12H-NARROW: rule 12h (3)'s place-view table narrowed to rule 10k's FL-05 table |
+
 | [r130-cfl-arena-custody](r130-cfl-arena-custody/README.md) | R130-CFL-ARENA-EXT |
 
 | [r130-cio-models](r130-cio-models/README.md) | R130-CIO-MODELS |
