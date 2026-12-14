@@ -94,9 +94,24 @@ everything else in it is a behaviour-preserving extraction.
   - The new class code was added to the exhaustive class lists in
     `tests/unit/pointer_store.rs`, `tests/unit/audit_ir_fragments.rs` and
     `tests/unit/neutral_init_summary.rs` (refused by rule 116).
-  - No vector, count or verdict was re-pinned. `DECISION_VECTORS` (19 rows)
-    is unchanged. The new class's decision is bound by this module's own
-    `DECISION_ROWS` and `decisionRows`.
+  - `DECISION_VECTORS` (19 rows) is unchanged. The new class's decision is
+    bound by this module's own `DECISION_ROWS` and `decisionRows`.
+  - **One pinned verdict moves, by design.**
+    `tests/cg08_casts_and_type_queries.rs`'s
+    `the_nanopb_comma_return_still_refuses_past_the_boolean_conversion`
+    pinned exactly this card's shape (`bool` `PB_RETURN_ERROR` into an
+    untracked formal) as `Unknown`. It is now
+    `the_nanopb_comma_return_is_read_past_the_boolean_conversion`,
+    asserting `Safe`; the only reason for the move is this card's reading.
+    The first scoped gate run caught it (section 6). Because the suite is in
+    `LEGACY_UNLOCKED_GATEWAY_TESTS`, the flip migrates it (user decision 3):
+    its `gs` reports every route-G case to a replay, a new
+    `verdict_lock_matches` pins all 49 cases in
+    `tests/locks/cg08_casts_and_type_queries.verdicts.lock` (27 Safe /
+    13 Unsafe / 9 Unknown, synced with `--rule 10v`; the route-T test is not
+    replayed), and the suite is removed from the allowlist in
+    `scripts/gateway_verdicts.py`. The other 48 cases keep the verdicts their
+    inline assertions state.
 
 **Why it is sound.** The stored value is either the place's current value
 (storing it back changes no reference relation) or a value with static
@@ -273,4 +288,24 @@ integrator's landing gate is the arbiter. No corpus figure is claimed.
 
 ## 6. Gate
 
-Section 6 is completed after the gate runs, in the commit that records it.
+Every command ran through `sh /home/cosmo/Documents/GitHub/quirin-lang/private/toolchain/env.sh`; logs are in the worktree's `private/`.
+
+| Command | Exit | Counts / note |
+|---|---:|---|
+| `gate_scope.py --base b5b08dea4 --out private/gate` (run 1, head `2efde7d9c`) | killed | submodules 0, fmt 0, clippy 0, Lean 0 (657 audits), Python 1 (922 tests, 3 failures: the new suite had no verdict lock); stopped (my own PIDs) while its Rust suite waited in the queue |
+| `gate_scope.py --base b5b08dea4 --out private/gate` (run 2, head `e37ce157e`) | 1 | submodules 0, fmt 0, clippy 0, Lean 0 (**657** audits), Python 0 (**922** tests), Rust suite 101 (763 units, 11,130 passed, **1 failed**, 25 ignored: cg08's pinned nanopb refusal, re-pinned above), both re-evaluation probes 0 |
+| `gateway_verdicts.py check --base b5b08dea4` (after the cg08 migration) | 0 | 13 locks, 311 top-level gateway tests |
+| `python3 -m unittest scripts.tests.test_gateway_verdicts` | 0 | |
+| `cargo test -p qcore-c-gateway --test cg08_casts_and_type_queries` (via sync) | 0 | 16 passed |
+| `cargo test -p qcore-c-gateway --test k3_self_or_literal_errmsg_store` | 0 | 9 passed |
+| `cargo test -p qcore-c-gateway --lib` and `--test k3_pointer_valued_stores --test cg11_pointer_stores` | 0 | 1,781 / 5 / 12 passed |
+| `gate_lean.py --module QCore.PointerStoreSelfOrNeutral … --audit AuditPointerStoreSelfOrNeutral.lean …` | 0 | 5 targets, 3 audits |
+| `cargo clippy -p qcore-c-gateway --all-targets --target x86_64-pc-windows-msvc -- -D warnings` | 0 | |
+| LLP64 fixture scan over the changed tests | 0 | 0 counted |
+| `apply_amendments.py … --check`, `check_report_hygiene.py` | 0, 0 | |
+
+Run 2's one failure is the attributed re-pin above. The fix commit only
+touches that suite's test, its lock and the allowlist. A third full run is
+left to the integrator's landing gate (the Rust suite queued about 2.7 hours
+here). The re-pinned suite, `gateway_verdicts` check and its Python tests
+were rerun and pass.

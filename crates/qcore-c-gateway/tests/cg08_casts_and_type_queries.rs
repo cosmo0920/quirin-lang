@@ -19,14 +19,31 @@
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use clang_gap::*;
 
 const S: &str = "struct S { int a; int b; void *p; struct S *next; int arr[4]; };\n\
 typedef unsigned long uintptr_t; typedef unsigned char BYTE; typedef _Bool bool;\n";
 
+/// Card FQ-17 (migration to a verdict lock): every route-G case of this
+/// suite goes through here and is reported to `verdict_lock_matches`'s
+/// replay (a no-op elsewhere).
 fn gs(source: &str) -> G {
-    g(&format!("{S}{source}"))
+    let run = g(&format!("{S}{source}"));
+    let verdict = match run.status {
+        qcore_c_gateway::legacy_c::AnalysisStatus::Safe => "Safe",
+        qcore_c_gateway::legacy_c::AnalysisStatus::Unsafe => "Unsafe",
+        qcore_c_gateway::legacy_c::AnalysisStatus::Unknown => "Unknown",
+        qcore_c_gateway::legacy_c::AnalysisStatus::Pending => "Pending",
+    };
+    verdict_lock::record_running_case(
+        &format!("{DECLARATIONS}\n{S}{source}\n"),
+        verdict,
+        run.diagnostics.clone(),
+    );
+    run
 }
 
 const CAST_RETURN: &str =
@@ -274,17 +291,20 @@ fn scalar_representations_are_values_with_no_custody() {
 }
 
 /// `CG02-COMMA-OPERAND-RESIDUALS` (nanopb's `PB_RETURN_ERROR`): past the
-/// `IntegralToBoolean` this card reads, the return still refuses (rule 10z's
-/// position, then CG11's pointer member store).
+/// `IntegralToBoolean` this card reads, the return refused (rule 10z's
+/// position, then CG11's pointer member store). Card FQ-17 re-pin
+/// (K3-SELF-OR-LITERAL-ERRMSG-STORE, rule 10v amended): the store is the
+/// neutral class `self-or-neutral` and the return comma is the store then
+/// `return 0;`, so the untracked formal's body is `Safe` (was `Unknown`).
 #[test]
-fn the_nanopb_comma_return_still_refuses_past_the_boolean_conversion() {
+fn the_nanopb_comma_return_is_read_past_the_boolean_conversion() {
     if !clang_available() {
         return;
     }
     let run = gs("struct stream { const char *errmsg; }; \
          bool subject(struct stream *stream) { \
          return (stream->errmsg = (stream)->errmsg ? (stream)->errmsg : (\"x\")), 0; }");
-    assert!(run.unknown(), "{run:?}");
+    assert!(run.safe(), "{run:?}");
 }
 
 /// N11 on route T: an implicit enumerator's value is Clang's evaluation
@@ -303,4 +323,83 @@ fn an_implicit_enumerator_is_clangs_constant_on_route_t() {
         t("enum E { E0, E1 = 5, E2 }; int subject(void) { return E1; }").expect("admitted");
     let rendered = format!("{:?}", summary.paths());
     assert!(rendered.contains("Integer { value: \"5\" }"), "{rendered}");
+}
+
+/// Card FQ-17: every route-G case above, replayed through `gs` and pinned by
+/// `locks/cg08_casts_and_type_queries.verdicts.lock` (verdict, complete
+/// diagnostic vector, source and contract digests). The suite was migrated
+/// from `LEGACY_UNLOCKED_GATEWAY_TESTS` because FQ-17 flips one pinned
+/// verdict (the nanopb comma return). The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let sources_map = contract_sources();
+    let source_pairs: Vec<(&str, &str)> = sources_map
+        .iter()
+        .map(|(k, v)| (k.as_str(), v.as_str()))
+        .collect();
+    let contracts_sha = verdict_lock::canonical_contracts_sha256(&source_pairs);
+    let session = verdict_lock::replay_suite(
+        "cg08_casts_and_type_queries",
+        "subject",
+        "clang_gap",
+        &contracts_sha,
+        &[
+            (
+                "a_pointer_returned_or_stored_as_a_truth_value_does_not_escape",
+                a_pointer_returned_or_stored_as_a_truth_value_does_not_escape as fn(),
+            ),
+            (
+                "a_truth_value_member_store_publishes_nothing",
+                a_truth_value_member_store_publishes_nothing as fn(),
+            ),
+            (
+                "an_explicit_truth_value_condition_is_not_yet_refined",
+                an_explicit_truth_value_condition_is_not_yet_refined as fn(),
+            ),
+            (
+                "a_tracked_pointer_through_an_integer_is_refused_never_safe",
+                a_tracked_pointer_through_an_integer_is_refused_never_safe as fn(),
+            ),
+            (
+                "an_untracked_pointer_integer_is_data",
+                an_untracked_pointer_integer_is_data as fn(),
+            ),
+            (
+                "an_integer_cast_return_of_an_uncommitted_pointer_is_refused",
+                an_integer_cast_return_of_an_uncommitted_pointer_is_refused as fn(),
+            ),
+            (
+                "an_explicit_object_pointer_cast_is_decided_as_the_uncast_statement",
+                an_explicit_object_pointer_cast_is_decided_as_the_uncast_statement as fn(),
+            ),
+            (
+                "unevaluated_operands_read_nothing",
+                unevaluated_operands_read_nothing as fn(),
+            ),
+            (
+                "an_evaluated_operand_with_an_effect_is_refused",
+                an_evaluated_operand_with_an_effect_is_refused as fn(),
+            ),
+            (
+                "the_marker_never_reaches_a_bound_or_a_branch",
+                the_marker_never_reaches_a_bound_or_a_branch as fn(),
+            ),
+            ("alignof_is_a_type_query", alignof_is_a_type_query as fn()),
+            (
+                "scalar_representations_are_values_with_no_custody",
+                scalar_representations_are_values_with_no_custody as fn(),
+            ),
+            (
+                "the_nanopb_comma_return_is_read_past_the_boolean_conversion",
+                the_nanopb_comma_return_is_read_past_the_boolean_conversion as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/cg08_casts_and_type_queries.verdicts.lock"
+    ));
 }
