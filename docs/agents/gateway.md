@@ -1805,6 +1805,8 @@ decided with no identity refusal; every other unknown binding keeps it.
     laundered through `void *`) stays refused; any refused link leaves the
     whole chain unpeeled.
     [Report](../reports/fl-05-w44-call-argument-untyped-actual/README.md).
+    [Rule 12h](#constraint-12h) (3)'s hook H-U removes a member-place view at
+    a call actual only where this table admits it (R12H-NARROW).
     **Amendment (K6-RETURN-IDENTITY-CAST): (2)'s value through an identity
     cast.** A top-level explicit cast of the returned value (through
     parentheses) that [rule 12h](#constraint-12h) classes as `qualifier`,
@@ -6027,6 +6029,23 @@ own anchor here.
     `only_a_call_actual_is_uncast`, `a_qualified_view_is_kept`,
     `a_removed_view_is_the_place`), bound to `PLACE_VIEW_VECTORS`;
     [report](../reports/archive/gateway-and-clang/cg10-indirect-access-sole-residuals-r3/README.md).
+    **AMENDED (R12H-NARROW):** round 3's member-place view is removed only
+    where [rule 10k](#constraint-10k)'s FL-05 table admits the cast at a call
+    actual, decided by the same classifier
+    (`typed_actual_cast_sizeof::{actual_cast_input,
+    admit_pointer_cast_actual}`, read at `Borrowed`): a `byte-view`,
+    `typed-view` or `qualifier` with no `volatile`/`_Atomic` pointee on
+    either side and a positively classified pointee. A `punned-view`, a
+    `union`, an opaque or untagged record typedef, a pointer or a function
+    pointee keeps the cast and the older answer, so `struct t *t` and
+    `t_t *t` both refuse `d_len((mtx_t *)t->data)` and
+    `d_len((int *)t->next)`. The narrowing only removes admissions; the
+    plain-name removal above is unchanged. `QCore.CastActualPlace`
+    (`the_table_is_the_typed_actual_table`,
+    `a_punned_view_is_never_removed`,
+    `an_unclassified_pointee_is_never_removed`,
+    `the_narrowed_table_refines_round_3`);
+    [report](../reports/r12h-narrow-place-view/README.md).
 
 <a id="constraint-12i"></a>
 

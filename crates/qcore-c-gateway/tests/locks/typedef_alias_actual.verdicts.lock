@@ -79,11 +79,13 @@
     "cast_union_pointee_keyword_base": {
       "contracts": "descriptor_generic+derived_result_generic",
       "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
-      "diagnostics": [],
+      "diagnostics": [
+        "indirect memory access is outside the resource projection"
+      ],
       "entry": "subject",
       "rule_citation": null,
       "source_sha256": "a27e5262862fd25c6dac5aff11869b95c00fd82151eece0b0c07844148b5b6ce",
-      "verdict": "Safe"
+      "verdict": "Unknown"
     },
     "keyword_spelling_gzip": {
       "contracts": "libc_memory+librdkafka_compress_out",
