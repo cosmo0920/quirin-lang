@@ -1,0 +1,209 @@
+# FQ-35: OPENSSL-NONNULL-ARGUMENT-PREMISE
+
+USER DIRECTION 2026-12-13: "Launch a card for the remaining named
+followups." Card FQ-35, follow-up `OPENSSL-NONNULL-ARGUMENT-PREMISE`
+(effort S, area providers/contracts, triaged by FT-4). Base `7990ad584`.
+
+**Increment.** `X509_NAME_oneline(a, buf, size)` allocates when `buf` is
+NULL and returns `buf` otherwise. C04.5's premise could bound a declaration
+only to the arm where a pointer argument is a null pointer constant.
+librdkafka passes arrays (`rdkafka_ssl.c:432`, `:434`). The card adds the
+other arm and declares the function on it. `requires
+resource_literal_argument(p, nonnull);` loads at a `ptr` parameter only.
+Route G (gateway rule 57, amended in place) meets it only where the
+call-site actual structurally designates an object: `& name`, or the name
+of an array object of the caller, read from the caller's Clang AST. Every
+other actual withdraws the declaration, as an unmet literal does. The
+declaration of `X509_NAME_oneline` (`openssl/x509.qv`) states that arm
+only: every argument borrowed, `resource_return_alias(buf, nullable)`.
+Lean parity is `QCore.NonNullArgumentPremise` (10 audited theorems), bound to
+the Rust decision by single-source vectors. No existing pin, lock or verdict
+moves. The follow-up is retired.
+
+Check before building: `git log --oneline 7990ad584 --grep
+OPENSSL-NONNULL-ARGUMENT-PREMISE` is empty. No provider declared
+`X509_NAME_oneline`, and C04.5 admitted only decimal literals, so the
+follow-up was still open as the triage states it.
+
+## 1. What changed, file by file
+
+- `crates/qcore-contract/src/contract_loader.rs`. The loader admits the word
+  `nonnull` as the literal (`NONNULL_ARGUMENT_WORD`), and
+  `DeclaredLiteralArgument` gains `nonnull: bool`. A parameter that is not
+  `ptr<…>` (a scalar or an `fnptr`) rejects the module, and so does any
+  other word. The loaded token vector `["nonnull"]` is a marker: no consumer
+  compares it with a C spelling. Module docs explain the arm.
+- `crates/qcore-contract/src/descriptor_contract_binding.rs`. A recorded
+  integer value cannot establish an actual's spelling, so `premises_hold`
+  reads a non-null premise as unmet and withdraws the declaration.
+- `crates/qcore-c-gateway/src/legacy_literal_premise.rs` (route G, rule 57):
+  - `LiteralArgument.nonnull` is the loaded flag.
+  - `meets` decides a non-null premise only through
+    `classify_nonnull_actual` and `nonnull_arm_admits`, never by token
+    equality.
+  - `array_objects(caller)` keeps a name only when every `DeclRefExpr`
+    naming it in the caller's unique Clang AST body refers to a `VarDecl`
+    whose type spelling is an array: it ends in `]` and has no `(`, so
+    `char (*)[4]` is excluded. A shadowing pointer of the same name drops
+    the name, and with no AST no name reads as an array.
+  - `unmet` takes the array set.
+  - The rewrite reads the AST once per body, and only when a callee in the
+    body declares a non-null arm.
+- `crates/qcore-c-gateway/tests/openssl_nonnull_argument_premise.rs` is a
+  new suite over the production `x509.qv` and `x509_store.qv`, with its
+  verdict lock `tests/locks/openssl_nonnull_argument_premise.verdicts.lock`.
+- `crates/qcore-c-gateway/tests/vectors/nonnull_argument_premise.vectors.json`
+  holds the decision vectors. The generated
+  `proof/QCore/Vectors/NonNullArgumentPremiseVectors.lean` and
+  `proof/QCore.lean` come from them.
+- `proof/QCore/NonNullArgumentPremise.lean` and
+  `proof/AuditNonNullArgumentPremise.lean` hold the model and its audit.
+- `providers/quirin-provider-openssl/contracts/openssl/x509.qv` gains the
+  `X509_NAME_oneline` declaration (flexible, documented "1.0.2"). The
+  declaration cites the 3.5 page's DESCRIPTION and RETURN VALUES. It was
+  checked against the 3.5.5 body (`crypto/x509/x509_obj.c`): with a
+  non-NULL `buf`, the function returns NULL or `buf` and keeps nothing.
+- `providers/quirin-provider-openssl/src/documented.rs` and `src/check.rs`
+  add a new documented shape, `AliasOnNonNullArm { position, sentence }`.
+  The checker derives `requires resource_literal_argument(P, nonnull)` and
+  `resource_return_alias(P, nullable)` from it, so the premise cannot be
+  omitted. The cited snapshot must record the sentence that splits the arms
+  ("If buf is NULL then a buffer is dynamically allocated and returned, and
+  size is ignored."), which the 1.0.2 page records. A new control,
+  `the_nonnull_arm_is_stated_exactly`, refuses five drifts: no premise, the
+  `0` premise, the premise on `a`, a non-null result and an owned result.
+- `providers/quirin-provider-openssl/pinned/openssl-3.5.5.json`:
+  `pin_prototypes.py` was rerun over the 165 pinned functions plus
+  `X509_NAME_oneline`. The diff is one inserted prototype, and every header
+  digest is unchanged.
+- `providers/quirin-provider-openssl/quirin-plugin.json` gains one checker
+  binding. `quirin-provider-settings.json` is regenerated by
+  `providers/contracts.py sync`, and `contracts.lock` by `quirin-audit pin`.
+- `docs/QCORE_CONTRACT_SPEC_r0_3.md` C04.5 describes the non-null arm and
+  lists its provenance.
+- `docs/agents/rules/57.md` is amended in place (paragraph and summary).
+  `docs/agents/gateway.md` and `docs/agents/README.md` are regenerated.
+
+Changes under `crates/*/src` are semantic (a new premise form) and confined to
+the premise reader and its consumers above. They are not a refactor: an
+environment that declares no non-null arm behaves byte for byte as before.
+
+## 2. Theorems (`QCore.NonNullArgumentPremise`)
+
+- `a_literal_premise_is_unchanged`: a premise that is not the non-null arm is
+  decided exactly as `QCore.NullPointerConstantPremise.satisfiesP` decides it.
+- `a_met_arm_designates_an_object`: a met arm has an actual, at a pointer
+  parameter, that the classifier reads as an array object or an address.
+- `a_met_arm_is_never_null`: under the C semantics (hypothesis: those two
+  classes evaluate to a pointer to an object, C11 6.3.2.1p3, 6.5.3.2p3,
+  6.3.2.3p3), the actual of a met arm is not null.
+- `an_unclassified_actual_withdraws`, `a_missing_actual_withdraws` and
+  `a_scalar_parameter_withdraws` state that each of these fails closed.
+- `the_two_arms_are_disjoint`: if the classifier reads neither `0` nor
+  `(void *) 0` as an object, no actual meets both the non-null arm and a
+  `0` premise on the same parameter.
+- `an_applied_contract_is_still_the_declared_one` and
+  `a_poisoned_environment_still_applies_nothing`: the premise never alters
+  a declaration, and a poisoned set applies none.
+- `the_arm_is_met_by_an_array_and_an_address_only` shows non-vacuity by
+  `decide`.
+- `QCore.Vectors.NonNullArgumentPremiseVectors.admits_vectors_hold` checks
+  six rows of `admits` against `nonnull_arm_admits`, from the same JSON
+  (`nonnull_argument_premise_vectors_hold` in Rust).
+
+The classifier (spelling and AST reading) is a parameter. The Rust
+classifier is pinned by unit tests (trust boundary 28). No `sorry`, no
+project axioms.
+
+## 3. Controls
+
+- `legacy_literal_premise.rs` has three unit tests:
+  - `the_nonnull_arm_is_met_only_by_an_array_or_an_address`. Met by
+    `subject`, `(subject)`, `&local`, `(&local)` and `((& local))`. Refused:
+    `pointer`, `0`, `((void *) 0)`, `nonnull`, `s.subject`, `p->subject`,
+    `&p->subject`, `&subject[0]`, `subject + 1`, `*slot`, `pick()`,
+    `(char *) subject`, `&&label` and `& & local`, and a bare name with no
+    array set.
+  - `the_nonnull_arm_names_an_object_pointer_only`. A scalar parameter, an
+    `fnptr` parameter, the word `null` and a third argument each reject the
+    module.
+  - `nonnull_argument_premise_vectors_hold`.
+- `openssl_nonnull_argument_premise.rs` runs against the production
+  contracts and Clang, and is locked:
+  - **Positive.** A local array (twice, as at `:432` and `:434`), a
+    parenthesised array with the result tested, `&c`, and the librdkafka
+    issuer line `X509_NAME_oneline(X509_get_issuer_name(cert), issuer,
+    sizeof(issuer))` are each `Safe`. The same bodies without the
+    declaration are not `Safe`, because the call is uncontracted.
+  - **Negative.** These are not `Safe` and are refused as outside the
+    premise: `((void *) 0)`, `0`, a pointer formal, a member array
+    `h.text`, `&subject[0]`, `subject + 1`, and a name shadowed by an
+    inner `char *subject`. That last body also holds a met outer call;
+    the shadowing drops the name for the whole body, which is the
+    fail-closed direction.
+  - **The result is an alias.** `m_free(line)` on the result is not
+    `Safe`, and the premise is met: C04.3.1 rule 2 refuses an exact alias
+    at a release.
+
+## 4. Verdict movement
+
+No existing lock, pinned expectation, vector or contract count moves. Only
+`X509_NAME_oneline` carries the new form, and it had no declaration before.
+On the corpus, the pair (`rd_kafka_transport_ssl_cert_verify_cb`,
+`X509_NAME_oneline`), "current: 1 pair", moves from uncontracted to
+contracted at the two array call sites. The row itself stays `Unknown`: it
+still calls `CRYPTO_free` (`OPENSSL_free`, follow-up
+`OPENSSL-ALLOCATOR-KIND`) and `X509_get_subject_name`, which is undeclared
+(registered below). The row was not re-measured on the corpus. The
+fixture `an_array_or_an_address_meets_the_nonnull_arm` reproduces its
+issuer line.
+
+## 5. What stays open
+
+Nothing of this follow-up. Out of scope, registered:
+`OPENSSL-X509-GET-SUBJECT-NAME`. `X509_get_subject_name` (`rdkafka_ssl.c:432`,
+`:1651`) is undeclared beside its declared twin `X509_get_issuer_name`.
+
+## 6. Findings
+
+- `X509_get_subject_name` has no declaration, although
+  `X509_get_issuer_name` cites its page. The OPENSSL-PROVIDER-REMAINING-CALLEES
+  rerank did not list it as uncontracted. Registered as above.
+- The array reading needs the Clang AST. On routes with no installed source
+  context, only `&name` meets the arm. That is the refusing direction.
+
+## 7. Files likely to conflict
+
+- `providers/quirin-provider-openssl/src/documented.rs` (one new enum
+  variant and one entry after `X509_NAME_cmp`) and `src/check.rs` (one
+  `describe` arm, one `expected_clauses` arm, one sentence check and a test
+  at the end). The sibling cards FQ-31 to FQ-34 edit the same files.
+- `providers/quirin-provider-openssl/pinned/openssl-3.5.5.json`,
+  `quirin-plugin.json`, `quirin-provider-settings.json` and
+  `contracts.lock`: regenerate them rather than merging by hand.
+- `providers/quirin-provider-openssl/contracts/openssl/x509.qv`: the
+  declaration is appended at the end.
+- `docs/agents/rules/57.md` (appended paragraph), and the generated
+  `docs/agents/gateway.md`, `README.md`, `proof/QCore.lean` and
+  `docs/reports/INDEX.md`.
+
+## 8. Gate
+
+Targeted checks before the scoped gate (all through `env.sh` and
+`gate_slot.py`; logs under the worktree's `private/`):
+
+| Command | Exit | Counts | Log |
+|---|---|---|---|
+| `gate_lean.py --module QCore.NonNullArgumentPremise --module QCore.Vectors.NonNullArgumentPremiseVectors --audit AuditNonNullArgumentPremise.lean` | 0 | 2 targets, 1 audit, 11 theorems (no project axioms) | `private/lean1.log` |
+| `cargo test -p qcore-contract` | 0 | all binaries ok | `private/t1.log` |
+| `cargo test -p qcore-c-gateway --lib literal_premise` | 0 | 23 passed | `private/t2.log` |
+| `cargo test -p qcore-c-gateway --test openssl_nonnull_argument_premise` | 0 | 5 passed (lock: 18 cases) | `private/t2.log`, `private/t3.log` |
+| `gateway_verdicts.py sync --suite openssl_nonnull_argument_premise --rule 57` | 0 | 18 cases written | `private/t3.log` |
+| `gateway_verdicts.py check --base 7990ad584` | 0 | 16 locks, 315 suites | `private/t3.log` |
+| `quirin-audit pin --load-path providers/user-crates-load-path.json --source-root <1a9b0d532 checkout> --crate quirin-provider-openssl` | 0 | 0 pinned, 166 flexible; one insertion | `private/t3.log` |
+| `providers/contracts.py sync` / `check` | 0 / 0 | | `private/t3.log`, `private/t4.log` |
+| `providers/package.py checkers` | 0 | | `private/t4.log` |
+| `cargo test --manifest-path providers/Cargo.toml -p quirin-provider-openssl` | 0 | 28 + 2 passed | `private/t4.log` |
+| `apply_amendments.py … --check` | 0 | 1 retire, 1 register | |
+| `check_report_hygiene.py` | 0 | | |
+| LLP64 fixture scan over the changed tests and sources | 0 | 0 counted | |

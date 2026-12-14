@@ -13842,6 +13842,37 @@ vectors test; [report](../reports/forget-mark-borrowed-use/README.md).
     `legacy_literal_premise.rs`
     (`an_obligation_carrying_declaration_withdraws_a_callback_candidate`).
     [Report](../reports/fba-2-callback-obligation-premise/README.md).
+    **The non-null arm** (card FQ-35, follow-up
+    OPENSSL-NONNULL-ARGUMENT-PREMISE, rule 57 amended in place; contract
+    specification C04.5): `requires resource_literal_argument(p, nonnull);`
+    loads only at a `ptr` parameter (`DeclaredLiteralArgument::nonnull`; a
+    scalar or `fnptr` parameter, or any other word, rejects the module).
+    Route G meets it only where the actual is, modulo matched enclosing
+    parentheses, `& name` or the name of an array object of the caller
+    (`legacy_literal_premise::classify_nonnull_actual`; `array_objects`
+    keeps a name only when every `DeclRefExpr` naming it in the caller's
+    unique Clang AST body refers to a `VarDecl` of array type, so a
+    shadowing pointer drops it, and no AST reads no array); every other
+    actual, a missing one and a poisoned set rename the call (`call to …
+    outside its declared literal-argument premise`), as for an unmet
+    literal. The marker `["nonnull"]` is never compared as tokens; the
+    descriptor binding withdraws it (a recorded value establishes no
+    spelling). Used by `X509_NAME_oneline` (`openssl/x509.qv`,
+    `resource_return_alias(buf, nullable)`). **Do not** meet the arm with a
+    pointer value, a member, an element address, an offset, a cast or a
+    null pointer constant, or read a name as an array without the AST.
+    `QCore.NonNullArgumentPremise` (`a_literal_premise_is_unchanged`,
+    `a_met_arm_designates_an_object`, `a_met_arm_is_never_null`,
+    `an_unclassified_actual_withdraws`, `a_missing_actual_withdraws`,
+    `a_scalar_parameter_withdraws`, `the_two_arms_are_disjoint`,
+    `an_applied_contract_is_still_the_declared_one`,
+    `a_poisoned_environment_still_applies_nothing`,
+    `the_arm_is_met_by_an_array_and_an_address_only`, the `admits` vectors
+    of `nonnull_argument_premise.vectors.json`);
+    `crates/qcore-c-gateway/tests/openssl_nonnull_argument_premise.rs`
+    (locked) and `legacy_literal_premise.rs`'s
+    `the_nonnull_arm_is_met_only_by_an_array_or_an_address`.
+    [Report](../reports/fq-35-openssl-nonnull-argument-premise/README.md).
 
 <a id="constraint-61"></a>
 

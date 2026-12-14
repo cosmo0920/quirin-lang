@@ -275,6 +275,22 @@
 //! What the loader does still refuse is unchanged: the name must be a parameter
 //! of this declaration, and at most one premise may name each parameter.
 //!
+//! ## The non-null arm (card FQ-35, `OPENSSL-NONNULL-ARGUMENT-PREMISE`)
+//!
+//! Some functions split on whether a pointer argument is NULL, and the
+//! interesting arm is the other one: `X509_NAME_oneline(a, buf, size)`
+//! allocates when `buf` is NULL and returns `buf` otherwise.
+//! `requires resource_literal_argument(p, nonnull);` bounds a declaration to
+//! that arm. It is admitted only at a `ptr` parameter (a scalar or `fnptr`
+//! parameter rejects the module) and loads as
+//! [`DeclaredLiteralArgument::nonnull`]. A consumer meets it only where the
+//! actual is *structurally* a pointer to an object, never where it is a
+//! pointer value that happens to be non-null on some path: the gateway admits
+//! the address of a named object (`&x`) and an array object's name, and
+//! withdraws the declaration everywhere else. A consumer that does not decide
+//! the arm must withdraw too; the declared token vector `["nonnull"]` is a
+//! marker, not a C spelling.
+//!
 //! ## Beside a synchronous invocation (card OPENSSL-PEM-CALLBACK-ARM)
 //!
 //! A premise stands beside retaining clauses only when every one of them is a
@@ -548,7 +564,19 @@ pub struct DeclaredLiteralArgument {
     /// with the declared literal `0`, a consumer also admits the C11 6.3.2.3p3
     /// null pointer constant `(void *) 0`.
     pub pointer: bool,
+    /// Card **FQ-35** (`OPENSSL-NONNULL-ARGUMENT-PREMISE`, §C04.5): the
+    /// premise is the non-null arm, `resource_literal_argument(p, nonnull)`,
+    /// admitted only at a pointer parameter. It holds only where the actual
+    /// is structurally an array object or the address of a named object or
+    /// function (C11 6.3.2.3p3: such a pointer compares unequal to the null
+    /// pointer), never at an arbitrary pointer value. `literal` is then the
+    /// single word `["nonnull"]`, which no consumer may compare as a token
+    /// vector: a consumer that does not decide the non-null arm withdraws.
+    pub nonnull: bool,
 }
+
+/// The declared spelling of the non-null arm (card **FQ-35**, §C04.5).
+pub const NONNULL_ARGUMENT_WORD: &str = "nonnull";
 
 /// What a declared loop-owner obligation says the operation does to the loop
 /// its instance's collectors attach to (card **W47-LOOP-OWNER-CONTRACTS**,
@@ -2642,10 +2670,26 @@ fn load_function_in(
                 token_kinds(&decl.parameters[parameter].type_source)?.first(),
                 Some(TokenKind::Word(word)) if word == "ptr" || word == "fnptr"
             );
+            // Card FQ-35 (§C04.5): the non-null arm names a pointer
+            // parameter, and only an object pointer: a function pointer
+            // actual is a designator this arm does not read.
+            let nonnull = literal == [NONNULL_ARGUMENT_WORD];
+            if nonnull
+                && !matches!(
+                    token_kinds(&decl.parameters[parameter].type_source)?.first(),
+                    Some(TokenKind::Word(word)) if word == "ptr"
+                )
+            {
+                return Err(format!(
+                    "the non-null literal-argument premise names a `ptr` parameter, not {}",
+                    decl.parameters[parameter].name.value
+                ));
+            }
             literal_arguments.push(DeclaredLiteralArgument {
                 parameter,
                 literal,
                 pointer,
+                nonnull,
             });
             continue;
         }
@@ -5042,6 +5086,9 @@ pub fn declared_lifecycle_obligations(
 ///
 /// Neither occurs in the corpus, and both refusals are strictly refusing: a
 /// module using either no longer loads at all.
+///
+/// Card **FQ-35**: the one word `nonnull` names the non-null arm instead of a
+/// literal ([`NONNULL_ARGUMENT_WORD`]); no other word is admitted.
 fn literal_argument_clause(source: &str) -> Result<(String, Vec<String>), String> {
     let unsupported = || format!("unsupported or duplicate requirement `{source}`");
     let tokens = token_kinds(source)?;
@@ -5057,6 +5104,13 @@ fn literal_argument_clause(source: &str) -> Result<(String, Vec<String>), String
     };
     if name != "resource_literal_argument" {
         return Err(unsupported());
+    }
+    // Card FQ-35 (§C04.5): the non-null arm, spelled by one word. Its
+    // placement (a `ptr` parameter only) is checked by the caller.
+    if let [TokenKind::Word(word), TokenKind::Symbol(Symbol::RightParen)] = literal
+        && word == NONNULL_ARGUMENT_WORD
+    {
+        return Ok((parameter.clone(), vec![NONNULL_ARGUMENT_WORD.to_owned()]));
     }
     let (sign, digits) = match literal {
         [

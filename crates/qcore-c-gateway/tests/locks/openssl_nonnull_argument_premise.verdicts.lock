@@ -1,0 +1,195 @@
+{
+  "cases": {
+    "an_array_or_an_address_meets_the_nonnull_arm#01": {
+      "contracts": "release+openssl/x509+openssl/x509_store",
+      "contracts_sha256": "bebe5a96666a53f1db2a924b2472becdafd62b867f5fde6ce24c8c6b6b8406c5",
+      "diagnostics": [],
+      "entry": "t",
+      "rule_citation": null,
+      "source_sha256": "7bad93ac3f4eaf92b3f702160284e8e60994bcf04c347b22f5203f30aa48a573",
+      "verdict": "Safe"
+    },
+    "an_array_or_an_address_meets_the_nonnull_arm#02": {
+      "contracts": "release+openssl/x509+openssl/x509_store",
+      "contracts_sha256": "bebe5a96666a53f1db2a924b2472becdafd62b867f5fde6ce24c8c6b6b8406c5",
+      "diagnostics": [
+        "unsupported:call to uncontracted function `X509_NAME_oneline`"
+      ],
+      "entry": "t",
+      "rule_citation": null,
+      "source_sha256": "e033667115b39c97752d80698c98eb450dd03dadc31a7a7ab61982863bcdbd09",
+      "verdict": "Unknown"
+    },
+    "an_array_or_an_address_meets_the_nonnull_arm#03": {
+      "contracts": "release+openssl/x509+openssl/x509_store",
+      "contracts_sha256": "bebe5a96666a53f1db2a924b2472becdafd62b867f5fde6ce24c8c6b6b8406c5",
+      "diagnostics": [],
+      "entry": "t",
+      "rule_citation": null,
+      "source_sha256": "1aa26ee3efdf1fafd28ecc49f7a022b3a3ecfef1c0fe4cc0aafe3661e3883187",
+      "verdict": "Safe"
+    },
+    "an_array_or_an_address_meets_the_nonnull_arm#04": {
+      "contracts": "release+openssl/x509+openssl/x509_store",
+      "contracts_sha256": "bebe5a96666a53f1db2a924b2472becdafd62b867f5fde6ce24c8c6b6b8406c5",
+      "diagnostics": [
+        "unsupported:call to uncontracted function `X509_NAME_oneline`"
+      ],
+      "entry": "t",
+      "rule_citation": null,
+      "source_sha256": "c19bc5a0c08447b418c444dd70a44a49f4107c693d1820b0cdd39fcc69fbf519",
+      "verdict": "Unknown"
+    },
+    "an_array_or_an_address_meets_the_nonnull_arm#05": {
+      "contracts": "release+openssl/x509+openssl/x509_store",
+      "contracts_sha256": "bebe5a96666a53f1db2a924b2472becdafd62b867f5fde6ce24c8c6b6b8406c5",
+      "diagnostics": [],
+      "entry": "t",
+      "rule_citation": null,
+      "source_sha256": "9b12354c1179454b7cf1b73ef154974ecb2db38562c3544ef825e9e3b910f836",
+      "verdict": "Safe"
+    },
+    "an_array_or_an_address_meets_the_nonnull_arm#06": {
+      "contracts": "release+openssl/x509+openssl/x509_store",
+      "contracts_sha256": "bebe5a96666a53f1db2a924b2472becdafd62b867f5fde6ce24c8c6b6b8406c5",
+      "diagnostics": [
+        "unsupported:call to uncontracted function `X509_NAME_oneline`"
+      ],
+      "entry": "t",
+      "rule_citation": null,
+      "source_sha256": "78ffe75a298f2adc36689f1dea1c96f83e32f26226e69a3f5b3efa53fbc6eea9",
+      "verdict": "Unknown"
+    },
+    "an_array_or_an_address_meets_the_nonnull_arm#07": {
+      "contracts": "release+openssl/x509+openssl/x509_store",
+      "contracts_sha256": "bebe5a96666a53f1db2a924b2472becdafd62b867f5fde6ce24c8c6b6b8406c5",
+      "diagnostics": [],
+      "entry": "t",
+      "rule_citation": null,
+      "source_sha256": "5c7ae1ec39e8d1741a2f01615db8ebaacbf91cd3e2acc0f0fea91219a4ff8579",
+      "verdict": "Safe"
+    },
+    "an_array_or_an_address_meets_the_nonnull_arm#08": {
+      "contracts": "release+openssl/x509+openssl/x509_store",
+      "contracts_sha256": "bebe5a96666a53f1db2a924b2472becdafd62b867f5fde6ce24c8c6b6b8406c5",
+      "diagnostics": [
+        "unsupported:call to uncontracted function `X509_NAME_oneline`"
+      ],
+      "entry": "t",
+      "rule_citation": null,
+      "source_sha256": "3649c42ec5649c54856b964442c86357ce4a6d7a15d6bf719f1cb8beace455f7",
+      "verdict": "Unknown"
+    },
+    "an_array_or_an_address_meets_the_nonnull_arm#09": {
+      "contracts": "release+openssl/x509+openssl/x509_store",
+      "contracts_sha256": "bebe5a96666a53f1db2a924b2472becdafd62b867f5fde6ce24c8c6b6b8406c5",
+      "diagnostics": [],
+      "entry": "t",
+      "rule_citation": null,
+      "source_sha256": "177c5d4508bfc172fa636b38c266552683c2c19d21f3a4f88deb3c2ea64242b1",
+      "verdict": "Safe"
+    },
+    "an_array_or_an_address_meets_the_nonnull_arm#10": {
+      "contracts": "release+openssl/x509+openssl/x509_store",
+      "contracts_sha256": "bebe5a96666a53f1db2a924b2472becdafd62b867f5fde6ce24c8c6b6b8406c5",
+      "diagnostics": [
+        "unsupported:call to uncontracted function `X509_NAME_oneline`"
+      ],
+      "entry": "t",
+      "rule_citation": null,
+      "source_sha256": "8dd591c55f3dfb4ae94f4169cf30f99930aa8465f1235bdfcfe8a90b8f6d888e",
+      "verdict": "Unknown"
+    },
+    "every_other_actual_withdraws_the_declaration#01": {
+      "contracts": "release+openssl/x509+openssl/x509_store",
+      "contracts_sha256": "bebe5a96666a53f1db2a924b2472becdafd62b867f5fde6ce24c8c6b6b8406c5",
+      "diagnostics": [
+        "unsupported:call to `X509_NAME_oneline` outside its declared literal-argument premise"
+      ],
+      "entry": "t",
+      "rule_citation": null,
+      "source_sha256": "2c565627c59644fd1b8b9c8acb6aaf08265a273cd6a1127ac269c1f9ade4e95f",
+      "verdict": "Unknown"
+    },
+    "every_other_actual_withdraws_the_declaration#02": {
+      "contracts": "release+openssl/x509+openssl/x509_store",
+      "contracts_sha256": "bebe5a96666a53f1db2a924b2472becdafd62b867f5fde6ce24c8c6b6b8406c5",
+      "diagnostics": [
+        "unsupported:call to `X509_NAME_oneline` outside its declared literal-argument premise"
+      ],
+      "entry": "t",
+      "rule_citation": null,
+      "source_sha256": "84183842d7b51efda2a55344f7730d0f132123e9d459645b3f5fc3733e2c0c61",
+      "verdict": "Unknown"
+    },
+    "every_other_actual_withdraws_the_declaration#03": {
+      "contracts": "release+openssl/x509+openssl/x509_store",
+      "contracts_sha256": "bebe5a96666a53f1db2a924b2472becdafd62b867f5fde6ce24c8c6b6b8406c5",
+      "diagnostics": [
+        "unsupported:call to `X509_NAME_oneline` outside its declared literal-argument premise"
+      ],
+      "entry": "t",
+      "rule_citation": null,
+      "source_sha256": "066e99b362165bb4fc1b9b7017981a7814e6298f7023f8660581c9f6aa72c873",
+      "verdict": "Unknown"
+    },
+    "every_other_actual_withdraws_the_declaration#04": {
+      "contracts": "release+openssl/x509+openssl/x509_store",
+      "contracts_sha256": "bebe5a96666a53f1db2a924b2472becdafd62b867f5fde6ce24c8c6b6b8406c5",
+      "diagnostics": [
+        "unsupported:call to `X509_NAME_oneline` outside its declared literal-argument premise"
+      ],
+      "entry": "t",
+      "rule_citation": null,
+      "source_sha256": "fd663719fdb2efde67cc9f70cde3461c667b277b7ce97cb6c8b39c6aa8ad5451",
+      "verdict": "Unknown"
+    },
+    "every_other_actual_withdraws_the_declaration#05": {
+      "contracts": "release+openssl/x509+openssl/x509_store",
+      "contracts_sha256": "bebe5a96666a53f1db2a924b2472becdafd62b867f5fde6ce24c8c6b6b8406c5",
+      "diagnostics": [
+        "unsupported:call to `X509_NAME_oneline` outside its declared literal-argument premise"
+      ],
+      "entry": "t",
+      "rule_citation": null,
+      "source_sha256": "57573aa1f08e7ab630115565abb4683f1fdd75e8f34c6e08bb29092c5b900ddc",
+      "verdict": "Unknown"
+    },
+    "every_other_actual_withdraws_the_declaration#06": {
+      "contracts": "release+openssl/x509+openssl/x509_store",
+      "contracts_sha256": "bebe5a96666a53f1db2a924b2472becdafd62b867f5fde6ce24c8c6b6b8406c5",
+      "diagnostics": [
+        "unsupported:call to `X509_NAME_oneline` outside its declared literal-argument premise"
+      ],
+      "entry": "t",
+      "rule_citation": null,
+      "source_sha256": "9114c821bc9c4ce7a27cd94f99ca8761abbd8e4e3d62004c722b151cb4f21a52",
+      "verdict": "Unknown"
+    },
+    "every_other_actual_withdraws_the_declaration#07": {
+      "contracts": "release+openssl/x509+openssl/x509_store",
+      "contracts_sha256": "bebe5a96666a53f1db2a924b2472becdafd62b867f5fde6ce24c8c6b6b8406c5",
+      "diagnostics": [
+        "UnknownAlias { variable: \"pointer\" }",
+        "unsupported:call to `X509_NAME_oneline` outside its declared literal-argument premise"
+      ],
+      "entry": "t",
+      "rule_citation": null,
+      "source_sha256": "8d45f0608cf71ae114381f7e49275273140acdb9f9c3e45a9abc45c23b7db2e9",
+      "verdict": "Unknown"
+    },
+    "the_result_is_an_alias_never_an_allocation#01": {
+      "contracts": "release+openssl/x509+openssl/x509_store",
+      "contracts_sha256": "bebe5a96666a53f1db2a924b2472becdafd62b867f5fde6ce24c8c6b6b8406c5",
+      "diagnostics": [
+        "UnknownAlias { variable: \"line\" }"
+      ],
+      "entry": "t",
+      "rule_citation": null,
+      "source_sha256": "ae39be715eb48e557951f73d8e31337a78d4b1f12b86f6cadec05330257fda66",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "openssl_nonnull_argument_premise"
+}
