@@ -163,6 +163,80 @@
       "source_sha256": "151b4b4f252b045c845c46f8a8f43b5aa7b39ed07d84461d8cd1d2eee35c533f",
       "verdict": "Safe"
     },
+    "migrated_k1_incremented": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "unmodeled increment or decrement expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f152a63bc89b29de11ea1a31406c7341f3c59e49c465202b71405c95815cf79f",
+      "verdict": "Unknown"
+    },
+    "migrated_k1_owned_local": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "dbb58a819753948ad63af4deee4fcd381e6867e97553fe5b0b21419d41610af9",
+      "verdict": "Safe"
+    },
+    "migrated_k1_owned_local_released_first": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"t\" }",
+        "UseAfterRelease { acquisition_line: 3 }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "db3f3f148c5648eaaf3ad7fafc53967f9881afa7409c92e6a5ae37ca930b02a2",
+      "verdict": "Unsafe"
+    },
+    "migrated_k1_released_after_the_address": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c78a092ca48d7e3f3b1ffc2cdbda629f65c32fd78e20a83e5cbb8de9ef1dbe0b",
+      "verdict": "Safe"
+    },
+    "migrated_k1_released_before_the_address": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"t\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5892a562a0dbd79b75ef553fdd441a2e1a4b385f3f8be33ee31651fa212081c8",
+      "verdict": "Unknown"
+    },
+    "migrated_k1_released_root_in_a_condition": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"t\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "bdc9a9533ac55150b01fe47daae13f0462d069674051b14375a09f93a4809864",
+      "verdict": "Unknown"
+    },
+    "migrated_k1_whole_address_elsewhere": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "call to uncontracted function `g`"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a1f005dc4baca7819a3a23c556951ad8194e3733bcaf00573c0ecf31cd59d37c",
+      "verdict": "Unknown"
+    },
     "refused_base_redeclared_in_an_inner_scope": {
       "contracts": "descriptor_generic+derived_result_generic",
       "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",

@@ -84,7 +84,11 @@ struct Run {
 }
 
 fn run(source: &str) -> Run {
-    let text = format!("{DECLARATIONS}\n{source}\n");
+    run_in(DECLARATIONS, source)
+}
+
+fn run_in(declarations: &str, source: &str) -> Run {
+    let text = format!("{declarations}\n{source}\n");
     let contracts = contracts();
     let outcome = analyze_unrestricted_c11(
         &C11TranslationUnit {
@@ -260,6 +264,51 @@ fn the_flow_obligation_decides_as_for_the_keyword_spelling() {
     }
 }
 
+/// `tests/k1_call_actual_access.rs`'s declarations, byte for byte, for the
+/// rows migrated from that unlocked suite.
+const K1_DECLARATIONS: &str = "\
+void *k_alloc(__SIZE_TYPE__ size); \
+void k_free(void *p); \
+__SIZE_TYPE__ d_len(const void *s); \
+void *d_copy(void *dst, const void *src, __SIZE_TYPE__ n); \
+void d_consume(void *p); \
+typedef union { char b[40]; long a; } mtx_t; \
+typedef struct t { mtx_t lock; long n; char *name; struct t *next; long a[4]; } t_t;";
+
+/// The rows of `tests/k1_call_actual_access.rs` (an unlocked legacy suite)
+/// that pinned this follow-up's residual and that rule 61b moves; migrated
+/// here, under this lock, rather than edited in place.
+const MIGRATED: &[(&str, &str)] = &[
+    (
+        "released_after_the_address",
+        "long w(t_t *t) {\n d_len(&(t)->n);\n k_free(t);\n return 0;\n}",
+    ),
+    (
+        "released_before_the_address",
+        "long w(t_t *t) {\n k_free(t);\n d_len(&(t)->n);\n return 0;\n}",
+    ),
+    (
+        "owned_local",
+        "long w(void) {\n t_t *t = k_alloc(sizeof *t);\n if (!t)\n  return 0;\n d_len(&(t)->n);\n k_free(t);\n return 0;\n}",
+    ),
+    (
+        "owned_local_released_first",
+        "long w(void) {\n t_t *t = k_alloc(sizeof *t);\n if (!t)\n  return 0;\n k_free(t);\n d_len(&(t)->n);\n return 0;\n}",
+    ),
+    (
+        "whole_address_elsewhere",
+        "void g(t_t **p);\nlong w(t_t *t) {\n g(&(t));\n d_len(&(t)->n);\n return 0;\n}",
+    ),
+    (
+        "incremented",
+        "long w(t_t *t) {\n (t)++;\n d_len(&(t)->n);\n return 0;\n}",
+    ),
+    (
+        "released_root_in_a_condition",
+        "long w(t_t *t) {\n k_free(t);\n if (d_len(&(t)->n))\n  return 1;\n return 0;\n}",
+    ),
+];
+
 /// Every case's verdict, complete diagnostic vector, source digest and
 /// contract digest, pinned by `locks/typedef_alias_member_address.verdicts.lock`.
 #[test]
@@ -275,23 +324,31 @@ fn verdict_lock_matches() {
     let mut cases = Vec::new();
     for (label, body) in ACCEPTED {
         let (alias, keyword) = spellings(body);
-        cases.push((format!("accepted_{label}"), alias));
-        cases.push((format!("control_keyword_{label}"), keyword));
+        cases.push((DECLARATIONS, format!("accepted_{label}"), alias));
+        cases.push((DECLARATIONS, format!("control_keyword_{label}"), keyword));
     }
     for (label, body) in AGREEING {
         let (alias, keyword) = spellings(body);
-        cases.push((format!("agreeing_{label}"), alias));
-        cases.push((format!("agreeing_keyword_{label}"), keyword));
+        cases.push((DECLARATIONS, format!("agreeing_{label}"), alias));
+        cases.push((DECLARATIONS, format!("agreeing_keyword_{label}"), keyword));
     }
     for (label, body) in REFUSED {
-        cases.push((format!("refused_{label}"), (*body).to_owned()));
+        cases.push((DECLARATIONS, format!("refused_{label}"), (*body).to_owned()));
     }
     cases.push((
+        DECLARATIONS,
         "accepted_forward_and_defining_alias".to_owned(),
         FORWARD.to_owned(),
     ));
-    for (id, source) in &cases {
-        let measured = run(source);
+    for (label, body) in MIGRATED {
+        cases.push((
+            K1_DECLARATIONS,
+            format!("migrated_k1_{label}"),
+            (*body).to_owned(),
+        ));
+    }
+    for (declarations, id, source) in &cases {
+        let measured = run_in(declarations, source);
         let verdict = match measured.status {
             AnalysisStatus::Safe => "Safe",
             AnalysisStatus::Unsafe => "Unsafe",
@@ -303,12 +360,12 @@ fn verdict_lock_matches() {
             "w",
             "descriptor_generic+derived_result_generic",
             &contracts_sha,
-            &format!("{DECLARATIONS}\n{source}\n"),
+            &format!("{declarations}\n{source}\n"),
             verdict,
             measured.descriptions,
         );
     }
-    assert_eq!(session.len(), 23);
+    assert_eq!(session.len(), 30);
     session.verify_or_emit(include_str!(
         "locks/typedef_alias_member_address.verdicts.lock"
     ));

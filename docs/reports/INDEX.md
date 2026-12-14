@@ -744,6 +744,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-06-gate-scope-read-census-floor](fq-06-gate-scope-read-census-floor/README.md) | FQ-06: GATE-SCOPE-READ-CENSUS-FLOOR |
 
+| [fq-21-k1-typedef-root-bound-member-address](fq-21-k1-typedef-root-bound-member-address/README.md) | FQ-21: rule W44 reads a member address through a struct-alias base |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [frame-holder-shadowed-name](archive/language-and-tooling/frame-holder-shadowed-name/README.md) | FRAME-HOLDER-SHADOWED-NAME |
