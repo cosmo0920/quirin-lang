@@ -36,7 +36,10 @@
 //!   pointer-valued path read whose every root the body never binds (the
 //!   loaded pointer is then outside the tracked graph) and which the
 //!   caller's `pointer_root` admits (constraint 5b's `may_bind` premise). An array member decaying to its address is an interior
-//!   address — a derived result (rule 5j) — and refuses.
+//!   address — a derived result (rule 5j) — and refuses. Card
+//!   K6-RETURN-IDENTITY-CAST: a top-level `qualifier`, `byte-view` or
+//!   `typed-view` cast of the returned value (rule 12h) is read as its
+//!   operand ([`strips_return_cast`]); every other class refuses.
 //! * **Call actual** ([`StatementIndex::argument`]): the actual at `index` of
 //!   the unique call of `callee` in the statement, read as a scalar value or,
 //!   with every root never bound, as a pointer-valued path read.
@@ -47,7 +50,8 @@
 
 use serde_json::Value;
 
-use crate::typed_access_path::{Reader, StatementIndex, StatementPlan, is_pointer};
+use crate::cast_semantics::ConversionClass;
+use crate::typed_access_path::{Reader, StatementIndex, StatementPlan, is_pointer, qual};
 use crate::typed_c_ast::{children, kind};
 use crate::typed_const_pointer_value::pointer_value;
 
@@ -147,6 +151,45 @@ fn strip_pointer_value(mut node: &Value) -> Option<&Value> {
             _ => return Some(node),
         }
         node = children(node).first()?;
+    }
+}
+
+/// Card **K6-RETURN-IDENTITY-CAST** (rule 10k (2), rule 12h (3)'s value
+/// position): whether a top-level explicit cast of a returned value is read
+/// as its operand. Only the identity-preserving classes the discharge names
+/// are: a `qualifier` conversion (the same pointee type, C11 6.3.2.3p2), a
+/// `byte-view` (an object pointer to `void *` or a character pointer,
+/// 6.3.2.3p1/p7) and a `typed-view` (back from `void *` or a character
+/// pointer), each with no `volatile` or `_Atomic` result pointee. A
+/// `punned-view`, a function pointer, an integer made a pointer, a null
+/// pointer and every other class keep the refusal
+/// (`QCore.ReturnCastView.stripsReturnCast`).
+pub(crate) fn strips_return_cast(class: ConversionClass, qualified_result: bool) -> bool {
+    !qualified_result
+        && matches!(
+            class,
+            ConversionClass::Qualifier | ConversionClass::ByteView | ConversionClass::TypedView
+        )
+}
+
+/// The operand of a returned value's top-level explicit cast (through
+/// parentheses) that [`strips_return_cast`] admits and whose result passes
+/// the positive pointer test; `None` for every other node.
+fn returned_cast_operand(mut node: &Value) -> Option<&Value> {
+    while kind(node) == "ParenExpr" {
+        node = children(node).first()?;
+    }
+    if kind(node) != "CStyleCastExpr" || !is_pointer(node) {
+        return None;
+    }
+    let class = crate::cast_semantics::classify_node(node)?;
+    let (_, qualifiers) = crate::cast_semantics::type_class(qual(node)?);
+    if !strips_return_cast(class, qualifiers.volatile || qualifiers.atomic) {
+        return None;
+    }
+    match children(node) {
+        [operand] => Some(operand),
+        _ => None,
     }
 }
 
@@ -350,7 +393,20 @@ impl StatementIndex {
     ) -> Option<StatementPlan> {
         let node = self.expression_node(texts, line)?;
         let mut reader = self.reader(&never_bound).recording(decisions);
-        let pointer = reader.value(node)?;
+        // Card K6-RETURN-IDENTITY-CAST: an identity-preserving cast of a
+        // returned pointer load is that load. `value` read no explicit cast,
+        // so this only answers a return the reader refused; the operand must
+        // be a pointer read, under the unchanged never-bound and not-`may_bind`
+        // root premise below.
+        let pointer = match returned_cast_operand(node) {
+            Some(operand) => {
+                if !reader.value(operand)? {
+                    return None;
+                }
+                true
+            }
+            None => reader.value(node)?,
+        };
         if pointer && !reader.roots_admit(&pointer_root) {
             return None;
         }
@@ -514,6 +570,7 @@ impl StatementIndex {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::decision_vectors;
     use crate::legacy_c::{CCompilerDialect, tokenize};
     use crate::typed_access_path::enter_source;
 
@@ -627,6 +684,129 @@ mod tests {
                     .is_none()
             );
         });
+    }
+
+    fn parse_class(name: &str) -> ConversionClass {
+        match name {
+            "qualifier" => ConversionClass::Qualifier,
+            "byteView" => ConversionClass::ByteView,
+            "typedView" => ConversionClass::TypedView,
+            "punnedView" => ConversionClass::PunnedView,
+            "functionPointer" => ConversionClass::FunctionPointer,
+            "functionObject" => ConversionClass::FunctionObject,
+            "integerToPointer" => ConversionClass::IntegerToPointer,
+            "nullPointer" => ConversionClass::NullPointer,
+            "pointerToInteger" => ConversionClass::PointerToInteger,
+            "scalar" => ConversionClass::Scalar,
+            "atomic" => ConversionClass::Atomic,
+            "unlisted" => ConversionClass::Unlisted,
+            other => panic!("unknown ConvClass `{other}`"),
+        }
+    }
+
+    /// Card K6-RETURN-IDENTITY-CAST: the single-source vectors
+    /// `QCore.Vectors.ReturnCastViewVectors` is generated from.
+    #[test]
+    fn k6_return_identity_cast_vectors_hold() {
+        let vf = decision_vectors::VectorFile::from_json(include_str!(
+            "../tests/vectors/return_identity_cast.vectors.json"
+        ));
+        let mut harness = vf.harness();
+        let actuals = harness.assert_table(
+            "return_identity_cast",
+            |row| strips_return_cast(parse_class(row.str("class")), row.bool("qualified_result")),
+            decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(actuals.len(), 14);
+        harness.finish();
+    }
+
+    fn returned(source: &str, expression: &str, pointer_root: fn(&str) -> bool) -> bool {
+        with_index(source, |index| {
+            let wanted = texts(expression);
+            let wanted = wanted.iter().map(String::as_str).collect::<Vec<_>>();
+            index
+                .returned(&wanted, 1, |_| true, pointer_root, None)
+                .is_some()
+        })
+    }
+
+    /// Card K6-RETURN-IDENTITY-CAST: an identity-preserving cast of a
+    /// returned pointer load reads as the load (rd_list_elem's shape);
+    /// every other class, and a root the premise refuses, keep the refusal.
+    #[test]
+    fn an_identity_cast_of_a_returned_load_is_the_load() {
+        let list = "struct L { void **elems; int cnt; struct S **items; char **names; \
+            __INTPTR_TYPE__ *nums; void (**fns)(void); volatile struct S **vols; }; struct S { int v; }; ";
+        let open = |_: &str| true;
+        for (function, expression) in [
+            (
+                "void *f(const struct L *l, int i) { return (void *)l->elems[i]; }",
+                "(void *)l->elems[i]",
+            ),
+            (
+                "void *f(const struct L *l, int i) { return ((void *)l->elems[i]); }",
+                "((void *)l->elems[i])",
+            ),
+            (
+                "struct S *f(struct L *l, int i) { return (struct S *)l->elems[i]; }",
+                "(struct S *)l->elems[i]",
+            ),
+            (
+                "char *f(struct L *l, int i) { return (char *)l->items[i]; }",
+                "(char *)l->items[i]",
+            ),
+            (
+                "const struct S *f(struct L *l, int i) { return (const struct S *)l->items[i]; }",
+                "(const struct S *)l->items[i]",
+            ),
+        ] {
+            let source = format!("{list}{function}");
+            assert!(returned(&source, expression, open), "{expression}");
+            // A root the pointer-return premise refuses (bound, released or
+            // named by `may_bind`) keeps the refusal through the cast.
+            assert!(
+                !returned(&source, expression, |name| name != "l"),
+                "{expression}"
+            );
+        }
+        for (function, expression) in [
+            // punned-view
+            (
+                "struct L *f(struct L *l, int i) { return (struct L *)l->items[i]; }",
+                "(struct L *)l->items[i]",
+            ),
+            // integer-to-pointer
+            (
+                "void *f(struct L *l, int i) { return (void *)l->nums[i]; }",
+                "(void *)l->nums[i]",
+            ),
+            // function-pointer
+            (
+                "void (*f(struct L *l, int i))(void) { return (void (*)(void))l->fns[i]; }",
+                "(void (*)(void))l->fns[i]",
+            ),
+            // function-object
+            (
+                "void *f(struct L *l, int i) { return (void *)l->fns[i]; }",
+                "(void *)l->fns[i]",
+            ),
+            // a volatile result pointee
+            (
+                "volatile struct S *f(struct L *l, int i) { return (volatile struct S *)l->items[i]; }",
+                "(volatile struct S *)l->items[i]",
+            ),
+            // a cast of a decayed array member: an interior address
+            (
+                "struct M { char name[8]; }; char *f(struct M *m) { return (char *)m->name; }",
+                "(char *)m->name",
+            ),
+            // a cast of a plain name: no load
+            ("void *f(struct L *l) { return (void *)l; }", "(void *)l"),
+        ] {
+            let source = format!("{list}{function}");
+            assert!(!returned(&source, expression, open), "{expression}");
+        }
     }
 
     #[test]

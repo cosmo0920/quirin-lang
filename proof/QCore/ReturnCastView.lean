@@ -136,4 +136,85 @@ theorem a_removed_view_is_its_place (transfer : Int → Int) (c : ConvClass) (ta
     (h : convert transfer c target v = .value v') : identityOf v' = identityOf v :=
   view_preserves_identity transfer c target v v' hc h
 
+/-! ## A returned load under an identity cast (card K6-RETURN-IDENTITY-CAST, rule 10k (2))
+
+The typed return reader reads a top-level explicit cast of a returned value
+as its operand only for a `qualifier`, `byte-view` or `typed-view` class with
+no `volatile` or `_Atomic` result pointee
+(`typed_access_positions::strips_return_cast`, bound by the single-source
+`crates/qcore-c-gateway/tests/vectors/return_identity_cast.vectors.json`,
+generated as `QCore.Vectors.ReturnCastViewVectors`). The operand is then read by the unchanged
+reader under the unchanged never-bound, not-`may_bind` root premise. -/
+
+/-- The classes a returned cast is read through. -/
+def stripsReturnClass : ConvClass → Bool
+  | .qualifier => true
+  | .byteView => true
+  | .typedView => true
+  | _ => false
+
+/-- Rule 10k (2)'s decision for a top-level cast of a returned value;
+`qualifiedResult` is a `volatile` or `_Atomic` result pointee. -/
+def stripsReturnCast (c : ConvClass) (qualifiedResult : Bool) : Bool :=
+  !qualifiedResult && stripsReturnClass c
+
+/-- Only the three identity-preserving classes the rule names are read
+through. -/
+theorem only_identity_classes_are_stripped (c : ConvClass) (q : Bool)
+    (h : stripsReturnCast c q = true) :
+    c = .qualifier ∨ c = .byteView ∨ c = .typedView := by
+  cases q <;> cases c <;> simp_all [stripsReturnCast, stripsReturnClass]
+
+/-- A `volatile` or `_Atomic` result pointee keeps the refusal. -/
+theorem a_qualified_result_keeps_the_refusal (c : ConvClass) :
+    stripsReturnCast c true = false := by
+  simp [stripsReturnCast]
+
+/-- A function pointer, a function/object conversion, an integer made a
+pointer, a null pointer and a punned view keep the refusal. -/
+theorem a_non_identity_cast_keeps_the_refusal (c : ConvClass) (q : Bool)
+    (hc : c = .functionPointer ∨ c = .functionObject ∨ c = .integerToPointer ∨
+      c = .nullPointer ∨ c = .punnedView) :
+    stripsReturnCast c q = false := by
+  rcases hc with rfl | rfl | rfl | rfl | rfl <;> simp [stripsReturnCast, stripsReturnClass]
+
+/-- A stripped cast returns the identity its operand carries: the caller is
+handed exactly the pointer the uncast return hands it. -/
+theorem a_stripped_cast_returns_the_same_identity (transfer : Int → Int) (c : ConvClass)
+    (q : Bool) (target : Pointee) (v v' : Val) (h : stripsReturnCast c q = true)
+    (hv : convert transfer c target v = .value v') : identityOf v' = identityOf v := by
+  have hc := only_identity_classes_are_stripped c q h
+  rcases hc with rfl | rfl | rfl
+  · exact view_preserves_identity transfer .qualifier target v v' (by simp) hv
+  · exact view_preserves_identity transfer .byteView target v v' (by simp) hv
+  · exact view_preserves_identity transfer .typedView target v v' (by simp) hv
+
+/-- The return reader through a cast: the operand's read when the cast is
+stripped, the refusal otherwise. -/
+def readReturnCast {α β : Type} (read : α → Option β) (c : ConvClass) (q : Bool)
+    (operand : α) : Option β :=
+  if stripsReturnCast c q then read operand else none
+
+/-- A stripped cast is read exactly as its operand: every refusal of the
+operand's read (a released or tracked root, an interior address, a scalar
+operand) stands. -/
+theorem a_stripped_cast_is_its_operand {α β : Type} (read : α → Option β) (c : ConvClass)
+    (q : Bool) (x : α) (h : stripsReturnCast c q = true) :
+    readReturnCast read c q x = read x := by
+  simp [readReturnCast, h]
+
+/-- Every other cast keeps the refusal it had before the card. -/
+theorem a_kept_cast_refuses {α β : Type} (read : α → Option β) (c : ConvClass) (q : Bool)
+    (x : α) (h : stripsReturnCast c q = false) : readReturnCast read c q x = none := by
+  simp [readReturnCast, h]
+
+/-- The reading only adds answers: whatever it admits, the operand's read
+admits. -/
+theorem the_cast_reading_only_adds {α β : Type} (read : α → Option β) (c : ConvClass)
+    (q : Bool) (x : α) (y : β) (h : readReturnCast read c q x = some y) : read x = some y := by
+  unfold readReturnCast at h
+  split at h
+  · exact h
+  · cases h
+
 end QCore.ReturnCastView
