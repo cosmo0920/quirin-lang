@@ -6906,6 +6906,21 @@ own anchor here.
     `IDENTITY_VECTORS`, `resolve_vectors_hold` = `RESOLVE_VECTORS`);
     `tests/log_print_member_contracts.rs`;
     [report](../reports/member-closure-definition-identity/README.md).
+    **Internal linkage by prior `static` declaration** (card
+    MEMBER-CLOSURE-INTERNAL-BY-PRIOR-DECLARATION, amended in place):
+    `MemberFacts::internal` records a function definition as internal not only
+    when its own `storageClass` is `static`, but also when any earlier
+    declaration in its Clang `previousDecl` chain (file-scope or block-scope
+    redeclaration, C11 6.2.2p3–5) is `static` (`decl_is_internal`,
+    `MemberFacts::note_function_decl`). Such a definition is qualified as its
+    unit's static (`name@ID`) rather than `@external`, and its `Formal` is
+    scoped to its own unit. `QCore.MemberDefinitionIdentity`
+    (`static_decl_is_internal`, `prior_static_makes_redecl_internal`,
+    `external_without_prior_static_is_not_internal`,
+    `prior_internal_never_read_by_name_in_other_unit`,
+    `linkage_vectors_hold` = `LINKAGE_VECTORS`);
+    `tests/log_print_member_contracts.rs`;
+    [report](../reports/fq-03-member-closure-internal-by-prior-declara/README.md).
 
     **A callback slot of an opaque record** (card
     OPENSSL-SSL-CTX-CALLBACK-SLOTS, amended in place; contract specification

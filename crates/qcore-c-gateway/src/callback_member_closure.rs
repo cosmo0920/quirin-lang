@@ -504,7 +504,50 @@ pub struct MemberFacts {
     /// Each enumeration's enumerators, by its declaration id (build state).
     #[serde(skip)]
     enum_members: BTreeMap<String, Vec<(String, i64)>>,
+    /// Card MEMBER-CLOSURE-INTERNAL-BY-PRIOR-DECLARATION (rule 12n): Clang AST
+    /// node ids of `FunctionDecl` declarations in this unit known to have
+    /// internal linkage, directly (`storageClass == "static"`) or through a
+    /// `previousDecl` chain from an earlier `static` declaration (C11 6.2.2p3-5)
+    /// (build state).
+    #[serde(skip)]
+    internal_decls: BTreeSet<String>,
 }
+
+/// Card **MEMBER-CLOSURE-INTERNAL-BY-PRIOR-DECLARATION** (rule 12n;
+/// `QCore.MemberDefinitionIdentity.declIsInternal`): whether a `FunctionDecl`
+/// has internal linkage under C11 6.2.2p3-5 — either its own `storageClass`
+/// is `static`, or its `previousDecl` refers to an earlier internal
+/// declaration in the unit.
+#[must_use]
+pub fn decl_is_internal(
+    prior_internal: &BTreeSet<String>,
+    is_static: bool,
+    previous_decl: Option<&str>,
+) -> bool {
+    is_static || previous_decl.is_some_and(|prev| prior_internal.contains(prev))
+}
+
+/// `LINKAGE_VECTORS` (`QCore.MemberDefinitionIdentity.linkageVectors`): a
+/// sequence of `(id, previousDecl, is_static)` `FunctionDecl` nodes in source
+/// order and whether the final declaration has internal linkage.
+#[cfg(test)]
+#[allow(clippy::type_complexity)]
+pub(crate) const LINKAGE_VECTORS: &[(&[(&str, Option<&str>, bool)], bool)] = &[
+    (&[("0x1", None, true)], true),
+    (&[("0x1", None, false)], false),
+    (&[("0x1", None, true), ("0x2", Some("0x1"), false)], true),
+    (
+        &[
+            ("0x1", None, true),
+            ("0x2", Some("0x1"), false),
+            ("0x3", Some("0x2"), false),
+        ],
+        true,
+    ),
+    (&[("0x1", None, false), ("0x2", Some("0x1"), false)], false),
+    (&[("0x1", None, true), ("0x2", None, false)], false),
+    (&[("0x2", Some("0x99"), false)], false),
+];
 
 /// Card **OP-APP-RK-CALLBACKS-VIA-POLL-CB** (rule 12n, Q3): a record's
 /// fields as member keys read them.
@@ -1679,6 +1722,16 @@ impl MemberFacts {
         }
     }
 
+    fn note_function_decl(&mut self, node: &Value) -> bool {
+        let is_static = node["storageClass"].as_str() == Some("static");
+        let previous_decl = node["previousDecl"].as_str();
+        let is_internal = decl_is_internal(&self.internal_decls, is_static, previous_decl);
+        if is_internal && let Some(id) = node["id"].as_str() {
+            self.internal_decls.insert(id.to_owned());
+        }
+        is_internal
+    }
+
     /// Read one top-level declaration.
     pub fn collect(&mut self, node: &Value) {
         self.collect_enumerators(node);
@@ -1708,6 +1761,7 @@ impl MemberFacts {
                 }
             }
             "FunctionDecl" => {
+                let is_internal = self.note_function_decl(node);
                 let Some(name) = node["name"].as_str() else {
                     return;
                 };
@@ -1717,7 +1771,7 @@ impl MemberFacts {
                 else {
                     return;
                 };
-                if node["storageClass"].as_str() == Some("static") {
+                if is_internal {
                     self.internal.insert(name.to_owned());
                 }
                 let parameters = children(node)
@@ -1891,6 +1945,12 @@ impl MemberFacts {
                         "an address into the union converted to another pointer type",
                     );
                 }
+                for child in children(node) {
+                    self.walk(child, enclosing);
+                }
+            }
+            "FunctionDecl" => {
+                self.note_function_decl(node);
                 for child in children(node) {
                     self.walk(child, enclosing);
                 }
@@ -3259,5 +3319,59 @@ mod tests {
             closure(&[&facts], "op_s.op_cb"),
             Ok(BTreeSet::from(["handler".to_owned()]))
         );
+    }
+
+    #[test]
+    fn linkage_vectors_hold() {
+        for (decls, expected) in LINKAGE_VECTORS {
+            let mut prior = BTreeSet::new();
+            let mut last = false;
+            for (id, prev, is_static) in *decls {
+                last = decl_is_internal(&prior, *is_static, *prev);
+                if last {
+                    prior.insert((*id).to_owned());
+                }
+            }
+            assert_eq!(last, *expected, "{decls:?}");
+        }
+        assert_eq!(LINKAGE_VECTORS.len(), 7);
+    }
+
+    #[test]
+    fn prior_static_declaration_makes_definition_internal() {
+        let mut facts = MemberFacts::default();
+        // static int f(void); int f(void); int f(void) { return 0; }
+        facts.collect(&ast(
+            r#"{"id":"0x1","kind":"FunctionDecl","name":"f","storageClass":"static"}"#,
+        ));
+        // Prototype alone does not record a definition.
+        assert!(!facts.internal.contains("f"));
+        facts.collect(&ast(
+            r#"{"id":"0x2","kind":"FunctionDecl","name":"f","previousDecl":"0x1"}"#,
+        ));
+        assert!(!facts.internal.contains("f"));
+        facts.collect(&ast(
+            r#"{"id":"0x3","kind":"FunctionDecl","name":"f","previousDecl":"0x2","inner":[{"kind":"CompoundStmt"}]}"#,
+        ));
+        assert!(facts.internal.contains("f"));
+
+        // External prototype + definition stays non-internal.
+        facts.collect(&ast(r#"{"id":"0x10","kind":"FunctionDecl","name":"ext"}"#));
+        facts.collect(&ast(
+            r#"{"id":"0x11","kind":"FunctionDecl","name":"ext","previousDecl":"0x10","inner":[{"kind":"CompoundStmt"}]}"#,
+        ));
+        assert!(!facts.internal.contains("ext"));
+
+        // Static prototype with block-scope extern redeclaration before definition.
+        facts.collect(&ast(
+            r#"{"id":"0x20","kind":"FunctionDecl","name":"blk","storageClass":"static"}"#,
+        ));
+        facts.collect(&ast(
+            r#"{"id":"0x21","kind":"FunctionDecl","name":"caller","inner":[{"kind":"CompoundStmt","inner":[{"kind":"DeclStmt","inner":[{"id":"0x22","kind":"FunctionDecl","name":"blk","storageClass":"extern","previousDecl":"0x20"}]}]}]}"#,
+        ));
+        facts.collect(&ast(
+            r#"{"id":"0x23","kind":"FunctionDecl","name":"blk","previousDecl":"0x22","inner":[{"kind":"CompoundStmt"}]}"#,
+        ));
+        assert!(facts.internal.contains("blk"));
     }
 }

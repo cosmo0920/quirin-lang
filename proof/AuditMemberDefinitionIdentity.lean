@@ -31,3 +31,8 @@ static are the reading's extraction premise (rule 28), not modelled here. -/
 #print axioms QCore.MemberDefinitionIdentity.a_shadowed_external_is_never_read_by_name
 #print axioms QCore.MemberDefinitionIdentity.vectors_hold
 #print axioms QCore.MemberDefinitionIdentity.resolve_vectors_hold
+#print axioms QCore.MemberDefinitionIdentity.static_decl_is_internal
+#print axioms QCore.MemberDefinitionIdentity.prior_static_makes_redecl_internal
+#print axioms QCore.MemberDefinitionIdentity.external_without_prior_static_is_not_internal
+#print axioms QCore.MemberDefinitionIdentity.prior_internal_never_read_by_name_in_other_unit
+#print axioms QCore.MemberDefinitionIdentity.linkage_vectors_hold

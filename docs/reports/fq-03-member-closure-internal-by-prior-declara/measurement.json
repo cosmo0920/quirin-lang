@@ -1,0 +1,54 @@
+{
+ "card": "MEMBER-CLOSURE-INTERNAL-BY-PRIOR-DECLARATION",
+ "fluent_bit": "046accf6",
+ "revisions": {
+  "base": "56f0bf31b",
+  "tip": "1270f18bf"
+ },
+ "runs": {
+  "base/system": {
+   "exit": "0",
+   "totals": {
+    "Unknown": 271,
+    "Safe": 165,
+    "Pending": 8,
+    "Unsafe": 4
+   },
+   "report_sha256": "ca182c8320c5e41f1163cc5abfdb04449aa7902e716d30f9e01ef94cbdb2e344",
+   "binary_sha256": "ccf9951341ef21c2216f22b2308af26835a17eeed9556360f4448b91b5c81b96"
+  },
+  "base/optin": {
+   "exit": "0",
+   "totals": {
+    "Unknown": 3613,
+    "Safe": 1163,
+    "Unsafe": 21,
+    "Pending": 7
+   },
+   "report_sha256": "808f130f27d253e74c8d7de2ec10d618f0496c5b01ca04f2db6a540f7be852c5",
+   "binary_sha256": "ccf9951341ef21c2216f22b2308af26835a17eeed9556360f4448b91b5c81b96"
+  },
+  "tip/system": {
+   "exit": "0",
+   "totals": {
+    "Unknown": 271,
+    "Safe": 165,
+    "Pending": 8,
+    "Unsafe": 4
+   },
+   "report_sha256": "6da1fb5da168879bacf3ac9efc97549f22f80de6b8696408311e7ac7cbf27124",
+   "binary_sha256": "67560fe2818bbcc3d6dfeab5779d1483b3137a96504dd46721827962f25d8ac8"
+  },
+  "tip/optin": {
+   "exit": "0",
+   "totals": {
+    "Unknown": 3613,
+    "Safe": 1163,
+    "Unsafe": 21,
+    "Pending": 7
+   },
+   "report_sha256": "3a00ac5f1cf9f3cd3f44b873fa18f35046d6de9b7d334be41388882d9ce9c1fb",
+   "binary_sha256": "67560fe2818bbcc3d6dfeab5779d1483b3137a96504dd46721827962f25d8ac8"
+  }
+ }
+}

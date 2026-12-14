@@ -738,6 +738,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-02-g1-wm-mixed-size-route-control](fq-02-g1-wm-mixed-size-route-control/README.md) | FQ-02: G1-WM-MIXED-SIZE-ROUTE-CONTROL |
 
+| [fq-03-member-closure-internal-by-prior-declara](fq-03-member-closure-internal-by-prior-declara/README.md) | MEMBER-CLOSURE-INTERNAL-BY-PRIOR-DECLARATION (card FQ-03) |
+
 | [fq-04-return-ast-route-reversed-subscript-dere](fq-04-return-ast-route-reversed-subscript-dere/README.md) | FQ-04 (`RETURN-AST-ROUTE-REVERSED-SUBSCRIPT-DEREF`): `return n[q[0]];` is admitted by family S's untracked branch, not an older Clang-AST route |
 
 | [fq-05-return-call-actual-null-untracked-root](fq-05-return-call-actual-null-untracked-root/README.md) | FQ-05: RETURN-CALL-ACTUAL-NULL-UNTRACKED-ROOT |
