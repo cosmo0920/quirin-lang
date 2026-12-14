@@ -1,0 +1,17 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-15",
+ "base": "b5b08dea4",
+ "measured_tip": "2f484c641",
+ "profiles": [],
+ "increment_paragraph": "**FQ-15 (P0-UNIT-TEST-ASSERTION-PATH-LEAKS)** (USER DIRECTION 2026-12-13: \"Launch a card for the remaining named followups\"; [report](../../reports/fq-15-p0-unit-test-assertion-path-leaks/README.md); base `b5b08dea4`). The follow-up's three provisional Unsafe librdkafka unit tests leak on an `RD_UT_ASSERT` failure return behind a condition calling an uncontracted function. `ut_testSameSubscriptions` is already Unknown with no leak at base (SETTLED-LEAK-OTHER-REFUSAL-SCHEDULE's rule 84 found no witness). For the acknowledge tests the card takes the follow-up's first discharge, the condition callee's body: `qcore-provider-librdkafka` declares `ut_ack_get_type` (`rdunittest_acknowledge.c:195-221`, static) in `librdkafka/topic_partition_constructors.qv`, every parameter borrowed, a scalar `i32` result (the enumeration has the negative enumerator `-1`), naming `rk_plugin_callback_closure` as its partition release does; one trusted assumption, pinned at 046accf6, 1a9b0d532 and 66910c10 (257 pinned), premise census 224. Its body returns `-99`, no enumerator, when the lookup misses, so every assertion on it can fail: the failing `return 1` is a path of the function, taken exactly when the test fails. Measured unit-scoped (`current --selection`, the two units, Fluent Bit 046accf6, one base binary on each side's own tree): 6 / 102 / 2 Safe / Unknown / Unsafe at both revisions, no status move; 31 leaves leave 11 rows of `rdunittest_acknowledge.c` (26 condition refusals, 5 `interior-borrow-ended`); every leak stays. `ut_case_acknowledge_accept` (`:264`) now rests on no refused test; `ut_case_acknowledge_multiple_partitions`' three leaks (`:541`, `:545`) sit behind `err` from the uncontracted `rd_kafka_share_acknowledge_type`, whose body returns error codes, not behind `ut_ack_get_type` as the follow-up said. Both stay provisional Unsafe as test-failure leaks of the test's own messages (CURRENT-UNSAFE-TRIAGE's class), not upstream defects. No analyser, rule or Lean change. Controls `tests/assertion_condition_callee.rs` with its verdict lock. Pinned routes not runnable on the host.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "P0-UNIT-TEST-ASSERTION-PATH-LEAKS",
+   "operation": "retire",
+   "why": "DISCHARGE (FQ-15, base b5b08dea4, tip 2f484c641, Fluent Bit 046accf6): the failing branches' feasibility is validated from the condition callees' bodies. ut_ack_get_type is declared in qcore-provider-librdkafka (topic_partition_constructors.qv; borrowed parameters, scalar i32 result, rk_plugin_callback_closure; pinned at 046accf6, 1a9b0d532, 66910c10) and its body returns -99, no enumerator, when the lookup misses, so ut_case_acknowledge_accept's :264 leak now rests on no refused test. ut_case_acknowledge_multiple_partitions' leaks (:541, :545) sit behind err from rd_kafka_share_acknowledge_type, whose body returns error codes (rdkafka_share_acknowledgement.c:1012-1041). Both stay provisional Unsafe as test-failure leaks of the test's own messages, not upstream defects. ut_testSameSubscriptions was already Unknown with no leak (SETTLED-LEAK-OTHER-REFUSAL-SCHEDULE's rule 84). Unit-scoped current --selection: no status move, 31 leaves removed from 11 acknowledge rows, every leak kept. Controls: crates/qcore-c-gateway/tests/assertion_condition_callee.rs.",
+   "source": "docs/reports/fq-15-p0-unit-test-assertion-path-leaks/README.md"
+  }
+ ]
+}

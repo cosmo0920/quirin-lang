@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "name": "fq-15-p0-unit-test-assertion-path-leaks",
+  "description": "FQ-15: the two units holding the three PRIORITY0 assertion-path leak rows",
+  "groups": [
+    {"library": "librdkafka", "files": ["lib/librdkafka-2.15.0/src/rdkafka_sticky_assignor.c", "lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c"]}
+  ]
+}

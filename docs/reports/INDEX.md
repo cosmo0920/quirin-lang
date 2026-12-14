@@ -734,6 +734,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [forget-published-stale-mark](forget-published-stale-mark/README.md) | FORGET-PUBLISHED-STALE-MARK: rule 43's forget reads the may-published set, so it is monotone |
 
+| [fq-15-p0-unit-test-assertion-path-leaks](fq-15-p0-unit-test-assertion-path-leaks/README.md) | FQ-15: P0-UNIT-TEST-ASSERTION-PATH-LEAKS |
+
 | [frame-holder-shadowed-name](archive/language-and-tooling/frame-holder-shadowed-name/README.md) | FRAME-HOLDER-SHADOWED-NAME |
 
 | [ft-1-followup-triage](ft-1-followup-triage/README.md) | FT-1: Follow-up triage (indices 0–292) |

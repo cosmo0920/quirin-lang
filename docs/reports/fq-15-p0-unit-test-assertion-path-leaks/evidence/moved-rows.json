@@ -1,0 +1,368 @@
+{
+ "base": {
+  "binary_sha256": "8909d60907fe00e21ef40288eea740c9508a806b81b8f0875ebde6051bd12192",
+  "diagnostic_counts": {
+   "leak": 4,
+   "unknown_alias": 89,
+   "unsupported": 1275
+  },
+  "end": "2026-12-14T02:26:26Z",
+  "exit": 0,
+  "start": "2026-12-14T00:16:00Z",
+  "status_counts": {
+   "Safe": 6,
+   "Unknown": 102,
+   "Unsafe": 2,
+   "not_projected": 2
+  },
+  "tree": "git archive b5b08dea4"
+ },
+ "changed_rows": [
+  {
+   "added": [],
+   "base": "Unsafe",
+   "file": "rdunittest_acknowledge.c",
+   "function": "ut_case_acknowledge_accept",
+   "removed": [
+    {
+     "category": "unsupported",
+     "description": "call to uncontracted function `ut_ack_get_type` in branch condition",
+     "line": 19693,
+     "origin": "lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:264"
+    },
+    {
+     "category": "unsupported",
+     "description": "call to uncontracted function `ut_ack_get_type` in branch condition",
+     "line": 19696,
+     "origin": "lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:274"
+    },
+    {
+     "category": "unsupported",
+     "description": "call to uncontracted function `ut_ack_get_type` in branch condition",
+     "line": 19697,
+     "origin": "lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:279"
+    },
+    {
+     "category": "unsupported",
+     "description": "call to uncontracted function `ut_ack_get_type` in branch condition",
+     "line": 19698,
+     "origin": "lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:282"
+    }
+   ],
+   "tip": "Unsafe"
+  },
+  {
+   "added": [],
+   "base": "Unsafe",
+   "file": "rdunittest_acknowledge.c",
+   "function": "ut_case_acknowledge_multiple_partitions",
+   "removed": [
+    {
+     "category": "unsupported",
+     "description": "call to uncontracted function `ut_ack_get_type` in branch condition",
+     "line": 19813,
+     "origin": "lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:554"
+    },
+    {
+     "category": "unsupported",
+     "description": "call to uncontracted function `ut_ack_get_type` in branch condition",
+     "line": 19814,
+     "origin": "lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:557"
+    },
+    {
+     "category": "unsupported",
+     "description": "call to uncontracted function `ut_ack_get_type` in branch condition",
+     "line": 19815,
+     "origin": "lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:560"
+    },
+    {
+     "category": "unsupported",
+     "description": "call to uncontracted function `ut_ack_get_type` in branch condition",
+     "line": 19816,
+     "origin": "lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:565"
+    },
+    {
+     "category": "unsupported",
+     "description": "call to uncontracted function `ut_ack_get_type` in branch condition",
+     "line": 19817,
+     "origin": "lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:568"
+    },
+    {
+     "category": "unsupported",
+     "description": "use of `topic1` after its object moved or its parent changed (interior-borrow-ended)",
+     "line": 19815,
+     "origin": "lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:560"
+    },
+    {
+     "category": "unsupported",
+     "description": "use of `topic2` after its object moved or its parent changed (interior-borrow-ended)",
+     "line": 19813,
+     "origin": "lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:554"
+    },
+    {
+     "category": "unsupported",
+     "description": "use of `topic2` after its object moved or its parent changed (interior-borrow-ended)",
+     "line": 19814,
+     "origin": "lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:557"
+    },
+    {
+     "category": "unsupported",
+     "description": "use of `topic2` after its object moved or its parent changed (interior-borrow-ended)",
+     "line": 19816,
+     "origin": "lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:565"
+    },
+    {
+     "category": "unsupported",
+     "description": "use of `topic2` after its object moved or its parent changed (interior-borrow-ended)",
+     "line": 19817,
+     "origin": "lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:568"
+    }
+   ],
+   "tip": "Unsafe"
+  },
+  {
+   "added": [],
+   "base": "Unknown",
+   "file": "rdunittest_acknowledge.c",
+   "function": "ut_case_acknowledge_type_reject",
+   "removed": [
+    {
+     "category": "unsupported",
+     "description": "call to uncontracted function `ut_ack_get_type` in branch condition",
+     "line": 19711,
+     "origin": "lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:315"
+    }
+   ],
+   "tip": "Unknown"
+  },
+  {
+   "added": [],
+   "base": "Unknown",
+   "file": "rdunittest_acknowledge.c",
+   "function": "ut_case_acknowledge_type_release",
+   "removed": [
+    {
+     "category": "unsupported",
+     "description": "call to uncontracted function `ut_ack_get_type` in branch condition",
+     "line": 19724,
+     "origin": "lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:344"
+    }
+   ],
+   "tip": "Unknown"
+  },
+  {
+   "added": [],
+   "base": "Unknown",
+   "file": "rdunittest_acknowledge.c",
+   "function": "ut_case_bsearch_boundary_offsets",
+   "removed": [
+    {
+     "category": "unsupported",
+     "description": "call to uncontracted function `ut_ack_get_type` in branch condition",
+     "line": 20012,
+     "origin": "lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:943"
+    },
+    {
+     "category": "unsupported",
+     "description": "call to uncontracted function `ut_ack_get_type` in branch condition",
+     "line": 20013,
+     "origin": "lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:946"
+    },
+    {
+     "category": "unsupported",
+     "description": "call to uncontracted function `ut_ack_get_type` in branch condition",
+     "line": 20014,
+     "origin": "lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:949"
+    },
+    {
+     "category": "unsupported",
+     "description": "call to uncontracted function `ut_ack_get_type` in branch condition",
+     "line": 20015,
+     "origin": "lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:952"
+    }
+   ],
+   "tip": "Unknown"
+  },
+  {
+   "added": [],
+   "base": "Unknown",
+   "file": "rdunittest_acknowledge.c",
+   "function": "ut_case_bsearch_first_entry",
+   "removed": [
+    {
+     "category": "unsupported",
+     "description": "call to uncontracted function `ut_ack_get_type` in branch condition",
+     "line": 19888,
+     "origin": "lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:679"
+    },
+    {
+     "category": "unsupported",
+     "description": "call to uncontracted function `ut_ack_get_type` in branch condition",
+     "line": 19892,
+     "origin": "lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:689"
+    }
+   ],
+   "tip": "Unknown"
+  },
+  {
+   "added": [],
+   "base": "Unknown",
+   "file": "rdunittest_acknowledge.c",
+   "function": "ut_case_bsearch_last_entry",
+   "removed": [
+    {
+     "category": "unsupported",
+     "description": "call to uncontracted function `ut_ack_get_type` in branch condition",
+     "line": 19903,
+     "origin": "lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:714"
+    },
+    {
+     "category": "unsupported",
+     "description": "call to uncontracted function `ut_ack_get_type` in branch condition",
+     "line": 19907,
+     "origin": "lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:724"
+    }
+   ],
+   "tip": "Unknown"
+  },
+  {
+   "added": [],
+   "base": "Unknown",
+   "file": "rdunittest_acknowledge.c",
+   "function": "ut_case_bsearch_middle_entries",
+   "removed": [
+    {
+     "category": "unsupported",
+     "description": "call to uncontracted function `ut_ack_get_type` in branch condition",
+     "line": 19921,
+     "origin": "lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:757"
+    },
+    {
+     "category": "unsupported",
+     "description": "call to uncontracted function `ut_ack_get_type` in branch condition",
+     "line": 19922,
+     "origin": "lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:760"
+    }
+   ],
+   "tip": "Unknown"
+  },
+  {
+   "added": [],
+   "base": "Unknown",
+   "file": "rdunittest_acknowledge.c",
+   "function": "ut_case_error_gap_record",
+   "removed": [
+    {
+     "category": "unsupported",
+     "description": "call to uncontracted function `ut_ack_get_type` in branch condition",
+     "line": 19758,
+     "origin": "lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:428"
+    }
+   ],
+   "tip": "Unknown"
+  },
+  {
+   "added": [],
+   "base": "Unknown",
+   "file": "rdunittest_acknowledge.c",
+   "function": "ut_case_error_invalid_type",
+   "removed": [
+    {
+     "category": "unsupported",
+     "description": "call to uncontracted function `ut_ack_get_type` in branch condition",
+     "line": 19787,
+     "origin": "lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:504"
+    }
+   ],
+   "tip": "Unknown"
+  },
+  {
+   "added": [],
+   "base": "Unknown",
+   "file": "rdunittest_acknowledge.c",
+   "function": "ut_case_reacknowledge_delivered",
+   "removed": [
+    {
+     "category": "unsupported",
+     "description": "call to uncontracted function `ut_ack_get_type` in branch condition",
+     "line": 19737,
+     "origin": "lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:374"
+    },
+    {
+     "category": "unsupported",
+     "description": "call to uncontracted function `ut_ack_get_type` in branch condition",
+     "line": 19741,
+     "origin": "lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:386"
+    },
+    {
+     "category": "unsupported",
+     "description": "call to uncontracted function `ut_ack_get_type` in branch condition",
+     "line": 19745,
+     "origin": "lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:395"
+    }
+   ],
+   "tip": "Unknown"
+  }
+ ],
+ "named_rows": {
+  "rdkafka_sticky_assignor.c::ut_testSameSubscriptions": {
+   "base": "Unknown",
+   "leaks_tip": [],
+   "tip": "Unknown"
+  },
+  "rdunittest_acknowledge.c::ut_case_acknowledge_accept": {
+   "base": "Unsafe",
+   "leaks_tip": [
+    {
+     "category": "leak",
+     "description": "live obligation acquired at lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:261",
+     "line": 19693,
+     "origin": "lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:264"
+    }
+   ],
+   "tip": "Unsafe"
+  },
+  "rdunittest_acknowledge.c::ut_case_acknowledge_multiple_partitions": {
+   "base": "Unsafe",
+   "leaks_tip": [
+    {
+     "category": "leak",
+     "description": "live obligation acquired at lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:533",
+     "line": 19806,
+     "origin": "lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:541"
+    },
+    {
+     "category": "leak",
+     "description": "live obligation acquired at lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:534",
+     "line": 19806,
+     "origin": "lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:541"
+    },
+    {
+     "category": "leak",
+     "description": "live obligation acquired at lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:534",
+     "line": 19809,
+     "origin": "lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:545"
+    }
+   ],
+   "tip": "Unsafe"
+  }
+ },
+ "tip": {
+  "binary_sha256": "8909d60907fe00e21ef40288eea740c9508a806b81b8f0875ebde6051bd12192",
+  "diagnostic_counts": {
+   "leak": 4,
+   "unknown_alias": 89,
+   "unsupported": 1244
+  },
+  "end": "2026-12-14T02:26:31Z",
+  "exit": 0,
+  "start": "2026-12-14T00:16:00Z",
+  "status_counts": {
+   "Safe": 6,
+   "Unknown": 102,
+   "Unsafe": 2,
+   "not_projected": 2
+  },
+  "tree": "git archive 2f484c641"
+ }
+}
