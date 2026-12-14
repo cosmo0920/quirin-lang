@@ -450,9 +450,11 @@ name is bound that was not before. `QCore.BuiltinExpectRootClosure`
 `the_reading_may_bind_within_the_call_reading`,
 `a_non_literal_hint_keeps_the_call_reading`,
 `a_non_literal_hint_binds_the_operand_roots`,
-`a_call_inside_the_operand_still_binds`, `nodeVectors_match`,
-`the_timers_next_root_is_served`), bound by the unit tests of
-`builtin_expect_root.rs` (`HINT_VECTORS`, `NODE_VECTORS`); gateway suite
+`a_call_inside_the_operand_still_binds`, `admitted_nodes_are_literals`,
+`admitted_tokens_are_literals`, `the_timers_next_root_is_served`), bound to
+`builtin_expect_root.rs` by the single-source decision vectors
+`builtin_expect_root.vectors.json`
+(`QCore.Vectors.BuiltinExpectRootClosureVectors`); gateway suite
 `k5_builtin_expect_root_closure` (locked).
 [Report](../reports/fq-24-k5-builtin-expect-root-closure/README.md).
 

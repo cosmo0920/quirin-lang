@@ -13,6 +13,7 @@
 -- limitations under the License.
 
 import QCore.BuiltinExpectRootClosure
+import QCore.Vectors.BuiltinExpectRootClosureVectors
 
 /-! Audited Lean companion to card FQ-24 (follow-up
 K5-BUILTIN-EXPECT-ROOT-CLOSURE, rule 5b amended).
@@ -23,9 +24,9 @@ with a literal hint the wrapper reads as its operand (events and `may_bind`),
 which is C's evaluation of the wrapper; the amended reading binds and names
 only what the call reading bound and named; a non-literal hint keeps the call
 reading and an event inside the operand still binds. The admitted hint kinds
-are exactly the literals. Faithful C token and AST extraction and the
+are exactly the literals, bound to Rust by the single-source decision vectors. Faithful C token and AST extraction and the
 Rust-to-Lean correspondence are explicit review premises, per standing
-constraint 28; the Rust unit tests bind the admission vectors and the
+constraint 28; the generated vector theorems bind the admission vectors and the
 gateway suite `k5_builtin_expect_root_closure` exercises the correspondence.
 -/
 
@@ -42,6 +43,9 @@ gateway suite `k5_builtin_expect_root_closure` exercises the correspondence.
 #print axioms QCore.BuiltinExpectRootClosure.an_assignment_inside_the_operand_still_binds
 #print axioms QCore.BuiltinExpectRootClosure.admitted_nodes_are_literals
 #print axioms QCore.BuiltinExpectRootClosure.nodeVectors_match
+#print axioms QCore.BuiltinExpectRootClosure.admitted_tokens_are_literals
 #print axioms QCore.BuiltinExpectRootClosure.the_token_spellings_are_rule_5h
 #print axioms QCore.BuiltinExpectRootClosure.the_timers_next_root_is_served
 #print axioms QCore.BuiltinExpectRootClosure.the_call_reading_named_the_root
+#print axioms QCore.Vectors.BuiltinExpectRootClosureVectors.hint_spelling_vectors_hold
+#print axioms QCore.Vectors.BuiltinExpectRootClosureVectors.hint_node_vectors_hold

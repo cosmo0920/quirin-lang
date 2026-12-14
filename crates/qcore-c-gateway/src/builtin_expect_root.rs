@@ -34,7 +34,8 @@
 //! is, through parentheses, one token of ASCII digits (the token readers, as
 //! rule 5h's `parse`) or an `IntegerLiteral` through parentheses and implicit
 //! casts (the AST reader). Every other spelling keeps the uncontracted-call
-//! reading, which binds more (fail-closed). `QCore.BuiltinExpectRootClosure`.
+//! reading, which binds more (fail-closed). `QCore.BuiltinExpectRootClosure`;
+//! the hint classes are bound by `tests/vectors/builtin_expect_root.vectors.json`.
 
 use serde_json::Value;
 
@@ -128,28 +129,6 @@ pub(crate) fn literal_hint_call(call: &Value) -> bool {
         && literal_hint_node(hint)
 }
 
-/// The token hint spellings and whether each is admitted, spelled as Lean's
-/// `QCore.BuiltinExpectCondition.vectors` (constructor order of
-/// `HintSpelling`: digits, suffixed or prefixed, name, effectful, other).
-#[cfg(test)]
-pub(crate) const HINT_VECTORS: &[(&str, bool)] = &[
-    ("( 1 )", true),
-    ("0L", false),
-    ("k", false),
-    ("f ( )", false),
-    ("( int ) 1", false),
-];
-
-/// The AST hint kinds and whether each is admitted, spelled as Lean's
-/// `QCore.BuiltinExpectRootClosure.nodeVectors`.
-#[cfg(test)]
-pub(crate) const NODE_VECTORS: &[(&str, bool)] = &[
-    ("IntegerLiteral", true),
-    ("DeclRefExpr", false),
-    ("CallExpr", false),
-    ("CStyleCastExpr", false),
-];
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -159,33 +138,53 @@ mod tests {
         text.split_whitespace().collect()
     }
 
-    #[test]
-    fn the_hint_spellings_bind_the_lean_vectors() {
-        for (spelling, admitted) in HINT_VECTORS {
-            assert_eq!(
-                literal_hint_spelling(&tokens(spelling)),
-                *admitted,
-                "{spelling}"
-            );
+    /// A representative token spelling of each Lean `HintSpelling`.
+    fn spelling(class: &str) -> &'static str {
+        match class {
+            "digits" => "( 1 )",
+            "suffixedOrPrefixed" => "0L",
+            "name" => "k",
+            "effectful" => "f ( )",
+            "other" => "( int ) 1",
+            other => panic!("unknown HintSpelling `{other}`"),
         }
-        assert_eq!(
-            HINT_VECTORS.iter().map(|(_, a)| *a).collect::<Vec<_>>(),
-            [true, false, false, false, false]
-        );
+    }
+
+    /// A representative AST node kind of each Lean `HintNode`.
+    fn node(class: &str) -> &'static str {
+        match class {
+            "integerLiteral" => "IntegerLiteral",
+            "name" => "DeclRefExpr",
+            "call" => "CallExpr",
+            "explicitCast" => "CStyleCastExpr",
+            other => panic!("unknown HintNode `{other}`"),
+        }
     }
 
     #[test]
-    fn the_hint_nodes_bind_the_lean_vectors() {
-        for (node, admitted) in NODE_VECTORS {
-            let hint = json!({"kind": "ImplicitCastExpr", "inner": [
-                {"kind": "ParenExpr", "inner": [{"kind": node}]}
-            ]});
-            assert_eq!(literal_hint_node(&hint), *admitted, "{node}");
-        }
-        assert_eq!(
-            NODE_VECTORS.iter().map(|(_, a)| *a).collect::<Vec<_>>(),
-            [true, false, false, false]
+    fn decision_vectors_hold() {
+        let vf = crate::decision_vectors::VectorFile::from_json(include_str!(
+            "../tests/vectors/builtin_expect_root.vectors.json"
+        ));
+        let mut harness = vf.harness();
+        let spellings = harness.assert_table(
+            "hint_spelling",
+            |row| literal_hint_spelling(&tokens(spelling(row.str("spelling")))),
+            crate::decision_vectors::VectorRow::expected_bool,
         );
+        assert_eq!(spellings.len(), 5);
+        let nodes = harness.assert_table(
+            "hint_node",
+            |row| {
+                let hint = json!({"kind": "ImplicitCastExpr", "inner": [
+                    {"kind": "ParenExpr", "inner": [{"kind": node(row.str("node"))}]}
+                ]});
+                literal_hint_node(&hint)
+            },
+            crate::decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(nodes.len(), 4);
+        harness.finish();
     }
 
     #[test]

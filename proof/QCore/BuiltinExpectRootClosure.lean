@@ -50,9 +50,10 @@ This module states both readings over expressions with the binding events of
   call inside the operand still binds its roots
   (`a_call_inside_the_operand_still_binds`);
 * **the hint classes** the Rust admits are exactly the literals
-  (`nodeVectors_match`, with `QCore.BuiltinExpectCondition.vectors_match` for
-  the token spellings), bound to `builtin_expect_root::HINT_VECTORS` and
-  `NODE_VECTORS` by the Rust unit tests;
+  (`admitted_nodes_are_literals`, `admitted_tokens_are_literals`), bound to
+  `builtin_expect_root` by the single-source decision vectors
+  `crates/qcore-c-gateway/tests/vectors/builtin_expect_root.vectors.json`
+  (`QCore.Vectors.BuiltinExpectRootClosureVectors`);
 * **non-vacuity** on `rd_kafka_timers_next`'s shape
   (`the_timers_next_root_is_served`, `the_call_reading_named_the_root`).
 
@@ -305,13 +306,22 @@ theorem admitted_nodes_are_literals (k : HintNode) (h : nodeAdmitted k = true) :
     nodeMayHaveEvents k = false := by
   cases k <;> simp_all [nodeAdmitted, nodeMayHaveEvents]
 
-/-- The admission vector `builtin_expect_root::NODE_VECTORS` spells, in
-constructor order. -/
+/-- The admission vector in constructor order. -/
 def nodeVectors : List Bool := [true, false, false, false]
 
 theorem nodeVectors_match :
     [HintNode.integerLiteral, .name, .call, .explicitCast].map nodeAdmitted = nodeVectors := by
   decide
+
+/-- The token readers' hint classes: rule 5h's `HintSpelling`. -/
+abbrev TokenHint := BuiltinExpectCondition.HintSpelling
+
+/-- The token readers admit exactly rule 5h's spellings. -/
+def tokenAdmitted (s : TokenHint) : Bool := BuiltinExpectCondition.admitted s
+
+theorem admitted_tokens_are_literals (s : TokenHint) (h : tokenAdmitted s = true) :
+    BuiltinExpectCondition.mayHaveEvents s = false :=
+  BuiltinExpectCondition.admitted_spellings_are_literals s h
 
 /-- The token spellings reuse rule 5h's classification. -/
 theorem the_token_spellings_are_rule_5h :
