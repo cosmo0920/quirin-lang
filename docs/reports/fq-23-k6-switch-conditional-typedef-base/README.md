@@ -169,7 +169,12 @@ the prepared Fluent Bit `26af7778` tree, preprocessed `-E -P` from its
 contracts (the K6 card's `unit_probe`, which approximates the unit-scoped run
 for refusal reasons only):
 
-The base and tip analyses of this unit were still running when the report was committed; their result is recorded in the gate commit below.
+At `31a4bc13c` the function's only diagnostic is the switch refusal
+(`unmodeled call, aggregate or indirect access in switch expression`); at the
+tip (`37c8717b3`) it has none, and its parity row is
+`value-connective-switch`, admitted, region `conditional`. The `Unknown` the
+probe prints is the whole unit's status over the generic contracts, not the
+function's ([artifacts/unit-rd_kafka_event_name.txt](artifacts/unit-rd_kafka_event_name.txt)).
 
 The opt-in `current` route was not run by the card (the shared audit queue).
 The expected result is that `rd_kafka_event_name` moves `Unknown -> Safe` on
@@ -232,4 +237,30 @@ stated in §4, and the integrator's landing measurement covers it.
 
 ## Gate
 
-Recorded in the gate commit that follows the report.
+Scoped card gate on `ee28c8e90` (base `31a4bc13c`):
+`sh private/toolchain/env.sh python3 scripts/gate_scope.py --base 31a4bc13c --out <worktree>/private/gate`,
+exit 0, 8 steps passed. Logs are in the card worktree's `private/gate/`.
+
+| Step | Exit | Counts |
+|---|---:|---|
+| submodules | 0 | `third_party/libevent` at `d82464a2` |
+| fmt | 0 | |
+| clippy | 0 | |
+| lean (all; `proof/QCore.lean` changed) | 0 | 658 audits passed |
+| python | 0 | 933 tests |
+| rust-suite | 0 | 767 units, 11,146 passed, 0 failed, 25 ignored |
+| probe `reevaluation_probe` | 0 | |
+| probe `reevaluation_followup` | 0 | |
+
+Targeted checks before the gate, all exit 0:
+
+- `cargo clippy --target x86_64-pc-windows-msvc -p qcore-c-gateway --all-targets -- -D warnings`;
+- the LLP64 fixture scan (0 counted);
+- `gateway_verdicts.py check --base 31a4bc13c` (14 locks);
+- `gen_decision_vectors.py --check` (25 files);
+- `apply_amendments.py --check`;
+- `check_report_hygiene.py`;
+- the scoped Lean build and audit of `QCore.SwitchConditional`.
+
+This records-only commit (the gate record and the `rd_kafka_event_name` unit
+result) follows the gated tip, and the gate is not rerun for it.
