@@ -15779,6 +15779,49 @@ through `ampersand_runs`.
     `prune_vectors_hold`);
     [report](../reports/archive/gateway-and-clang/return-family-conditional-constant-pruning/README.md).
 
+<a id="constraint-74aa"></a>
+
+74aa. **An untracked pointer stored into a tracked aggregate's member
+    withholds the summary.** Card CB-3 (`untracked_member_store.rs`; hooks in
+    `legacy_c.rs` (`build_function_cfg_with`, the
+    `LegacyCfg::untracked_member_stores` fact) and `legacy_summary.rs`
+    (`observations_match_class`)). O04-B08's admitted store `BASE->FIELD =
+    NAME` ([`aggregate_store`](../../crates/qcore-c-gateway/src/aggregate_store.rs))
+    links `NAME`'s identity under `BASE` when the body binds `NAME`, and is an
+    identity-free `AggregateStore` when it never does. A formal the body only
+    stores is never bound, so the W4 derivation read it `Borrowed` and
+    published that to every caller. Fluent Bit's `object_from_variant`
+    (`plugins/processor_fts/fts_logs.c`, `obj->variant = v; return obj;`)
+    published `Borrowed(v)`, `Owned(nullable)`: `copy_object` was a
+    provisional leak of the variant the returned object owns (its destructor
+    `cfl_object_destroy` frees `o->variant`), and a caller releasing `v`
+    after a successful call and then destroying the object (a double release)
+    was `Safe`. [Rule 74a](#constraint-74a) records that a formal stored into
+    the body's own result is never derived; it held on rule 10v's route only.
+
+    The importer's token stream gives, once per body, every statement whose
+    destination is an admitted store place the finished CFG lowered to an
+    `AggregateStore` and whose value classifies as an untracked pointer into a
+    pointer member (`StoredValue::Untracked` with `pointer_field`); the W4
+    gate (`observations_match_class`, beside rule 10v's `has_pointer_store`)
+    then establishes no summary for the body, whatever the route (ordinary,
+    derived, keep-or-deliver, relational forwarding, rule 70 and rule 116
+    retention summaries). The body's own row is unchanged. **Do not** read the
+    call's result as holding the actual, or the actual as consumed: a positive
+    adoption reading needs a derived adoption summary, the call-site field
+    link and the result's null edge (follow-up
+    CUSTODY-BREAKAGE-HELPER-ADOPTION), and the result's destructor needs its
+    member release stated (`cfl_object_destroy`, P-B08-SHALLOW). Scalar
+    members, the null constant and a bound value (field-linked) keep the
+    gate unchanged. Premises stated, not proved: the token reading of the
+    store (trust boundary 28). `QCore.UntrackedMemberStore`
+    (`decision_vectors_hold`, `withholds_iff_untracked_pointer`,
+    `borrowed_reading_accepts_a_double_release`,
+    `borrowed_reading_reports_a_false_leak`,
+    `the_readings_differ_exactly_by_the_destructor`,
+    `withheld_summary_never_decides`); `tests/untracked_member_store.rs`
+    (verdict lock); [report](../reports/cb-3-variant-adoption/README.md).
+
 <a id="constraint-74va"></a>
 
 74va. **A C02-P borrowed call actual through an untracked root keeps family S's

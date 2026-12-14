@@ -344,6 +344,7 @@ mod member_store_retention;
 // Card R134-4 (rule 116): summaries for neutral struct initialisers whose
 // every pointer store writes a neutral constant into an unrebound formal.
 mod neutral_init_summary;
+mod untracked_member_store;
 // Card CG10-READER-GAPS (rule 71): a logical AND before a parenthesised
 // name is not its address.
 mod logical_and_operand;

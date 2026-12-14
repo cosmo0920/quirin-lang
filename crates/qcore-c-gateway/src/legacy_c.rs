@@ -1557,6 +1557,14 @@ pub struct LegacyCfg {
     /// `ContractCall::aggregate_addresses`.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub bound_untracked_roots: BTreeSet<String>,
+    /// Card **CB-3** (rule 74aa): the admitted B08 pointer-member stores
+    /// (`BASE->FIELD`, lowered `AggregateStore`) whose value is a pointer
+    /// this body never binds, each with the stored name. A body with one
+    /// publishes no derived summary ([`crate::untracked_member_store`]).
+    /// Empty (and omitted) in every body without such a store. Derived from
+    /// source.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub untracked_member_stores: BTreeMap<String, String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -4818,6 +4826,25 @@ fn build_function_cfg_unscoped(
     // Card R135-2 (rule 118): lazily settle bound-untracked root eligibility
     // for `ScalarMemberStore` and `ContractCall::aggregate_addresses` nodes.
     bound_untracked_store_address_route::settle(&mut cfg, &parser);
+    // Card CB-3 (rule 74aa): the admitted pointer-member stores of a pointer
+    // this body never binds, which withhold every derived summary.
+    if let Some(body_end) = matching(tokens, body_start, "{", "}") {
+        let body = tokens[body_start + 1..body_end]
+            .iter()
+            .map(|token| token.text.as_str())
+            .collect::<Vec<_>>();
+        cfg.untracked_member_stores = crate::untracked_member_store::stores(
+            &cfg,
+            &body,
+            &crate::untracked_member_store::StoreFacts {
+                bases: &parser.store_bases,
+                model: &parser.typed_model,
+                types: &parser.typed_types,
+                untracked: &parser.typed_bases,
+            },
+            is_null_constant,
+        );
+    }
     // Card W45-CALLEE-SUMMARY-CASCADE (`AGGREGATE-NULL-TEST-AFTER-RELEASE`):
     // a null test of a member place keeps the dereference obligation of
     // every pointer it reads through.

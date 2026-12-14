@@ -2030,6 +2030,13 @@ pub(crate) fn observations_match_class(
     {
         return false;
     }
+    // Card CB-3 (rule 74aa): a body that stored a pointer it never binds into
+    // a member of an aggregate it tracks tells no caller that pointer was
+    // borrowed: the aggregate may hold its object (an adoption, or a
+    // result-holder retention rule 74a refuses).
+    if crate::untracked_member_store::withholds(&summary.cfg) {
+        return false;
+    }
     // (2) A function with no reachable exit describes no call behavior.
     if observations.is_empty() {
         return false;
