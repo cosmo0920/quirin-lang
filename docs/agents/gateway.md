@@ -15495,6 +15495,68 @@ through `ampersand_runs`.
     `the_late_order_is_stricter`, `order_vectors_hold`);
     [report](../reports/archive/language-and-tooling/callback-member-released-effect-order/README.md).
 
+<a id="constraint-74q"></a>
+
+74q. **A refused out-slot store withholds every live identity its value may
+    be, a widened binding included.** Card CB-1 (custody breakage:
+    out-parameter as ownership sink; USER DIRECTION 2026-12-14 "We have some
+    custody breakage paths so we need to fix them"),
+    `legacy_unsanctioned_store_sink.rs` (`stored_sites`, `withhold`), one hook
+    in `legacy_transfer.rs`'s unsanctioned-destination arm. A store `*X = V`
+    (an `Alias` whose destination is an indirect place) that no out-parameter
+    contract or validated summary in force sanctions is refused as `store
+    through `*X` without an out-parameter contract` (the sibling of rule
+    74l(2)): it may have handed `V`'s identity to the caller, so this
+    projection no longer decides its custody. Rule 5l's refused hand-on
+    (W44-LEAK-PIN-AUDIT, `refused_operands`) withdraws what the statement
+    hands on, but reads only a binding's **targets**, and the state join
+    widens a binding past `MAX_ALIAS_TARGETS` (eight) sites to `unknown` with
+    its targets cleared, so such a store withdrew nothing and the next exit
+    accused every live site `V` may have been: a provisional `Unsafe` resting
+    on the effect the refusal declined to decide. Fluent Bit's
+    `cm_utils_variant_convert` (26af7778, `cm_utils.c:159-447`) assigns a
+    fresh variant to `tmp` on some twenty branches and ends `*output_value =
+    tmp; return FLB_TRUE;`. (1) **The rule.** Read before the refusal poisons
+    the bindings, the identities `V` may be are its binding's **live**
+    targets, or, for an `unknown` binding, every live identity of the state
+    (an unknown binding may be any of them, as `mark_unresolved_effect`
+    reads one); after the refusal they carry an unresolved effect through
+    `refused_operands::withdraw`'s cascade. A `Clear` (the null constant) and
+    an unbound value hand on nothing. (2) **Direction.** It only adds
+    unresolved effects, so it only withdraws an accusation; a released,
+    escaped or contained identity is not live and keeps every report (a
+    second release, a use after release), a leak acquired after the store or
+    on a path avoiding it keeps its report, and the node keeps its refusal,
+    so the row is at least `Unknown` and never `Safe`. The collateral is
+    stated: an unstored live identity that reaches a widened store is
+    withheld too. (3) **Callers are unchanged.** A caller of a declared
+    return-code disposition reads the declaration (rule 11r), so a caller
+    that drops the delivered object still leaks in the caller; a caller of an
+    undeclared function keeps `call to uncontracted function`, because a
+    body with the refusal publishes no summary. (4) **Not a transfer.** The
+    store does not discharge the obligation into the caller's slot: that is
+    W4's `Out` summary or rule 11r's class row, which a widened, refused or
+    otherwise unanalysable body does not validate. **Do not** read the
+    refused store as a delivery, withhold a released identity, or apply the
+    rule beside an admitted (sanctioned) store. Premises stated, not proved:
+    faithful token and Clang extraction (trust boundary 28). Remaining for
+    the site: the declared row fails on the widening itself and on the
+    body's other refusals, and Fluent Bit HEAD's `if (!tmp) return
+    CFL_FALSE;` guard is read over the widened binding
+    (CUSTODY-BREAKAGE-WIDENED-NULL-GUARD). `QCore.UnsanctionedStoreSink`
+    (`stored_sites_are_live`, `a_known_binding_withholds_only_its_targets`,
+    `agrees_with_the_hand_on_rule`, `the_rule_only_withdraws`,
+    `an_unstored_site_keeps_its_report`,
+    `a_widened_store_withholds_every_live_site`, `the_old_reading_accuses`,
+    `the_unknown_collateral`, `a_withheld_row_is_never_safe`,
+    `withheld_site_agrees` and three more), bound by the single-source
+    decision vectors `tests/vectors/unsanctioned_store_sink.vectors.json`
+    (`QCore.Vectors.UnsanctionedStoreSinkVectors.site_vectors_hold`, and
+    `stored_sites` in the Rust); `tests/unsanctioned_store_sink.rs` (verdict
+    lock); adversarial cases `widened-out-slot-store-refused` and
+    `widened-out-slot-store-later-leak`;
+    [report](../reports/cb-1-out-parameter-sink/README.md).
+
 <a id="constraint-74r"></a>
 
 74r. **An untracked root dereferenced through a cast group is a base.** Card

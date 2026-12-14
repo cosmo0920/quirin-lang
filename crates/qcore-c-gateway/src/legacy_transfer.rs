@@ -32,6 +32,10 @@ pub(super) mod null_join_route;
 #[path = "legacy_released_binding.rs"]
 pub(super) mod released_binding_route;
 
+// Card CB-1 (rule 74q): a refused out-slot store withholds what it stored.
+#[path = "legacy_unsanctioned_store_sink.rs"]
+pub(super) mod unsanctioned_store_sink;
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct AbstractPointer {
     pub(super) targets: BTreeSet<usize>,
@@ -4259,7 +4263,16 @@ pub(super) fn transfer_base(
         && is_indirect_place(destination)
         && !context.sanctioned.contains(destination.as_str())
     {
+        // Card CB-1 (rule 74q): the stored identities, widened bindings
+        // included, carry an unresolved effect past the refusal.
+        let stored = match &node.instruction {
+            LegacyInstruction::Alias { source, .. } => {
+                unsanctioned_store_sink::stored_sites(&state, state.pointers.get(source))
+            }
+            _ => BTreeSet::new(),
+        };
         reject_unsanctioned_store(function, node.line, destination, &mut state, diagnostics);
+        unsanctioned_store_sink::withhold(&mut state, &stored);
         return state;
     }
     // Card W43-LIBC-RESULT-ALIAS: a derived pointer stored through a sanctioned

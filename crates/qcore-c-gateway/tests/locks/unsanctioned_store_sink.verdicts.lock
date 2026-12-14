@@ -1,0 +1,200 @@
+{
+  "cases": {
+    "caller_drops_delivery": {
+      "contracts": "unsanctioned_store_sink",
+      "contracts_sha256": "7f6e91340f670f59adc767125f5fe50dc1773bd759d48575723256d6456aeaa4",
+      "diagnostics": [
+        "leak"
+      ],
+      "entry": "d",
+      "rule_citation": null,
+      "source_sha256": "44c886d8622b7905454a280b529e6d54861dac379a0094b81586520cfdb797c8",
+      "verdict": "Unsafe"
+    },
+    "caller_releases_delivery": {
+      "contracts": "unsanctioned_store_sink",
+      "contracts_sha256": "7f6e91340f670f59adc767125f5fe50dc1773bd759d48575723256d6456aeaa4",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "ac65ab7b39f7355a798649eb9c56898e17b597943ac82ec02e66f0330ca55228",
+      "verdict": "Safe"
+    },
+    "collateral_widened_other_live": {
+      "contracts": "unsanctioned_store_sink",
+      "contracts_sha256": "7f6e91340f670f59adc767125f5fe50dc1773bd759d48575723256d6456aeaa4",
+      "diagnostics": [
+        "unsupported:alias set exceeded 8 targets and was widened",
+        "unsupported:store through `*o` without an out-parameter contract"
+      ],
+      "entry": "y_conv",
+      "rule_citation": null,
+      "source_sha256": "13ccb4bf625e4862de3971e202c765b99d92e198632dde5960e811fd018664bd",
+      "verdict": "Unknown"
+    },
+    "control_double_release_kept": {
+      "contracts": "unsanctioned_store_sink",
+      "contracts_sha256": "7f6e91340f670f59adc767125f5fe50dc1773bd759d48575723256d6456aeaa4",
+      "diagnostics": [
+        "double_release",
+        "unsupported:alias set exceeded 8 targets and was widened",
+        "unsupported:store through `*o` without an out-parameter contract"
+      ],
+      "entry": "y_conv",
+      "rule_citation": null,
+      "source_sha256": "627b2eb572597bb0b6a4b80dcc87ea2acebf9d73cf020fcd6b7c53a395b10ff7",
+      "verdict": "Unsafe"
+    },
+    "control_known_binding_other_leak": {
+      "contracts": "unsanctioned_store_sink",
+      "contracts_sha256": "7f6e91340f670f59adc767125f5fe50dc1773bd759d48575723256d6456aeaa4",
+      "diagnostics": [
+        "leak",
+        "unsupported:store through `*o` without an out-parameter contract"
+      ],
+      "entry": "y_conv",
+      "rule_citation": null,
+      "source_sha256": "09251efc67e37b2f93a54cf06d6bfe4ac44faf111b9aabf95f1addcd43994648",
+      "verdict": "Unsafe"
+    },
+    "control_leak_after_store": {
+      "contracts": "unsanctioned_store_sink",
+      "contracts_sha256": "7f6e91340f670f59adc767125f5fe50dc1773bd759d48575723256d6456aeaa4",
+      "diagnostics": [
+        "leak",
+        "unsupported:alias set exceeded 8 targets and was widened",
+        "unsupported:store through `*o` without an out-parameter contract"
+      ],
+      "entry": "y_conv",
+      "rule_citation": null,
+      "source_sha256": "f410ca5b83952775ac67bdabbf88cd3df9ca340fc4b48a07a8b165eb02a7b2e7",
+      "verdict": "Unsafe"
+    },
+    "control_unstored_leak_off_the_store_path": {
+      "contracts": "unsanctioned_store_sink",
+      "contracts_sha256": "7f6e91340f670f59adc767125f5fe50dc1773bd759d48575723256d6456aeaa4",
+      "diagnostics": [
+        "leak",
+        "unsupported:alias set exceeded 8 targets and was widened",
+        "unsupported:store through `*o` without an out-parameter contract"
+      ],
+      "entry": "y_conv",
+      "rule_citation": null,
+      "source_sha256": "77298d500bc7612940681b87cde8d3a936cfa5f5ad385ddd5c4076562c6bd74c",
+      "verdict": "Unsafe"
+    },
+    "known_02_undeclared": {
+      "contracts": "unsanctioned_store_sink",
+      "contracts_sha256": "7f6e91340f670f59adc767125f5fe50dc1773bd759d48575723256d6456aeaa4",
+      "diagnostics": [
+        "unsupported:store through `*o` without an out-parameter contract"
+      ],
+      "entry": "y_conv",
+      "rule_citation": null,
+      "source_sha256": "6ab9047c8fee67d84e8e4c45edfd5950aadef8375438009d7b97566a8e113178",
+      "verdict": "Unknown"
+    },
+    "known_08_declared": {
+      "contracts": "unsanctioned_store_sink",
+      "contracts_sha256": "7f6e91340f670f59adc767125f5fe50dc1773bd759d48575723256d6456aeaa4",
+      "diagnostics": [],
+      "entry": "x_conv",
+      "rule_citation": null,
+      "source_sha256": "f46395c0a9d560c4bc8c48756b9c7fce59afb29dcf99587b71e6bd4884bfd673",
+      "verdict": "Safe"
+    },
+    "known_08_undeclared": {
+      "contracts": "unsanctioned_store_sink",
+      "contracts_sha256": "7f6e91340f670f59adc767125f5fe50dc1773bd759d48575723256d6456aeaa4",
+      "diagnostics": [
+        "unsupported:store through `*o` without an out-parameter contract"
+      ],
+      "entry": "y_conv",
+      "rule_citation": null,
+      "source_sha256": "38392dbdc0c5120bd3a3e8d915e646969f32be8eee17de2aab87f1f372b2e47a",
+      "verdict": "Unknown"
+    },
+    "null_store": {
+      "contracts": "unsanctioned_store_sink",
+      "contracts_sha256": "7f6e91340f670f59adc767125f5fe50dc1773bd759d48575723256d6456aeaa4",
+      "diagnostics": [
+        "unsupported:store through `*o` without an out-parameter contract"
+      ],
+      "entry": "y_conv",
+      "rule_citation": null,
+      "source_sha256": "090c026d09997d18b74e0fdf8f9e7fccfe66573829833d9e6d0c0f3ad5241d87",
+      "verdict": "Unknown"
+    },
+    "tp_labels_ra_create_failure": {
+      "contracts": "unsanctioned_store_sink",
+      "contracts_sha256": "7f6e91340f670f59adc767125f5fe50dc1773bd759d48575723256d6456aeaa4",
+      "diagnostics": [
+        "leak"
+      ],
+      "entry": "m",
+      "rule_citation": null,
+      "source_sha256": "fc244892561141d7ab32cd66e7106b09b761969d59b5396a81e7bda8dab20d9d",
+      "verdict": "Unsafe"
+    },
+    "tp_otel_envelope_insert_failure": {
+      "contracts": "unsanctioned_store_sink",
+      "contracts_sha256": "7f6e91340f670f59adc767125f5fe50dc1773bd759d48575723256d6456aeaa4",
+      "diagnostics": [
+        "leak"
+      ],
+      "entry": "m",
+      "rule_citation": null,
+      "source_sha256": "1aca50a569595ff8ae4cdf1b5686794b1d2a88eb3ae3c57c7de7eaf40f4942b3",
+      "verdict": "Unsafe"
+    },
+    "untracked_store": {
+      "contracts": "unsanctioned_store_sink",
+      "contracts_sha256": "7f6e91340f670f59adc767125f5fe50dc1773bd759d48575723256d6456aeaa4",
+      "diagnostics": [
+        "unsupported:store through `*o` without an out-parameter contract"
+      ],
+      "entry": "y_conv",
+      "rule_citation": null,
+      "source_sha256": "4dda9a4dd08df881484b488d7431dcd88516f6c1d2f248f4987503a7e5547c69",
+      "verdict": "Unknown"
+    },
+    "widened_09_declared": {
+      "contracts": "unsanctioned_store_sink",
+      "contracts_sha256": "7f6e91340f670f59adc767125f5fe50dc1773bd759d48575723256d6456aeaa4",
+      "diagnostics": [
+        "unsupported:alias set exceeded 8 targets and was widened",
+        "unsupported:store through `*o` without an out-parameter contract"
+      ],
+      "entry": "x_conv",
+      "rule_citation": null,
+      "source_sha256": "ac65ab7b39f7355a798649eb9c56898e17b597943ac82ec02e66f0330ca55228",
+      "verdict": "Unknown"
+    },
+    "widened_09_undeclared": {
+      "contracts": "unsanctioned_store_sink",
+      "contracts_sha256": "7f6e91340f670f59adc767125f5fe50dc1773bd759d48575723256d6456aeaa4",
+      "diagnostics": [
+        "unsupported:alias set exceeded 8 targets and was widened",
+        "unsupported:store through `*o` without an out-parameter contract"
+      ],
+      "entry": "y_conv",
+      "rule_citation": null,
+      "source_sha256": "dee02f8fe5fa27c09dd560f948c183e6dc30dcef8c2c852476d0e65e3f2c6195",
+      "verdict": "Unknown"
+    },
+    "widened_10_undeclared": {
+      "contracts": "unsanctioned_store_sink",
+      "contracts_sha256": "7f6e91340f670f59adc767125f5fe50dc1773bd759d48575723256d6456aeaa4",
+      "diagnostics": [
+        "unsupported:alias set exceeded 8 targets and was widened",
+        "unsupported:store through `*o` without an out-parameter contract"
+      ],
+      "entry": "y_conv",
+      "rule_citation": null,
+      "source_sha256": "8c786901e9a9fafda294dadebd82257fbd04ffca07d6c836e61d642433c0f66b",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "unsanctioned_store_sink"
+}
