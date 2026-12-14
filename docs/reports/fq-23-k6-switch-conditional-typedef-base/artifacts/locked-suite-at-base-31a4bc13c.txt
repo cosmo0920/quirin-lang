@@ -1,0 +1,20 @@
+9 rows differ:
+sw01_typedef_conditional: const char *w(const ev_t *rkev) { switch (rkev ? rkev->rko_evtype : 0x0) { case 0x0: return "(NONE)"; case 0x1: return "Dr"; default: return "?ERROR?"; } }
+  measured Unknown ["unsupported:unmodeled call, aggregate or indirect access in switch expression"], expected Safe []
+sw02_typedef_omitted_middle: const char *w(const ev_t *rkev) { switch (rkev->rko_evtype ?: 3) { case 0x0: return "(NONE)"; case 0x1: return "Dr"; default: return "?ERROR?"; } }
+  measured Unknown ["unsupported:unmodeled call, aggregate or indirect access in switch expression"], expected Safe []
+sw03_typedef_connective: const char *w(const ev_t *rkev) { switch (rkev && rkev->rko_evtype) { case 0x0: return "(NONE)"; case 0x1: return "Dr"; default: return "?ERROR?"; } }
+  measured Unknown ["unsupported:unmodeled call, aggregate or indirect access in switch expression"], expected Safe []
+sw04_typedef_nested_conditional: const char *w(const ev_t *rkev, int c) { switch (c ? (rkev ? rkev->rko_evtype : 1) : 0x0) { case 0x0: return "(NONE)"; case 0x1: return "Dr"; default: return "?ERROR?"; } }
+  measured Unknown ["unsupported:unmodeled call, aggregate or indirect access in switch expression"], expected Safe []
+sw06_released_typedef_base: const char *w(ev_t *rkev) { k_free(rkev); switch (rkev ? rkev->rko_evtype : 0x0) { case 0x0: return "(NONE)"; case 0x1: return "Dr"; default: return "?ERROR?"; } }
+  measured Unknown ["unknown_alias:rkev", "unsupported:unmodeled call, aggregate or indirect access in switch expression"], expected Unknown ["unknown_alias:rkev"]
+sw10_typedef_fallthrough_body: int w(const ev_t *rkev) { int r = 0; switch (rkev ? rkev->rko_evtype : 0x0) { case 0x0: r = 1; break; case 0x1: r = 2; default: r = 3; } return r; }
+  measured Unknown ["unsupported:unmodeled call, aggregate or indirect access in switch expression"], expected Safe []
+sw11_typedef_descriptor_closed_on_one_case: int w(const ev_t *rkev) { int fd = k_open("x"); if (fd < 0) return -1; switch (rkev ? rkev->rko_evtype : 0x0) { case 0x0: k_close(fd); return 0; default: return 1; } }
+  measured Unknown ["unsupported:unmodeled call, aggregate or indirect access in switch expression"], expected Unsafe ["leak"]
+sw12_typedef_descriptor_closed_on_every_case: int w(const ev_t *rkev) { int fd = k_open("x"); if (fd < 0) return -1; switch (rkev ? rkev->rko_evtype : 0x0) { case 0x0: k_close(fd); return 0; default: k_close(fd); return 1; } }
+  measured Unknown ["unsupported:unmodeled call, aggregate or indirect access in switch expression"], expected Safe []
+sw13_connective_call_switch: const char *w(int c, int fd) { char buf[1]; switch (c && k_read(fd, buf, 1)) { case 0x0: return "(NONE)"; case 0x1: return "Dr"; default: return "?ERROR?"; } }
+  measured Unknown ["unsupported:unmodeled call, aggregate or indirect access in switch expression"], expected Safe []
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 1.77s

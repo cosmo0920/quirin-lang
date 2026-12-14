@@ -754,6 +754,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-10-audit-slot-stall-stops-cpu-bound-prepass](fq-10-audit-slot-stall-stops-cpu-bound-prepass/README.md) | FQ-10: progress inside the sync pre-pass (AUDIT-SLOT-STALL-STOPS-CPU-BOUND-PREPASS) |
 
+| [fq-23-k6-switch-conditional-typedef-base](fq-23-k6-switch-conditional-typedef-base/README.md) | FQ-23: K6-SWITCH-CONDITIONAL-TYPEDEF-BASE |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |

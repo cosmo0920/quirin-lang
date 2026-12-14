@@ -1,0 +1,17 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-23",
+ "base": "31a4bc13c",
+ "measured_tip": "37c8717b3",
+ "profiles": [],
+ "increment_paragraph": "**FQ-23 (gateway rule 10za; [report](../../reports/fq-23-k6-switch-conditional-typedef-base/README.md)).** librdkafka's `rd_kafka_event_name` spells `switch (rkev ? rkev->rko_evtype : 0x0)` over a typedef-spelled base, its only leaf: the lexical switch routes do not read the base, the elaborated condition route has no value form for `?:`, and rule 10z read no controlling expression, while the `struct` spelling and the same expression through a temporary were decided. C evaluates a switch's controlling expression once before the jump (C11 6.8.4.2p4), so `switch (F) S` is `T t = F; switch (t) S` for a fresh temporary. Rule 10za, asked only after every older switch route refused, hands `F` to rule 10z as a statement position's full expression (branching on the deciding operand, each edge `F` with the arm C evaluates there, lowered by the statement position's older routes); the switch then dispatches without a read and keeps every case entry a successor. Any refused region, deciding operand or edge keeps the switch refusal. Every moved row lands on its temporary twin's answer: 7 probe rows and 7 rows of the new 23-case locked suite `Unknown -> Safe`, one locked row `Unknown -> Unsafe` (a descriptor left open on a `default` path), the released base keeps `unknown_alias`; one unit pin (`SwitchShape`) re-pinned deliberately and locked. Lean `QCore.SwitchConditional` (8 theorems plus the generated vector pair, decision-vectors/1 rows bound to `admits`); rule 10za enrolled in the adversarial corpus.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "K6-SWITCH-CONDITIONAL-TYPEDEF-BASE",
+   "operation": "retire",
+   "why": "DISCHARGED by card FQ-23 (gateway rule 10za, base 31a4bc13c). A switch whose controlling expression holds a value `?:`, GNU `?:` or value connective that every older switch route refused is lowered as rule 10z lowers the declaration of a fresh scalar temporary (C11 6.8.4.2p4: evaluated once before the jump): branched on the deciding operand, each edge the expression with the evaluated arm, lowered by the statement position's older routes; the switch then dispatches without a read and keeps every case entry a successor (switch_conditional.rs, the connective_switch hook in legacy_value_connective.rs, one hook in legacy_c.rs's switch arm). Measured: the K6 probe's typedef switch and six more typedef-base switch probes move Unknown -> Safe at their temporary twins' answers; the new 23-case locked suite tests/switch_conditional.rs pins each switch beside its temporary twin (7 rows Unknown -> Safe and 1 Unknown -> Unsafe against base, no twin or negative control moves); the legacy_condition_acquisition SwitchShape unit pin was re-pinned deliberately and locked as sw13. rd_kafka_event_name measured on the preprocessed librdkafka 2.15.0 unit (Fluent Bit 26af7778 tree) over generic contracts; the opt-in current route was not run (predicted Unknown -> Safe). Lean QCore.SwitchConditional (switch_is_its_temporary, cond_switch_branches, dispatch_over_approximates, the_decision_fails_closed and four more, audited).",
+   "source": "docs/reports/fq-23-k6-switch-conditional-typedef-base/README.md"
+  }
+ ]
+}
