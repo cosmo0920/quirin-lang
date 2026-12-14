@@ -1,0 +1,38 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "CB-4",
+  "base": "31a4bc13c",
+  "measured_tip": "ea6952db7",
+  "increment_paragraph": "**CB-4 / CUSTODY-BREAKAGE-VTABLE-CONTEXT** (USER DIRECTION 2026-12-14, \"We have some custody breakage paths so we need to fix them\"; [report](../../reports/cb-4-vtable-exit-release/README.md)). Fluent Bit's processor_sampling `cb_init` hands its allocation to the inline setter `sampling_set_context(ctx, settings)`; rule 70 reads it as a path retention, rule 12t refuses the record at the exit (`retention-undecided`), and the exit's leak report still accused the same identity, a false `Unsafe`. Rule 12t is amended: the leak of a tracked identity a path holder retains at an exit is withheld behind that refusal (`retained_by::exit_withholds_leak`, `legacy_retained_by::exit_withheld_sites`), so such a row is `Unknown`, never `Safe`; every other identity keeps its leak. `QCore.RetentionPathExitLeak` (withheld leak always refused, never `Safe`, only `Unsafe` -> `Unknown`, controls, vectors); locked suite `retention_path_exit_leak` (7 cases). Reading the setter as rule 38k's hand-off (a `Safe` reading) stays open as CUSTODY-BREAKAGE-SETTER-HANDOFF.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "CUSTODY-BREAKAGE-VTABLE-CONTEXT",
+      "operation": "register",
+      "title": "An inline setter's store of the caller's allocation into the plugin context is accused as a leak beside its retention refusal",
+      "text": "Evaluation rows 10 and 11 (private evaluation of 11 Fluent Bit processor leak findings, 2026-12-14): sampling_probabilistic.c::cb_init at 26af7778 hands settings to sampling_set_context(ctx, settings) (sampling.h:133), released at teardown by the backend vtable cb_exit (sampling_conf.c:240). Rule 70 reads the setter as retained_by(plugin_context, ctx.plugin_context), rule 12t records the tracked identity in that path holder and refuses the exit, and report_leaks still accuses the identity: Unsafe instead of Unknown. DISCHARGE: withhold the leak of a path-held tracked identity behind the exit refusal, with Lean parity and controls.",
+      "source": "docs/reports/cb-4-vtable-exit-release/README.md",
+      "recorded_by": "CB-4"
+    },
+    {
+      "id": "CUSTODY-BREAKAGE-VTABLE-CONTEXT",
+      "operation": "retire",
+      "why": "DISCHARGED by CB-4 at ea6952db7: rule 12t amended (retained_by::exit_withholds_leak, legacy_retained_by::exit_withheld_sites, read at every exit of legacy_transfer.rs); QCore.RetentionPathExitLeak (a_withheld_leak_is_refused, withholding_never_yields_safe, withholding_only_lowers_unsafe_to_unknown, exit_leak_vectors_hold and six more); locked suite retention_path_exit_leak (setter rows Unsafe -> Unknown, controls keep their leaks, the direct-store hand-off stays Safe). The Safe reading remains CUSTODY-BREAKAGE-SETTER-HANDOFF.",
+      "source": "docs/reports/cb-4-vtable-exit-release/README.md"
+    },
+    {
+      "id": "CUSTODY-BREAKAGE-SETTER-HANDOFF",
+      "operation": "register",
+      "title": "Read a rule-70 setter call handed the caller's own allocation as rule 38k's hand-off",
+      "text": "Since CB-4, a call set(ctx, p) to a same-unit setter whose derived summary is rule 70's path retention, handed a tracked identity p at a path holder below the caller's unrebound formal, is refused at the exit (retention-undecided) with the leak withheld: Unknown. The direct store ctx->m = p is rule 38k's hand-off (Safe under the stated premise mes_caller_slot) when H1-H3 hold. Fluent Bit processor_sampling's cb_init (sampling_probabilistic.c, sampling_tail.c) would still be Unknown under that reading, because settings is a call actual before the store (H2). DISCHARGE: read such a setter call as the store it performs under rule 38k's conditions and premise (the setter's body exactly the retained stores, every formal Borrowed), with Lean parity and controls; separately decide whether H2 admits a Borrowed call actual before the store.",
+      "source": "docs/reports/cb-4-vtable-exit-release/README.md",
+      "recorded_by": "CB-4"
+    },
+    {
+      "id": "FB-PLUGIN-CB-INIT-EXIT-CUSTODY",
+      "operation": "append",
+      "text": "CB-4 (2026-12-14): the processor_sampling backend vtable (struct sampling_plugin's cb_init storing into ctx->plugin_context through sampling_set_context, cb_exit releasing it from sampling_config_destroy) is one more instance; its cb_init rows are Unknown (retention-undecided) since CB-4, not Unsafe.",
+      "source": "docs/reports/cb-4-vtable-exit-release/README.md"
+    }
+  ]
+}
