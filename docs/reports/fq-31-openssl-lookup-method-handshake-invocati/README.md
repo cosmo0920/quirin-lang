@@ -139,6 +139,7 @@ holds. `X509_LOOKUP_by_subject_ex` (`x509_lu.c:95-115`) calls the method's
     int` typedef, as `windows-types.md` asks;
   * the new candidates are `by_subject_ok` and `by_subject_releasing`;
   * four new tests (section 4).
+* **`crates/qcore-c-gateway/tests/openssl_unstated_callback_slots.rs`:** its fixture loads `x509_lookup_slots.qv`, and the count goes from 79 to 80 (`a42a7a6bd`, section 9).
 * **Docs:**
   * `docs/QCORE_CONTRACT_SPEC_r0_3.md`:
     * C04.18.9's `#store` row;
@@ -294,4 +295,59 @@ Two follow-ups are registered in `integration-amendments.json`:
 
 ## 9. Gate
 
-The scoped card gate runs on the committed tip after this report; its record is added in a records-only commit.
+**Command:** `sh private/toolchain/env.sh python3 scripts/gate_scope.py
+--base 7990ad584 --out private/gate` (Clang 21, Lean 4.35.0), never `--full`
+or `--landing`.
+
+* **Tree.** HEAD `e9caa2391` (the implementation `4913b0d09` plus the
+  report), clean.
+* **Record.** [`gate/gate-1.json`](gate/gate-1.json), with logs under
+  `private/gate/` and the driver log at `private/logs/gate-1.log`.
+* **Scope.** 12 root packages, Lean all (a proof root changed), and the
+  provider gate.
+* **Result: exit 1.** The only failures were three tests of
+  `qcore-c-gateway`'s `openssl_unstated_callback_slots`.
+
+| Step | Exit | Counts |
+|---|---:|---|
+| submodules | 0 | `third_party/libevent` at `d82464a27` |
+| fmt, clippy (root, scoped) | 0, 0 | |
+| provider fmt, provider clippy | 0, 0 | |
+| Lean (`check_lean_audits.py`) | 0 | 661 audits, new `AuditOpensslLookupHandshakeInvocations` |
+| Python suite | 0 | 933 tests |
+| provider package build, verify-all, verify `qcore.libevent` | 0, 0, 0 | |
+| Rust suite (scoped) | 101 | 723 units, 755 summaries; 9671 passed, **3 failed**, 24 ignored, 152 filtered |
+| provider tests | 0 | 82 summaries; 225 passed, 0 failed, 1 ignored |
+| `reevaluation_probe`, `reevaluation_followup` | 0, 0 | |
+
+**The three failures and their fix.** They were
+`the_crate_states_every_new_slot`, `identity_candidates_decide_the_io_call`
+and `a_candidate_requiring_a_live_object_where_the_library_may_pass_null_refuses`.
+
+* **Cause.** This target's crate fixture loads `ssl_io.qv` without
+  `x509_lookup_slots.qv`. The newly stated get_by_subject slot therefore had
+  no registering declaration, and the I/O call refused with
+  `callback-member-open`. That is the fail-closed behaviour this card
+  relies on.
+* **Fix.** Commit `a42a7a6bd` loads the setters in the fixture, as the crate
+  does, and moves the declaration-shape count from 79 to 80. It is
+  test-only, and no verdict expectation changes.
+* **The rerun.** Both OpenSSL gateway targets pass after it,
+  `openssl_unstated_callback_slots` with 8 tests and
+  `openssl_undeclared_handshake_callbacks` with 37, Clang run and none
+  skipped (`private/logs/gtest-3.log`). `cargo fmt --check` exits 0.
+* **Not rerun.** The full scoped gate was not rerun after the fix: its Rust
+  suite waited about an hour in the shared queue and ran for 88 minutes. The
+  supervisor's merged-tip gate covers the suite.
+
+**Outside the gate** (`private/logs/`):
+
+| Command | Exit | Counts or log |
+|---|---:|---|
+| `cargo test -p quirin-provider-openssl` | 0 | 28 + 2 passed (`ptest-2.log`) |
+| `contracts.py check` | 0 | `contracts-check-0.log` |
+| `gate_lean.py` on the new module and three dependents | 0 | 4 audits (`lean-2.log`) |
+| Windows-target Clippy, root touched crates and the OpenSSL provider | 0, 0 | `clippy-win-root.log`, `clippy-provider-win.log` |
+| LLP64 fixture scan | 0 | 0 counted (`llp64-1.log`) |
+| `apply_amendments.py --check` | 0 | |
+| `check_report_hygiene.py` | 0 | |
