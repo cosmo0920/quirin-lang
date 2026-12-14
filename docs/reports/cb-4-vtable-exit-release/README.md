@@ -41,24 +41,35 @@ CUSTODY-BREAKAGE-SETTER-HANDOFF, registered.
 
 | Site (26af7778) | Base | Tip | Reason |
 | --- | --- | --- | --- |
-| `sampling_probabilistic.c::cb_init` (rows 10, 11) | see route run below | see route run below | the setter's retained identity is refused, not accused |
+| `sampling_probabilistic.c::cb_init` (rows 10, 11; two compile units) | `Unsafe`: `leak` acquired at :47, reported at :60 `return 0;`, beside `retention-undecided` at :60 and `indirect memory access` at :45 | `Unknown`: `retention-undecided` at :60 and `indirect memory access` at :45 | rule 12t amended: the path-held identity is refused, not accused |
+| `sampling_tail.c::cb_init` (same setter; two units) | `Unknown` (the setter call itself refuses `retention-undecided`: `settings` is unresolved there) | `Unknown`, unchanged | no path record is formed, so the amendment does not apply |
+| TP control `otel_envelope.c::metrics_add_kvlist` | `Unsafe`: `leak` acquired at :217, reported at :223 `return -1;` | `Unsafe`, identical leaves | no retention involved |
+| TP control `labels.c::process_label_modification_kvlist_setting` | `Unsafe`: `leak` acquired at :305, reported at :318 `return -1;` | `Unsafe`, identical leaves | no retention involved |
 | gateway shape of the site (`setter_02_cb_init_shape`) | `Unsafe`: `Leak` + `retention-undecided` (probe) | `Unknown`: `retention-undecided` | rule 12t amended |
 | bare setter (`setter_01_simple`) | `Unsafe`: `Leak` + `retention-undecided` (probe) | `Unknown`: `retention-undecided` | same |
-| TP control `otel_envelope.c::metrics_add_kvlist` | see route run below | see route run below | no retention involved |
-| TP control `labels.c::process_label_modification_kvlist_setting` | see route run below | see route run below | no retention involved |
-
-The route rows are filled in from the narrow route run (next section).
 
 ## Route measurement
 
 `quirin-audit current --selection` over `sampling.c`, `sampling_conf.c`,
 `sampling_probabilistic.c`, `sampling_tail.c`, `labels.c` and
 `otel_envelope.c` (a 26af7778 `git archive` configured as `prepare`
-configures it, `private/fb-26af7778/`), base and tip release binaries,
-through `gate_slot.py audit` (`private/run-narrow.sh`,
-`private/cb4-selection.json`). Pending when this report was first committed:
-the audit queue had not admitted it. The results are recorded in a follow-on
-records commit.
+configures it, made a git checkout at 26af7778 so the source pins match,
+`private/fb-26af7778/`; provider checkers built by `providers/package.py
+checkers`), base binary `ab7d283e…` and tip binary `47dd9aab…`, through
+`gate_slot.py audit` (`private/run-narrow.sh`, `private/cb4-selection.json`).
+Both sides exit 0, `fluent_bit_revision` 26af7778.
+
+| Side | Function rows | Report |
+| --- | --- | --- |
+| base | 19 Safe / 1 Pending / 95 Unknown / 4 Unsafe | `private/run-base/resource-diagnostics.json` (sha256 `b9bffd16…72e2`) |
+| tip | 19 Safe / 1 Pending / 97 Unknown / 2 Unsafe | `private/run-tip/resource-diagnostics.json` (sha256 `eb467804…1f44`) |
+
+Exactly the two `sampling_probabilistic.c::cb_init` rows moved, `Unsafe` ->
+`Unknown`, as predicted; every other row, the two true-positive controls
+included, is unchanged. Discarded attempts (kept under `private/`, not
+evidence): attempt 1 refused to start (`QI014`, the provider checker
+packages had not been built in this worktree); attempt 2 ran over the
+archive without git metadata, so every unit was `stale-evidence`.
 
 ## What changed
 
@@ -123,8 +134,9 @@ a leak on the other arm is no longer accused there.
   `struct sampling_rule *`).
 * `sampling_tail.c::cb_init` (26af7778 lines 844-848) returns `-1` when
   `flb_sched_ctx_get()` fails without freeing `settings`: a candidate true
-  leak on a path where the setter has not run, which this card leaves
-  reported.
+  leak on a path where the setter has not run. The route does not report it
+  (the row is `Unknown` at base and tip on unrelated refusals), and this card
+  does not change that.
 
 ## Follow-ups
 
@@ -143,4 +155,23 @@ and `proof/QCore.lean` (generated), `crates/qcore-c-gateway/src/legacy_transfer.
 
 ## Scoped card gate
 
-Recorded in the follow-on records commit.
+`sh private/toolchain/env.sh python3 scripts/gate_scope.py --base 31a4bc13c
+--out private/gate` on `99a62f65b` (code tip `ea6952db7` plus the report):
+exit 0, 8 steps passed (`private/gate/gate.json`, log `private/gate-run.log`).
+
+| Step | Exit | Counts |
+| --- | --- | --- |
+| submodules | 0 | 1 submodule |
+| fmt | 0 | |
+| clippy (Linux, `--all-targets -D warnings`) | 0 | |
+| lean (`check_lean_audits.py`, all: a proof root changed) | 0 | 658 audits |
+| python (`unittest discover -s scripts/tests`) | 0 | 933 tests |
+| rust suite (`run_test_binaries.py`) | 0 | 767 units, 11,144 passed, 0 failed, 25 ignored |
+| reevaluation_probe, reevaluation_followup | 0, 0 | |
+
+Also, before the gate: Windows-target Clippy (`cargo clippy -p
+qcore-c-gateway --all-targets --target x86_64-pc-windows-msvc -- -D
+warnings`) exit 0; `gateway_verdicts.py check --base 31a4bc13c` exit 0 (13
+locks); the touched retention suites and `member_effect_stores` all pass; the
+LLP64 fixture scan counts 0; `apply_amendments.py --check` and
+`check_report_hygiene.py` exit 0.
