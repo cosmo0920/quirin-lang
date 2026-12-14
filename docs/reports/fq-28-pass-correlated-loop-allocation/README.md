@@ -171,6 +171,17 @@ not measured.
 
 See [gate.json](gate.json) for the scoped gate's steps and exits.
 
+Scoped gate (`gate_scope.py --base 7990ad584`, never `--full`/`--landing`) at
+tip `e3e79e742`, logs in `private/gate/` of the worktree: **exit 0, 8 steps
+passed**. submodules 0; fmt 0; clippy 0; Lean (whole `check_lean_audits.py`,
+a proof root changed) 0, **661 audits passed**; Python 0, 933 tests OK;
+rust-suite 0, 771 units, 11,188 passed, 0 failed, 25 ignored; both
+reevaluation probes 0. The first run (tip `1649001ac`) failed its Python step
+on three tests (rule 11aa unenrolled in the adversarial corpus and
+`rule_entry_points.rs`; the generated vector theorems missing from the
+audit), fixed in `e3e79e742` and stopped before its Rust suite.
+
+
 | Command | Exit | Counts / log |
 |---|---|---|
 | `gate_slot.py lean -- gate_lean.py --module QCore.PassCorrelatedLoop --module QCore.Vectors.PassCorrelatedLoopVectors --audit AuditPassCorrelatedLoop.lean` | 0 | 2 targets, 1 audit; `private/log/lean3.log` |
