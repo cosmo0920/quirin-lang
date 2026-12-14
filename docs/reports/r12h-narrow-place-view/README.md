@@ -96,11 +96,43 @@ is unchanged. Every move is `Safe` → `Unknown`.
 
 ## 5. Corpus movement (opt-in `current --monkey-linked`, Fluent Bit `046accf6`)
 
-Pending: measured after the scoped gate (section 8).
+Scripts: [scripts/run.sh](scripts/run.sh) (the shared audit slot) around
+[scripts/opt-in-current.sh](scripts/opt-in-current.sh) (FQ-12's, copied
+unchanged: `--monkey-linked`, `SOURCE_DATE_EPOCH=1767225600`, the side tree's
+user load path and `opt_in_providers.py` selection, `--jobs 12`), over the
+prepared inputs `private/fb-046accf6` of the primary checkout (a git checkout
+of `046accf6`). Side tree: a `git archive` of the base, whose
+`providers/package.py checkers` step ran first (exit 0 both runs); the card
+changes no contract, provider or profile, so the tip run used the same tree
+with the tip binary. Raw reports stay in this worktree's `private/r12h/`.
+
+| side | binary sha256 | started / finished (UTC, 2026-12-14) | exit | Safe / Pending / Unknown / Unsafe | access rows / alone / leaves | report sha256 |
+|---|---|---|---:|---|---|---|
+| base `7990ad584` | `015a902e…` | 09:56:08 / 10:55:51 | 0 | 1,171 / 7 / 3,605 / 21 | 2,068 / 225 / 8,700 | `5a524a42…` |
+| tip `f2520b166` | `8ea90c2f…` | 11:27:18 / 12:22:06 | 0 | 1,171 / 7 / 3,605 / 21 | 2,068 / 225 / 8,700 | `0ae96f48…` |
+
+**No row moved and no leaf changed**: 181 units and 4,804 function rows on
+each side; `moved.py` reports no status move and `changed_rows.py` no row
+whose status or leaf multiset differs
+([evidence](evidence/)). The console dependency lines are identical (1,171
+Safe rows, 567 on a declared assumption, 810 declarations consulted; 0
+refuted contracts). So no Safe → Unknown row, no precision cost and no
+re-attribution on this route: the prediction's "zero or a few" Safe →
+Unknown rows is met at zero. The narrowing is measured only by its controls
+(section 4). The `measure --declared` pinned routes were not run.
 
 ## 6. What stays open
 
-Pending the measurement (section 5).
+- **`R12H-PLAIN-NAME-VIEW-AT-ACTUAL`** (registered): H-U's plain-name arm
+  (`removable`) and hook H-U0 still remove a `punned-view` or an
+  unclassified-pointee view of a plain name at a call actual. A scratch probe
+  on the tip, `int w(struct t *t) { d_len((int *)t); return 0; }`, is `Safe`,
+  though FL-05's typed reader would refuse the cast. Rule 12h's text admits it,
+  so this is a divergence between two readers of one position, outside this
+  card's table; not measured on the corpus.
+- No item-6 remainder is registered: the measurement moved no row, so no sound
+  byte read (a punned view whose callee reads through `const void *`) was
+  refused on this route.
 
 ## 7. Targeted checks
 
@@ -112,6 +144,32 @@ Pending the measurement (section 5).
 | `cargo fmt --all -- --check`; `cargo clippy -p qcore-c-gateway --all-targets -- -D warnings` | 0, 0 | |
 | LLP64 fixture scan over the changed tests | 0 | 0 counted |
 
+Also, after the gate: `check_lean_audits.py` (lean slot) exit 0, 660
+audits; `gateway_verdicts.py check --base 7990ad584` exit 0 (17 locks, 316
+suites); Windows-target `cargo clippy -p qcore-c-gateway --all-targets
+--target x86_64-pc-windows-msvc -- -D warnings` exit 0.
+
 ## 8. Gate
 
-Pending.
+`scripts/gate_scope.py --base 7990ad584 --out private/gate` through
+`private/toolchain/env.sh` on `656f51d78` (the implementation and the
+report): exit 0, 8 steps passed (`private/gate/gate.json`, log
+`private/gate-run.log`; a first attempt exited 1 before any step because the
+output directory already existed).
+
+| step | exit | result |
+|---|---:|---|
+| submodules | 0 | 1 submodule checked out |
+| fmt, clippy (`--all-targets -D warnings`) | 0, 0 | |
+| lean (`QCore.CastActualPlace`, `AuditCastActualPlace.lean`) | 0 | 1 audit |
+| python (`unittest discover -s scripts/tests`) | 0 | 933 tests |
+| rust-suite (`run_test_binaries.py`) | 0 | 771 units, 11,182 passed, 0 failed, 25 ignored |
+| reevaluation_probe, reevaluation_followup | 0, 0 | |
+
+## 9. Files likely to conflict
+
+`docs/agents/rules/10k.md` and `12h.md` (appended paragraphs),
+`docs/agents/gateway.md`, `docs/reports/INDEX.md` and `README.md`
+(generated), `crates/qcore-c-gateway/tests/fixtures/adversarial_never_safe.json`
+and `tests/support/rule_entry_points.rs` (appended cases), and
+`legacy_cast_semantics.rs` near `place_view_at_actual`.
