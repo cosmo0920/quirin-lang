@@ -1,0 +1,164 @@
+{
+  "cases": {
+    "accepted_a_completely_read_defining_alias": {
+      "contracts": "libc_memory+librdkafka_compress_out",
+      "contracts_sha256": "eede86eae21f6714ded9b358bec4ba6d07875d135d227ff8a925d65d566c6336",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4cbdd383ea3910104ab9f2ca696af00806b9f61ae1e15736e8f52aa138fc38d4",
+      "verdict": "Safe"
+    },
+    "accepted_a_forward_and_a_defining_alias": {
+      "contracts": "libc_memory+librdkafka_compress_out",
+      "contracts_sha256": "eede86eae21f6714ded9b358bec4ba6d07875d135d227ff8a925d65d566c6336",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "bdbcee2ff5662aa76b074df12ef731f7a1fcec5e0de1b234e766dfc094907f89",
+      "verdict": "Safe"
+    },
+    "accepted_a_local_copy_of_a_formal": {
+      "contracts": "libc_memory+librdkafka_compress_out",
+      "contracts_sha256": "eede86eae21f6714ded9b358bec4ba6d07875d135d227ff8a925d65d566c6336",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d502e073d87583f50571113d4a430420ada04baa60fa8d7b080b175cf6830888",
+      "verdict": "Safe"
+    },
+    "accepted_gzip": {
+      "contracts": "libc_memory+librdkafka_compress_out",
+      "contracts_sha256": "eede86eae21f6714ded9b358bec4ba6d07875d135d227ff8a925d65d566c6336",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c6cf2c89314cbb49f452d7d4cc39c6029357f539af0e7917965b1cc2007e2a44",
+      "verdict": "Safe"
+    },
+    "accepted_lz4": {
+      "contracts": "libc_memory+librdkafka_compress_out",
+      "contracts_sha256": "eede86eae21f6714ded9b358bec4ba6d07875d135d227ff8a925d65d566c6336",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b9afa02bb2f1244adbd669c3e07341f84177c40f0a24d00c97c6f5c5226287cc",
+      "verdict": "Safe"
+    },
+    "accepted_snappy": {
+      "contracts": "libc_memory+librdkafka_compress_out",
+      "contracts_sha256": "eede86eae21f6714ded9b358bec4ba6d07875d135d227ff8a925d65d566c6336",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7aa772a101895b38617bed905900f08782a57c3401234326aa539fcdaa9edc22",
+      "verdict": "Safe"
+    },
+    "keyword_spelling_gzip": {
+      "contracts": "libc_memory+librdkafka_compress_out",
+      "contracts_sha256": "eede86eae21f6714ded9b358bec4ba6d07875d135d227ff8a925d65d566c6336",
+      "diagnostics": [
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a83472483f77151eea6c479df9a67a40d05c202e3d241d645b7ba14dc74b6da2",
+      "verdict": "Unknown"
+    },
+    "refused_a_base_redeclared_in_an_inner_scope": {
+      "contracts": "libc_memory+librdkafka_compress_out",
+      "contracts_sha256": "eede86eae21f6714ded9b358bec4ba6d07875d135d227ff8a925d65d566c6336",
+      "diagnostics": [
+        "indirect memory access is outside the resource projection",
+        "local declaration may shadow a formal resource identity",
+        "local declaration may shadow a formal resource identity: `msetw` is not one declaration"
+      ],
+      "entry": "subject",
+      "input_rewritten_under": "61a",
+      "rule_citation": null,
+      "source_sha256": "816422a33b595480811c72c73f4fb806ec6987bd44e1c50d45121c97653d7ac9",
+      "verdict": "Unknown"
+    },
+    "refused_a_pointer_alias": {
+      "contracts": "libc_memory+librdkafka_compress_out",
+      "contracts_sha256": "eede86eae21f6714ded9b358bec4ba6d07875d135d227ff8a925d65d566c6336",
+      "diagnostics": [
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "input_rewritten_under": "61a",
+      "rule_citation": null,
+      "source_sha256": "16f82d3b9a5a26d612919025f9017760cf3deb05d8b344128aafffe3b159649c",
+      "verdict": "Unknown"
+    },
+    "refused_a_qualified_declaration": {
+      "contracts": "libc_memory+librdkafka_compress_out",
+      "contracts_sha256": "eede86eae21f6714ded9b358bec4ba6d07875d135d227ff8a925d65d566c6336",
+      "diagnostics": [
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "input_rewritten_under": "61a",
+      "rule_citation": null,
+      "source_sha256": "196959028d4529027689607c42484f671eb169fc20a3eed9eac73b5b9bda4d98",
+      "verdict": "Unknown"
+    },
+    "refused_a_union_alias": {
+      "contracts": "libc_memory+librdkafka_compress_out",
+      "contracts_sha256": "eede86eae21f6714ded9b358bec4ba6d07875d135d227ff8a925d65d566c6336",
+      "diagnostics": [
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "input_rewritten_under": "61a",
+      "rule_citation": null,
+      "source_sha256": "66baab193ba8da56aecb1842281fc303f7685e6130836fa5d02969eb18b4d4f5",
+      "verdict": "Unknown"
+    },
+    "refused_an_uncontracted_callee": {
+      "contracts": "libc_memory+librdkafka_compress_out",
+      "contracts_sha256": "eede86eae21f6714ded9b358bec4ba6d07875d135d227ff8a925d65d566c6336",
+      "diagnostics": [
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "input_rewritten_under": "61a",
+      "rule_citation": null,
+      "source_sha256": "1f92e57f9491ad6c1996a388c61dca7bee7efabf7390f978cd18ea3f0cc57bee",
+      "verdict": "Unknown"
+    },
+    "release_alias_spelling": {
+      "contracts": "libc_memory+librdkafka_compress_out",
+      "contracts_sha256": "eede86eae21f6714ded9b358bec4ba6d07875d135d227ff8a925d65d566c6336",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e98135949ff3e05cf73c07bd6cd9a47cc94ea2295478e6e825c165a15200bb82",
+      "verdict": "Safe"
+    },
+    "release_keyword_spelling": {
+      "contracts": "libc_memory+librdkafka_compress_out",
+      "contracts_sha256": "eede86eae21f6714ded9b358bec4ba6d07875d135d227ff8a925d65d566c6336",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3556eee073ae922837eef7843393b719c4c6197864b185f65db01e2561f10c4a",
+      "verdict": "Safe"
+    },
+    "released_base_refused": {
+      "contracts": "libc_memory+librdkafka_compress_out",
+      "contracts_sha256": "eede86eae21f6714ded9b358bec4ba6d07875d135d227ff8a925d65d566c6336",
+      "diagnostics": [
+        "UnknownAlias { variable: \"w\" }",
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "input_rewritten_under": "61a",
+      "rule_citation": null,
+      "source_sha256": "fc30c06b71bad74902cdc39ebdae7432885c7c002651ca828caff0e3f887768e",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "typedef_alias_actual"
+}

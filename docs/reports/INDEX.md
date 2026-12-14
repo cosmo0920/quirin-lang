@@ -756,6 +756,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-11-k6-return-identity-cast](fq-11-k6-return-identity-cast/README.md) | FQ-11: an identity cast of a returned pointer load (K6-RETURN-IDENTITY-CAST) |
 
+| [fq-12-cg10-w44-typedef-defining-base-actual](fq-12-cg10-w44-typedef-defining-base-actual/README.md) | FQ-12: rule W44 reads a member actual through a struct-alias base |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |

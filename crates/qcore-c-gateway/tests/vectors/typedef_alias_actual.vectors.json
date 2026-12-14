@@ -1,0 +1,818 @@
+{
+  "lean_audit": "AuditTypedefAliasActual.lean",
+  "lean_module": "QCore.TypedefAliasActual",
+  "module": "typedef_alias_actual",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "struct",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "alias_agrees"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "record_complete"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "exact_spelling"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "unique"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "shared_opaque"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "pointer_member"
+        }
+      ],
+      "lean_fn": "admits",
+      "lean_input_type": "Facts",
+      "lean_output_type": "Bool",
+      "name": "admits",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "facts_00",
+          "input": {
+            "alias_agrees": false,
+            "exact_spelling": false,
+            "pointer_member": false,
+            "record_complete": false,
+            "shared_opaque": false,
+            "unique": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_01",
+          "input": {
+            "alias_agrees": true,
+            "exact_spelling": false,
+            "pointer_member": false,
+            "record_complete": false,
+            "shared_opaque": false,
+            "unique": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_02",
+          "input": {
+            "alias_agrees": false,
+            "exact_spelling": false,
+            "pointer_member": false,
+            "record_complete": true,
+            "shared_opaque": false,
+            "unique": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_03",
+          "input": {
+            "alias_agrees": true,
+            "exact_spelling": false,
+            "pointer_member": false,
+            "record_complete": true,
+            "shared_opaque": false,
+            "unique": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_04",
+          "input": {
+            "alias_agrees": false,
+            "exact_spelling": true,
+            "pointer_member": false,
+            "record_complete": false,
+            "shared_opaque": false,
+            "unique": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_05",
+          "input": {
+            "alias_agrees": true,
+            "exact_spelling": true,
+            "pointer_member": false,
+            "record_complete": false,
+            "shared_opaque": false,
+            "unique": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_06",
+          "input": {
+            "alias_agrees": false,
+            "exact_spelling": true,
+            "pointer_member": false,
+            "record_complete": true,
+            "shared_opaque": false,
+            "unique": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_07",
+          "input": {
+            "alias_agrees": true,
+            "exact_spelling": true,
+            "pointer_member": false,
+            "record_complete": true,
+            "shared_opaque": false,
+            "unique": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_08",
+          "input": {
+            "alias_agrees": false,
+            "exact_spelling": false,
+            "pointer_member": false,
+            "record_complete": false,
+            "shared_opaque": false,
+            "unique": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_09",
+          "input": {
+            "alias_agrees": true,
+            "exact_spelling": false,
+            "pointer_member": false,
+            "record_complete": false,
+            "shared_opaque": false,
+            "unique": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_10",
+          "input": {
+            "alias_agrees": false,
+            "exact_spelling": false,
+            "pointer_member": false,
+            "record_complete": true,
+            "shared_opaque": false,
+            "unique": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_11",
+          "input": {
+            "alias_agrees": true,
+            "exact_spelling": false,
+            "pointer_member": false,
+            "record_complete": true,
+            "shared_opaque": false,
+            "unique": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_12",
+          "input": {
+            "alias_agrees": false,
+            "exact_spelling": true,
+            "pointer_member": false,
+            "record_complete": false,
+            "shared_opaque": false,
+            "unique": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_13",
+          "input": {
+            "alias_agrees": true,
+            "exact_spelling": true,
+            "pointer_member": false,
+            "record_complete": false,
+            "shared_opaque": false,
+            "unique": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_14",
+          "input": {
+            "alias_agrees": false,
+            "exact_spelling": true,
+            "pointer_member": false,
+            "record_complete": true,
+            "shared_opaque": false,
+            "unique": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_15",
+          "input": {
+            "alias_agrees": true,
+            "exact_spelling": true,
+            "pointer_member": false,
+            "record_complete": true,
+            "shared_opaque": false,
+            "unique": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_16",
+          "input": {
+            "alias_agrees": false,
+            "exact_spelling": false,
+            "pointer_member": false,
+            "record_complete": false,
+            "shared_opaque": true,
+            "unique": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_17",
+          "input": {
+            "alias_agrees": true,
+            "exact_spelling": false,
+            "pointer_member": false,
+            "record_complete": false,
+            "shared_opaque": true,
+            "unique": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_18",
+          "input": {
+            "alias_agrees": false,
+            "exact_spelling": false,
+            "pointer_member": false,
+            "record_complete": true,
+            "shared_opaque": true,
+            "unique": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_19",
+          "input": {
+            "alias_agrees": true,
+            "exact_spelling": false,
+            "pointer_member": false,
+            "record_complete": true,
+            "shared_opaque": true,
+            "unique": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_20",
+          "input": {
+            "alias_agrees": false,
+            "exact_spelling": true,
+            "pointer_member": false,
+            "record_complete": false,
+            "shared_opaque": true,
+            "unique": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_21",
+          "input": {
+            "alias_agrees": true,
+            "exact_spelling": true,
+            "pointer_member": false,
+            "record_complete": false,
+            "shared_opaque": true,
+            "unique": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_22",
+          "input": {
+            "alias_agrees": false,
+            "exact_spelling": true,
+            "pointer_member": false,
+            "record_complete": true,
+            "shared_opaque": true,
+            "unique": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_23",
+          "input": {
+            "alias_agrees": true,
+            "exact_spelling": true,
+            "pointer_member": false,
+            "record_complete": true,
+            "shared_opaque": true,
+            "unique": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_24",
+          "input": {
+            "alias_agrees": false,
+            "exact_spelling": false,
+            "pointer_member": false,
+            "record_complete": false,
+            "shared_opaque": true,
+            "unique": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_25",
+          "input": {
+            "alias_agrees": true,
+            "exact_spelling": false,
+            "pointer_member": false,
+            "record_complete": false,
+            "shared_opaque": true,
+            "unique": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_26",
+          "input": {
+            "alias_agrees": false,
+            "exact_spelling": false,
+            "pointer_member": false,
+            "record_complete": true,
+            "shared_opaque": true,
+            "unique": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_27",
+          "input": {
+            "alias_agrees": true,
+            "exact_spelling": false,
+            "pointer_member": false,
+            "record_complete": true,
+            "shared_opaque": true,
+            "unique": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_28",
+          "input": {
+            "alias_agrees": false,
+            "exact_spelling": true,
+            "pointer_member": false,
+            "record_complete": false,
+            "shared_opaque": true,
+            "unique": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_29",
+          "input": {
+            "alias_agrees": true,
+            "exact_spelling": true,
+            "pointer_member": false,
+            "record_complete": false,
+            "shared_opaque": true,
+            "unique": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_30",
+          "input": {
+            "alias_agrees": false,
+            "exact_spelling": true,
+            "pointer_member": false,
+            "record_complete": true,
+            "shared_opaque": true,
+            "unique": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_31",
+          "input": {
+            "alias_agrees": true,
+            "exact_spelling": true,
+            "pointer_member": false,
+            "record_complete": true,
+            "shared_opaque": true,
+            "unique": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_32",
+          "input": {
+            "alias_agrees": false,
+            "exact_spelling": false,
+            "pointer_member": true,
+            "record_complete": false,
+            "shared_opaque": false,
+            "unique": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_33",
+          "input": {
+            "alias_agrees": true,
+            "exact_spelling": false,
+            "pointer_member": true,
+            "record_complete": false,
+            "shared_opaque": false,
+            "unique": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_34",
+          "input": {
+            "alias_agrees": false,
+            "exact_spelling": false,
+            "pointer_member": true,
+            "record_complete": true,
+            "shared_opaque": false,
+            "unique": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_35",
+          "input": {
+            "alias_agrees": true,
+            "exact_spelling": false,
+            "pointer_member": true,
+            "record_complete": true,
+            "shared_opaque": false,
+            "unique": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_36",
+          "input": {
+            "alias_agrees": false,
+            "exact_spelling": true,
+            "pointer_member": true,
+            "record_complete": false,
+            "shared_opaque": false,
+            "unique": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_37",
+          "input": {
+            "alias_agrees": true,
+            "exact_spelling": true,
+            "pointer_member": true,
+            "record_complete": false,
+            "shared_opaque": false,
+            "unique": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_38",
+          "input": {
+            "alias_agrees": false,
+            "exact_spelling": true,
+            "pointer_member": true,
+            "record_complete": true,
+            "shared_opaque": false,
+            "unique": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_39",
+          "input": {
+            "alias_agrees": true,
+            "exact_spelling": true,
+            "pointer_member": true,
+            "record_complete": true,
+            "shared_opaque": false,
+            "unique": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_40",
+          "input": {
+            "alias_agrees": false,
+            "exact_spelling": false,
+            "pointer_member": true,
+            "record_complete": false,
+            "shared_opaque": false,
+            "unique": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_41",
+          "input": {
+            "alias_agrees": true,
+            "exact_spelling": false,
+            "pointer_member": true,
+            "record_complete": false,
+            "shared_opaque": false,
+            "unique": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_42",
+          "input": {
+            "alias_agrees": false,
+            "exact_spelling": false,
+            "pointer_member": true,
+            "record_complete": true,
+            "shared_opaque": false,
+            "unique": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_43",
+          "input": {
+            "alias_agrees": true,
+            "exact_spelling": false,
+            "pointer_member": true,
+            "record_complete": true,
+            "shared_opaque": false,
+            "unique": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_44",
+          "input": {
+            "alias_agrees": false,
+            "exact_spelling": true,
+            "pointer_member": true,
+            "record_complete": false,
+            "shared_opaque": false,
+            "unique": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_45",
+          "input": {
+            "alias_agrees": true,
+            "exact_spelling": true,
+            "pointer_member": true,
+            "record_complete": false,
+            "shared_opaque": false,
+            "unique": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_46",
+          "input": {
+            "alias_agrees": false,
+            "exact_spelling": true,
+            "pointer_member": true,
+            "record_complete": true,
+            "shared_opaque": false,
+            "unique": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_47",
+          "input": {
+            "alias_agrees": true,
+            "exact_spelling": true,
+            "pointer_member": true,
+            "record_complete": true,
+            "shared_opaque": false,
+            "unique": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_48",
+          "input": {
+            "alias_agrees": false,
+            "exact_spelling": false,
+            "pointer_member": true,
+            "record_complete": false,
+            "shared_opaque": true,
+            "unique": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_49",
+          "input": {
+            "alias_agrees": true,
+            "exact_spelling": false,
+            "pointer_member": true,
+            "record_complete": false,
+            "shared_opaque": true,
+            "unique": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_50",
+          "input": {
+            "alias_agrees": false,
+            "exact_spelling": false,
+            "pointer_member": true,
+            "record_complete": true,
+            "shared_opaque": true,
+            "unique": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_51",
+          "input": {
+            "alias_agrees": true,
+            "exact_spelling": false,
+            "pointer_member": true,
+            "record_complete": true,
+            "shared_opaque": true,
+            "unique": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_52",
+          "input": {
+            "alias_agrees": false,
+            "exact_spelling": true,
+            "pointer_member": true,
+            "record_complete": false,
+            "shared_opaque": true,
+            "unique": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_53",
+          "input": {
+            "alias_agrees": true,
+            "exact_spelling": true,
+            "pointer_member": true,
+            "record_complete": false,
+            "shared_opaque": true,
+            "unique": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_54",
+          "input": {
+            "alias_agrees": false,
+            "exact_spelling": true,
+            "pointer_member": true,
+            "record_complete": true,
+            "shared_opaque": true,
+            "unique": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_55",
+          "input": {
+            "alias_agrees": true,
+            "exact_spelling": true,
+            "pointer_member": true,
+            "record_complete": true,
+            "shared_opaque": true,
+            "unique": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_56",
+          "input": {
+            "alias_agrees": false,
+            "exact_spelling": false,
+            "pointer_member": true,
+            "record_complete": false,
+            "shared_opaque": true,
+            "unique": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_57",
+          "input": {
+            "alias_agrees": true,
+            "exact_spelling": false,
+            "pointer_member": true,
+            "record_complete": false,
+            "shared_opaque": true,
+            "unique": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_58",
+          "input": {
+            "alias_agrees": false,
+            "exact_spelling": false,
+            "pointer_member": true,
+            "record_complete": true,
+            "shared_opaque": true,
+            "unique": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_59",
+          "input": {
+            "alias_agrees": true,
+            "exact_spelling": false,
+            "pointer_member": true,
+            "record_complete": true,
+            "shared_opaque": true,
+            "unique": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_60",
+          "input": {
+            "alias_agrees": false,
+            "exact_spelling": true,
+            "pointer_member": true,
+            "record_complete": false,
+            "shared_opaque": true,
+            "unique": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_61",
+          "input": {
+            "alias_agrees": true,
+            "exact_spelling": true,
+            "pointer_member": true,
+            "record_complete": false,
+            "shared_opaque": true,
+            "unique": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "facts_62",
+          "input": {
+            "alias_agrees": false,
+            "exact_spelling": true,
+            "pointer_member": true,
+            "record_complete": true,
+            "shared_opaque": true,
+            "unique": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "facts_63",
+          "input": {
+            "alias_agrees": true,
+            "exact_spelling": true,
+            "pointer_member": true,
+            "record_complete": true,
+            "shared_opaque": true,
+            "unique": true
+          }
+        }
+      ]
+    }
+  ]
+}

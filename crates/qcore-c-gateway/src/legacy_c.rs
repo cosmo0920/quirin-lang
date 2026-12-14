@@ -4477,6 +4477,9 @@ fn build_function_cfg_unscoped(
         parenthesised_callee::TypeNames::read(&texts, start..end)
     };
     let collection_types = collection_types(tokens, function, body_start, &typed_model);
+    // Card FQ-12 (rule 61a): bases spelled through a struct alias, for rule
+    // W44's `B->F` pointer read only.
+    let alias_bases = alias_bases(tokens, function, body_start, &typed_model, &typed_types);
     // Card W44-COLLECTION-ALLOCATION: names whose `sizeof` dereference operand
     // is unevaluated, from the same declarator reader.
     let sizeof_operands = sizeof_operand_types(tokens, function, body_start, &typed_model);
@@ -4638,6 +4641,7 @@ fn build_function_cfg_unscoped(
         literal_premises: premises,
         frame_protected,
         collection_types,
+        alias_bases,
         sizeof_operands,
         element_lowerings: 0,
         descriptor_names,
@@ -5008,6 +5012,34 @@ fn collection_types(
         .collect::<Vec<_>>();
     crate::indexed_collection::CollectionTypes::read(
         model,
+        &texts[open + 1..close],
+        &texts[body_start + 1..body_end],
+    )
+}
+
+/// Card **FQ-12** (rule 61a): the alias-spelled bases, read from the same
+/// token stream and ranges as [`collection_types`].
+fn alias_bases(
+    tokens: &[Token],
+    function: &str,
+    body_start: usize,
+    model: &TypedAccessModel,
+    types: &FunctionTypes,
+) -> crate::typedef_alias_actual::AliasBases {
+    let (Some((open, close)), Some(body_end)) = (
+        function_parameter_range(tokens, function, body_start),
+        matching(tokens, body_start, "{", "}"),
+    ) else {
+        return crate::typedef_alias_actual::AliasBases::default();
+    };
+    let texts = tokens
+        .iter()
+        .map(|token| token.text.as_str())
+        .collect::<Vec<_>>();
+    crate::typedef_alias_actual::AliasBases::read(
+        model,
+        types,
+        &texts,
         &texts[open + 1..close],
         &texts[body_start + 1..body_end],
     )
@@ -5577,6 +5609,9 @@ struct Parser<'a> {
     /// Card **W43-INDEXED-RESOURCE-COLLECTIONS**: pointer-to-pointer bases and
     /// integer scalars of this function, from the same declaration reader.
     collection_types: crate::indexed_collection::CollectionTypes,
+    /// Card **FQ-12** (rule 61a): the bases rule W44's `B->F` pointer read
+    /// reads through a struct alias (see [`crate::typedef_alias_actual`]).
+    alias_bases: crate::typedef_alias_actual::AliasBases,
     /// Card **W44-COLLECTION-ALLOCATION**: the names whose `sizeof`
     /// dereference operand is never evaluated (see [`crate::sizeof_operand`]).
     sizeof_operands: crate::sizeof_operand::OperandTypes,

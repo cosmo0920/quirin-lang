@@ -136,6 +136,7 @@ use qcore_schemas::contract::ResourceParameterMode;
 use super::{LegacyInstruction, Parser, Token, call_argument_spans, find_call, strip_parentheses};
 use crate::indexed_collection::CollectionTypes;
 use crate::typed_field_access::{DeclaredType, FunctionTypes, TypedAccessModel, is_name};
+use crate::typedef_alias_actual::AliasBases;
 
 /// The refusal this rule is consulted for: the lexical gate's.
 pub(super) const GATE_REFUSAL: &str = "indirect memory access is outside the resource projection";
@@ -307,6 +308,7 @@ fn pointer_read(
     model: &TypedAccessModel,
     types: &FunctionTypes,
     collections: &CollectionTypes,
+    aliases: &AliasBases,
 ) -> Result<ArgumentRead, Refusal> {
     let texts = strip_parentheses(argument);
     let mut read = ArgumentRead {
@@ -352,6 +354,17 @@ fn pointer_read(
                 });
             }
             let Some(DeclaredType::RecordPointer(tag)) = types.declared_type(base) else {
+                // Card FQ-12 (rule 61a): a base declared exactly `A * B`
+                // through an agreeing struct alias, which the shared reader
+                // answers `Opaque` for, is read as its `struct TAG *`
+                // spelling, for a pointer member only.
+                if aliases
+                    .tag_for_member(base, field, |tag, field| pointer_member(model, tag, field))
+                    .is_some()
+                {
+                    read.add_base(base, true);
+                    return Ok(read);
+                }
                 return Err(Refusal::UntypedBase);
             };
             if !pointer_member(model, tag, field) {
@@ -744,6 +757,7 @@ pub(super) fn recognise(
     model: &TypedAccessModel,
     types: &FunctionTypes,
     collections: &CollectionTypes,
+    aliases: &AliasBases,
 ) -> Result<ArgumentRead, Refusal> {
     if !types.is_readable() {
         return Err(Refusal::Unreadable);
@@ -778,7 +792,7 @@ pub(super) fn recognise(
     if let Some(read) = member_address(argument, model, types) {
         return Ok(read);
     }
-    match pointer_read(argument, model, types, collections) {
+    match pointer_read(argument, model, types, collections, aliases) {
         Ok(read) => Ok(read),
         Err(refusal) => {
             // Classify the most common refusals for the census; every one of
@@ -1408,11 +1422,20 @@ impl Parser<'_> {
                 Position::of(contract, variadic_tail, index)
             });
             let answer = access.then(|| {
+                // Card FQ-12 (rule 61a): the alias-spelled base is read only
+                // where the position admits a read; a release keeps its own
+                // typed route (MEMBER-RELEASE-UNTYPED-BASE) unchanged.
+                let aliases = if position.admits() {
+                    &self.alias_bases
+                } else {
+                    &AliasBases::EMPTY
+                };
                 let lexical = recognise(
                     argument,
                     &self.typed_model,
                     &self.typed_types,
                     &self.collection_types,
+                    aliases,
                 );
                 if let Ok(read) = &lexical
                     && position.admits()
@@ -1650,6 +1673,7 @@ impl Parser<'_> {
                 &self.typed_model,
                 &self.typed_types,
                 &self.collection_types,
+                &self.alias_bases,
             ) {
                 Ok(read) => read,
                 Err(_) => {
@@ -2023,6 +2047,7 @@ mod tests {
         model: TypedAccessModel,
         types: FunctionTypes,
         collections: CollectionTypes,
+        aliases: AliasBases,
     }
 
     fn facts(parameters: &str, body: &str) -> Facts {
@@ -2033,10 +2058,18 @@ mod tests {
         let body: &'static str = Box::leak(body.to_owned().into_boxed_str());
         let types = FunctionTypes::read(&model, &texts(parameters), &texts(body), &BTreeSet::new());
         let collections = CollectionTypes::read(&model, &texts(parameters), &texts(body));
+        let aliases = AliasBases::read(
+            &model,
+            &types,
+            &texts(unit),
+            &texts(parameters),
+            &texts(body),
+        );
         Facts {
             model,
             types,
             collections,
+            aliases,
         }
     }
 
@@ -2047,6 +2080,7 @@ mod tests {
             &facts.model,
             &facts.types,
             &facts.collections,
+            &facts.aliases,
         )
     }
 
@@ -2081,6 +2115,55 @@ mod tests {
                 .bases
                 .is_empty()
         );
+    }
+
+    /// Card FQ-12 (rule 61a): `B->F` through a base declared `A * B` with a
+    /// defining struct alias reads as its keyword spelling, for a pointer
+    /// member only; every other alias-spelled shape keeps the refusal.
+    #[test]
+    fn a_pointer_read_through_a_defining_struct_alias_is_recognised() {
+        let unit = "typedef struct b_s b_t ; \
+                    typedef struct w_s { b_t * w_rkb ; int w_level ; } w_t ; \
+                    typedef union u_s { char * p ; int v ; } u_t ;";
+        let unit_texts = texts(unit);
+        let model = TypedAccessModel::read(&unit_texts);
+        let recognised = |parameters: &'static str, body: &'static str, argument: &'static str| {
+            let parameters = texts(parameters);
+            let body = texts(body);
+            let types = FunctionTypes::read(&model, &parameters, &body, &BTreeSet::new());
+            let collections = CollectionTypes::read(&model, &parameters, &body);
+            let aliases = AliasBases::read(&model, &types, &unit_texts, &parameters, &body);
+            recognise(&texts(argument), &model, &types, &collections, &aliases)
+        };
+        let read = recognised("w_t * w , int n", "", "w -> w_rkb").expect("alias base");
+        assert_eq!(read.bases, vec!["w"]);
+        assert_eq!(read.record_bases, vec!["w"]);
+        assert!(read.pointer_valued);
+        let read = recognised("int n", "w_t * w = 0 ;", "( w -> w_rkb )").expect("alias local");
+        assert_eq!(read.record_bases, vec!["w"]);
+        // The same actual without the reading, or through a refused spelling.
+        assert_eq!(
+            recognised("w_t * w", "{ w_t * w ; }", "w -> w_rkb"),
+            Err(Refusal::UntypedBase)
+        );
+        assert_eq!(
+            recognised("const w_t * w", "", "w -> w_rkb"),
+            Err(Refusal::UntypedBase)
+        );
+        assert_eq!(
+            recognised("u_t * u", "", "u -> p"),
+            Err(Refusal::UntypedBase)
+        );
+        // A scalar member, a missing member and a chain stay refused.
+        // (The shared scalar walker does not read the alias spelling.)
+        assert!(recognised("w_t * w", "", "w -> w_level").is_err());
+        assert_eq!(
+            recognised("w_t * w", "", "w -> missing"),
+            Err(Refusal::UntypedBase)
+        );
+        assert!(recognised("w_t * w", "", "w -> w_rkb -> x").is_err());
+        // The member address `&B->F` is not this rule's.
+        assert!(recognised("w_t * w", "", "& w -> w_level").is_err());
     }
 
     /// Card MK-EVENT-CELL-ARRAY-SLOTS (rule 38a): the element actual's shapes.
@@ -2186,6 +2269,7 @@ mod tests {
             model,
             types,
             collections,
+            aliases: AliasBases::default(),
         };
         assert_eq!(
             answer(&facts, "sizeof ( rec_t ) * i"),
