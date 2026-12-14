@@ -162,7 +162,48 @@ in the analysed bodies, read from each unit's own preprocessed text
 imported unchanged), with each route report's status and diagnostics on its
 line.
 
-MEASUREMENT-PENDING
+Both runs exit 0 (checkers exit 0; base 12:55-14:48Z, tip 12:55-14:48Z;
+binaries `b609eef9…` base, `9776952b…` tip). Rows in
+[`measurement.json`](measurement.json).
+
+**Status: no move.** Safe / Pending / Unknown / Unsafe is 1,171 / 7 /
+3,605 / 21 at base and at tip; `moved.py` lists no row. No Safe row is
+added, so no per-function justification is owed.
+
+**Diagnostics: 65 added, none removed**, in 40 functions, every one already
+Unknown except `mk_vhost_read` (Unsafe at both, its leaves unchanged).
+`unknown_alias` 9,485 to 9,559 (+74 with repeats; 64 distinct
+function/line rows) and `unsupported` 24,177 to 24,178. The added
+`unknown_alias` rows sit on census sites where a leaf now null-tests a name
+with no resolved resource identity (`result`, `offsets`, `ep_file`, …), the
+exchange rule 5h already states for its own desugaring. The one added
+`unsupported` is `cmt_encode_opentelemetry.c:1875`
+(`initialize_scope_metrics`, `!error_detection_flag && metadata != NULL`):
+the null leaf is now a use of `metadata`, a pointer derived from
+`scope_metrics_root`, and meets the existing interior-borrow-ended refusal,
+as the single test `if (metadata != NULL)` would. Both kinds move towards
+Unknown, inside rows already non-Safe. No leak, double release or summary
+conflict changes (27 / 1 / 5): the follow-up's false-leak shape does not
+occur on this route, so the card's precision gain is on the fixtures and on
+any future code with that shape.
+
+**Census** (current route, from each unit's own preprocessed text; all 180
+configured units' identities equal the recorded digest, and one Monkey unit
+has no compile task identity): 22,477 `if` conditions in analysed bodies.
+18,763 are not connectives. 527 are call-bearing connectives (rule 5h's
+territory, unchanged), 2 are impure connectives, 678 are call-free
+connectives with no pointer-test-shaped leaf, and 2,507 sites in 104 units
+are call-free, pure connectives with such a leaf. A lexical place leaf may
+be an integer: the analyser decides which leaves are pointer null tests.
+On 65 of the 2,507 sites the base-to-tip diagnostics on the site's line
+differ; those are exactly the 65 added rows above, and the 40 changed
+functions are exactly the census sites' functions. At base, 2,435 of the
+2,507 sites are in Unknown functions, 69 in Safe ones and 3 in Unsafe ones.
+
+**Not measured:** the pinned corpus route (its compile databases name
+`/media/Data/GitHub/quirin-lang/build/cycle19/c-gateway-wave-pin`, absent
+on this host), and the system and slice routes (the integrator's landing
+measurement covers them).
 
 ## 6. What stays open
 
@@ -184,4 +225,18 @@ MEASUREMENT-PENDING
 
 ## 8. Gate
 
-GATE-PENDING
+Scoped gate (`gate_scope.py`, no `--full`/`--landing`; it chose full Rust
+scope because the diff reaches `qcore-c-gateway`), run at `484d78fbb`:
+
+| command | exit | counts | log |
+| --- | ---: | --- | --- |
+| `env.sh python3 scripts/gate_scope.py --base 7990ad584 --out private/gate` | 0 | 8 steps passed: submodules, fmt, clippy 0; Lean 661 audits 0; Python 933 tests 0; Rust suite 771 units, 11,183 passed, 0 failed, 25 ignored; both reevaluation probes 0 | `private/gate/gate.json` |
+| `env.sh gate_slot.py lean -- gate_lean.py --module QCore.BareConnectiveNullLeaf --audit AuditBareConnectiveNullLeaf.lean` | 0 | 1 module, 17 theorems audited | scratch log |
+| `cargo test -p qcore-c-gateway --lib bare_connective_null_leaf` | 0 | 2 passed | scratch log |
+| `cargo test -p qcore-c-gateway --test builtin_expect_null_test --test cg06_value_connectives` | 0 | 5 passed (1 ignored), 3 passed | scratch log |
+| `gateway_verdicts.py sync --suite bare_connective_null_leaf --rule 5h` | 0 | 13 cases, 3 tests passed | `private/gate-slot/` |
+| `gateway_verdicts.py check --base 7990ad584` | 0 | 17 locks, 316 top-level gateway tests | console |
+| `CARGO_TARGET_DIR=private/win-target cargo clippy -p qcore-c-gateway --all-targets --target x86_64-pc-windows-msvc -- -D warnings` | 0 | | `private/win-clippy.log` |
+| LLP64 fixture scan over the card's tests | 0 | 0 counted | console |
+| `apply_amendments.py … --check`, `check_report_hygiene.py` | 0, 0 | | console |
+| `measure.sh 7990ad584 7fbbf765e` (two audit-slot runs) | 0, 0 | §5 | `private/m/` |

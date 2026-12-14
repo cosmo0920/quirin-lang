@@ -1,0 +1,1665 @@
+{
+ "schema": "fq-26-measurement/1",
+ "route": "opt-in current, Fluent Bit 046accf6",
+ "base": "7990ad584",
+ "tip": "7fbbf765e",
+ "status_totals": {
+  "base": {
+   "Safe": 1171,
+   "Pending": 7,
+   "Unknown": 3605,
+   "Unsafe": 21
+  },
+  "tip": {
+   "Safe": 1171,
+   "Pending": 7,
+   "Unknown": 3605,
+   "Unsafe": 21
+  }
+ },
+ "status_moves": {},
+ "diagnostic_counts": {
+  "base": {
+   "double_release": 1,
+   "leak": 27,
+   "summary_conflict": 5,
+   "unknown_alias": 9485,
+   "unsupported": 24177
+  },
+  "tip": {
+   "double_release": 1,
+   "leak": 27,
+   "summary_conflict": 5,
+   "unknown_alias": 9559,
+   "unsupported": 24178
+  }
+ },
+ "census_summary": {
+  "connective_shapes": {
+   "call-bearing-connective": 527,
+   "call-free-connective-no-pointer-test-leaf": 678,
+   "impure-connective": 2,
+   "not-a-connective": 18763,
+   "site": 2507
+  },
+  "sites": 2507,
+  "units_with_a_site": 104,
+  "unit_identity": {
+   "equal": 180,
+   "no-compile-task-identity": 1
+  },
+  "site_line_base_to_tip": {
+   "same": 2442,
+   "changed": 65
+  }
+ },
+ "census_changed_sites": [
+  {
+   "unit": "lib/cmetrics/src/cmt_decode_msgpack.c",
+   "function": "unpack_static_label",
+   "origin": "lib/cmetrics/src/cmt_decode_msgpack.c:421",
+   "condition": "( ( void * ) 0 ) == reader || ( ( void * ) 0 ) == target_label_list",
+   "leaves": 2,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `target_label_list`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/cmetrics/src/cmt_encode_opentelemetry.c",
+   "function": "initialize_scope_metrics",
+   "origin": "lib/cmetrics/src/cmt_encode_opentelemetry.c:1875",
+   "condition": "! error_detection_flag && metadata != ( ( void * ) 0 )",
+   "leaves": 2,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unsupported: use of `metadata` after its object moved or its parent changed (interior-borrow-ended)"
+    ]
+   }
+  },
+  {
+   "unit": "lib/cmetrics/src/cmt_encode_opentelemetry.c",
+   "function": "initialize_opentelemetry_context",
+   "origin": "lib/cmetrics/src/cmt_encode_opentelemetry.c:3066",
+   "condition": "resource == ( ( void * ) 0 ) && result",
+   "leaves": 2,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `result`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/cmetrics/src/cmt_encode_prometheus_remote_write.c",
+   "function": "set_up_time_series_for_label_set",
+   "origin": "lib/cmetrics/src/cmt_encode_prometheus_remote_write.c:525",
+   "condition": "result == 0 && metric_label_count > 0",
+   "leaves": 2,
+   "pointer_test_leaves": 1,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `result`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/cmetrics/src/cmt_encode_prometheus_remote_write.c",
+   "function": "cmt_encode_prometheus_remote_write_create",
+   "origin": "lib/cmetrics/src/cmt_encode_prometheus_remote_write.c:1402",
+   "condition": "result == 0 || result == 5",
+   "leaves": 2,
+   "pointer_test_leaves": 1,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `result`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka.c",
+   "function": "rd_kafka_share_fetch_fanout_op",
+   "origin": "lib/librdkafka-2.15.0/src/rdkafka.c:3790",
+   "condition": "! selected_rkb && ! has_fanout_acks",
+   "leaves": 2,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `selected_rkb`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_assignment.c",
+   "function": "rd_kafka_assignment_handle_OffsetFetch",
+   "origin": "lib/librdkafka-2.15.0/src/rdkafka_assignment.c:284",
+   "condition": "! offsets && ! allow_retry",
+   "leaves": 2,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `offsets`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_broker.c",
+   "function": "rd_kafka_broker_handle_ApiVersion",
+   "origin": "lib/librdkafka-2.15.0/src/rdkafka_broker.c:2625",
+   "condition": "err && apis",
+   "leaves": 2,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `apis`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_cgrp.c",
+   "function": "rd_kafka_cgrp_op_serve",
+   "origin": "lib/librdkafka-2.15.0/src/rdkafka_cgrp.c:7389",
+   "condition": "rktp && ! silent_op",
+   "leaves": 2,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `rktp`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_conf.c",
+   "function": "rd_kafka_conf_properties_show",
+   "origin": "lib/librdkafka-2.15.0/src/rdkafka_conf.c:3583",
+   "condition": "prop && * \"BUG: \" \"alias points to unknown config property\"",
+   "leaves": 2,
+   "pointer_test_leaves": 1,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `prop`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_lz4.c",
+   "function": "rd_kafka_lz4_decompress",
+   "origin": "lib/librdkafka-2.15.0/src/rdkafka_lz4.c:319",
+   "condition": "err && out",
+   "leaves": 2,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `out`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_metadata_cache.c",
+   "function": "rd_kafka_metadata_cache_topic_update",
+   "origin": "lib/librdkafka-2.15.0/src/rdkafka_metadata_cache.c:707",
+   "condition": "changed && propagate",
+   "leaves": 2,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `changed`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c",
+   "function": "rd_kafka_mock_handle_Fetch",
+   "origin": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:494",
+   "condition": "! all_err && ! mpart",
+   "leaves": 2,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `mpart`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c",
+   "function": "rd_kafka_mock_handle_Fetch",
+   "origin": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:504",
+   "condition": "! err && mpart",
+   "leaves": 2,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `err`",
+     "unknown_alias: unresolved resource identity `mpart`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c",
+   "function": "rd_kafka_mock_handle_Fetch",
+   "origin": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:509",
+   "condition": "! err && mpart",
+   "leaves": 2,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `err`",
+     "unknown_alias: unresolved resource identity `mpart`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c",
+   "function": "rd_kafka_mock_handle_Fetch",
+   "origin": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:589",
+   "condition": "mset && partsize < ( size_t ) PartMaxBytes && totsize < ( size_t ) MaxBytes",
+   "leaves": 3,
+   "pointer_test_leaves": 1,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `mset`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c",
+   "function": "rd_kafka_mock_handle_ListOffsets",
+   "origin": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:776",
+   "condition": "! all_err && ! mpart",
+   "leaves": 2,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `mpart`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c",
+   "function": "rd_kafka_mock_handle_ListOffsets",
+   "origin": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:782",
+   "condition": "! err && mpart",
+   "leaves": 2,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `err`",
+     "unknown_alias: unresolved resource identity `mpart`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c",
+   "function": "rd_kafka_mock_handle_ListOffsets",
+   "origin": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:790",
+   "condition": "! err && mpart",
+   "leaves": 2,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `err`",
+     "unknown_alias: unresolved resource identity `mpart`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c",
+   "function": "rd_kafka_mock_handle_OffsetFetch",
+   "origin": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:934",
+   "condition": "! all_err && ! mpart",
+   "leaves": 2,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `mpart`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c",
+   "function": "rd_kafka_mock_handle_OffsetCommit",
+   "origin": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:1132",
+   "condition": "! all_err && ! mpart",
+   "leaves": 2,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `mpart`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c",
+   "function": "rd_kafka_mock_handle_OffsetCommit",
+   "origin": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:1142",
+   "condition": "! err && mpart",
+   "leaves": 2,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `err`",
+     "unknown_alias: unresolved resource identity `mpart`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c",
+   "function": "rd_kafka_mock_handle_Metadata",
+   "origin": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:1451",
+   "condition": "! mtopic && topic_name && AllowAutoTopicCreation",
+   "leaves": 3,
+   "pointer_test_leaves": 3,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `mtopic`",
+     "unknown_alias: unresolved resource identity `topic_name`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c",
+   "function": "rd_kafka_mock_handle_FindCoordinator",
+   "origin": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:1540",
+   "condition": "! mrkb && ! err",
+   "leaves": 2,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `mrkb`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c",
+   "function": "rd_kafka_mock_handle_AddPartitionsToTxn",
+   "origin": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:2236",
+   "condition": "! err && mtxn",
+   "leaves": 2,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `err`",
+     "unknown_alias: unresolved resource identity `mtxn`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c",
+   "function": "rd_kafka_mock_handle_ConsumerGroupHeartbeat",
+   "origin": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:3078",
+   "condition": "! err && member",
+   "leaves": 2,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `member`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c",
+   "function": "rd_kafka_mock_handle_ShareGroupHeartbeat",
+   "origin": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:3322",
+   "condition": "! err && member",
+   "leaves": 2,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `member`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c",
+   "function": "rd_kafka_mock_handle_ShareFetch",
+   "origin": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:4048",
+   "condition": "ack_types && AckTypeCnt == range_len",
+   "leaves": 2,
+   "pointer_test_leaves": 1,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `ack_types`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c",
+   "function": "rd_kafka_mock_handle_ShareFetch",
+   "origin": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:4216",
+   "condition": "! err && session && SessionEpoch > 0",
+   "leaves": 3,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `session`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c",
+   "function": "rd_kafka_mock_handle_ShareFetch",
+   "origin": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:4248",
+   "condition": "! err && session && SessionEpoch != - 1",
+   "leaves": 3,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `session`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c",
+   "function": "rd_kafka_mock_handle_ShareFetch",
+   "origin": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:4643",
+   "condition": "! err && session && SessionEpoch == - 1",
+   "leaves": 3,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `session`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c",
+   "function": "rd_kafka_mock_handle_ShareFetch",
+   "origin": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:4658",
+   "condition": "acquired_cnt == 0 && MaxWaitMs > 0",
+   "leaves": 2,
+   "pointer_test_leaves": 1,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `acquired_cnt`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c",
+   "function": "rd_kafka_mock_handle_ShareAcknowledge",
+   "origin": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:4802",
+   "condition": "ack_types && AckTypeCnt == range_len",
+   "leaves": 2,
+   "pointer_test_leaves": 1,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `ack_types`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c",
+   "function": "rd_kafka_mock_handle_ShareAcknowledge",
+   "origin": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:4864",
+   "condition": "! err && session && SessionEpoch != - 1",
+   "leaves": 3,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `session`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c",
+   "function": "rd_kafka_mock_handle_ShareAcknowledge",
+   "origin": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:4929",
+   "condition": "! err && session && SessionEpoch == - 1",
+   "leaves": 3,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `session`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_partition.c",
+   "function": "rd_kafka_topic_partition_match",
+   "origin": "lib/librdkafka-2.15.0/src/rdkafka_partition.c:3648",
+   "condition": "ret && matched_by_regex",
+   "leaves": 2,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `ret`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_partition.c",
+   "function": "rd_kafka_topic_partition_list_get_leaders",
+   "origin": "lib/librdkafka-2.15.0/src/rdkafka_partition.c:3937",
+   "condition": "topic_wait_cache || ! rkb",
+   "leaves": 2,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `rkb`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_request.c",
+   "function": "rd_kafka_parse_ListOffsets",
+   "origin": "lib/librdkafka-2.15.0/src/rdkafka_request.c:788",
+   "condition": "ErrorCode && ! all_err",
+   "leaves": 2,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `all_err`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_request.c",
+   "function": "rd_kafka_handle_OffsetFetch",
+   "origin": "lib/librdkafka-2.15.0/src/rdkafka_request.c:1381",
+   "condition": "actions & 0x8 || retry_unstable",
+   "leaves": 2,
+   "pointer_test_leaves": 1,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `retry_unstable`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_request.c",
+   "function": "rd_kafka_handle_ApiVersion",
+   "origin": "lib/librdkafka-2.15.0/src/rdkafka_request.c:3285",
+   "condition": "err && ApiArrayCnt < 1",
+   "leaves": 2,
+   "pointer_test_leaves": 1,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `err`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_ssl.c",
+   "function": "rd_kafka_transport_ssl_cert_verify_cb",
+   "origin": "lib/librdkafka-2.15.0/src/rdkafka_ssl.c:413",
+   "condition": "buf_size < 0 || ! buf",
+   "leaves": 2,
+   "pointer_test_leaves": 1,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `buf`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_ssl.c",
+   "function": "rd_kafka_ssl_set_certs",
+   "origin": "lib/librdkafka-2.15.0/src/rdkafka_ssl.c:1663",
+   "condition": "r == - 1 || ! x509 || ! pkey",
+   "leaves": 3,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `pkey`",
+     "unknown_alias: unresolved resource identity `x509`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_txnmgr.c",
+   "function": "rd_kafka_txn_curr_api_begin",
+   "origin": "lib/librdkafka-2.15.0/src/rdkafka_txnmgr.c:552",
+   "condition": "! error && abs_timeoutp",
+   "leaves": 2,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `error`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdunittest.c",
+   "function": "rd_unittest",
+   "origin": "lib/librdkafka-2.15.0/src/rdunittest.c:560",
+   "condition": "! cnt && match",
+   "leaves": 2,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `cnt`"
+    ]
+   }
+  },
+  {
+   "unit": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_release_space_compound",
+   "origin": "src/flb_input_chunk.c:1118",
+   "condition": "required_space_remainder > 0 && storage_backlog_instance != ( ( void * ) 0 )",
+   "leaves": 2,
+   "pointer_test_leaves": 1,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `storage_backlog_instance`"
+    ]
+   }
+  },
+  {
+   "unit": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_find_space_new_data",
+   "origin": "src/flb_input_chunk.c:1243",
+   "condition": "result != 0 || local_release_requirement != 0",
+   "leaves": 2,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `local_release_requirement`"
+    ]
+   }
+  },
+  {
+   "unit": "src/flb_input_chunk.c",
+   "function": "input_chunk_collect_output_references",
+   "origin": "src/flb_input_chunk.c:1353",
+   "condition": "label != ( ( void * ) 0 ) && label_length > 0",
+   "leaves": 2,
+   "pointer_test_leaves": 1,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `label`"
+    ]
+   }
+  },
+  {
+   "unit": "src/flb_input_chunk.c",
+   "function": "input_chunk_collect_output_references",
+   "origin": "src/flb_input_chunk.c:1408",
+   "condition": "label != ( ( void * ) 0 ) && label_length > 0",
+   "leaves": 2,
+   "pointer_test_leaves": 1,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `label`"
+    ]
+   }
+  },
+  {
+   "unit": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_map",
+   "origin": "src/flb_input_chunk.c:1679",
+   "condition": "ret != 0 || direct_match_count == 0",
+   "leaves": 2,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `direct_match_count`"
+    ]
+   }
+  },
+  {
+   "unit": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_map",
+   "origin": "src/flb_input_chunk.c:1684",
+   "condition": "missing_label_length == 0 && missing_label != ( ( void * ) 0 )",
+   "leaves": 2,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `missing_label`"
+    ]
+   }
+  },
+  {
+   "unit": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_map",
+   "origin": "src/flb_input_chunk.c:1709",
+   "condition": "ret != 0 || direct_match_count == 0 || direct_matches == ( ( void * ) 0 )",
+   "leaves": 3,
+   "pointer_test_leaves": 3,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `direct_match_count`",
+     "unknown_alias: unresolved resource identity `direct_matches`"
+    ]
+   }
+  },
+  {
+   "unit": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_destroy",
+   "origin": "src/flb_input_chunk.c:2776",
+   "condition": "del == ! 0 && tag_buf",
+   "leaves": 2,
+   "pointer_test_leaves": 1,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `tag_buf`"
+    ]
+   }
+  },
+  {
+   "unit": "src/flb_input_chunk.c",
+   "function": "input_chunk_append_raw",
+   "origin": "src/flb_input_chunk.c:3463",
+   "condition": "filtered_data_buffer != ( ( void * ) 0 ) && filtered_data_buffer != buf",
+   "leaves": 2,
+   "pointer_test_leaves": 1,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `filtered_data_buffer`"
+    ]
+   }
+  },
+  {
+   "unit": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_release_space_compound",
+   "origin": "src/flb_input_chunk.c:1118",
+   "condition": "required_space_remainder > 0 && storage_backlog_instance != ( ( void * ) 0 )",
+   "leaves": 2,
+   "pointer_test_leaves": 1,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `storage_backlog_instance`"
+    ]
+   }
+  },
+  {
+   "unit": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_find_space_new_data",
+   "origin": "src/flb_input_chunk.c:1243",
+   "condition": "result != 0 || local_release_requirement != 0",
+   "leaves": 2,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `local_release_requirement`"
+    ]
+   }
+  },
+  {
+   "unit": "src/flb_input_chunk.c",
+   "function": "input_chunk_collect_output_references",
+   "origin": "src/flb_input_chunk.c:1353",
+   "condition": "label != ( ( void * ) 0 ) && label_length > 0",
+   "leaves": 2,
+   "pointer_test_leaves": 1,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `label`"
+    ]
+   }
+  },
+  {
+   "unit": "src/flb_input_chunk.c",
+   "function": "input_chunk_collect_output_references",
+   "origin": "src/flb_input_chunk.c:1408",
+   "condition": "label != ( ( void * ) 0 ) && label_length > 0",
+   "leaves": 2,
+   "pointer_test_leaves": 1,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `label`"
+    ]
+   }
+  },
+  {
+   "unit": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_map",
+   "origin": "src/flb_input_chunk.c:1679",
+   "condition": "ret != 0 || direct_match_count == 0",
+   "leaves": 2,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `direct_match_count`"
+    ]
+   }
+  },
+  {
+   "unit": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_map",
+   "origin": "src/flb_input_chunk.c:1684",
+   "condition": "missing_label_length == 0 && missing_label != ( ( void * ) 0 )",
+   "leaves": 2,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `missing_label`"
+    ]
+   }
+  },
+  {
+   "unit": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_map",
+   "origin": "src/flb_input_chunk.c:1709",
+   "condition": "ret != 0 || direct_match_count == 0 || direct_matches == ( ( void * ) 0 )",
+   "leaves": 3,
+   "pointer_test_leaves": 3,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `direct_match_count`",
+     "unknown_alias: unresolved resource identity `direct_matches`"
+    ]
+   }
+  },
+  {
+   "unit": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_destroy",
+   "origin": "src/flb_input_chunk.c:2776",
+   "condition": "del == ! 0 && tag_buf",
+   "leaves": 2,
+   "pointer_test_leaves": 1,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `tag_buf`"
+    ]
+   }
+  },
+  {
+   "unit": "src/flb_input_chunk.c",
+   "function": "input_chunk_append_raw",
+   "origin": "src/flb_input_chunk.c:3463",
+   "condition": "filtered_data_buffer != ( ( void * ) 0 ) && filtered_data_buffer != buf",
+   "leaves": 2,
+   "pointer_test_leaves": 1,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `filtered_data_buffer`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/monkey/mk_core/mk_rconf.c",
+   "function": "mk_rconf_read",
+   "origin": "lib/monkey/mk_core/mk_rconf.c:336",
+   "condition": "current && n_keys == 0",
+   "leaves": 2,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `current`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/monkey/mk_core/mk_rconf.c",
+   "function": "mk_rconf_read",
+   "origin": "lib/monkey/mk_core/mk_rconf.c:399",
+   "condition": "! key || ! val || i < 0",
+   "leaves": 3,
+   "pointer_test_leaves": 2,
+   "base": {
+    "status": "Unknown",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unknown",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `key`"
+    ]
+   }
+  },
+  {
+   "unit": "lib/monkey/mk_server/mk_vhost.c",
+   "function": "mk_vhost_read",
+   "origin": "lib/monkey/mk_server/mk_vhost.c:474",
+   "condition": "ep_status < 400 || ep_status > 505 || ep_file == ( ( void * ) 0 )",
+   "leaves": 3,
+   "pointer_test_leaves": 1,
+   "base": {
+    "status": "Unsafe",
+    "diagnostics": []
+   },
+   "tip": {
+    "status": "Unsafe",
+    "diagnostics": [
+     "unknown_alias: unresolved resource identity `ep_file`"
+    ]
+   }
+  }
+ ],
+ "functions_with_changed_diagnostics": [
+  {
+   "unit": "lib/cmetrics/src/cmt_decode_msgpack.c",
+   "function": "unpack_static_label",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "lib/cmetrics/src/cmt_decode_msgpack.c:421: unknown_alias: unresolved resource identity `target_label_list`"
+   ]
+  },
+  {
+   "unit": "lib/cmetrics/src/cmt_encode_opentelemetry.c",
+   "function": "initialize_opentelemetry_context",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "lib/cmetrics/src/cmt_encode_opentelemetry.c:3066: unknown_alias: unresolved resource identity `result`"
+   ]
+  },
+  {
+   "unit": "lib/cmetrics/src/cmt_encode_opentelemetry.c",
+   "function": "initialize_scope_metrics",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "lib/cmetrics/src/cmt_encode_opentelemetry.c:1875: unsupported: use of `metadata` after its object moved or its parent changed (interior-borrow-ended)"
+   ]
+  },
+  {
+   "unit": "lib/cmetrics/src/cmt_encode_prometheus_remote_write.c",
+   "function": "cmt_encode_prometheus_remote_write_create",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "lib/cmetrics/src/cmt_encode_prometheus_remote_write.c:1402: unknown_alias: unresolved resource identity `result`"
+   ]
+  },
+  {
+   "unit": "lib/cmetrics/src/cmt_encode_prometheus_remote_write.c",
+   "function": "set_up_time_series_for_label_set",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "lib/cmetrics/src/cmt_encode_prometheus_remote_write.c:525: unknown_alias: unresolved resource identity `result`"
+   ]
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka.c",
+   "function": "rd_kafka_share_fetch_fanout_op",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "lib/librdkafka-2.15.0/src/rdkafka.c:3790: unknown_alias: unresolved resource identity `selected_rkb`"
+   ]
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_assignment.c",
+   "function": "rd_kafka_assignment_handle_OffsetFetch",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "lib/librdkafka-2.15.0/src/rdkafka_assignment.c:284: unknown_alias: unresolved resource identity `offsets`"
+   ]
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_broker.c",
+   "function": "rd_kafka_broker_handle_ApiVersion",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "lib/librdkafka-2.15.0/src/rdkafka_broker.c:2625: unknown_alias: unresolved resource identity `apis`"
+   ]
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_cgrp.c",
+   "function": "rd_kafka_cgrp_op_serve",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "lib/librdkafka-2.15.0/src/rdkafka_cgrp.c:7389: unknown_alias: unresolved resource identity `rktp`"
+   ]
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_conf.c",
+   "function": "rd_kafka_conf_properties_show",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "lib/librdkafka-2.15.0/src/rdkafka_conf.c:3583: unknown_alias: unresolved resource identity `prop`"
+   ]
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_lz4.c",
+   "function": "rd_kafka_lz4_decompress",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "lib/librdkafka-2.15.0/src/rdkafka_lz4.c:319: unknown_alias: unresolved resource identity `out`"
+   ]
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_metadata_cache.c",
+   "function": "rd_kafka_metadata_cache_topic_update",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "lib/librdkafka-2.15.0/src/rdkafka_metadata_cache.c:707: unknown_alias: unresolved resource identity `changed`"
+   ]
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c",
+   "function": "rd_kafka_mock_handle_AddPartitionsToTxn",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:2236: unknown_alias: unresolved resource identity `err`",
+    "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:2236: unknown_alias: unresolved resource identity `mtxn`"
+   ]
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c",
+   "function": "rd_kafka_mock_handle_ConsumerGroupHeartbeat",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:3078: unknown_alias: unresolved resource identity `member`"
+   ]
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c",
+   "function": "rd_kafka_mock_handle_Fetch",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:494: unknown_alias: unresolved resource identity `mpart`",
+    "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:504: unknown_alias: unresolved resource identity `err`",
+    "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:504: unknown_alias: unresolved resource identity `mpart`",
+    "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:509: unknown_alias: unresolved resource identity `err`",
+    "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:509: unknown_alias: unresolved resource identity `mpart`",
+    "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:589: unknown_alias: unresolved resource identity `mset`"
+   ]
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c",
+   "function": "rd_kafka_mock_handle_FindCoordinator",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:1540: unknown_alias: unresolved resource identity `mrkb`"
+   ]
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c",
+   "function": "rd_kafka_mock_handle_ListOffsets",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:776: unknown_alias: unresolved resource identity `mpart`",
+    "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:782: unknown_alias: unresolved resource identity `err`",
+    "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:782: unknown_alias: unresolved resource identity `mpart`",
+    "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:790: unknown_alias: unresolved resource identity `err`",
+    "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:790: unknown_alias: unresolved resource identity `mpart`"
+   ]
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c",
+   "function": "rd_kafka_mock_handle_Metadata",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:1451: unknown_alias: unresolved resource identity `mtopic`",
+    "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:1451: unknown_alias: unresolved resource identity `topic_name`"
+   ]
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c",
+   "function": "rd_kafka_mock_handle_OffsetCommit",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:1132: unknown_alias: unresolved resource identity `mpart`",
+    "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:1142: unknown_alias: unresolved resource identity `err`",
+    "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:1142: unknown_alias: unresolved resource identity `mpart`"
+   ]
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c",
+   "function": "rd_kafka_mock_handle_OffsetFetch",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:934: unknown_alias: unresolved resource identity `mpart`"
+   ]
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c",
+   "function": "rd_kafka_mock_handle_ShareAcknowledge",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:4802: unknown_alias: unresolved resource identity `ack_types`",
+    "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:4864: unknown_alias: unresolved resource identity `session`",
+    "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:4929: unknown_alias: unresolved resource identity `session`"
+   ]
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c",
+   "function": "rd_kafka_mock_handle_ShareFetch",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:4048: unknown_alias: unresolved resource identity `ack_types`",
+    "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:4216: unknown_alias: unresolved resource identity `session`",
+    "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:4248: unknown_alias: unresolved resource identity `session`",
+    "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:4643: unknown_alias: unresolved resource identity `session`",
+    "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:4658: unknown_alias: unresolved resource identity `acquired_cnt`"
+   ]
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c",
+   "function": "rd_kafka_mock_handle_ShareGroupHeartbeat",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:3322: unknown_alias: unresolved resource identity `member`"
+   ]
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_partition.c",
+   "function": "rd_kafka_topic_partition_list_get_leaders",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "lib/librdkafka-2.15.0/src/rdkafka_partition.c:3937: unknown_alias: unresolved resource identity `rkb`"
+   ]
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_partition.c",
+   "function": "rd_kafka_topic_partition_match",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "lib/librdkafka-2.15.0/src/rdkafka_partition.c:3648: unknown_alias: unresolved resource identity `ret`"
+   ]
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_request.c",
+   "function": "rd_kafka_handle_ApiVersion",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "lib/librdkafka-2.15.0/src/rdkafka_request.c:3285: unknown_alias: unresolved resource identity `err`"
+   ]
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_request.c",
+   "function": "rd_kafka_handle_OffsetFetch",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "lib/librdkafka-2.15.0/src/rdkafka_request.c:1381: unknown_alias: unresolved resource identity `retry_unstable`"
+   ]
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_request.c",
+   "function": "rd_kafka_parse_ListOffsets",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "lib/librdkafka-2.15.0/src/rdkafka_request.c:788: unknown_alias: unresolved resource identity `all_err`"
+   ]
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_ssl.c",
+   "function": "rd_kafka_ssl_set_certs",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "lib/librdkafka-2.15.0/src/rdkafka_ssl.c:1663: unknown_alias: unresolved resource identity `pkey`",
+    "lib/librdkafka-2.15.0/src/rdkafka_ssl.c:1663: unknown_alias: unresolved resource identity `x509`"
+   ]
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_ssl.c",
+   "function": "rd_kafka_transport_ssl_cert_verify_cb",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "lib/librdkafka-2.15.0/src/rdkafka_ssl.c:413: unknown_alias: unresolved resource identity `buf`"
+   ]
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdkafka_txnmgr.c",
+   "function": "rd_kafka_txn_curr_api_begin",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "lib/librdkafka-2.15.0/src/rdkafka_txnmgr.c:552: unknown_alias: unresolved resource identity `error`"
+   ]
+  },
+  {
+   "unit": "lib/librdkafka-2.15.0/src/rdunittest.c",
+   "function": "rd_unittest",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "lib/librdkafka-2.15.0/src/rdunittest.c:560: unknown_alias: unresolved resource identity `cnt`"
+   ]
+  },
+  {
+   "unit": "lib/monkey/mk_core/mk_rconf.c",
+   "function": "mk_rconf_read",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "lib/monkey/mk_core/mk_rconf.c:336: unknown_alias: unresolved resource identity `current`",
+    "lib/monkey/mk_core/mk_rconf.c:399: unknown_alias: unresolved resource identity `key`"
+   ]
+  },
+  {
+   "unit": "lib/monkey/mk_server/mk_vhost.c",
+   "function": "mk_vhost_read",
+   "base": "Unsafe",
+   "tip": "Unsafe",
+   "removed": [],
+   "added": [
+    "lib/monkey/mk_server/mk_vhost.c:474: unknown_alias: unresolved resource identity `ep_file`"
+   ]
+  },
+  {
+   "unit": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_destroy",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "src/flb_input_chunk.c:2776: unknown_alias: unresolved resource identity `tag_buf`"
+   ]
+  },
+  {
+   "unit": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_find_space_new_data",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "src/flb_input_chunk.c:1243: unknown_alias: unresolved resource identity `local_release_requirement`"
+   ]
+  },
+  {
+   "unit": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_map",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "src/flb_input_chunk.c:1679: unknown_alias: unresolved resource identity `direct_match_count`",
+    "src/flb_input_chunk.c:1684: unknown_alias: unresolved resource identity `missing_label`",
+    "src/flb_input_chunk.c:1709: unknown_alias: unresolved resource identity `direct_match_count`",
+    "src/flb_input_chunk.c:1709: unknown_alias: unresolved resource identity `direct_matches`"
+   ]
+  },
+  {
+   "unit": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_release_space_compound",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "src/flb_input_chunk.c:1118: unknown_alias: unresolved resource identity `storage_backlog_instance`"
+   ]
+  },
+  {
+   "unit": "src/flb_input_chunk.c",
+   "function": "input_chunk_append_raw",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "src/flb_input_chunk.c:3463: unknown_alias: unresolved resource identity `filtered_data_buffer`"
+   ]
+  },
+  {
+   "unit": "src/flb_input_chunk.c",
+   "function": "input_chunk_collect_output_references",
+   "base": "Unknown",
+   "tip": "Unknown",
+   "removed": [],
+   "added": [
+    "src/flb_input_chunk.c:1353: unknown_alias: unresolved resource identity `label`",
+    "src/flb_input_chunk.c:1408: unknown_alias: unresolved resource identity `label`"
+   ]
+  }
+ ]
+}
