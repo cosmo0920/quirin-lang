@@ -678,6 +678,7 @@ import QCore.Transferability
 import QCore.TranslationValidation
 import QCore.TransparentUnionReader
 import QCore.TwoDerivationAdmission
+import QCore.TypeGroupNestedDeclarator
 import QCore.TypeGroupQualifiedPointer
 import QCore.TypeQueryAndScalarForget
 import QCore.TypeQueryPositions
@@ -740,6 +741,7 @@ import QCore.Vectors.ReturnExpressionEvaluationVectors
 import QCore.Vectors.ScalarGlobalAndMemberAddrVectors
 import QCore.Vectors.ScalarNoOpAliasReadVectors
 import QCore.Vectors.StatementExpressionsVectors
+import QCore.Vectors.TypeGroupNestedDeclaratorVectors
 import QCore.Vectors.TypeQueryAndScalarForgetVectors
 import QCore.Vectors.TypedActualCastSizeofVectors
 import QCore.Vectors.TypedefAliasActualVectors

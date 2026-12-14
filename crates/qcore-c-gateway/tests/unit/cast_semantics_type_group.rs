@@ -149,23 +149,32 @@ fn a_qualifier_list_after_each_star_is_a_type_group() {
         assert!(old_type_group(&group) && type_group(&group), "{group:?}");
     }
     // A word after a `*` that is no qualifier, a leading `*`, an operator,
-    // a nested group and the empty group stay no type group.
+    // an attribute keyword with no group and the empty group stay no type
+    // group.
     for group in [
         "a * b",
         "long * p",
         "* const",
         "a + b",
-        "long ( * )",
-        "_Atomic ( long ) *",
         "long * __attribute__",
         "",
     ] {
         let group = group.split_whitespace().collect::<Vec<_>>();
         assert!(!type_group(&group), "{group:?}");
     }
-    // The nearest `(` is the group's: an inner group makes no type group.
+    // Card TYPE-GROUP-NESTED-DECLARATOR (rule 74ua) closed this card's
+    // registered gap: a nested declarator group and `_Atomic ( T )` are type
+    // groups now, and the group is the one whose `(` matches the `)`, not
+    // the nearest `(` (`tests/unit/cast_semantics_nested_declarator.rs`).
+    for group in ["long ( * )", "_Atomic ( long ) *"] {
+        let group = group.split_whitespace().collect::<Vec<_>>();
+        assert!(
+            type_group(&group) && !qualified_pointer_group(&group),
+            "{group:?}"
+        );
+    }
     let texts = ["(", "_Atomic", "(", "long", ")", "*", ")"];
-    assert_eq!(type_group_open(&texts, 6), None);
+    assert_eq!(type_group_open(&texts, 6), Some(0));
 }
 
 /// Rule 74r's oracle: `T` is unresolved, `long`, `int` and `char` resolve;
