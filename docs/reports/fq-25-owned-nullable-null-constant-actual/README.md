@@ -176,7 +176,14 @@ No current fixture or corpus row needs either, so neither is registered.
 
 ## Gate
 
-See `gate.json` in this directory for the scoped gate record.
+Scoped card gate `gate_scope.py --base 7990ad584` at tip `77d33d4d5`: exit 0,
+8 steps passed ([gate.json](gate.json); log `private/fq25/gate2.log`).
+Submodules 0, fmt 0, clippy 0, Lean 0 (661 audits), Python 0 (933 tests),
+rust suite 0 (771 units, 11189 passed, 0 failed, 25 ignored), both
+reevaluation probes 0. An earlier run at `964ddc4ed` failed only the Python
+enrollment tests (rule 122 was not yet enrolled; fixed in `77d33d4d5`) and
+was stopped before its rust suite.
+
 
 | Command | Exit | Counts / log |
 |---|---|---|
@@ -188,5 +195,6 @@ See `gate.json` in this directory for the scoped gate record.
 | `cargo test -p qcore-c-gateway --lib` | 0 | 1800 passed, 2 ignored; `private/fq25/lib.log` |
 | `cargo clippy -p qcore-c-gateway --all-targets -D warnings` (Linux, `x86_64-pc-windows-msvc`) | 0, 0 | `private/fq25/clippy.log`, `clippy-win.log` |
 | `cargo fmt --all -- --check` | 0 | |
+| `cargo test -p qcore-c-gateway --test adversarial_never_safe` | 0 | 6 passed; `private/fq25/adv.log` |
 | LLP64 fixture scan (both test files) | 0 | 0 counted |
 | `apply_amendments.py … --check` | 0 | |
