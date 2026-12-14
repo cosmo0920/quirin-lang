@@ -1852,6 +1852,14 @@ pub(crate) fn bound_names(body: &[&str], protected_formals: &BTreeSet<String>) -
             continue;
         }
         if body.get(index + 1) == Some(&"(") {
+            // FQ-24 hook (K5-BUILTIN-EXPECT-ROOT-CLOSURE, rule 5b): begin. A
+            // literal-hint `__builtin_expect ( E , K )` is no callee: its
+            // tokens read as a parenthesised `E`, so a name of `E` is bound
+            // exactly where the bare `( E )` binds it.
+            if crate::builtin_expect_root::literal_hint_tokens(body, index).is_some() {
+                continue;
+            }
+            // FQ-24 hook (K5-BUILTIN-EXPECT-ROOT-CLOSURE, rule 5b): end
             if let Some(close) = matching_close(body, index + 1, "(", ")") {
                 argument_depth += 1;
                 call_closes.insert(close);

@@ -398,6 +398,38 @@
         "74va",
         "QCore.BorrowedActualNullRoot"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct S { int n; struct S *next; }; int subject(struct S *r) { struct S *n; if (__builtin_expect(((n = r->next) != 0), 1)) { q_free(r); return n->n; } return -1; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "builtin-expect-root-released-after",
+      "origin": "FQ-24 rule 5b (K5-BUILTIN-EXPECT-ROOT-CLOSURE)",
+      "reason": "A root read inside a literal-hint __builtin_expect and released afterwards must still refuse: the wrapper reads as its operand, not as nothing.",
+      "rule_refs": [
+        "5b",
+        "QCore.BuiltinExpectRootClosure"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct S { int n; struct S *next; }; int subject(struct S *r) { struct S *n; if (__builtin_expect(((n = r->next) != 0 && (q_transfer(r), 1)), 1)) return n->n; return -1; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "builtin-expect-root-handed-on-inside",
+      "origin": "FQ-24 rule 5b (K5-BUILTIN-EXPECT-ROOT-CLOSURE)",
+      "reason": "A root handed to a custody-taking call inside a literal-hint __builtin_expect operand must still be bound by the closure.",
+      "rule_refs": [
+        "5b",
+        "QCore.BuiltinExpectRootClosure"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",
