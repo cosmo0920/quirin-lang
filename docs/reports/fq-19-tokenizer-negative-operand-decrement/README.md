@@ -117,8 +117,13 @@ window restored by hand, then reverted.
 
 ## Verdict movement
 
-No pinned lock or expectation was re-pinned: the scoped gate's Rust suite (all
-lock and corpus tests of the reached crates) is the measurement, below. The
+No verdict lock, vector or expected outcome moved: the scoped gate's Rust suite
+(every lock and corpus test of the reached crates) is the measurement, below.
+One identity pin moved, not a verdict: `docs/reports/libc-reading-site-evidence/bindings.json`
+binds the SHA-256 of `legacy_condition_desugar.rs` (anchor `fn
+scalar_accessor_condition`, unchanged), and that file's synthetic `Token`
+literal gained `separated_sign: false`. The digest alone is re-pinned, as
+`720bbc0b0` and its predecessors did for the same manifest. The
 census row (rd_kafka_offset2str, from SCALAR-STATEMENT-FORMS' driver) is a
 corpus measurement this card did not run: the upstream Fluent Bit checkout under
 `private/live-inputs/upstream/fluent-bit` is empty here. Prediction: that row's
@@ -155,4 +160,23 @@ additions, `tests/unit/legacy_c.rs` (appended tests),
 
 ## Gate
 
-Pending.
+Run through `sh private/toolchain/env.sh python3 scripts/gate_scope.py --base
+b5b08dea4 --out private/gate` (logs under the worktree's ignored `private/`).
+
+| Run | Step | Exit | Counts |
+|---|---|---|---|
+| 1, on `834dda9ef` | submodules, fmt, Clippy | 0 | |
+| | Lean (`check_lean_audits.py`, whole: `proof/QCore.lean` changed) | 0 | 657 audits |
+| | Python | 0 | 922 tests |
+| | Rust suite | 101 | 762 units, 11,116 passed, 4 failed, 25 ignored |
+| | both reevaluation probes | 0 | |
+| | gate | 1 | |
+| fix | `cargo test -p qcore-c-gateway --test libc_reading_site_evidence --test reading_site_domain` after the re-pin | 0 | 6 + 1 passed |
+| 2 | see below | | |
+
+Run 1's four failures were all `reading-site: artifact reference mismatch:
+legacy_condition_desugar.rs` (`libc_reading_site_evidence` 3,
+`reading_site_domain` 1), the digest pin above. Windows-target Clippy
+(`cargo clippy -p qcore-c-gateway --all-targets --target
+x86_64-pc-windows-msvc -- -D warnings`) exit 0. LLP64 scan over the changed
+tests: one pre-existing hit, none new.
