@@ -1,0 +1,19 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "CB-5-ERRNO-CORRELATION",
+  "base": "31a4bc13c",
+  "measured_tip": "8c2e0ab87",
+  "profiles": [],
+  "increment_paragraph": "**CB-5 (gateway rule 5h, uncorrelated observations; [report](../../reports/cb-5-errno-correlation/README.md)).** USER DIRECTION 2026-12-14 (custody breakage, evaluation row 7). Rule 5h's scalar accessor route reads `errno == K` as a decision that keeps both successors, so two `errno` observations were explored independently and Fluent Bit's `new_integer` (`fts_values.c` at 26af7778b95) published a leak of `v` at 1413: acquired on the ternary's `errno != ERANGE` arm, the error exit re-reads `errno == ERANGE`. That path needs a call between the reads to store `ERANGE`, which nothing states or excludes, so it is neither validated nor infeasible. `legacy_observation_leak.rs` now publishes such a leak as a named refusal (Unknown): the CFG builder records each admitted observation's decision node and `== K` edge (`LegacyCfg::scalar_observations`, omitted when empty), and a `Leak` whose acquisition is reached only on a `*F() != K` edge and whose every path to its exit then takes a `*F() == K` edge with no other reference to `F` between is rewritten. Unsafe to Unknown only; the two true-positive controls (`metrics_add_kvlist`, `process_label_modification_kvlist_setting`) keep their leaks. `QCore.ObservationLeakRefusal` (14 theorems) proves two reads disagree only through a store of K, the transition table and the decision (both vector-bound in Rust), and that a leak is never Safe. Controls: `tests/errno_correlation.rs` (9-case lock). The `scalar-reader` reading-site digest is re-pinned. Open: `CUSTODY-BREAKAGE-ERRNO-WRITE-SET`.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "CUSTODY-BREAKAGE-ERRNO-WRITE-SET",
+      "operation": "register",
+      "title": "No errno write-set is modelled: a leak between two disagreeing errno observations is refused, never decided",
+      "text": "Card CB-5 (gateway rule 5h, uncorrelated observations) refuses a leak whose acquisition is reached only on a `*F() != K` observation edge and whose exit only on a later `*F() == K` edge with no other reference to F between: the path needs a call between the reads to store K into errno, and no contract states which calls store into errno (libc/errno.qv is custody only; C11 7.5p3 lets library calls set it). Two consequences remain. (1) Fluent Bit's new_integer (plugins/processor_fts/fts_values.c, 26af7778b95, leak 1413 <- 1405/1409; the user's evaluation row 7) is Unknown, not Safe: Safe needs a stated premise that cfl_variant_create_from_uint64/_int64 (-> malloc) do not store ERANGE on success. (2) A genuine leak whose intervening call is documented to store K (strtol's ERANGE between the two reads) is refused the same way, Unknown rather than Unsafe. DISCHARGE: an errno write-set contract vocabulary (per declared callee: may store {values} / stores nothing on the success arm), read by the observation fact so that a call outside the write-set keeps the fact and one inside it opens it; matching audited Lean; the errno_correlation lock re-measured (refused_* to Safe only under a declared no-store premise, a strtol-between control to Unsafe) and new_integer re-measured at 26af7778b95.",
+      "source": "docs/reports/cb-5-errno-correlation/README.md",
+      "recorded_by": "CB-5-ERRNO-CORRELATION"
+    }
+  ]
+}
