@@ -212,6 +212,12 @@ pub use descriptor_custody::ValidityFact;
 #[path = "legacy_condition_desugar.rs"]
 mod condition_desugar;
 
+// Card FQ-26 (BARE-CONNECTIVE-NULL-LEAF-REFINEMENT, rule 5h amended): a
+// call-free `if` connective with a null leaf, lowered through rule 5h's
+// edges where the whole-condition route admitted it as neutral. One thin hook.
+#[path = "legacy_bare_connective_null_leaf.rs"]
+mod bare_connective_null_leaf_route;
+
 // Card AG3-CONDITION-RETURN-CALLS (gateway rule 63): a residual read beside
 // identity calls and an uncontracted call's named refusal, asked at each
 // controlling-expression position after rule 5h answered no plan (one thin
@@ -5987,6 +5993,17 @@ impl Parser<'_> {
                 // of a record with a declared cell protocol; a desugared plan
                 // reads it on its one deciding node.
                 let cell_test = self.cell_test_step(&condition, line);
+                // Card FQ-26 (rule 5h amended): a call-free connective the
+                // whole-condition route admitted as neutral, with a null
+                // leaf, decides through rule 5h's edges.
+                let condition_plan = match condition_plan {
+                    None if cell_test.is_none() => self.bare_connective_null_plan(
+                        &condition,
+                        condition_supported,
+                        null_condition.is_some() || distinct_condition.is_some(),
+                    ),
+                    other => other,
+                };
                 let then_body = self.parse_statement_body()?;
                 let else_body = if self.text() == Some("else") {
                     self.cursor += 1;

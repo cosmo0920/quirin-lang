@@ -179,9 +179,10 @@ fn likely_and_unlikely_around_null_tests_refine_as_the_bare_test() {
         let run = assert_transparent(wrapped, bare);
         assert_eq!(run.status, AnalysisStatus::Safe, "{wrapped}\n{run:?}");
     }
-    // Two positions where the wrapped test is read by rule 5h's desugaring
-    // and the bare one by an older route that does not refine it (follow-up
-    // BARE-CONNECTIVE-NULL-LEAF-REFINEMENT): the wrapped form is decided.
+    // Two positions where the wrapped test is read by rule 5h's desugaring:
+    // the wrapped form is decided. The bare forms are decided too since rule
+    // 114 (the `?:` return) and FQ-26 (the `if` connective,
+    // tests/bare_connective_null_leaf.rs).
     for wrapped in [
         "void *subject(size_t n) { void *p = k_alloc(n); return likely(p != 0) ? p : 0; }",
         "void subject(size_t n) { void *p = k_alloc(n); if (unlikely(!p) && n) return; if (!p) return; k_free(p); }",
