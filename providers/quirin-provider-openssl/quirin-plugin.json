@@ -101,6 +101,8 @@
     { "module": "openssl/ssl_handshake_setters.qv", "functions": ["SSL_CTX_set_async_callback"], "package": "checkers/openssl-check" },
     { "module": "openssl/ssl_handshake_setters.qv", "functions": ["SSL_set_async_callback"], "package": "checkers/openssl-check" },
     { "module": "openssl/ssl_handshake_setters.qv", "functions": ["SSL_CTX_set_new_pending_conn_cb"], "package": "checkers/openssl-check" },
+    { "module": "openssl/ssl_handshake_setters.qv", "functions": ["SSL_CTX_set_ct_validation_callback"], "package": "checkers/openssl-check" },
+    { "module": "openssl/ssl_handshake_setters.qv", "functions": ["SSL_set_ct_validation_callback"], "package": "checkers/openssl-check" },
     { "module": "openssl/ssl_io.qv", "functions": ["SSL_connect"], "package": "checkers/openssl-check" },
     { "module": "openssl/ssl_io.qv", "functions": ["SSL_do_handshake"], "package": "checkers/openssl-check" },
     { "module": "openssl/ssl_io.qv", "functions": ["SSL_get1_peer_certificate"], "package": "checkers/openssl-check" },

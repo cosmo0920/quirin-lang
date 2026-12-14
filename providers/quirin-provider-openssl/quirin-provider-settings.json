@@ -702,6 +702,20 @@
     },
     {
       "functions": [
+        "SSL_CTX_set_ct_validation_callback"
+      ],
+      "module": "openssl/ssl_handshake_setters.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_set_ct_validation_callback"
+      ],
+      "module": "openssl/ssl_handshake_setters.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
         "SSL_connect"
       ],
       "module": "openssl/ssl_io.qv",
@@ -2013,6 +2027,18 @@
       "variadic": false
     },
     {
+      "arity": 3,
+      "function": "SSL_CTX_set_ct_validation_callback",
+      "module": "openssl/ssl_handshake_setters.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
       "arity": 2,
       "function": "SSL_CTX_set_default_passwd_cb",
       "module": "openssl/ssl_ctx.qv",
@@ -2473,6 +2499,18 @@
         "ptr<mut, u8>"
       ],
       "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "SSL_set_ct_validation_callback",
+      "module": "openssl/ssl_handshake_setters.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {

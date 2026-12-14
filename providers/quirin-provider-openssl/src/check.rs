@@ -103,11 +103,12 @@ use serde_json::Value;
 
 pub use crate::documented::{
     BIO_FREE, BIO_FREE_STATEMENT, BUILTIN_BIO_METHODS, BUILTIN_BIO_METHODS_STATEMENT,
-    BUILTIN_LOOKUP_METHODS, BUILTIN_LOOKUP_METHODS_STATEMENT, BUILTIN_TEARDOWN,
-    BUILTIN_TEARDOWN_STATEMENT, DOCUMENTED, Documented, DocumentedFunction, EX_DATA, EX_DATA_AUDIT,
-    EX_DATA_CLASSES, EX_DATA_STATEMENT, ExData, FREE_AUDIT, Frees, INNER_FREE_CLASSES,
-    LOADED_TEARDOWN, LOADED_TEARDOWN_STATEMENT, NULLABLE_ARGUMENTS, Null, NullableArgument,
-    Premise, SLOTS, SOURCE_CITATIONS, SOURCE_NULLABLE_ARGUMENTS, SOURCE_SERIES, SOURCE_SLOTS,
+    BUILTIN_LOOKUP_METHODS, BUILTIN_LOOKUP_METHODS_STATEMENT, BUILTIN_SLOT_CALLBACKS,
+    BUILTIN_SLOT_CALLBACKS_STATEMENT, BUILTIN_TEARDOWN, BUILTIN_TEARDOWN_STATEMENT, DOCUMENTED,
+    Documented, DocumentedFunction, EX_DATA, EX_DATA_AUDIT, EX_DATA_CLASSES, EX_DATA_STATEMENT,
+    ExData, FREE_AUDIT, Frees, INNER_FREE_CLASSES, LIBRARY_WRITTEN, LOADED_TEARDOWN,
+    LOADED_TEARDOWN_STATEMENT, LibraryWritten, NULLABLE_ARGUMENTS, Null, NullableArgument, Premise,
+    SLOTS, SOURCE_CITATIONS, SOURCE_NULLABLE_ARGUMENTS, SOURCE_SERIES, SOURCE_SLOTS,
     SOURCE_TARBALL_SHA256, Slot, SourceCitation, SourceNullableArgument, SourceSlot,
     TEARDOWN_SLOTS, UNSTATED_FREE_STATEMENT, UNSTATED_SLOTS, UNSTATED_SLOTS_STATEMENT,
     nullable_argument,
@@ -248,6 +249,10 @@ pub const FUNCTION_POINTER_TYPEDEFS: &[&str] = &[
     "X509_STORE_CTX_lookup_certs_fn",
     "X509_STORE_CTX_lookup_crls_fn",
     "X509_STORE_CTX_cleanup_fn",
+    // Card FQ-32 (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): `typedef int
+    // (*ssl_ct_validation_cb)(const CT_POLICY_EVAL_CTX *ctx, const
+    // STACK_OF(SCT) *scts, void *arg);` (pinned `openssl/ssl.h`).
+    "ssl_ct_validation_cb",
     // Card OPENSSL-FREE-INDIRECT-CALLBACKS: the lookup method function types
     // the get_by and ctrl setters take, each `typedef int (*NAME)(X509_LOOKUP
     // *ctx, …);` in the pinned `openssl/x509_vfy.h`.
@@ -576,6 +581,9 @@ pub fn check_function(module_path: &str, module: &str, function: &str) -> Result
         nullable_arguments_cited(slot, &snapshots)
             .map_err(|failure| format!("{function}: {failure}"))?;
     }
+    // Card FQ-32 (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): a slot the library
+    // also writes itself is stated only beside the library-value premise.
+    library_written_covered(documented).map_err(|failure| format!("{function}: {failure}"))?;
     if let Some(citation) = source {
         return Ok(format!(
             "{function}: prototype `{prototype}` ({header}, sha256 {}) matches the contract; \
@@ -1102,10 +1110,18 @@ pub fn slot_writers_declared(slot: &str, snapshots: &Value) -> Result<(), String
     // Card OPENSSL-UNSTATED-CALLBACK-SLOTS: every function the page names is
     // a writer or a not-writer of a slot citing the page, and nothing else is
     // listed, so a writer the page names is never left out unremarked.
+    // Card FQ-32 (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): and a library
+    // writer of a slot citing the page is accounted for too.
     let accounted = SLOTS
         .iter()
         .filter(|known| known.page == stated.page)
-        .flat_map(|known| known.writers.iter().chain(known.not_writers))
+        .flat_map(|known| {
+            known
+                .writers
+                .iter()
+                .chain(known.not_writers)
+                .chain(library_writers(known.key))
+        })
         .copied()
         .collect::<std::collections::BTreeSet<_>>();
     let listed = named
@@ -1155,7 +1171,78 @@ pub fn slot_writers_declared(slot: &str, snapshots: &Value) -> Result<(), String
             ));
         }
     }
+    // Card FQ-32 (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): a library writer
+    // hands the slot no function pointer of the run, so it is never also a
+    // listed writer, and no entry of it registers anything.
+    for writer in library_writers(slot) {
+        if stated.writers.contains(writer) || stated.not_writers.contains(writer) {
+            return Err(format!(
+                "`{slot}`'s library writer {writer} is also listed as a writer or a not-writer"
+            ));
+        }
+        if DOCUMENTED
+            .iter()
+            .any(|entry| entry.function == *writer && !registered_slots(entry).is_empty())
+        {
+            return Err(format!(
+                "`{slot}`'s library writer {writer} is documented as a registration"
+            ));
+        }
+    }
     Ok(())
+}
+
+/// Card **FQ-32** (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): the library writers
+/// of `slot` ([`LIBRARY_WRITTEN`]), none for a slot the library never writes
+/// itself.
+#[must_use]
+pub fn library_writers(slot: &str) -> &'static [&'static str] {
+    LIBRARY_WRITTEN
+        .iter()
+        .find(|known| known.key == slot)
+        .map_or(&[], |known: &LibraryWritten| known.writers)
+}
+
+/// Card **FQ-32** (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): a declaration
+/// stating the invocation of a slot the library also writes itself names
+/// the library-value premise [`BUILTIN_SLOT_CALLBACKS`] (the run's set never
+/// holds the library's value), and a declaration naming the premise states
+/// the invocation of such a slot (a premise no stated slot needs is
+/// refused). Every [`LIBRARY_WRITTEN`] key is one of [`SLOTS`].
+///
+/// # Errors
+///
+/// The first of these that fails, as the diagnostic text.
+pub fn library_written_covered(documented: &DocumentedFunction) -> Result<(), String> {
+    if let Some(unknown) = LIBRARY_WRITTEN
+        .iter()
+        .find(|known| !SLOTS.iter().any(|slot| slot.key == known.key))
+    {
+        return Err(format!(
+            "`{}` is library-written but not a stated slot",
+            unknown.key
+        ));
+    }
+    let invoked = documented
+        .premises
+        .iter()
+        .filter_map(|premise| match premise {
+            Premise::SlotInvoked { slot, .. } => Some(*slot),
+            _ => None,
+        })
+        .filter(|slot| !library_writers(slot).is_empty())
+        .collect::<Vec<_>>();
+    let named = documented.premises.contains(&Premise::BuiltinSlotCallbacks);
+    match (invoked.first(), named) {
+        (Some(slot), false) => Err(format!(
+            "states `{slot}`, which the library also writes itself, without \
+             {BUILTIN_SLOT_CALLBACKS}"
+        )),
+        (None, true) => Err(format!(
+            "names {BUILTIN_SLOT_CALLBACKS} but states no slot the library writes itself"
+        )),
+        _ => Ok(()),
+    }
 }
 
 /// Card **OPENSSL-FREE-REMAINING-INDIRECT-CALLBACKS**: a source-derived slot
@@ -1255,6 +1342,9 @@ pub fn expected_clauses(
             Premise::BioFreeCallbacks => {
                 format!("requires resource_premise({BIO_FREE}, {BIO_FREE_STATEMENT})")
             }
+            Premise::BuiltinSlotCallbacks => format!(
+                "requires resource_premise({BUILTIN_SLOT_CALLBACKS}, {BUILTIN_SLOT_CALLBACKS_STATEMENT})"
+            ),
             Premise::SlotInvoked {
                 object,
                 slot,
@@ -1509,6 +1599,7 @@ mod tests {
             (BUILTIN_LOOKUP_METHODS, BUILTIN_LOOKUP_METHODS_STATEMENT),
             (BUILTIN_TEARDOWN, BUILTIN_TEARDOWN_STATEMENT),
             (LOADED_TEARDOWN, LOADED_TEARDOWN_STATEMENT),
+            (BUILTIN_SLOT_CALLBACKS, BUILTIN_SLOT_CALLBACKS_STATEMENT),
         ] {
             let formula = premise_text(name, statement);
             let prose = format!(
@@ -1545,8 +1636,9 @@ mod tests {
         // OPENSSL-RELEASED-PARAMETER-SLOTS: EVP_MD_CTX_free states every item
         // and drops its statement, PKCS12_free names the free statement.
         // Card MISSING-CONTRACTS-53: EVP_default_properties_is_fips_enabled
-        // names the ex_data premise (108).
-        assert_eq!(refused, 108);
+        // names the ex_data premise (108). Card FQ-32: the library-value
+        // premise on the four handshake and I/O calls (112).
+        assert_eq!(refused, 112);
     }
 
     #[test]
@@ -2059,7 +2151,8 @@ mod tests {
         }
         // Card OPENSSL-FREE-REMAINING-INDIRECT-CALLBACKS: ten documented
         // teardown slots (and eight source-derived ones in SOURCE_SLOTS).
-        assert_eq!(SLOTS.len(), 87);
+        // Card FQ-32: the CT validation slot.
+        assert_eq!(SLOTS.len(), 88);
         assert_eq!(SOURCE_SLOTS.len(), 8);
         // Card OPENSSL-UNSTATED-CALLBACK-SLOTS: a ctrl arm stays unstated.
         assert!(slot_writers_declared("ssl_ctx_st.servername_cb", &snapshots).is_err());
@@ -2404,11 +2497,118 @@ mod tests {
         }
     }
 
+    /// Card FQ-32 (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): the CT validation
+    /// slot's library writers are accounted for by the page and never
+    /// registrations; every declaration stating the slot names the
+    /// library-value premise, and only those do. Each way the reading can
+    /// drift refuses.
+    #[test]
+    fn a_drifted_library_written_slot_reading_is_refused() {
+        const KEY: &str = "ssl_ctx_st.ct_validation_callback";
+        let snapshots: Value = serde_json::from_str(crate::DOC_SNAPSHOTS).unwrap();
+        // As landed.
+        slot_writers_declared(KEY, &snapshots).unwrap();
+        assert_eq!(library_writers(KEY), ["SSL_CTX_enable_ct", "SSL_enable_ct"]);
+        assert!(library_writers("ssl_ctx_st.cert_cb").is_empty());
+        for writer in library_writers(KEY) {
+            assert!(DOCUMENTED.iter().all(|entry| entry.function != *writer));
+            assert!(crate::MODULES.iter().all(|(_, text)| {
+                !strip_comments(text).contains(&format!("extern fn {writer}("))
+            }));
+        }
+        let mut stating = 0;
+        for documented in DOCUMENTED {
+            library_written_covered(documented).unwrap();
+            let states =
+                stated_slots(documented).contains(&KEY) && registered_slots(documented).is_empty();
+            let named = documented.premises.contains(&Premise::BuiltinSlotCallbacks);
+            assert_eq!(states, named, "{}", documented.function);
+            stating += usize::from(states);
+        }
+        // The four handshake and I/O calls; not SSL_shutdown.
+        assert_eq!(stating, 4);
+        let shutdown = DOCUMENTED
+            .iter()
+            .find(|entry| entry.function == "SSL_shutdown")
+            .unwrap();
+        assert!(!stated_slots(shutdown).contains(&KEY));
+        // The premise dropped from a call stating the slot refuses.
+        let write = DOCUMENTED
+            .iter()
+            .find(|entry| entry.function == "SSL_write")
+            .unwrap();
+        let without = write
+            .premises
+            .iter()
+            .copied()
+            .filter(|premise| *premise != Premise::BuiltinSlotCallbacks)
+            .collect::<Vec<_>>();
+        let dropped = DocumentedFunction {
+            premises: Box::leak(without.into_boxed_slice()),
+            ..*write
+        };
+        assert!(
+            library_written_covered(&dropped)
+                .unwrap_err()
+                .contains(BUILTIN_SLOT_CALLBACKS)
+        );
+        // The premise on a call stating no such slot refuses.
+        let get_error = DocumentedFunction {
+            premises: &[Premise::BuiltinSlotCallbacks],
+            ..*DOCUMENTED
+                .iter()
+                .find(|entry| entry.function == "SSL_get_error")
+                .unwrap()
+        };
+        assert!(library_written_covered(&get_error).is_err());
+        // The clause text of the premise is the formula, and SSL_write's
+        // declaration carries it.
+        let (_, text) = module_of("SSL_write");
+        assert!(text.contains(&premise_text(
+            BUILTIN_SLOT_CALLBACKS,
+            BUILTIN_SLOT_CALLBACKS_STATEMENT
+        )));
+        // A page that stops naming a library writer refuses the slot (the
+        // accounted set names a function the page does not).
+        let mut stripped = snapshots.clone();
+        for page in stripped["pages"].as_array_mut().unwrap() {
+            if page["page"] == "SSL_CTX_set_ct_validation_callback" && page["series"] == "3.5" {
+                let name = page["name"]
+                    .as_str()
+                    .unwrap()
+                    .replacen(" SSL_CTX_enable_ct,", "", 1);
+                page["name"] = Value::from(name);
+            }
+        }
+        assert!(
+            slot_writers_declared(KEY, &stripped)
+                .unwrap_err()
+                .contains("SSL_CTX_enable_ct")
+        );
+        // A page naming a further library writer no list accounts for
+        // refuses too.
+        let mut extra = snapshots.clone();
+        for page in extra["pages"].as_array_mut().unwrap() {
+            if page["page"] == "SSL_CTX_set_ct_validation_callback" && page["series"] == "3.5" {
+                let name = page["name"].as_str().unwrap().replacen(
+                    "SSL_CTX_enable_ct,",
+                    "SSL_CTX_enable_ct, SSL_CTX_enable_ct_ex,",
+                    1,
+                );
+                page["name"] = Value::from(name);
+            }
+        }
+        assert!(
+            slot_writers_declared(KEY, &extra)
+                .unwrap_err()
+                .contains("SSL_CTX_enable_ct_ex")
+        );
+    }
+
     /// Card OPENSSL-UNDECLARED-HANDSHAKE-CALLBACKS: a setter registering
     /// several slots is a writer of each; dropping one registration from its
-    /// documented entry leaves that slot's writer undeclared, and a slot no
-    /// page lists (the CT validation callback, written by the library's own
-    /// `SSL_CTX_enable_ct`) is not one this checker documents.
+    /// documented entry leaves that slot's writer undeclared. Card FQ-32: the
+    /// CT validation slot, once undocumented here, is a stated slot now.
     #[test]
     fn a_multi_slot_writer_writes_each_slot() {
         let snapshots: Value = serde_json::from_str(crate::DOC_SNAPSHOTS).unwrap();
@@ -2434,7 +2634,7 @@ mod tests {
         ] {
             slot_writers_declared(key, &snapshots).unwrap();
         }
-        assert!(slot_writers_declared("ssl_ctx_st.ct_validation_callback", &snapshots).is_err());
+        slot_writers_declared("ssl_ctx_st.ct_validation_callback", &snapshots).unwrap();
         // A page naming a writer of the custom extension slots that no slot
         // lists refuses all six.
         let mut extra = snapshots.clone();

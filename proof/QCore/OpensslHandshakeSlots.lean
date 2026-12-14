@@ -40,7 +40,9 @@ not an extraction of them.
   listing it as a writer refuses
   (`a_library_written_slot_is_never_accepted`), and a declaration that may
   run such a slot is covered only by the unstated-slots premise
-  (`an_unstated_slot_needs_the_premise`).
+  (`an_unstated_slot_needs_the_premise`). Card FQ-32 states the CT slot
+  through its function pointer setters and covers the library's value with
+  the library-value premise (`QCore.OpensslLibraryWrittenSlots`).
 * **Stating more slots never improves a verdict**
   (`stating_more_invocations_never_improves_a_verdict`, by
   `QCore.OpensslUnstatedSlots`): every new invocation is one more decision

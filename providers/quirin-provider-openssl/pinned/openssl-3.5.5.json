@@ -375,6 +375,10 @@
    "declaration": "void SSL_CTX_set_cookie_verify_cb(SSL_CTX *ctx, int (*app_verify_cookie_cb)(SSL *ssl, const unsigned char *cookie, unsigned int cookie_len))",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "SSL_CTX_set_ct_validation_callback": {
+   "declaration": "int SSL_CTX_set_ct_validation_callback(SSL_CTX *ctx, ssl_ct_validation_cb callback, void *arg)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_CTX_set_default_passwd_cb": {
    "declaration": "void SSL_CTX_set_default_passwd_cb(SSL_CTX *ctx, pem_password_cb *cb)",
    "header": "/usr/include/openssl/ssl.h"
@@ -541,6 +545,10 @@
   },
   "SSL_set_cert_cb": {
    "declaration": "void SSL_set_cert_cb(SSL *s, int (*cb)(SSL *ssl, void *arg), void *arg)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_set_ct_validation_callback": {
+   "declaration": "int SSL_set_ct_validation_callback(SSL *s, ssl_ct_validation_cb callback, void *arg)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_set_generate_session_id": {

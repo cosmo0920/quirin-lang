@@ -151,7 +151,13 @@ module contract;
 //   corresponding X509_STORE_CTX structure when it is initialized"
 //   (X509_STORE_set_verify_cb_func), run by the verification of the peer's
 //   chain, `x509_store_st.verify_cb` and its eleven siblings, every actual
-//   the library's.
+//   the library's;
+// * the certificate transparency validation callback, run when a client's
+//   handshake processes the server's certificate
+//   (SSL_CTX_set_ct_validation_callback), `ssl_ctx_st.ct_validation_callback`,
+//   every actual the library's (card FQ-32). The built-in callback
+//   SSL_CTX_enable_ct and SSL_enable_ct set is the library's own, in no
+//   run's set: the library-value premise `openssl_builtin_slot_callbacks`.
 //
 // Two invocations the vocabulary cannot place on a call are not stated by
 // any declaration: the async callback run later by the engine "via a
@@ -166,8 +172,7 @@ module contract;
 // refuses these calls; one that registers none, or only identity candidates,
 // decides them. What these calls may still run unstated (an
 // SSL_CTX_callback_ctrl arm: the servername, status or ticket key callback;
-// the certificate transparency validation callback, which SSL_CTX_enable_ct
-// writes with the library's own; the not-resumable session and session
+// the not-resumable session and session
 // ticket extension callbacks, whose setters no manual page documents; a
 // function of the lookup methods the context's store holds; an ex_data
 // callback)
@@ -212,6 +217,9 @@ contract {
         && quant all #f in #fns(#b): #in_turn(#f, #ssl_of(#b) \ #args) |-> #inert);
     requires resource_premise(openssl_ex_data_callbacks,
         quant all #o in #created | #copied | #freed: #ex_data(#class(#o)) |-> #inert);
+    requires resource_premise(openssl_builtin_slot_callbacks,
+        quant all #f in #slots(#of(SSL, #args) | #ctx(#of(SSL, #args)) | #of(SSL_CTX, #args)): #f in #library
+        -> #f |-> #inert);
     requires resource_premise(openssl_builtin_teardown_functions,
         quant all #o in #freed: quant all #f in #teardown(#o): #f in #library
         -> #f |-> #inert);
@@ -275,6 +283,7 @@ contract {
     ensures normal resource_callback_slot_invoked(ssl, x509_store_st.lookup_certs, _, _);
     ensures normal resource_callback_slot_invoked(ssl, x509_store_st.lookup_crls, _, _);
     ensures normal resource_callback_slot_invoked(ssl, x509_store_st.cleanup_fn, _);
+    ensures normal resource_callback_slot_invoked(ssl, ssl_ctx_st.ct_validation_callback, _, _, _);
     ensures normal resource_callback_slot_invoked(ssl, bio_st.bio_callback_ex, _, _, supplied_nullable, _, _, _, _, supplied_nullable);
     ensures normal resource_callback_slot_invoked(ssl, bio_st.bio_callback, _, _, supplied_nullable, _, _, _);
     ensures normal resource_callback_slot_invoked(ssl, bio_method_st.meth_write_ex, _, _, _, _);
@@ -337,6 +346,9 @@ contract {
         && quant all #f in #fns(#b): #in_turn(#f, #ssl_of(#b) \ #args) |-> #inert);
     requires resource_premise(openssl_ex_data_callbacks,
         quant all #o in #created | #copied | #freed: #ex_data(#class(#o)) |-> #inert);
+    requires resource_premise(openssl_builtin_slot_callbacks,
+        quant all #f in #slots(#of(SSL, #args) | #ctx(#of(SSL, #args)) | #of(SSL_CTX, #args)): #f in #library
+        -> #f |-> #inert);
     requires resource_premise(openssl_builtin_teardown_functions,
         quant all #o in #freed: quant all #f in #teardown(#o): #f in #library
         -> #f |-> #inert);
@@ -400,6 +412,7 @@ contract {
     ensures normal resource_callback_slot_invoked(ssl, x509_store_st.lookup_certs, _, _);
     ensures normal resource_callback_slot_invoked(ssl, x509_store_st.lookup_crls, _, _);
     ensures normal resource_callback_slot_invoked(ssl, x509_store_st.cleanup_fn, _);
+    ensures normal resource_callback_slot_invoked(ssl, ssl_ctx_st.ct_validation_callback, _, _, _);
     ensures normal resource_callback_slot_invoked(ssl, bio_st.bio_callback_ex, _, _, supplied_nullable, _, _, _, _, supplied_nullable);
     ensures normal resource_callback_slot_invoked(ssl, bio_st.bio_callback, _, _, supplied_nullable, _, _, _);
     ensures normal resource_callback_slot_invoked(ssl, bio_method_st.meth_write_ex, _, _, _, _);
@@ -460,6 +473,9 @@ contract {
         && quant all #f in #fns(#b): #in_turn(#f, #ssl_of(#b) \ #args) |-> #inert);
     requires resource_premise(openssl_ex_data_callbacks,
         quant all #o in #created | #copied | #freed: #ex_data(#class(#o)) |-> #inert);
+    requires resource_premise(openssl_builtin_slot_callbacks,
+        quant all #f in #slots(#of(SSL, #args) | #ctx(#of(SSL, #args)) | #of(SSL_CTX, #args)): #f in #library
+        -> #f |-> #inert);
     requires resource_premise(openssl_builtin_teardown_functions,
         quant all #o in #freed: quant all #f in #teardown(#o): #f in #library
         -> #f |-> #inert);
@@ -521,6 +537,7 @@ contract {
     ensures normal resource_callback_slot_invoked(ssl, x509_store_st.lookup_certs, _, _);
     ensures normal resource_callback_slot_invoked(ssl, x509_store_st.lookup_crls, _, _);
     ensures normal resource_callback_slot_invoked(ssl, x509_store_st.cleanup_fn, _);
+    ensures normal resource_callback_slot_invoked(ssl, ssl_ctx_st.ct_validation_callback, _, _, _);
     ensures normal resource_callback_slot_invoked(ssl, bio_st.bio_callback_ex, _, _, supplied_nullable, _, _, _, _, supplied_nullable);
     ensures normal resource_callback_slot_invoked(ssl, bio_st.bio_callback, _, _, supplied_nullable, _, _, _);
     ensures normal resource_callback_slot_invoked(ssl, bio_method_st.meth_write_ex, _, _, _, _);
@@ -582,6 +599,9 @@ contract {
         && quant all #f in #fns(#b): #in_turn(#f, #ssl_of(#b) \ #args) |-> #inert);
     requires resource_premise(openssl_ex_data_callbacks,
         quant all #o in #created | #copied | #freed: #ex_data(#class(#o)) |-> #inert);
+    requires resource_premise(openssl_builtin_slot_callbacks,
+        quant all #f in #slots(#of(SSL, #args) | #ctx(#of(SSL, #args)) | #of(SSL_CTX, #args)): #f in #library
+        -> #f |-> #inert);
     requires resource_premise(openssl_builtin_teardown_functions,
         quant all #o in #freed: quant all #f in #teardown(#o): #f in #library
         -> #f |-> #inert);
@@ -643,6 +663,7 @@ contract {
     ensures normal resource_callback_slot_invoked(s, x509_store_st.lookup_certs, _, _);
     ensures normal resource_callback_slot_invoked(s, x509_store_st.lookup_crls, _, _);
     ensures normal resource_callback_slot_invoked(s, x509_store_st.cleanup_fn, _);
+    ensures normal resource_callback_slot_invoked(s, ssl_ctx_st.ct_validation_callback, _, _, _);
     ensures normal resource_callback_slot_invoked(s, bio_st.bio_callback_ex, _, _, supplied_nullable, _, _, _, _, supplied_nullable);
     ensures normal resource_callback_slot_invoked(s, bio_st.bio_callback, _, _, supplied_nullable, _, _, _);
     ensures normal resource_callback_slot_invoked(s, bio_method_st.meth_write_ex, _, _, _, _);

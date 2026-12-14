@@ -1168,8 +1168,8 @@ set_option maxRecDepth 8192 in
 theorem decision_vectors_agree :
     decisionVectors.all (fun v => wf v.1 == v.2) = true := by decide
 
-/-! ## The OpenSSL premises (`quirin-provider-openssl`'s `documented.rs`): seven names,
-nine statements (the unstated-slots premise has a handshake and a free statement) -/
+/-! ## The OpenSSL premises (`quirin-provider-openssl`'s `documented.rs`): eight names,
+ten statements (the unstated-slots premise has a handshake and a free statement) -/
 
 def exDataFormula : Raw := (.quant "o" (.bin .union (.bin .union (.app0 "created") (.app0 "copied")) (.app0 "freed")) (.bin .mapsTo (.app1 "ex_data" (.app1 "class" (.app0 "o"))) (.app0 "inert")))
 
@@ -1191,6 +1191,15 @@ def builtinTeardownFormula : Raw := (.quant "o" (.app0 "freed") (.quant "f" (.ap
 def unstatedReleasedFreeFormula : Raw := (.quant "o" (.app0 "freed") (.bin .mapsTo (.bin .diff (.app1 "teardown" (.app0 "o")) (.app0 "stated")) (.app0 "inert")))
 
 def loadedTeardownFormula : Raw := (.quant "o" (.app0 "freed") (.quant "f" (.app1 "teardown" (.app0 "o")) (.bin .imp (.bin .mem (.app0 "f") (.app0 "loaded")) (.bin .conj (.bin .mapsTo (.app0 "f") (.app0 "inert")) (.quant "g" (.app2 "in_turn" (.app0 "f") (.bin .union (.bin .union (.app0 "freed") (.app0 "args")) (.app0 "created"))) (.bin .mem (.app0 "g") (.bin .union (.app0 "library") (.app0 "loaded"))))))))
+
+/-- Card FQ-32 (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): the library-value
+premise of a stated slot the library also writes itself
+(`openssl_builtin_slot_callbacks`): every callback in a slot of the call's SSL
+objects and contexts that the library defines itself is inert. -/
+def builtinSlotFormula : Raw := (.quant "f" (.app1 "slots" (.bin .union (.bin .union (.app2 "of" (.const "SSL") (.app0 "args")) (.app1 "ctx" (.app2 "of" (.const "SSL") (.app0 "args")))) (.app2 "of" (.const "SSL_CTX") (.app0 "args")))) (.bin .imp (.bin .mem (.app0 "f") (.app0 "library")) (.bin .mapsTo (.app0 "f") (.app0 "inert"))))
+
+set_option maxRecDepth 8192 in
+theorem builtin_slot_formula_wf : wf builtinSlotFormula = true := by decide
 
 set_option maxRecDepth 8192 in
 theorem teardown_formulas_wf :

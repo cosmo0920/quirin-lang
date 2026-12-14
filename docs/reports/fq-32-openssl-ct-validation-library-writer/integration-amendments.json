@@ -1,0 +1,31 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "FQ-32-OPENSSL-CT-VALIDATION-LIBRARY-WRITER",
+  "base": "7990ad584",
+  "measured_tip": "TIP",
+  "profiles": [],
+  "increment_paragraph": "**FQ-32-OPENSSL-CT-VALIDATION-LIBRARY-WRITER** (Batch H, base `7990ad584`, discharges `OPENSSL-CT-VALIDATION-LIBRARY-WRITER`; rule 12n amended in place, C04.18, C04.18.9 and C04.19.3; [report](../../reports/fq-32-openssl-ct-validation-library-writer/README.md)). The certificate transparency validation slot `ssl_ctx_st.ct_validation_callback` is a stated opaque slot: `SSL_CTX_set_ct_validation_callback` and `SSL_set_ct_validation_callback` (3.5 and 1.1.1 pages fetched, `documented \"1.1.1\"`) are declared as its registrations keeping `arg`, and `SSL_write`, `SSL_read`, `SSL_connect` and `SSL_do_handshake` invoke it with every actual the library's (80 slot invocations each, from 79). `SSL_CTX_enable_ct` and `SSL_enable_ct`, which set the library's own `ct_permissive`/`ct_strict` through no function pointer formal, are the slot's library writers (`LIBRARY_WRITTEN`: accounted for on the page's NAME list, never registrations); the run's set never holds their value, so every declaration stating the slot names the new library-value premise `openssl_builtin_slot_callbacks` (`quant all #f in #slots(#of(SSL, #args) | #ctx(#of(SSL, #args)) | #of(SSL_CTX, #args)): #f in #library -> #f |-> #inert`, `#library` gaining the built-in CT callbacks), and only those do (`library_written_covered`). The prose of `openssl_unstated_callback_slots` no longer names the CT callback; its formula is unchanged. Lean `QCore.OpensslLibraryWrittenSlots` (11 theorems) and `QCore.PremiseFormula.builtin_slot_formula_wf`; contracts.lock: 2 added, 4 re-pinned. No pinned route loads the crate; nothing moves to `Safe` but a run whose CT slot holds only identity candidates or the library's own value, under the published premise.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "OPENSSL-CT-VALIDATION-LIBRARY-WRITER",
+      "operation": "retire",
+      "why": "DISCHARGED by FQ-32-OPENSSL-CT-VALIDATION-LIBRARY-WRITER: the CT setters SSL_CTX_set_ct_validation_callback and SSL_set_ct_validation_callback are declared as registrations of ssl_ctx_st.ct_validation_callback (keeping arg), the four handshake and I/O calls state its invocation, and the library-written value is covered by the premise named for it: SSL_CTX_enable_ct and SSL_enable_ct are listed as the slot's library writers (LIBRARY_WRITTEN), never registrations, and every declaration stating the slot names openssl_builtin_slot_callbacks (#library gains the built-in CT validation callbacks), checked by library_written_covered. The statement prose of openssl_unstated_callback_slots drops the certificate transparency phrase. Lean QCore.OpensslLibraryWrittenSlots beside QCore.OpensslHandshakeSlots (a_library_writer_listed_as_a_writer_refuses, a_library_written_invocation_needs_the_premise, dropping_the_premise_refuses, eval_builtinSlot, a_slot_value_is_a_candidate_or_inert). Controls: the provider test a_drifted_library_written_slot_reading_is_refused and the gateway tests the_ct_validation_slot_is_decided_over_its_setters and the_ct_validation_slot_no_declaration_registers_refuses.",
+      "source": "docs/reports/fq-32-openssl-ct-validation-library-writer/README.md"
+    },
+    {
+      "id": "CALLBACK-UNSET-ARGUMENT-NULL",
+      "operation": "append",
+      "text": "FQ-32-OPENSSL-CT-VALIDATION-LIBRARY-WRITER leaves `_` on the CT validation callback's scts and arg (ssl_ctx_st.ct_validation_callback), which no page states may be NULL: arg is NULL when the application passed none and whenever SSL_CTX_enable_ct or SSL_enable_ct set the slot (they pass NULL), and the library's own ct_strict guards scts != NULL (OpenSSL 3.5.5 ssl/ssl_lib.c:6491; SSL_get0_peer_scts returns the connection's list, which may be unset).",
+      "source": "docs/reports/fq-32-openssl-ct-validation-library-writer/README.md"
+    },
+    {
+      "id": "OPENSSL-CT-ENABLE-DECLARATIONS",
+      "operation": "register",
+      "title": "SSL_CTX_enable_ct and SSL_enable_ct stay undeclared",
+      "text": "FQ-32 lists SSL_CTX_enable_ct and SSL_enable_ct as the CT validation slot's library writers and covers the value they write with openssl_builtin_slot_callbacks, but declares neither, so a function calling one stays Unknown on that call (no contract in force). Their effects at 3.5.5 (ssl/ssl_lib.c:6667-6690): they write ct_permissive or ct_strict with arg NULL through the CT setter, which for a non-NULL callback also requests OCSP stapling (SSL_set_tlsext_status_type), and return 0 when a custom SCT extension handler is registered. DISCHARGE: declare both (page SSL_CTX_set_ct_validation_callback, documented \"1.1.1\") with a contract stating the library-value write (a vocabulary for a slot write of a library value, or a reading that such a write adds nothing to the run's set beside the premise), Lean beside QCore.OpensslLibraryWrittenSlots, and controls. Size: small.",
+      "source": "docs/reports/fq-32-openssl-ct-validation-library-writer/README.md",
+      "recorded_by": "FQ-32-OPENSSL-CT-VALIDATION-LIBRARY-WRITER"
+    }
+  ]
+}

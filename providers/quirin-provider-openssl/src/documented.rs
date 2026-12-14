@@ -166,6 +166,14 @@ pub enum Premise {
     /// setter is handed and so is in no run's slot set, changes no custody
     /// the caller holds.
     BuiltinBioMethods,
+    /// Card **FQ-32** (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): `requires
+    /// resource_premise(openssl_builtin_slot_callbacks, FORMULA)`
+    /// ([`BUILTIN_SLOT_CALLBACKS_STATEMENT`]), the library-value premise
+    /// beside a stated slot the library also writes itself
+    /// ([`LIBRARY_WRITTEN`]): the built-in CT validation callback
+    /// `SSL_CTX_enable_ct` sets, which no setter is handed and so is in no
+    /// run's slot set, changes no custody the caller holds.
+    BuiltinSlotCallbacks,
     /// Card **OPENSSL-BIO-METHODS-AND-CALLBACKS**: `requires
     /// resource_premise(openssl_bio_free_callbacks, FORMULA)`: a drop of a BIO's
     /// last reference runs its callback (`BIO_CB_FREE`), its method's destroy
@@ -227,12 +235,14 @@ pub const UNSTATED_SLOTS: &str = "openssl_unstated_callback_slots";
 /// callback are stated slots now, so the statement no longer names them.
 /// Card OPENSSL-REMAINING-HANDSHAKE-SETTERS: every documented function
 /// pointer setter of a handshake slot is declared and its slot stated, so the
-/// statement names what is left by name: the ctrl arms, the CT validation
-/// callback (written by the library's own `SSL_CTX_enable_ct`), the
+/// statement names what is left by name: the ctrl arms, the
 /// not-resumable session and session ticket extension callbacks (whose
 /// setters no manual page documents), the functions of a lookup method the
 /// context's certificate store holds (card OPENSSL-FREE-INDIRECT-CALLBACKS
-/// declares their setters), and ex_data. Card
+/// declares their setters), and ex_data. Card **FQ-32**
+/// (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): the CT validation callback is a
+/// stated slot now, its library-written value under
+/// [`BUILTIN_SLOT_CALLBACKS`], so the statement no longer names it. Card
 /// **SP1-SYMBOLIC-OPENSSL-PREMISES** (C04.18.9): a formula, in its canonical
 /// printing. A callback slot of the SSL object or its SSL_CTX (the named
 /// arms and callbacks among them), a function of the method of a lookup the
@@ -733,6 +743,20 @@ pub const BUILTIN_BIO_METHODS: &str = "openssl_builtin_bio_methods";
 pub const BUILTIN_BIO_METHODS_STATEMENT: &str = "quant all #b in #chain(#of(BIO, #args) | \
 #bios(#of(SSL, #args))): #method(#b) in #builtin -> #fns(#b) |-> #inert && quant all #f in \
 #fns(#b): #in_turn(#f, #ssl_of(#b) \\ #args) |-> #inert";
+
+/// Card **FQ-32** (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): the name of the
+/// library-value premise of the stated slots the library writes itself
+/// ([`LIBRARY_WRITTEN`]).
+pub const BUILTIN_SLOT_CALLBACKS: &str = "openssl_builtin_slot_callbacks";
+
+/// Its statement (C04.18.9). Every callback in a slot of the call's SSL
+/// objects, their SSL_CTXs or its SSL_CTX arguments that the library defines
+/// itself (`#library`: the built-in certificate transparency validation
+/// callbacks SSL_CTX_enable_ct and SSL_enable_ct set among them), which no
+/// setter of the run is handed and so is in no run's slot set, takes,
+/// releases or retains nothing the caller holds.
+pub const BUILTIN_SLOT_CALLBACKS_STATEMENT: &str = "quant all #f in #slots(#of(SSL, #args) | \
+#ctx(#of(SSL, #args)) | #of(SSL_CTX, #args)): #f in #library -> #f |-> #inert";
 
 /// Card **OPENSSL-BIO-METHODS-AND-CALLBACKS**: the name of the BIO free
 /// premise.
@@ -1664,6 +1688,29 @@ pub const SLOTS: &[Slot] = &[
         writers: &["SSL_CTX_set_new_pending_conn_cb"],
         not_writers: &["SSL_set_new_pending_conn_cb_fn"],
     },
+    // Card FQ-32 (OPENSSL-CT-VALIDATION-LIBRARY-WRITER).
+    // SSL_CTX_set_ct_validation_callback (3.5): the context's and the SSL's
+    // function pointer setters share one key (SSL_new copies the context's
+    // through SSL_set_ct_validation_callback, ssl/ssl_lib.c:952 at 3.5.5).
+    // SSL_CTX_enable_ct and SSL_enable_ct write the library's own callback:
+    // they are the slot's library writers ([`LIBRARY_WRITTEN`]), not listed
+    // here. The callback type, the disable macros ("by setting a NULL
+    // callback") and the two queries are not-writers.
+    Slot {
+        key: "ssl_ctx_st.ct_validation_callback",
+        page: "SSL_CTX_set_ct_validation_callback",
+        writers: &[
+            "SSL_CTX_set_ct_validation_callback",
+            "SSL_set_ct_validation_callback",
+        ],
+        not_writers: &[
+            "ssl_ct_validation_cb",
+            "SSL_disable_ct",
+            "SSL_CTX_disable_ct",
+            "SSL_ct_is_enabled",
+            "SSL_CTX_ct_is_enabled",
+        ],
+    },
     // X509_STORE_set_verify_cb_func (3.5): twelve slots of a certificate
     // store, one `X509_STORE_set_*` writer each. "All the callbacks from a
     // X509_STORE are inherited by the corresponding X509_STORE_CTX structure
@@ -2375,6 +2422,33 @@ pub const SLOTS: &[Slot] = &[
     },
 ];
 
+/// Card **FQ-32** (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): a stated slot
+/// (one of [`SLOTS`]) that the library also writes itself, with a value no
+/// setter of the run is handed. `writers` are the functions the slot's page
+/// names that store the library's own callback through no function pointer
+/// formal; the checker counts them as named by the page, requires that no
+/// documented entry registers the slot for them, and requires every
+/// declaration stating the slot's invocation to name the library-value
+/// premise [`BUILTIN_SLOT_CALLBACKS`], since the run's set (what the
+/// declared setters are handed) never holds their value.
+#[derive(Clone, Copy, Debug)]
+pub struct LibraryWritten {
+    pub key: &'static str,
+    pub writers: &'static [&'static str],
+}
+
+/// The slots the library writes itself.
+pub const LIBRARY_WRITTEN: &[LibraryWritten] = &[
+    // SSL_CTX_set_ct_validation_callback (3.5): "SSL_enable_ct() and
+    // SSL_CTX_enable_ct() enable the processing of signed certificate
+    // timestamps ... This is accomplished by setting a built-in CT
+    // validation callback" (ct_permissive or ct_strict, ssl/ssl_lib.c).
+    LibraryWritten {
+        key: "ssl_ctx_st.ct_validation_callback",
+        writers: &["SSL_CTX_enable_ct", "SSL_enable_ct"],
+    },
+];
+
 /// Card **CALLBACK-SUPPLIED-NULL-ACTUAL**: an argument a slot's callback may
 /// receive as NULL, by its page. At every invocation of `slot` whose actual
 /// at `position` is a value the callee supplies (`_`), the declaration
@@ -2991,6 +3065,18 @@ const BIO_SLOTS: [Premise; 15] = [
     on_bio("bio_method_st.meth_recvmmsg", &[None; 6]),
 ];
 
+/// Card FQ-32 (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): the CT validation
+/// callback, `callback(ctx, scts, arg)`, run by a client's handshake when it
+/// processes the server's certificate (ssl_validate_ct, called from
+/// ssl/statem/statem_clnt.c:2991 at 3.5.5): the policy evaluation context,
+/// the peer's SCT list and the kept `arg`, every actual the library's. The
+/// slot may hold the library's own callback (`SSL_CTX_enable_ct`), so the
+/// library-value premise stands beside it.
+const CT_VALIDATION: [Premise; 2] = [
+    Premise::BuiltinSlotCallbacks,
+    on_ssl("ssl_ctx_st.ct_validation_callback", &[None, None, None]),
+];
+
 /// Card OPENSSL-SSL-CTX-CALLBACK-SLOTS: a handshake or I/O call on `ssl` at
 /// position 0: the certificate slot, `cert_cb(ssl, arg)`, and the premise
 /// for every slot whose setters are not declared. Card
@@ -3001,7 +3087,8 @@ const BIO_SLOTS: [Premise; 15] = [
 /// early data and custom extension slots. Card
 /// OPENSSL-REMAINING-HANDSHAKE-SETTERS: and the session ticket, session id,
 /// DH parameter, cookie, session secret, SRP, async and QUIC pending
-/// connection slots, and the twelve slots of a certificate store.
+/// connection slots, and the twelve slots of a certificate store. Card FQ-32
+/// (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): and the CT validation slot.
 const HANDSHAKE: &[Premise] = &[
     Premise::UnstatedSlots,
     // Card OPENSSL-EX-DATA-REGISTRY.
@@ -3078,6 +3165,9 @@ const HANDSHAKE: &[Premise] = &[
     STORE_SLOTS[9],
     STORE_SLOTS[10],
     STORE_SLOTS[11],
+    // Card FQ-32 (OPENSSL-CT-VALIDATION-LIBRARY-WRITER).
+    CT_VALIDATION[0],
+    CT_VALIDATION[1],
     // Card OPENSSL-BIO-METHODS-AND-CALLBACKS.
     BIO_SLOTS[0],
     BIO_SLOTS[1],
@@ -4009,6 +4099,21 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "1.1.1",
         DOC_1_1_1,
         registers(1, "ssl_ctx_st.app_verify_cookie_cb"),
+    ),
+    // Card FQ-32 (OPENSSL-CT-VALIDATION-LIBRARY-WRITER).
+    entry(
+        "SSL_CTX_set_ct_validation_callback",
+        "SSL_CTX_set_ct_validation_callback",
+        "1.1.1",
+        DOC_1_1_1,
+        registers_with_arg(1, "ssl_ctx_st.ct_validation_callback", 2),
+    ),
+    entry(
+        "SSL_set_ct_validation_callback",
+        "SSL_CTX_set_ct_validation_callback",
+        "1.1.1",
+        DOC_1_1_1,
+        registers_with_arg(1, "ssl_ctx_st.ct_validation_callback", 2),
     ),
     entry(
         "SSL_CTX_set_default_passwd_cb",
