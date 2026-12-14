@@ -207,3 +207,16 @@ Targeted checks before the scoped gate (all through `env.sh` and
 | `apply_amendments.py … --check` | 0 | 1 retire, 1 register | |
 | `check_report_hygiene.py` | 0 | | |
 | LLP64 fixture scan over the changed tests and sources | 0 | 0 counted | |
+
+Scoped card gate on `c58554e2e` (no `--full`/`--landing`):
+`sh …/private/toolchain/env.sh python3 scripts/gate_scope.py --base 7990ad584
+--out <worktree>/private/gate`. Exit 0, `gate_scope: 14 steps passed`
+(`private/gate/gate.json`, `private/gate.log`). The steps were submodules,
+fmt, Clippy, the provider package build, verify-all and verify, provider
+fmt and Clippy, and Lean: the whole `check_lean_audits.py`, 661 audits,
+because a proof root changed. They also include Python (933 tests,
+`gateway_verdicts check` reading 17 locks), the Rust suite (771 units,
+all ok), the provider tests and both reevaluation probes. Windows-target
+Clippy (`--target x86_64-pc-windows-msvc -p qcore-contract -p
+qcore-c-gateway --all-targets -D warnings`) exited 0
+(`private/winclippy.log`).
