@@ -4755,7 +4755,10 @@ own anchor here.
     populations (and the parent cards' predicted rows), five validate a
     pointer out slot and one passes it across such a call,
     `cio_file_content_copy` (`cio_chunk_down(ch)`), `Safe` only on the
-    unlanded parent branch and predicted `Unknown` again. **Do not** keep a
+    unlanded parent branch and predicted `Unknown` again. Amended by rule
+    11ra (FQ-30): a call naming a function that may write a non-automatic
+    object, and a call the AST does not read, also poison a bound slot.
+    **Do not** keep a
     bound slot across a call with a reaching actual, read a `Borrowed` mode
     as a read-only frame, spare a call under (7)'s premise, or poison a slot
     the call's own `Out` position writes. Premises stated, not proved:
@@ -4799,7 +4802,7 @@ own anchor here.
     caller memory only through what its actuals designate and what is
     reachable from there, so a constructor handed no address stores none into
     its fresh result, which is distinct from every object live at entry);
-    file-scope reach stays OUT-SLOT-CALL-GLOBAL-REACH's. `rd_kafka_assignment`
+    file-scope reach is rule 11ra's. `rd_kafka_assignment`
     and `rd_kafka_subscription` stay refused: `rko` comes from
     `rd_kafka_op_req2(rkcg->rkcg_ops, …)` and its pointer member is read into
     the slot. **Do not** spare a local the frame cannot prove clean, spare a
@@ -5677,6 +5680,67 @@ own anchor here.
     `QCore.AtomicSourceRoute` (`safe_publication_covers_every_execution`,
     `unknown_publication_carries_single_graph`);
     [report](../reports/archive/gateway-and-clang/cg29-execution-coverage-and-reclamation/README.md).
+
+<a id="constraint-11ra"></a>
+
+11ra. **A callee that may write a non-automatic object poisons a bound out
+    slot.** Card FQ-30, follow-up OUT-SLOT-CALL-GLOBAL-REACH (registered by
+    OUT-SLOT-CALL-WRITE-ALIASING; USER DIRECTION 2026-12-13 "Launch a card
+    for the remaining named followups"),
+    `legacy_out_slot_global_reach.rs` (`Callee`, `keeps`, `Mention`,
+    `mention_excluded`, `Reader`), read by
+    `legacy_out_slot_call_write.rs`'s `Frame::writes`. Rule 11r(8) read only
+    a call's actuals, so `static char *g; static void reset(void) { g = 0; }
+    int r(char **buf) { … *buf = data; reset(); return 0; }` kept its slot,
+    and `r` was `Safe`, although a caller may pass `&g` (or the address of an
+    object a file-scope pointer leads to) and `reset` then overwrites the
+    slot (`data` leaks, the caller reads null). (1) **The classes.** Every
+    function a call names (the direct callee, and every function designator
+    anywhere in the call's expression, a callback actual included) is
+    *bodiless* when the unit holds no body for it; *global-free* when it
+    holds exactly one and every body reachable from it through direct
+    calls and function designators (each with one body or none) mentions
+    only its own automatic objects (formals and non-`static`, non-`extern`
+    locals) and lvalue-to-rvalue reads of non-automatic objects whose type
+    holds no pointer, record, union, array, function, `volatile` or
+    `_Atomic`, with no indirect call; anything else *reaches*: another
+    mention of a non-automatic object (a write, an address, a member or
+    element, a pointer read, a `static` local), an indirect call, more than
+    one body for a name, and a call the AST does not read. (2) **The
+    decision.** A bound sanctioned slot is kept across a call only when (8)'s
+    reading finds no reaching actual **and** every function the call names is
+    bodiless or global-free (`keeps`); otherwise the slot is poisoned exactly
+    as (8) poisons it (`Ambiguous` at the exits it reaches, the row back to
+    its uncontracted reading `store through `*X` without an out-parameter
+    contract`, nothing accused). With no AST, or no AST call on (or matching)
+    a call node's lines, the call is read as `Unread` and poisons whatever its
+    positions (before, a call with no position but an `Out` one kept the
+    slot). Rule 11r(9)'s spared releases, the confined-write and fresh-slot
+    buffer exclusions keep their own readings of the actuals; the callee's
+    reach is added on top of them. A same-unit body read for
+    `resource_confined_writes` (`body_is_confined`) reads its calls through
+    the same frame, so a body calling a reaching function is not confined.
+    (3) **Premise stated, not proved** (P-BORROW-FRAME for out slots, the
+    out-slot form of rule 12y's premise): a function with no body in the
+    unit, called with no actual that may designate caller memory, writes no
+    caller object and returns no pointer through which one may be written.
+    A global-free body's reach is the body reading of (1), resting on that
+    premise for the bodiless functions it calls. The premise is stated here
+    and in 11r(8), not yet listed among the rows' assumptions
+    (OUT-SLOT-CALL-GLOBAL-REACH-PREMISE-LISTING). A store by name to a
+    non-automatic object in the slot's own function after the slot store is
+    not a call and stays OUT-SLOT-DIRECT-GLOBAL-STORE's. **Do not** keep a
+    bound slot across a call naming a function the unit holds a body for
+    unless every body it reaches is global-free, read an indirect call or an
+    unread call as excluded, or read a pointer-typed non-automatic object's
+    value as pointer-free. [Report](../reports/fq-30-out-slot-call-global-reach/README.md);
+    `QCore.OutSlotCallGlobalReach` (`no_kept_call_designates`,
+    `transfer_sound`, `a_reaching_callee_poisons`, `an_unread_call_poisons`,
+    `kept_only_when_all_excluded`, `agrees_with_eleven_r_eight`,
+    `refines_eleven_r_eight`, `the_old_reading_is_unsound`,
+    `classify_global_free_iff`, `a_static_mention_reaches`), bound to Rust by
+    the single-source vectors `out_slot_call_global_reach.vectors.json`
+    (`keep_vectors_hold`, `mention_vectors_hold`).
 
 <a id="constraint-12c"></a>
 

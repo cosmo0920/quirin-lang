@@ -1,0 +1,159 @@
+{
+  "cases": {
+    "address_of_file_scope": {
+      "contracts": "out_slot_call_global_reach",
+      "contracts_sha256": "6b5b856af6ac1609083ddbf5e5930aa16989cb6a9fb452f18beaee6e5f754025",
+      "diagnostics": [
+        "unsupported:store through `*buf` without an out-parameter contract"
+      ],
+      "entry": "r",
+      "rule_citation": null,
+      "source_sha256": "1bd1186104522a5df448c8f7de1c2939448ba9c1dc72cfde86226b45fbd0cfef",
+      "verdict": "Unknown"
+    },
+    "bodiless_scalar_call": {
+      "contracts": "out_slot_call_global_reach",
+      "contracts_sha256": "6b5b856af6ac1609083ddbf5e5930aa16989cb6a9fb452f18beaee6e5f754025",
+      "diagnostics": [],
+      "entry": "r",
+      "rule_citation": null,
+      "source_sha256": "62bec01360e75f517615d1edd126e8feadbcc5e946e8bad35785bf98dcf8daa9",
+      "verdict": "Safe"
+    },
+    "callback_designator_of_a_writer": {
+      "contracts": "out_slot_call_global_reach",
+      "contracts_sha256": "6b5b856af6ac1609083ddbf5e5930aa16989cb6a9fb452f18beaee6e5f754025",
+      "diagnostics": [
+        "unsupported:store through `*buf` without an out-parameter contract"
+      ],
+      "entry": "r",
+      "rule_citation": null,
+      "source_sha256": "21e0cdcf080920b00ca3e04e32aa903736381b12232f5590f9d83e991b8f739c",
+      "verdict": "Unknown"
+    },
+    "global_free_helper": {
+      "contracts": "out_slot_call_global_reach",
+      "contracts_sha256": "6b5b856af6ac1609083ddbf5e5930aa16989cb6a9fb452f18beaee6e5f754025",
+      "diagnostics": [],
+      "entry": "r",
+      "rule_citation": null,
+      "source_sha256": "c5b7a9f6164a5335c8004278ac9815981c06b3b6b20ac46be4910ed1696d8b39",
+      "verdict": "Safe"
+    },
+    "global_free_helper_caller": {
+      "contracts": "out_slot_call_global_reach",
+      "contracts_sha256": "6b5b856af6ac1609083ddbf5e5930aa16989cb6a9fb452f18beaee6e5f754025",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c5b7a9f6164a5335c8004278ac9815981c06b3b6b20ac46be4910ed1696d8b39",
+      "verdict": "Safe"
+    },
+    "indirect_call_in_helper": {
+      "contracts": "out_slot_call_global_reach",
+      "contracts_sha256": "6b5b856af6ac1609083ddbf5e5930aa16989cb6a9fb452f18beaee6e5f754025",
+      "diagnostics": [
+        "unsupported:call to uncontracted function `run`",
+        "unsupported:store through `*buf` without an out-parameter contract"
+      ],
+      "entry": "r",
+      "rule_citation": null,
+      "source_sha256": "902027a313cd94e63f9f5382fc46a25d33e038c58dd3cc4f9dfdf706597597f8",
+      "verdict": "Unknown"
+    },
+    "pointer_free_global_read": {
+      "contracts": "out_slot_call_global_reach",
+      "contracts_sha256": "6b5b856af6ac1609083ddbf5e5930aa16989cb6a9fb452f18beaee6e5f754025",
+      "diagnostics": [],
+      "entry": "r",
+      "rule_citation": null,
+      "source_sha256": "ae17af5abd7124f7c923f7544f275419feb070c13215edce2c32c4fce65c8b2b",
+      "verdict": "Safe"
+    },
+    "pointer_global_read": {
+      "contracts": "out_slot_call_global_reach",
+      "contracts_sha256": "6b5b856af6ac1609083ddbf5e5930aa16989cb6a9fb452f18beaee6e5f754025",
+      "diagnostics": [
+        "unsupported:store through `*buf` without an out-parameter contract"
+      ],
+      "entry": "r",
+      "rule_citation": null,
+      "source_sha256": "d8809918179d89eb7b32dd3ca0bd62d490a84ddad7525c2d6963fa6d7b66acfd",
+      "verdict": "Unknown"
+    },
+    "reset_writes_file_scope": {
+      "contracts": "out_slot_call_global_reach",
+      "contracts_sha256": "6b5b856af6ac1609083ddbf5e5930aa16989cb6a9fb452f18beaee6e5f754025",
+      "diagnostics": [
+        "unsupported:store through `*buf` without an out-parameter contract"
+      ],
+      "entry": "r",
+      "rule_citation": null,
+      "source_sha256": "bd0fe0612adee27ac1eb02f271c22933e91b5a4245b4cbd65284aee341307608",
+      "verdict": "Unknown"
+    },
+    "reset_writes_file_scope_caller": {
+      "contracts": "out_slot_call_global_reach",
+      "contracts_sha256": "6b5b856af6ac1609083ddbf5e5930aa16989cb6a9fb452f18beaee6e5f754025",
+      "diagnostics": [
+        "unknown_alias:b",
+        "unsupported:call to uncontracted function `r` in branch condition"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "bd0fe0612adee27ac1eb02f271c22933e91b5a4245b4cbd65284aee341307608",
+      "verdict": "Unknown"
+    },
+    "static_local_write": {
+      "contracts": "out_slot_call_global_reach",
+      "contracts_sha256": "6b5b856af6ac1609083ddbf5e5930aa16989cb6a9fb452f18beaee6e5f754025",
+      "diagnostics": [
+        "unsupported:store through `*buf` without an out-parameter contract"
+      ],
+      "entry": "r",
+      "rule_citation": null,
+      "source_sha256": "acccb000aa6d49cd98b73533a11a9b683e6bf5a676f8e5efe199b3c42ae26623",
+      "verdict": "Unknown"
+    },
+    "transitive_global_free": {
+      "contracts": "out_slot_call_global_reach",
+      "contracts_sha256": "6b5b856af6ac1609083ddbf5e5930aa16989cb6a9fb452f18beaee6e5f754025",
+      "diagnostics": [],
+      "entry": "r",
+      "rule_citation": null,
+      "source_sha256": "49671197f2bc5064a4f145ccc25311eb42045e816d62c7a448af727e46c565eb",
+      "verdict": "Safe"
+    },
+    "transitive_writer": {
+      "contracts": "out_slot_call_global_reach",
+      "contracts_sha256": "6b5b856af6ac1609083ddbf5e5930aa16989cb6a9fb452f18beaee6e5f754025",
+      "diagnostics": [
+        "unsupported:store through `*buf` without an out-parameter contract"
+      ],
+      "entry": "r",
+      "rule_citation": null,
+      "source_sha256": "b03c5847168f2f4856251132bbd054076375832b15e1e8e4d8a705e52b840f9d",
+      "verdict": "Unknown"
+    },
+    "writer_before_the_slot_store": {
+      "contracts": "out_slot_call_global_reach",
+      "contracts_sha256": "6b5b856af6ac1609083ddbf5e5930aa16989cb6a9fb452f18beaee6e5f754025",
+      "diagnostics": [],
+      "entry": "r",
+      "rule_citation": null,
+      "source_sha256": "318da93ca22a8480d15bdfe3790e56228542dcc373594bb723b9dc65a3a24e4a",
+      "verdict": "Safe"
+    },
+    "writer_on_the_unwritten_path": {
+      "contracts": "out_slot_call_global_reach",
+      "contracts_sha256": "6b5b856af6ac1609083ddbf5e5930aa16989cb6a9fb452f18beaee6e5f754025",
+      "diagnostics": [],
+      "entry": "r",
+      "rule_citation": null,
+      "source_sha256": "5a3eccaab7ab3d282b051f23da890c8763d4cfb5d6347c8a6ce370dc4309144d",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "out_slot_call_global_reach"
+}

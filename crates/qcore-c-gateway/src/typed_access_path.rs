@@ -1013,6 +1013,11 @@ impl IndirectCallUnit<'_> {
         }
     }
 
+    /// Card FQ-30 (rule 11ra): how many bodies Clang read for `name`.
+    pub(crate) fn bodies(&self, name: &str) -> usize {
+        self.ast.functions.get(name).map_or(0, Vec::len)
+    }
+
     pub(crate) fn tables(&self) -> &crate::indirect_calls::TableFacts {
         &self.ast.indirect_tables
     }

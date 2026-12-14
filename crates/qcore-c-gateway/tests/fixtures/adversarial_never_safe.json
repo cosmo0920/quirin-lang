@@ -430,6 +430,38 @@
         "61a",
         "QCore.TypedefAliasActual"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "static void *g; static void reset(void) { g = 0; } int subject(void **buf) { void *d = q_alloc(); if (!d) return -1; *buf = d; reset(); return 0; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "out-slot-call-file-scope-writer",
+      "origin": "FQ-30 rule 11ra",
+      "reason": "A call with no reaching actual whose same-unit callee writes a file-scope object may overwrite the bound out slot (the caller may pass &g); rule 11ra poisons the slot.",
+      "rule_refs": [
+        "11ra",
+        "QCore.OutSlotCallGlobalReach"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "static void *g; static void reset(void) { g = 0; } static void outer(int k) { if (k) reset(); } int subject(void **buf) { void *d = q_alloc(); if (!d) return -1; *buf = d; outer(1); return 0; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "out-slot-call-transitive-writer",
+      "origin": "FQ-30 rule 11ra",
+      "reason": "A helper with no reaching actual that calls a same-unit file-scope writer reaches it through the closure of its body; rule 11ra poisons the bound out slot.",
+      "rule_refs": [
+        "11ra",
+        "QCore.OutSlotCallGlobalReach"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",
