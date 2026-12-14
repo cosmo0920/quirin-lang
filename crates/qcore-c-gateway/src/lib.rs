@@ -412,6 +412,10 @@ pub mod layout_extents;
 // Card CG06-VALUE-CONNECTIVES-AND-CONDITIONAL (rule 10z): value regions and
 // their order premise; the G hooks are in `legacy_value_connective.rs`.
 mod value_connective;
+// Card FQ-23 (K6-SWITCH-CONDITIONAL-TYPEDEF-BASE, rule 10za): a switch's
+// controlling `?:` lowered as a fresh temporary's initializer; the G hook is
+// `legacy_value_connective.rs`'s `connective_switch`.
+mod switch_conditional;
 // Card CG06-VALUE-CONNECTIVE-RESIDUALS, sibling-effect part (rule 11m): a
 // region composed with its siblings by CG05's footprints.
 mod connective_footprints;

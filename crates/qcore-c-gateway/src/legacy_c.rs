@@ -6245,15 +6245,32 @@ impl Parser<'_> {
                         && expression_call.is_none()
                         && expression_access.is_none(),
                 );
+                // Card FQ-23 hook (rule 10za): a value `?:` or connective in
+                // the controlling expression every route above refused is
+                // evaluated as rule 10z evaluates a fresh temporary's
+                // initializer; the switch then dispatches without a read.
+                let prelude = self.connective_switch(
+                    &expression,
+                    line,
+                    !expression_supported
+                        && expression_call.is_none()
+                        && expression_access.is_none()
+                        && expression_plan.is_none(),
+                );
+                // End of the FQ-23 hook.
                 let body = self.parse_statement_body()?;
-                Ok(Statement::Switch {
+                let switch = Statement::Switch {
                     line,
                     writes: self.expression_writes(&expression),
-                    expression_supported,
+                    expression_supported: expression_supported || prelude.is_some(),
                     expression_call,
                     expression_access,
                     expression_plan,
                     body,
+                };
+                Ok(match prelude {
+                    Some(prelude) => Statement::Block(vec![prelude, switch]),
+                    None => switch,
                 })
             }
             Some("case") => {

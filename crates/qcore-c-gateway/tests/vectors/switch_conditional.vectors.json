@@ -1,0 +1,200 @@
+{
+  "lean_audit": "AuditSwitchConditional.lean",
+  "lean_module": "QCore.SwitchConditional",
+  "module": "switch_conditional",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 16,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "older_refused"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "regions_read"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "deciding_decided"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "edges_decided"
+        }
+      ],
+      "lean_fn": "admits",
+      "lean_output_type": "Bool",
+      "name": "switch_conditional",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "older_true_regions_true_deciding_true_edges_true",
+          "input": {
+            "deciding_decided": true,
+            "edges_decided": true,
+            "older_refused": true,
+            "regions_read": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "older_true_regions_true_deciding_true_edges_false",
+          "input": {
+            "deciding_decided": true,
+            "edges_decided": false,
+            "older_refused": true,
+            "regions_read": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "older_true_regions_true_deciding_false_edges_true",
+          "input": {
+            "deciding_decided": false,
+            "edges_decided": true,
+            "older_refused": true,
+            "regions_read": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "older_true_regions_true_deciding_false_edges_false",
+          "input": {
+            "deciding_decided": false,
+            "edges_decided": false,
+            "older_refused": true,
+            "regions_read": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "older_true_regions_false_deciding_true_edges_true",
+          "input": {
+            "deciding_decided": true,
+            "edges_decided": true,
+            "older_refused": true,
+            "regions_read": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "older_true_regions_false_deciding_true_edges_false",
+          "input": {
+            "deciding_decided": true,
+            "edges_decided": false,
+            "older_refused": true,
+            "regions_read": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "older_true_regions_false_deciding_false_edges_true",
+          "input": {
+            "deciding_decided": false,
+            "edges_decided": true,
+            "older_refused": true,
+            "regions_read": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "older_true_regions_false_deciding_false_edges_false",
+          "input": {
+            "deciding_decided": false,
+            "edges_decided": false,
+            "older_refused": true,
+            "regions_read": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "older_false_regions_true_deciding_true_edges_true",
+          "input": {
+            "deciding_decided": true,
+            "edges_decided": true,
+            "older_refused": false,
+            "regions_read": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "older_false_regions_true_deciding_true_edges_false",
+          "input": {
+            "deciding_decided": true,
+            "edges_decided": false,
+            "older_refused": false,
+            "regions_read": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "older_false_regions_true_deciding_false_edges_true",
+          "input": {
+            "deciding_decided": false,
+            "edges_decided": true,
+            "older_refused": false,
+            "regions_read": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "older_false_regions_true_deciding_false_edges_false",
+          "input": {
+            "deciding_decided": false,
+            "edges_decided": false,
+            "older_refused": false,
+            "regions_read": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "older_false_regions_false_deciding_true_edges_true",
+          "input": {
+            "deciding_decided": true,
+            "edges_decided": true,
+            "older_refused": false,
+            "regions_read": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "older_false_regions_false_deciding_true_edges_false",
+          "input": {
+            "deciding_decided": true,
+            "edges_decided": false,
+            "older_refused": false,
+            "regions_read": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "older_false_regions_false_deciding_false_edges_true",
+          "input": {
+            "deciding_decided": false,
+            "edges_decided": true,
+            "older_refused": false,
+            "regions_read": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "older_false_regions_false_deciding_false_edges_false",
+          "input": {
+            "deciding_decided": false,
+            "edges_decided": false,
+            "older_refused": false,
+            "regions_read": false
+          }
+        }
+      ]
+    }
+  ]
+}

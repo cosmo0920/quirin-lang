@@ -313,6 +313,15 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
             "borrowed-actual-null-root-return",
         ],
     },
+    // --- Card FQ-23 (rule 10za) ---
+    RuleEntryPoint {
+        rule_id: "10za",
+        entry_point: "switch_conditional::admits",
+        adversarial_case_ids: &[
+            "switch-conditional-read-after-release",
+            "switch-conditional-leak-on-one-case",
+        ],
+    },
 ];
 
 /// Assert that every rule in `qcore_c_gateway::gateway_rules::REGISTRY` is

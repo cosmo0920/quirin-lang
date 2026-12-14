@@ -652,6 +652,7 @@ import QCore.SubcommandCertificateRoute
 import QCore.SubcommandPlugins
 import QCore.SubcommandRowComposition
 import QCore.SummaryValidationPremises
+import QCore.SwitchConditional
 import QCore.SymbolicClassAdmission
 import QCore.SymbolicOverlapAdmission
 import QCore.SyncRunFacts
@@ -735,6 +736,7 @@ import QCore.Vectors.ReturnExpressionEvaluationVectors
 import QCore.Vectors.ScalarGlobalAndMemberAddrVectors
 import QCore.Vectors.ScalarNoOpAliasReadVectors
 import QCore.Vectors.StatementExpressionsVectors
+import QCore.Vectors.SwitchConditionalVectors
 import QCore.Vectors.TypeQueryAndScalarForgetVectors
 import QCore.Vectors.TypedActualCastSizeofVectors
 import QCore.Vectors.ValueConnectivesVectors

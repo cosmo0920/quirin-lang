@@ -166,10 +166,6 @@ fn every_refusal_arm_is_pinned() {
             "void *p = q_alloc(); if (r_borrow_code(p) && n >= sizeof(char[n++])) { } q_free(p);",
             "CallFreeLeafRefused",
         ),
-        (
-            "void *p = q_alloc(); switch (flag && r_borrow_code(p)) { default: break; } q_free(p);",
-            "SwitchShape",
-        ),
     ] {
         let (answers, refused) = consultations(body);
         assert!(
@@ -186,6 +182,21 @@ fn every_refusal_arm_is_pinned() {
     let (answers, refused) = consultations(body);
     assert!(
         answers.iter().any(|answer| answer == "ResidualRefused"),
+        "{body}: {answers:?}"
+    );
+    assert!(!refused, "{body}: {answers:?}");
+    // Re-pinned deliberately by FQ-23 (gateway rule 10za): the desugaring
+    // still answers `SwitchShape` for a connective controlling a switch; the
+    // switch is then lowered by rule 10za after it (the connective evaluated
+    // as a fresh temporary's initializer, rule 10z), so the position is no
+    // longer the refusal. Its verdict is locked in
+    // `tests/locks/switch_conditional.verdicts.lock`
+    // (`sw13_connective_call_switch`).
+    let body =
+        "void *p = q_alloc(); switch (flag && r_borrow_code(p)) { default: break; } q_free(p);";
+    let (answers, refused) = consultations(body);
+    assert!(
+        answers.iter().any(|answer| answer == "SwitchShape"),
         "{body}: {answers:?}"
     );
     assert!(!refused, "{body}: {answers:?}");

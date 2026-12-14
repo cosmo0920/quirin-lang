@@ -39,6 +39,15 @@
 //!
 //! Positions the card does not own: a connective in a controlling expression
 //! is the condition CFG's (rule 5h), never read here.
+//!
+//! Card **FQ-23** (gateway rule 10za) adds one position: a `switch`'s
+//! controlling expression every older switch route refused
+//! ([`Parser::connective_switch`]). C evaluates it once before the jump
+//! (C11 6.8.4.2p4), so it is lowered as the declaration of a fresh scalar
+//! temporary is: by branching, each edge its expression with the arm C
+//! evaluates there, lowered as a statement by the statement position's older
+//! routes (`position: "value-connective-switch"`). The switch itself then
+//! dispatches without a read ([`crate::switch_conditional`]).
 
 use std::cell::Cell;
 
@@ -117,6 +126,9 @@ fn spells_connective(tokens: &[Token]) -> bool {
 enum Site {
     Statement,
     Return,
+    /// Card FQ-23 (rule 10za): a switch's controlling expression, lowered
+    /// as a statement evaluating it for its events.
+    Switch,
 }
 
 impl Site {
@@ -124,6 +136,7 @@ impl Site {
         match self {
             Site::Statement => "value-connective-statement",
             Site::Return => "value-connective-return",
+            Site::Switch => "value-connective-switch",
         }
     }
 }
@@ -166,6 +179,27 @@ impl Parser<'_> {
         )
     }
 
+    /// Card FQ-23 (rule 10za) hook: a switch's controlling expression every
+    /// older switch route refused (`older_refused`). `Some` is the
+    /// expression's evaluation, branched on its value regions, after which
+    /// the switch dispatches without a read; `None` keeps the refusal.
+    pub(super) fn connective_switch(
+        &mut self,
+        expression: &[Token],
+        line: usize,
+        older_refused: bool,
+    ) -> Option<Statement> {
+        if !older_refused {
+            return None;
+        }
+        self.connective(
+            Site::Switch,
+            expression,
+            line,
+            "unmodeled call, aggregate or indirect access in switch expression",
+        )
+    }
+
     fn connective(
         &mut self,
         site: Site,
@@ -201,9 +235,23 @@ impl Parser<'_> {
             "new_refusal": outcome.as_ref().err().map(Decline::reason),
             "disagreement": outcome.is_ok(),
         }));
+        // Card FQ-23 (rule 10za): the switch position's decision, on the
+        // facts the lowering reached (every older route refused, or the hook
+        // would not be asked).
+        let admitted = match (site, &outcome) {
+            (Site::Switch, outcome) => {
+                crate::switch_conditional::admits(crate::switch_conditional::SwitchFacts {
+                    older_refused: true,
+                    regions_read: !matches!(outcome, Err(Decline::Reading(_) | Decline::Node)),
+                    deciding_decided: !matches!(outcome, Err(Decline::Condition)),
+                    edges_decided: !matches!(outcome, Err(Decline::Leaf)),
+                })
+            }
+            (_, outcome) => outcome.is_ok(),
+        };
         match outcome {
-            Ok(statement) => Some(statement),
-            Err(_) => {
+            Ok(statement) if admitted => Some(statement),
+            _ => {
                 self.restore_probe_state(&saved);
                 None
             }
@@ -225,6 +273,12 @@ impl Parser<'_> {
         let root = match site {
             Site::Statement => Self::elaboration_node(index, tokens[0].line, &texts, &|node| {
                 !kind(node).ends_with("Stmt") || kind(node) == "DeclStmt"
+            })
+            .ok_or(Decline::Node)?,
+            // Rule 10za: the switch's controlling expression, an expression
+            // node (as a controlling expression is matched elsewhere).
+            Site::Switch => Self::elaboration_node(index, tokens[0].line, &texts, &|node| {
+                !kind(node).ends_with("Stmt") && !kind(node).ends_with("Decl")
             })
             .ok_or(Decline::Node)?,
             Site::Return => {
@@ -465,7 +519,9 @@ impl Parser<'_> {
         let line = lowering.line;
         let run = run.to_vec();
         match lowering.site {
-            Site::Statement => {
+            // Rule 10za: an edge of a switch's controlling expression is
+            // that expression evaluated for its events, as a statement.
+            Site::Statement | Site::Switch => {
                 let saved = self.probe_state();
                 let statement = self.expression_statement(&run, line, None);
                 if !refuses(&statement) {
