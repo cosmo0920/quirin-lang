@@ -345,7 +345,13 @@ fn the_openssl_formulas_are_the_lean_definitions() {
         ),
         (
             "openssl_builtin_lookup_methods",
-            &[("def builtinLookupFormula : Raw :=", 3)],
+            // Card OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS: the statement
+            // of a read on the four handshake and I/O calls, SSL_shutdown and
+            // the two verify-path calls.
+            &[
+                ("def builtinLookupFormula : Raw :=", 3),
+                ("def builtinLookupReadFormula : Raw :=", 7),
+            ],
         ),
         (
             "openssl_bio_free_callbacks",
@@ -386,7 +392,7 @@ fn the_openssl_formulas_are_the_lean_definitions() {
             "{name}: a statement matches no Lean definition"
         );
     }
-    assert_eq!(total, 108);
+    assert_eq!(total, 115);
 }
 
 /// Card SP3-SYMBOLIC-FLUENT-BIT-LIBC-PREMISES: the three modules of

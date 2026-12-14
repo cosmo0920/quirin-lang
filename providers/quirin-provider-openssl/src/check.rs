@@ -86,6 +86,11 @@
 //!    ([`INNER_FREE_CLASSES`], [`inner_frees_audited`]): a call freeing one
 //!    inside names the free statement, or the handshake's statement, which
 //!    now conjoins it.
+//!    Card **OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS**: every declaration
+//!    naming the handshake's statement, which no longer names the lookup
+//!    methods, states the get_by_subject slot and names the read statement
+//!    of `openssl_builtin_lookup_methods`, and only the calls
+//!    [`LOOKUP_READERS`] lists name that statement ([`lookup_reads_audited`]).
 //!
 //! Every function passing all four is answered with a `Safe` **claim** and no
 //! certificate, one diagnostic per function naming what was checked; the
@@ -103,14 +108,14 @@ use serde_json::Value;
 
 pub use crate::documented::{
     BIO_FREE, BIO_FREE_STATEMENT, BUILTIN_BIO_METHODS, BUILTIN_BIO_METHODS_STATEMENT,
-    BUILTIN_LOOKUP_METHODS, BUILTIN_LOOKUP_METHODS_STATEMENT, BUILTIN_TEARDOWN,
-    BUILTIN_TEARDOWN_STATEMENT, DOCUMENTED, Documented, DocumentedFunction, EX_DATA, EX_DATA_AUDIT,
-    EX_DATA_CLASSES, EX_DATA_STATEMENT, ExData, FREE_AUDIT, Frees, INNER_FREE_CLASSES,
-    LOADED_TEARDOWN, LOADED_TEARDOWN_STATEMENT, NULLABLE_ARGUMENTS, Null, NullableArgument,
-    Premise, SLOTS, SOURCE_CITATIONS, SOURCE_NULLABLE_ARGUMENTS, SOURCE_SERIES, SOURCE_SLOTS,
-    SOURCE_TARBALL_SHA256, Slot, SourceCitation, SourceNullableArgument, SourceSlot,
-    TEARDOWN_SLOTS, UNSTATED_FREE_STATEMENT, UNSTATED_SLOTS, UNSTATED_SLOTS_STATEMENT,
-    nullable_argument,
+    BUILTIN_LOOKUP_METHODS, BUILTIN_LOOKUP_METHODS_STATEMENT, BUILTIN_LOOKUP_READS_STATEMENT,
+    BUILTIN_TEARDOWN, BUILTIN_TEARDOWN_STATEMENT, DOCUMENTED, Documented, DocumentedFunction,
+    EX_DATA, EX_DATA_AUDIT, EX_DATA_CLASSES, EX_DATA_STATEMENT, ExData, FREE_AUDIT, Frees,
+    INNER_FREE_CLASSES, LOADED_TEARDOWN, LOADED_TEARDOWN_STATEMENT, LOOKUP_READERS,
+    NULLABLE_ARGUMENTS, Null, NullableArgument, Premise, SLOTS, SOURCE_CITATIONS,
+    SOURCE_NULLABLE_ARGUMENTS, SOURCE_SERIES, SOURCE_SLOTS, SOURCE_TARBALL_SHA256, Slot,
+    SourceCitation, SourceNullableArgument, SourceSlot, TEARDOWN_SLOTS, UNSTATED_FREE_STATEMENT,
+    UNSTATED_SLOTS, UNSTATED_SLOTS_STATEMENT, nullable_argument,
 };
 
 /// The crate name a request's translation unit carries.
@@ -566,6 +571,10 @@ pub fn check_function(module_path: &str, module: &str, function: &str) -> Result
     // frees a key or certificate inside without being a free.
     inner_frees_audited(documented, EX_DATA_AUDIT, FREE_AUDIT)
         .map_err(|failure| format!("{function}: {failure}"))?;
+    // Card OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS: and a call reading
+    // through a store's lookups states what they run.
+    lookup_reads_audited(documented, LOOKUP_READERS)
+        .map_err(|failure| format!("{function}: {failure}"))?;
     // Card OPENSSL-SSL-CTX-CALLBACK-SLOTS: every slot the declaration states
     // has every writer its page names declared as its setter.
     for slot in stated_slots(documented) {
@@ -883,6 +892,73 @@ pub fn inner_frees_audited(
         )),
         _ => Ok(()),
     }
+}
+
+/// Card **OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS**: the slot a
+/// verification's lookups run.
+pub const LOOKUP_GET_BY_SUBJECT: &str = "x509_lookup_method_st.lookup_meth_get_by_subject";
+
+/// Card **OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS**: the entry's lookup
+/// reading in `readers` holds.
+///
+/// * An entry naming the handshake's statement ([`Premise::UnstatedSlots`]),
+///   which no longer names the lookup methods, is listed and states
+///   [`LOOKUP_GET_BY_SUBJECT`]: a handshake never reads its lookups silently.
+/// * An entry names [`Premise::BuiltinLookupReads`] exactly when it is
+///   listed, and `readers` lists it at most once.
+/// * An entry stating [`LOOKUP_GET_BY_SUBJECT`] names
+///   [`Premise::BuiltinLookupReads`] (the built-in methods' get_by_subject).
+///
+/// # Errors
+///
+/// The first of these that fails, as the diagnostic text.
+pub fn lookup_reads_audited(
+    documented: &DocumentedFunction,
+    readers: &[(&str, &str)],
+) -> Result<(), String> {
+    let listed = readers
+        .iter()
+        .filter(|(function, _)| *function == documented.function)
+        .count();
+    let reads = documented.premises.contains(&Premise::BuiltinLookupReads);
+    let handshake = documented.premises.contains(&Premise::UnstatedSlots);
+    let states_get_by_subject = documented.premises.iter().any(|premise| {
+        matches!(premise, Premise::SlotInvoked { slot, .. } if *slot == LOOKUP_GET_BY_SUBJECT)
+    });
+    if listed > 1 {
+        return Err(format!("the lookup reading lists it {listed} times"));
+    }
+    if handshake && listed == 0 {
+        return Err(format!(
+            "names `{UNSTATED_SLOTS}` in the handshake's statement, which does not name the \
+             lookup methods, but the lookup reading does not list it"
+        ));
+    }
+    if handshake && !states_get_by_subject {
+        return Err(format!(
+            "names `{UNSTATED_SLOTS}` in the handshake's statement, which does not name the \
+             lookup methods, but does not state `{LOOKUP_GET_BY_SUBJECT}`"
+        ));
+    }
+    if (listed == 1) != reads {
+        return Err(format!(
+            "the lookup reading {} it, but it {} `{BUILTIN_LOOKUP_METHODS}` in the statement \
+             of a read",
+            if listed == 1 {
+                "lists"
+            } else {
+                "does not list"
+            },
+            if reads { "names" } else { "does not name" },
+        ));
+    }
+    if states_get_by_subject && !reads {
+        return Err(format!(
+            "states `{LOOKUP_GET_BY_SUBJECT}` without `{BUILTIN_LOOKUP_METHODS}` in the \
+             statement of a read"
+        ));
+    }
+    Ok(())
 }
 
 /// What a shape is, for a diagnostic.
@@ -1246,6 +1322,9 @@ pub fn expected_clauses(
             Premise::BuiltinLookupMethods => format!(
                 "requires resource_premise({BUILTIN_LOOKUP_METHODS}, {BUILTIN_LOOKUP_METHODS_STATEMENT})"
             ),
+            Premise::BuiltinLookupReads => format!(
+                "requires resource_premise({BUILTIN_LOOKUP_METHODS}, {BUILTIN_LOOKUP_READS_STATEMENT})"
+            ),
             Premise::ExDataCallbacks => {
                 format!("requires resource_premise({EX_DATA}, {EX_DATA_STATEMENT})")
             }
@@ -1507,6 +1586,7 @@ mod tests {
             (BIO_FREE, BIO_FREE_STATEMENT),
             (UNSTATED_SLOTS, UNSTATED_FREE_STATEMENT),
             (BUILTIN_LOOKUP_METHODS, BUILTIN_LOOKUP_METHODS_STATEMENT),
+            (BUILTIN_LOOKUP_METHODS, BUILTIN_LOOKUP_READS_STATEMENT),
             (BUILTIN_TEARDOWN, BUILTIN_TEARDOWN_STATEMENT),
             (LOADED_TEARDOWN, LOADED_TEARDOWN_STATEMENT),
         ] {
@@ -1545,8 +1625,10 @@ mod tests {
         // OPENSSL-RELEASED-PARAMETER-SLOTS: EVP_MD_CTX_free states every item
         // and drops its statement, PKCS12_free names the free statement.
         // Card MISSING-CONTRACTS-53: EVP_default_properties_is_fips_enabled
-        // names the ex_data premise (108).
-        assert_eq!(refused, 108);
+        // names the ex_data premise (108). Card
+        // OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS: the seven lookup
+        // readers name the built-in lookup premise's read statement (115).
+        assert_eq!(refused, 115);
     }
 
     #[test]
@@ -2035,11 +2117,11 @@ mod tests {
             );
             assert!(check_function(path, &cleanup, call).is_err(), "{call}");
         }
-        // The handshake's statement still names the lookup methods (card
-        // OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS: its `#lookups`
-        // conjunct); the free's names neither the lookup methods nor ex_data,
+        // Card OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS: neither the
+        // handshake's statement nor the free's names the lookup methods now
+        // (`a_drifted_lookup_read_is_refused`); the free's names no ex_data,
         // and no key segment is a bare common word.
-        assert!(UNSTATED_SLOTS_STATEMENT.contains("#lookups("));
+        assert!(!UNSTATED_SLOTS_STATEMENT.contains("#lookups("));
         assert!(!UNSTATED_FREE_STATEMENT.contains("#lookups("));
         assert!(!UNSTATED_FREE_STATEMENT.contains("#ex_data"));
         for slot in &lookup_slots {
@@ -3856,17 +3938,21 @@ mod tests {
             "x509_store_st.verify_cb, _, _)",
             "x509_store_st.verify_cb, ssl, _)",
         ));
-        // The statement before this card, which did not name the CT callback,
-        // the undocumented setters' slots or the lookup methods.
-        // In the formula, the lookup methods are the middle conjunct; the
-        // statement before this card had none (the CT callback and the
-        // undocumented setters' slots were always members of `#slots`).
+        // This card's statement named the lookup methods as its middle
+        // conjunct, which the statement before it lacked (the CT callback and
+        // the undocumented setters' slots were always members of `#slots`).
+        // Card OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS dropped it again,
+        // stating the get_by_subject slot instead
+        // (`a_drifted_lookup_read_is_refused`): this card's statement is now
+        // the stale one, and refuses.
         let lookups = "(quant all #l in #lookups(#store(#ctx(#of(SSL, #args)) | \
                        #of(SSL_CTX, #args))): #fns(#l) \\ #stated |-> #inert)";
-        assert!(UNSTATED_SLOTS_STATEMENT.contains(&format!(" && {lookups} && ")));
-        let new = format!("\n        && {lookups}");
+        assert!(!UNSTATED_SLOTS_STATEMENT.contains(lookups));
+        let first = "#of(SSL_CTX, #args)) \\ #stated |-> #inert\n";
+        let new = first.to_owned();
         let new = new.as_str();
-        let old = "";
+        let old = format!("{first}        && {lookups}\n");
+        let old = old.as_str();
         // Card OPENSSL-FREE-INDIRECT-CALLBACKS: the frees carry their own
         // statement now (`a_drifted_free_indirect_reading_is_refused`).
         for call in ["SSL_connect", "SSL_shutdown"] {
@@ -3943,5 +4029,168 @@ mod tests {
         ] {
             assert!(slot_writers_declared(key, &snapshots).is_err(), "{key}");
         }
+    }
+
+    /// Card **OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS**: the handshake and
+    /// I/O calls and `SSL_shutdown` state the get_by_subject slot of a
+    /// verification's lookups beside the read statement of the built-in
+    /// lookup premise, the verify-path calls name that statement, and each
+    /// way the reading can drift refuses.
+    #[test]
+    fn a_drifted_lookup_read_is_refused() {
+        let reads = premise_text(BUILTIN_LOOKUP_METHODS, BUILTIN_LOOKUP_READS_STATEMENT);
+        let frees = premise_text(BUILTIN_LOOKUP_METHODS, BUILTIN_LOOKUP_METHODS_STATEMENT);
+        assert_eq!(LOOKUP_READERS.len(), 7);
+        for (call, _) in LOOKUP_READERS {
+            let (path, text) = module_of(call);
+            check_function(path, text, call).unwrap_or_else(|failure| panic!("{failure}"));
+            let start = text.find(&format!("extern fn {call}(")).unwrap();
+            let end = start + text[start..].find("};").unwrap();
+            assert!(text[start..end].contains(&reads), "{call}");
+        }
+        // Exactly the listed calls name the read statement.
+        let named = crate::MODULES
+            .iter()
+            .map(|(_, text)| strip_comments(text).matches(reads.trim()).count())
+            .sum::<usize>();
+        assert_eq!(named, LOOKUP_READERS.len());
+        for (call, object) in [
+            ("SSL_write", "ssl"),
+            ("SSL_read", "ssl"),
+            ("SSL_connect", "ssl"),
+            ("SSL_do_handshake", "s"),
+            ("SSL_shutdown", "ssl"),
+        ] {
+            let (path, text) = module_of(call);
+            let start = text.find(&format!("extern fn {call}(")).unwrap();
+            let edited = |from: &str, to: &str| {
+                let edited = format!("{}{}", &text[..start], text[start..].replacen(from, to, 1));
+                assert_ne!(edited, text, "{call}: {from}");
+                check_function(path, &edited, call).is_err()
+            };
+            let line = format!(
+                "    ensures normal resource_callback_slot_invoked({object}, \
+                 {LOOKUP_GET_BY_SUBJECT}, _, _, _, _);\n"
+            );
+            // The invocation dropped.
+            assert!(edited(&line, ""), "{call}");
+            // The connection handed to the lookup function.
+            assert!(
+                edited(
+                    &format!("{LOOKUP_GET_BY_SUBJECT}, _, _, _, _)"),
+                    &format!("{LOOKUP_GET_BY_SUBJECT}, {object}, _, _, _)"),
+                ),
+                "{call}"
+            );
+            // Another lookup slot stated beside it.
+            assert!(
+                edited(
+                    &line,
+                    &format!(
+                        "{line}    ensures normal resource_callback_slot_invoked({object}, \
+                         x509_lookup_method_st.lookup_meth_get_by_issuer_serial, _, _, _, _, \
+                         _);\n"
+                    ),
+                ),
+                "{call}"
+            );
+            // The built-in premise dropped, or read in the statement of a free.
+            assert!(edited(&reads, ""), "{call}");
+            assert!(edited(&reads, &frees), "{call}");
+        }
+        for call in [
+            "SSL_CTX_load_verify_locations",
+            "SSL_CTX_set_default_verify_paths",
+        ] {
+            let (path, text) = module_of(call);
+            let start = text.find(&format!("extern fn {call}(")).unwrap();
+            for to in ["", frees.as_str()] {
+                let edited = format!(
+                    "{}{}",
+                    &text[..start],
+                    text[start..].replacen(&reads, to, 1)
+                );
+                assert_ne!(edited, text, "{call}");
+                assert!(check_function(path, &edited, call).is_err(), "{call}");
+            }
+        }
+        // The frees keep the statement of a free: the read statement in its
+        // place refuses.
+        for call in ["X509_STORE_free", "SSL_CTX_free", "SSL_free"] {
+            let (path, text) = module_of(call);
+            let start = text.find(&format!("extern fn {call}(")).unwrap();
+            let edited = format!(
+                "{}{}",
+                &text[..start],
+                text[start..].replacen(&frees, &reads, 1)
+            );
+            assert_ne!(edited, text, "{call}");
+            assert!(check_function(path, &edited, call).is_err(), "{call}");
+        }
+        // The audit itself.
+        let connect = DOCUMENTED
+            .iter()
+            .find(|entry| entry.function == "SSL_connect")
+            .unwrap();
+        lookup_reads_audited(connect, LOOKUP_READERS).unwrap();
+        // Not listed, or listed twice.
+        let refused = lookup_reads_audited(connect, &[]).unwrap_err();
+        assert!(refused.contains("does not list it"), "{refused}");
+        assert!(
+            lookup_reads_audited(connect, &[("SSL_connect", ""), ("SSL_connect", "")]).is_err()
+        );
+        let with = |premises: Vec<Premise>| DocumentedFunction {
+            premises: Box::leak(premises.into_boxed_slice()),
+            ..*connect
+        };
+        // The handshake's statement without the slot.
+        let silent = with(
+            connect
+                .premises
+                .iter()
+                .copied()
+                .filter(|premise| {
+                    !matches!(premise, Premise::SlotInvoked { slot, .. }
+                        if *slot == LOOKUP_GET_BY_SUBJECT)
+                })
+                .collect(),
+        );
+        let refused = lookup_reads_audited(&silent, LOOKUP_READERS).unwrap_err();
+        assert!(refused.contains("does not state"), "{refused}");
+        // The slot without the read statement.
+        let bare = with(
+            connect
+                .premises
+                .iter()
+                .copied()
+                .filter(|premise| *premise != Premise::BuiltinLookupReads)
+                .collect(),
+        );
+        assert!(lookup_reads_audited(&bare, LOOKUP_READERS).is_err());
+        // The read statement on an unlisted call.
+        let free = DOCUMENTED
+            .iter()
+            .find(|entry| entry.function == "SSL_free")
+            .unwrap();
+        lookup_reads_audited(free, LOOKUP_READERS).unwrap();
+        let mut premises = free.premises.to_vec();
+        premises.push(Premise::BuiltinLookupReads);
+        let reading = DocumentedFunction {
+            premises: Box::leak(premises.into_boxed_slice()),
+            ..*free
+        };
+        assert!(lookup_reads_audited(&reading, LOOKUP_READERS).is_err());
+        // The slot stated without the read statement on an unlisted call.
+        let mut premises = free.premises.to_vec();
+        premises.push(Premise::SlotInvoked {
+            object: 0,
+            slot: LOOKUP_GET_BY_SUBJECT,
+            arguments: &[None; 4],
+        });
+        let stating = DocumentedFunction {
+            premises: Box::leak(premises.into_boxed_slice()),
+            ..*free
+        };
+        assert!(lookup_reads_audited(&stating, LOOKUP_READERS).is_err());
     }
 }

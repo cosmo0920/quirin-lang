@@ -7294,6 +7294,31 @@ own anchor here.
     `the_premises_cover_exactly_what_remains`);
     `tests/openssl_undeclared_handshake_callbacks.rs`;
     [report](../reports/archive/contracts-and-premises/openssl-released-parameter-slots/README.md).
+    Card OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS: a verification run by
+    the handshake and I/O calls (and by `SSL_shutdown`, reading a
+    post-handshake message) looks certificates and CRLs up through the
+    lookups of the store it reads, which run the method's get_by_subject
+    (no 3.5.5 setter writes get_by_subject_ex). The four calls and
+    `SSL_shutdown` state `x509_lookup_method_st.lookup_meth_get_by_subject`
+    (every actual `_`) beside the read statement of
+    `openssl_builtin_lookup_methods` (the lookups of a store an SSL or
+    SSL_CTX argument holds, its own or its certificate configuration's
+    verify or chain store, `#store` widened in C04.18.9), and the handshake
+    statement of `openssl_unstated_callback_slots` drops the lookup methods'
+    conjunct. `SSL_CTX_load_verify_locations` and
+    `SSL_CTX_set_default_verify_paths`, which add and run only the built-in
+    lookups, name the read statement too. The checker's `LOOKUP_READERS`
+    (`lookup_reads_audited`) refuses a declaration naming the handshake
+    statement without the slot, and the read statement anywhere it does not
+    list. No gateway code changed. **Do not** drop a kind from a premise's
+    statement on a call that may run a slot of it unstated.
+    `QCore.OpensslLookupHandshakeInvocations`
+    (`the_dropped_conjunct_is_recovered`,
+    `the_handshake_statement_alone_leaves_the_lookups_uncovered`,
+    `dropping_the_lookup_kind_needs_get_by_subject_stated`,
+    `stating_get_by_subject_never_improves_a_verdict`);
+    `tests/openssl_undeclared_handshake_callbacks.rs`;
+    [report](../reports/fq-31-openssl-lookup-method-handshake-invocati/README.md).
 
 <a id="constraint-12o"></a>
 

@@ -149,6 +149,15 @@ pub enum Premise {
     /// which no setter is handed and so is in no run's slot set, changes no
     /// custody the caller holds.
     BuiltinLookupMethods,
+    /// Card **OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS**: `requires
+    /// resource_premise(openssl_builtin_lookup_methods, FORMULA)` with the
+    /// statement of a read ([`BUILTIN_LOOKUP_READS_STATEMENT`]): beside the
+    /// stated get_by_subject slot of a handshake or I/O call, and on the
+    /// calls that add the built-in lookups to the context's store
+    /// ([`LOOKUP_READERS`]), a function of a built-in lookup method, run on a
+    /// lookup of a store the call reads through, changes no custody the
+    /// caller holds.
+    BuiltinLookupReads,
     /// Card **OPENSSL-UNSTATED-CALLBACK-SLOTS**: `requires
     /// resource_premise(openssl_ex_data_callbacks, FORMULA)`: every slot the call
     /// may run is stated, and the call may still run the ex_data callbacks
@@ -247,11 +256,16 @@ pub const UNSTATED_SLOTS: &str = "openssl_unstated_callback_slots";
 /// `ssl/statem/`, `ssl/s3_lib.c`, the record layer), and a declaration names
 /// each premise once (C04.18), so the handshake's own statement names what
 /// those frees run.
+/// Card **OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS**: the lookup methods'
+/// conjunct is dropped. The only function of a lookup method the handshake
+/// runs is get_by_subject (a verification's lookups, `X509_LOOKUP_by_subject_ex`,
+/// `x509_lu.c` 3.5.5), stated now on every declaration naming this statement
+/// ([`LOOKUP_READ`], checked by [`crate::check::lookup_reads_audited`]), the
+/// built-in methods' under [`Premise::BuiltinLookupReads`].
 pub const UNSTATED_SLOTS_STATEMENT: &str = "#slots(#of(SSL, #args) | #ctx(#of(SSL, #args)) | \
-#of(SSL_CTX, #args)) \\ #stated |-> #inert && (quant all #l in #lookups(#store(#ctx(#of(SSL, \
-#args)) | #of(SSL_CTX, #args))): #fns(#l) \\ #stated |-> #inert) && (quant all #o in #created | \
-#copied | #freed: #ex_data(#class(#o)) \\ #stated |-> #inert) && quant all #o in #freed: \
-#teardown(#o) \\ (#stated | #settable) |-> #inert";
+#of(SSL_CTX, #args)) \\ #stated |-> #inert && (quant all #o in #created | #copied | #freed: \
+#ex_data(#class(#o)) \\ #stated |-> #inert) && quant all #o in #freed: #teardown(#o) \\ \
+(#stated | #settable) |-> #inert";
 
 /// Card **OPENSSL-FREE-INDIRECT-CALLBACKS**: the statement of the
 /// unstated-slots premise on a free (`SSL_free`, `SSL_CTX_free`,
@@ -714,6 +728,67 @@ pub const BUILTIN_LOOKUP_METHODS: &str = "openssl_builtin_lookup_methods";
 /// retains nothing the caller holds.
 pub const BUILTIN_LOOKUP_METHODS_STATEMENT: &str = "quant all #l in #lookups(#of(X509_STORE, #freed)): #method(#l) in #builtin -> \
 #fns(#l) |-> #inert";
+
+/// Card **OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS**: the statement of the
+/// built-in lookup methods premise on a call that reads through a store's
+/// lookups rather than freeing the store (C04.18.9). For every lookup of a
+/// certificate store an SSL or SSL_CTX argument (or the SSL_CTX of an SSL
+/// argument) holds, its own or its certificate configuration's verify or
+/// chain store (`#store`, C04.18.9 amended), whose method the library defines
+/// itself, each function of the method, as run on that lookup, takes,
+/// releases or retains nothing the caller holds. A handshake's verification
+/// reads the SSL's or its context's verify store, else the context's own,
+/// and a chain build the chain store (`ssl/ssl_cert.c` 3.5.5); the
+/// verify-path calls add and run the context's own store's built-in lookups
+/// (`x509_d2.c`).
+pub const BUILTIN_LOOKUP_READS_STATEMENT: &str = "quant all #l in #lookups(#store(#of(SSL, #args) | \
+#ctx(#of(SSL, #args)) | #of(SSL_CTX, #args))): #method(#l) in #builtin -> #fns(#l) |-> #inert";
+
+/// Card **OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS**: the declarations that
+/// read through the lookups of a store they do not free, each naming
+/// [`Premise::BuiltinLookupReads`], with the reading (OpenSSL 3.5.5). Every
+/// declaration naming the handshake's statement ([`Premise::UnstatedSlots`])
+/// is listed and states the get_by_subject slot ([`LOOKUP_READ`]); a
+/// declaration listed here and no other names the read statement
+/// ([`crate::check::lookup_reads_audited`]).
+pub const LOOKUP_READERS: &[(&str, &str)] = &[
+    (
+        "SSL_connect",
+        "the handshake verifies the peer's chain and builds its own through the store's \
+         lookups (X509_STORE_CTX_get1_issuer, X509_STORE_CTX_get1_certs, \
+         X509_LOOKUP_by_subject_ex)",
+    ),
+    (
+        "SSL_do_handshake",
+        "the handshake verifies the peer's chain and builds its own through the store's \
+         lookups",
+    ),
+    (
+        "SSL_read",
+        "a handshake or post-handshake message run by the read verifies a chain through the \
+         store's lookups",
+    ),
+    (
+        "SSL_write",
+        "a handshake run by the write verifies a chain through the store's lookups",
+    ),
+    (
+        "SSL_shutdown",
+        "a post-handshake message read for the close_notify may verify a chain through the \
+         store's lookups",
+    ),
+    (
+        "SSL_CTX_load_verify_locations",
+        "adds the file and directory lookups to the context's store and runs their new_item \
+         and ctrl functions (X509_STORE_add_lookup reuses a lookup by method identity, so \
+         only the built-in methods run)",
+    ),
+    (
+        "SSL_CTX_set_default_verify_paths",
+        "adds the file, directory and store lookups to the context's store and runs their \
+         new_item and ctrl functions (built-in methods only)",
+    ),
+];
 
 /// Card **OPENSSL-BIO-METHODS-AND-CALLBACKS**: the name of the built-in BIO
 /// methods premise.
@@ -3078,6 +3153,9 @@ const HANDSHAKE: &[Premise] = &[
     STORE_SLOTS[9],
     STORE_SLOTS[10],
     STORE_SLOTS[11],
+    // Card OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS.
+    LOOKUP_READ[0],
+    LOOKUP_READ[1],
     // Card OPENSSL-BIO-METHODS-AND-CALLBACKS.
     BIO_SLOTS[0],
     BIO_SLOTS[1],
@@ -3135,6 +3213,10 @@ const SHUTDOWN: &[Premise] = &[
     MESSAGE,
     RECORD_PADDING,
     ASYNC,
+    // Card OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS: a post-handshake
+    // message read for the close_notify may verify a chain.
+    LOOKUP_READ[0],
+    LOOKUP_READ[1],
     BIO_SLOTS[0],
     BIO_SLOTS[1],
     BIO_SLOTS[2],
@@ -3248,6 +3330,22 @@ const LOOKUP_FREED: [Premise; 3] = [
     Premise::BuiltinLookupMethods,
     on_ssl("x509_lookup_method_st.lookup_meth_shutdown", &[None; 1]),
     on_ssl("x509_lookup_method_st.lookup_meth_free", &[None; 1]),
+];
+
+/// Card **OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS**: a verification run by
+/// a handshake or I/O call looks certificates and CRLs up through the
+/// lookups of the store it reads, each run by `X509_LOOKUP_by_subject_ex`,
+/// which calls the method's get_by_subject_ex, else its get_by_subject
+/// (`x509_lu.c` 3.5.5). No 3.5.5 setter writes get_by_subject_ex, so an
+/// application's table runs `get_by_subject(ctx, type, name, ret)`, every
+/// actual the library's (`_`); a built-in method's under
+/// [`Premise::BuiltinLookupReads`].
+const LOOKUP_READ: [Premise; 2] = [
+    Premise::BuiltinLookupReads,
+    on_ssl(
+        "x509_lookup_method_st.lookup_meth_get_by_subject",
+        &[None; 4],
+    ),
 ];
 /// `X509_STORE_free`: the lookups' slots, the unstated premise for what the
 /// store's certificates and CRLs run when freed (their keys' methods,
@@ -3522,6 +3620,26 @@ const EX_DATA_ONLY: &[Premise] = &[Premise::ExDataCallbacks];
 const INNER_FREED: &[Premise] = &[
     Premise::UnstatedFreeSlots,
     Premise::ExDataCallbacks,
+    KEY_FREED[0],
+    KEY_FREED[1],
+    KEY_FREED[2],
+    KEY_FREED[3],
+    KEY_FREED[4],
+    KEY_FREED[5],
+    KEY_FREED[6],
+    KEY_FREED[7],
+    KEY_FREED[8],
+    KEY_FREED[9],
+    KEY_FREED[10],
+];
+
+/// Card **OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS**: the verify-path calls
+/// free inside as [`INNER_FREED`] reads, and add and run the built-in lookups
+/// of the context's store ([`LOOKUP_READERS`]).
+const VERIFY_PATHS: &[Premise] = &[
+    Premise::UnstatedFreeSlots,
+    Premise::ExDataCallbacks,
+    Premise::BuiltinLookupReads,
     KEY_FREED[0],
     KEY_FREED[1],
     KEY_FREED[2],
@@ -3911,7 +4029,7 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "1.0.2",
         DOC_1_0_2,
         Plain,
-        INNER_FREED,
+        VERIFY_PATHS,
     ),
     with(
         "SSL_CTX_new",
@@ -4035,7 +4153,7 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "1.1.1",
         DOC_1_1_1,
         Plain,
-        INNER_FREED,
+        VERIFY_PATHS,
     ),
     entry(
         "SSL_CTX_set_generate_session_id",

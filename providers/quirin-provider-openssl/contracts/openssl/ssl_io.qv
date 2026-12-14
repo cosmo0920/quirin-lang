@@ -168,13 +168,34 @@ module contract;
 // SSL_CTX_callback_ctrl arm: the servername, status or ticket key callback;
 // the certificate transparency validation callback, which SSL_CTX_enable_ct
 // writes with the library's own; the not-resumable session and session
-// ticket extension callbacks, whose setters no manual page documents; a
-// function of the lookup methods the context's store holds; an ex_data
-// callback)
+// ticket extension callbacks, whose setters no manual page documents; an
+// ex_data callback)
 // stays under the narrowed premise
 // `openssl_unstated_callback_slots` (C04.18), published with every row that
 // applies these declarations. The callbacks themselves are the application's
 // functions, analysed on their own rows.
+//
+// Card OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS: the verification of the
+// peer's chain, and the chain a side builds for its own certificate, look
+// certificates and CRLs up through the lookups of the store they read (the
+// SSL's or its context's verify or chain store, else the context's own):
+// the default get_issuer and lookup_certs (X509_STORE_CTX_get1_issuer,
+// X509_STORE_CTX_get1_certs, X509_STORE_CTX_get1_crls) run
+// ossl_x509_store_ctx_get_by_subject, which calls X509_LOOKUP_by_subject_ex
+// on each lookup (crypto/x509/x509_lu.c, x509_vfy.c 3.5.5). That runs the
+// method's get_by_subject_ex, else its get_by_subject; no 3.5.5 setter writes
+// get_by_subject_ex, so a table made by X509_LOOKUP_meth_new runs
+// get_by_subject, the slot `x509_lookup_method_st.lookup_meth_get_by_subject`
+// (x509_lookup_slots.qv), stated with every actual the library's (the
+// lookup, the type, the name of the certificate being looked up and the
+// library's X509_OBJECT). The handshake runs no other function of a lookup
+// method: the other get_by functions and ctrl are run only by the
+// application's own X509_LOOKUP_* calls, new_item and init by X509_LOOKUP_new
+// and X509_LOOKUP_init, shutdown and free by a store's free. The built-in
+// methods (X509_LOOKUP_file, X509_LOOKUP_hash_dir, X509_LOOKUP_store) are no
+// setter's value: `openssl_builtin_lookup_methods` names them, in the
+// statement of a lookup of a store the call reads through. So the
+// unstated-slots statement no longer names the lookup methods.
 
 // SSL_write: https://docs.openssl.org/1.0.2/man3/SSL_write/ (also 3.5,
 // 1.1.1). HISTORY (3.5) names only SSL_write_ex(), SSL_sendfile() and
@@ -203,13 +224,15 @@ contract {
     requires resource_library_version(openssl, documented "1.0.2");
     requires resource_premise(openssl_unstated_callback_slots,
         #slots(#of(SSL, #args) | #ctx(#of(SSL, #args)) | #of(SSL_CTX, #args)) \ #stated |-> #inert
-        && (quant all #l in #lookups(#store(#ctx(#of(SSL, #args)) | #of(SSL_CTX, #args))): #fns(#l) \ #stated |-> #inert)
         && (quant all #o in #created | #copied | #freed: #ex_data(#class(#o)) \ #stated |-> #inert)
         && quant all #o in #freed: #teardown(#o) \ (#stated | #settable) |-> #inert);
     requires resource_premise(openssl_builtin_bio_methods,
         quant all #b in #chain(#of(BIO, #args) | #bios(#of(SSL, #args))): #method(#b) in #builtin
         -> #fns(#b) |-> #inert
         && quant all #f in #fns(#b): #in_turn(#f, #ssl_of(#b) \ #args) |-> #inert);
+    requires resource_premise(openssl_builtin_lookup_methods,
+        quant all #l in #lookups(#store(#of(SSL, #args) | #ctx(#of(SSL, #args)) | #of(SSL_CTX, #args))): #method(#l) in #builtin
+        -> #fns(#l) |-> #inert);
     requires resource_premise(openssl_ex_data_callbacks,
         quant all #o in #created | #copied | #freed: #ex_data(#class(#o)) |-> #inert);
     requires resource_premise(openssl_builtin_teardown_functions,
@@ -275,6 +298,7 @@ contract {
     ensures normal resource_callback_slot_invoked(ssl, x509_store_st.lookup_certs, _, _);
     ensures normal resource_callback_slot_invoked(ssl, x509_store_st.lookup_crls, _, _);
     ensures normal resource_callback_slot_invoked(ssl, x509_store_st.cleanup_fn, _);
+    ensures normal resource_callback_slot_invoked(ssl, x509_lookup_method_st.lookup_meth_get_by_subject, _, _, _, _);
     ensures normal resource_callback_slot_invoked(ssl, bio_st.bio_callback_ex, _, _, supplied_nullable, _, _, _, _, supplied_nullable);
     ensures normal resource_callback_slot_invoked(ssl, bio_st.bio_callback, _, _, supplied_nullable, _, _, _);
     ensures normal resource_callback_slot_invoked(ssl, bio_method_st.meth_write_ex, _, _, _, _);
@@ -328,13 +352,15 @@ contract {
     requires resource_library_version(openssl, documented "1.0.2");
     requires resource_premise(openssl_unstated_callback_slots,
         #slots(#of(SSL, #args) | #ctx(#of(SSL, #args)) | #of(SSL_CTX, #args)) \ #stated |-> #inert
-        && (quant all #l in #lookups(#store(#ctx(#of(SSL, #args)) | #of(SSL_CTX, #args))): #fns(#l) \ #stated |-> #inert)
         && (quant all #o in #created | #copied | #freed: #ex_data(#class(#o)) \ #stated |-> #inert)
         && quant all #o in #freed: #teardown(#o) \ (#stated | #settable) |-> #inert);
     requires resource_premise(openssl_builtin_bio_methods,
         quant all #b in #chain(#of(BIO, #args) | #bios(#of(SSL, #args))): #method(#b) in #builtin
         -> #fns(#b) |-> #inert
         && quant all #f in #fns(#b): #in_turn(#f, #ssl_of(#b) \ #args) |-> #inert);
+    requires resource_premise(openssl_builtin_lookup_methods,
+        quant all #l in #lookups(#store(#of(SSL, #args) | #ctx(#of(SSL, #args)) | #of(SSL_CTX, #args))): #method(#l) in #builtin
+        -> #fns(#l) |-> #inert);
     requires resource_premise(openssl_ex_data_callbacks,
         quant all #o in #created | #copied | #freed: #ex_data(#class(#o)) |-> #inert);
     requires resource_premise(openssl_builtin_teardown_functions,
@@ -400,6 +426,7 @@ contract {
     ensures normal resource_callback_slot_invoked(ssl, x509_store_st.lookup_certs, _, _);
     ensures normal resource_callback_slot_invoked(ssl, x509_store_st.lookup_crls, _, _);
     ensures normal resource_callback_slot_invoked(ssl, x509_store_st.cleanup_fn, _);
+    ensures normal resource_callback_slot_invoked(ssl, x509_lookup_method_st.lookup_meth_get_by_subject, _, _, _, _);
     ensures normal resource_callback_slot_invoked(ssl, bio_st.bio_callback_ex, _, _, supplied_nullable, _, _, _, _, supplied_nullable);
     ensures normal resource_callback_slot_invoked(ssl, bio_st.bio_callback, _, _, supplied_nullable, _, _, _);
     ensures normal resource_callback_slot_invoked(ssl, bio_method_st.meth_write_ex, _, _, _, _);
@@ -451,13 +478,15 @@ contract {
     requires resource_library_version(openssl, documented "1.0.2");
     requires resource_premise(openssl_unstated_callback_slots,
         #slots(#of(SSL, #args) | #ctx(#of(SSL, #args)) | #of(SSL_CTX, #args)) \ #stated |-> #inert
-        && (quant all #l in #lookups(#store(#ctx(#of(SSL, #args)) | #of(SSL_CTX, #args))): #fns(#l) \ #stated |-> #inert)
         && (quant all #o in #created | #copied | #freed: #ex_data(#class(#o)) \ #stated |-> #inert)
         && quant all #o in #freed: #teardown(#o) \ (#stated | #settable) |-> #inert);
     requires resource_premise(openssl_builtin_bio_methods,
         quant all #b in #chain(#of(BIO, #args) | #bios(#of(SSL, #args))): #method(#b) in #builtin
         -> #fns(#b) |-> #inert
         && quant all #f in #fns(#b): #in_turn(#f, #ssl_of(#b) \ #args) |-> #inert);
+    requires resource_premise(openssl_builtin_lookup_methods,
+        quant all #l in #lookups(#store(#of(SSL, #args) | #ctx(#of(SSL, #args)) | #of(SSL_CTX, #args))): #method(#l) in #builtin
+        -> #fns(#l) |-> #inert);
     requires resource_premise(openssl_ex_data_callbacks,
         quant all #o in #created | #copied | #freed: #ex_data(#class(#o)) |-> #inert);
     requires resource_premise(openssl_builtin_teardown_functions,
@@ -521,6 +550,7 @@ contract {
     ensures normal resource_callback_slot_invoked(ssl, x509_store_st.lookup_certs, _, _);
     ensures normal resource_callback_slot_invoked(ssl, x509_store_st.lookup_crls, _, _);
     ensures normal resource_callback_slot_invoked(ssl, x509_store_st.cleanup_fn, _);
+    ensures normal resource_callback_slot_invoked(ssl, x509_lookup_method_st.lookup_meth_get_by_subject, _, _, _, _);
     ensures normal resource_callback_slot_invoked(ssl, bio_st.bio_callback_ex, _, _, supplied_nullable, _, _, _, _, supplied_nullable);
     ensures normal resource_callback_slot_invoked(ssl, bio_st.bio_callback, _, _, supplied_nullable, _, _, _);
     ensures normal resource_callback_slot_invoked(ssl, bio_method_st.meth_write_ex, _, _, _, _);
@@ -573,13 +603,15 @@ contract {
     requires resource_library_version(openssl, documented "1.0.2");
     requires resource_premise(openssl_unstated_callback_slots,
         #slots(#of(SSL, #args) | #ctx(#of(SSL, #args)) | #of(SSL_CTX, #args)) \ #stated |-> #inert
-        && (quant all #l in #lookups(#store(#ctx(#of(SSL, #args)) | #of(SSL_CTX, #args))): #fns(#l) \ #stated |-> #inert)
         && (quant all #o in #created | #copied | #freed: #ex_data(#class(#o)) \ #stated |-> #inert)
         && quant all #o in #freed: #teardown(#o) \ (#stated | #settable) |-> #inert);
     requires resource_premise(openssl_builtin_bio_methods,
         quant all #b in #chain(#of(BIO, #args) | #bios(#of(SSL, #args))): #method(#b) in #builtin
         -> #fns(#b) |-> #inert
         && quant all #f in #fns(#b): #in_turn(#f, #ssl_of(#b) \ #args) |-> #inert);
+    requires resource_premise(openssl_builtin_lookup_methods,
+        quant all #l in #lookups(#store(#of(SSL, #args) | #ctx(#of(SSL, #args)) | #of(SSL_CTX, #args))): #method(#l) in #builtin
+        -> #fns(#l) |-> #inert);
     requires resource_premise(openssl_ex_data_callbacks,
         quant all #o in #created | #copied | #freed: #ex_data(#class(#o)) |-> #inert);
     requires resource_premise(openssl_builtin_teardown_functions,
@@ -643,6 +675,7 @@ contract {
     ensures normal resource_callback_slot_invoked(s, x509_store_st.lookup_certs, _, _);
     ensures normal resource_callback_slot_invoked(s, x509_store_st.lookup_crls, _, _);
     ensures normal resource_callback_slot_invoked(s, x509_store_st.cleanup_fn, _);
+    ensures normal resource_callback_slot_invoked(s, x509_lookup_method_st.lookup_meth_get_by_subject, _, _, _, _);
     ensures normal resource_callback_slot_invoked(s, bio_st.bio_callback_ex, _, _, supplied_nullable, _, _, _, _, supplied_nullable);
     ensures normal resource_callback_slot_invoked(s, bio_st.bio_callback, _, _, supplied_nullable, _, _, _);
     ensures normal resource_callback_slot_invoked(s, bio_method_st.meth_write_ex, _, _, _, _);
