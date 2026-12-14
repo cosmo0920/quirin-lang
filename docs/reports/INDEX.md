@@ -746,6 +746,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-06-gate-scope-read-census-floor](fq-06-gate-scope-read-census-floor/README.md) | FQ-06: GATE-SCOPE-READ-CENSUS-FLOOR |
 
+| [fq-07-audit-dispatch-window-serialises-heavy-u](fq-07-audit-dispatch-window-serialises-heavy-u/README.md) | FQ-07: AUDIT-DISPATCH-WINDOW-SERIALISES-HEAVY-UNITS (tip device runs) |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [frame-holder-shadowed-name](archive/language-and-tooling/frame-holder-shadowed-name/README.md) | FRAME-HOLDER-SHADOWED-NAME |

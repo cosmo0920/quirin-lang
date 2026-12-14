@@ -1,0 +1,10 @@
+$ digest_blind.py run-window-j16 run-tip-j16
+resource-diagnostics.json equal
+resource-diagnostics.components.json equal
+resource-diagnostics.contracts.json equal
+exit 0
+$ digest_blind.py run-tip-j16 run-tip-j8
+resource-diagnostics.json equal
+resource-diagnostics.components.json equal
+resource-diagnostics.contracts.json equal
+exit 0

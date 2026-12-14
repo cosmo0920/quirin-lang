@@ -1,0 +1,51 @@
+{
+ "base": "run-tip-j16",
+ "runs": {
+  "run-tip-j8": {
+   "identical": [
+    "monkey-source.json",
+    "resource-diagnostics.chunk-contracts.json",
+    "resource-diagnostics.components.json",
+    "resource-diagnostics.contracts.json",
+    "resource-diagnostics.json",
+    "resource-diagnostics.source-effects.json"
+   ],
+   "raw_identical": [
+    "monkey-source.json",
+    "resource-diagnostics.chunk-contracts.json",
+    "resource-diagnostics.components.json",
+    "resource-diagnostics.contracts.json",
+    "resource-diagnostics.json",
+    "resource-diagnostics.source-effects.json"
+   ],
+   "identical_except_host_observations": {
+    "run.stdout": [
+     "line 1054: preparation: 186 unit(s), 558 Clang invocation(s); -E -P 11042646 us / syntax 15337766 us / line markers 9429665 us"
+    ]
+   },
+   "differing": {
+    "resource-diagnostics.invocation.json": [
+     ".argv[348]",
+     ".jobs.effective",
+     ".jobs.requested",
+     ".memory_admission.phases[0].admitted",
+     ".memory_admission.phases[0].requested_maximum",
+     ".memory_admission.phases[1].admitted",
+     ".memory_admission.phases[1].requested_maximum",
+     ".memory_admission.phases[2].admitted",
+     ".memory_admission.phases[2].requested_maximum",
+     ".memory_admission.phases[3].admitted",
+     ".memory_admission.phases[3].requested_maximum",
+     ".memory_admission.phases[4].admitted",
+     ".memory_admission.phases[4].requested_maximum",
+     ".memory_admission.phases[5].admitted",
+     ".memory_admission.phases[5].requested_maximum",
+     ".memory_admission.phases[6].admitted",
+     ".memory_admission.phases[6].requested_maximum"
+    ]
+   },
+   "missing": [],
+   "extra": []
+  }
+ }
+}
