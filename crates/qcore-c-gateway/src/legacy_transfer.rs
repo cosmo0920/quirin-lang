@@ -6240,8 +6240,14 @@ fn resource_action(
         mark_unresolved_effect(state, &pointer);
         return;
     }
-    for site in pointer.targets {
+    for site in pointer.targets.clone() {
         let status = state.resources.get(&site).copied().unwrap_or(0);
+        // Card LOOP-NULL-STORE-AFTER-RELEASE: a null-accepting release through
+        // a maybe-null binding that no `RELEASED` path binds to `site` is a
+        // no-op on those paths, so it reads the status without `RELEASED`.
+        let status = released_binding_route::release_status(
+            state, source, &pointer, site, status, nullable, escape,
+        );
         // Card W45-FB-RETRY-LIFETIME: a published object belongs to its
         // container; transferring it again is refused, not accused. A release
         // of it keeps the `release_after_escape` report below.
