@@ -225,4 +225,23 @@ regenerate with `quirin-audit pin` and `providers/contracts.py sync`.
 
 ## 9. Gate
 
-GATE_PENDING
+Scoped gate `scripts/gate_scope.py --base b5b08dea4 --out private/gate`
+(no `--full`, no `--landing`), started on `2f484c641`; logs under the
+worktree's `private/gate/` and `private/fq15/` (not committed).
+
+| Step | Exit | Counts / note |
+|---|---:|---|
+| submodules, fmt, clippy (root and the four scoped crates), provider fmt and clippy | 0 | |
+| provider package build, verify-all, verify | 0 | |
+| python (in the gate) | 1 | 3 failures: the new gateway suite had no verdict lock yet; fixed by `e5c33e4eb` |
+| python, rerun on `34d979228` (`python3 -m unittest discover -s scripts/tests`) | 0 | 922 tests OK |
+| rust-suite (45 targets, 7 packages) | 0 | 297 units, 5,428 passed, 0 failed, 12 ignored |
+| provider-test (in the gate) | 101 | one failure: the gate's prebuilt packages went stale when `e5c33e4eb`/`34d979228` were committed during the run (`inputs_sha256` mismatch) |
+| provider-test, rerun with packages rebuilt on `34d979228` | 0 | 82 summaries, 224 passed, 0 failed (`every_premise_is_a_formula` at 224) |
+| probes `reevaluation_probe`, `reevaluation_followup` | 0 | |
+| Lean: none planned; `check_lean_audits.py` (lean slot) | 0 | 656 audits |
+| Windows-target clippy, `qcore-c-gateway --all-targets --target x86_64-pc-windows-msvc` | 0 | |
+| LLP64 fixture scan over the card's tests | 0 | 0 counted |
+| `providers/contracts.py sync` / `check` | 0 / 0 | |
+| `scripts/gateway_verdicts.py check --base b5b08dea4` | 0 | 12 locks |
+| `apply_amendments.py --check`, `check_report_hygiene.py` | 0 / 0 | |
