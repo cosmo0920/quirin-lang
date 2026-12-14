@@ -61,7 +61,8 @@ The entry has no `depends_on`.
 
 | File | Change |
 |---|---|
-| `crates/qcore-c-gateway/src/builtin_expect_root.rs` (new) | `literal_hint_tokens` (token form: the index of the wrapper's `)`), `literal_hint_spelling`, `literal_hint_call` / `literal_hint_node` (AST form). `HINT_VECTORS` and `NODE_VECTORS` are bound to Lean by unit tests, with controls for each refused spelling. |
+| `crates/qcore-c-gateway/src/builtin_expect_root.rs` (new) | `literal_hint_tokens` (token form: the index of the wrapper's `)`), `literal_hint_spelling`, `literal_hint_call` / `literal_hint_node` (AST form). Unit tests: `decision_vectors_hold`, plus controls for each refused spelling and call shape. |
+| `crates/qcore-c-gateway/tests/vectors/builtin_expect_root.vectors.json` (new) | Single-source decision vectors (`decision-vectors/1`): tables `hint_spelling` (5 rows) and `hint_node` (4 rows). |
 | `crates/qcore-c-gateway/src/lib.rs` | `mod builtin_expect_root;`, between `FQ-24 hook` comments. |
 | `crates/qcore-c-gateway/src/typed_field_access.rs` | `bound_names`: a literal-hint wrapper does not open an argument depth. Its tokens read as a parenthesised `E`. |
 | `crates/qcore-c-gateway/src/borrowed_actual.rs` | `seed_call_arguments` skips the wrapper's actuals. `closure_reasons` (census only) does the same, so the census does not list reasons the closure no longer binds. |
@@ -69,7 +70,7 @@ The entry has no `depends_on`.
 | `crates/qcore-c-gateway/tests/k5_builtin_expect_root_closure.rs` (new) | End-to-end controls and the 14-case verdict lock (§4). |
 | `crates/qcore-c-gateway/tests/locks/k5_builtin_expect_root_closure.verdicts.lock` (new) | 14 cases. |
 | `crates/qcore-c-gateway/tests/fixtures/adversarial_never_safe.json` | Two must-never-be-Safe cases: `builtin-expect-root-released-after` and `builtin-expect-root-handed-on-inside`. |
-| `proof/QCore/BuiltinExpectRootClosure.lean`, `proof/AuditBuiltinExpectRootClosure.lean`, `proof/QCore.lean` | Lean parity module, its audit, and the generated import. |
+| `proof/QCore/BuiltinExpectRootClosure.lean`, `proof/AuditBuiltinExpectRootClosure.lean`, `proof/QCore/Vectors/BuiltinExpectRootClosureVectors.lean` (generated), `proof/QCore.lean` | Lean parity module, its audit, the generated vector module, and the generated imports. |
 | `docs/agents/rules/5b.md`, `docs/agents/gateway.md` | The amendment paragraph, and its generated topic entry. |
 | `docs/reports/libc-reading-site-evidence/bindings.json` | The `declaration-reader` digest is re-pinned, because `typed_field_access.rs` changed. `fn scalar_pointer_result` is unchanged. `libc_reading_site_evidence` (6 passed) and `reading_site_domain` (1 passed). |
 
@@ -77,7 +78,7 @@ Every change under `crates/*/src` is a behaviour change of rule 5b's
 closures. It only removes the wrapper's own bindings. None of it is an
 extraction.
 
-## 3. Theorems (`QCore.BuiltinExpectRootClosure`, 16, all audited)
+## 3. Theorems (`QCore.BuiltinExpectRootClosure`, 17, plus 2 generated vector theorems, all audited)
 
 The model is expressions carrying `QCore.TypedRootDeclarations.BindingEvent`
 events and `may_bind` names. Each is read two ways: the call reading
@@ -96,15 +97,19 @@ events and `may_bind` names. Each is read two ways: the call reading
 | `a_call_inside_the_operand_still_binds` | an uncontracted call inside a literal-hint wrapper still binds its roots |
 | `an_assignment_inside_the_operand_still_binds` | an opaque assignment inside it still binds its destination |
 | `admitted_nodes_are_literals`, `nodeVectors_match` | the admitted AST hint kind is exactly the integer literal, which has no event |
+| `admitted_tokens_are_literals` | an admitted token spelling has no event (rule 5h's `admitted_spellings_are_literals`) |
 | `the_token_spellings_are_rule_5h` | the token spellings reuse `BuiltinExpectCondition.vectors` |
 | `the_timers_next_root_is_served` | on the follow-up's shape, `rkts` is in no `may_bind` and no `Bound`, and `rtmr` is still bound |
 | `the_call_reading_named_the_root` | the call reading named `rkts` in `may_bind` |
 
-**Binding.** `builtin_expect_root::HINT_VECTORS` (5 rows) and `NODE_VECTORS`
-(4 rows) are checked against the Lean vectors by the unit tests
-`the_hint_spellings_bind_the_lean_vectors` and
-`the_hint_nodes_bind_the_lean_vectors`. Those tests run the Rust classifiers
-on each spelling and kind.
+**Binding.** `tests/vectors/builtin_expect_root.vectors.json` is the single
+source. `scripts/gen_decision_vectors.py` generates
+`QCore.Vectors.BuiltinExpectRootClosureVectors`, whose
+`hint_spelling_vectors_hold` (5 rows, `tokenAdmitted`) and
+`hint_node_vectors_hold` (4 rows, `nodeAdmitted`) are audited. The unit test
+`builtin_expect_root::tests::decision_vectors_hold` runs the Rust classifiers
+`literal_hint_spelling` and `literal_hint_node` on a representative of each
+row.
 
 **Premises stated, not proved (trust boundary 28):**
 
