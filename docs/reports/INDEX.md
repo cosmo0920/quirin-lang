@@ -744,6 +744,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-06-gate-scope-read-census-floor](fq-06-gate-scope-read-census-floor/README.md) | FQ-06: GATE-SCOPE-READ-CENSUS-FLOOR |
 
+| [fq-20-scalar-forms-for-clause-comma](fq-20-scalar-forms-for-clause-comma/README.md) | FQ-20 (`SCALAR-FORMS-FOR-CLAUSE-COMMA`): rule 41 reads a `for`-clause comma as its operands in order |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [frame-holder-shadowed-name](archive/language-and-tooling/frame-holder-shadowed-name/README.md) | FRAME-HOLDER-SHADOWED-NAME |
