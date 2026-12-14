@@ -52,7 +52,13 @@ fn binding(targets: &[usize]) -> AbstractPointer {
 
 fn run(state: AbstractState) -> (AbstractState, Vec<usize>, BTreeSet<LegacyDiagnostic>) {
     let mut diagnostics = BTreeSet::new();
-    let (state, shifted) = shift("f", &acquire_node(), state, &mut diagnostics);
+    let (state, shifted) = shift(
+        "f",
+        &BTreeSet::new(),
+        &acquire_node(),
+        state,
+        &mut diagnostics,
+    );
     (state, shifted, diagnostics)
 }
 
@@ -199,7 +205,7 @@ fn an_unindexable_site_is_refused() {
         ..acquire_node()
     };
     let mut diagnostics = BTreeSet::new();
-    let (after, shifted) = shift("f", &node, state, &mut diagnostics);
+    let (after, shifted) = shift("f", &BTreeSet::new(), &node, state, &mut diagnostics);
     assert!(shifted.is_empty());
     assert!(refused(&diagnostics, SITE_NOT_INDEXABLE));
     assert!(after.unresolved_effect_sites.contains(&site));
@@ -269,4 +275,42 @@ fn the_withheld_census_reads_live_unresolved_unexempt_identities() {
     state.resources.insert(4, LIVE);
     state.unresolved_effect_sites.extend([1, 3, 4]);
     assert_eq!(withheld(&state, &BTreeSet::from([4])), BTreeSet::from([1]));
+}
+
+/// Card FQ-28 (rule 11aa): a first-pass site whose earlier generation may be
+/// live, held by bindings alone (rule 11a shifts without refusing), reports
+/// the uncorrelated re-acquisition and marks that generation unresolved; off
+/// the first-pass sites, or with the earlier generation released, the shift
+/// is rule 11a's alone.
+#[test]
+fn a_first_pass_site_names_the_uncorrelated_reacquisition() {
+    let mut state = AbstractState::default();
+    state.resources.insert(SITE, LIVE);
+    state.pointers.insert("q".to_owned(), binding(&[SITE]));
+    let guarded = BTreeSet::from([SITE]);
+    let mut diagnostics = BTreeSet::new();
+    let (after, shifted) = shift(
+        "f",
+        &guarded,
+        &acquire_node(),
+        state.clone(),
+        &mut diagnostics,
+    );
+    assert_eq!(shifted, vec![SITE]);
+    assert!(refused(
+        &diagnostics,
+        crate::pass_correlated_loop::PASS_UNCORRELATED
+    ));
+    assert!(!refused(&diagnostics, SHIFT_REFUSED));
+    assert!(after.unresolved_effect_sites.contains(&previous(SITE)));
+    assert!(after.unmodeled);
+    // Off the first-pass sites: rule 11a's shift, no refusal.
+    let (_, _, unguarded) = run(state);
+    assert!(unguarded.is_empty(), "{unguarded:?}");
+    // A released earlier generation: no refusal on a first-pass site either.
+    let mut released = AbstractState::default();
+    released.resources.insert(SITE, RELEASED);
+    let mut diagnostics = BTreeSet::new();
+    let _ = shift("f", &guarded, &acquire_node(), released, &mut diagnostics);
+    assert!(diagnostics.is_empty(), "{diagnostics:?}");
 }

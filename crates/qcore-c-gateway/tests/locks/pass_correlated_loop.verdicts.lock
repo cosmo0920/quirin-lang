@@ -1,0 +1,303 @@
+{
+  "cases": {
+    "admitted_arm_block": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"safe\" }",
+        "Unsupported { description: \"loop re-acquisition: an earlier generation that may be live is still held\" }",
+        "Unsupported { description: \"loop re-acquisition: only the counted loop's first pass runs the acquisition, and the passes are not correlated\" }",
+        "Unsupported { description: \"nullable resource `safe` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "db5ebd3aa2003e661f3ef114a868fe9f1995f4428e58ffa6258c1a41d260a47a",
+      "verdict": "Unknown"
+    },
+    "admitted_declared_index": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"safe\" }",
+        "Unsupported { description: \"loop re-acquisition: an earlier generation that may be live is still held\" }",
+        "Unsupported { description: \"loop re-acquisition: only the counted loop's first pass runs the acquisition, and the passes are not correlated\" }",
+        "Unsupported { description: \"nullable resource `safe` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6aa635f8e4fbc547936f3e03f4b7abe841d749b6d44d6fcd156a626b86e8a715",
+      "verdict": "Unknown"
+    },
+    "admitted_not_pass": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"safe\" }",
+        "Unsupported { description: \"loop re-acquisition: an earlier generation that may be live is still held\" }",
+        "Unsupported { description: \"loop re-acquisition: only the counted loop's first pass runs the acquisition, and the passes are not correlated\" }",
+        "Unsupported { description: \"nullable resource `safe` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d0d025e4ef0911d77d1dd4ef8b787339e3f860709682a5d81dbb05aeede85bf5",
+      "verdict": "Unknown"
+    },
+    "admitted_parenthesised_test": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"safe\" }",
+        "Unsupported { description: \"loop re-acquisition: an earlier generation that may be live is still held\" }",
+        "Unsupported { description: \"loop re-acquisition: only the counted loop's first pass runs the acquisition, and the passes are not correlated\" }",
+        "Unsupported { description: \"nullable resource `safe` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a79d5ab3197df3ae30ea9daad275ec8f2730ad2f8c791a324726ed2b095c8efb",
+      "verdict": "Unknown"
+    },
+    "admitted_pass_equals_zero": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"safe\" }",
+        "Unsupported { description: \"loop re-acquisition: an earlier generation that may be live is still held\" }",
+        "Unsupported { description: \"loop re-acquisition: only the counted loop's first pass runs the acquisition, and the passes are not correlated\" }",
+        "Unsupported { description: \"nullable resource `safe` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "90fc257491aa629f3abedfab4c584c32737c8116521fd3e4aae16e1327448b8a",
+      "verdict": "Unknown"
+    },
+    "admitted_scram_shape": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"d\" }",
+        "UnknownAlias { variable: \"d\" }",
+        "UnknownAlias { variable: \"safe\" }",
+        "Unsupported { description: \"loop re-acquisition: an earlier generation that may be live is still held\" }",
+        "Unsupported { description: \"loop re-acquisition: only the counted loop's first pass runs the acquisition, and the passes are not correlated\" }",
+        "Unsupported { description: \"possibly-null resource `safe` returned under a non-null result mode\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8d2fc88415a4202148f5fc37d8772966334b40aa98bf86813042ab123b628d93",
+      "verdict": "Unknown"
+    },
+    "admitted_scram_shape_one_per_statement": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"d\" }",
+        "UnknownAlias { variable: \"d\" }",
+        "UnknownAlias { variable: \"safe\" }",
+        "Unsupported { description: \"loop re-acquisition: an earlier generation that may be live is still held\" }",
+        "Unsupported { description: \"loop re-acquisition: only the counted loop's first pass runs the acquisition, and the passes are not correlated\" }",
+        "Unsupported { description: \"possibly-null resource `safe` returned under a non-null result mode\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e10d37c1e1c4501b6180d777fa585656af979626729679dfe3f43cf19c6f1ef2",
+      "verdict": "Unknown"
+    },
+    "admitted_zero_equals_pass": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"safe\" }",
+        "Unsupported { description: \"loop re-acquisition: an earlier generation that may be live is still held\" }",
+        "Unsupported { description: \"loop re-acquisition: only the counted loop's first pass runs the acquisition, and the passes are not correlated\" }",
+        "Unsupported { description: \"nullable resource `safe` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "11835f7679b7b5a9372b662e4a72c8e024b546cbe33fff0dd6d42d92c086b379",
+      "verdict": "Unknown"
+    },
+    "control_address_taken_index": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Leak { acquisition_line: 13 }",
+        "UnknownAlias { variable: \"safe\" }",
+        "Unsupported { description: \"call to uncontracted function `q_touch`\" }",
+        "Unsupported { description: \"nullable resource `safe` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2600d55c66b790e892f5866076f0f3c1113e6b3ef3240ee52e5a34a113931aff",
+      "verdict": "Unsafe"
+    },
+    "control_bound_past_127": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Leak { acquisition_line: 13 }",
+        "UnknownAlias { variable: \"safe\" }",
+        "Unsupported { description: \"nullable resource `safe` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3bc3b3191b133494b8a301be61afb79483fdc65333c1cffd4f62847250bfb53a",
+      "verdict": "Unsafe"
+    },
+    "control_goto_in_body": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Leak { acquisition_line: 13 }",
+        "UnknownAlias { variable: \"safe\" }",
+        "Unsupported { description: \"nullable resource `safe` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "09908c81d8c32d863116f15b84694e637a522041156f867806ceb4f566040e7c",
+      "verdict": "Unsafe"
+    },
+    "control_index_written": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Leak { acquisition_line: 13 }",
+        "UnknownAlias { variable: \"safe\" }",
+        "Unsupported { description: \"nullable resource `safe` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3228ba061fde1e1998ef0ec60558eabc34291c389d7fac0d3e1f8dba55419423",
+      "verdict": "Unsafe"
+    },
+    "control_invariant_guard": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Leak { acquisition_line: 13 }",
+        "UnknownAlias { variable: \"safe\" }",
+        "Unsupported { description: \"nullable resource `safe` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d3820ea5decb64d28e262b5c3fb2b1e40b3a37c6efb4c3e615d188526a93d863",
+      "verdict": "Unsafe"
+    },
+    "control_loop_between_loop_and_test": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Leak { acquisition_line: 13 }",
+        "UnknownAlias { variable: \"safe\" }",
+        "Unsupported { description: \"nullable resource `safe` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "59ad1b0e698f638d392665f45fdd0839553cab2491765a6dbf60c7d7990a64f2",
+      "verdict": "Unsafe"
+    },
+    "control_loop_inside_the_arm": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Leak { acquisition_line: 13 }",
+        "UnknownAlias { variable: \"safe\" }",
+        "Unsupported { description: \"nullable resource `safe` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "44c23469bedcb6cac399667123976a858e6cafdfa77dc6c8f4e2cf08c3f4a5b6",
+      "verdict": "Unsafe"
+    },
+    "control_name_bound": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Leak { acquisition_line: 13 }",
+        "UnknownAlias { variable: \"safe\" }",
+        "Unsupported { description: \"nullable resource `safe` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "88f45dd9c603ec4fcbf724563cc9c6b16b8e31b3be6092abd9f32ef3d0cfcce4",
+      "verdict": "Unsafe"
+    },
+    "control_outer_loop": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Leak { acquisition_line: 13 }",
+        "UnknownAlias { variable: \"safe\" }",
+        "Unsupported { description: \"nullable resource `safe` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ec08f18fd1f95d8675071cd5c1c59a71cf57cbb431d108343ec483449fc17904",
+      "verdict": "Unsafe"
+    },
+    "control_released_on_the_first_pass": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "bee261bbdb506f6787518567f77c83fc62af3c3c8381e98841d348203e0c3465",
+      "verdict": "Safe"
+    },
+    "control_second_pass_test": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Leak { acquisition_line: 13 }",
+        "UnknownAlias { variable: \"safe\" }",
+        "Unsupported { description: \"nullable resource `safe` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f15ce2e5b3e7a424b15ea4a0f555a721401879edf529ca49364cfa797bc7150e",
+      "verdict": "Unsafe"
+    },
+    "control_start_one": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Leak { acquisition_line: 13 }",
+        "UnknownAlias { variable: \"safe\" }",
+        "Unsupported { description: \"nullable resource `safe` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "53b5178fd3d3297b9d4d8dd0cad0d8ddc6dbf829a2d241c6128f55b8c6dae893",
+      "verdict": "Unsafe"
+    },
+    "control_unguarded_allocation": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Leak { acquisition_line: 13 }",
+        "UnknownAlias { variable: \"safe\" }",
+        "Unsupported { description: \"nullable resource `safe` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9f75a53d4b34b31f91fc0011111375bcb0e35f32925f3307d9a7d9df7662a797",
+      "verdict": "Unsafe"
+    },
+    "control_volatile_index": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"safe\" }",
+        "Unsupported { description: \"custody decision on a volatile read: the branch's arms differ in custody and the value may change asynchronously (rule 11h)\" }",
+        "Unsupported { description: \"loop re-acquisition: an earlier generation that may be live is still held\" }",
+        "Unsupported { description: \"nullable resource `safe` used by a non-null contract\" }",
+        "Unsupported { description: \"unmodeled increment or decrement expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a556d657d673f6d7cd7d27fc270f634212dd44064c07baaa93c316b8ddb3278c",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "pass_correlated_loop"
+}

@@ -468,6 +468,7 @@ import QCore.PackageTemplateBinding
 import QCore.ParentTeardown
 import QCore.ParenthesisedCallee
 import QCore.ParenthesisedMemberOperand
+import QCore.PassCorrelatedLoop
 import QCore.PipeDesugaring
 import QCore.PlatformSymbolAlias
 import QCore.PluginNeutralOverlap
@@ -732,6 +733,7 @@ import QCore.Vectors.FunctionLinkerParityVectors
 import QCore.Vectors.FunctionTypedefAbiVectors
 import QCore.Vectors.OtelEncodeFailureWitnessVectors
 import QCore.Vectors.OutlivingStoreRefusalVectors
+import QCore.Vectors.PassCorrelatedLoopVectors
 import QCore.Vectors.PremiseFlowConsumerVectors
 import QCore.Vectors.ReferenceBodyValidationVectors
 import QCore.Vectors.RefusedBindingPoisonVectors

@@ -538,8 +538,13 @@ fn settle(
             };
             // Card CG04-LOOP-SITE-GENERATIONS: as in the work list.
             let mut local = BTreeSet::new();
-            let (state, shifted) =
-                super::loop_generations_route::shift(&cfg.function, node, state, &mut local);
+            let (state, shifted) = super::loop_generations_route::shift(
+                &cfg.function,
+                &cfg.pass_guarded_sites,
+                node,
+                state,
+                &mut local,
+            );
             let read = refused_operands::handed_sites(
                 &state,
                 &cfg.publications.line_reads,

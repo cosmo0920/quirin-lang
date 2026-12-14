@@ -5678,6 +5678,67 @@ own anchor here.
     `unknown_publication_carries_single_graph`);
     [report](../reports/archive/gateway-and-clang/cg29-execution-coverage-and-reclamation/README.md).
 
+<a id="constraint-11aa"></a>
+
+11aa. **A re-acquisition only a counted loop's first pass runs is named, not
+    accused.** Card **FQ-28** (`PASS-CORRELATED-LOOP-ALLOCATION`), a refinement
+    of [rule 11a](#constraint-11a)'s shift. The flow does not relate a test on a
+    loop counter to the pass, so in
+    `for (pass = 0; pass < 2; pass++) { … if (pass == 0) d = safe = alloc(); }`
+    (librdkafka `rd_kafka_sasl_safe_string`, `rdkafka_sasl_scram.c:214-249`)
+    the abstract second pass re-acquired the site over a live generation only
+    bindings held, rule 11a shifted without refusing, and the overwritten
+    bindings reported a provisional leak no execution has. The premises, each
+    positive (`crate::pass_correlated_loop::guarded`; parser half in
+    `legacy_pass_correlated_loop.rs`, carried on
+    `LegacyCfg::pass_guarded_sites`):
+
+    * the `for` header is `V = 0; V < N; V++` (or `++V`, or `int V = 0`) with
+      `N` an integer literal no greater than 127 (`pass_header`), so `V + 1`
+      is representable in every integer type and `V` never returns to `0`;
+    * `V` is frame-protected (no `&V`, not `static`, not file scope) and the
+      loop body never writes it (`may_write_names`);
+    * the loop lies inside no other loop, and the function body spells no
+      `goto`, `setjmp`/`longjmp` family name, `volatile` or `asm`
+      (`body_admits`);
+    * the acquisition site is produced in the true arm of an `if` whose
+      condition is exactly `V == 0`, `0 == V` or `!V` (`first_pass_test`), with
+      no loop between the counted loop and the test, nor between the test and
+      the site (sites are numbered in source order, so the arm's sites are the
+      range the parser's counter advanced over, minus every range a nested
+      loop body produced).
+
+    At a re-acquisition of such a site, when the current generation, the
+    previous one or the older summary may be live and rule 11a's decision does
+    not already refuse (`uncorrelated`), the shift reports `Unsupported`
+    `loop re-acquisition: only the counted loop's first pass runs the
+    acquisition, and the passes are not correlated` and marks the
+    possibly-live generation (under its shifted identity) unresolved.
+    `refused_reacquisitions` reads the combined decision (`refuses`, monotone),
+    so [rule 42](#constraint-42) withdraws the earlier generation's leak under
+    either refusal. **Fail-closed**: the rule only adds a refusal; it removes
+    no identity, discharges no obligation and never moves a verdict to `Safe`.
+    A first-pass site whose earlier generation is released (`if (pass == 0) {
+    p = alloc(); free(p); }`) is not refused and keeps its verdict. **Do not**
+    read a non-zero start, another test (`pass == 1`), a name or larger bound,
+    a written index, an enclosing loop, a loop around the acquisition inside
+    the arm, or a jump as first-pass; those keep rule 11a's reading. Following
+    the one object precisely (bounding the allocation to one pass, and the
+    snappy `pass == 1` shape) is
+    `LOOP-GENERATION-COUNTER-CORRELATION`. Premises stated, not proved: the
+    token readers, the loop depth and site ranges of the parser, and that a
+    declined parser probe's recorded sites only add refusals (trust boundary
+    28). `QCore.PassCorrelatedLoop` (`guarded_iff_every_premise`,
+    `the_first_pass_test_runs_at_most_once`, `the_increment_never_wraps`,
+    `an_unguarded_site_is_rule_11a`, `the_rule_only_adds_refusals`,
+    `a_fresh_acquisition_is_never_refused`,
+    `a_released_earlier_generation_is_not_refused`,
+    `a_guarded_live_reacquisition_is_refused`, `refuses_iff`,
+    `the_refusal_is_monotone`, `the_scram_shape_is_refused`), bound through
+    `tests/vectors/pass_correlated_loop.vectors.json`;
+    `crates/qcore-c-gateway/tests/pass_correlated_loop.rs` and its verdict
+    lock; [report](../reports/fq-28-pass-correlated-loop-allocation/README.md).
+
 <a id="constraint-12c"></a>
 
 12c. **A `va_arg` in a controlling expression is one protocol event per
@@ -12884,6 +12945,13 @@ that only when every arriving edge has it.
     `the_rule_moves_no_verdict_to_safe`), bound to `WITHDRAW_VECTORS` and the
     fixtures' verdicts (`SHAPE_VECTORS`, `tests/loop_reacquisition_leak.rs`);
     [report](../reports/archive/language-and-tooling/loop-reacquisition-leak-accusation/README.md).
+    **Amended by card FQ-28** ([rule 11aa](#constraint-11aa)): the refusal
+    rule 11aa reports at a counted loop's first-pass site is that site's
+    refused re-acquisition too. `refused_reacquisitions` reads rule 11aa's
+    combined decision (`pass_correlated_loop::refuses`, which contains rule
+    11a's and is monotone), and the reported-at test accepts either
+    description; a current generation's report is still published, and the
+    function stays `Unknown`.
 
 <a id="constraint-43"></a>
 

@@ -580,6 +580,7 @@ mod exact_formal_tests {
             thread_local_reads: Default::default(),
             owned_unless: Default::default(),
             bound_untracked_roots: Default::default(),
+            pass_guarded_sites: Default::default(),
         };
         let facts = FunctionFacts {
             volatile_objects: BTreeSet::from(["p".into()]),

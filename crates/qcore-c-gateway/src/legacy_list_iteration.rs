@@ -891,7 +891,8 @@ impl super::Parser<'_> {
             links: BTreeSet::new(),
             head: shape.head.clone(),
         });
-        let body = self.parse_statement_body();
+        // Card FQ-28 (rule 11aa): one loop deeper.
+        let body = self.parse_loop_body();
         self.list_frames.pop();
         let body = body?;
         let statement = super::Statement::For {
