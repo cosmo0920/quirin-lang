@@ -558,6 +558,7 @@ import QCore.RetainingCallMintedName
 import QCore.RetentionGuard
 import QCore.RetentionNullConstant
 import QCore.RetentionPath
+import QCore.RetentionPathExitLeak
 import QCore.ReturnCallActuals
 import QCore.ReturnCallCustody
 import QCore.ReturnCastView

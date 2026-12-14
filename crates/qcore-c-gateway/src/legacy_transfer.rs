@@ -2363,7 +2363,10 @@ fn analyze_cfg_with_entry_collected(
         output.unmodeled |= local.iter().any(is_path_poisoning);
         diagnostics.append(&mut local);
         if node.is_exit {
-            let exempt = entry_custody.exempt_sites(&output);
+            let mut exempt = entry_custody.exempt_sites(&output);
+            // Card CB-4-VTABLE-EXIT-RELEASE (rule 12t amended): an identity a
+            // path holder retains is refused below, not accused.
+            exempt.extend(retained_by_route::exit_withheld_sites(&output));
             report_leaks(
                 node.line,
                 &output,

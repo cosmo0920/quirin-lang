@@ -454,6 +454,34 @@ pub fn exit_description(name: &str) -> String {
     format!("a holder retaining `{name}` may outlive this function's frame ({UNDECIDED})")
 }
 
+/// Card **CB-4-VTABLE-EXIT-RELEASE** (rule 12t amended; USER DIRECTION
+/// 2026-12-14, "We have some custody breakage paths so we need to fix
+/// them"): whether the leak of a live identity at an exit is withheld behind
+/// the exit refusal of the record that holds it (`QCore.RetentionPathExitLeak`,
+/// `withholds`). Only a tracked identity held by a path holder (the object at a
+/// member path below a caller's formal: an inline setter's
+/// `ctx->plugin_context = settings`, read by rule 70) qualifies. Whether that
+/// holder took custody is exactly what the record leaves undecided, so the exit
+/// refuses (`retention-undecided`) and accuses no leak for that identity. Every
+/// other record keeps its leak: a frame holder dies with the frame, a tracked
+/// holder is this body's own object, and an interior or a caller's object is
+/// not the identity's custody. `proven` is a forwarded-lifetime proof, which
+/// lifts the refusal and therefore never withholds.
+#[must_use]
+pub fn exit_withholds_leak(object: &HeldObject, by: &HeldBy, proven: bool) -> bool {
+    !proven && matches!((object, by), (HeldObject::Site(_), HeldBy::Path(..)))
+}
+
+/// `exitLeakVectors` of `QCore.RetentionPathExitLeak`: held object class,
+/// holder class, whether the identity's leak is withheld at the exit.
+pub const EXIT_LEAK_VECTORS: &[(&str, &str, bool)] = &[
+    ("site", "path", true),
+    ("site", "site", false),
+    ("site", "frame", false),
+    ("interior", "path", false),
+    ("name", "path", false),
+];
+
 /// Card **RETENTION-UNMATCHED-REMOVAL-POISONS**: the refusal of an exit at
 /// which a poisoned record is still held.
 #[must_use]
@@ -802,6 +830,31 @@ mod tests {
             "tracked" => Holder::Tracked(2),
             "global" => Holder::Global,
             _ => Holder::Foreign,
+        }
+    }
+
+    /// Card CB-4-VTABLE-EXIT-RELEASE: `EXIT_LEAK_VECTORS` bind the exit's
+    /// withholding to `QCore.RetentionPathExitLeak.exitLeakVectors`, and a
+    /// forwarded-lifetime proof never withholds.
+    #[test]
+    fn exit_leak_vectors_bind_the_withholding() {
+        let object = |name: &str| match name {
+            "site" => HeldObject::Site(1),
+            "interior" => HeldObject::SiteInterior(1, vec!["f".into()]),
+            _ => HeldObject::Name("p".into()),
+        };
+        let by = |name: &str| match name {
+            "path" => HeldBy::Path(PathRoot::Formal("ctx".into()), vec!["m".into()]),
+            "site" => HeldBy::Site(2),
+            _ => HeldBy::Frame("L".into()),
+        };
+        for (o, b, withheld) in EXIT_LEAK_VECTORS {
+            assert_eq!(
+                exit_withholds_leak(&object(o), &by(b), false),
+                *withheld,
+                "{o} {b}"
+            );
+            assert!(!exit_withholds_leak(&object(o), &by(b), true), "{o} {b}");
         }
     }
 
