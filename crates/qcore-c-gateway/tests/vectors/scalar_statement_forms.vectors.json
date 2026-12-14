@@ -1,0 +1,187 @@
+{
+  "lean_audit": "AuditScalarStatementForms.lean",
+  "lean_module": "QCore.ScalarStatementForms",
+  "module": "scalar_statement_forms",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "list_enum",
+          "lean_type": "List Form",
+          "name": "forms"
+        },
+        {
+          "lean_kind": "list_enum",
+          "lean_type": "List Destination",
+          "name": "destinations"
+        },
+        {
+          "lean_kind": "list_enum",
+          "lean_type": "List ValueClass",
+          "name": "values"
+        }
+      ],
+      "lean_fn": "decideCommaOutcome",
+      "lean_output_type": "CommaOutcome",
+      "name": "comma",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "admitted",
+          "id": "two_scalar_steps_admitted",
+          "input": {
+            "destinations": [
+              "scalarObject",
+              "scalarObject"
+            ],
+            "forms": [
+              "step",
+              "step"
+            ],
+            "values": [
+              "none",
+              "none"
+            ]
+          }
+        },
+        {
+          "expected": "admitted",
+          "id": "assignment_path_compound_step_admitted",
+          "input": {
+            "destinations": [
+              "scalarObject",
+              "scalarPath",
+              "scalarObject"
+            ],
+            "forms": [
+              "assignment",
+              "compound",
+              "step"
+            ],
+            "values": [
+              "scalar",
+              "scalar",
+              "none"
+            ]
+          }
+        },
+        {
+          "expected": "mismatched",
+          "id": "one_operand_is_no_comma",
+          "input": {
+            "destinations": [
+              "scalarObject"
+            ],
+            "forms": [
+              "step"
+            ],
+            "values": [
+              "none"
+            ]
+          }
+        },
+        {
+          "expected": "mismatched",
+          "id": "no_operand_is_no_comma",
+          "input": {
+            "destinations": [],
+            "forms": [],
+            "values": []
+          }
+        },
+        {
+          "expected": "pointerDestination",
+          "id": "pointer_step_operand_refuses",
+          "input": {
+            "destinations": [
+              "scalarObject",
+              "pointer"
+            ],
+            "forms": [
+              "step",
+              "step"
+            ],
+            "values": [
+              "none",
+              "none"
+            ]
+          }
+        },
+        {
+          "expected": "volatile",
+          "id": "first_refusal_wins",
+          "input": {
+            "destinations": [
+              "volatile",
+              "pointer"
+            ],
+            "forms": [
+              "step",
+              "step"
+            ],
+            "values": [
+              "none",
+              "none"
+            ]
+          }
+        },
+        {
+          "expected": "pointerValue",
+          "id": "pointer_value_operand_refuses",
+          "input": {
+            "destinations": [
+              "scalarObject",
+              "scalarObject"
+            ],
+            "forms": [
+              "compound",
+              "step"
+            ],
+            "values": [
+              "pointer",
+              "none"
+            ]
+          }
+        },
+        {
+          "expected": "mismatched",
+          "id": "declaration_operand_is_mismatched",
+          "input": {
+            "destinations": [
+              "scalarObject",
+              "scalarObject"
+            ],
+            "forms": [
+              "step",
+              "declaration"
+            ],
+            "values": [
+              "none",
+              "scalar"
+            ]
+          }
+        },
+        {
+          "expected": "unreadDestination",
+          "id": "unread_operand_refuses",
+          "input": {
+            "destinations": [
+              "scalarObject",
+              "unread"
+            ],
+            "forms": [
+              "step",
+              "step"
+            ],
+            "values": [
+              "none",
+              "none"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -24,7 +24,10 @@ and at the base `scalar_form_clause` answered only a one-instruction reading
 - `crates/qcore-c-gateway/src/scalar_statement_forms.rs`: `decide_comma`
   (two or more operands, each a step, compound or plain assignment admitted by
   `decide`; the first refusal in operand order is the clause's; fewer than two
-  operands is `mismatched-form`), the shared `COMMA_VECTORS` table and its test,
+  operands is `mismatched-form`), its single-source vector table
+  `crates/qcore-c-gateway/tests/vectors/scalar_statement_forms.vectors.json`
+  (TA-3 `decision-vectors/1`, generated Lean
+  `proof/QCore/Vectors/ScalarStatementFormsVectors.lean`) and its test,
   `clause_candidate` (a statement candidate or a `,` `BinaryOperator`) and
   `comma_operands` (left-associative flattening, C11 6.5.17; a parenthesised
   operand is not flattened and matches no form). Unit test
@@ -47,8 +50,11 @@ and at the base `scalar_form_clause` answered only a one-instruction reading
   node leads to its further operands' nodes, in order, then to the header (or
   the list step). An empty rest pushes no node, so every other CFG keeps its
   node ids.
-- `proof/QCore/ScalarStatementForms.lean`, `proof/AuditScalarStatementForms.lean`:
-  the comma model below.
+- `proof/QCore/ScalarStatementForms.lean`, `proof/AuditScalarStatementForms.lean`,
+  generated `proof/QCore/Vectors/ScalarStatementFormsVectors.lean` and
+  `proof/QCore.lean`: the comma model below. The table is single-source because
+  `test_no_unenrolled_hand_copied_vector_modules` refuses a new hand-copied
+  `const *_VECTORS` (the first scoped-gate attempt's one Python failure).
 - `docs/agents/rules/41.md` (regenerated `docs/agents/gateway.md`,
   `docs/agents/README.md`): the clause reading, `decide_comma`,
   `push_clause_rest`, and the two theorems.
@@ -62,7 +68,8 @@ and at the base `scalar_form_clause` answered only a one-instruction reading
 
 | Theorem | Statement |
 |---|---|
-| `comma_vectors_hold` | `decideComma` agrees with `commaVectors`, the Rust `COMMA_VECTORS` row for row |
+| `comma_vectors_hold` (generated, `QCore.Vectors.ScalarStatementFormsVectors`) | `decideCommaOutcome` agrees with the 9 rows of the single-source table the Rust `the_comma_vectors_hold` also reads |
+| `comma_outcome_admitted_iff` | the table's `admitted` outcome is exactly `decideComma`'s admission |
 | `operands_admitted_each` | an admitted operand list has every operand an expression store `decide` admits |
 | `comma_admits_only_admitted_operands` | an admitted comma has at least two operands, each admitted on its own |
 | `a_refused_operand_refuses_the_comma` | one refused operand refuses the clause (fail closed) |
@@ -71,8 +78,8 @@ and at the base `scalar_form_clause` answered only a one-instruction reading
 | `comma_is_sequential` | the clause's concrete post-state (operands in order, C11 6.5.17p2) is a run of its nodes in order |
 | `comma_preserves_frame` | the clause rebinds no pointer and keeps the owed set |
 
-The audit lists 30 theorems (was 22), axioms only `propext` and `Quot.sound`.
-The Rust binding is `COMMA_VECTORS` (`the_comma_vectors_hold`); the CFG
+The audit lists 31 theorems (was 22), axioms only `propext` and `Quot.sound`.
+The Rust binding is the shared JSON table (`the_comma_vectors_hold`); the CFG
 order is the premise the Lean `Runs` list states (trust boundary 28).
 
 ## Controls and verdict movement

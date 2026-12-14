@@ -13,6 +13,7 @@
 -- limitations under the License.
 
 import QCore.ScalarStatementForms
+import QCore.Vectors.ScalarStatementFormsVectors
 
 /-! Card **SCALAR-STATEMENT-FORMS** (round 26 E): Clang-typed scalar
 statement forms (gateway rule 41).
@@ -35,8 +36,8 @@ stores in order; a type declaration runs nothing.
 **Frame preservation.** Every lowering leaves the pointer bindings and the
 owed set unchanged; an owed object stays owed; a released base has no write.
 
-**A comma of forms in a `for` clause** (card FQ-20). `COMMA_VECTORS` is
-`commaVectors`; an admitted comma has two or more operands, each admitted on
+**A comma of forms in a `for` clause** (card FQ-20). The single-source table
+`scalar_statement_forms.vectors.json` holds for `decideCommaOutcome`; an admitted comma has two or more operands, each admitted on
 its own, so one refused operand refuses it; the clause is its operands'
 nodes in order and preserves the frame.
 
@@ -76,7 +77,8 @@ and the shared-vector test of `scalar_statement_forms.rs`. -/
 #print axioms QCore.ScalarStatementForms.a_released_base_has_no_write
 
 -- A comma of forms in a `for` clause (card FQ-20).
-#print axioms QCore.ScalarStatementForms.comma_vectors_hold
+#print axioms QCore.Vectors.ScalarStatementFormsVectors.comma_vectors_hold
+#print axioms QCore.ScalarStatementForms.comma_outcome_admitted_iff
 #print axioms QCore.ScalarStatementForms.operands_admitted_each
 #print axioms QCore.ScalarStatementForms.comma_admits_only_admitted_operands
 #print axioms QCore.ScalarStatementForms.a_refused_operand_refuses_the_comma

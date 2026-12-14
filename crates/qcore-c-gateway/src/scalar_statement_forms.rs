@@ -224,7 +224,8 @@ pub(crate) fn decide(
 pub(crate) type Operand = (Form, Destination, ValueClass);
 
 /// Card **FQ-20** (`SCALAR-FORMS-FOR-CLAUSE-COMMA`): the decision on a comma
-/// of a `for` clause, `E1, E2, …` (`QCore.ScalarStatementForms.decideComma`).
+/// of a `for` clause, `E1, E2, …` (`QCore.ScalarStatementForms.decideComma`;
+/// its vectors are `tests/vectors/scalar_statement_forms.vectors.json`).
 /// C11 6.5.17p2 evaluates the left operand as a void expression with a
 /// sequence point before the right one, and 6.8.5.3p1 evaluates the clause
 /// itself as a void expression, so the clause is its operands' stores in
@@ -243,79 +244,6 @@ pub(crate) fn decide_comma(operands: &[Operand]) -> Result<(), Refusal> {
     }
     Ok(())
 }
-
-/// The shared comma vectors (`QCore.ScalarStatementForms.commaVectors`): the
-/// operands, and the reason (`""` for an admission).
-#[cfg(test)]
-pub(crate) const COMMA_VECTORS: &[(&[Operand], &str)] = &[
-    (
-        &[
-            (Form::Step, Destination::ScalarObject, ValueClass::None),
-            (Form::Step, Destination::ScalarObject, ValueClass::None),
-        ],
-        "",
-    ),
-    (
-        &[
-            (
-                Form::Assignment,
-                Destination::ScalarObject,
-                ValueClass::Scalar,
-            ),
-            (Form::Compound, Destination::ScalarPath, ValueClass::Scalar),
-            (Form::Step, Destination::ScalarObject, ValueClass::None),
-        ],
-        "",
-    ),
-    (
-        &[(Form::Step, Destination::ScalarObject, ValueClass::None)],
-        "mismatched-form",
-    ),
-    (&[], "mismatched-form"),
-    (
-        &[
-            (Form::Step, Destination::ScalarObject, ValueClass::None),
-            (Form::Step, Destination::Pointer, ValueClass::None),
-        ],
-        "pointer-destination",
-    ),
-    (
-        &[
-            (Form::Step, Destination::Volatile, ValueClass::None),
-            (Form::Step, Destination::Pointer, ValueClass::None),
-        ],
-        "volatile-object",
-    ),
-    (
-        &[
-            (
-                Form::Compound,
-                Destination::ScalarObject,
-                ValueClass::Pointer,
-            ),
-            (Form::Step, Destination::ScalarObject, ValueClass::None),
-        ],
-        "pointer-value",
-    ),
-    (
-        &[
-            (Form::Step, Destination::ScalarObject, ValueClass::None),
-            (
-                Form::Declaration,
-                Destination::ScalarObject,
-                ValueClass::Scalar,
-            ),
-        ],
-        "mismatched-form",
-    ),
-    (
-        &[
-            (Form::Step, Destination::ScalarObject, ValueClass::None),
-            (Form::Step, Destination::Unread, ValueClass::None),
-        ],
-        "unread-destination",
-    ),
-];
 
 /// The shared decision vectors (`QCore.ScalarStatementForms.vectors`):
 /// form, destination, value, and the reason (`""` for an admission).
@@ -854,12 +782,89 @@ mod tests {
         });
     }
 
+    /// Card FQ-20: the single-source comma table
+    /// (`tests/vectors/scalar_statement_forms.vectors.json`), shared with
+    /// `QCore.Vectors.ScalarStatementFormsVectors`.
     #[test]
     fn the_comma_vectors_hold() {
-        for (operands, reason) in COMMA_VECTORS {
-            let decided = decide_comma(operands).map_or_else(Refusal::reason, |()| "");
-            assert_eq!(decided, *reason, "{operands:?}");
+        use crate::decision_vectors;
+        fn form(name: &str) -> Form {
+            match name {
+                "step" => Form::Step,
+                "compound" => Form::Compound,
+                "assignment" => Form::Assignment,
+                "declaration" => Form::Declaration,
+                "declarators" => Form::Declarators,
+                "typeDeclaration" => Form::TypeDeclaration,
+                other => panic!("unknown form `{other}`"),
+            }
         }
+        fn destination(name: &str) -> Destination {
+            match name {
+                "scalarObject" => Destination::ScalarObject,
+                "scalarPath" => Destination::ScalarPath,
+                "noObject" => Destination::NoObject,
+                "pointer" => Destination::Pointer,
+                "volatile" => Destination::Volatile,
+                "aggregate" => Destination::Aggregate,
+                "shadowed" => Destination::Shadowed,
+                "static" => Destination::Static,
+                "protectedFormal" => Destination::ProtectedFormal,
+                "variablyModified" => Destination::VariablyModified,
+                "inlineRecordObject" => Destination::InlineRecordObject,
+                "unread" => Destination::Unread,
+                other => panic!("unknown destination `{other}`"),
+            }
+        }
+        fn value(name: &str) -> ValueClass {
+            match name {
+                "none" => ValueClass::None,
+                "scalar" => ValueClass::Scalar,
+                "pointer" => ValueClass::Pointer,
+                "evaluatedQuery" => ValueClass::EvaluatedQuery,
+                "unread" => ValueClass::Unread,
+                other => panic!("unknown value class `{other}`"),
+            }
+        }
+        // The Lean `CommaOutcome` constructor of each outcome.
+        fn outcome(decided: Result<(), Refusal>) -> &'static str {
+            match decided {
+                Ok(()) => "admitted",
+                Err(Refusal::PointerDestination) => "pointerDestination",
+                Err(Refusal::PointerValue) => "pointerValue",
+                Err(Refusal::Volatile) => "volatile",
+                Err(Refusal::Aggregate) => "aggregate",
+                Err(Refusal::InlineRecordObject) => "inlineRecordObject",
+                Err(Refusal::VariablyModified) => "variablyModified",
+                Err(Refusal::StaticStorage) => "staticStorage",
+                Err(Refusal::ShadowedName) => "shadowedName",
+                Err(Refusal::ProtectedFormal) => "protectedFormal",
+                Err(Refusal::UnreadDestination) => "unreadDestination",
+                Err(Refusal::UnreadValue) => "unreadValue",
+                Err(Refusal::Mismatched) => "mismatched",
+            }
+        }
+        let vf = decision_vectors::VectorFile::from_json(include_str!(
+            "../tests/vectors/scalar_statement_forms.vectors.json"
+        ));
+        let mut harness = vf.harness();
+        harness.assert_table(
+            "comma",
+            |row| {
+                let forms = row.str_list("forms");
+                let destinations = row.str_list("destinations");
+                let values = row.str_list("values");
+                assert!(forms.len() == destinations.len() && forms.len() == values.len());
+                let operands = forms
+                    .iter()
+                    .zip(destinations.iter().zip(values.iter()))
+                    .map(|(f, (d, v))| (form(f), destination(d), value(v)))
+                    .collect::<Vec<Operand>>();
+                outcome(decide_comma(&operands))
+            },
+            decision_vectors::VectorRow::expected_str,
+        );
+        harness.finish();
     }
 
     #[test]

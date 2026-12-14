@@ -56,8 +56,9 @@ statement or `for` clause refused it with one of five lexical refusals.
   admits a clause of at least two operands only when each is a step,
   compound or plain assignment that `decide` admits
   (`comma_admits_only_admitted_operands`), so one refused operand refuses
-  the clause (`a_refused_operand_refuses_the_comma`); the Rust table
-  `COMMA_VECTORS` is `commaVectors` (`comma_vectors_hold`). The clause's
+  the clause (`a_refused_operand_refuses_the_comma`); the Rust and Lean
+  share the generated table `QCore.Vectors.ScalarStatementFormsVectors`
+  (`comma_vectors_hold`, `comma_outcome_admitted_iff`). The clause's
   concrete post-state is a run of its operands' nodes in order
   (`comma_is_sequential`, C11 6.5.17p2) and preserves the frame
   (`comma_preserves_frame`).
@@ -405,25 +406,43 @@ def decideOperands : List (Form × Destination × ValueClass) → Option Refusal
 def decideComma (operands : List (Form × Destination × ValueClass)) : Option Refusal :=
   if operands.length < 2 then some .mismatched else decideOperands operands
 
-abbrev CommaVector := List (Form × Destination × ValueClass) × Option Refusal
+/-- The clause's outcome as one enumeration (`admitted`, or the refusal),
+the output of the generated `QCore.Vectors.ScalarStatementFormsVectors`
+table, which the Rust `decide_comma` shares
+(`crates/qcore-c-gateway/tests/vectors/scalar_statement_forms.vectors.json`). -/
+inductive CommaOutcome where
+  | admitted | pointerDestination | pointerValue | volatile | aggregate | inlineRecordObject
+  | variablyModified | staticStorage | shadowedName | protectedFormal
+  | unreadDestination | unreadValue | mismatched
+  deriving DecidableEq, Repr
 
-/-- The Rust table `COMMA_VECTORS`, row for row. -/
-def commaVectors : List CommaVector := [
-  ([(.step, .scalarObject, .none), (.step, .scalarObject, .none)], none),
-  ([(.assignment, .scalarObject, .scalar), (.compound, .scalarPath, .scalar),
-    (.step, .scalarObject, .none)], none),
-  ([(.step, .scalarObject, .none)], some .mismatched),
-  ([], some .mismatched),
-  ([(.step, .scalarObject, .none), (.step, .pointer, .none)], some .pointerDestination),
-  ([(.step, .volatile, .none), (.step, .pointer, .none)], some .volatile),
-  ([(.compound, .scalarObject, .pointer), (.step, .scalarObject, .none)], some .pointerValue),
-  ([(.step, .scalarObject, .none), (.declaration, .scalarObject, .scalar)], some .mismatched),
-  ([(.step, .scalarObject, .none), (.step, .unread, .none)], some .unreadDestination)
-]
+def outcomeOf : Option Refusal → CommaOutcome
+  | none => .admitted
+  | some .pointerDestination => .pointerDestination
+  | some .pointerValue => .pointerValue
+  | some .volatile => .volatile
+  | some .aggregate => .aggregate
+  | some .inlineRecordObject => .inlineRecordObject
+  | some .variablyModified => .variablyModified
+  | some .staticStorage => .staticStorage
+  | some .shadowedName => .shadowedName
+  | some .protectedFormal => .protectedFormal
+  | some .unreadDestination => .unreadDestination
+  | some .unreadValue => .unreadValue
+  | some .mismatched => .mismatched
 
-theorem comma_vectors_hold :
-    commaVectors.all (fun v => decideComma v.1 == v.2) = true := by
-  decide
+/-- `decideComma` over the operands' three class lists, position by position
+(the vector table's call shape). -/
+def decideCommaOutcome (forms : List Form) (destinations : List Destination)
+    (values : List ValueClass) : CommaOutcome :=
+  outcomeOf (decideComma (forms.zip (destinations.zip values)))
+
+/-- `admitted` is exactly `decideComma`'s admission. -/
+theorem comma_outcome_admitted_iff (ops : List (Form × Destination × ValueClass)) :
+    outcomeOf (decideComma ops) = .admitted ↔ decideComma ops = none := by
+  cases h : decideComma ops with
+  | none => simp [outcomeOf]
+  | some r => cases r <;> simp [outcomeOf]
 
 theorem operands_admitted_each :
     ∀ {ops : List (Form × Destination × ValueClass)}, decideOperands ops = none →

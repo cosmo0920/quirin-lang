@@ -12766,8 +12766,8 @@ that only when every arriving edge has it.
     `compound_is_assignment`, `named_store_refines_forget`,
     `declarators_are_sequential`, `runs_preserve_frame`,
     `a_released_base_has_no_write`, `comma_admits_only_admitted_operands`,
-    `comma_is_sequential`), bound to `VECTORS` and `COMMA_VECTORS` by
-    shared-vector tests; [report](../reports/archive/language-and-tooling/scalar-statement-forms/README.md).
+    `comma_is_sequential`), bound to `VECTORS` and the single-source
+    `tests/vectors/scalar_statement_forms.vectors.json` by shared-vector tests; [report](../reports/archive/language-and-tooling/scalar-statement-forms/README.md).
 
 <a id="constraint-42"></a>
 
