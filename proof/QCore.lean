@@ -695,6 +695,7 @@ import QCore.TypedSourceOperators
 import QCore.TypedSourcePathBudget
 import QCore.TypedSourceRegion
 import QCore.TypedefAggregateBase
+import QCore.TypedefAliasMemberAddress
 import QCore.TypedefProjection
 import QCore.TypedefScalarElement
 import QCore.UncastReturnAttribution
@@ -737,6 +738,7 @@ import QCore.Vectors.ScalarNoOpAliasReadVectors
 import QCore.Vectors.StatementExpressionsVectors
 import QCore.Vectors.TypeQueryAndScalarForgetVectors
 import QCore.Vectors.TypedActualCastSizeofVectors
+import QCore.Vectors.TypedefAliasMemberAddressVectors
 import QCore.Vectors.ValueConnectivesVectors
 import QCore.Vectors.VariadicNestedSiblingsVectors
 import QCore.VerdictSemigroup
