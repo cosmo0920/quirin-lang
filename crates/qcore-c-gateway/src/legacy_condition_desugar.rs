@@ -1437,15 +1437,17 @@ impl CfgBuilder {
         &mut self,
         plan: &ConditionPlan,
         line: usize,
-        init: Option<&(LegacyInstruction, usize)>,
-        increment: Option<&(LegacyInstruction, usize)>,
+        (init, init_rest): (Option<&(LegacyInstruction, usize)>, &[LegacyInstruction]),
+        (increment, increment_rest): (Option<&(LegacyInstruction, usize)>, &[LegacyInstruction]),
         body: &[Statement],
         continuation: LegacyNodeId,
     ) -> LegacyNodeId {
         let ids = self.allocate_plan(plan, line);
         let header = ids[plan.entry];
+        // Card FQ-20: a comma clause's further operands follow its node.
         let increment_entry = increment.map_or(header, |(instruction, line)| {
-            self.push(instruction.clone(), vec![header], *line, false)
+            let rest_entry = self.push_clause_rest(increment_rest, *line, header);
+            self.push(instruction.clone(), vec![rest_entry], *line, false)
         });
         self.break_targets.push(continuation);
         self.continue_targets.push(increment_entry);
@@ -1454,7 +1456,8 @@ impl CfgBuilder {
         self.break_targets.pop();
         self.connect_plan(plan, &ids, &[body_entry], Some(continuation), true);
         init.map_or(header, |(instruction, line)| {
-            self.push(instruction.clone(), vec![header], *line, false)
+            let rest_entry = self.push_clause_rest(init_rest, *line, header);
+            self.push(instruction.clone(), vec![rest_entry], *line, false)
         })
     }
 

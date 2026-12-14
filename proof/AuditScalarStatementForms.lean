@@ -17,7 +17,7 @@ import QCore.ScalarStatementForms
 /-! Card **SCALAR-STATEMENT-FORMS** (round 26 E): Clang-typed scalar
 statement forms (gateway rule 41).
 
-Five directions are audited.
+Six directions are audited.
 
 **The decision.** The Rust table `VECTORS` is `vectors`
 (`decision_vectors_hold`); an admission needs a scalar destination or a
@@ -34,6 +34,11 @@ stores in order; a type declaration runs nothing.
 
 **Frame preservation.** Every lowering leaves the pointer bindings and the
 owed set unchanged; an owed object stays owed; a released base has no write.
+
+**A comma of forms in a `for` clause** (card FQ-20). `COMMA_VECTORS` is
+`commaVectors`; an admitted comma has two or more operands, each admitted on
+its own, so one refused operand refuses it; the clause is its operands'
+nodes in order and preserves the frame.
 
 **Never `Safe` by declining.**
 
@@ -69,6 +74,16 @@ and the shared-vector test of `scalar_statement_forms.rs`. -/
 #print axioms QCore.ScalarStatementForms.runs_preserve_frame
 #print axioms QCore.ScalarStatementForms.an_owned_object_stays_owed
 #print axioms QCore.ScalarStatementForms.a_released_base_has_no_write
+
+-- A comma of forms in a `for` clause (card FQ-20).
+#print axioms QCore.ScalarStatementForms.comma_vectors_hold
+#print axioms QCore.ScalarStatementForms.operands_admitted_each
+#print axioms QCore.ScalarStatementForms.comma_admits_only_admitted_operands
+#print axioms QCore.ScalarStatementForms.a_refused_operand_refuses_the_comma
+#print axioms QCore.ScalarStatementForms.a_single_operand_is_no_comma
+#print axioms QCore.ScalarStatementForms.operand_refines_lowering
+#print axioms QCore.ScalarStatementForms.comma_is_sequential
+#print axioms QCore.ScalarStatementForms.comma_preserves_frame
 
 -- Never Safe.
 #print axioms QCore.ScalarStatementForms.a_declined_statement_is_never_safe

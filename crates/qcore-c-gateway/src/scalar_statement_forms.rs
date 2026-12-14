@@ -220,6 +220,103 @@ pub(crate) fn decide(
     }
 }
 
+/// One comma operand's classes: its form, destination and value.
+pub(crate) type Operand = (Form, Destination, ValueClass);
+
+/// Card **FQ-20** (`SCALAR-FORMS-FOR-CLAUSE-COMMA`): the decision on a comma
+/// of a `for` clause, `E1, E2, …` (`QCore.ScalarStatementForms.decideComma`).
+/// C11 6.5.17p2 evaluates the left operand as a void expression with a
+/// sequence point before the right one, and 6.8.5.3p1 evaluates the clause
+/// itself as a void expression, so the clause is its operands' stores in
+/// order. It is admitted only when it has at least two operands, each one is
+/// a step, compound assignment or plain assignment, and each one is admitted
+/// by [`decide`]; the first refusal, in operand order, is the clause's.
+pub(crate) fn decide_comma(operands: &[Operand]) -> Result<(), Refusal> {
+    if operands.len() < 2 {
+        return Err(Refusal::Mismatched);
+    }
+    for (form, destination, value) in operands {
+        if !matches!(form, Form::Step | Form::Compound | Form::Assignment) {
+            return Err(Refusal::Mismatched);
+        }
+        decide(*form, *destination, *value)?;
+    }
+    Ok(())
+}
+
+/// The shared comma vectors (`QCore.ScalarStatementForms.commaVectors`): the
+/// operands, and the reason (`""` for an admission).
+#[cfg(test)]
+pub(crate) const COMMA_VECTORS: &[(&[Operand], &str)] = &[
+    (
+        &[
+            (Form::Step, Destination::ScalarObject, ValueClass::None),
+            (Form::Step, Destination::ScalarObject, ValueClass::None),
+        ],
+        "",
+    ),
+    (
+        &[
+            (
+                Form::Assignment,
+                Destination::ScalarObject,
+                ValueClass::Scalar,
+            ),
+            (Form::Compound, Destination::ScalarPath, ValueClass::Scalar),
+            (Form::Step, Destination::ScalarObject, ValueClass::None),
+        ],
+        "",
+    ),
+    (
+        &[(Form::Step, Destination::ScalarObject, ValueClass::None)],
+        "mismatched-form",
+    ),
+    (&[], "mismatched-form"),
+    (
+        &[
+            (Form::Step, Destination::ScalarObject, ValueClass::None),
+            (Form::Step, Destination::Pointer, ValueClass::None),
+        ],
+        "pointer-destination",
+    ),
+    (
+        &[
+            (Form::Step, Destination::Volatile, ValueClass::None),
+            (Form::Step, Destination::Pointer, ValueClass::None),
+        ],
+        "volatile-object",
+    ),
+    (
+        &[
+            (
+                Form::Compound,
+                Destination::ScalarObject,
+                ValueClass::Pointer,
+            ),
+            (Form::Step, Destination::ScalarObject, ValueClass::None),
+        ],
+        "pointer-value",
+    ),
+    (
+        &[
+            (Form::Step, Destination::ScalarObject, ValueClass::None),
+            (
+                Form::Declaration,
+                Destination::ScalarObject,
+                ValueClass::Scalar,
+            ),
+        ],
+        "mismatched-form",
+    ),
+    (
+        &[
+            (Form::Step, Destination::ScalarObject, ValueClass::None),
+            (Form::Step, Destination::Unread, ValueClass::None),
+        ],
+        "unread-destination",
+    ),
+];
+
 /// The shared decision vectors (`QCore.ScalarStatementForms.vectors`):
 /// form, destination, value, and the reason (`""` for an admission).
 #[cfg(test)]
@@ -419,6 +516,29 @@ pub(crate) fn candidate(node: &Value) -> bool {
         "BinaryOperator" => node["opcode"].as_str() == Some("="),
         _ => false,
     }
+}
+
+/// Card **FQ-20**: the node kinds a `for` clause is matched to: a statement
+/// candidate, or a comma (`BinaryOperator` `,`), whose operands
+/// [`comma_operands`] reads.
+pub(crate) fn clause_candidate(node: &Value) -> bool {
+    candidate(node) || (kind(node) == "BinaryOperator" && node["opcode"].as_str() == Some(","))
+}
+
+/// The operands of a comma node in evaluation order (C11 6.5.17: the
+/// operator associates left, so `a, b, c` is `(a, b), c`), `None` for any
+/// other node. A parenthesised operand is not flattened: it is read as its
+/// own node, which no form matches.
+pub(crate) fn comma_operands(node: &Value) -> Option<Vec<&Value>> {
+    if kind(node) != "BinaryOperator" || node["opcode"].as_str() != Some(",") {
+        return None;
+    }
+    let [left, right] = children(node) else {
+        return None;
+    };
+    let mut operands = comma_operands(left).unwrap_or_else(|| vec![left]);
+    operands.push(right);
+    Some(operands)
 }
 
 /// The shape of one matched node, `None` for any other node.
@@ -711,6 +831,35 @@ mod tests {
                 )
             );
         });
+    }
+
+    /// Card FQ-20: rule 41 on reads a `for`-clause comma as its operands in
+    /// order; off, the clause keeps its step refusal byte for byte.
+    #[test]
+    fn off_a_comma_clause_keeps_its_refusal() {
+        if crate::clang_command().is_err() {
+            return;
+        }
+        let body = "int w(char *out) { int c = 0; int j; \
+            for (j = 5; j > 0; j--, c++) { out[c] = 'a'; } return c; }";
+        assert_eq!(outcome(body), ("Safe", Vec::new()));
+        with_rules_off("41", || {
+            assert_eq!(
+                outcome(body),
+                (
+                    "Unknown",
+                    vec!["unmodeled increment or decrement expression".to_owned()]
+                )
+            );
+        });
+    }
+
+    #[test]
+    fn the_comma_vectors_hold() {
+        for (operands, reason) in COMMA_VECTORS {
+            let decided = decide_comma(operands).map_or_else(Refusal::reason, |()| "");
+            assert_eq!(decided, *reason, "{operands:?}");
+        }
     }
 
     #[test]

@@ -392,7 +392,6 @@ LEGACY_UNLOCKED_GATEWAY_TESTS = frozenset({
     "scalar_precedence",
     "scalar_read_identity",
     "scalar_route_exit_edge",
-    "scalar_statement_forms",
     "serve_forwarded_callback_formals",
     "settled_leak_joined",
     "settled_leak_other_refusal",

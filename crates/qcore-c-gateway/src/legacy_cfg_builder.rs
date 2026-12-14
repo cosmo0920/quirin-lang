@@ -323,6 +323,8 @@ impl CfgBuilder {
                 condition_plan,
                 increment,
                 list_step,
+                init_rest,
+                increment_rest,
                 body,
             } => {
                 // Card W44-BRANCH-CONDITION-CALLS. A counted loop requires a
@@ -330,12 +332,16 @@ impl CfgBuilder {
                 // W45-FB-BACKLOG-CUSTODY: neither does a list iteration, whose
                 // condition is supported, so a plan never has a `list_step`.
                 debug_assert!(condition_plan.is_none() || list_step.is_none());
+                // Card FQ-20: a counted loop never has a comma clause.
+                debug_assert!(
+                    counted.is_none() || (init_rest.is_empty() && increment_rest.is_empty())
+                );
                 if let Some(plan) = condition_plan {
                     return self.compile_planned_for(
                         plan,
                         *line,
-                        init.as_deref(),
-                        increment.as_deref(),
+                        (init.as_deref(), init_rest),
+                        (increment.as_deref(), increment_rest),
                         body,
                         continuation,
                     );
@@ -378,7 +384,8 @@ impl CfgBuilder {
                         },
                         None => instruction.clone(),
                     };
-                    self.push(instruction, vec![step_target], *line, false)
+                    let rest_entry = self.push_clause_rest(increment_rest, *line, step_target);
+                    self.push(instruction, vec![rest_entry], *line, false)
                 });
                 self.break_targets.push(continuation);
                 self.continue_targets.push(increment_entry);
@@ -397,7 +404,8 @@ impl CfgBuilder {
                 self.nodes[header].loop_exit_edge = (!*condition_always_true).then_some(1);
                 init.as_ref().map_or(header, |clause| {
                     let (instruction, line) = clause.as_ref();
-                    self.push(instruction.clone(), vec![header], *line, false)
+                    let rest_entry = self.push_clause_rest(init_rest, *line, header);
+                    self.push(instruction.clone(), vec![rest_entry], *line, false)
                 })
             }
             Statement::DoWhile {
@@ -573,6 +581,20 @@ impl CfgBuilder {
                 }
             }
         }
+    }
+
+    /// Card FQ-20 (`SCALAR-FORMS-FOR-CLAUSE-COMMA`): the further operands of
+    /// a comma clause, one node each, in order, the last leading to
+    /// `target`; the entry of the chain (`target` when there are none).
+    pub(super) fn push_clause_rest(
+        &mut self,
+        rest: &[LegacyInstruction],
+        line: usize,
+        target: LegacyNodeId,
+    ) -> LegacyNodeId {
+        rest.iter().rev().fold(target, |next, instruction| {
+            self.push(instruction.clone(), vec![next], line, false)
+        })
     }
 
     pub(super) fn push(

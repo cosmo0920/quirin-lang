@@ -536,12 +536,13 @@ impl super::Parser<'_> {
 
     /// Rule 3: a `for` clause's stripped classification, unless its original
     /// spelling carried grouping tokens the stripped one lost and the
-    /// stripped classification admitted it.
+    /// stripped classification admitted it. The clause's instructions, in
+    /// order: one, except a comma rule 41 reads (card FQ-20).
     pub(super) fn classify_for_clause(
         &mut self,
         stripped: &[Token],
         original: Option<&[Token]>,
-    ) -> LegacyInstruction {
+    ) -> Vec<LegacyInstruction> {
         let saved = self.probe_state();
         let instruction = self.classify_simple(stripped);
         // Card SCALAR-STATEMENT-FORMS (rule 41): a clause refused with one of
@@ -559,7 +560,7 @@ impl super::Parser<'_> {
             !stripping_is_faithful(&texts, &self.callee_types)
         });
         if !grouped || matches!(instruction, LegacyInstruction::Unknown { .. }) {
-            return instruction;
+            return vec![instruction];
         }
         self.restore_probe_state(&saved);
         let texts = original
@@ -567,10 +568,10 @@ impl super::Parser<'_> {
             .iter()
             .map(|token| token.text.as_str())
             .collect::<Vec<_>>();
-        LegacyInstruction::Unknown {
+        vec![LegacyInstruction::Unknown {
             description: FOR_CLAUSE_REFUSAL.to_owned(),
             writes: self.refused_writes(&texts),
-        }
+        }]
     }
 }
 
