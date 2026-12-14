@@ -25,6 +25,36 @@ use super::*;
 pub(crate) struct Token {
     pub(crate) text: String,
     pub(crate) line: usize,
+    /// Card TOKENIZER-NEGATIVE-OPERAND-DECREMENT: the tokenizer emits one
+    /// byte per punctuator, so `x--` and `x - -1` both read `-`, `-`. This
+    /// flag is true only on a `+` or `-` the tokenizer emitted right after a
+    /// token of the same spelling with white space or a comment (never only a
+    /// line splice) between them: C11 6.4p4's maximal munch then formed two
+    /// punctuators, never `++` or `--`. Every other token — synthetic and
+    /// rewritten tokens included — carries `false`, which keeps the pair read
+    /// as a step (fail-closed). Serialised only when true, so stored token
+    /// objects without such a pair keep their bytes.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub(crate) separated_sign: bool,
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
+impl Token {
+    /// Card TOKENIZER-NEGATIVE-OPERAND-DECREMENT: whether `pair` is a `++` or
+    /// `--` step. A same-sign pair whose second sign the tokenizer separated
+    /// is binary and unary `+`/`-` (`a - -2000`), not a step.
+    pub(crate) fn is_step_pair(pair: &[Token]) -> bool {
+        matches!(
+            pair,
+            [first, second]
+                if matches!(first.text.as_str(), "+" | "-")
+                    && first.text == second.text
+                    && !second.separated_sign
+        )
+    }
 }
 
 /// Width of a C11 5.1.1.2 phase-2 line splice at `cursor`, if there is one.
@@ -203,6 +233,11 @@ pub(crate) fn tokenize_with_directives(
     // last undeleted new-line. A splice does not restore it: the logical line
     // continues.
     let mut at_logical_line_start = true;
+    // Card TOKENIZER-NEGATIVE-OPERAND-DECREMENT: true once white space, a
+    // comment or a directive has been passed since the last emitted token. A
+    // line splice does not set it: phase 2 deletes the splice before phase 3
+    // forms tokens, so `-\<new-line>-` is `--`.
+    let mut gap = false;
     while cursor < bytes.len() {
         let byte = bytes[cursor];
         if let Some(width) = line_splice_width(bytes, cursor) {
@@ -212,9 +247,12 @@ pub(crate) fn tokenize_with_directives(
             line += 1;
             cursor += 1;
             at_logical_line_start = true;
+            gap = true;
         } else if byte.is_ascii_whitespace() {
             cursor += 1;
+            gap = true;
         } else if byte == b'/' && bytes.get(cursor + 1) == Some(&b'/') {
+            gap = true;
             // A `//` comment is white space that ends at the next *logical*
             // line boundary, so a spliced continuation line stays commented.
             cursor += 2;
@@ -229,6 +267,7 @@ pub(crate) fn tokenize_with_directives(
         } else if byte == b'/' && bytes.get(cursor + 1) == Some(&b'*') {
             // A block comment is white space too. A new-line inside it is a
             // real new-line, so a `#` after it is still line-initial.
+            gap = true;
             cursor += 2;
             while cursor + 1 < bytes.len() && !(bytes[cursor] == b'*' && bytes[cursor + 1] == b'/')
             {
@@ -241,6 +280,7 @@ pub(crate) fn tokenize_with_directives(
             cursor = (cursor + 2).min(bytes.len());
         } else if byte == b'#' && at_logical_line_start {
             // A directive, consumed to the end of its logical line.
+            gap = true;
             let start = cursor;
             while cursor < bytes.len() && bytes[cursor] != b'\n' {
                 if let Some(width) = line_splice_width(bytes, cursor) {
@@ -280,7 +320,9 @@ pub(crate) fn tokenize_with_directives(
             tokens.push(Token {
                 text: "__qcore_literal__".to_owned(),
                 line: token_line,
+                separated_sign: false,
             });
+            gap = false;
         } else if byte.is_ascii_alphabetic() || byte == b'_' {
             at_logical_line_start = false;
             let start = cursor;
@@ -293,7 +335,9 @@ pub(crate) fn tokenize_with_directives(
             tokens.push(Token {
                 text: source[start..cursor].to_owned(),
                 line,
+                separated_sign: false,
             });
+            gap = false;
         } else if byte.is_ascii_digit() {
             at_logical_line_start = false;
             let start = cursor;
@@ -304,16 +348,26 @@ pub(crate) fn tokenize_with_directives(
             tokens.push(Token {
                 text: source[start..cursor].to_owned(),
                 line,
+                separated_sign: false,
             });
+            gap = false;
         } else {
             // Every other byte is its own punctuator, `#` and `##` included:
             // a non-line-initial `#` is a stringification or pasting operator,
             // never a directive introducer.
             at_logical_line_start = false;
+            let text = char::from(byte).to_string();
+            let separated_sign = gap
+                && matches!(byte, b'+' | b'-')
+                && tokens
+                    .last()
+                    .is_some_and(|previous: &Token| previous.text == text);
             tokens.push(Token {
-                text: char::from(byte).to_string(),
+                text,
                 line,
+                separated_sign,
             });
+            gap = false;
             cursor += 1;
         }
     }

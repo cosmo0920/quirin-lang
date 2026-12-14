@@ -254,6 +254,7 @@ impl Parser<'_> {
             residual.push(Token {
                 text: text.to_owned(),
                 line: tokens[start].line,
+                separated_sign: false,
             });
         }
         residual.extend_from_slice(&tokens[end..]);

@@ -86,6 +86,7 @@ fn synthetic(text: &str, line: usize) -> Token {
     Token {
         text: text.to_owned(),
         line,
+        separated_sign: false,
     }
 }
 

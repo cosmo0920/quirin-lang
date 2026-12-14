@@ -1211,6 +1211,7 @@ mod mention_tests {
                 let token = Token {
                     text: text.to_owned(),
                     line,
+                    separated_sign: false,
                 };
                 if text == ";" {
                     line += 1;

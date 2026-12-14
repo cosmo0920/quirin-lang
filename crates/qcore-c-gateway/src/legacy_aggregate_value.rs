@@ -411,6 +411,7 @@ impl Parser<'_> {
                 rewritten.push(Token {
                     text: "0".to_owned(),
                     line: tokens[start].line,
+                    separated_sign: false,
                 });
             } else {
                 rewritten.extend_from_slice(&tokens[start..end]);

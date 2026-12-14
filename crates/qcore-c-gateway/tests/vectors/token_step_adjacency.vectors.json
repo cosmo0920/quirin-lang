@@ -1,0 +1,159 @@
+{
+  "lean_audit": "AuditTokenStepAdjacency.lean",
+  "lean_module": "QCore.TokenStepAdjacency",
+  "module": "token_step_adjacency",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "both_signs"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "same_spelling"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "separated"
+        }
+      ],
+      "lean_fn": "stepDecision",
+      "lean_output_type": "Bool",
+      "name": "step_pair",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "signs_same_separated_no_step",
+          "input": {
+            "both_signs": true,
+            "same_spelling": true,
+            "separated": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "signs_same_adjacent_step",
+          "input": {
+            "both_signs": true,
+            "same_spelling": true,
+            "separated": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "signs_different_separated_no_step",
+          "input": {
+            "both_signs": true,
+            "same_spelling": false,
+            "separated": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "signs_different_adjacent_no_step",
+          "input": {
+            "both_signs": true,
+            "same_spelling": false,
+            "separated": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "not_both_signs_same_separated_no_step",
+          "input": {
+            "both_signs": false,
+            "same_spelling": true,
+            "separated": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "not_both_signs_same_adjacent_no_step",
+          "input": {
+            "both_signs": false,
+            "same_spelling": true,
+            "separated": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "not_both_signs_different_separated_no_step",
+          "input": {
+            "both_signs": false,
+            "same_spelling": false,
+            "separated": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "not_both_signs_different_adjacent_no_step",
+          "input": {
+            "both_signs": false,
+            "same_spelling": false,
+            "separated": false
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "blank_between"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "splice_between"
+        }
+      ],
+      "lean_fn": "lexedPairIsStep",
+      "lean_output_type": "Bool",
+      "name": "lexed_pair",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "no_blank_no_splice_step",
+          "input": {
+            "blank_between": false,
+            "splice_between": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "no_blank_splice_step",
+          "input": {
+            "blank_between": false,
+            "splice_between": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "blank_no_splice_no_step",
+          "input": {
+            "blank_between": true,
+            "splice_between": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "blank_splice_no_step",
+          "input": {
+            "blank_between": true,
+            "splice_between": true
+          }
+        }
+      ]
+    }
+  ]
+}

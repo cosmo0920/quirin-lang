@@ -674,6 +674,7 @@ import QCore.ThreadKeyStatic
 import QCore.ThreadLocalRead
 import QCore.ThreadSyncRoleBinding
 import QCore.TimeoutTeardown
+import QCore.TokenStepAdjacency
 import QCore.TrackedSelfInit
 import QCore.TrackedSelfInitDisjointFrame
 import QCore.Transferability
@@ -742,6 +743,7 @@ import QCore.Vectors.ReturnExpressionEvaluationVectors
 import QCore.Vectors.ScalarGlobalAndMemberAddrVectors
 import QCore.Vectors.ScalarNoOpAliasReadVectors
 import QCore.Vectors.StatementExpressionsVectors
+import QCore.Vectors.TokenStepAdjacencyVectors
 import QCore.Vectors.TypeQueryAndScalarForgetVectors
 import QCore.Vectors.TypedActualCastSizeofVectors
 import QCore.Vectors.TypedefAliasActualVectors

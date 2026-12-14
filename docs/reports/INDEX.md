@@ -770,6 +770,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-18-ag3-errno-return](fq-18-ag3-errno-return/README.md) | FQ-18: `return errno;` as a scalar accessor return |
 
+| [fq-19-tokenizer-negative-operand-decrement](fq-19-tokenizer-negative-operand-decrement/README.md) | FQ-19: `a - -2000` is not a decrement |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |

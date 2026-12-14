@@ -463,25 +463,30 @@ impl Parser<'_> {
             tokens.push(Token {
                 text: name.clone(),
                 line,
+                separated_sign: false,
             });
             tokens.push(Token {
                 text: "=".to_owned(),
                 line,
+                separated_sign: false,
             });
         }
         tokens.push(Token {
             text: callee.clone(),
             line,
+            separated_sign: false,
         });
         tokens.push(Token {
             text: "(".to_owned(),
             line,
+            separated_sign: false,
         });
         for (formal, actual) in actuals.iter().enumerate() {
             if formal > 0 {
                 tokens.push(Token {
                     text: ",".to_owned(),
                     line,
+                    separated_sign: false,
                 });
             }
             let pointer = crate::typed_access_path::is_pointer(actual);
@@ -493,6 +498,7 @@ impl Parser<'_> {
                 tokens.push(Token {
                     text: "0".to_owned(),
                     line,
+                    separated_sign: false,
                 });
             } else if holds_effect(actual) {
                 return Err(format!(
@@ -502,12 +508,17 @@ impl Parser<'_> {
                 let texts = index
                     .node_tokens(actual)
                     .ok_or_else(|| "an actual without tokens".to_owned())?;
-                tokens.extend(texts.into_iter().map(|text| Token { text, line }));
+                tokens.extend(texts.into_iter().map(|text| Token {
+                    text,
+                    line,
+                    separated_sign: false,
+                }));
             }
         }
         tokens.push(Token {
             text: ")".to_owned(),
             line,
+            separated_sign: false,
         });
         if !matches!(elaborated.result, Operand::Void | Operand::Value { .. }) {
             return Ok(None);
@@ -637,6 +648,7 @@ impl Parser<'_> {
                     rewritten.push(Token {
                         text: name.clone(),
                         line: at,
+                        separated_sign: false,
                     });
                     changed = true;
                 }
@@ -644,6 +656,7 @@ impl Parser<'_> {
                     rewritten.push(Token {
                         text: "0".to_owned(),
                         line: at,
+                        separated_sign: false,
                     });
                     changed = true;
                 }
@@ -926,6 +939,7 @@ mod ampersand_run_parity_tests {
             .map(|text| Token {
                 text: text.to_owned(),
                 line: 1,
+                separated_sign: false,
             })
             .collect()
     }

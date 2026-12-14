@@ -657,6 +657,7 @@ impl Parser<'_> {
             .map(|text| Token {
                 text: text.clone(),
                 line: at,
+                separated_sign: false,
             })
             .collect()
     }

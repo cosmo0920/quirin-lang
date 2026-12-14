@@ -200,6 +200,7 @@ impl Parser<'_> {
         let at = |text: &str| Token {
             text: text.to_owned(),
             line,
+            separated_sign: false,
         };
         // The call's tokens with each scalar actual at a `Borrowed` formal (or
         // in a declared data tail) a neutral literal: its reads were lowered
@@ -220,7 +221,11 @@ impl Parser<'_> {
                 let texts = index
                     .node_tokens(actual)
                     .ok_or(Refusal::Unlisted("an actual without tokens"))?;
-                tokens.extend(texts.into_iter().map(|text| Token { text, line }));
+                tokens.extend(texts.into_iter().map(|text| Token {
+                    text,
+                    line,
+                    separated_sign: false,
+                }));
             }
         }
         tokens.push(at(")"));

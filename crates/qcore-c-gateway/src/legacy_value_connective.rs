@@ -301,6 +301,7 @@ impl Parser<'_> {
             vec![Piece::Text(vec![Token {
                 text: text.to_owned(),
                 line: at_line,
+                separated_sign: false,
             }])]
         };
         let arm = |arm: &'r Arm<'a>| pieces(tokens, arm.span, &arm.regions);
