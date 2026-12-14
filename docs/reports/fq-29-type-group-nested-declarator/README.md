@@ -349,4 +349,24 @@ Logs are in the worktree's `private/`; the scoped gate's are in
 | `gateway_verdicts.py check --base 7990ad584` | 0 | 16 locks, 315 tests |
 | `gen_decision_vectors.py --check` | 0 | 28 files |
 | `llp64_fixture_scan.py` over the touched tests | 0 | 0 counted |
-| scoped gate `gate_scope.py --base 7990ad584` | see below | |
+| Windows-target `cargo clippy -p qcore-c-gateway --all-targets --target x86_64-pc-windows-msvc -- -D warnings` | 0 | |
+| `cargo test -p qcore-c-gateway --test adversarial_never_safe` | 0 | 6 passed |
+| scoped gate `gate_scope.py --base 7990ad584` at `8e696241a` | 0 | 8 steps passed |
+
+The scoped gate's steps, through `private/toolchain/env.sh`:
+
+| step | exit | result |
+|---|---:|---|
+| submodules | 0 | 1 submodule |
+| `cargo fmt --all -- --check` | 0 | |
+| `cargo clippy --all-targets -- -D warnings` | 0 | |
+| `check_lean_audits.py` | 0 | 661 audits |
+| `python3 -m unittest discover -s scripts/tests` | 0 | 933 tests |
+| `run_test_binaries.py` | 0 | 771 units, 817 summaries; 11,188 passed, 0 failed, 25 ignored, 152 filtered |
+| `reevaluation_probe` / `reevaluation_followup` | 0 / 0 | |
+
+A first run at `43b4d11a1` was stopped before its Rust suite: its Python step
+failed (2 of 933). `test_adversarial_enrollment` requires every new gateway rule
+to be enrolled in the must-never-be-Safe corpus, and `8e696241a` enrols rule
+74ua (logs in `private/gate-1-aborted/`). Later commits change only this
+report.
