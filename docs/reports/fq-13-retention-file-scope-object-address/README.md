@@ -203,4 +203,38 @@ to the integrator.
 
 ## Gate table
 
-The scoped gate on the final tip follows below.
+All runs use `sh private/toolchain/env.sh python3 scripts/gate_scope.py
+--base bfdd25118 --out <dir>`, never `--full` or `--landing`. Logs are in
+the worktree's `private/`. The second run's `gate.json` is copied to
+[gate.json](gate.json).
+
+| Run | Tip | submodules | fmt | clippy | lean | python | rust-suite | probes |
+|---|---|---|---|---|---|---|---|---|
+| 1 (`private/gate/`) | `e78a79e08` | 0 | 0 | 0 | 0 (654 audits) | 1 (922 tests, 4 failures: unenrolled new suite ×3, stale INDEX) | 101 (761 units, 11079 passed, 2 failed: `onigmo_user_crate_fixtures`, the pinned move) | 0, 0 |
+| 2 (`private/gate2/`) | `c974e071e` | 0 | 0 | 0 | 0 (654 audits) | 0 (922 tests, 0 skipped) | 101 (761 units, 11077 passed, 4 failed in `qcore-audit`, see below) | 0, 0 |
+| `qcore-audit` rerun (`private/rerun-audit/`) | `90b1965b8` | | | | | | RERUN_RESULT | |
+
+Run 1's failures are fixed on the branch: the suite was enrolled in a lock
+(`43c7aa5a9`), the row re-pinned (`cc1867a18`), and the index regenerated.
+All four of run 2's failures (`member_prepass_routes`, `outer_projection`,
+`no_build_cli`, `cycle19_current_command`) came from a commit made during the
+run. This card committed `90b1965b8` at 08:57:05 while those binaries ran.
+The analyser stamps `HEAD` into every report's `evidence_version`, so two
+runs of one test straddled two heads. The decoded diffs differ only in
+`contract-hypothesis-graph.v1:c974e071e…` versus `…:90b1965b8…`, and one
+test lost its freshly relinked `quirin-audit` dylib at the same moment. The
+same four tests passed in run 1. They were rerun alone, with `HEAD` held
+still, under `gate_slot.py rust-suite` (`run_test_binaries.py --no-doc
+--packages qcore-audit`).
+
+Other checks:
+
+| Command | Exit | Result |
+|---|---|---|
+| `gate_slot.py lean -- python3 scripts/check_lean_audits.py` | 0 | 654 Lean audits passed |
+| `gate_slot.py lean -- python3 scripts/gate_lean.py --module QCore.RetentionStaticObject --audit AuditRetentionStaticObject.lean` | 0 | 13 theorems, `[propext]` only |
+| `cargo clippy -p qcore-c-gateway --all-targets --target x86_64-pc-windows-msvc -- -D warnings` | 0 | |
+| LLP64 fixture scan over the card's test diff | 0 | 0 counted, 0 found |
+| `python3 scripts/gateway_verdicts.py check --base bfdd25118` | 0 | 7 locks, 310 suites |
+| `apply_amendments.py integration-amendments.json --check`, `check_report_hygiene.py` | 0, 0 | |
+| measurement runs (base, change) | 0, 0 | see Measured verdict movement |
