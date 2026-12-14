@@ -188,8 +188,10 @@ theorem global_admission_holds_for_every_holder (p : Retained) (h : decide p .gl
     (holder : Holder) : decide p holder = true := by
   cases p <;> cases holder <;> simp_all [decide]
 
-/-- Fluent Bit's `&OnigEncodingUTF_8`, `&OnigSyntaxRuby` are neither a
-string literal nor a null constant: `other`, refused under `global`. -/
+/-- An actual read as `other` is refused under `global`. Fluent Bit's
+`&OnigEncodingUTF_8`, `&OnigSyntaxRuby` were read so until card FQ-13: they
+are now unshadowed file-scope objects of static storage, read as `static`
+and admitted (`QCore.RetentionStaticObject`). -/
 theorem a_file_scope_address_is_refused_under_global : decide .other .global = false := rfl
 
 /-! ## The checker and the firewall -/

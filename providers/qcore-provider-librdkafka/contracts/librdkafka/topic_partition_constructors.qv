@@ -173,3 +173,59 @@ contract {
 //     pointer valid until the list's release, which is false after a later
 //     add: the declaration would admit in the unsafe direction, so it is left
 //     undeclared (registered as a follow-up in the card's report).
+
+// ## A unit-test assertion's condition callee (card FQ-15)
+//
+// Card FQ-15 (follow-up P0-UNIT-TEST-ASSERTION-PATH-LEAKS). ONE TRUSTED
+// ASSUMPTION, pinned to the body read at 66910c10, 1a9b0d532 and 046accf6
+// (`rdunittest_acknowledge.c`, `rdkafka_share_acknowledgement.h`, `rdmap.h`
+// and `rdkafka_partition.c` byte-identical at all three).
+//
+// `ut_ack_get_type` (`rdunittest_acknowledge.c:195-221`, `static`) is the
+// condition of the acknowledge unit tests' `RD_UT_ASSERT`s. Its body:
+//
+//     lookup_key = rd_kafka_topic_partition_new(topic, partition);
+//     batches    = RD_MAP_GET(&rkshare->rkshare_inflight_acks, lookup_key);
+//     rd_kafka_topic_partition_destroy(lookup_key);
+//     if (!batches)
+//             return -99;
+//     RD_LIST_FOREACH(entry, &batches->entries, i) {
+//             if (offset >= entry->start_offset && offset <= entry->end_offset)
+//                     return entry->types[offset - entry->start_offset];
+//     }
+//     return -99;
+//
+// The key it builds is its own and is released before it returns (both calls
+// declared above). `RD_MAP_GET` (`rdmap.h:362-365`) stores the key in the
+// map's scratch member `key`, calls `rd_map_get`, which reads the map
+// through its own compare and hash members, and stores the result in the
+// scratch member `value`. Every typed-map macro writes the scratch members
+// before reading them, so the dangling `key` left after the destroy is never
+// read, and no pointer the caller passed is kept or released: `rkshare` and
+// `topic` (copied by the constructor) are borrowed, `partition` and
+// `offset` are scalars. The result is a scalar: the enumeration
+// `rd_kafka_share_internal_acknowledgement_type` has the negative enumerator
+// `RD_KAFKA_SHARE_INTERNAL_ACK_ACQUIRED = -1`
+// (`rdkafka_share_acknowledgement.h:36-43`), so its type is `int`: `i32`
+// (C04.1). The partition release may run an rk_conf callback, as
+// `rd_kafka_topic_partition_destroy` states, so the declaration names
+// `rk_plugin_callback_closure`.
+//
+// **Feasibility of the failing assertion.** The body returns `-99`, which is
+// none of the enumerators, when the map has no entry for the key or no batch
+// covers `offset`, and otherwise whatever type the covering batch stores. So
+// every `RD_UT_ASSERT(ut_ack_get_type(...) == T, ...)` can fail: the early
+// `return 1` is a path of the function, taken exactly when the test fails
+// (under the analyzer's path reading, P1: the map's content is not modelled).
+// A leak there is a test-failure leak of the unit test's own object, not an
+// upstream defect. ABI: `int32_t` and `int64_t` are `i32` and `i64`.
+extern fn ut_ack_get_type(rkshare: ptr<mut, u8>, topic: ptr<const, u8>, partition: i32, offset: i64) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_premise(rk_plugin_callback_closure, (quant all #f in #ran(#slots(#rk_conf)) \ #loaded_registered: #f in #registered | #defaults && #f in #candidates) && quant all #f in #loaded_registered: #f in #enveloped);
+    ensures normal resource_borrowed(rkshare);
+    ensures normal resource_borrowed(topic);
+    ensures normal resource_borrowed(partition);
+    ensures normal resource_borrowed(offset);
+    ensures normal resource_return_none();
+};

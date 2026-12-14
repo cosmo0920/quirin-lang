@@ -1,0 +1,330 @@
+{
+  "archives": {
+    "libcfl.a": "c64cc91eeef984e5a5bb9b83629592ff7f887753c28476b0420309f9b8b39360",
+    "libfluent-otel-proto.a": "1bf8cbdb658c77eb6f3ceb57cca464a26012da7f67f29b88f3b3f0f5066042d0",
+    "libmpack-static.a": "5c31913457327da759e7a81bc45fb6dfdc0cf353905cd5d37d701ee1cd8c114a",
+    "libxxhash.a": "c7175c7d9ba32143b59c273cebd38c98c6dda563271a512881311ec9ae569d91"
+  },
+  "compiler": "Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "encoder_sha256": "dbd81226eafdea85df5a091805cbc43070465be2ea7e8dd5d3b759f27c48d7ee",
+  "encoder_source": "lib/ctraces/src/ctr_encode_opentelemetry.c",
+  "harness_sha256": "e61cfaea039faca625280995f40701eba79213d9c8af74d7c73a0f045a658354",
+  "pinned_checkout": "66910c10a4d7eafa810b84229cf2dcf7b0f26f97",
+  "runs": [
+    {
+      "array_acquired": 1,
+      "array_caller": "initialize_spans",
+      "array_live_at_return": 1,
+      "element_caller": "initialize_span",
+      "elements": 1,
+      "elements_acquired": 0,
+      "elements_live_at_return": 0,
+      "exit": 0,
+      "fail_ordinal": 1,
+      "injected": true,
+      "injected_caller": "initialize_span",
+      "loop": "spans",
+      "lsan_leaks": [
+        {
+          "bytes": 8,
+          "encoder_frames": [
+            {
+              "function": "initialize_spans",
+              "line": 841
+            },
+            {
+              "function": "set_spans",
+              "line": 876
+            }
+          ],
+          "kind": "direct",
+          "objects": 1
+        }
+      ],
+      "lsan_leaks_reported": true,
+      "result_null": true,
+      "scenario": "spans_fail_first"
+    },
+    {
+      "array_acquired": 1,
+      "array_caller": "initialize_spans",
+      "array_live_at_return": 0,
+      "element_caller": "initialize_span",
+      "elements": 2,
+      "elements_acquired": 1,
+      "elements_live_at_return": 0,
+      "exit": 0,
+      "fail_ordinal": 2,
+      "injected": true,
+      "injected_caller": "initialize_span",
+      "loop": "spans",
+      "lsan_leaks": [],
+      "lsan_leaks_reported": false,
+      "result_null": true,
+      "scenario": "spans_fail_second"
+    },
+    {
+      "array_acquired": 1,
+      "array_caller": "initialize_spans",
+      "array_live_at_return": 1,
+      "element_caller": "initialize_span",
+      "elements": 1,
+      "elements_acquired": 1,
+      "elements_live_at_return": 1,
+      "exit": 0,
+      "fail_ordinal": 0,
+      "injected": false,
+      "injected_caller": "",
+      "loop": "spans",
+      "lsan_leaks": [],
+      "lsan_leaks_reported": false,
+      "result_null": false,
+      "scenario": "spans_no_failure"
+    },
+    {
+      "array_acquired": 1,
+      "array_caller": "initialize_scope_spans",
+      "array_live_at_return": 1,
+      "element_caller": "initialize_scope_span",
+      "elements": 1,
+      "elements_acquired": 0,
+      "elements_live_at_return": 0,
+      "exit": 0,
+      "fail_ordinal": 1,
+      "injected": true,
+      "injected_caller": "initialize_scope_span",
+      "loop": "scope_spans",
+      "lsan_leaks": [
+        {
+          "bytes": 8,
+          "encoder_frames": [
+            {
+              "function": "initialize_scope_spans",
+              "line": 947
+            },
+            {
+              "function": "set_scope_spans",
+              "line": 984
+            }
+          ],
+          "kind": "direct",
+          "objects": 1
+        }
+      ],
+      "lsan_leaks_reported": true,
+      "result_null": true,
+      "scenario": "scope_fail_first"
+    },
+    {
+      "array_acquired": 1,
+      "array_caller": "initialize_scope_spans",
+      "array_live_at_return": 0,
+      "element_caller": "initialize_scope_span",
+      "elements": 2,
+      "elements_acquired": 1,
+      "elements_live_at_return": 1,
+      "exit": 0,
+      "fail_ordinal": 2,
+      "injected": true,
+      "injected_caller": "initialize_scope_span",
+      "loop": "scope_spans",
+      "lsan_leaks": [
+        {
+          "bytes": 56,
+          "encoder_frames": [
+            {
+              "function": "initialize_scope_span",
+              "line": 960
+            },
+            {
+              "function": "set_scope_spans",
+              "line": 994
+            }
+          ],
+          "kind": "direct",
+          "objects": 1
+        },
+        {
+          "bytes": 200,
+          "encoder_frames": [
+            {
+              "function": "initialize_span",
+              "line": 854
+            },
+            {
+              "function": "set_spans",
+              "line": 886
+            },
+            {
+              "function": "set_scope_spans",
+              "line": 1010
+            }
+          ],
+          "kind": "indirect",
+          "objects": 1
+        },
+        {
+          "bytes": 40,
+          "encoder_frames": [
+            {
+              "function": "otel_span_set_status",
+              "line": 752
+            },
+            {
+              "function": "set_span",
+              "line": 828
+            },
+            {
+              "function": "set_spans",
+              "line": 894
+            },
+            {
+              "function": "set_scope_spans",
+              "line": 1010
+            }
+          ],
+          "kind": "indirect",
+          "objects": 1
+        },
+        {
+          "bytes": 8,
+          "encoder_frames": [
+            {
+              "function": "initialize_spans",
+              "line": 841
+            },
+            {
+              "function": "set_spans",
+              "line": 876
+            },
+            {
+              "function": "set_scope_spans",
+              "line": 1010
+            }
+          ],
+          "kind": "indirect",
+          "objects": 1
+        },
+        {
+          "bytes": 1,
+          "encoder_frames": [
+            {
+              "function": "set_events_from_ctr",
+              "line": 711
+            },
+            {
+              "function": "otel_span_set_events",
+              "line": 726
+            },
+            {
+              "function": "set_span",
+              "line": 832
+            },
+            {
+              "function": "set_spans",
+              "line": 894
+            },
+            {
+              "function": "set_scope_spans",
+              "line": 1010
+            }
+          ],
+          "kind": "indirect",
+          "objects": 1
+        },
+        {
+          "bytes": 1,
+          "encoder_frames": [
+            {
+              "function": "otel_span_set_links",
+              "line": 778
+            },
+            {
+              "function": "set_span",
+              "line": 834
+            },
+            {
+              "function": "set_spans",
+              "line": 894
+            },
+            {
+              "function": "set_scope_spans",
+              "line": 1010
+            }
+          ],
+          "kind": "indirect",
+          "objects": 1
+        },
+        {
+          "bytes": 1,
+          "encoder_frames": [
+            {
+              "function": "otlp_kvpair_list_initialize",
+              "line": 123
+            },
+            {
+              "function": "ctr_kvlist_to_otlp_kvpair_list",
+              "line": 317
+            },
+            {
+              "function": "set_attributes_from_ctr",
+              "line": 539
+            },
+            {
+              "function": "otel_span_set_attributes",
+              "line": 675
+            },
+            {
+              "function": "set_span",
+              "line": 830
+            },
+            {
+              "function": "set_spans",
+              "line": 894
+            },
+            {
+              "function": "set_scope_spans",
+              "line": 1010
+            }
+          ],
+          "kind": "indirect",
+          "objects": 1
+        }
+      ],
+      "lsan_leaks_reported": true,
+      "result_null": true,
+      "scenario": "scope_fail_second"
+    },
+    {
+      "array_acquired": 1,
+      "array_caller": "initialize_scope_spans",
+      "array_live_at_return": 1,
+      "element_caller": "initialize_scope_span",
+      "elements": 1,
+      "elements_acquired": 1,
+      "elements_live_at_return": 1,
+      "exit": 0,
+      "fail_ordinal": 0,
+      "injected": false,
+      "injected_caller": "",
+      "loop": "scope_spans",
+      "lsan_leaks": [],
+      "lsan_leaks_reported": false,
+      "result_null": false,
+      "scenario": "scope_no_failure"
+    }
+  ],
+  "sanitize": [
+    "-fsanitize=address",
+    "-fno-omit-frame-pointer",
+    "-O0",
+    "-g"
+  ],
+  "schema": "quirin-fq14-alloc-failure-witness/1",
+  "wrapped": [
+    "calloc",
+    "malloc",
+    "realloc",
+    "free"
+  ]
+}

@@ -1,0 +1,157 @@
+{
+  "cases": {
+    "block_extern": {
+      "contracts": "retained_by",
+      "contracts_sha256": "c73bc2eddf58c5c028eeede5e7565f37d2df283f97dad23d4a563d59867368b0",
+      "diagnostics": [
+        "unsupported:call to `r_global` retains `& G_STATIC` in `global`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "block_extern",
+      "rule_citation": null,
+      "source_sha256": "75a1e31a777eba2f87d58d59dfc909fc0b6f9fdca310fe5faeabaee87f32d174",
+      "verdict": "Unknown"
+    },
+    "block_static": {
+      "contracts": "retained_by",
+      "contracts_sha256": "c73bc2eddf58c5c028eeede5e7565f37d2df283f97dad23d4a563d59867368b0",
+      "diagnostics": [
+        "unsupported:call to `r_global` retains `& block_object` in `global`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "block_static",
+      "rule_citation": null,
+      "source_sha256": "75a1e31a777eba2f87d58d59dfc909fc0b6f9fdca310fe5faeabaee87f32d174",
+      "verdict": "Unknown"
+    },
+    "cast_global": {
+      "contracts": "retained_by",
+      "contracts_sha256": "c73bc2eddf58c5c028eeede5e7565f37d2df283f97dad23d4a563d59867368b0",
+      "diagnostics": [
+        "unsupported:call to `r_global` retains `( const char * ) & I_GLOBAL` in `global`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "cast_global",
+      "rule_citation": null,
+      "source_sha256": "75a1e31a777eba2f87d58d59dfc909fc0b6f9fdca310fe5faeabaee87f32d174",
+      "verdict": "Unknown"
+    },
+    "extern_global_inner_parentheses": {
+      "contracts": "retained_by",
+      "contracts_sha256": "c73bc2eddf58c5c028eeede5e7565f37d2df283f97dad23d4a563d59867368b0",
+      "diagnostics": [],
+      "entry": "extern_global_inner_parentheses",
+      "rule_citation": null,
+      "source_sha256": "75a1e31a777eba2f87d58d59dfc909fc0b6f9fdca310fe5faeabaee87f32d174",
+      "verdict": "Safe"
+    },
+    "formal_shadow": {
+      "contracts": "retained_by",
+      "contracts_sha256": "c73bc2eddf58c5c028eeede5e7565f37d2df283f97dad23d4a563d59867368b0",
+      "diagnostics": [
+        "unsupported:call to `r_global` retains `& G_STATIC` in `global`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "formal_shadow",
+      "rule_citation": null,
+      "source_sha256": "75a1e31a777eba2f87d58d59dfc909fc0b6f9fdca310fe5faeabaee87f32d174",
+      "verdict": "Unknown"
+    },
+    "internal_global_parenthesised": {
+      "contracts": "retained_by",
+      "contracts_sha256": "c73bc2eddf58c5c028eeede5e7565f37d2df283f97dad23d4a563d59867368b0",
+      "diagnostics": [],
+      "entry": "internal_global_parenthesised",
+      "rule_citation": null,
+      "source_sha256": "75a1e31a777eba2f87d58d59dfc909fc0b6f9fdca310fe5faeabaee87f32d174",
+      "verdict": "Safe"
+    },
+    "later_block_shadow": {
+      "contracts": "retained_by",
+      "contracts_sha256": "c73bc2eddf58c5c028eeede5e7565f37d2df283f97dad23d4a563d59867368b0",
+      "diagnostics": [
+        "unsupported:call to `r_global` retains `& G_STATIC` in `global`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "later_block_shadow",
+      "rule_citation": null,
+      "source_sha256": "75a1e31a777eba2f87d58d59dfc909fc0b6f9fdca310fe5faeabaee87f32d174",
+      "verdict": "Unknown"
+    },
+    "local_shadow": {
+      "contracts": "retained_by",
+      "contracts_sha256": "c73bc2eddf58c5c028eeede5e7565f37d2df283f97dad23d4a563d59867368b0",
+      "diagnostics": [
+        "unsupported:call to `r_global` retains `& G_STATIC` in `global`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "local_shadow",
+      "rule_citation": null,
+      "source_sha256": "75a1e31a777eba2f87d58d59dfc909fc0b6f9fdca310fe5faeabaee87f32d174",
+      "verdict": "Unknown"
+    },
+    "member_global": {
+      "contracts": "retained_by",
+      "contracts_sha256": "c73bc2eddf58c5c028eeede5e7565f37d2df283f97dad23d4a563d59867368b0",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "member_global",
+      "rule_citation": null,
+      "source_sha256": "75a1e31a777eba2f87d58d59dfc909fc0b6f9fdca310fe5faeabaee87f32d174",
+      "verdict": "Unknown"
+    },
+    "redeclared_global": {
+      "contracts": "retained_by",
+      "contracts_sha256": "c73bc2eddf58c5c028eeede5e7565f37d2df283f97dad23d4a563d59867368b0",
+      "diagnostics": [],
+      "entry": "redeclared_global",
+      "rule_citation": null,
+      "source_sha256": "75a1e31a777eba2f87d58d59dfc909fc0b6f9fdca310fe5faeabaee87f32d174",
+      "verdict": "Safe"
+    },
+    "static_global": {
+      "contracts": "retained_by",
+      "contracts_sha256": "c73bc2eddf58c5c028eeede5e7565f37d2df283f97dad23d4a563d59867368b0",
+      "diagnostics": [],
+      "entry": "static_global",
+      "rule_citation": null,
+      "source_sha256": "75a1e31a777eba2f87d58d59dfc909fc0b6f9fdca310fe5faeabaee87f32d174",
+      "verdict": "Safe"
+    },
+    "static_in_caller_holder": {
+      "contracts": "retained_by",
+      "contracts_sha256": "c73bc2eddf58c5c028eeede5e7565f37d2df283f97dad23d4a563d59867368b0",
+      "diagnostics": [],
+      "entry": "static_in_caller_holder",
+      "rule_citation": null,
+      "source_sha256": "75a1e31a777eba2f87d58d59dfc909fc0b6f9fdca310fe5faeabaee87f32d174",
+      "verdict": "Safe"
+    },
+    "static_in_frame_holder": {
+      "contracts": "retained_by",
+      "contracts_sha256": "c73bc2eddf58c5c028eeede5e7565f37d2df283f97dad23d4a563d59867368b0",
+      "diagnostics": [],
+      "entry": "static_in_frame_holder",
+      "rule_citation": null,
+      "source_sha256": "75a1e31a777eba2f87d58d59dfc909fc0b6f9fdca310fe5faeabaee87f32d174",
+      "verdict": "Safe"
+    },
+    "static_in_tracked_holder": {
+      "contracts": "retained_by",
+      "contracts_sha256": "c73bc2eddf58c5c028eeede5e7565f37d2df283f97dad23d4a563d59867368b0",
+      "diagnostics": [],
+      "entry": "static_in_tracked_holder",
+      "rule_citation": null,
+      "source_sha256": "75a1e31a777eba2f87d58d59dfc909fc0b6f9fdca310fe5faeabaee87f32d174",
+      "verdict": "Safe"
+    },
+    "thread_global": {
+      "contracts": "retained_by",
+      "contracts_sha256": "c73bc2eddf58c5c028eeede5e7565f37d2df283f97dad23d4a563d59867368b0",
+      "diagnostics": [
+        "unsupported:call to `r_global` retains `& G_THREAD` in `global`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "thread_global",
+      "rule_citation": null,
+      "source_sha256": "75a1e31a777eba2f87d58d59dfc909fc0b6f9fdca310fe5faeabaee87f32d174",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "retention_static_object"
+}

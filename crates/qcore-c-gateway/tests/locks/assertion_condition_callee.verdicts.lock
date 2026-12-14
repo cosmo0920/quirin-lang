@@ -1,0 +1,49 @@
+{
+  "cases": {
+    "a_release_before_the_assertion_owes_nothing#01": {
+      "contracts": "object+librdkafka/topic_partition_constructors",
+      "contracts_sha256": "42457e0da7bbe70cf1f4f780b209d0f1c2de5dcd43f5ebff5eed7368cefa89e5",
+      "diagnostics": [],
+      "entry": "t",
+      "rule_citation": null,
+      "source_sha256": "f2cff0bdba8f2fbdbaddff062cf8cfa522d1365078b6addb2f3b05b59669169e",
+      "verdict": "Safe"
+    },
+    "a_release_before_the_assertion_owes_nothing#02": {
+      "contracts": "object+librdkafka/topic_partition_constructors",
+      "contracts_sha256": "42457e0da7bbe70cf1f4f780b209d0f1c2de5dcd43f5ebff5eed7368cefa89e5",
+      "diagnostics": [
+        "unsupported:call to uncontracted function `ut_ack_get_type` in branch condition"
+      ],
+      "entry": "t",
+      "rule_citation": null,
+      "source_sha256": "7d97939a8c00c2288974f7136e4d3f74c47a47345eda5754e5ff68ddc697e02f",
+      "verdict": "Unknown"
+    },
+    "the_declared_condition_publishes_the_failing_assertion_leak#01": {
+      "contracts": "object+librdkafka/topic_partition_constructors",
+      "contracts_sha256": "42457e0da7bbe70cf1f4f780b209d0f1c2de5dcd43f5ebff5eed7368cefa89e5",
+      "diagnostics": [
+        "leak"
+      ],
+      "entry": "t",
+      "rule_citation": null,
+      "source_sha256": "bed54c1265799cef02b4e286e8a3f36243fdad0fa62e990f5f450bce240a3706",
+      "verdict": "Unsafe"
+    },
+    "the_undeclared_condition_is_refused#01": {
+      "contracts": "object+librdkafka/topic_partition_constructors",
+      "contracts_sha256": "42457e0da7bbe70cf1f4f780b209d0f1c2de5dcd43f5ebff5eed7368cefa89e5",
+      "diagnostics": [
+        "leak",
+        "unsupported:call to uncontracted function `ut_ack_get_type` in branch condition"
+      ],
+      "entry": "t",
+      "rule_citation": null,
+      "source_sha256": "86e960766881f8eca736f2669a85d5ec61e3401e2a6a1fd9d177bfc519495a1d",
+      "verdict": "Unsafe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "assertion_condition_callee"
+}

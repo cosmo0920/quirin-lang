@@ -5831,8 +5831,8 @@
       "sha256": "1866a71138743ef768ef56429aab55f1da131508fdd9bd5304d72d603d2c8183"
     },
     "librdkafka/topic_partition_constructors.qv": {
-      "clause_count": 17,
-      "declaration_count": 5,
+      "clause_count": 24,
+      "declaration_count": 6,
       "declarations": [
         {
           "clauses": 3,
@@ -5909,6 +5909,20 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 7,
+          "name": "ut_ack_get_type",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
@@ -5920,9 +5934,15 @@
             "name": "rk_plugin_callback_closure",
             "origin": "declared"
           }
+        ],
+        "ut_ack_get_type": [
+          {
+            "name": "rk_plugin_callback_closure",
+            "origin": "declared"
+          }
         ]
       },
-      "sha256": "6a59cb828ce4794f56d0cd85ba52f93a0f2ddc1aea0b00c48495577b746bce98"
+      "sha256": "9fc0f682735316874ecd3d5a2765e208187f4997f3435124be15852f19dfebd9"
     },
     "librdkafka/typed_queue.qv": {
       "clause_count": 10,

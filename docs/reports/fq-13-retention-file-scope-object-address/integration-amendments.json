@@ -1,0 +1,17 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-13",
+ "base": "bfdd25118",
+ "measured_tip": "bf83bf6dd",
+ "profiles": [],
+ "increment_paragraph": "**FQ-13 (`RETENTION-FILE-SCOPE-OBJECT-ADDRESS`)** (rule 12t, amended in place; contract specification C04.14; Lean `QCore.RetentionStaticObject`; [report](../../reports/fq-13-retention-file-scope-object-address/README.md)). Route G now reads a retained `&NAME`, matched parentheses erased (`( & G )`, `& ( G )`), as static storage (`RetainedSpelling::StaticObject`, `Retained::Static`) when the calling function declares nothing named `NAME` and every `DeclRefExpr` naming it refers to a top-level `VarDecl` of static, not thread, storage duration. The unit AST index gains `static_object_declarations` (`typed_access_path.rs`), and the declaration reader is `retention_static_object.rs`. Such an actual outlives every holder, `global` included, records nothing and keys no removal. A thread-local, a shadowing formal or local, a block-scope `static` or `extern`, a member and a cast are decided as before. The reading is consulted only where the older spellings read nothing. Thirteen audited theorems (`only_a_file_scope_static_object_is_read_static`, `every_other_address_still_refuses`, `the_reading_only_removes_refusals`, `a_static_retention_never_changes_a_replay`, among others) are bound by `STATIC_OBJECT_DECISION_VECTORS` and `STATIC_OBJECT_SPELLING_VECTORS`. `tests/retention_static_object.rs` has seven positive and nine negative fixtures, and a mutation control fails without the reading. Fluent Bit's `onig_new(..., (&OnigEncodingUTF_8), (&OnigSyntaxRuby), ...)` in `str_to_regex` is the motivating case: the Onigmo fixture `compile_fluent_bit` moves from Unknown (`retention-undecided`) to Safe, and is re-pinned. No other pinned row, lock or probe moved, and Fluent Bit's shipped load path does not read the Onigmo crate.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "RETENTION-FILE-SCOPE-OBJECT-ADDRESS",
+   "operation": "retire",
+   "why": "DISCHARGED by card FQ-13 (base bfdd25118, implementation e78a79e08, lock 43c7aa5a9, re-pin cc1867a18): rule 12t reads a retained &NAME (matched parentheses erased) whose Clang declaration is an unshadowed file-scope VarDecl of static, not thread, storage as Retained::Static, never a local, formal, block-scope object, member or cast (retained_by::static_object_address, retention_static_object::address_declaration, legacy_retained_by static_object_spelling), with Lean parity in QCore.RetentionStaticObject (13 audited theorems, STATIC_OBJECT_DECISION_VECTORS) and fixtures in crates/qcore-c-gateway/tests/retention_static_object.rs.",
+   "source": "docs/reports/fq-13-retention-file-scope-object-address/README.md"
+  }
+ ]
+}

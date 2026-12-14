@@ -65,6 +65,10 @@ pub enum RetainedSpelling {
     /// automatic stack object of this function, retained only in another
     /// frame holder of the same function.
     Frame(String),
+    /// Card **FQ-13** (`RETENTION-FILE-SCOPE-OBJECT-ADDRESS`): `&G`, `G` an
+    /// unshadowed file-scope object of static storage duration (its Clang
+    /// declaration), which outlives every holder.
+    StaticObject(String),
 }
 
 /// A holder's actual, as spelled.
@@ -835,7 +839,9 @@ impl Parser<'_> {
                 continue;
             }
             let retained_text = actual(retention.retained).map(|a| a.join(" "));
-            let retained = self.retained_spelling(actual(retention.retained));
+            let retained = self
+                .retained_spelling(actual(retention.retained))
+                .or_else(|| self.static_object_spelling(actual(retention.retained)));
             let held = match retention.holder {
                 RetentionHolder::Global => Some((HolderSpelling::Global, "global".to_owned())),
                 RetentionHolder::Result => Some((HolderSpelling::Result, "result".to_owned())),
@@ -889,7 +895,11 @@ impl Parser<'_> {
                     ));
                 }
                 (Some(retained), Some((held, _)))
-                    if held != HolderSpelling::Global || retained == RetainedSpelling::Literal =>
+                    if held != HolderSpelling::Global
+                        || matches!(
+                            retained,
+                            RetainedSpelling::Literal | RetainedSpelling::StaticObject(_)
+                        ) =>
                 {
                     operands
                         .retentions
@@ -997,7 +1007,9 @@ impl Parser<'_> {
                 || "?".to_owned(),
                 |a| format!("{}->{}", a.join(" "), retention.fields.join("->")),
             );
-            let retained = self.retained_spelling(actual(retention.retained));
+            let retained = self
+                .retained_spelling(actual(retention.retained))
+                .or_else(|| self.static_object_spelling(actual(retention.retained)));
             let held = root.and_then(|root| {
                 self.path_holder_at(root, &retention.fields, body.as_deref(), derived_call)
             });
@@ -1306,6 +1318,25 @@ impl Parser<'_> {
         }
     }
 
+    /// Card **FQ-13** (`RETENTION-FILE-SCOPE-OBJECT-ADDRESS`, rule 12t,
+    /// amended in place): a retained `&NAME` (matched parentheses erased)
+    /// whose Clang declaration in this function is a file-scope object of
+    /// static storage duration, never a local, a formal, a member, a cast or
+    /// a thread-local object. Consulted only where [`Self::retained_spelling`]
+    /// reads nothing, so every spelling it reads is decided as before.
+    fn static_object_spelling(&self, actual: Option<&[&str]>) -> Option<RetainedSpelling> {
+        let name = crate::retained_by::static_object_address(actual?)?;
+        let index = self.typed_positions_index()?;
+        let class = crate::retention_static_object::address_declaration(
+            &index.function,
+            &index.static_object_declarations,
+            &index.thread_local_declarations,
+            name,
+        );
+        (class.retained() == Retained::Static)
+            .then(|| RetainedSpelling::StaticObject(name.to_owned()))
+    }
+
     /// Card **FB-EVENT-LOOP-RETENTION-AND-REGISTRATION** (rule 12t): the
     /// holder `root` (an actual) followed by the declared members `fields`,
     /// when the whole is a member path below an unrebound formal of this
@@ -1516,7 +1547,7 @@ fn null_retention(actual: Option<&[&str]>) -> bool {
 
 pub(super) fn retained_class(state: &AbstractState, retained: &RetainedSpelling) -> Retained {
     match retained {
-        RetainedSpelling::Literal => Retained::Static,
+        RetainedSpelling::Literal | RetainedSpelling::StaticObject(_) => Retained::Static,
         RetainedSpelling::Formal(name) => match state.pointers.get(name) {
             // Bound: a formal the body was handed custody of (a W4 entry) is
             // tracked like any identity.

@@ -1,0 +1,142 @@
+{
+  "lean_audit": "AuditReturnCastView.lean",
+  "lean_module": "QCore.ReturnCastView",
+  "module": "return_identity_cast",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 14,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "QCore.CastSemantics.ConvClass",
+          "name": "class"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "qualified_result"
+        }
+      ],
+      "lean_fn": "stripsReturnCast",
+      "lean_output_type": "Bool",
+      "name": "return_identity_cast",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "qualifier",
+          "input": {
+            "class": "qualifier",
+            "qualified_result": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "byte_view",
+          "input": {
+            "class": "byteView",
+            "qualified_result": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "typed_view",
+          "input": {
+            "class": "typedView",
+            "qualified_result": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "qualifier_qualified",
+          "input": {
+            "class": "qualifier",
+            "qualified_result": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "byte_view_qualified",
+          "input": {
+            "class": "byteView",
+            "qualified_result": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "punned_view",
+          "input": {
+            "class": "punnedView",
+            "qualified_result": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "function_pointer",
+          "input": {
+            "class": "functionPointer",
+            "qualified_result": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "function_object",
+          "input": {
+            "class": "functionObject",
+            "qualified_result": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "integer_to_pointer",
+          "input": {
+            "class": "integerToPointer",
+            "qualified_result": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "null_pointer",
+          "input": {
+            "class": "nullPointer",
+            "qualified_result": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "pointer_to_integer",
+          "input": {
+            "class": "pointerToInteger",
+            "qualified_result": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalar",
+          "input": {
+            "class": "scalar",
+            "qualified_result": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "atomic",
+          "input": {
+            "class": "atomic",
+            "qualified_result": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "unlisted",
+          "input": {
+            "class": "unlisted",
+            "qualified_result": false
+          }
+        }
+      ]
+    }
+  ]
+}

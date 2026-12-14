@@ -113,6 +113,8 @@ mod relational_object_type;
 // Card CALLEE-RETENTION-CLASS1 (gateway rule 12t): retained pointers; the
 // decisions are here, the G hooks in `legacy_retained_by.rs`.
 pub mod retained_by;
+// Card FQ-13 (rule 12t): the declaration a retained `&NAME` names.
+mod retention_static_object;
 // Card FB-EVENT-LOOP-RETENTION-AND-REGISTRATION (rule 12n): the body check
 // of a registration forwarded through an id.
 pub mod registration_by_id;
@@ -444,6 +446,8 @@ pub mod typed_source;
 pub mod typed_source_match;
 // Card AG1-INDIRECT-MEMBER-ACCESS (rule 61).
 mod typedef_aggregate_base;
+// Card FQ-12 (CG10-W44-TYPEDEF-DEFINING-BASE-ACTUAL, rule 61a).
+mod typedef_alias_actual;
 // Card CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 3 (rule 68).
 mod pointer_typedef_member;
 // Card CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 4 (rule 66).

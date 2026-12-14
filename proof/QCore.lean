@@ -445,6 +445,7 @@ import QCore.OpensslRemainingSetters
 import QCore.OpensslUnstatedSlots
 import QCore.OrderedLifetimeReplay
 import QCore.OsEndpointPostState
+import QCore.OtelEncodeFailureWitness
 import QCore.OtelProtoObligations
 import QCore.OutParameterBodySummary
 import QCore.OutParameterScalarFramePremise
@@ -558,6 +559,7 @@ import QCore.RetainingCallMintedName
 import QCore.RetentionGuard
 import QCore.RetentionNullConstant
 import QCore.RetentionPath
+import QCore.RetentionStaticObject
 import QCore.ReturnCallActuals
 import QCore.ReturnCallCustody
 import QCore.ReturnCastView
@@ -695,6 +697,7 @@ import QCore.TypedSourceOperators
 import QCore.TypedSourcePathBudget
 import QCore.TypedSourceRegion
 import QCore.TypedefAggregateBase
+import QCore.TypedefAliasActual
 import QCore.TypedefProjection
 import QCore.TypedefScalarElement
 import QCore.UncastReturnAttribution
@@ -727,16 +730,19 @@ import QCore.Vectors.CustodyFreeCopyVectors
 import QCore.Vectors.DerivedNullPremiseAndLiteralFallbackVectors
 import QCore.Vectors.FunctionLinkerParityVectors
 import QCore.Vectors.FunctionTypedefAbiVectors
+import QCore.Vectors.OtelEncodeFailureWitnessVectors
 import QCore.Vectors.OutlivingStoreRefusalVectors
 import QCore.Vectors.PremiseFlowConsumerVectors
 import QCore.Vectors.ReferenceBodyValidationVectors
 import QCore.Vectors.RefusedBindingPoisonVectors
+import QCore.Vectors.ReturnCastViewVectors
 import QCore.Vectors.ReturnExpressionEvaluationVectors
 import QCore.Vectors.ScalarGlobalAndMemberAddrVectors
 import QCore.Vectors.ScalarNoOpAliasReadVectors
 import QCore.Vectors.StatementExpressionsVectors
 import QCore.Vectors.TypeQueryAndScalarForgetVectors
 import QCore.Vectors.TypedActualCastSizeofVectors
+import QCore.Vectors.TypedefAliasActualVectors
 import QCore.Vectors.ValueConnectivesVectors
 import QCore.Vectors.VariadicNestedSiblingsVectors
 import QCore.VerdictSemigroup

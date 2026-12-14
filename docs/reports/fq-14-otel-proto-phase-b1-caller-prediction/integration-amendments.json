@@ -1,0 +1,33 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "FQ-14-OTEL-PROTO-PHASE-B1-CALLER-PREDICTION",
+  "base": "bfdd25118",
+  "measured_tip": "74906760a",
+  "profiles": [],
+  "increment_paragraph": "**FQ-14-OTEL-PROTO-PHASE-B1-CALLER-PREDICTION** (Batch D, base `bfdd25118`, retires `OTEL-PROTO-PHASE-B1-CALLER-PREDICTION`; Lean `QCore.OtelEncodeFailureWitness`; [report](../../reports/fq-14-otel-proto-phase-b1-caller-prediction/README.md)). The two provisional Unsafe custody rows OTEL-PROTO-PHASE-B1 left, ctraces `set_spans` and `set_scope_spans`, now have a native witness. A driver compiles the pinned `lib/ctraces/src/ctr_encode_opentelemetry.c` (Fluent Bit `66910c10`) unmodified under ASan/LSan, calls both functions on a ctraces context, and fails the k-th `calloc` whose caller symbolizes to `initialize_span` / `initialize_scope_span`. In both rows, failing the first element returns `NULL` with the array still held. A `--wrap` allocation ledger and LeakSanitizer each show it, and LSan reports a direct 8-byte leak allocated at `set_spans:876` / `set_scope_spans:984`, the rows' own lines. Failing the second element releases the array. `set_spans` then ends clean, but `set_scope_spans` leaks the stored scope span and its subtree, because it passes `scope_span_index - 1`. That leak is a new finding, registered as `OTEL-SCOPE-SPANS-CLEANUP-COUNT`. The uninjected controls end clean. Lean proves the failure-exit model: the first failure leaks the array, a later failure releases it, the scope loop leaks exactly one element, and `leaks_iff`. The six runs are recorded in `witness.json`. `crates/qcore-contract/tests/otel_encode_failure_witness.rs` checks every injected run against the vector rows the generated Lean module proves, and refuses seven kinds of departing record. Rows stay provisional Unsafe: this is an allocation-failure path observed at function level, not an upstream report.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "OTEL-PROTO-PHASE-B1-CALLER-PREDICTION",
+      "operation": "retire",
+      "source": "docs/reports/fq-14-otel-proto-phase-b1-caller-prediction/README.md",
+      "why": "DISCHARGED by FQ-14 (Batch D): the caller part was discharged by OTEL-PROTO-NULL-CONDITIONAL-READING; the witness part is discharged by a native check. A driver compiles the pinned lib/ctraces/src/ctr_encode_opentelemetry.c (Fluent Bit 66910c10, SHA-256 dbd81226) unmodified under ASan/LSan, calls set_spans and set_scope_spans directly and fails the first initialize_span / initialize_scope_span calloc (caller-symbolized injection): both return NULL with the array still held, by a --wrap allocation ledger and by LeakSanitizer (direct 8-byte leak allocated at set_spans:876 / set_scope_spans:984, the rows' lines). Lean QCore.OtelEncodeFailureWitness (first failure leaks the array, a later failure releases it, leaks_iff) is bound to the six recorded runs (witness.json) through decision vectors by crates/qcore-contract/tests/otel_encode_failure_witness.rs. The rows stay provisional Unsafe (allocation-failure path, function-level execution; not an upstream report)."
+    },
+    {
+      "id": "OTEL-SCOPE-SPANS-CLEANUP-COUNT",
+      "operation": "register",
+      "source": "docs/reports/fq-14-otel-proto-phase-b1-caller-prediction/README.md",
+      "recorded_by": "FQ-14-OTEL-PROTO-PHASE-B1-CALLER-PREDICTION",
+      "title": "ctraces set_scope_spans leaks the last stored scope span when a later initialize_scope_span fails",
+      "text": "Card FQ-14 (native witness, scenario scope_fail_second): when the second initialize_scope_span calloc fails, set_scope_spans calls destroy_scope_spans(scope_spans, scope_span_index - 1), which frees the array but not the stored scope span 0; LeakSanitizer reports a direct 56-byte leak allocated at set_scope_spans:994 plus its subtree (spans array, span, status, events, links, attributes). Lean scope_later_failure_leaks_one_element models it. OTEL-PROTO-PHASE-B1's custody row for set_scope_spans names only the :984 obligation; whether the custody analysis reports the :994 obligation was not measured. Allocation-failure path; not an upstream report. DISCHARGE: the custody row's diagnostics measured for the :994 obligation, and either the row names it or the reason it does not is recorded (a precision gap registered if the analysis misses it)."
+    },
+    {
+      "id": "OTEL-ENCODE-FAILURE-NULL-STORED",
+      "operation": "register",
+      "source": "docs/reports/fq-14-otel-proto-phase-b1-caller-prediction/README.md",
+      "recorded_by": "FQ-14-OTEL-PROTO-PHASE-B1-CALLER-PREDICTION",
+      "title": "The ctraces OTLP encoder stores a failed NULL array beside a nonzero count",
+      "text": "Card FQ-14 (source reading of the pinned ctr_encode_opentelemetry.c, not witnessed): set_scope_spans stores set_spans' NULL with n_spans = span_count, set_resource_spans stores set_scope_spans' NULL with n_scope_spans nonzero, and create_export_service_request stores set_resource_spans' NULL with n_resource_spans nonzero; the packer and destroy_* then read element 0 of NULL. set_resource_spans does not check initialize_resource_spans before writing rs[0], and ctr_encode_opentelemetry_create does not check req. All on allocation-failure paths. DISCHARGE: the null rows of these functions measured for the hazard (or the reason the null walk cannot see it recorded), and a native check of ctr_encode_opentelemetry_create under the FQ-14 injection before any claim beyond this record."
+    }
+  ]
+}

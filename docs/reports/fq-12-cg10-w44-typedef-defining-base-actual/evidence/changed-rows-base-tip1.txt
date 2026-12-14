@@ -1,0 +1,42 @@
+lib/chunkio/src/cio_utils.c cio_utils_recursive_delete Unknown -> Unknown
+   - 2244 unresolved resource identity `curr`
+lib/librdkafka-2.15.0/src/rdkafka_assignor.c ut_populate_internal_topic_metadata Unknown -> Unknown
+   - 20696 unresolved resource identity `broker`
+lib/librdkafka-2.15.0/src/rdkafka_assignor.c verifyAssignment0 Unknown -> Unknown
+   - 20810 unresolved resource identity `rkgm`
+lib/librdkafka-2.15.0/src/rdkafka_assignor.c verifyMultipleAssignment0 Unknown -> Unknown
+   - 20845 unresolved resource identity `rkgm`
+lib/librdkafka-2.15.0/src/rdkafka_assignor.c verifyNumPartitionsWithRackMismatch0 Unknown -> Unknown
+   - 20873 unresolved resource identity `broker`
+lib/librdkafka-2.15.0/src/rdkafka_aux.c rd_kafka_Node_new_from_brokers Unknown -> Unknown
+   - 19764 unresolved resource identity `broker_internal`
+lib/librdkafka-2.15.0/src/rdkafka_cert.c rd_kafka_cert_destroy Unknown -> Unknown
+   - 20176 unresolved resource identity `cert`
+   - 20180 unresolved resource identity `cert`
+   - 20182 unresolved resource identity `cert`
+lib/librdkafka-2.15.0/src/rdkafka_cgrp.c rd_kafka_cgrp_consumer_assignment_with_metadata Unknown -> Unknown
+   - 21927 unresolved resource identity `rktpar`
+lib/librdkafka-2.15.0/src/rdkafka_cgrp.c unittest_member_metadata_serdes Unknown -> Unknown
+   - 24912 unmodeled call, aggregate or indirect access in branch condition
+   + 24912 unresolved resource identity `rkgm`
+lib/librdkafka-2.15.0/src/rdkafka_metadata.c rd_kafka_metadata_copy_internal Unknown -> Unknown
+   - 20319 indirect memory access is outside the resource projection
+   - 20319 use of `rack` after its object moved or its parent changed (interior-borrow-ended)
+   - 20323 unresolved resource identity `found`
+   + 20323 call to `rd_list_add` retains `found - > rack_id` in `curr_list`, whose lifetime this body does not decide against it (retention-undecided)
+lib/librdkafka-2.15.0/src/rdkafka_metadata.c rd_kafka_populate_metadata_topic_racks Unknown -> Unknown
+   - 20401 unresolved resource identity `broker`
+lib/librdkafka-2.15.0/src/rdkafka_partition.c rd_kafka_topic_partition_list_update Unknown -> Unknown
+   - 22638 indirect memory access is outside the resource projection
+   - 22638 use of `d_priv` after its object moved or its parent changed (interior-borrow-ended)
+   - 22638 use of `s_priv` after its object moved or its parent changed (interior-borrow-ended)
+   + 22638 unresolved resource identity `s`
+lib/librdkafka-2.15.0/src/rdkafka_range_assignor.c rd_kafka_topic_assignment_state_cmp Unknown -> Unknown
+   - 19680 unresolved resource identity `am`
+   - 19680 unresolved resource identity `bm`
+lib/librdkafka-2.15.0/src/rdkafka_request.c rd_kafka_JoinGroupRequest Unknown -> Unknown
+   - 21631 unresolved resource identity `rkas`
+lib/librdkafka-2.15.0/src/rdkafka_share_acknowledgement.c rd_kafka_share_ack_batch_entry_copy Unknown -> Unknown
+   - 19622 unresolved resource identity `dst`
+lib/librdkafka-2.15.0/src/rdlist.c rd_list_copy_preallocated0 Unknown -> Unknown
+   - 3289 unresolved resource identity `dst`

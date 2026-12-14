@@ -754,9 +754,21 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-10-audit-slot-stall-stops-cpu-bound-prepass](fq-10-audit-slot-stall-stops-cpu-bound-prepass/README.md) | FQ-10: progress inside the sync pre-pass (AUDIT-SLOT-STALL-STOPS-CPU-BOUND-PREPASS) |
 
+| [fq-11-k6-return-identity-cast](fq-11-k6-return-identity-cast/README.md) | FQ-11: an identity cast of a returned pointer load (K6-RETURN-IDENTITY-CAST) |
+
+| [fq-12-cg10-w44-typedef-defining-base-actual](fq-12-cg10-w44-typedef-defining-base-actual/README.md) | FQ-12: rule W44 reads a member actual through a struct-alias base |
+
+| [fq-13-retention-file-scope-object-address](fq-13-retention-file-scope-object-address/README.md) | FQ-13: RETENTION-FILE-SCOPE-OBJECT-ADDRESS |
+
+| [fq-14-otel-proto-phase-b1-caller-prediction](fq-14-otel-proto-phase-b1-caller-prediction/README.md) | FQ-14-OTEL-PROTO-PHASE-B1-CALLER-PREDICTION: native witness of the two provisional Unsafe encoder rows |
+
+| [fq-15-p0-unit-test-assertion-path-leaks](fq-15-p0-unit-test-assertion-path-leaks/README.md) | FQ-15: P0-UNIT-TEST-ASSERTION-PATH-LEAKS |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |
+
+| [fq3-integration](fq3-integration/README.md) | FQ3-INTEGRATION: five named follow-ups (FQ batch 3) |
 
 | [frame-holder-shadowed-name](archive/language-and-tooling/frame-holder-shadowed-name/README.md) | FRAME-HOLDER-SHADOWED-NAME |
 
