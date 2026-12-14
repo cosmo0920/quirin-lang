@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Card OPENSSL-CLIENT-CERT-ENGINE-SETTER. The client certificate engine of a
+// context, and the engine's init function the setter runs.
+//
+// SSL_CTX_set_client_cert_engine stores an ENGINE, not a function: it writes
+// no slot. It takes a functional reference on the engine (ENGINE_init), which
+// runs the engine's init function on the engine's first functional
+// reference, and, when the engine has no client certificate function, drops
+// that reference again (ENGINE_finish), which runs the engine's finish
+// function on its last functional reference. Both are stated slots: the init
+// function's setter is declared here, the finish function's in
+// teardown_slots.qv. The functions the library or a loaded engine module
+// defines are no setter's value: a built-in engine's under the library-value
+// premise `openssl_builtin_engine_functions`, an engine module the dynamic
+// engine loads under `openssl_loaded_module_functions` (reading R8 of card
+// OPENSSL-FREE-REMAINING-INDIRECT-CALLBACKS: such an engine is `#loaded`),
+// each quantified over the slots of the call's ENGINE argument. What the
+// context's free runs on the engine later is stated at SSL_CTX_free through
+// the same engine slots.
+
+// ENGINE_set_init_function: https://docs.openssl.org/1.1.1/man3/ENGINE_add/
+// (also 3.0, 3.5; no page at 1.0.2). No HISTORY entry names its
+// introduction, so the range is `documented "1.1.1"`, as for
+// ENGINE_set_finish_function on the same page; the ENGINE functions "were
+// deprecated in OpenSSL 3.0", no removal. It stores the function into the
+// engine (`e->init = init_f`, crypto/engine/eng_lib.c:229-233 at 3.5.5); the
+// engine's first functional reference runs it (`e->init(e)`,
+// crypto/engine/eng_init.c:24-29). Pinned prototype: `int
+// ENGINE_set_init_function(ENGINE *e, ENGINE_GEN_INT_FUNC_PTR init_f)`.
+extern fn ENGINE_set_init_function(e: ptr<mut, u8>, init_f: fnptr) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(e);
+    ensures normal resource_borrowed(init_f);
+    ensures normal resource_callback_slot_registered(e, engine_st.engine_init, init_f);
+    ensures normal resource_return_none();
+};
+
+// SSL_CTX_set_client_cert_engine: SOURCE-DERIVED, NOT DOCUMENTED (no 3.5
+// page; user decision 2026-11-21, "Admit pinned source"), specified by the
+// pinned OpenSSL 3.5.5 release source (openssl-3.5.5.tar.gz, sha256
+// b28c91532a8b65a1f983b4c28b7488174e4a01008e29ce8e69bd789f28bc2a89),
+// ssl/tls_depr.c:81-94, with the range `since "3.5.5"`, the only release
+// read. It calls ENGINE_init(e) (crypto/engine/eng_init.c:86-103: NULL
+// returns 0; engine_unlocked_init runs `e->init(e)` on the first functional
+// reference, lines 24-29, and `e->finish(e)` when the structural count
+// cannot be raised, line 38); when ENGINE_get_ssl_client_cert_function(e) is
+// NULL it calls ENGINE_finish(e) (lines 106-121: engine_unlocked_finish runs
+// `e->finish(e)` on the last functional reference, lines 64-69) and returns
+// 0; otherwise it stores `ctx->client_cert_engine = e` and returns 1. The
+// context keeps the engine (stated as a retention: the context also holds its
+// own functional reference, so the retention is the conservative reading).
+// The finish drop releases only the structural reference ENGINE_init took,
+// never the caller's, so no destroy function runs. Pinned prototype: `int
+// SSL_CTX_set_client_cert_engine(SSL_CTX *ctx, ENGINE *e)` (openssl/ssl.h).
+extern fn SSL_CTX_set_client_cert_engine(ctx: ptr<mut, u8>, e: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "3.5.5");
+    requires resource_premise(openssl_builtin_engine_functions,
+        quant all #f in #slots(#of(ENGINE, #args)): #f in #library
+        -> #f |-> #inert);
+    requires resource_premise(openssl_loaded_module_functions,
+        quant all #f in #slots(#of(ENGINE, #args)): #f in #loaded
+        -> #f |-> #inert
+        && quant all #g in #in_turn(#f, #args | #created): #g in #library | #loaded);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(e);
+    ensures normal resource_callback_slot_invoked(e, engine_st.engine_init, e);
+    ensures normal resource_callback_slot_invoked(e, engine_st.engine_finish, e);
+    ensures normal resource_retained_by(e, ctx);
+    ensures normal resource_return_none();
+};

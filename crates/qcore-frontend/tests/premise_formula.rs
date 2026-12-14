@@ -55,6 +55,13 @@ const OPENSSL_MODULES: &[(&str, &str)] = &[
         "bio_slots.qv",
         include_str!("../../../providers/quirin-provider-openssl/contracts/openssl/bio_slots.qv"),
     ),
+    // Card OPENSSL-CLIENT-CERT-ENGINE-SETTER.
+    (
+        "client_cert_engine.qv",
+        include_str!(
+            "../../../providers/quirin-provider-openssl/contracts/openssl/client_cert_engine.qv"
+        ),
+    ),
     (
         "engine.qv",
         include_str!("../../../providers/quirin-provider-openssl/contracts/openssl/engine.qv"),
@@ -359,7 +366,16 @@ fn the_openssl_formulas_are_the_lean_definitions() {
         ),
         (
             "openssl_loaded_module_functions",
-            &[("def loadedTeardownFormula : Raw :=", 22)],
+            &[
+                ("def loadedTeardownFormula : Raw :=", 22),
+                // Card OPENSSL-CLIENT-CERT-ENGINE-SETTER: over the slots of
+                // SSL_CTX_set_client_cert_engine's engine.
+                ("def loadedEngineFormula : Raw :=", 1),
+            ],
+        ),
+        (
+            "openssl_builtin_engine_functions",
+            &[("def builtinEngineFormula : Raw :=", 1)],
         ),
     ];
     let mut by_name: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -386,7 +402,8 @@ fn the_openssl_formulas_are_the_lean_definitions() {
             "{name}: a statement matches no Lean definition"
         );
     }
-    assert_eq!(total, 108);
+    // Card OPENSSL-CLIENT-CERT-ENGINE-SETTER: the two engine premises (110).
+    assert_eq!(total, 110);
 }
 
 /// Card SP3-SYMBOLIC-FLUENT-BIT-LIBC-PREMISES: the three modules of
