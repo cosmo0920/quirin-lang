@@ -29,3 +29,7 @@ import QCore.Vectors.PassCorrelatedLoopVectors
 #print axioms QCore.PassCorrelatedLoop.refuses_iff
 #print axioms QCore.PassCorrelatedLoop.the_refusal_is_monotone
 #print axioms QCore.PassCorrelatedLoop.the_scram_shape_is_refused
+
+#print axioms QCore.Vectors.PassCorrelatedLoopVectors.uncorrelated_vectors_hold
+#print axioms QCore.Vectors.PassCorrelatedLoopVectors.refuses_vectors_hold
+#print axioms QCore.Vectors.PassCorrelatedLoopVectors.guarded_vectors_hold

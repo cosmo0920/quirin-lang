@@ -69,6 +69,7 @@ should expect textual conflicts only (§6).
 | `crates/qcore-c-gateway/tests/unit/legacy_loop_generations.rs` | `a_first_pass_site_names_the_uncorrelated_reacquisition` (the shift arm, its unguarded and released controls). |
 | `crates/qcore-c-gateway/tests/vectors/pass_correlated_loop.vectors.json` (new) | `uncorrelated` (16), `refuses` (16) and `guarded` (9) rows. |
 | `crates/qcore-c-gateway/tests/pass_correlated_loop.rs` (new), `tests/locks/pass_correlated_loop.verdicts.lock` (new) | 8 admitted cases and 14 controls end to end, pinned by a 22-case verdict lock. |
+| `crates/qcore-c-gateway/tests/fixtures/adversarial_never_safe.json`, `tests/support/rule_entry_points.rs` | Rule 11aa enrolled (entry point `pass_correlated_loop::uncorrelated`) with three must-never-be-Safe cases: a first-pass allocation never released, an outer loop that reruns the first pass, and a body that writes the index back. |
 | `crates/qcore-c-gateway/tests/chained_assignment.rs` | The scram fixture re-pinned: it now also asserts the rule 11aa refusal and no leak (its existing assertions, `!safe`, the two spellings equal, the old reading's refusal, are unchanged and still hold). |
 | `proof/QCore/PassCorrelatedLoop.lean`, `proof/AuditPassCorrelatedLoop.lean` (new), `proof/QCore/Vectors/PassCorrelatedLoopVectors.lean` (generated), `proof/QCore.lean` (generated) | Lean parity. |
 | `docs/agents/rules/11aa.md` (new), `docs/agents/rules/42.md` (amended), `docs/agents/gateway.md`, `docs/agents/README.md` (generated) | Rule text. |

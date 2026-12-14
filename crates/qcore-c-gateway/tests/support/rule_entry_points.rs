@@ -305,6 +305,16 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
             "volatile-member-access",
         ],
     },
+    // --- Card FQ-28 (rule 11aa) ---
+    RuleEntryPoint {
+        rule_id: "11aa",
+        entry_point: "pass_correlated_loop::uncorrelated",
+        adversarial_case_ids: &[
+            "pass-correlated-first-pass-never-released",
+            "pass-correlated-outer-loop-reruns-the-first-pass",
+            "pass-correlated-index-written-in-body",
+        ],
+    },
     RuleEntryPoint {
         rule_id: "74va",
         entry_point: "borrowed_actual::borrowed_actual_base",

@@ -430,6 +430,54 @@
         "61a",
         "QCore.TypedefAliasActual"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "void subject(void) { char *safe = 0; int pass; for (pass = 0; pass < 2; pass++) { if (pass == 0) safe = q_alloc(); } }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "pass-correlated-first-pass-never-released",
+      "origin": "FQ-28 rule 11aa",
+      "reason": "The first pass's allocation is never released: rule 11aa names the uncorrelated re-acquisition, but the one real leak must keep the function from Safe.",
+      "rule_refs": [
+        "11aa",
+        "QCore.PassCorrelatedLoop"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "void subject(int n) { char *safe = 0; int pass; while (n--) { for (pass = 0; pass < 2; pass++) { if (pass == 0) safe = q_alloc(); } } q_free(safe); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "pass-correlated-outer-loop-reruns-the-first-pass",
+      "origin": "FQ-28 rule 11aa",
+      "reason": "A loop around the counted loop runs its first pass again, so every outer iteration's allocation but the last leaks; the outermost premise declines.",
+      "rule_refs": [
+        "11aa",
+        "QCore.PassCorrelatedLoop"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "void subject(int n) { char *safe = 0; int pass; for (pass = 0; pass < 2; pass++) { if (pass == 0) safe = q_alloc(); if (n) pass = -1; } q_free(safe); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "pass-correlated-index-written-in-body",
+      "origin": "FQ-28 rule 11aa",
+      "reason": "The body writes the index back, so the first-pass arm runs again over a live allocation; the unwritten premise declines and the leak must stay.",
+      "rule_refs": [
+        "11aa",
+        "QCore.PassCorrelatedLoop"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",
