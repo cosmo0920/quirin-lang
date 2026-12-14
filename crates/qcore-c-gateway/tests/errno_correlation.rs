@@ -180,12 +180,11 @@ fn measured(body: &str) -> (&'static str, Vec<String>, std::collections::BTreeSe
 
 /// The refusal key (its acquisition line left out).
 fn refused() -> String {
-    format!(
-        "unsupported:leak of the line N acquisition rests on two uncorrelated \
-         `*__errno_location()` observations (`!= 34` before it, `== 34` after it): \
-         reachable only if a call between them stores 34, and no write-set of \
-         `*__errno_location()` is in force (rule 5h)"
-    )
+    "unsupported:leak of the line N acquisition rests on two uncorrelated \
+     `*__errno_location()` observations (`!= 34` before it, `== 34` after it): \
+     reachable only if a call between them stores 34, and no write-set of \
+     `*__errno_location()` is in force (rule 5h)"
+        .to_owned()
 }
 
 const CASES: &[(&str, &str)] = &[
