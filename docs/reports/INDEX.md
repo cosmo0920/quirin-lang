@@ -850,6 +850,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-52-unbounded-depth-ast-readers](fq-52-unbounded-depth-ast-readers/README.md) | UNBOUNDED-DEPTH-AST-READERS (card FQ-52) |
 
+| [fq-53-legacy-cfg-node-fixtures-spell-every-fie](fq-53-legacy-cfg-node-fixtures-spell-every-fie/README.md) | FQ-53: hand-built `LegacyCfg` and `LegacyCfgNode` fixtures get one home |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq10-integration](fq10-integration/README.md) | FQ10-INTEGRATION: FQ-40 to FQ-44 and ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING |

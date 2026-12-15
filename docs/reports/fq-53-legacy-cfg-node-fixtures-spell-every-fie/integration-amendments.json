@@ -1,0 +1,17 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-53",
+ "base": "24d4db098",
+ "measured_tip": "bad5f033d",
+ "increment_paragraph": "**FQ-53 (2026-12-15).** Every hand-built `LegacyCfgNode` and `LegacyCfg` in the gateway's tests spelled every field, so each card that added a field broke its siblings' fixtures at integration (`loop_exit_edge` at 797661f3; three `LegacyCfg` fields conflicting in every full-field literal at the fq5 landing). The fixtures now start from one `#[cfg(test)]` home, `legacy_cfg_fixture.rs` (`LegacyCfgNode::fixture`, `LegacyCfg::fixture`), and override only the fields they measure; the integration test `contract_dependencies.rs`, which cannot see `#[cfg(test)]` items, starts from the analyzer's own CFG of an empty body. Neither type derives `Default`, and every production construction site still spells every field. A dummy-field experiment showed the compiler now refusing only the fixture module and the production sites, with no test fixture. No production code, analysis output, verdict or pin changed. [Report](../../reports/fq-53-legacy-cfg-node-fixtures-spell-every-fie/README.md).",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "LEGACY-CFG-NODE-FIXTURES-SPELL-EVERY-FIELD",
+   "operation": "retire",
+   "why": "DISCHARGE (LEGACY-CFG-NODE-FIXTURES-SPELL-EVERY-FIELD, FQ-53 at bad5f033d): crates/qcore-c-gateway/src/legacy_cfg_fixture.rs, a #[cfg(test)] module declared in legacy_c.rs, holds LegacyCfgNode::fixture(instruction, successors, line, is_exit) and LegacyCfg::fixture(function, entry, nodes), and every hand-built test node and CFG now starts from them and overrides with struct-update syntax: legacy_joined_provenance.rs (the three closures the follow-up named and their three CFGs), legacy_storage_duration.rs, legacy_self_link_init.rs, legacy_lookup.rs (three nodes) and tests/unit/{legacy_c,arm_obligations,legacy_settled_leak,legacy_loop_generations}.rs. tests/contract_dependencies.rs (an integration test) starts from the analyzer's CFG of `void empty(void) { }`, checked field for field against the old literal by a temporary test. Neither type derives Default; the helpers are test-only, so no production path can reach a defaulted fact, and the production construction sites (legacy_cfg_builder.rs, legacy_recursion.rs::combine, which the follow-up cited as :432 and is production, legacy_in_place_custody.rs, legacy_member_release.rs) keep spelling every field. Measured: with a dummy field added to each type, `cargo check -p qcore-c-gateway --tests` refuses only the fixture module's two literals and the production sites, and no test fixture. No verdict, pin or production code moved.",
+   "source": "docs/reports/fq-53-legacy-cfg-node-fixtures-spell-every-fie/README.md"
+  }
+ ],
+ "profiles": []
+}

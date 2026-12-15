@@ -106,10 +106,27 @@ fn lean_outcome_vectors_match_the_unit_record() {
     assert_eq!(record.body_outcomes()["e"], BodyOutcome::Validated);
 }
 
+/// Card **FQ-53**: the analyzer's own CFG of an empty body, which carries no
+/// source-derived fact. The fixtures below start from it and spell only the
+/// fields they measure, so a field added to `LegacyCfg` or `LegacyCfgNode`
+/// needs no edit here. (The crate's `#[cfg(test)]` fixtures are not visible
+/// to an integration test.)
+fn empty_cfg() -> LegacyCfg {
+    analyze_legacy_c_translation_unit(
+        "void empty(void) { }",
+        "empty",
+        &ResourceContracts::default(),
+    )
+    .expect("an empty body is analyzed")
+    .functions
+    .remove("empty")
+    .expect("the empty body has a row")
+    .cfg
+}
+
 fn call(callee: &str) -> LegacyCfgNode {
+    let empty = empty_cfg();
     LegacyCfgNode {
-        lookup: None,
-        lookup_read: None,
         instruction: LegacyInstruction::ContractCall {
             function: callee.to_owned(),
             destination: None,
@@ -132,7 +149,7 @@ fn call(callee: &str) -> LegacyCfgNode {
         successors: Vec::new(),
         line: 1,
         is_exit: true,
-        loop_exit_edge: None,
+        ..empty.nodes[empty.entry].clone()
     }
 }
 
@@ -146,19 +163,7 @@ fn row(function: &str, applied: &[&str]) -> LegacyFunctionSummary {
             function: function.to_owned(),
             entry: 0,
             nodes: applied.iter().map(|callee| call(callee)).collect(),
-            publications: Default::default(),
-            conditional_names: BTreeSet::new(),
-            tie_names: BTreeSet::new(),
-            traversal: Default::default(),
-            cell_tests: Default::default(),
-            cell_frames: Default::default(),
-            thread_local_reads: Default::default(),
-            owned_unless: Default::default(),
-            bound_untracked_roots: Default::default(),
-            correlated_guards: Default::default(),
-            untracked_member_stores: Default::default(),
-            scalar_observations: Default::default(),
-            pass_guarded_sites: Default::default(),
+            ..empty_cfg()
         },
         exits: Vec::new(),
         counted_users: Vec::new(),

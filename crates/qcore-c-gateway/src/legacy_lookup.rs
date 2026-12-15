@@ -1117,18 +1117,15 @@ mod flow_controls {
         state
             .lookup_links
             .insert((1, "Node".to_owned(), "child".to_owned()), Some(2));
-        let node = LegacyCfgNode {
-            lookup: None,
-            lookup_read: None,
-            instruction: LegacyInstruction::OpaqueValue {
+        let node = LegacyCfgNode::fixture(
+            LegacyInstruction::OpaqueValue {
                 destination: "p->child".to_owned(),
                 alias_read: None,
             },
-            successors: vec![],
-            line: 1,
-            is_exit: false,
-            loop_exit_edge: None,
-        };
+            vec![],
+            1,
+            false,
+        );
         after(&node, &mut state, None, None);
         assert!(state.lookup_links.is_empty());
     }
@@ -1170,12 +1167,7 @@ mod flow_controls {
                 record: "Node".to_owned(),
                 pointer_records: [("p".to_owned(), "Node".to_owned())].into(),
             }),
-            lookup_read: None,
-            instruction: LegacyInstruction::NoOp,
-            successors: vec![],
-            line: 1,
-            is_exit: false,
-            loop_exit_edge: None,
+            ..LegacyCfgNode::fixture(LegacyInstruction::NoOp, vec![], 1, false)
         };
         let kinds = [
             (1, super::super::ResourceKind::Heap),
@@ -1226,37 +1218,37 @@ mod read_obligation_controls {
     use super::*;
     fn node() -> LegacyCfgNode {
         LegacyCfgNode {
-            lookup: None,
             lookup_read: Some(CheckedLookupRead {
                 parent: "array".to_owned(),
                 cursor: "current_child".to_owned(),
                 guarded_cursor: false,
             }),
-            instruction: LegacyInstruction::IndirectScalarAccess {
-                typed_alternative: None,
-                bases: vec!["array".to_owned()],
-                alias_reads: vec![AliasPeers {
-                    place: "array".to_owned(),
-                    peers: vec!["peer".to_owned()],
-                }],
-                destination: Some("current_child".to_owned()),
-                frame: None,
-                chains: vec![crate::indirect_chain_access::AccessChain {
-                    root: "array".to_owned(),
-                    dereferenced_root: true,
-                    root_never_bound: true,
-                    root_bound_untracked: false,
-                    root_untracked_only: false,
-                    links: vec![],
-                    member: "child".to_owned(),
-                }],
-                borrowed_destination: true,
-                readback: None,
-            },
-            successors: vec![],
-            line: 1,
-            is_exit: false,
-            loop_exit_edge: None,
+            ..LegacyCfgNode::fixture(
+                LegacyInstruction::IndirectScalarAccess {
+                    typed_alternative: None,
+                    bases: vec!["array".to_owned()],
+                    alias_reads: vec![AliasPeers {
+                        place: "array".to_owned(),
+                        peers: vec!["peer".to_owned()],
+                    }],
+                    destination: Some("current_child".to_owned()),
+                    frame: None,
+                    chains: vec![crate::indirect_chain_access::AccessChain {
+                        root: "array".to_owned(),
+                        dereferenced_root: true,
+                        root_never_bound: true,
+                        root_bound_untracked: false,
+                        root_untracked_only: false,
+                        links: vec![],
+                        member: "child".to_owned(),
+                    }],
+                    borrowed_destination: true,
+                    readback: None,
+                },
+                vec![],
+                1,
+                false,
+            )
         }
     }
     fn pointer() -> AbstractPointer {

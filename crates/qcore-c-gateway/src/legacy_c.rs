@@ -7188,6 +7188,11 @@ pub(crate) mod tracked_self_init;
 mod transfer;
 pub use self::transfer::*;
 
+// Card FQ-53: the one home of hand-built node and CFG test fixtures.
+#[cfg(test)]
+#[path = "legacy_cfg_fixture.rs"]
+mod cfg_fixture;
+
 #[cfg(test)]
 #[path = "../tests/unit/legacy_c.rs"]
 mod tests;
