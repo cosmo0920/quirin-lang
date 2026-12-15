@@ -784,6 +784,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-20-scalar-forms-for-clause-comma](fq-20-scalar-forms-for-clause-comma/README.md) | FQ-20 (`SCALAR-FORMS-FOR-CLAUSE-COMMA`): rule 41 reads a `for`-clause comma as its operands in order |
 
+| [fq-51-traversal-derived-exit-stepped-any-no-le](fq-51-traversal-derived-exit-stepped-any-no-le/README.md) | FQ-51: an `Any`-stepped exit is never published derived |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |
