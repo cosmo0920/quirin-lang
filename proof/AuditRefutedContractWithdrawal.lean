@@ -19,7 +19,7 @@ analysed body refutes serves no caller (contract spec §C06.4,
 `crates/qcore-c-gateway/src/legacy_refuted_contract.rs`,
 `crates/qcore-audit/src/refuted_contracts.rs`).
 
-Four directions are audited.
+Five directions are audited.
 
 **The held value.** A held call is `Unknown`, never `Pending`; with a pin
 mismatch (`Pending`) the join is `Unknown`.
@@ -31,6 +31,10 @@ is applied as declared.
 
 **Monotone withdrawal.** Withdrawing more never moves a caller into `Safe` or
 `Pending`.
+
+**Settled publication** (card FQ-47). A completed published phase is
+published only when every refutation its rows record is in the table it
+applied; a refutation outside it refuses the run.
 
 **Two phases compose.** The union of group tables is the whole table, a
 grouped second phase equals the whole run, and the table is independent of
@@ -55,6 +59,12 @@ the table's call sites outside their own bodies are Rust boundaries pinned by
 #print axioms QCore.RefutedContractWithdrawal.item_value_under_more
 #print axioms QCore.RefutedContractWithdrawal.withdrawal_never_certifies
 
+-- Settled publication (card FQ-47).
+#print axioms QCore.RefutedContractWithdrawal.publication_settled_iff
+#print axioms QCore.RefutedContractWithdrawal.a_refutation_outside_the_table_refuses
+#print axioms QCore.RefutedContractWithdrawal.a_settled_publication_holds_every_published_refutation
+#print axioms QCore.RefutedContractWithdrawal.a_phase_refuting_less_is_settled
+
 -- Two phases compose.
 #print axioms QCore.RefutedContractWithdrawal.the_union_of_group_tables_is_the_whole_table
 #print axioms QCore.RefutedContractWithdrawal.two_phases_over_groups_equal_the_whole_run
@@ -64,3 +74,4 @@ the table's call sites outside their own bodies are Rust boundaries pinned by
 -- Non-vacuity.
 #print axioms QCore.RefutedContractWithdrawal.a_refuted_caller_moves_from_safe_to_unknown
 #print axioms QCore.RefutedContractWithdrawal.an_independent_violation_stays
+#print axioms QCore.RefutedContractWithdrawal.an_unsettled_phase_would_have_certified_its_caller

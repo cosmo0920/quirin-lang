@@ -51,6 +51,12 @@ first pass finds in unit `u`, and `analyse T u` is the second pass under table
   (`an_unrefuted_contract_still_serves`, `an_external_contract_is_never_in_the_table`).
 * **Pinned together with refuted** (`pinned_pending_refuted_unknown_join_unknown`):
   a pin mismatch is `Pending`, a refutation `Unknown`, and their join `Unknown`.
+* **The published phase is settled, or the run is refused** (card FQ-47;
+  `publication_settled_iff`, `a_refutation_outside_the_table_refuses`,
+  `a_settled_publication_holds_every_published_refutation`,
+  `a_phase_refuting_less_is_settled`): a route publishes a phase only when
+  every refutation its rows record is in the table it applied, so no published
+  refutation serves a caller; otherwise it refuses the run.
 * **Two phases compose** (`two_phases_over_groups_equal_the_whole_run`,
   `the_table_is_independent_of_unit_order`): the table folded over groups of
   units is the table of the whole run, so a grouped second phase equals the
@@ -61,7 +67,10 @@ first pass finds in unit `u`, and `analyse T u` is the second pass under table
 
 That the gateway finds exactly the refutations the rows record, holds exactly
 the call sites of the table's names outside their own bodies, and that the
-second pass reads the table only by membership are Rust boundaries, pinned by
+second pass reads the table only by membership are Rust boundaries; that the
+route computes `publication` on every completed published phase is the Rust
+binding `refuted_contracts::settled`, whose tests mirror the non-vacuity rows.
+All are pinned by
 `crates/qcore-c-gateway/tests/refuted_contract_withdrawal.rs` and
 `crates/qcore-audit/src/refuted_contracts.rs`'s tests (trust boundary 28).
 -/
@@ -236,7 +245,81 @@ theorem an_external_contract_is_never_in_the_table (refutes : U → List Nat)
   rintro ⟨u, member, found⟩
   exact external u member (onlyDefined u f found)
 
+/-! ## The published phase is settled, or the run is refused
+
+Card **FQ-47** (`REFUTED-TABLE-FIXPOINT-UNCHECKED`). The published phase holds
+the calls of the table it *applied*, but its rows carry refutations of their
+own. A declaration they refute outside the applied table was still serving its
+callers in that phase. The route therefore publishes the phase only when every
+published refutation is in the applied table (`publication`), and refuses the
+run otherwise; the premise that a held call never creates a refutation is
+checked, not assumed. -/
+
+/-- What a route does with a completed published phase. -/
+inductive Publication where
+  /-- Every published refutation is in the applied table: publish. -/
+  | settled
+  /-- Some published refutation is outside the applied table: refuse. -/
+  | refused
+  deriving DecidableEq, Repr
+
+/-- The route's decision on a published phase that applied `applied` and
+whose rows refute `published` (Rust: `refuted_contracts::settled`). -/
+def publication (applied published : List Nat) : Publication :=
+  if published.all (fun f => f ∈ applied) then .settled else .refused
+
+/-- A phase is published exactly when its refutations are a subset of the
+table it applied. -/
+theorem publication_settled_iff (applied published : List Nat) :
+    publication applied published = .settled ↔ ∀ f ∈ published, f ∈ applied := by
+  unfold publication
+  by_cases h : published.all (fun f => f ∈ applied) = true
+  · simp only [h, ite_true, true_iff]
+    intro f member
+    have := List.all_eq_true.mp h f member
+    simpa using this
+  · simp only [h, Bool.false_eq_true, ite_false, reduceCtorEq, false_iff]
+    intro all
+    apply h
+    exact List.all_eq_true.mpr (fun f member => by simpa using all f member)
+
+/-- Fail-closed: a refutation published outside the applied table refuses the
+run. -/
+theorem a_refutation_outside_the_table_refuses (applied published : List Nat) (f : Nat)
+    (found : f ∈ published) (outside : f ∉ applied) :
+    publication applied published = .refused := by
+  cases h : publication applied published with
+  | refused => rfl
+  | settled => exact absurd ((publication_settled_iff applied published).mp h f found) outside
+
+/-- A settled publication never rests on a declaration it refutes: a caller
+with a call to any declaration the published rows refute is neither `Safe`
+nor `Pending` under the applied table. -/
+theorem a_settled_publication_holds_every_published_refutation
+    (applied published : List Nat) (settled : publication applied published = .settled)
+    (items : List Item) (f : Nat) (v : V) (found : f ∈ published)
+    (member : Item.call f v ∈ items) :
+    2 ≤ (verdict applied items).rank :=
+  never_rests_on_a_refuted_specification applied items f v member
+    ((publication_settled_iff applied published).mp settled f found)
+
+/-- Refuting less than the table is settled: a held call may make a
+refutation undecided, which only holds more callers. -/
+theorem a_phase_refuting_less_is_settled (applied published : List Nat)
+    (sub : ∀ f ∈ published, f ∈ applied) : publication applied published = .settled :=
+  (publication_settled_iff applied published).mpr sub
+
 /-! ## Non-vacuity -/
+
+/-- Why the check exists: a declaration refuted only in the published phase,
+outside the table it applied, would have served its caller as `Safe`; the
+route refuses that phase, and accepts the same phase once the table holds it.
+-/
+theorem an_unsettled_phase_would_have_certified_its_caller :
+    verdict [] [.call 7 .safe, .other .safe] = .safe ∧
+      publication [] [7] = .refused ∧ publication [8] [8, 7] = .refused ∧
+      publication [7] [7] = .settled ∧ publication [7, 8] [] = .settled := by
+  decide
 
 /-- A caller certified through a contract its body refutes is `Unknown` once
 the contract is withdrawn, and the same caller is `Safe` when it is not. -/

@@ -756,8 +756,11 @@ pub fn run_current_route_with_options(
         }
         audit.set_refuted_table(&found);
         crate::bounds_selection::apply_refutation_table(&bounds_found);
-        return crate::checkpoint_run::run(route, &audit, plan, options)
-            .map(|(failed, _, _)| failed);
+        let (failed, published, _) = crate::checkpoint_run::run(route, &audit, plan, options)?;
+        // Card FQ-47: phase two's composed rows may refute no declaration
+        // outside the table it applied; otherwise the run is refused.
+        crate::refuted_contracts::settled(&found, &published)?;
+        return Ok(failed);
     }
     if let Some(library_table) = route.library_providers {
         if opted {
@@ -852,7 +855,7 @@ pub fn run_current_route_with_options(
                             .map(|products| &products.report.bounds_refutations),
                     )
                 },
-            );
+            )?;
             accumulated_refutations.extend(base_refutations);
             accumulated_refutations.extend(phases.applied);
             println!("{header}");
@@ -944,7 +947,7 @@ pub fn run_current_route_with_options(
                     .map(|products| &products.report.bounds_refutations),
             )
         },
-    );
+    )?;
     audit.set_refuted_table(&phases.applied);
     let mut published = phases.results;
     if let Some(links) = &cross_unit_links {

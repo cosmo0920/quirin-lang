@@ -739,7 +739,7 @@ pub fn run_config_with_jobs(path: &Path, flag_jobs: Option<usize>) -> Result<Aud
                     ));
                     found
                 },
-            );
+            )?;
             refuted_table.extend(base_refutations);
             refuted_table.extend(phases.applied);
             for (out, result) in phases.results {
@@ -842,7 +842,7 @@ pub fn run_config_with_jobs(path: &Path, flag_jobs: Option<usize>) -> Result<Aud
                         .map(|(_, _, products)| &products.report.refutations),
                 )
             },
-        );
+        )?;
         refuted_table = phases.applied;
         for (out, result) in phases.results {
             print!("{out}");
