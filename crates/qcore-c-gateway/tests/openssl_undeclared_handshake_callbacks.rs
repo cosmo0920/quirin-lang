@@ -104,6 +104,15 @@ const TEARDOWN_SLOTS: &str =
 /// hands it.
 const CANDIDATES: &str = "module contract;
 
+extern fn ct_ok(ctx: ptr<const, u8>, scts: ptr<const, u8>, arg: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(scts);
+    ensures normal resource_borrowed(arg);
+    ensures normal resource_return_none();
+};
+
 extern fn keylog_ok(ssl: ptr<const, u8>, line: ptr<const, u8>) -> unit
 contract {
     requires resource_contract_v1;
@@ -374,6 +383,14 @@ int X509_LOOKUP_meth_set_get_by_subject(X509_LOOKUP_METHOD *method, X509_LOOKUP_
 int by_subject_ok(X509_LOOKUP *ctx, X509_LOOKUP_TYPE type, const X509_NAME *name, X509_OBJECT *ret);
 int by_subject_uncontracted(X509_LOOKUP *ctx, X509_LOOKUP_TYPE type, const X509_NAME *name, X509_OBJECT *ret);
 int by_subject_releasing(X509_LOOKUP *ctx, X509_LOOKUP_TYPE type, const X509_NAME *name, X509_OBJECT *ret);
+typedef struct ct_policy_eval_ctx_st CT_POLICY_EVAL_CTX;
+struct stack_st_SCT;
+typedef int (*ssl_ct_validation_cb)(const CT_POLICY_EVAL_CTX *ctx, const struct stack_st_SCT *scts, void *arg);
+int SSL_CTX_set_ct_validation_callback(SSL_CTX *ctx, ssl_ct_validation_cb callback, void *arg);
+int SSL_set_ct_validation_callback(SSL *s, ssl_ct_validation_cb callback, void *arg);
+int SSL_CTX_enable_ct(SSL_CTX *ctx, int validation_mode);
+int ct_ok(const CT_POLICY_EVAL_CTX *ctx, const struct stack_st_SCT *scts, void *arg);
+int ct_uncontracted(const CT_POLICY_EVAL_CTX *ctx, const struct stack_st_SCT *scts, void *arg);
 ";
 
 const CALLER: &str = "\
@@ -493,7 +510,10 @@ fn refused(leaves: &[String], word: &str) -> bool {
 /// (three for a custom extension setter), each handshake and I/O call 41
 /// slot invocations, `SSL_shutdown` 17 (since OPENSSL-BIO-METHODS-AND-CALLBACKS,
 /// which adds the 14 BIO slots to each). Since
-/// OPENSSL-REMAINING-HANDSHAKE-SETTERS 67 and 18.
+/// OPENSSL-REMAINING-HANDSHAKE-SETTERS 67 and 18. Card FQ-32
+/// (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): and the CT validation slot's two
+/// setters, invoked by the four handshake and I/O calls (80), not by
+/// `SSL_shutdown`.
 #[test]
 fn the_crate_states_every_handshake_slot() {
     let contracts = crate_contracts();
@@ -591,6 +611,15 @@ fn the_crate_states_every_handshake_slot() {
                 "ssl_ctx_st.custom_ext_parse_cb",
             ],
         ),
+        // Card FQ-32 (OPENSSL-CT-VALIDATION-LIBRARY-WRITER).
+        (
+            "SSL_CTX_set_ct_validation_callback",
+            &["ssl_ctx_st.ct_validation_callback"],
+        ),
+        (
+            "SSL_set_ct_validation_callback",
+            &["ssl_ctx_st.ct_validation_callback"],
+        ),
     ] {
         let declaration = contracts
             .retaining_contract(setter)
@@ -613,8 +642,14 @@ fn the_crate_states_every_handshake_slot() {
         // Card OPENSSL-FREE-REMAINING-INDIRECT-CALLBACKS: and the twelve
         // teardown slots of what the handshake frees inside.
         // Card OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS: and the lookup
-        // method's get_by_subject slot.
-        assert_eq!(declaration.callbacks.len(), 80, "{call}");
+        // method's get_by_subject slot. Card FQ-32: and the CT validation slot.
+        assert_eq!(declaration.callbacks.len(), 81, "{call}");
+        assert!(
+            declaration.callbacks.iter().any(|clause| matches!(clause,
+                CallbackClause::MemberInvoked { slot: true, member, .. }
+                    if member.spelling() == "ssl_ctx_st.ct_validation_callback")),
+            "{call}"
+        );
         assert!(
             declaration
                 .callbacks
@@ -634,6 +669,93 @@ fn the_crate_states_every_handshake_slot() {
         // lookup method's get_by_subject slot.
         31
     );
+    // Card FQ-32: SSL_shutdown runs no handshake, so it does not state the
+    // CT validation slot (its unstated-slots premise still covers it).
+    assert!(
+        !contracts
+            .retaining_contract("SSL_shutdown")
+            .expect("withheld")
+            .callbacks
+            .iter()
+            .any(|clause| matches!(clause,
+                CallbackClause::MemberInvoked { member, .. }
+                    if member.spelling() == "ssl_ctx_st.ct_validation_callback"))
+    );
+    // The library writers are not declared: a call to one stays undeclared.
+    for writer in ["SSL_CTX_enable_ct", "SSL_enable_ct"] {
+        assert!(contracts.retaining_contract(writer).is_none(), "{writer}");
+        assert!(contracts.contract(writer).is_none(), "{writer}");
+    }
+}
+
+/// Card FQ-32 (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): the CT validation
+/// slot is decided over what its two setters are handed. An identity
+/// candidate (through either setter, `arg` a null constant) decides the I/O
+/// call; a candidate with no contract in force refuses it, naming the
+/// candidate and the slot. The library's own callback, which
+/// `SSL_CTX_enable_ct` sets, is no candidate: it rests on the published
+/// premise `openssl_builtin_slot_callbacks`, so a run whose only write is
+/// the enable call decides the I/O call over the empty set.
+#[test]
+fn the_ct_validation_slot_is_decided_over_its_setters() {
+    if !clang_available() {
+        return;
+    }
+    let contracts = crate_contracts();
+    for registrar in [
+        "void reg(SSL_CTX *c) { SSL_CTX_set_ct_validation_callback(c, ct_ok, 0); }\n",
+        "void reg(SSL *s) { SSL_set_ct_validation_callback(s, ct_ok, 0); }\n",
+        "void reg(SSL_CTX *c) { SSL_CTX_enable_ct(c, 1); }\n",
+    ] {
+        let run = run_of(registrar, &contracts);
+        let (status, leaves) = row_of("write_some", run, &contracts);
+        assert!(!refused(&leaves, "callback-"), "{registrar}: {leaves:?}");
+        assert_eq!(status, AnalysisStatus::Safe, "{registrar}: {leaves:?}");
+    }
+    for registrar in [
+        "void reg(SSL_CTX *c) { SSL_CTX_set_ct_validation_callback(c, ct_uncontracted, 0); }\n",
+        "void reg(SSL *s) { SSL_set_ct_validation_callback(s, ct_uncontracted, 0); }\n",
+    ] {
+        let run = run_of(registrar, &contracts);
+        let (status, leaves) = row_of("write_some", run, &contracts);
+        assert_ne!(status, AnalysisStatus::Safe, "{registrar}");
+        assert!(
+            leaves.iter().any(|leaf| leaf
+                .contains("`ct_uncontracted` (from `ssl_ctx_st.ct_validation_callback`)")
+                && leaf.contains("callback-uncontracted")),
+            "{registrar}: {leaves:?}"
+        );
+        // SSL_shutdown does not run the slot.
+        let run = run_of(registrar, &contracts);
+        let (_, leaves) = row_of("shut", run, &contracts);
+        assert!(!refused(&leaves, "ct_uncontracted"), "{leaves:?}");
+    }
+}
+
+/// Card FQ-32: without `ssl_handshake_setters.qv` no loaded declaration
+/// registers the CT validation key, so the I/O call never decides it.
+#[test]
+fn the_ct_validation_slot_no_declaration_registers_refuses() {
+    if !clang_available() {
+        return;
+    }
+    let contracts = contracts(&[
+        ("ssl.qv", SSL),
+        ("ssl_ctx.qv", SSL_CTX),
+        ("ssl_io.qv", SSL_IO),
+        ("ssl_handshake.qv", SSL_HANDSHAKE),
+        ("bio_slots.qv", BIO_SLOTS),
+        ("x509_store_slots.qv", X509_STORE_SLOTS),
+        ("teardown_slots.qv", TEARDOWN_SLOTS),
+    ]);
+    let run = run_of("void nothing(void) { }\n", &contracts);
+    assert!(
+        run.decides("ssl_ctx_st.ct_validation_callback", true)
+            .is_err()
+    );
+    let (status, leaves) = row_of("write_some", run, &contracts);
+    assert_ne!(status, AnalysisStatus::Safe);
+    assert!(refused(&leaves, "no declaration registers"), "{leaves:?}");
 }
 
 /// Every new slot closed over identity candidates (or empty), each setter's

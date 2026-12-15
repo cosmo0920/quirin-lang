@@ -806,6 +806,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-31-openssl-lookup-method-handshake-invocati](fq-31-openssl-lookup-method-handshake-invocati/README.md) | FQ-31: OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS |
 
+| [fq-32-openssl-ct-validation-library-writer](fq-32-openssl-ct-validation-library-writer/README.md) | FQ-32: the CT validation slot and its library writer (OPENSSL-CT-VALIDATION-LIBRARY-WRITER) |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |

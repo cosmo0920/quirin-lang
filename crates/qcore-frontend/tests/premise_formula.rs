@@ -367,6 +367,12 @@ fn the_openssl_formulas_are_the_lean_definitions() {
             "openssl_loaded_module_functions",
             &[("def loadedTeardownFormula : Raw :=", 22)],
         ),
+        // Card FQ-32 (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): on the four
+        // handshake and I/O calls, which state the CT validation slot.
+        (
+            "openssl_builtin_slot_callbacks",
+            &[("def builtinSlotFormula : Raw :=", 4)],
+        ),
     ];
     let mut by_name: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for (_, name, formula) in openssl_premises() {
@@ -392,7 +398,9 @@ fn the_openssl_formulas_are_the_lean_definitions() {
             "{name}: a statement matches no Lean definition"
         );
     }
-    assert_eq!(total, 115);
+    // Card OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS (115); card FQ-32: the
+    // library-value premise on four calls (119 together).
+    assert_eq!(total, 119);
 }
 
 /// Card SP3-SYMBOLIC-FLUENT-BIT-LIBC-PREMISES: the three modules of

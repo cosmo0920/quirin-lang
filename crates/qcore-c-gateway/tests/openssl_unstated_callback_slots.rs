@@ -370,8 +370,9 @@ fn the_crate_states_every_new_slot() {
         // 41 since OPENSSL-BIO-METHODS-AND-CALLBACKS; 67 since
         // OPENSSL-REMAINING-HANDSHAKE-SETTERS; 79 since
         // OPENSSL-FREE-REMAINING-INDIRECT-CALLBACKS (the teardown slots); 80
-        // since OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS (get_by_subject).
-        assert_eq!(declaration.callbacks.len(), 80, "{call}");
+        // since OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS (get_by_subject); 81
+        // since FQ-32 (the CT validation slot).
+        assert_eq!(declaration.callbacks.len(), 81, "{call}");
         assert!(
             declaration
                 .callbacks

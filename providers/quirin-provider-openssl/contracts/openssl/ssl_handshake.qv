@@ -36,13 +36,13 @@ module contract;
 // the callback (C04.14, `resource_retained_by(arg, ctx)`); the caller keeps
 // custody of its object.
 //
-// Not stated here, and left under the premise on the handshake and I/O
-// calls: the certificate transparency validation slot, which
-// SSL_CTX_enable_ct and SSL_enable_ct write with the library's own callback
-// through no function pointer formal (SSL_CTX_set_ct_validation_callback,
-// 3.5), so no declaration can register what they write and the run's set
-// would miss it. (The methods and callbacks of a BIO the SSL holds were left
-// here too; card OPENSSL-BIO-METHODS-AND-CALLBACKS states them, bio_slots.qv.)
+// The certificate transparency validation slot, which SSL_CTX_enable_ct and
+// SSL_enable_ct write with the library's own callback through no function
+// pointer formal, was left here; card FQ-32 (OPENSSL-CT-VALIDATION-LIBRARY-WRITER)
+// declares its setters (ssl_handshake_setters.qv) and states the library's
+// value under `openssl_builtin_slot_callbacks`. (The methods and callbacks of
+// a BIO the SSL holds were left here too; card OPENSSL-BIO-METHODS-AND-CALLBACKS
+// states them, bio_slots.qv.)
 
 // SSL_CTX_set_keylog_callback: https://docs.openssl.org/1.1.1/man3/SSL_CTX_set_keylog_callback/
 // (also 3.5; no page at 1.0.2). No HISTORY entry, so the bound is the oldest

@@ -3853,6 +3853,52 @@
    "error": "curl: (22) The requested URL returned error: 404",
    "page": "X509_cmp",
    "fetched_on": "2026-12-13"
+  },
+  {
+   "url": "https://docs.openssl.org/3.5/man3/SSL_CTX_set_ct_validation_callback/",
+   "series": "3.5",
+   "fetched": true,
+   "sha256": "55a81981146da3b718b310577ec73b69142da4fc361c5c2b155bd29d27fb7150",
+   "bytes": 1083260,
+   "name": "ssl_ct_validation_cb, SSL_enable_ct, SSL_CTX_enable_ct, SSL_disable_ct, SSL_CTX_disable_ct, SSL_set_ct_validation_callback, SSL_CTX_set_ct_validation_callback, SSL_ct_is_enabled, SSL_CTX_ct_is_enabled - control Certificate Transparency policy",
+   "history": null,
+   "null_sentences": [
+    "by employing an anonymous (aNULL) cipher suite.",
+    "Clients that require SCTs are expected to not have enabled any aNULL ciphers nor to have specified server verification via DANE-TA(2) or DANE-EE(3) TLSA records.",
+    "SSL_disable_ct() and SSL_CTX_disable_ct() turn off CT processing, whether enabled via the built-in or the custom callbacks, by setting a NULL callback.",
+    "SSL_CTX_ct_is_enabled() and SSL_ct_is_enabled() return a 1 if a non-null CT validation callback is set, or 0 if no callback (or equivalently a NULL callback) is set."
+   ],
+   "reference_sentences": [],
+   "argument_null_sentences": [],
+   "page": "SSL_CTX_set_ct_validation_callback",
+   "fetched_on": "2026-12-14"
+  },
+  {
+   "url": "https://docs.openssl.org/1.1.1/man3/SSL_CTX_set_ct_validation_callback/",
+   "series": "1.1.1",
+   "fetched": true,
+   "sha256": "30e295dc880992376929a42e70b7a14cd9c615a516f1d0d3b53aa75ede8d8732",
+   "bytes": 676576,
+   "name": "ssl_ct_validation_cb, SSL_enable_ct, SSL_CTX_enable_ct, SSL_disable_ct, SSL_CTX_disable_ct, SSL_set_ct_validation_callback, SSL_CTX_set_ct_validation_callback, SSL_ct_is_enabled, SSL_CTX_ct_is_enabled - control Certificate Transparency policy",
+   "history": null,
+   "null_sentences": [
+    "by employing an anonymous (aNULL) cipher suite.",
+    "Clients that require SCTs are expected to not have enabled any aNULL ciphers nor to have specified server verification via DANE-TA(2) or DANE-EE(3) TLSA records.",
+    "SSL_disable_ct() and SSL_CTX_disable_ct() turn off CT processing, whether enabled via the built-in or the custom callbacks, by setting a NULL callback.",
+    "SSL_CTX_ct_is_enabled() and SSL_ct_is_enabled() return a 1 if a non-null CT validation callback is set, or 0 if no callback (or equivalently a NULL callback) is set."
+   ],
+   "reference_sentences": [],
+   "argument_null_sentences": [],
+   "page": "SSL_CTX_set_ct_validation_callback",
+   "fetched_on": "2026-12-14"
+  },
+  {
+   "url": "https://docs.openssl.org/1.0.2/man3/SSL_CTX_set_ct_validation_callback/",
+   "series": "1.0.2",
+   "fetched": false,
+   "error": "curl: (22) The requested URL returned error: 404",
+   "page": "SSL_CTX_set_ct_validation_callback",
+   "fetched_on": "2026-12-14"
   }
  ]
 }

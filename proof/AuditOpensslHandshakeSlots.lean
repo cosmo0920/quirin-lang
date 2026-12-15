@@ -21,7 +21,8 @@ A setter may register several slots (the custom extension setters), and is
 then a writer of each; an entry registering a slot it is not listed for, or a
 listed writer whose entry dropped the registration, refuses the slot; a slot
 the library writes through no function pointer formal (the CT validation
-slot) is never accepted and stays under the unstated-slots premise; and
+slot) is never accepted (card FQ-32 states the slot through its function
+pointer setters, the library's value under its own premise); and
 stating more invocations never improves a verdict.
 
 The Rust boundary is pinned by the `quirin-provider-openssl` checker tests
