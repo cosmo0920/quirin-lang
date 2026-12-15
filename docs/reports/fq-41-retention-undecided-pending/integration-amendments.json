@@ -27,6 +27,14 @@
       "text": "FQ-41 made only the named call-site retention refusal Pending. The exit refusals (exit_description, poisoned_exit_description), including CB-4's withheld path-held leak, stay Unknown: whether the holder took custody or outlives the frame is not one named review under the USER DECISION 2026-10-05 alone, and CB-4 withholds a leak behind the same leaf. Needs a user decision before any of them may be Pending; then the review-standing analysis must also accept it.",
       "source": "docs/reports/fq-41-retention-undecided-pending/README.md",
       "recorded_by": "FQ-41"
+    },
+    {
+      "id": "RETENTION-DESCRIPTOR-UNDECIDED-PENDING",
+      "operation": "register",
+      "title": "An undecided descriptor retention (FQ-34) stays Unknown, not a named lifetime-review hold",
+      "text": "Integration fix (FQ10): FQ-41 made a named call-site retention-undecided refusal Pending under the USER DECISION 2026-10-05, which names a pointer retained in a holder. FQ-34's retained descriptors (C04.14 'Retained descriptors', resource_retained_by of an i32 with resource_kind(fd, descriptor)) are refused as `call to F retains descriptor P in H` (retained_by::descriptor_undecided_description), which named_undecided_retention never reads, so they stay Unknown. Needs a user decision before a descriptor retention may be Pending; then the review-standing analysis must accept it too, and the retention_descriptor lock and the adversarial case retained-descriptor-constant-zero must be revisited.",
+      "source": "docs/reports/fq-41-retention-undecided-pending/README.md",
+      "recorded_by": "FQ-41"
     }
   ]
 }

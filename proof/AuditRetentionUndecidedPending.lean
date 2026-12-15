@@ -41,4 +41,5 @@ single-source vectors
 #print axioms QCore.RetentionUndecidedPending.a_hold_beside_a_standing_refusal_is_unknown
 #print axioms QCore.RetentionUndecidedPending.an_alleged_violation_behind_a_hold_is_unknown
 #print axioms QCore.RetentionUndecidedPending.a_held_row_is_never_published_safe
+#print axioms QCore.RetentionUndecidedPending.a_descriptor_refusal_is_unknown
 #print axioms QCore.Vectors.RetentionUndecidedPendingVectors.form_vectors_hold

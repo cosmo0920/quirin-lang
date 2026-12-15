@@ -48,6 +48,17 @@ use crate::retained_by::{
     retained_callee, retained_name, undecided_description,
 };
 
+/// Integration fix (FQ10): the undecided refusal of one retention, the
+/// descriptor form ([`crate::retained_by::descriptor_undecided_description`],
+/// never a named hold) when `descriptor` is set.
+fn undecided_refusal(callee: &str, retained: &str, holder: &str, descriptor: bool) -> String {
+    if descriptor {
+        crate::retained_by::descriptor_undecided_description(callee, retained, holder)
+    } else {
+        undecided_description(callee, retained, holder)
+    }
+}
+
 /// A retained pointer's actual, as spelled.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum RetainedSpelling {
@@ -125,6 +136,14 @@ pub struct Operands {
     /// printed) for every call whose declaration overwrote nothing.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub overwritten: Vec<(HolderSpelling, String)>,
+    /// Integration fix (FQ10; cards FQ-34 and FQ-41): the positions in
+    /// `retentions` that retain a descriptor (C04.14 "Retained descriptors"),
+    /// whose undecided refusal is
+    /// [`crate::retained_by::descriptor_undecided_description`], never a named
+    /// hold. Empty (and not serialized or printed) for every call that
+    /// retains no descriptor.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    pub descriptors: std::collections::BTreeSet<usize>,
 }
 
 /// The derived form, with `callbacks` printed only when present, so every
@@ -151,6 +170,9 @@ impl std::fmt::Debug for Operands {
         }
         if !self.overwritten.is_empty() {
             out.field("overwritten", &self.overwritten);
+        }
+        if !self.descriptors.is_empty() {
+            out.field("descriptors", &self.descriptors);
         }
         out.finish()
     }
@@ -690,6 +712,7 @@ impl Parser<'_> {
             removals: Vec::new(),
             cells: None,
             overwritten: Vec::new(),
+            descriptors: Default::default(),
         };
         // Card REFCOUNT-RESOURCE-KIND (rules 13b, 13c): the reference
         // operands, or the refusal of a declaration withdrawn in this unit.
@@ -893,7 +916,12 @@ impl Parser<'_> {
                     ));
                 }
                 (Some(RetainedSpelling::Frame(_)), _) => {
-                    let description = undecided_description(function, &retained_text, &holder_text);
+                    let description = undecided_refusal(
+                        function,
+                        &retained_text,
+                        &holder_text,
+                        retention.descriptor,
+                    );
                     // Card FQ-41: an accepted review discharges it.
                     if crate::retained_by::review_accepted(&description) {
                         continue;
@@ -907,12 +935,20 @@ impl Parser<'_> {
                             RetainedSpelling::Literal | RetainedSpelling::StaticObject(_)
                         ) =>
                 {
+                    if retention.descriptor {
+                        operands.descriptors.insert(operands.retentions.len());
+                    }
                     operands
                         .retentions
                         .push((retained, retained_text, held, holder_text));
                 }
                 _ => {
-                    let description = undecided_description(function, &retained_text, &holder_text);
+                    let description = undecided_refusal(
+                        function,
+                        &retained_text,
+                        &holder_text,
+                        retention.descriptor,
+                    );
                     // Card FQ-41: an accepted review discharges it.
                     if crate::retained_by::review_accepted(&description) {
                         continue;
@@ -1758,10 +1794,11 @@ pub(super) fn apply(
                 state.retained.insert(record);
             }
             Decision::Undecided => {
-                let description = undecided_description(
+                let description = undecided_refusal(
                     retained_callee(called).unwrap_or(called),
                     retained_text,
                     holder_text,
+                    operands.descriptors.contains(&index),
                 );
                 // Card FQ-41: an accepted review discharges it (no record).
                 if crate::retained_by::review_accepted(&description) {
@@ -2055,6 +2092,7 @@ mod forwarding_tests {
             removals: Vec::new(),
             cells: None,
             overwritten: Vec::new(),
+            descriptors: Default::default(),
         };
         let mut diagnostics = BTreeSet::new();
         apply("f", 1, "add", &operands, None, &mut state, &mut diagnostics);

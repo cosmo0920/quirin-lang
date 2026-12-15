@@ -538,6 +538,22 @@ pub fn undecided_description(callee: &str, retained: &str, holder: &str) -> Stri
     )
 }
 
+/// Integration fix (FQ10; cards FQ-34 and FQ-41): the refusal of an undecided
+/// retention of a descriptor (`resource_retained_by` of a `resource_kind(fd,
+/// descriptor)` `i32`, contract specification C04.14 "Retained descriptors").
+/// The USER DECISION 2026-10-05 FQ-41 reads as a named review is about "a
+/// pointer retained in a holder"; whether a descriptor retention is one named
+/// act is not decided, so this text is deliberately not the
+/// [`undecided_description`] form, [`named_undecided_retention`] never reads it,
+/// and it stays `Unknown` (follow-up `RETENTION-DESCRIPTOR-UNDECIDED-PENDING`).
+#[must_use]
+pub fn descriptor_undecided_description(callee: &str, retained: &str, holder: &str) -> String {
+    format!(
+        "call to `{callee}` retains descriptor `{retained}` in `{holder}`, whose lifetime this \
+         body does not decide against it ({UNDECIDED})"
+    )
+}
+
 /// Card **FQ-41** (follow-up `RETENTION-UNDECIDED-PENDING`; rule 12t amended
 /// in place): the callee, retained actual and holder a call-site refusal of an
 /// undecided retention names, when `description` is exactly one

@@ -159,6 +159,34 @@ bump), `crates/qcore-schemas/README.md`, `scripts/gateway_verdicts.py`
 `proof/QCore/ReasonCategory.lean`, generated `proof/QCore.lean` and
 `docs/agents/gateway.md`.
 
+## Integration fix (FQ10)
+
+On the FQ10 merged tip (`integrate/fq10`, over main `a93db4269`, which had
+gained FQ-34's retained descriptors), the named-hold parser also read FQ-34's
+descriptor refusals: the eight `retention-undecided` rows of the locked
+`retention_descriptor` suite (`arithmetic_actual`, `caller_holder`,
+`constant_minus_one`, `constant_zero`, `global_holder`,
+`global_holder_constant`, `rebound_formal`, `untested_sentinel`) moved
+`Unknown -> Pending`, and the adversarial case
+`retained-descriptor-constant-zero` (allowed `Unknown`/`Unsafe`) returned
+`Pending`. The 2026-10-05 decision this card uses names "a pointer retained in
+a holder"; a descriptor (an `i32` of `resource_kind(fd, descriptor)`, C04.14
+"Retained descriptors") is not one, so the move is outside the card's
+permission. The fix keeps those rows at main's `Unknown`: a descriptor
+retention's undecided refusal is now spelled ``call to `F` retains descriptor
+`P` in `H`, …`` (`retained_by::descriptor_undecided_description`), at the
+call-site refusal and at the transfer's `Decision::Undecided` (positions
+carried in the new `Operands::descriptors`, serialized and printed only when
+non-empty); `named_undecided_retention` and `review_accepted` never read it.
+`QCore.RetentionUndecidedPending` gains the form `callSiteDescriptor` (no hold;
+`a_descriptor_refusal_is_unknown`) and the vector `call_site_descriptor`. The
+`retention_descriptor` lock's eight diagnostics are re-synced to the new
+spelling; every verdict stays `Unknown`. CB-4's withheld exit leak
+(`retention_path_exit_leak`) and FQ-34's exit and released-while-held rows were
+already `Unknown` on the merged tip and are unchanged. Whether a descriptor
+retention may be one named review is follow-up
+`RETENTION-DESCRIPTOR-UNDECIDED-PENDING` (needs a user decision).
+
 ## Gate
 
 See the table in [the gate record](#scoped-card-gate) below.

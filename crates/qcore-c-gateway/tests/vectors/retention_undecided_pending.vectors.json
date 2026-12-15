@@ -66,6 +66,13 @@
           "input": {
             "form": "overwrite"
           }
+        },
+        {
+          "expected": false,
+          "id": "call_site_descriptor",
+          "input": {
+            "form": "callSiteDescriptor"
+          }
         }
       ]
     }

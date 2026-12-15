@@ -147,6 +147,9 @@ fn form_description(form: &str) -> String {
                         of an unrebound formal this body holds no custody of \
                         (retention-undecided)"
             .to_owned(),
+        "callSiteDescriptor" => {
+            qcore_c_gateway::retained_by::descriptor_undecided_description("r_keep", "fd", "state")
+        }
         other => panic!("unknown Form `{other}`"),
     }
 }

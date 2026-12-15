@@ -83,6 +83,13 @@ inductive Form where
   | releasedWhileHeld
   /-- A derived retention or neutral-init summary's overwrite refusal. -/
   | overwrite
+  /-- Integration fix (FQ10; cards FQ-34 and FQ-41): the call-site refusal of
+  a retained descriptor (``call to `F` retains descriptor `P` in `H`, …``,
+  contract specification C04.14 "Retained descriptors"). The USER DECISION
+  2026-10-05 names a pointer retained in a holder; whether a descriptor
+  retention is one named act is undecided (follow-up
+  `RETENTION-DESCRIPTOR-UNDECIDED-PENDING`), so it is no hold. -/
+  | callSiteDescriptor
   deriving DecidableEq, Repr
 
 /-- Whether a form is a hold for the named review (the Rust
@@ -123,6 +130,10 @@ theorem no_form_is_safe (f : Form) : leaf f ≠ .safe := by
 /-- No retention form is `Unsafe`: an undecided retention accuses nothing. -/
 theorem no_form_is_unsafe (f : Form) : leaf f ≠ .provisionalUnsafe := by
   cases f <;> decide
+
+/-- Integration fix (FQ10): a retained descriptor's undecided refusal is no
+hold; it stays `Unknown`. -/
+theorem a_descriptor_refusal_is_unknown : leaf .callSiteDescriptor = .unknown := rfl
 
 /-- A row with a named hold is never `Safe`. -/
 theorem a_row_with_a_hold_is_never_safe {xs : List V} (member : leaf .callSiteNamed ∈ xs) :
