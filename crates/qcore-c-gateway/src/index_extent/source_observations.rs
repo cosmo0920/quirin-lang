@@ -9,6 +9,7 @@ use super::{
     target_facts,
 };
 use crate::legacy_c::{PreparedTranslationUnit, ResourceContracts};
+use crate::loop_walk_order::{LoopKind, PassEnd, rejoins_pass};
 use qcore_schemas::contract::ResourceParameterMode;
 use qcore_schemas::relational_post::{RelationOp, ReturnRelation};
 use serde::{Deserialize, Serialize};
@@ -70,6 +71,7 @@ pub(crate) fn collect(
                         observations: BTreeSet::new(),
                         goto_targets: BTreeMap::new(),
                         break_exit: None,
+                        continue_exit: None,
                     };
                     let Some(body) = index
                         .functions
@@ -381,6 +383,17 @@ struct Review<'a> {
     observations: BTreeSet<(usize, ObservationKind, String)>,
     goto_targets: BTreeMap<String, State>,
     break_exit: Option<State>,
+    /// Card SOURCE-REVIEW-FOR-INCREMENT-ORDER (rule 11rc): the joined states
+    /// of the `continue` statements of the innermost enclosing loop; they
+    /// reach a `for`'s increment and a `while`'s or `do`'s condition.
+    continue_exit: Option<State>,
+}
+
+/// The `break` and `continue` states of the enclosing loop, saved while an
+/// inner loop collects its own.
+struct SavedExits {
+    break_exit: Option<State>,
+    continue_exit: Option<State>,
 }
 
 fn signed_int_literal(node: &Value) -> Option<i64> {
@@ -619,6 +632,13 @@ impl Review<'_> {
                 state.returned = true;
             }
             ("ContinueStmt", _) => {
+                // Card SOURCE-REVIEW-FOR-INCREMENT-ORDER (rule 11rc): the
+                // state reaches the loop's next part (`rejoins_pass`).
+                if let Some(exit) = &mut self.continue_exit {
+                    exit.join(state.clone());
+                } else {
+                    self.continue_exit = Some(state.clone());
+                }
                 state.returned = true;
             }
             ("GotoStmt", _) => {
@@ -664,10 +684,10 @@ impl Review<'_> {
                 drop_loop_written_statuses(children, state);
                 self.walk(condition, state);
                 let incoming = state.clone();
-                let saved_break = self.break_exit.take();
+                let saved = self.enter_loop();
                 self.on_edge(condition, true, state);
                 self.walk(body, state);
-                let break_exit = std::mem::replace(&mut self.break_exit, saved_break);
+                let break_exit = self.leave_loop(LoopKind::While, saved, state);
                 state.join(incoming);
                 if let Some(exit) = break_exit {
                     state.join(exit);
@@ -675,13 +695,65 @@ impl Review<'_> {
             }
             ("DoStmt", [body, condition]) => {
                 drop_loop_written_statuses(children, state);
-                let saved_break = self.break_exit.take();
+                let saved = self.enter_loop();
                 self.walk(body, state);
-                let break_exit = std::mem::replace(&mut self.break_exit, saved_break);
+                // Card SOURCE-REVIEW-FOR-INCREMENT-ORDER (rule 11rc): a
+                // `continue` reaches the condition, and so the exit.
+                let break_exit = self.leave_loop(LoopKind::Do, saved, state);
                 if !state.returned {
                     self.walk(condition, state);
                     self.on_edge(condition, false, state);
                 }
+                if let Some(exit) = break_exit {
+                    state.join(exit);
+                }
+            }
+            // Card SOURCE-REVIEW-FOR-INCREMENT-ORDER (rule 11rc): a first pass
+            // runs the initializer, the condition, the body and only then the
+            // increment, so the walk reads them in that order. Clang keeps
+            // every part, an absent one as an empty child.
+            ("ForStmt", [init, condition_variable, condition, increment, body]) => {
+                let before = state.clone();
+                self.walk(init, state);
+                // Rule 11rb: after the initializer, before the condition.
+                drop_loop_written_statuses(&children[1..], state);
+                self.walk(condition_variable, state);
+                self.walk(condition, state);
+                // The state at the first condition test.
+                let entry = state.clone();
+                let saved = self.enter_loop();
+                self.walk(body, state);
+                // A fall-through or a `continue` reaches the increment; a
+                // `break` skips it.
+                let break_exit = self.leave_loop(LoopKind::For, saved, state);
+                // The increment is also read from the entry state, so it keeps
+                // every observation the condition-order walk made there.
+                state.join(entry.clone());
+                self.walk(increment, state);
+                // The loop exits at a condition test; `before` keeps the
+                // post-loop state no stronger than the previous walk's.
+                state.join(entry);
+                state.join(before);
+                if let Some(exit) = break_exit {
+                    state.join(exit);
+                }
+            }
+            ("ForStmt", _) => {
+                // Fail closed on a `for` whose parts cannot be told apart: the
+                // function's row is `Unknown` whatever the walk reads after.
+                self.observations.insert((
+                    offset_of(node).unwrap_or(0),
+                    ObservationKind::SourceReviewUnavailable,
+                    "for statement without its five parts".to_owned(),
+                ));
+                let incoming = state.clone();
+                state.statuses.clear();
+                let saved = self.enter_loop();
+                for child in children {
+                    self.walk(child, state);
+                }
+                let break_exit = self.leave_loop(LoopKind::For, saved, state);
+                state.join(incoming);
                 if let Some(exit) = break_exit {
                     state.join(exit);
                 }
@@ -725,20 +797,30 @@ impl Review<'_> {
                     *state = out;
                 }
             }
-            ("ForStmt" | "WhileStmt" | "DoStmt" | "SwitchStmt", _) => {
+            ("WhileStmt" | "DoStmt", _) => {
                 // Preserve the incoming possibility around a possibly skipped assignment.
                 let incoming = state.clone();
-                let saved_break = self.break_exit.take();
-                // A `for` initializer runs once, before the first pass; Clang
-                // keeps an absent one as an empty child, so it is child 0.
-                let once = usize::from(node_kind == "ForStmt").min(children.len());
-                for child in &children[..once] {
+                drop_loop_written_statuses(children, state);
+                let saved = self.enter_loop();
+                for child in children {
                     self.walk(child, state);
                 }
-                if node_kind != "SwitchStmt" {
-                    drop_loop_written_statuses(&children[once..], state);
+                let kind = if node_kind == "DoStmt" {
+                    LoopKind::Do
+                } else {
+                    LoopKind::While
+                };
+                let break_exit = self.leave_loop(kind, saved, state);
+                state.join(incoming);
+                if let Some(exit) = break_exit {
+                    state.join(exit);
                 }
-                for child in &children[once..] {
+            }
+            ("SwitchStmt", _) => {
+                // A `continue` in a `switch` targets the enclosing loop.
+                let incoming = state.clone();
+                let saved_break = self.break_exit.take();
+                for child in children {
                     self.walk(child, state);
                 }
                 let break_exit = std::mem::replace(&mut self.break_exit, saved_break);
@@ -784,6 +866,34 @@ impl Review<'_> {
                 }
             }
         }
+    }
+
+    /// Card SOURCE-REVIEW-FOR-INCREMENT-ORDER (rule 11rc): start collecting
+    /// a loop's own `break` and `continue` states.
+    fn enter_loop(&mut self) -> SavedExits {
+        SavedExits {
+            break_exit: self.break_exit.take(),
+            continue_exit: self.continue_exit.take(),
+        }
+    }
+
+    /// Restore the enclosing loop's exits, join the `continue` states into
+    /// `state` (the state the loop's next part is read from, per
+    /// [`rejoins_pass`]) and return the `break` states, which skip it.
+    fn leave_loop(
+        &mut self,
+        kind: LoopKind,
+        saved: SavedExits,
+        state: &mut State,
+    ) -> Option<State> {
+        let continue_exit = std::mem::replace(&mut self.continue_exit, saved.continue_exit);
+        let break_exit = std::mem::replace(&mut self.break_exit, saved.break_exit);
+        if let Some(exit) = continue_exit
+            && rejoins_pass(kind, PassEnd::Continue)
+        {
+            state.join(exit);
+        }
+        break_exit
     }
 
     fn walk_switch_stmt(

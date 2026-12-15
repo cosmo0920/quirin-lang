@@ -1,0 +1,242 @@
+{
+  "lean_audit": "AuditSourceReviewForIncrementOrder.lean",
+  "lean_module": "QCore.SourceReviewForIncrementOrder",
+  "module": "loop_walk_order",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "LoopKind",
+          "name": "kind"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "PassEnd",
+          "name": "end"
+        }
+      ],
+      "lean_fn": "nextPart",
+      "lean_output_type": "Next",
+      "name": "next_part",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "increment",
+          "id": "forLoop_fallThrough",
+          "input": {
+            "end": "fallThrough",
+            "kind": "forLoop"
+          }
+        },
+        {
+          "expected": "increment",
+          "id": "forLoop_continued",
+          "input": {
+            "end": "continued",
+            "kind": "forLoop"
+          }
+        },
+        {
+          "expected": "exit",
+          "id": "forLoop_broke",
+          "input": {
+            "end": "broke",
+            "kind": "forLoop"
+          }
+        },
+        {
+          "expected": "outside",
+          "id": "forLoop_left",
+          "input": {
+            "end": "left",
+            "kind": "forLoop"
+          }
+        },
+        {
+          "expected": "condition",
+          "id": "whileLoop_fallThrough",
+          "input": {
+            "end": "fallThrough",
+            "kind": "whileLoop"
+          }
+        },
+        {
+          "expected": "condition",
+          "id": "whileLoop_continued",
+          "input": {
+            "end": "continued",
+            "kind": "whileLoop"
+          }
+        },
+        {
+          "expected": "exit",
+          "id": "whileLoop_broke",
+          "input": {
+            "end": "broke",
+            "kind": "whileLoop"
+          }
+        },
+        {
+          "expected": "outside",
+          "id": "whileLoop_left",
+          "input": {
+            "end": "left",
+            "kind": "whileLoop"
+          }
+        },
+        {
+          "expected": "condition",
+          "id": "doLoop_fallThrough",
+          "input": {
+            "end": "fallThrough",
+            "kind": "doLoop"
+          }
+        },
+        {
+          "expected": "condition",
+          "id": "doLoop_continued",
+          "input": {
+            "end": "continued",
+            "kind": "doLoop"
+          }
+        },
+        {
+          "expected": "exit",
+          "id": "doLoop_broke",
+          "input": {
+            "end": "broke",
+            "kind": "doLoop"
+          }
+        },
+        {
+          "expected": "outside",
+          "id": "doLoop_left",
+          "input": {
+            "end": "left",
+            "kind": "doLoop"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "LoopKind",
+          "name": "kind"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "PassEnd",
+          "name": "end"
+        }
+      ],
+      "lean_fn": "rejoinsPass",
+      "lean_output_type": "Bool",
+      "name": "rejoins_pass",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "forLoop_fallThrough",
+          "input": {
+            "end": "fallThrough",
+            "kind": "forLoop"
+          }
+        },
+        {
+          "expected": true,
+          "id": "forLoop_continued",
+          "input": {
+            "end": "continued",
+            "kind": "forLoop"
+          }
+        },
+        {
+          "expected": false,
+          "id": "forLoop_broke",
+          "input": {
+            "end": "broke",
+            "kind": "forLoop"
+          }
+        },
+        {
+          "expected": false,
+          "id": "forLoop_left",
+          "input": {
+            "end": "left",
+            "kind": "forLoop"
+          }
+        },
+        {
+          "expected": true,
+          "id": "whileLoop_fallThrough",
+          "input": {
+            "end": "fallThrough",
+            "kind": "whileLoop"
+          }
+        },
+        {
+          "expected": true,
+          "id": "whileLoop_continued",
+          "input": {
+            "end": "continued",
+            "kind": "whileLoop"
+          }
+        },
+        {
+          "expected": false,
+          "id": "whileLoop_broke",
+          "input": {
+            "end": "broke",
+            "kind": "whileLoop"
+          }
+        },
+        {
+          "expected": false,
+          "id": "whileLoop_left",
+          "input": {
+            "end": "left",
+            "kind": "whileLoop"
+          }
+        },
+        {
+          "expected": true,
+          "id": "doLoop_fallThrough",
+          "input": {
+            "end": "fallThrough",
+            "kind": "doLoop"
+          }
+        },
+        {
+          "expected": true,
+          "id": "doLoop_continued",
+          "input": {
+            "end": "continued",
+            "kind": "doLoop"
+          }
+        },
+        {
+          "expected": false,
+          "id": "doLoop_broke",
+          "input": {
+            "end": "broke",
+            "kind": "doLoop"
+          }
+        },
+        {
+          "expected": false,
+          "id": "doLoop_left",
+          "input": {
+            "end": "left",
+            "kind": "doLoop"
+          }
+        }
+      ]
+    }
+  ]
+}

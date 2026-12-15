@@ -420,6 +420,15 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
             "relational-loop-rewritten-status",
         ],
     },
+    // --- Card SOURCE-REVIEW-FOR-INCREMENT-ORDER (rule 11rc) ---
+    RuleEntryPoint {
+        rule_id: "11rc",
+        entry_point: "loop_walk_order::rejoins_pass",
+        adversarial_case_ids: &[
+            "relational-for-increment-rewritten-status",
+            "relational-for-exit-condition-rewritten-status",
+        ],
+    },
 ];
 
 /// Assert that every rule in `qcore_c_gateway::gateway_rules::REGISTRY` is

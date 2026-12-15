@@ -1,0 +1,345 @@
+-- SPDX-License-Identifier: Apache-2.0
+--
+-- Licensed under the Apache License, Version 2.0 (the "License");
+-- you may not use this file except in compliance with the License.
+-- You may obtain a copy of the License at
+--
+--     http://www.apache.org/licenses/LICENSE-2.0
+--
+-- Unless required by applicable law or agreed to in writing, software
+-- distributed under the License is distributed on an "AS IS" BASIS,
+-- WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+-- See the License for the specific language governing permissions and
+-- limitations under the License.
+
+/-!
+# The source review's loop walk order (card SOURCE-REVIEW-FOR-INCREMENT-ORDER, gateway rule 11rc)
+
+The source review's must-initialize walk
+(`crates/qcore-c-gateway/src/index_extent/source_observations.rs`) reads a
+loop body once and admits a use of an automatic variable `x` when its state
+says `x` is definitely written. That is sound for the first pass only if the
+walk reads the loop's parts in the order the first pass runs them, and joins
+every way a pass can end into the state it reads the next part from.
+
+`nextPart` and `rejoinsPass` are `crates/qcore-c-gateway/src/loop_walk_order.rs`
+(`next_part`, `rejoins_pass`), bound by
+`tests/vectors/loop_walk_order.vectors.json`.
+
+The statement model is straight-line: `write v`, `use v`, and `skipRest`, a
+`continue` the pass may take there (`if (c) continue;`). The walk's state is
+the set of definitely-written variables (`Nat → Bool`); a join is their
+intersection, as `State::join` unions the missing sets.
+
+* `body_use_dominated`: walking a `for` as initializer, condition, body,
+  increment, a use in the body is admitted only if a write in the
+  initializer, the condition or the body before it, all of which the first
+  pass ran before the use, writes the variable.
+* `condition_order_admits_undominated`: the previous order (initializer,
+  condition, increment, body) admits `for (i = 0; i < n; x = 1) use(x);`,
+  whose first pass writes nothing before the use.
+* `walkEnd_sound`: joining the fall-through with every `continue` gives a
+  state whose written variables are written on every way the pass can end.
+* `increment_use_dominated`: a use in the increment is admitted only if every
+  first pass that reaches the increment wrote the variable before it.
+* `do_exit_sound` and `do_without_continue_join_misreads`: a `do` loop's exit
+  reads the joined state; dropping the `continue` states admits
+  `do { if (c) continue; x = 1; } while (…); use(x);`.
+* `continue_reaches_increment`, `break_skips_increment`,
+  `continue_reaches_do_condition`, `break_never_rejoins`,
+  `leave_never_rejoins`: the pass ends the Rust decision routes.
+
+Faithful Clang extraction of a `for` statement's five parts and of every
+`continue`'s target loop is a premise (trust boundary 28).
+-/
+
+namespace QCore.SourceReviewForIncrementOrder
+
+/-- `loop_walk_order::LoopKind`. -/
+inductive LoopKind where
+  | forLoop
+  | whileLoop
+  | doLoop
+  deriving DecidableEq, Repr
+
+/-- `loop_walk_order::PassEnd`. -/
+inductive PassEnd where
+  | fallThrough
+  | continued
+  | broke
+  | left
+  deriving DecidableEq, Repr
+
+/-- `loop_walk_order::Next`. -/
+inductive Next where
+  | increment
+  | condition
+  | exit
+  | outside
+  deriving DecidableEq, Repr
+
+/-- `loop_walk_order::next_part`. -/
+def nextPart : LoopKind → PassEnd → Next
+  | .forLoop, .fallThrough => .increment
+  | .forLoop, .continued => .increment
+  | .whileLoop, .fallThrough => .condition
+  | .whileLoop, .continued => .condition
+  | .doLoop, .fallThrough => .condition
+  | .doLoop, .continued => .condition
+  | _, .broke => .exit
+  | _, .left => .outside
+
+/-- `loop_walk_order::rejoins_pass`. -/
+def rejoinsPass (k : LoopKind) (e : PassEnd) : Bool :=
+  match nextPart k e with
+  | .increment => true
+  | .condition => true
+  | .exit => false
+  | .outside => false
+
+theorem continue_reaches_increment : nextPart .forLoop .continued = .increment := rfl
+
+theorem break_skips_increment : nextPart .forLoop .broke = .exit := rfl
+
+theorem continue_reaches_do_condition : nextPart .doLoop .continued = .condition := rfl
+
+theorem break_never_rejoins (k : LoopKind) : rejoinsPass k .broke = false := by
+  cases k <;> rfl
+
+theorem leave_never_rejoins (k : LoopKind) : rejoinsPass k .left = false := by
+  cases k <;> rfl
+
+theorem continue_always_rejoins (k : LoopKind) : rejoinsPass k .continued = true := by
+  cases k <;> rfl
+
+/-- A straight-line statement. -/
+inductive Stmt where
+  | write (v : Nat)
+  | use (v : Nat)
+  /-- A `continue` the pass may take here (`if (c) continue;`). -/
+  | skipRest
+  deriving DecidableEq, Repr
+
+/-- The variables a list of executed statements writes. -/
+def writes : List Stmt → List Nat
+  | [] => []
+  | .write v :: s => v :: writes s
+  | .use _ :: s => writes s
+  | .skipRest :: s => writes s
+
+theorem writes_append (a b : List Stmt) : writes (a ++ b) = writes a ++ writes b := by
+  induction a with
+  | nil => rfl
+  | cons st a ih => cases st <;> simp [writes, ih]
+
+/-- The walk's state after reading `s`: the variables it holds written. -/
+def written (s : List Stmt) (y : Nat) : Bool := decide (y ∈ writes s)
+
+/-- A write extends the walk's state. -/
+def extend (w : Nat → Bool) (v : Nat) (y : Nat) : Bool := y == v || w y
+
+/-- The uses the walk admits while reading `s` from state `w`, each with the
+statements a pass runs before it (`pre` and the statements of `s` ahead of
+it; a pass that took an earlier `skipRest` never reaches it). -/
+def admittedUses (w : Nat → Bool) (pre : List Stmt) : List Stmt → List (Nat × List Stmt)
+  | [] => []
+  | .use v :: s =>
+      (if w v then [(v, pre)] else []) ++ admittedUses w (pre ++ [.use v]) s
+  | .write v :: s => admittedUses (extend w v) (pre ++ [.write v]) s
+  | .skipRest :: s => admittedUses w (pre ++ [.skipRest]) s
+
+/-- Every admitted use was written before it, given that the starting state
+holds only what `pre` wrote or what `P` vouches for. -/
+theorem admittedUses_sound (P : Nat → Prop) (s : List Stmt) :
+    ∀ (w : Nat → Bool) (pre : List Stmt),
+      (∀ y, w y = true → P y ∨ y ∈ writes pre) →
+      ∀ v p, (v, p) ∈ admittedUses w pre s → P v ∨ v ∈ writes p := by
+  induction s with
+  | nil => intro w pre _ v p h; simp [admittedUses] at h
+  | cons st s ih =>
+    intro w pre hw v p h
+    cases st with
+    | use u =>
+      simp only [admittedUses, List.mem_append] at h
+      rcases h with h | h
+      · by_cases hu : w u = true
+        · simp only [hu, ite_true, List.mem_singleton, Prod.mk.injEq] at h
+          obtain ⟨rfl, rfl⟩ := h
+          exact hw v hu
+        · simp [hu] at h
+      · refine ih w (pre ++ [.use u]) ?_ v p h
+        intro y hy
+        rcases hw y hy with h' | h'
+        · exact Or.inl h'
+        · exact Or.inr (by simp [writes_append, writes, h'])
+    | write u =>
+      simp only [admittedUses] at h
+      refine ih (extend w u) (pre ++ [.write u]) ?_ v p h
+      intro y hy
+      simp only [extend, Bool.or_eq_true, beq_iff_eq] at hy
+      rcases hy with rfl | hy
+      · exact Or.inr (by simp [writes_append, writes])
+      · rcases hw y hy with h' | h'
+        · exact Or.inl h'
+        · exact Or.inr (by simp [writes_append, writes, h'])
+    | skipRest =>
+      simp only [admittedUses] at h
+      refine ih w (pre ++ [.skipRest]) ?_ v p h
+      intro y hy
+      rcases hw y hy with h' | h'
+      · exact Or.inl h'
+      · exact Or.inr (by simp [writes_append, writes, h'])
+
+/-- A `for (init; cond; inc) body`, each part straight-line. -/
+structure ForLoop where
+  init : List Stmt
+  cond : List Stmt
+  inc : List Stmt
+  body : List Stmt
+
+/-- The order the walk reads a `for` in. -/
+inductive Order where
+  /-- Initializer, condition, body, increment (the card). -/
+  | firstPass
+  /-- Initializer, condition, increment, body (the previous AST order). -/
+  | conditionOrder
+  deriving DecidableEq, Repr
+
+/-- The walk's state where it starts the body. -/
+def bodyEntry : Order → ForLoop → (Nat → Bool)
+  | .firstPass, l => written (l.init ++ l.cond)
+  | .conditionOrder, l => written (l.init ++ l.cond ++ l.inc)
+
+/-- The body uses the walk admits, each paired with what the first pass ran
+before it: the initializer, the condition and the body ahead of it. The
+first pass runs the increment only after the body. -/
+def bodyUses (o : Order) (l : ForLoop) : List (Nat × List Stmt) :=
+  admittedUses (bodyEntry o l) (l.init ++ l.cond) l.body
+
+/-- **A body use is admitted only if a first-pass write dominates it.** -/
+theorem body_use_dominated (l : ForLoop) (v : Nat) (p : List Stmt)
+    (h : (v, p) ∈ bodyUses .firstPass l) : v ∈ writes p := by
+  have := admittedUses_sound (fun _ => False) l.body (bodyEntry .firstPass l)
+    (l.init ++ l.cond) (by
+      intro y hy
+      simp only [bodyEntry, written, decide_eq_true_eq] at hy
+      exact Or.inr hy) v p h
+  simpa using this
+
+/-- The probe `for (i = 0; i < n; x = 1) use(x);`. -/
+def probe : ForLoop := { init := [], cond := [], inc := [.write 0], body := [.use 0] }
+
+/-- **The previous order admits an undominated use** (necessity). -/
+theorem condition_order_admits_undominated :
+    (0, []) ∈ bodyUses .conditionOrder probe ∧ 0 ∉ writes [] := by
+  decide
+
+/-- The card's order refuses the probe. -/
+theorem first_pass_refuses_probe : bodyUses .firstPass probe = [] := by decide
+
+/-- Every way a pass through `s` can end: at a taken `skipRest` or at the
+end, as the list of statements it ran. -/
+def passes : List Stmt → List (List Stmt)
+  | [] => [[]]
+  | .skipRest :: s => [] :: (passes s).map (List.cons .skipRest)
+  | .write v :: s => (passes s).map (List.cons (.write v))
+  | .use v :: s => (passes s).map (List.cons (.use v))
+
+/-- The walk's state where the pass ends: the fall-through joined with every
+`continue` (`leave_loop` joining `continue_exit`). -/
+def walkEnd (w : Nat → Bool) : List Stmt → (Nat → Bool)
+  | [] => w
+  | .write v :: s => walkEnd (extend w v) s
+  | .use _ :: s => walkEnd w s
+  | .skipRest :: s => fun y => w y && walkEnd w s y
+
+/-- The previous walk: a `continue`'s state never reaches the next part. -/
+def walkEndNoContinue (w : Nat → Bool) : List Stmt → (Nat → Bool)
+  | [] => w
+  | .write v :: s => walkEndNoContinue (extend w v) s
+  | .use _ :: s => walkEndNoContinue w s
+  | .skipRest :: s => walkEndNoContinue w s
+
+/-- **The joined pass end is written on every way the pass ends.** -/
+theorem walkEnd_sound (s : List Stmt) :
+    ∀ (w : Nat → Bool) (y : Nat), walkEnd w s y = true →
+      ∀ q ∈ passes s, w y = true ∨ y ∈ writes q := by
+  induction s with
+  | nil => intro w y h q _; exact Or.inl h
+  | cons st s ih =>
+    intro w y h q hq
+    cases st with
+    | write v =>
+      simp only [walkEnd] at h
+      simp only [passes, List.mem_map] at hq
+      obtain ⟨q', hq', rfl⟩ := hq
+      rcases ih (extend w v) y h q' hq' with h' | h'
+      · simp only [extend, Bool.or_eq_true, beq_iff_eq] at h'
+        rcases h' with rfl | h'
+        · exact Or.inr (by simp [writes])
+        · exact Or.inl h'
+      · exact Or.inr (by simp [writes, h'])
+    | use v =>
+      simp only [walkEnd] at h
+      simp only [passes, List.mem_map] at hq
+      obtain ⟨q', hq', rfl⟩ := hq
+      rcases ih w y h q' hq' with h' | h'
+      · exact Or.inl h'
+      · exact Or.inr (by simp [writes, h'])
+    | skipRest =>
+      simp only [walkEnd, Bool.and_eq_true] at h
+      simp only [passes, List.mem_cons, List.mem_map] at hq
+      rcases hq with rfl | ⟨q', hq', rfl⟩
+      · exact Or.inl h.1
+      · exact Or.inl h.1
+
+/-- The walk's state where it reads the increment: the body's pass ends
+joined, and joined with the entry state (so it keeps every observation the
+previous order made there). -/
+def incrementEntry (l : ForLoop) (y : Nat) : Bool :=
+  written (l.init ++ l.cond) y && walkEnd (written (l.init ++ l.cond)) l.body y
+
+/-- **An increment use is admitted only if every first pass reaching the
+increment wrote the variable before it.** -/
+theorem increment_use_dominated (l : ForLoop) (v : Nat) (p : List Stmt)
+    (h : (v, p) ∈ admittedUses (incrementEntry l) [] l.inc) :
+    ∀ q ∈ passes l.body, v ∈ writes (l.init ++ l.cond ++ q ++ p) := by
+  intro q _
+  have := admittedUses_sound (fun y => y ∈ writes (l.init ++ l.cond)) l.inc
+    (incrementEntry l) [] (by
+      intro y hy
+      simp only [incrementEntry, written, Bool.and_eq_true, decide_eq_true_eq] at hy
+      exact Or.inl hy.1) v p h
+  simp only [writes_append, List.mem_append] at this ⊢
+  rcases this with h' | h'
+  · rcases h' with h' | h'
+    · exact Or.inl (Or.inl (Or.inl h'))
+    · exact Or.inl (Or.inl (Or.inr h'))
+  · exact Or.inr h'
+
+/-- **A `do` loop's exit reads a state written on every pass end.** The exit
+after one pass sees the joined body end; the condition is read from it. -/
+theorem do_exit_sound (w : Nat → Bool) (body : List Stmt) (y : Nat)
+    (h : walkEnd w body y = true) : ∀ q ∈ passes body, w y = true ∨ y ∈ writes q :=
+  walkEnd_sound body w y h
+
+/-- `do { if (c) continue; x = 1; } while (…);` -/
+def doProbe : List Stmt := [.skipRest, .write 0]
+
+/-- **Without the `continue` join the exit admits an unwritten variable.** -/
+theorem do_without_continue_join_misreads :
+    walkEndNoContinue (fun _ => false) doProbe 0 = true ∧
+      [] ∈ passes doProbe ∧ 0 ∉ writes [] := by
+  decide
+
+/-- The card's walk refuses it. -/
+theorem do_with_continue_join_refuses : walkEnd (fun _ => false) doProbe 0 = false := by
+  decide
+
+/-- Non-vacuity: a write the first pass runs before the use is admitted. -/
+theorem honest_body_write_is_admitted :
+    bodyUses .firstPass { init := [], cond := [], inc := [], body := [.write 0, .use 0] } =
+      [(0, [.write 0])] := by
+  decide
+
+end QCore.SourceReviewForIncrementOrder
