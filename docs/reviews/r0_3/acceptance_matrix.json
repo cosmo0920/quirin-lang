@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1122
+  "named_followups": 1117
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -6829,11 +6829,11 @@
   "note": "providers/ is a separate Cargo workspace, excluded from the core workspace; P01 verified empirically that the core workspace builds and passes its full suite with providers/ moved out of the tree."
  },
  "validation": {
-  "note": "Landing integrate/fq5 (custody-breakage cards). USER DIRECTION 2026-12-14: \"We have some custody breakage paths so we need to fix them\"; USER DECISIONS 2026-12-13/14: \"Use Claude subagents for the remaining cards up to 5 cards\"; \"Land it when the gate passes and clean up\". Contents: CB-1 (rule 74q), CB-2 (rule 11qc), CB-3 (rule 74aa), CB-4 (rule 12t amendment), CB-5 (rule 5h amendment); merged with --no-ff onto main 004c14071; LegacyCfg field literals, 12t.md, adversarial_never_safe.json, rule_entry_points.rs (repaired by 7430e6a4b) and the bindings.json scalar-reader digest resolved by hand. Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on 7430e6a4b (raw record private/fq5-gates/full/gate.json): Rust 777 units / 823 summaries, 11254 passed, 0 failed, 25 ignored; provider tests 224 passed, 0 failed, 1 ignored; provider fmt, Clippy, package build/verify exit 0; fmt, Clippy and both reevaluation examples exit 0; Lean 668 audits; Python 933 tests with the one expected Lean-count matrix failure, rerun on the records tip with QUIRIN_LANDING_GATE=1 after regenerating the matrix. land.py publish is owed.",
-  "workspace_tests": 11254,
+  "note": "Landing integrate/fq6 (FQ-21..FQ-25). USER DECISIONS 2026-12-13/14: \"Use Claude subagents for the remaining cards up to 5 cards\"; \"Land it when the gate passes and clean up\". Contents: FQ-21 (rule 61b), FQ-22 (rule 68a), FQ-23 (rule 10za), FQ-24 (K5-BUILTIN-EXPECT-ROOT-CLOSURE, rule 5b), FQ-25 (rule 122); merged with --no-ff onto main 24d4db098; legacy_call_argument_access.rs (61a/61b composition), lib.rs, rule_entry_points.rs, adversarial_never_safe.json and the bindings.json declaration-reader digest resolved by hand; integration fix d9fcdad65 (rule 61b withheld inside hook H-U). First full landing gate on c4f0c4720 failed access_path_positions (FQ-11 x FQ-24, an intended move); fixed by 364a26373 and 677b939ef (verdict lock, two rows Unknown -> Safe under rule 5b). Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on 677b939ef (raw record private/fq6-gates/full2/gate.json): Rust 782 units / 828 summaries, 11300 passed, 0 failed, 25 ignored; provider tests 224 passed, 0 failed, 1 ignored; provider fmt, Clippy, package build/verify exit 0; fmt, Clippy and both reevaluation examples exit 0; Lean 673 audits; Python 933 tests with the one expected Lean-count matrix failure, rerun on the records tip with QUIRIN_LANDING_GATE=1 after regenerating the matrix. land.py publish is owed.",
+  "workspace_tests": 11300,
   "provider_tests": 224,
   "python_evidence_validator_tests": 933,
-  "lean_audits": 668,
+  "lean_audits": 673,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -6873,6 +6873,7 @@
    "AuditBranchJoin.lean",
    "AuditBucketTally.lean",
    "AuditBuiltinExpectCondition.lean",
+   "AuditBuiltinExpectRootClosure.lean",
    "AuditCGatewayRefinements.lean",
    "AuditCMetricsGetterOwnership.lean",
    "AuditCNumeric.lean",
@@ -7246,6 +7247,7 @@
    "AuditOuterListCandidates.lean",
    "AuditOutlivingStoreRefusal.lean",
    "AuditOwnedFieldCopyReach.lean",
+   "AuditOwnedNullableNullConstant.lean",
    "AuditOwnedOutFormalDelivery.lean",
    "AuditOwnedOutMemberSlot.lean",
    "AuditOwnedUnlessResult.lean",
@@ -7264,6 +7266,7 @@
    "AuditPointerStore.lean",
    "AuditPointerStoreDerived.lean",
    "AuditPointerStoreSelfOrNeutral.lean",
+   "AuditPointerTypedefFormal.lean",
    "AuditPointerTypedefMember.lean",
    "AuditPremiseFlow.lean",
    "AuditPremiseFlowConsumer.lean",
@@ -7435,6 +7438,7 @@
    "AuditSubcommandPlugins.lean",
    "AuditSubcommandRowComposition.lean",
    "AuditSummaryValidationPremises.lean",
+   "AuditSwitchConditional.lean",
    "AuditSymbolicClassAdmission.lean",
    "AuditSymbolicOverlapAdmission.lean",
    "AuditSyncRunFacts.lean",
@@ -7475,6 +7479,7 @@
    "AuditTypedSourceRegion.lean",
    "AuditTypedefAggregateBase.lean",
    "AuditTypedefAliasActual.lean",
+   "AuditTypedefAliasMemberAddress.lean",
    "AuditTypedefProjection.lean",
    "AuditTypedefScalarElement.lean",
    "AuditUncastReturnAttribution.lean",
@@ -7508,9 +7513,9 @@
   "reevaluation_followup_exit": 0,
   "cargo_fmt": "clean",
   "cargo_clippy": "clean",
-  "standing_gate": "full landing gate on 7430e6a4b (base 56f0bf31b): Rust 777 units, 11254 passed, 0 failed, 25 ignored; providers 224 passed, 1 ignored; Lean 668 audits; Python 933 with the expected Lean-count matrix failure, rerun after regeneration; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
+  "standing_gate": "full landing gate on 677b939ef (base 56f0bf31b): Rust 782 units, 11300 passed, 0 failed, 25 ignored; providers 224 passed, 1 ignored; Lean 673 audits; Python 933 with the expected Lean-count matrix failure, rerun after regeneration; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
   "full_language_conformance": false,
-  "measurement_provenance": "integrator_supplied (docs/reports/fq5-integration/integration/gate.json)"
+  "measurement_provenance": "integrator_supplied (docs/reports/fq6-integration/integration/gate.json)"
  },
  "named_followups": [
   {
@@ -14341,13 +14346,6 @@
    "recorded_by": "K1-CALL-ACTUAL-ACCESS"
   },
   {
-   "id": "K1-TYPEDEF-ROOT-BOUND-MEMBER-ADDRESS",
-   "title": "A member address or read over a typedef-spelled root that another event binds keeps the access refusal",
-   "why": "K1 probes on base 3ca85c7a6: with `struct t *t`, `d_len(&t->n); k_free(t);` is Safe (W44's lexical recogniser with the per-base flow obligation); with `t_t *t` (a typedef of the same struct) it is Unknown, because the lexical recogniser types only `struct T *` bases and the typed actual (rules 10k(3), 10n(1)) needs the never-bound premise; likewise an owned local `t_t *t = k_alloc(…)`. Rule 61's alias reading (every typedef declaration names one complete non-union struct) is the aggregate store's only. DISCHARGE: the same alias reading for W44's recogniser (C11 6.7.8p3), keeping its per-base obligations, with Lean parity, fixtures (released, reassigned, union and incomplete aliases) and a measurement.",
-   "source": "docs/reports/archive/wave-48/k1-call-actual-access/README.md",
-   "recorded_by": "K1-CALL-ACTUAL-ACCESS"
-  },
-  {
    "id": "K1-SCALAR-PRODUCT-CALL-OPERAND",
    "title": "`INT * f(x)` ending a return or an initialiser is read as a dereferenced call",
    "why": "K1 probes on base 3ca85c7a6: `return 31 * d_len(s);` is refused (return expression) while `return d_len(s) * 31;` and `return 31 * d_len(s) + 1;` are Safe, and `long r = 31 * d_len(b->name);` is refused as ``call to uncontracted function `d_len` `` although d_len is declared: the lexical classifier reads `* d_len (` as the dereference of a call result. Fail-closed, but the text names the wrong blocker. 1 lexical K1 site on the current run. DISCHARGE: read a binary `*` after an operand end as multiplication in that classifier (as rule 74g reads `*` before a name), fixtures, measurement.",
@@ -14377,13 +14375,6 @@
    "title": "A local loaded from the member of a call result is not read by rule 77",
    "why": "Registered by K5-LOCAL-ORIGIN-ALIASES. Rule 77 roots its loads at a formal rule 5b's return premise answers for. fetch_metadata_kvlist_key (`entry_variant = cfl_kvlist_fetch(kvlist, key); ... entry_kvlist = entry_variant->data.as_kvlist; return entry_kvlist;`) and context_get_head (`thctx = local_thread_context(); cur = thctx->contexts; while (cur) ... return cur;`) load from a call result, and each is blocked alone by those leaves in the user's 2026-11-24 current run. DISCHARGE: a root class for a local bound only to a `return_none` or `borrowed_from` result of a contracted callee (or a validated summary), whose loads are untracked by the callee's account rather than P2's premise, with fixtures for a released or owned result and Lean parity.",
    "source": "docs/reports/archive/wave-48/k5-local-origin-aliases/README.md",
-   "recorded_by": "K5-LOCAL-ORIGIN-ALIASES"
-  },
-  {
-   "id": "K5-BUILTIN-EXPECT-ROOT-CLOSURE",
-   "title": "A root mentioned inside a __builtin_expect actual is bound by rule 5b's closure",
-   "why": "Registered by K5-LOCAL-ORIGIN-ALIASES. rd_kafka_timers_next tests `likely((rtmr = TAILQ_FIRST(&rkts->rkts_timers)) != NULL)`, i.e. `__builtin_expect(((rtmr = (&rkts->rkts_timers)->tqh_first) != NULL), 1)`; the custody closure binds every variable of an uncontracted call's actual, the builtin included, so `rkts` fails rule 5b's return premise and rule 77 does not read `rtmr` (the row is blocked alone in the user's 2026-11-24 current run). DISCHARGE: read `__builtin_expect(E, K)`'s first actual as E itself in the closure (rule 5h already reads the condition so, BUILTIN-EXPECT-NULL-TEST), with Lean parity and a measured re-pin. FQ-11 (base bfdd25118): rd_list_elem (rdlist.c:328) is a second row: after K6-RETURN-IDENTITY-CAST its `return (void *)rl->rl_elems[idx];` is read as the uncast load, and the body without its `likely` guard is Safe, but `if (__builtin_expect(!!(idx < rl->rl_cnt), 1))` binds `rl` in the closure, so rule 10k (2)'s pointer-return premise refuses the cast and the uncast return alike (`access_path_positions.rs::an_identity_cast_of_a_returned_load_certifies` pins both Unknown with the return refusal; re-pin them Safe on discharge).",
-   "source": "docs/reports/archive/wave-48/k5-local-origin-aliases/README.md, docs/reports/fq-11-k6-return-identity-cast/README.md",
    "recorded_by": "K5-LOCAL-ORIGIN-ALIASES"
   },
   {
@@ -14457,13 +14448,6 @@
    "recorded_by": "MEMBER-EFFECT-STORES"
   },
   {
-   "id": "K4-TYPEDEF-POINTER-FORMAL-ARITHMETIC",
-   "title": "A typedef'd pointer formal subscripted in a loop and handed as pointer arithmetic keeps an unresolved-identity report its spelled `char *` twin does not",
-   "why": "Registered by K4-FORMAL-CUSTODY-ALIASES. metric_escape (cmt_encode_prometheus.c:80, `cfl_sds_t description`; `switch (description[i])` in a loop and `cfl_sds_cat_safe(buf, description + i, 1)`) is blocked alone by `unknown_alias:description` in the user's 2026-11-24 current run. Reduced at base 5087f9295 (docs/reports/archive/wave-48/k4-formal-custody-aliases/scripts/probe.rs): `decl(d) = T ∧ T ≡ char * ∧ subscript(d, i) ∈ cond ∧ actual(d + i)` is Unknown, while the same body with `decl(d) = char *` is Safe, and dropping either the arithmetic actual or the subscripted loop is Safe. 1 of the 4,081 K4 leaves has a typedef'd pointer formal. DISCHARGE: locate the reader that reads the typedef'd declaration differently, desugar it as rule 62 does (C11 6.7.8p3: a typedef is the same type), with a fixture pair (typedef and spelled) and Lean parity if the reader is semantic.",
-   "source": "docs/reports/archive/wave-48/k4-formal-custody-aliases/README.md",
-   "recorded_by": "K4-FORMAL-CUSTODY-ALIASES"
-  },
-  {
    "id": "K4-RELEASE-BEFORE-NO-RETURN-SUMMARY",
    "title": "A body that releases a formal and then always calls a no-return function has no W4 summary to be decided under",
    "why": "Registered by K4-FORMAL-CUSTODY-ALIASES. mk_config_print_error_msg (mk_config.c:130-136: `mk_err(..., path); mk_mem_free(path); exit(EXIT_FAILURE);`) is blocked alone by `unknown_alias:path` in the user's 2026-11-24 current run. Reduced at base 5087f9295 (docs/reports/archive/wave-48/k4-formal-custody-aliases/scripts/probe.rs): `released(p) ∧ ∀ e ∈ exits(w). ¬normal(e)` is Unknown because W4 observes no normal exit to validate `Released` on; without the exit call the body is Safe under its `Released` summary. A user-owned choice: whether a body with no normal exit may be decided under `Released ∧ no_return` (and what a caller then reads). Not an alias reading.",
@@ -14499,20 +14483,6 @@
    "recorded_by": "ONIGMO-PROVIDER-PLUGIN"
   },
   {
-   "id": "OWNED-NULLABLE-NULL-CONSTANT-ACTUAL",
-   "title": "A null pointer constant at a resource_owned(p, nullable) position is refused",
-   "why": "Found by ONIGMO-PROVIDER-PLUGIN's fixtures (search_no_region, match_no_region): onig_search(reg, s, e, s, e, 0, 0) and the `((void *) 0)` spelling are refused \"arguments do not match resource contract\" although the position is nullable and a null constant designates no object. Fluent Bit's flb_regex_match and router_match pass NULL there. Precision only (refusing). DISCHARGE: admit C04.5.1's null pointer constant spellings at an owned nullable position as no object, with a fixture and Lean parity.",
-   "source": "docs/reports/archive/contracts-and-premises/onigmo-provider-plugin/README.md",
-   "recorded_by": "ONIGMO-PROVIDER-PLUGIN"
-  },
-  {
-   "id": "RETAINING-OUT-SLOT-NULL-REFINEMENT",
-   "title": "A null test of an out slot a retaining declaration wrote does not refine its nullable identity",
-   "why": "Found by ONIGMO-PROVIDER-PLUGIN's fixtures (search_after_compile, search_after_null_exit): after onig_new(&reg, ...) (resource_out(reg, nullable), withheld as retaining), `if (reg != 0)` or `if (!reg) return` does not make the identity non-null, so onig_search(reg, ...) at resource_owned(reg, nonnull) is refused. Precision only (refusing). DISCHARGE: the null-test refinement applied to the identity route G binds through a retaining declaration's out slot, with fixtures.",
-   "source": "docs/reports/archive/contracts-and-premises/onigmo-provider-plugin/README.md",
-   "recorded_by": "ONIGMO-PROVIDER-PLUGIN"
-  },
-  {
    "id": "ONIGMO-FLUENT-BIT-WRAPPER-ROWS",
    "title": "Fluent Bit's Onigmo callers stay Unknown, and their 164 wrapper callers are outside every measured route",
    "why": "src/flb_regex.c and src/flb_router.c are audited by no measured route and not by the user's current run. In the opt-in run (report section 6) their Onigmo calls pass r->regex, result->region and match_regex->regex (members of formals) at owned positions, cb_onig_named calls s->cb_match through a member, and str_to_regex's onig_new is retention-undecided, so every row but flb_regex_init stays Unknown; the flb_regex_* wrappers (164 calls in 44 files) are uncontracted. DISCHARGE: checked contracts for the flb_regex_* wrappers in quirin-provider-fluent-bit (bodies read, Onigmo's declarations as callees), and the member-actual readings of the K bundles. AMENDED (FT-4 triage, base d861b75a6): flb_regex_create, flb_regex_destroy, flb_regex_match (providers/quirin-provider-fluent-bit/contracts/fluent_bit/ra_decoder_regex.qv:150-164) and flb_regex_do (mp_array_json_regex.qv:95) are now declared; flb_regex_init, flb_regex_exit, and the src/flb_regex.c / src/flb_router.c Onigmo callers remain open.",
@@ -14539,13 +14509,6 @@
    "why": "Registered by K2-NO-TYPED-ACCESS. No contract or table names the bit-count builtins (``call to uncontracted function `__builtin_clz` ``; the elaborator reads a builtin callee as an indirect call, CG22). Their result is undefined at 0. OPEN USER CHOICES: (a) obligation-bearing, call = __builtin_c{l,t}z{,l,ll}(x) ∧ (path ⊢ x ≠ 0) ⇒ custody_neutral(call): admits `log2_floor` (`n == 0 ? -1 : 31 ^ rd_clz(n)`) and not `LZ4_NbCommonBytes` (its `assert(val != 0)` is `((void)0)`); (b) value-only, call = __builtin_c{l,t}z{,l,ll}(x) ⇒ custody_neutral(call): admits both, departing from rule 10s's rule that a node with a C fault case is never custody-neutral; and where the declarations live (not libc). DISCHARGE: the decision, then a table or provider with a Lean model and fixtures, measured. DISCHARGED IN PART by K2-BUILTIN-BIT-COUNTS (user decision 2026-11-28, option (a); gateway rule 94, Lean QCore.BitCountBuiltins, base 287dce8ed): a bit-count call is custody-neutral when every such call of the function reads a stable automatic integer object through widening conversions and a guard on its path proves the operand nonzero on its edge (?: arm, && / || right operand, if branch, block after if (C) return; statement forms on structured flow only); the declarations live in the gateway's builtin table (bit_count_builtins::BUILTINS), not in a provider. Measured on opt-in current: log2_floor Unknown -> Safe (1,209/2/3,586/7 -> 1,210/2/3,585/7). REMAINING: LZ4_NbCommonBytes (lz4.c; assert(val != 0) is ((void)0) under NDEBUG, and its 32-bit arms narrow val with (U32)) and find_lsb_set_non_zero / find_lsb_set_non_zero64 (snappy.c) stay Unknown with their base leaves: the nonzero operand is a caller precondition (their in-unit callers test the value first). Also out of the rule: an object written in the function (a loop clearing the lowest bit), guards beyond the listed forms (x == K with K != 0), and a per-site reading of a body that mixes guarded and unguarded sites (refused as a whole). DISCHARGE: a nonzero-argument precondition carried to callers (a derived or declared x != 0 entry premise checked at every call site, with Lean parity), measured; or a recorded decision that these stay refused. DISCHARGED IN PART by K2-CALLER-NONZERO-PRECONDITION (user decision 2026-11-28, \"Carry it to callers\"; gateway rule 94 amended, Lean QCore.BitCountEntryPremise, base 431700364): a bit-count site refused only for want of a guard whose operand is the function's unwritten formal K (widening conversions only) is admitted under the entry premise bit-count-entry-nonzero:F:K when every invocation of F is a direct call of the unit (internal linkage, no other use of the name); the premise is carried as an ARM obligation into every row reaching F (F's Safe is premise-conditioned, never unconditional), and every call whose actual is not a rule 94 site is refused naming the premise. Measured on opt-in current: find_lsb_set_non_zero and find_lsb_set_non_zero64 Unknown -> Safe conditioned on their premises (1,221/2/3,574/7 -> 1,223/2/3,572/7); system unchanged. REMAINING: LZ4_NbCommonBytes (lz4.c) stays at base: its 32-bit arms narrow val with (U32), which does not keep a nonzero value nonzero; they sit in the else of if (sizeof(val) == 8), dead on LP64, so a constant-false-edge reading would discharge them. find_match_length (snappy.c) stays Unknown: its actual x = LOAD64(s2) ^ LOAD64(s1 + matched) follows a false comparison of the two loads and is tested nowhere (an xor-of-unequal reading over two loads with no intervening write). LZ4_count's loop arm (if (!diff) { ...; continue; }) is not an early exit rule 94 reads (continue/break). Also out of the rule: a premise carried through another formal, a literal nonzero actual (f(8)), an object written in the function, guards beyond the listed forms (x == K, K != 0), a per-site reading of a mixed callee body; a discharging caller still lists the callee's premise (attribution by declaration). DISCHARGE: any of these readings with Lean parity, measured; or a recorded decision that they stay refused. DISCHARGED IN PART by the K2-BUILTIN-BIT-COUNTS remainder card (gateway rule 94 amended, Lean QCore.BitCountBuiltins amended and QCore.BitCountPaths new, base e1b96cd04): constant edges (an integer constant expression evaluated exactly at Clang's target widths decides its edge; a site on the edge never taken is unreachable and admitted), xor after inequality (x = A ^ B nonzero where A != B was proved for stable objects or store-free loads) and continue/break early exits. Measured on opt-in current: LZ4_NbCommonBytes Unknown -> Safe conditioned on bit-count-entry-nonzero:LZ4_NbCommonBytes:0 (1,217/2/3,578/7 -> 1,218/2/3,577/7); LZ4_count and LZ4HC_countPattern discharge it and stay Unknown at ptr += call(...) on a formal. REMAINING: find_match_length (snappy.c) stays Unknown: its xor operands are calls of get_unaligned64 (a memcpy into a local), not stable objects or loads, and its guard is under __builtin_expect, which the guard reader does not strip; reading it needs a pure-reader premise for the callee (or reading the call as a load) and __builtin_expect stripping. Also still out: a premise carried through another formal, a literal nonzero actual (f(8)), an object written in the function, x == K guards (K != 0), a per-site reading of a mixed body. DISCHARGE: any of these readings with Lean parity, measured; or a recorded decision that they stay refused.",
    "source": "docs/reports/archive/wave-48/k2-no-typed-access/README.md, docs/reports/k2-builtin-bit-counts/README.md, docs/reports/k2-caller-nonzero-precondition/README.md, docs/reports/k2-bit-count-remainder/README.md",
    "recorded_by": "K2-NO-TYPED-ACCESS"
-  },
-  {
-   "id": "K6-SWITCH-CONDITIONAL-TYPEDEF-BASE",
-   "title": "A switch over a scalar `?:` on a typedef-spelled base, `switch (e ? e->t : 0)`, keeps the switch refusal; the `struct T *` spelling and `int t = e ? e->t : 0; switch (t)` are decided",
-   "why": "K6 re-census of the 2026-11-24 current run: rd_kafka_event_name (rdkafka_event.c:39, its only leaf) is this shape. The elaborated condition answers `no value form of this card`; the lexical route decides the `struct` spelling only. DISCHARGE: lower the switch controlling `?:` as rule 10z lowers a declaration of a fresh scalar temporary (C evaluates the controlling expression once, C11 6.8.4.2p4), with fixtures, Lean parity and a measured re-pin.",
-   "source": "docs/reports/archive/wave-48/k6-direct-position-access/README.md",
-   "recorded_by": "K6-DIRECT-POSITION-ACCESS"
   },
   {
    "id": "K6-FILE-SCOPE-RECORD-SCALAR-STORE",
@@ -15288,6 +15251,13 @@
    "why": "Card CB-5's refusal text (legacy_observation_leak.rs `refusal`) embeds the Leak's acquisition_line, which is the gateway's preprocessed line: at Fluent Bit 26af7778b95 new_integer's two refusals read `leak of the line 25033 acquisition` / `25037`, while the base's leak leaves were presented as `fts_values.c:1405` / `:1409` (diagnostic_presentation maps Leak acquisition lines; an Unsupported description is not mapped). Presentation only: the verdict and the diagnostic's origin (fts_values.c:1413) are correct. DISCHARGE: carry the acquisition coordinate through presentation (a structured refusal field mapped like a Leak's, or the source coordinate in the text), re-sync the errno_correlation lock if its keys change, and re-measure new_integer.",
    "source": "docs/reports/cb-5-errno-correlation/README.md",
    "recorded_by": "CB-5-ERRNO-CORRELATION"
+  },
+  {
+   "id": "K4-TYPEDEF-POINTER-LOCAL-ELEMENT",
+   "title": "A block-scope local, or a formal spelled through a pointer typedef to a struct, is still read differently from its pointer spelling",
+   "why": "FQ-22 (rule 68a) reads only a formal declared exactly `A NAME` through an agreeing `typedef SPEC * A;` with a scalar `SPEC` (typed_field_access.rs::read_parameters). Two readings of the same synonym remain: (1) a block-scope local `A NAME;` (read_locals/read_declaration) still has no scalar element (`flb_sds_t s;`, `cfl_sds_t buf;` are common in Fluent Bit), and (2) a formal or local `T_p p` with `typedef struct T *T_p;` still has declared type Opaque where `struct T *p` has RecordPointer(T). Both are C11 6.7.8p3 synonym readings over the same consumers, but their verdict movement on the corpus route is unmeasured. DISCHARGE: extend rule 68a's reading to locals and to record pointees (or record a measured reason not to), with Lean parity in QCore.PointerTypedefFormal, typedef/spelled fixture pairs, and the opt-in `current` route measured before and after.",
+   "source": "docs/reports/fq-22-k4-typedef-pointer-formal-arithmetic/README.md",
+   "recorded_by": "FQ-22"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."

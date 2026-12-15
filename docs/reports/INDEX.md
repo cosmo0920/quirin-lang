@@ -804,6 +804,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq5-integration](fq5-integration/README.md) | FQ5-INTEGRATION: custody-breakage cards CB-1 to CB-5 |
 
+| [fq6-integration](fq6-integration/README.md) | FQ6-INTEGRATION: five named follow-ups (FQ-21 to FQ-25) |
+
 | [frame-holder-shadowed-name](archive/language-and-tooling/frame-holder-shadowed-name/README.md) | FRAME-HOLDER-SHADOWED-NAME |
 
 | [ft-1-followup-triage](ft-1-followup-triage/README.md) | FT-1: Follow-up triage (indices 0–292) |
