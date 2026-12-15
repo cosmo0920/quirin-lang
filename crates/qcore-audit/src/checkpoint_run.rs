@@ -350,6 +350,10 @@ pub(crate) fn two_phases(
     // Phase one's composition is not the run: removed, never published.
     drop(staged);
     let second = phase(Some((&refutations, &bounds_refutations)))?;
+    // Card FQ-47 (rule 10g), composed with FQ-40 by integration FQ11: phase
+    // two's rows may refute no declaration outside the table it applied;
+    // otherwise the run is refused and its staging dropped unpublished.
+    crate::refuted_contracts::settled(&refutations, &second.refutations)?;
     second.staged.publish()?;
     Ok(second.failed)
 }
@@ -1568,6 +1572,40 @@ mod tests {
             vec![None, Some(BTreeSet::from(["pick".to_owned()]))],
             "phase two ran under phase one's table"
         );
+        assert!(!out.join("report.json").exists());
+        assert!(!out.join("report.contracts.json").exists());
+        assert!(!out.join("binding").exists());
+        assert_eq!(entries(&out), Vec::<String>::new(), "no staging remains");
+        fs::remove_dir_all(&out).unwrap();
+    }
+
+    /// Card FQ-47 composed with FQ-40 (integration FQ11): phase one refutes
+    /// the contract of `f`; phase two, under that table, completes but its
+    /// rows refute `g`, outside the table it applied. The run is refused by
+    /// `refuted_contracts::settled` before publication, so no report, sidecar
+    /// or binding file exists at any published path and no staging remains.
+    #[test]
+    fn an_unsettled_second_phase_publishes_no_report() {
+        let out = scratch("second-unsettled");
+        let refuting = |text: &str, names: &[&str]| -> Result<PhaseOutcome, String> {
+            let mut outcome = phase(&out, text, &[], false)?;
+            outcome.refutations = names
+                .iter()
+                .map(|name| ((*name).to_owned(), Vec::new()))
+                .collect();
+            Ok(outcome)
+        };
+        let mut applied = Vec::new();
+        let result = two_phases(|tables| {
+            applied.push(tables.map(|(table, _)| table.keys().cloned().collect::<Vec<_>>()));
+            match tables {
+                None => refuting("phase one", &["f"]),
+                Some(_) => refuting("phase two", &["f", "g"]),
+            }
+        });
+        let error = result.unwrap_err();
+        assert!(error.contains("outside the table it applied (g)"), "{error}");
+        assert_eq!(applied, vec![None, Some(vec!["f".to_owned()])]);
         assert!(!out.join("report.json").exists());
         assert!(!out.join("report.contracts.json").exists());
         assert!(!out.join("binding").exists());

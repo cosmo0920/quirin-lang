@@ -37,6 +37,18 @@
 //! the identity), so it is not run, and a run with no refutation costs one
 //! pass, as before the card.
 //!
+//! # The published phase is settled, or the run is refused
+//!
+//! Phase two publishes its own rows, and those rows carry their own
+//! refutations. Card **FQ-47** (`REFUTED-TABLE-FIXPOINT-UNCHECKED`): every
+//! declaration the published rows refute must be in the table the published
+//! phase applied ([`settled`]); otherwise a declaration refuted only in phase
+//! two would keep serving its callers, possibly as `Safe`. The premise that a
+//! held call can only make a refutation undecided, never create one, is
+//! therefore checked on every run rather than assumed: a published phase that
+//! refutes a declaration outside its table is refused, and the run publishes
+//! nothing as settled (`QCore.RefutedContractWithdrawal.publication`).
+//!
 //! # The interface a unit-composing checkpoint needs
 //!
 //! A phase-one unit result depends on its unit and the environment alone; a
@@ -117,6 +129,44 @@ pub struct TwoPhases<R, E> {
     pub applied: RefutationTable,
 }
 
+/// The declarations `published` refutes that `applied` does not hold: empty
+/// exactly when the published phase is settled. Holding reads the table by
+/// name (`ResourceContracts::set_refuted_by_body`), so the check is by name; a
+/// further clause of a declaration already in the table is held already.
+#[must_use]
+pub fn outside_the_table<'a>(
+    applied: &RefutationTable,
+    published: &'a RefutationTable,
+) -> Vec<&'a str> {
+    published
+        .keys()
+        .filter(|name| !applied.contains_key(*name))
+        .map(String::as_str)
+        .collect()
+}
+
+/// Card **FQ-47**: accept a published phase only when every declaration its
+/// rows refute is in the table it applied.
+///
+/// # Errors
+///
+/// Refuses the run, naming the declarations refuted outside the table: their
+/// callers were analysed with the declarations still serving them, so no
+/// result of the phase may be published as settled.
+pub fn settled(applied: &RefutationTable, published: &RefutationTable) -> Result<(), String> {
+    let outside = outside_the_table(applied, published);
+    if outside.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "refuted contracts (rule 10g): the published phase refuted {} declaration(s) outside \
+         the table it applied ({}); their callers were analysed with those declarations \
+         serving them, so the run is refused rather than published as settled",
+        outside.len(),
+        outside.join(", "),
+    ))
+}
+
 /// Run one route's per-unit phase once under the empty table and, when it
 /// completed and found a refutation, once more under that table.
 ///
@@ -124,10 +174,15 @@ pub struct TwoPhases<R, E> {
 /// results in task order, stopped at the first error with that error; the
 /// caller prints and folds the published results afterwards, so a phase that
 /// is repeated prints nothing twice. `table_of` reads the table from results.
+///
+/// # Errors
+///
+/// Refuses a completed published phase whose rows refute a declaration
+/// outside the table it applied ([`settled`]).
 pub fn run_two_phases<R, E>(
     phase: impl FnMut(&RefutationTable) -> (Vec<R>, Option<E>),
     table_of: impl Fn(&[R]) -> RefutationTable,
-) -> TwoPhases<R, E> {
+) -> Result<TwoPhases<R, E>, String> {
     run_two_phases_with_bounds(phase, table_of, |_| BTreeSet::new())
 }
 
@@ -140,39 +195,51 @@ pub fn run_two_phases<R, E>(
 /// so every unit's bounds rows are analysed again with each refuted
 /// declaration withdrawn from its callers. With both tables empty nothing runs
 /// twice, as before.
+///
+/// # Errors
+///
+/// As [`run_two_phases`]: a completed phase two (run for either table) whose
+/// rows refute a declaration outside the custody table it applied is refused.
+/// A phase stopped at an error is returned with that error unchecked, so the
+/// caller reports the unit's own failure.
 pub fn run_two_phases_with_bounds<R, E>(
     mut phase: impl FnMut(&RefutationTable) -> (Vec<R>, Option<E>),
     table_of: impl Fn(&[R]) -> RefutationTable,
     bounds_of: impl Fn(&[R]) -> BTreeSet<String>,
-) -> TwoPhases<R, E> {
+) -> Result<TwoPhases<R, E>, String> {
     let empty = RefutationTable::new();
     let (results, error) = phase(&empty);
     if error.is_some() {
-        return TwoPhases {
+        return Ok(TwoPhases {
             results,
             error,
             applied: empty,
-        };
+        });
     }
     let found = table_of(&results);
     let bounds = bounds_of(&results);
     if found.is_empty() && bounds.is_empty() {
-        return TwoPhases {
+        // Phase one published under the empty table, and its rows refute
+        // nothing: settled by construction.
+        return Ok(TwoPhases {
             results,
             error,
             applied: empty,
-        };
+        });
     }
     crate::bounds_selection::apply_refutation_table(&bounds);
     // The first pass will never be published now. Release its potentially large
     // reports before allocating the second pass, rather than retaining both.
     drop(results);
     let (results, error) = phase(&found);
-    TwoPhases {
+    if error.is_none() {
+        settled(&found, &table_of(&results))?;
+    }
+    Ok(TwoPhases {
         results,
         error,
         applied: found,
-    }
+    })
 }
 
 /// `contracts` with `table` recorded, for phase two.
@@ -215,9 +282,9 @@ impl RowTally {
         absorb_refutations(&mut self.published, unit);
     }
 
-    /// The rows' own refutations: phase one's table when only it ran, a
-    /// subset of the applied table after phase two (a held call can only
-    /// make a refutation undecided, never create one).
+    /// The rows' own refutations: phase one's table when only it ran; after
+    /// phase two, by name a subset of the applied table, which the route
+    /// checks ([`settled`], card FQ-47) before it publishes.
     #[must_use]
     pub fn published(&self) -> &RefutationTable {
         &self.published
@@ -354,7 +421,8 @@ mod tests {
                 (vec![unit("a.c", "f", "c")], None::<String>)
             },
             table,
-        );
+        )
+        .expect("settled");
         assert_eq!(seen, vec![0, 1]);
         assert!(outcome.applied.contains_key("f"));
         let mut seen = Vec::new();
@@ -367,7 +435,8 @@ mod tests {
                 )
             },
             table,
-        );
+        )
+        .expect("settled");
         assert_eq!(seen, vec![0]);
         assert!(outcome.applied.is_empty());
     }
@@ -391,7 +460,8 @@ mod tests {
                 (vec![Retained(&live)], None::<String>)
             },
             |_| table(&[unit("a.c", "f", "c")]),
-        );
+        )
+        .expect("settled");
         assert_eq!(runs, 2);
         assert_eq!(live.get(), 1, "published results must remain available");
         drop(outcome);
@@ -407,7 +477,8 @@ mod tests {
                 (vec![unit("a.c", "f", "c")], Some("first error".to_owned()))
             },
             table,
-        );
+        )
+        .expect("settled");
         assert_eq!(runs, 1);
         assert_eq!(outcome.error.as_deref(), Some("first error"));
     }
@@ -415,5 +486,85 @@ mod tests {
     #[test]
     fn the_empty_table_has_a_digest() {
         assert_eq!(table_digest(&RefutationTable::new()).len(), 64);
+    }
+
+    // Card FQ-47: the rows of these tests mirror the non-vacuity rows of
+    // `QCore.RefutedContractWithdrawal.publication` (7 is `f`, 8 is `g`).
+    #[test]
+    fn a_published_refutation_outside_the_applied_table_refuses_the_run() {
+        // Phase one refutes `f`; phase two, under {f}, also refutes `g`.
+        let mut runs = 0;
+        let outcome = run_two_phases(
+            |applied: &RefutationTable| {
+                runs += 1;
+                let mut rows = vec![unit("a.c", "f", "c")];
+                if !applied.is_empty() {
+                    rows.push(unit("b.c", "g", "d"));
+                }
+                (rows, None::<String>)
+            },
+            table,
+        );
+        assert_eq!(runs, 2);
+        let error = outcome.err().expect("an unsettled phase two is refused");
+        assert!(
+            error.contains("outside the table it applied (g)"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn a_settled_phase_two_publishes_and_a_dropped_refutation_is_settled() {
+        // Phase two re-refutes `f` (its own body keeps the refutation): settled.
+        let outcome = run_two_phases(|_| (vec![unit("a.c", "f", "c")], None::<String>), table)
+            .expect("settled");
+        assert!(outcome.applied.contains_key("f"));
+        // Phase two refutes less than it applied: still settled (held calls
+        // only over-approximate).
+        let outcome = run_two_phases(
+            |applied: &RefutationTable| {
+                let rows = if applied.is_empty() {
+                    vec![unit("a.c", "f", "c")]
+                } else {
+                    vec![json!({"file": "a.c", "functions": []})]
+                };
+                (rows, None::<String>)
+            },
+            table,
+        )
+        .expect("settled");
+        assert!(outcome.applied.contains_key("f"));
+    }
+
+    #[test]
+    fn a_stopped_phase_two_keeps_its_own_error() {
+        let outcome = run_two_phases(
+            |applied: &RefutationTable| {
+                if applied.is_empty() {
+                    (vec![unit("a.c", "f", "c")], None)
+                } else {
+                    (vec![unit("b.c", "g", "d")], Some("unit error".to_owned()))
+                }
+            },
+            table,
+        )
+        .expect("a stopped phase is returned with its error");
+        assert_eq!(outcome.error.as_deref(), Some("unit error"));
+    }
+
+    #[test]
+    fn the_check_is_by_name() {
+        let applied = table(&[unit("a.c", "f", "c")]);
+        // A further clause of a held declaration is not outside the table.
+        let published = table(&[unit("a.c", "f", "c"), unit("a.c", "f", "other")]);
+        assert!(settled(&applied, &published).is_ok());
+        assert_eq!(
+            outside_the_table(&applied, &table(&[unit("b.c", "g", "d")])),
+            vec!["g"]
+        );
+        assert!(settled(&RefutationTable::new(), &RefutationTable::new()).is_ok());
+        // A phase two run for the bounds table alone applies the empty custody
+        // table, so any custody refutation it publishes is outside it.
+        assert!(settled(&RefutationTable::new(), &applied).is_err());
     }
 }
