@@ -145,3 +145,52 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_return_none();
 };
+
+// ## Card BORROW-CREATED-INSERTED-CHILD: `get_or_create_external_metadata_kvlist`
+//
+// ONE TRUSTED ASSUMPTION, read off the body at Fluent Bit 046accf6,
+// 1a9b0d532 and 66910c10 (`lib/cmetrics/src/cmt_decode_opentelemetry.c:
+// 232-262`, external linkage, no header declares it). Two other bodies of the
+// same name and text (up to whitespace) are `src/opentelemetry/
+// flb_opentelemetry_metrics.c:342-370` (`static`) and `lib/ctraces/tests/
+// decoding.c:34-64`.
+//
+//     entry_variant = cfl_kvlist_fetch(root, key);
+//     if (entry_variant == NULL) {
+//         entry_kvlist = cfl_kvlist_create();
+//         if (entry_kvlist == NULL) { return NULL; }
+//         result = cfl_kvlist_insert_kvlist(root, key, entry_kvlist);
+//         if (result != 0) { cfl_kvlist_destroy(entry_kvlist); return NULL; }
+//     }
+//     else {
+//         entry_kvlist = entry_variant->data.as_kvlist;
+//     }
+//     return entry_kvlist;
+//
+//   * The result is a kvlist `root` owns: the one its entry `key` already
+//     holds (`cfl_kvlist_fetch`, `resource_return_borrowed_from(list,
+//     nullable)` in quirin-provider-cfl `cfl/sds_lifetime.qv`), or a new one
+//     `cfl_kvlist_insert_kvlist` linked into `root` on 0 (the value consumed
+//     on `eq 0`, the same module). A failed insert destroys the new list and
+//     returns NULL. So `resource_return_borrowed_from(root, nullable)`
+//     (contract specification C04.3.4): the caller owes nothing and may not
+//     release it; the call may add an entry to `root`, which ends earlier
+//     borrows of `root` (C04.3.4 rule 4).
+//   * `root` and `key` are read and handed to borrowing positions only:
+//     `resource_borrowed`.
+//   * In a unit that defines the body, gateway rule 13a (amended by this card)
+//     keeps the declaration only where the body validates it: each returned
+//     value fetched from `root`, or created and accepted by a custody-taking
+//     insert into `root` whose every failure path returns NULL.
+//
+// NOT CLAIMED: that an existing entry under `key` holds a kvlist (the body
+// reads `data.as_kvlist` without testing the variant's type); anything about
+// `key`'s lifetime beyond the call; thread safety.
+
+extern fn get_or_create_external_metadata_kvlist(root: ptr<mut, u8>, key: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(root);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_borrowed_from(root, nullable);
+};

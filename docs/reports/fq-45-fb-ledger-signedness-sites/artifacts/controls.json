@@ -1,0 +1,102 @@
+{
+ "all_ok": true,
+ "controls": [
+  {
+   "exit": 0,
+   "failures": [],
+   "id": "positive",
+   "ok": true
+  },
+  {
+   "exit": 1,
+   "expected_failure": "sb.chunk_size_decl",
+   "failures": [
+    "sb.chunk_size_decl: '^\\\\s*size_t\\\\s+chunk_size;' in lines 292-355: []",
+    "line.sb.chunk_size_decl: None == 299"
+   ],
+   "id": "chunk_size_signed",
+   "ok": true
+  },
+  {
+   "exit": 1,
+   "expected_failure": "chunk.real_size_returns",
+   "failures": [
+    "chunk.real_size_returns: the body's returns are buf_len, cio_file_real_size, fs_size, -1: [(347, 'return mf->buf_len;'), (354, 'return -1;'), (357, 'return cf->fs_size;'), (360, 'return -1;')]",
+    "chunk.real_size_minus_one: '^\\\\s*return -1;' in lines 336-361: [354, 360]",
+    "chunk.real_size_minus_one_after_chain: return -1 at 354 closes the chain 345/349, body ends 361",
+    "line.chunk.real_size_minus_one: 354 == 360"
+   ],
+   "id": "real_size_extra_minus_one",
+   "ok": true
+  },
+  {
+   "exit": 1,
+   "expected_failure": "file.real_size_returns",
+   "failures": [
+    "file.real_size_returns: cio_file_real_size returns 0 on a failed size read, else its size_t: ['return -1;', 'return file_size;']"
+   ],
+   "id": "file_real_size_minus_one",
+   "ok": true
+  },
+  {
+   "exit": 1,
+   "expected_failure": "chunk.open_backend_null",
+   "failures": [
+    "chunk.open_backend_null: '^\\\\s*void \\\\*backend = NULL;' in lines 30-109: []"
+   ],
+   "id": "open_default_backend",
+   "ok": true
+  },
+  {
+   "exit": 1,
+   "expected_failure": "chunk.open_null_backend",
+   "failures": [
+    "chunk.open_null_backend: '^\\\\s*if \\\\(!backend\\\\) \\\\{' in lines 30-109: []",
+    "line.chunk.open_null_backend: None == 88"
+   ],
+   "id": "open_no_null_test",
+   "ok": true
+  },
+  {
+   "exit": 1,
+   "expected_failure": "writers.type",
+   "failures": [
+    "writers.type: type stores: [('lib/chunkio/src/cio_stream.c:162', 'st->type = type;'), ('lib/chunkio/src/cio_stream.c:171', 'st->type = 7;'), ('src/flb_chunk_trace.c:487', 'ctxt->limit.type = FLB_CHUNK_TRACE_LIMIT_TIME;'), ('src/flb_chunk_trace.c:494', 'ctxt->limit.type = FLB_CHUNK_TRACE_LIMIT_COUNT;'), ('src/flb_engine.c:1197', 'config->event_thread_init.type = FLB_ENGINE_EV_THREAD_ENGINE;'), ('src/flb_engine.c:1257', 'config->notification_event.type = FLB_ENGINE_EV_NOTIFICATION;'), ('src/flb_storage.c:619', 'si->type = in->storage_type;')]"
+   ],
+   "id": "second_type_store",
+   "ok": true
+  },
+  {
+   "exit": 1,
+   "expected_failure": "ic.remainder_guard",
+   "failures": [
+    "ic.remainder_guard: the call's guard: 'if (required_space_remainder >= 0) {'"
+   ],
+   "id": "release_unguarded",
+   "ok": true
+  },
+  {
+   "exit": 1,
+   "expected_failure": "ic.single_call",
+   "failures": [
+    "ic.single_call: one call of sb_release_output_queue_space: ['src/flb_input_chunk.c:1128:        result = sb_release_output_queue_space(output_plugin,', 'src/flb_input_chunk.c:1168:    sb_release_output_queue_space(output_plugin, &required_space_remainder);']",
+    "line.ic.remainder_decl: None == 1107",
+    "line.ic.remainder_guard: None == 1127",
+    "line.ic.release_call: None == 1128"
+   ],
+   "id": "release_second_call",
+   "ok": true
+  },
+  {
+   "exit": 1,
+   "expected_failure": "sb.released_decl",
+   "failures": [
+    "sb.released_decl: '^\\\\s*size_t\\\\s+released_space;' in lines 525-578: []",
+    "line.sb.released_decl: None == 531"
+   ],
+   "id": "released_signed",
+   "ok": true
+  }
+ ],
+ "schema": "fq-45-signedness-controls/1"
+}

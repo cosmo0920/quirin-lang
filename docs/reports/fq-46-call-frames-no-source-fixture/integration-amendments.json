@@ -1,0 +1,17 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "FQ-46",
+  "base": "24d4db098",
+  "measured_tip": "d1c88529d",
+  "profiles": [],
+  "increment_paragraph": "**FQ-46 (2026-12-15, base `24d4db098`; [report](../../reports/fq-46-call-frames-no-source-fixture/README.md)).** Discharges `CALL-FRAMES-NO-SOURCE-FIXTURE` (gateway rule 10b's call frame; no rule text changes). The new gateway integration suite `call_frames_c_source`, with a 2-case verdict lock, ties the construction of the call-frame allow-list (`cfg.conditional_names` = `unique_local_names ∩ frame_protected_locals − formals`) to the call arm of `Facts::step`, end to end through `analyze_unrestricted_c11`. In the plain fixture, an automatic local `p` that never has its address taken keeps its joined-provenance relation across an intervening contracted call, and the acquisition site settles `Released`. In the twin, `&p` is stored into a file-scope object, so the call can write `p`. There `p` is outside the frame and the site stays `Mixed`. Both verdicts are `Unknown`, because the identity refusal stays. A mutation harness (6 temporary mutations, 6 of 6 as expected) shows four things. Widening the construction, either by dropping the `frame_protected_locals` intersection or by keeping address-taken names, turns the twin red with an unsound `Released` settlement. Restoring the pre-rule blanket forget turns the plain fixture red. Deleting the call arm's `retain` alone stays green, which re-measures `CALL-FRAMES-ALLOWLIST-LOCAL-ONLY`. Deleting it together with `outgoing`'s re-applied membership turns the twin red. No analysis code, Lean module, verdict, lock or pinned expectation changed.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "CALL-FRAMES-NO-SOURCE-FIXTURE",
+      "operation": "retire",
+      "why": "DISCHARGED (FQ-46, base 24d4db098). crates/qcore-c-gateway/tests/call_frames_c_source.rs, with verdict lock tests/locks/call_frames_c_source.verdicts.lock (2 cases, both Unknown), drives C source through analyze_unrestricted_c11. In plain_01_survives_the_call, an automatic local p that never has its address taken keeps its relation across a contracted call (f_observe(other)): p is in cfg.conditional_names and the site is Released at the exit. In twin_01_address_escapes_to_file_scope, the same body first stores &p into a file-scope object: p is not in cfg.conditional_names and the site stays Mixed. Both fixtures assert that the call was imported as a ContractCall. docs/reports/fq-46-call-frames-no-source-fixture/scripts/mutations.py applies 6 mutations to a temporary copy of the tree (log in logs/mutations.log), and all 6 behave as expected. Dropping the frame_protected_locals intersection in legacy_c.rs's conditional_names construction turns the twin red (Released). Keeping address-taken names in frame_protected_locals turns the twin red. Restoring bindings.clear() in the call arm turns the plain fixture red. Deleting the call arm's retain alone stays green (the vacuity CALL-FRAMES-ALLOWLIST-LOCAL-ONLY records, which stays open). Deleting outgoing's filter alone stays green. Deleting both turns the twin red. No analysis behaviour changed, so no Lean change was needed.",
+      "source": "docs/reports/fq-46-call-frames-no-source-fixture/README.md"
+    }
+  ]
+}

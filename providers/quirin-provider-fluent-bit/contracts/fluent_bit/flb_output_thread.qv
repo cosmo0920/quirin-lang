@@ -21,10 +21,31 @@ module contract;
 // - `flb_output_thread_result_fallback_pop` (`src/flb_output_thread.c:75-96`):
 //   unlinks and returns an owned `struct flb_output_dispatch *` (freed by
 //   `flb_output_dispatch_destroy`) or `NULL`; borrows `config`.
+// - `flb_output_thread_pool_flush` (`src/flb_output_thread.c:669-703`, same
+//   body at 1a9b0d532): picks a worker round-robin and returns `-1`, linking
+//   nothing, when there is no worker or the worker is shutting down; otherwise
+//   it links `dispatch->_head` onto the worker's `dispatch_queue` under
+//   `dispatch_mutex` and returns `0`, also when the wake-up write fails (the
+//   dispatch stays queued). It reads `dispatch->out` and `dispatch->task`
+//   unconditionally, so `dispatch` is non-null. On `-1` the caller keeps the
+//   dispatch (`flb_output_task_flush` destroys it); on any other value the
+//   worker's queue owns it. The C04.13 disposition states exactly that; a
+//   caller that does not test the result against `-1` gets `Unknown`
+//   (`relational-untested`). Card FQ-49 (follow-up
+//   FB-THREAD-POOL-FLUSH-SIGNATURE-DRIFT) replaces the three-formal
+//   declaration `task_users.qv` carried, whose form the source no longer has.
 
 extern fn flb_output_thread_result_fallback_pop(config: ptr<mut, u8>) -> ptr<mut, u8>
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(config);
     ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_output_thread_pool_flush(dispatch: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_on_return(eq, -1, resource_owned(dispatch, nonnull));
+    ensures normal resource_on_return(ne, -1, resource_consumed(dispatch, nonnull));
+    ensures normal resource_return_none();
 };

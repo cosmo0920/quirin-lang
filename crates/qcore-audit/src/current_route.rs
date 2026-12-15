@@ -859,7 +859,7 @@ pub fn run_current_route_with_options(
                             .map(|products| &products.report.bounds_refutations),
                     )
                 },
-            );
+            )?;
             accumulated_refutations.extend(base_refutations);
             accumulated_refutations.extend(phases.applied);
             println!("{header}");
@@ -951,7 +951,7 @@ pub fn run_current_route_with_options(
                     .map(|products| &products.report.bounds_refutations),
             )
         },
-    );
+    )?;
     audit.set_refuted_table(&phases.applied);
     let mut published = phases.results;
     if let Some(links) = &cross_unit_links {

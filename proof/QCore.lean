@@ -39,6 +39,7 @@ import QCore.Bitwise
 import QCore.BodyClauseStanding
 import QCore.BooleanConditionProfile
 import QCore.BooleanFieldUnit
+import QCore.BorrowInsertedChild
 import QCore.BorrowLiveness
 import QCore.BorrowedActual
 import QCore.BorrowedActualArrayDecayAndScalarCast
@@ -325,6 +326,7 @@ import QCore.LaterDeclarator
 import QCore.LayoutExtents
 import QCore.LedgerLoop
 import QCore.LedgerRoute
+import QCore.LedgerSignedness
 import QCore.LegacyCAnalyzer
 import QCore.LexicalClosureNestedAssignment
 import QCore.LibcCallbackPremise
@@ -743,6 +745,7 @@ import QCore.VariadicNested
 import QCore.VariadicNestedSiblings
 import QCore.VariadicTailActuals
 import QCore.Variadics
+import QCore.Vectors.BorrowInsertedChildVectors
 import QCore.Vectors.BorrowedActualArrayDecayAndScalarCastVectors
 import QCore.Vectors.BoundsFrameAndByteViewVectors
 import QCore.Vectors.BranchConditionCallVectors
@@ -757,6 +760,7 @@ import QCore.Vectors.DerivedNullPremiseAndLiteralFallbackVectors
 import QCore.Vectors.DuplicateTypedefReadingVectors
 import QCore.Vectors.FunctionLinkerParityVectors
 import QCore.Vectors.FunctionTypedefAbiVectors
+import QCore.Vectors.LedgerSignednessVectors
 import QCore.Vectors.NonNullArgumentPremiseVectors
 import QCore.Vectors.OtelEncodeFailureWitnessVectors
 import QCore.Vectors.OutSlotCallGlobalReachVectors

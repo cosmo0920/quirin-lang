@@ -1444,7 +1444,7 @@ pub fn run_units(
                     .collect::<Vec<_>>(),
             )
         },
-    );
+    )?;
     audit.set_refuted_table(&phases.applied);
     for (unit, outcome) in phases.results {
         if printed.as_deref() != Some(unit.library.as_str()) {

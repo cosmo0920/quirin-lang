@@ -1,0 +1,33 @@
+temporary copy: private/mutations/fq46-mutations-gb1p52nl/tree
+baseline: test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+CAUGHT  frame build widened: the intersection with frame_protected_locals is dropped
+        expected: an_address_taken_twin_is_poisoned_by_the_call
+        failures: an_address_taken_twin_is_poisoned_by_the_call
+        panic: assertion `left != right` failed: twin_01_address_escapes_to_file_scope: UNSOUND SETTLEMENT across a call that may write `p`: [LegacyExitResidual { node: 1, line: 16, custody: Unknown, sites: [LegacyR
+        test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+CAUGHT  frame reader widened: an address-taken name stays in frame_protected_locals
+        expected: an_address_taken_twin_is_poisoned_by_the_call
+        failures: an_address_taken_twin_is_poisoned_by_the_call
+        panic: assertion `left != right` failed: twin_01_address_escapes_to_file_scope: UNSOUND SETTLEMENT across a call that may write `p`: [LegacyExitResidual { node: 1, line: 16, custody: Unknown, sites: [LegacyR
+        test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+CAUGHT  call arm restored to the pre-card blanket forget (bindings.clear())
+        expected: a_plain_local_survives_a_contracted_call
+        failures: a_plain_local_survives_a_contracted_call
+        panic: assertion `left == right` failed: the relation must survive the call and settle the site: [LegacyExitResidual { node: 1, line: 15, custody: Unknown, sites: [LegacyResidualSite { site: 0, acquisition_l
+        test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+CAUGHT  call arm's frame retain deleted alone (unobservable: outgoing re-applies it)
+        expected: (none: suite stays green)
+        failures: (none: suite stayed green)
+        test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+CAUGHT  outgoing's membership filter deleted alone (the call arm alone poisons the twin)
+        expected: (none: suite stays green)
+        failures: (none: suite stayed green)
+        test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+CAUGHT  call arm's frame retain and outgoing's membership filter both deleted
+        expected: an_address_taken_twin_is_poisoned_by_the_call
+        failures: an_address_taken_twin_is_poisoned_by_the_call
+        panic: assertion `left != right` failed: twin_01_address_escapes_to_file_scope: UNSOUND SETTLEMENT across a call that may write `p`: [LegacyExitResidual { node: 1, line: 16, custody: Unknown, sites: [LegacyR
+        test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+restored copy: green (test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s)
+mutations not behaving exactly as expected: 0 of 6

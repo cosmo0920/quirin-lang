@@ -5,7 +5,8 @@
       "module": "cmetrics/context_lifetime.qv",
       "functions": [
         "cmt_atomic_initialize",
-        "cmt_destroy"
+        "cmt_destroy",
+        "get_or_create_external_metadata_kvlist"
       ],
       "package": "checkers/cmetrics-check"
     },

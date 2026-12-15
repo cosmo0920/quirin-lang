@@ -11094,9 +11094,9 @@
     },
     {
       "function": "flb_output_thread_pool_flush",
-      "module": "fluent_bit/task_users.qv",
-      "contract_sha256": "79cfab237a788987dca51074ad1a7b29ec1adf0ba9966f302c26674de771f1a2",
-      "pinned_at": "2026-12-12T08:26:41Z",
+      "module": "fluent_bit/flb_output_thread.qv",
+      "contract_sha256": "53636609e7a3b4ad79f53c57a0b572742398c47a45678a07f12599b77fcbb3e6",
+      "pinned_at": "2026-12-15T04:53:04Z",
       "identities": [
         {
           "reviewed_at": [

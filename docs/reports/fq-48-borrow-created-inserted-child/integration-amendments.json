@@ -1,0 +1,25 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-48",
+ "base": "24d4db098",
+ "measured_tip": "a60054220",
+ "profiles": [],
+ "increment_paragraph": "**FQ-48 (BORROW-CREATED-INSERTED-CHILD)** (USER DIRECTION 2026-12-13: \"Launch a card for the remaining named followups\"; [report](../../reports/fq-48-borrow-created-inserted-child/README.md); base `24d4db098`). Gateway rule 13a's body check for a `resource_return_borrowed_from` declaration admits two more provenances: a child fetched through a call whose own declaration in force is borrowed from a non-null parent-reached actual (`cfl_kvlist_fetch`), and a created child handed to a parent-reached container by a custody-taking insert (C04.14 shape (a), a C04.13 disposition) tested at once, whose class on the fall-through edge consumes the child and borrows the container, every failure statement exiting NULL and the child named nowhere else on the success path. A failed insert, an undecided edge, an uncontracted or withdrawn callee, an unreached or ambiguous container, or any release, copy or other use of the child keeps the refusal; the unit's borrowed-result checks now also run to a fixpoint over its own withdrawals. Lean `QCore.BorrowInsertedChild` (14 theorems, two vector tables bound through `tests/vectors/borrow_inserted_child.vectors.json`). `quirin-provider-cmetrics` declares `get_or_create_external_metadata_kvlist` as `resource_return_borrowed_from(root, nullable)` (`context_lifetime.qv`), pinned at 046accf6, 1a9b0d532 and 66910c10 (three byte-identical definitions). Route G (verdict lock `slot_move_interior_borrow`, 14 new cases, existing 9 unchanged): a caller of the declaration is Safe with the pinned body in its unit, every body mutant withdraws it, a release of the child or a use after the root is released stays Unknown; the nested chain shape stays Unknown on a caller-side gap (BORROW-NESTED-CHILD-CALL). Routes not measured (unit-level reproduction, audit queue busy); a static census over 046accf6 (raw sources, with the withdrawal fixpoint) finds eight defining units whose forwarded borrowed lookups now keep a declaration they withdrew (flb_config_prop_get, the four *_get_property wrappers, two copy_msgpack_*_to_mutable and flb_json_mut_strncpy) and none that loses one.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "BORROW-CREATED-INSERTED-CHILD",
+   "operation": "retire",
+   "source": "docs/reports/fq-48-borrow-created-inserted-child/README.md",
+   "why": "FQ-48 (base 24d4db098): rule 13a admits a fetched child (a declared borrowed-result call over a parent-reached actual) and a created child accepted by a custody-taking insert into a parent-reached container whose success class consumes it, with every failure path returning NULL and the child confined (legacy_slot_move_borrow.rs borrowed_call / inserted_child; QCore.BorrowInsertedChild with single-source vectors). get_or_create_external_metadata_kvlist is declared resource_return_borrowed_from(root, nullable) in quirin-provider-cmetrics cmetrics/context_lifetime.qv and pinned at 046accf6, 1a9b0d532 and 66910c10; its pinned body keeps the declaration in its defining unit and its mutants withdraw it (route G controls in tests/slot_move_interior_borrow/external_metadata_kvlist.rs, verdict-locked)."
+  },
+  {
+   "id": "BORROW-NESTED-CHILD-CALL",
+   "operation": "register",
+   "source": "docs/reports/fq-48-borrow-created-inserted-child/README.md",
+   "recorded_by": "FQ-48",
+   "title": "A borrowed-result call whose parent actual is itself a live borrow ends that borrow, and a whole-call return of a borrowed result is unmodelled",
+   "text": "Measured by FQ-48 on route G (verdict lock slot_move_interior_borrow, cases external_metadata_chain_tip and external_metadata_owned_root_released_last) over the production get_or_create_external_metadata_kvlist and cfl_kvlist_fetch declarations: `metrics = get_or_create_external_metadata_kvlist(otlp, \"metrics\")` and `cfl_kvlist_fetch(otlp, \"k\")` end the borrow `otlp` at the call (interior-borrow-ended at its next use), and `return get_or_create_external_metadata_kvlist(metrics, name);` reads as an unmodelled call in the return expression. get_or_create_metric_metadata_context and get_or_create_data_point_metadata_context (cmt_decode_opentelemetry.c) and their flb_opentelemetry_metrics.c twins have this shape. DISCHARGE: rule 12y reads a borrowed-result call on a borrow b as a sub-borrow in b's family (C04.3.4 rule 3: b stays valid, siblings end), and a whole-call return of a borrowed result forwards the Borrowed extent (C04.3.4 rule 5), with Lean parity in QCore.InteriorBorrow and controls; then measure these rows."
+  }
+ ]
+}

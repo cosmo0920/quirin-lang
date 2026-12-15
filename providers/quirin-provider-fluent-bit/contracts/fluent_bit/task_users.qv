@@ -103,26 +103,13 @@ contract {
 
 // ## Thread-pool dispatch
 //
-//     int flb_output_thread_pool_flush(struct flb_task *task,
-//                                      struct flb_output_instance *out_ins,
-//                                      struct flb_config *config)
-//
-// Picks a worker round-robin and writes the task pointer to the worker's
-// pipe; returns -1 when no worker is available or the write fails, 0
-// otherwise. It changes no user count and takes no custody. Its body is
-// defined in the output-thread unit, outside the system selection, so in the
-// audited slice this declaration is a cross-unit premise that no analysed
-// body checks (registered residual W45-FB-THREAD-POOL-FLUSH-UNCHECKED).
-
-extern fn flb_output_thread_pool_flush(task: ptr<mut, u8>, out_ins: ptr<mut, u8>, config: ptr<mut, u8>) -> i32
-contract {
-    requires resource_contract_v1;
-    ensures normal resource_borrowed(task);
-    ensures normal resource_borrowed(out_ins);
-    ensures normal resource_borrowed(config);
-    ensures normal resource_user_neutral();
-    ensures normal resource_return_none();
-};
+// `flb_output_thread_pool_flush` is no longer declared here. The three-formal
+// form `(struct flb_task *, struct flb_output_instance *, struct flb_config *)`
+// this module stated (read at 046accf6) is gone from the source: from
+// 20116090a the function takes one `struct flb_output_dispatch *`, so the old
+// declaration was withdrawn by the declared-ABI check wherever its pin was in
+// force. The current form is declared in `flb_output_thread.qv` (card FQ-49,
+// follow-up FB-THREAD-POOL-FLUSH-SIGNATURE-DRIFT).
 
 // ## Task-route dispatch custody transitions
 //

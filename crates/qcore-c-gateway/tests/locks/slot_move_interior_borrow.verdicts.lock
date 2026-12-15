@@ -93,6 +93,161 @@
       "rule_citation": null,
       "source_sha256": "f8489a3332684563e4e42fa130532808aa42155e3439f7fa9c4119f7d6c3424d",
       "verdict": "Unknown"
+    },
+    "external_metadata_caller_read_base": {
+      "contracts": "external_metadata_base",
+      "contracts_sha256": "b3c80566db5a481711e30a36b9f1b0ea2a80d0284eb38373c2b2cbbd51e89d6d",
+      "diagnostics": [
+        "call to uncontracted function `get_or_create_external_metadata_kvlist`"
+      ],
+      "entry": "caller",
+      "rule_citation": null,
+      "source_sha256": "60561229c3913454b44caf5298ee9278e29f9431f69eb6252b971eb042753043",
+      "verdict": "Unknown"
+    },
+    "external_metadata_caller_read_tip": {
+      "contracts": "external_metadata_tip",
+      "contracts_sha256": "bd092d115f00da79037dde490cae6899f61cc4f67a7df06a3997403b8bafb645",
+      "diagnostics": [],
+      "entry": "caller",
+      "rule_citation": null,
+      "source_sha256": "60561229c3913454b44caf5298ee9278e29f9431f69eb6252b971eb042753043",
+      "verdict": "Safe"
+    },
+    "external_metadata_chain_base": {
+      "contracts": "external_metadata_base",
+      "contracts_sha256": "b3c80566db5a481711e30a36b9f1b0ea2a80d0284eb38373c2b2cbbd51e89d6d",
+      "diagnostics": [
+        "call to uncontracted function `get_or_create_external_metadata_kvlist`"
+      ],
+      "entry": "chain",
+      "rule_citation": null,
+      "source_sha256": "47bb34864dee415da99691beb6636f42eb53bd670e52fc8af2a28d15e9fb0d6f",
+      "verdict": "Unknown"
+    },
+    "external_metadata_chain_tip": {
+      "contracts": "external_metadata_tip",
+      "contracts_sha256": "bd092d115f00da79037dde490cae6899f61cc4f67a7df06a3997403b8bafb645",
+      "diagnostics": [
+        "unmodeled call, aggregate or indirect access in return expression",
+        "use of `otlp` after its object moved or its parent changed (interior-borrow-ended)"
+      ],
+      "entry": "chain",
+      "rule_citation": null,
+      "source_sha256": "47bb34864dee415da99691beb6636f42eb53bd670e52fc8af2a28d15e9fb0d6f",
+      "verdict": "Unknown"
+    },
+    "external_metadata_failure_falls_through_withdraws": {
+      "contracts": "external_metadata_tip",
+      "contracts_sha256": "bd092d115f00da79037dde490cae6899f61cc4f67a7df06a3997403b8bafb645",
+      "diagnostics": [
+        "call to uncontracted function `get_or_create_external_metadata_kvlist`"
+      ],
+      "entry": "caller",
+      "rule_citation": null,
+      "source_sha256": "6b82cbe2e835ffc059c7e779559b755c082440fe008daa8aeaf57e179236f4cc",
+      "verdict": "Unknown"
+    },
+    "external_metadata_failure_returns_child_withdraws": {
+      "contracts": "external_metadata_tip",
+      "contracts_sha256": "bd092d115f00da79037dde490cae6899f61cc4f67a7df06a3997403b8bafb645",
+      "diagnostics": [
+        "call to uncontracted function `get_or_create_external_metadata_kvlist`"
+      ],
+      "entry": "caller",
+      "rule_citation": null,
+      "source_sha256": "a0b31d0d108ca2c632d8dc0d7bd564084e5c82ab00a1ceedbbe0d4f488fb78ec",
+      "verdict": "Unknown"
+    },
+    "external_metadata_not_inserted_withdraws": {
+      "contracts": "external_metadata_tip",
+      "contracts_sha256": "bd092d115f00da79037dde490cae6899f61cc4f67a7df06a3997403b8bafb645",
+      "diagnostics": [
+        "call to uncontracted function `get_or_create_external_metadata_kvlist`"
+      ],
+      "entry": "caller",
+      "rule_citation": null,
+      "source_sha256": "74552b55b70751934bcd62433b44f8628f2a22fdbea65018c3ad11402231592e",
+      "verdict": "Unknown"
+    },
+    "external_metadata_owned_root_released_last": {
+      "contracts": "external_metadata_tip",
+      "contracts_sha256": "bd092d115f00da79037dde490cae6899f61cc4f67a7df06a3997403b8bafb645",
+      "diagnostics": [
+        "use of `ok` after its object moved or its parent changed (interior-borrow-ended)",
+        "use of `otlp` after its object moved or its parent changed (interior-borrow-ended)"
+      ],
+      "entry": "caller",
+      "rule_citation": null,
+      "source_sha256": "5e81c9add9ebd10c02322d3aa705ad941b93a01c80130786367c4cb681f2f9f0",
+      "verdict": "Unknown"
+    },
+    "external_metadata_pinned_body_chain": {
+      "contracts": "external_metadata_tip",
+      "contracts_sha256": "bd092d115f00da79037dde490cae6899f61cc4f67a7df06a3997403b8bafb645",
+      "diagnostics": [
+        "unmodeled call, aggregate or indirect access in return expression",
+        "use of `otlp` after its object moved or its parent changed (interior-borrow-ended)"
+      ],
+      "entry": "chain",
+      "rule_citation": null,
+      "source_sha256": "8f9bcfa7167ed427fd899ab4ac57fdbfffba1396fe33eb9bc4b8bae8efcbe67f",
+      "verdict": "Unknown"
+    },
+    "external_metadata_pinned_body_itself": {
+      "contracts": "external_metadata_tip",
+      "contracts_sha256": "bd092d115f00da79037dde490cae6899f61cc4f67a7df06a3997403b8bafb645",
+      "diagnostics": [
+        "UnknownAlias { variable: \"entry_kvlist\" }",
+        "nullable resource `entry_kvlist` used by a non-null contract"
+      ],
+      "entry": "get_or_create_external_metadata_kvlist",
+      "rule_citation": null,
+      "source_sha256": "db706484c5a8e955afc5eae24375fb8d32694854a052374bf39b15084ca1eda2",
+      "verdict": "Unknown"
+    },
+    "external_metadata_pinned_body_keeps_declaration": {
+      "contracts": "external_metadata_tip",
+      "contracts_sha256": "bd092d115f00da79037dde490cae6899f61cc4f67a7df06a3997403b8bafb645",
+      "diagnostics": [],
+      "entry": "caller",
+      "rule_citation": null,
+      "source_sha256": "fc66d223723c803bfdc152ed1641cdcae490f2df183ec1f0ec4274453d857794",
+      "verdict": "Safe"
+    },
+    "external_metadata_release_borrowed_child_refused": {
+      "contracts": "external_metadata_tip",
+      "contracts_sha256": "bd092d115f00da79037dde490cae6899f61cc4f67a7df06a3997403b8bafb645",
+      "diagnostics": [
+        "UnknownAlias { variable: \"otlp\" }"
+      ],
+      "entry": "caller",
+      "rule_citation": null,
+      "source_sha256": "3c0d2b8fc27011a6bd8f9872b9eb9f6d991a6abaef11d72572ca18fc85809acb",
+      "verdict": "Unknown"
+    },
+    "external_metadata_released_after_insert_withdraws": {
+      "contracts": "external_metadata_tip",
+      "contracts_sha256": "bd092d115f00da79037dde490cae6899f61cc4f67a7df06a3997403b8bafb645",
+      "diagnostics": [
+        "call to uncontracted function `get_or_create_external_metadata_kvlist`"
+      ],
+      "entry": "caller",
+      "rule_citation": null,
+      "source_sha256": "4b5078f10f0ec40b1b3dfc5feab7499a211f3f260c5cc091cabdad58be21ce8f",
+      "verdict": "Unknown"
+    },
+    "external_metadata_use_after_root_release_refused": {
+      "contracts": "external_metadata_tip",
+      "contracts_sha256": "bd092d115f00da79037dde490cae6899f61cc4f67a7df06a3997403b8bafb645",
+      "diagnostics": [
+        "UnknownAlias { variable: \"otlp/root\" }",
+        "use of `otlp` after its object moved or its parent changed (interior-borrow-ended)"
+      ],
+      "entry": "caller",
+      "rule_citation": null,
+      "source_sha256": "4fcbec8ffca6d588c38ea53db70896ea1fe137c1096b5912b186362d4501b496",
+      "verdict": "Unknown"
     }
   },
   "schema_version": 1,

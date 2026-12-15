@@ -1,0 +1,25 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-47",
+ "base": "24d4db098",
+ "measured_tip": "f6409cc57",
+ "increment_paragraph": "**FQ-47 (2026-12-15).** Rule 10g's second phase publishes rows that carry their own refutations, and nothing checked them against the table the phase applied: the premise that a held call never creates a refutation was stated, not checked, so a declaration refuted only in phase two would have kept serving its callers, possibly as `Safe`. `refuted_contracts::settled` now refuses a completed published phase whose rows refute a declaration, by name, outside the applied table; `run_two_phases_with_bounds` returns `Result` and checks every phase two it runs (a bounds-only phase two included), every driver propagates the refusal, and the checkpointed route checks its phase two's composed table. Lean: `QCore.RefutedContractWithdrawal` gains `publication` and 5 audited theorems. No verdict, lock or pinned expectation moved. [Report](../../reports/fq-47-refuted-table-fixpoint-unchecked/README.md).",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "REFUTED-TABLE-FIXPOINT-UNCHECKED",
+   "operation": "retire",
+   "why": "DISCHARGE (REFUTED-TABLE-FIXPOINT-UNCHECKED, FQ-47), by the refusal branch: refuted_contracts::settled refuses a completed published phase whose rows refute a declaration (by name) outside the table it applied. run_two_phases/run_two_phases_with_bounds return Result and check every completed phase two (bounds-only included); the whole-run, per-library, configured (lib.rs, two) and no-build drivers propagate the refusal with `?`, and current_route.rs's checkpoint branch checks phase two's composed table. Controls in refuted_contracts.rs tests (refusal naming the outside declaration; settled re-refutation and dropped refutation; stopped phase keeps its own error; by-name check). Lean QCore.RefutedContractWithdrawal: publication, publication_settled_iff, a_refutation_outside_the_table_refuses, a_settled_publication_holds_every_published_refutation, a_phase_refuting_less_is_settled, an_unsettled_phase_would_have_certified_its_caller (audited in AuditRefutedContractWithdrawal.lean). No verdict moved.",
+   "source": "docs/reports/fq-47-refuted-table-fixpoint-unchecked/README.md"
+  },
+  {
+   "id": "BOUNDS-REFUTED-TABLE-FIXPOINT-UNCHECKED",
+   "operation": "register",
+   "title": "Rule 14h's second phase is not checked to publish no bounds refutation outside the bounds table it applied",
+   "text": "MEASURED by card FQ-47 (base 24d4db098): refuted_contracts::run_two_phases_with_bounds now refuses a phase two whose custody refutations fall outside the applied custody table (refuted_contracts::settled), but the bounds table (bounds_of, installed by bounds_selection::apply_refutation_table) gets no analogous check: a bounds declaration refuted only in phase two would keep serving its callers. Not checked by FQ-47 because whether phase two may legitimately report bounds refutations outside the applied set is unmeasured. DISCHARGE: measure bounds_of on phase-two results over the corpus, then refuse (or iterate boundedly) when it is not a subset of the applied bounds table, with Lean parity in QCore.BoundsTransport and controls.",
+   "source": "docs/reports/fq-47-refuted-table-fixpoint-unchecked/README.md",
+   "recorded_by": "FQ-47"
+  }
+ ],
+ "profiles": []
+}

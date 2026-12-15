@@ -834,9 +834,21 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-44-abi-duplicate-typedef-reading](fq-44-abi-duplicate-typedef-reading/README.md) | FQ-44: a typedef name recorded twice composes to one exact reading |
 
+| [fq-45-fb-ledger-signedness-sites](fq-45-fb-ledger-signedness-sites/README.md) | FQ-45: checked readings of the two backlog signedness sites |
+
+| [fq-46-call-frames-no-source-fixture](fq-46-call-frames-no-source-fixture/README.md) | FQ-46: CALL-FRAMES-NO-SOURCE-FIXTURE |
+
+| [fq-47-refuted-table-fixpoint-unchecked](fq-47-refuted-table-fixpoint-unchecked/README.md) | FQ-47: REFUTED-TABLE-FIXPOINT-UNCHECKED |
+
+| [fq-48-borrow-created-inserted-child](fq-48-borrow-created-inserted-child/README.md) | FQ-48: BORROW-CREATED-INSERTED-CHILD |
+
+| [fq-49-fb-thread-pool-flush-signature-drift](fq-49-fb-thread-pool-flush-signature-drift/README.md) | FQ-49: FB-THREAD-POOL-FLUSH-SIGNATURE-DRIFT |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq10-integration](fq10-integration/README.md) | FQ10-INTEGRATION: FQ-40 to FQ-44 and ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING |
+
+| [fq11-integration](fq11-integration/README.md) | FQ11-INTEGRATION: FQ-45 to FQ-49 and the loader_abi LLP64 fixture |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |
 
