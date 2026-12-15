@@ -8126,9 +8126,8 @@ own anchor here.
     from its specifiers (glibc's `strtoll`, `strtoull`, `atoll`); anywhere
     else, or twice, it stays unread. **`va_list` stays as W44-LIBC-RESIDUALS
     left it** (decision recorded with the card): a parameter of the builtin
-    reads `va_list`; a result, a pointer or array of it and a name typedef'd
-    twice to different words (`ABI-DUPLICATE-TYPEDEF-READING`) refuse, since
-    its lowering is target-dependent and no custody is written on it. **Do
+    reads `va_list`; a result and a pointer or array of it refuse, since its lowering is
+    target-dependent and no custody is written on it. **Do
     not** read the union from its typedef's name or token text alone, admit
     it at a result, or drop an interior `__extension__`. Premises stated, not
     proved: faithful extraction of Clang's AST (trust boundary 28) and GCC's
@@ -8136,6 +8135,28 @@ own anchor here.
     `QCore.TransparentUnionReader`; tests `legacy_transparent_union.rs`,
     `tests/abi_enum_const_pp.rs`, `tests/libc_gap_declarations.rs`;
     [report](../reports/w43-libc-abi-reader-shapes/README.md).
+
+    **Amended by card FQ-44 (`ABI-DUPLICATE-TYPEDEF-READING`, contract
+    specification C04.1 item 3): a name typedef'd more than once composes to
+    one exact reading.** `read_typedefs` keeps every distinct recording of a
+    name; a name with more than one is resolved recording by recording
+    (`exact_reading`: links that are a pure rename, exactly one typedef name
+    with no qualifier, are followed and their pointer depth folded) and is
+    read only when every recording reaches one `TypedefTarget::Declarator`,
+    one exact specifier spelling and depth, the same type on LP64 and LLP64
+    (`compose_duplicate_readings`). glibc's `typedef __gnuc_va_list va_list;`
+    beside Clang's `typedef __builtin_va_list va_list;` composes to the
+    builtin, so a `va_list` parameter is read in librdkafka's units.
+    Disagreeing recordings (a block-scope typedef shadowing the name with
+    another type included: the reader does not distinguish scopes), an
+    unread, qualified or over-deep link and a recording resolving only to a
+    shape without type identity (untagged aggregate or enumeration, function,
+    function pointer, transparent union, SIMD vector) refuse
+    (`abi-unreadable-declaration`), as before. **Do not** compose readings
+    by their projection, or follow a qualified link. `QCore.DuplicateTypedefReading`
+    (vectors `tests/vectors/duplicate_typedef_reading.vectors.json`); tests
+    `tests/loader_abi.rs`;
+    [report](../reports/fq-44-abi-duplicate-typedef-reading/README.md).
 
 <a id="constraint-12v"></a>
 

@@ -230,6 +230,7 @@ import QCore.DestroyerHelperComposition
 import QCore.DetachSameItem
 import QCore.DialectTargetIdentity
 import QCore.DisjointFootprint
+import QCore.DuplicateTypedefReading
 import QCore.ElaborationCore
 import QCore.ElaboratorCallFootprints
 import QCore.ElementDestroyer
@@ -736,6 +737,7 @@ import QCore.Vectors.CellProtocolCloseActualVectors
 import QCore.Vectors.ConstScalarCursorVectors
 import QCore.Vectors.CustodyFreeCopyVectors
 import QCore.Vectors.DerivedNullPremiseAndLiteralFallbackVectors
+import QCore.Vectors.DuplicateTypedefReadingVectors
 import QCore.Vectors.FunctionLinkerParityVectors
 import QCore.Vectors.FunctionTypedefAbiVectors
 import QCore.Vectors.OtelEncodeFailureWitnessVectors

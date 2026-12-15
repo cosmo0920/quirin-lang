@@ -917,8 +917,9 @@ enum TypedefTarget {
 /// resolving one is exact rather than an approximation, which is why the
 /// comparison admits through it. A name typedef'd twice to different targets
 /// records [`TypedefTarget::Unresolved`], which makes every declaration using it
-/// unreadable, and so does every declarator shape below that this reader does
-/// not parse.
+/// unreadable, unless every recording resolves to one exact spelling (card
+/// FQ-44, [`compose_duplicate_readings`]); so does every declarator shape below
+/// that this reader does not parse.
 ///
 /// Three shapes are committed to:
 ///
@@ -931,7 +932,8 @@ enum TypedefTarget {
 /// at all — the earlier scan stopped at the aggregate's own opening brace and
 /// abandoned the declaration.
 fn read_typedefs(texts: &[&str]) -> BTreeMap<String, TypedefTarget> {
-    let mut typedefs: BTreeMap<String, TypedefTarget> = BTreeMap::new();
+    // Every distinct reading of each name, in source order.
+    let mut readings: BTreeMap<String, Vec<TypedefTarget>> = BTreeMap::new();
     for index in 0..texts.len() {
         if texts[index] != "typedef" {
             continue;
@@ -943,17 +945,114 @@ fn read_typedefs(texts: &[&str]) -> BTreeMap<String, TypedefTarget> {
         let Some((name, resolved)) = read_typedef_declarator(slice) else {
             continue;
         };
-        match typedefs.get(name) {
-            Some(existing) if *existing == resolved => {}
-            Some(_) => {
-                typedefs.insert(name.to_owned(), TypedefTarget::Unresolved);
-            }
-            None => {
-                typedefs.insert(name.to_owned(), resolved);
-            }
+        let entry = readings.entry(name.to_owned()).or_default();
+        if !entry.contains(&resolved) {
+            entry.push(resolved);
         }
     }
-    typedefs
+    readings
+        .iter()
+        .map(|(name, distinct)| {
+            let target = match distinct.as_slice() {
+                [only] => only.clone(),
+                _ => compose_duplicate_readings(distinct, &readings, 0)
+                    .unwrap_or(TypedefTarget::Unresolved),
+            };
+            (name.clone(), target)
+        })
+        .collect()
+}
+
+/// Card **FQ-44** (`ABI-DUPLICATE-TYPEDEF-READING`): the one reading two or
+/// more distinct recordings of one typedef name compose to, or `None`.
+///
+/// A name typedef'd twice to different *words* may still name one type:
+/// librdkafka's units carry glibc's `typedef __gnuc_va_list va_list;` and
+/// Clang's `typedef __builtin_va_list va_list;`, and `__gnuc_va_list` is
+/// itself `__builtin_va_list`. Each recording is resolved fully
+/// ([`exact_reading`]), and the name composes only when **every** recording
+/// resolves to one [`TypedefTarget::Declarator`] — an exact specifier spelling
+/// and pointer depth, which names the same C type on every data model (LP64
+/// and LLP64 alike), because no word is reinterpreted on the way. Every other
+/// case refuses, exactly as before the card:
+///
+/// * two recordings that resolve differently — a block-scope typedef
+///   shadowing a file-scope one with another type included, since this reader
+///   does not distinguish scopes;
+/// * a recording, or any link it is resolved through, that is unread, absent
+///   from the exact chain, or beyond the depth budget;
+/// * a resolution to any other target (an untagged aggregate or enumeration,
+///   a function or function pointer, a transparent union, a SIMD vector):
+///   those readings carry no type identity, so two equal readings of them do
+///   not show one type.
+fn compose_duplicate_readings(
+    distinct: &[TypedefTarget],
+    readings: &BTreeMap<String, Vec<TypedefTarget>>,
+    depth: usize,
+) -> Option<TypedefTarget> {
+    let mut composed: Option<TypedefTarget> = None;
+    for reading in distinct {
+        let exact = exact_reading(reading, readings, depth)?;
+        if !matches!(exact, TypedefTarget::Declarator { .. }) {
+            return None;
+        }
+        match &composed {
+            Some(previous) if *previous != exact => return None,
+            Some(_) => {}
+            None => composed = Some(exact),
+        }
+    }
+    composed
+}
+
+/// Card **FQ-44**: one typedef recording, resolved through every link that is
+/// a **pure rename** — a specifier list of exactly one word that is a typedef
+/// name of the unit, with no qualifier or storage word beside it — and kept
+/// literally otherwise. A link whose own name is recorded more than once is
+/// resolved by [`compose_duplicate_readings`]. Folding pointer depth is exact
+/// only onto a [`TypedefTarget::Declarator`] or an untagged aggregate; every
+/// other target under a pointer is `None`, as is an unread recording and an
+/// exhausted [`TYPEDEF_DEPTH_LIMIT`].
+fn exact_reading(
+    reading: &TypedefTarget,
+    readings: &BTreeMap<String, Vec<TypedefTarget>>,
+    depth: usize,
+) -> Option<TypedefTarget> {
+    if depth >= TYPEDEF_DEPTH_LIMIT {
+        return None;
+    }
+    let TypedefTarget::Declarator { specifiers, stars } = reading else {
+        return (*reading != TypedefTarget::Unresolved).then(|| reading.clone());
+    };
+    let [word] = specifiers.as_slice() else {
+        return Some(reading.clone());
+    };
+    let Some(inner) = readings.get(word.as_str()) else {
+        // Not a typedef name of this unit (`__builtin_va_list`, or a word
+        // this reader leaves to the projection): the spelling is the type.
+        return Some(reading.clone());
+    };
+    let target = match inner.as_slice() {
+        [only] => exact_reading(only, readings, depth + 1)?,
+        _ => compose_duplicate_readings(inner, readings, depth + 1)?,
+    };
+    match (target, *stars) {
+        (target, 0) => Some(target),
+        (
+            TypedefTarget::Declarator {
+                specifiers,
+                stars: deeper,
+            },
+            stars,
+        ) => Some(TypedefTarget::Declarator {
+            specifiers,
+            stars: deeper + stars,
+        }),
+        (TypedefTarget::Aggregate { stars: deeper }, stars) => Some(TypedefTarget::Aggregate {
+            stars: deeper + stars,
+        }),
+        _ => None,
+    }
 }
 
 /// The index of the `;` ending a `typedef` that starts at `start`, at
