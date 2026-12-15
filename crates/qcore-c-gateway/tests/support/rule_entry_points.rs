@@ -418,6 +418,8 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
         adversarial_case_ids: &[
             "relational-static-status-witness",
             "relational-loop-rewritten-status",
+            "file-scope-correlated-guard",
+            "pointer-member-correlated-guard",
         ],
     },
 ];

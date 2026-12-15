@@ -23,5 +23,20 @@ import QCore.Vectors.SourceReviewStatusWitnessVectors
 #print axioms QCore.SourceReviewStatusWitness.direct_is_read
 #print axioms QCore.SourceReviewStatusWitness.the_rule_only_narrows
 #print axioms QCore.SourceReviewStatusWitness.the_honest_witness_is_read
+#print axioms QCore.SourceReviewStatusWitness.guardReadsArgs_sound
+#print axioms QCore.SourceReviewStatusWitness.guardObject_admitted
+#print axioms QCore.SourceReviewStatusWitness.admitted_guard_value_is_stable
+#print axioms QCore.SourceReviewStatusWitness.admitted_guard_test_agrees
+#print axioms QCore.SourceReviewStatusWitness.admitted_guard_holds_on_every_pass
+#print axioms QCore.SourceReviewStatusWitness.pointer_guard_misreads
+#print axioms QCore.SourceReviewStatusWitness.static_guard_misreads
+#print axioms QCore.SourceReviewStatusWitness.volatile_guard_misreads
+#print axioms QCore.SourceReviewStatusWitness.address_taken_guard_misreads
+#print axioms QCore.SourceReviewStatusWitness.pointer_guard_is_refused
+#print axioms QCore.SourceReviewStatusWitness.unadmitted_guard_is_refused
+#print axioms QCore.SourceReviewStatusWitness.loop_written_guard_is_dropped
+#print axioms QCore.SourceReviewStatusWitness.guard_rule_only_narrows
+#print axioms QCore.SourceReviewStatusWitness.the_honest_guard_is_read
 
 #print axioms QCore.Vectors.SourceReviewStatusWitnessVectors.edge_reads_vectors_hold
+#print axioms QCore.Vectors.SourceReviewStatusWitnessVectors.guard_reads_vectors_hold

@@ -391,6 +391,394 @@
           }
         }
       ]
+    },
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "automatic"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "volatile"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "address_taken"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "through_pointer"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "loop_written"
+        }
+      ],
+      "lean_fn": "guardReadsArgs",
+      "lean_output_type": "Bool",
+      "name": "guard_reads",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "guard_static",
+          "input": {
+            "address_taken": false,
+            "automatic": false,
+            "loop_written": false,
+            "through_pointer": false,
+            "volatile": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "guard_static_loopwritten",
+          "input": {
+            "address_taken": false,
+            "automatic": false,
+            "loop_written": true,
+            "through_pointer": false,
+            "volatile": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "guard_static_arrow",
+          "input": {
+            "address_taken": false,
+            "automatic": false,
+            "loop_written": false,
+            "through_pointer": true,
+            "volatile": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "guard_static_arrow_loopwritten",
+          "input": {
+            "address_taken": false,
+            "automatic": false,
+            "loop_written": true,
+            "through_pointer": true,
+            "volatile": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "guard_static_addr",
+          "input": {
+            "address_taken": true,
+            "automatic": false,
+            "loop_written": false,
+            "through_pointer": false,
+            "volatile": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "guard_static_addr_loopwritten",
+          "input": {
+            "address_taken": true,
+            "automatic": false,
+            "loop_written": true,
+            "through_pointer": false,
+            "volatile": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "guard_static_addr_arrow",
+          "input": {
+            "address_taken": true,
+            "automatic": false,
+            "loop_written": false,
+            "through_pointer": true,
+            "volatile": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "guard_static_addr_arrow_loopwritten",
+          "input": {
+            "address_taken": true,
+            "automatic": false,
+            "loop_written": true,
+            "through_pointer": true,
+            "volatile": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "guard_static_volatile",
+          "input": {
+            "address_taken": false,
+            "automatic": false,
+            "loop_written": false,
+            "through_pointer": false,
+            "volatile": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "guard_static_volatile_loopwritten",
+          "input": {
+            "address_taken": false,
+            "automatic": false,
+            "loop_written": true,
+            "through_pointer": false,
+            "volatile": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "guard_static_volatile_arrow",
+          "input": {
+            "address_taken": false,
+            "automatic": false,
+            "loop_written": false,
+            "through_pointer": true,
+            "volatile": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "guard_static_volatile_arrow_loopwritten",
+          "input": {
+            "address_taken": false,
+            "automatic": false,
+            "loop_written": true,
+            "through_pointer": true,
+            "volatile": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "guard_static_volatile_addr",
+          "input": {
+            "address_taken": true,
+            "automatic": false,
+            "loop_written": false,
+            "through_pointer": false,
+            "volatile": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "guard_static_volatile_addr_loopwritten",
+          "input": {
+            "address_taken": true,
+            "automatic": false,
+            "loop_written": true,
+            "through_pointer": false,
+            "volatile": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "guard_static_volatile_addr_arrow",
+          "input": {
+            "address_taken": true,
+            "automatic": false,
+            "loop_written": false,
+            "through_pointer": true,
+            "volatile": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "guard_static_volatile_addr_arrow_loopwritten",
+          "input": {
+            "address_taken": true,
+            "automatic": false,
+            "loop_written": true,
+            "through_pointer": true,
+            "volatile": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "guard_auto",
+          "input": {
+            "address_taken": false,
+            "automatic": true,
+            "loop_written": false,
+            "through_pointer": false,
+            "volatile": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "guard_auto_loopwritten",
+          "input": {
+            "address_taken": false,
+            "automatic": true,
+            "loop_written": true,
+            "through_pointer": false,
+            "volatile": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "guard_auto_arrow",
+          "input": {
+            "address_taken": false,
+            "automatic": true,
+            "loop_written": false,
+            "through_pointer": true,
+            "volatile": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "guard_auto_arrow_loopwritten",
+          "input": {
+            "address_taken": false,
+            "automatic": true,
+            "loop_written": true,
+            "through_pointer": true,
+            "volatile": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "guard_auto_addr",
+          "input": {
+            "address_taken": true,
+            "automatic": true,
+            "loop_written": false,
+            "through_pointer": false,
+            "volatile": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "guard_auto_addr_loopwritten",
+          "input": {
+            "address_taken": true,
+            "automatic": true,
+            "loop_written": true,
+            "through_pointer": false,
+            "volatile": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "guard_auto_addr_arrow",
+          "input": {
+            "address_taken": true,
+            "automatic": true,
+            "loop_written": false,
+            "through_pointer": true,
+            "volatile": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "guard_auto_addr_arrow_loopwritten",
+          "input": {
+            "address_taken": true,
+            "automatic": true,
+            "loop_written": true,
+            "through_pointer": true,
+            "volatile": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "guard_auto_volatile",
+          "input": {
+            "address_taken": false,
+            "automatic": true,
+            "loop_written": false,
+            "through_pointer": false,
+            "volatile": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "guard_auto_volatile_loopwritten",
+          "input": {
+            "address_taken": false,
+            "automatic": true,
+            "loop_written": true,
+            "through_pointer": false,
+            "volatile": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "guard_auto_volatile_arrow",
+          "input": {
+            "address_taken": false,
+            "automatic": true,
+            "loop_written": false,
+            "through_pointer": true,
+            "volatile": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "guard_auto_volatile_arrow_loopwritten",
+          "input": {
+            "address_taken": false,
+            "automatic": true,
+            "loop_written": true,
+            "through_pointer": true,
+            "volatile": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "guard_auto_volatile_addr",
+          "input": {
+            "address_taken": true,
+            "automatic": true,
+            "loop_written": false,
+            "through_pointer": false,
+            "volatile": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "guard_auto_volatile_addr_loopwritten",
+          "input": {
+            "address_taken": true,
+            "automatic": true,
+            "loop_written": true,
+            "through_pointer": false,
+            "volatile": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "guard_auto_volatile_addr_arrow",
+          "input": {
+            "address_taken": true,
+            "automatic": true,
+            "loop_written": false,
+            "through_pointer": true,
+            "volatile": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "guard_auto_volatile_addr_arrow_loopwritten",
+          "input": {
+            "address_taken": true,
+            "automatic": true,
+            "loop_written": true,
+            "through_pointer": true,
+            "volatile": true
+          }
+        }
+      ]
     }
   ]
 }

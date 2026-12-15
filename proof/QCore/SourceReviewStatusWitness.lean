@@ -265,4 +265,145 @@ theorem the_rule_only_narrows (direct : Bool) (d : Decl) (lw : Bool)
 theorem the_honest_witness_is_read : edgeReads false ⟨true, false, false⟩ false = true := by
   decide
 
+/-! ## Correlated guards (card SOURCE-REVIEW-GUARD-WITNESS-ALIAS, rule 11rb clause 3)
+
+The same walk records, after `if (g) { x = 1; }`, that `x` is initialised
+whenever the guard `g` (a variable or a member path `g.f`, `p->f`) tests with
+the same truth value, and reads that fact on a later edge testing `g`. That is
+sound only while the guard's object still holds the value the first test saw.
+The guarded object is the witness's own storage for `g` and `g.f`; for a path
+through `->` it is the pointee, which the walk cannot protect: any callee or
+store through another pointer may reach it, so it behaves as a non-automatic,
+address-taken object (`guardObject`). The walk forgets the guard at every
+write naming its base it reads, exactly as it forgets a status (`statusAfter`),
+and drops on loop entry a guard whose base the loop may write.
+
+* `admitted_guard_value_is_stable`: for an admitted guard, if the walk still
+  holds it after any writes C allows, the object's value at the second test is
+  the value at the first, so both tests take the same branch
+  (`admitted_guard_test_agrees`).
+* `admitted_guard_holds_on_every_pass`: a guard surviving loop entry has that
+  value at the start of every pass.
+* `pointer_guard_misreads`, `static_guard_misreads`, `volatile_guard_misreads`,
+  `address_taken_guard_misreads`: each premise is needed.
+* `pointer_guard_is_refused`, `unadmitted_guard_is_refused`,
+  `loop_written_guard_is_dropped`, `guard_rule_only_narrows` (fail-closed),
+  `the_honest_guard_is_read` (non-vacuity).
+-/
+
+/-- The object a guard path reaches: the witness itself for `g` and `g.f`;
+for a path through `->`, a pointee the function does not own. -/
+def guardObject (d : Decl) (throughPointer : Bool) : Decl :=
+  if throughPointer then ⟨false, d.volatile, true⟩ else d
+
+/-- `status_witness::guard_admitted`. -/
+def guardAdmitted (d : Decl) (throughPointer : Bool) : Bool :=
+  admitted d && !throughPointer
+
+/-- `status_witness::guard_reads`. -/
+def guardReads (d : Decl) (throughPointer loopWritten : Bool) : Bool :=
+  guardAdmitted d throughPointer && survivesLoopEntry loopWritten
+
+/-- The flat form the vector table calls. -/
+def guardReadsArgs (automatic volatile addressTaken throughPointer loopWritten : Bool) : Bool :=
+  guardReads ⟨automatic, volatile, addressTaken⟩ throughPointer loopWritten
+
+theorem guardReadsArgs_sound (automatic volatile addressTaken throughPointer loopWritten : Bool) :
+    guardReadsArgs automatic volatile addressTaken throughPointer loopWritten =
+      guardReads ⟨automatic, volatile, addressTaken⟩ throughPointer loopWritten := rfl
+
+/-- An admitted guard's object is the admitted witness itself. -/
+theorem guardObject_admitted (d : Decl) (tp : Bool) (h : guardAdmitted d tp = true) :
+    guardObject d tp = d ∧ admitted d = true := by
+  cases tp <;> simp_all [guardAdmitted, guardObject]
+
+/-- **The guard's value is stable.** For an admitted guard, if the walk still
+holds the guard after any writes C allows on its object, the object's value at
+the second test is the value `g` the first test saw. -/
+theorem admitted_guard_value_is_stable (d : Decl) (tp : Bool) (h : guardAdmitted d tp = true)
+    (g : Int) (ws : List Write) (hp : ∀ w ∈ ws, possible (guardObject d tp) w = true)
+    (held : (statusAfter (some g) ws).isSome = true) : valueAfter g ws = g := by
+  obtain ⟨ho, hd⟩ := guardObject_admitted d tp h
+  rw [ho] at hp
+  obtain ⟨g', hg'⟩ := Option.isSome_iff_exists.mp held
+  exact (admitted_status_is_the_return d hd g g' ws hp hg').2
+
+/-- Both tests of an admitted, held guard take the same branch. -/
+theorem admitted_guard_test_agrees (d : Decl) (tp : Bool) (h : guardAdmitted d tp = true)
+    (g : Int) (ws : List Write) (hp : ∀ w ∈ ws, possible (guardObject d tp) w = true)
+    (held : (statusAfter (some g) ws).isSome = true) :
+    (valueAfter g ws != 0) = (g != 0) := by
+  rw [admitted_guard_value_is_stable d tp h g ws hp held]
+
+/-- **Loop entry.** A guard that survives loop entry has the first test's
+value at the start of every pass. -/
+theorem admitted_guard_holds_on_every_pass (d : Decl) (tp : Bool)
+    (h : guardAdmitted d tp = true) (g : Int) (pre body : List Write)
+    (hpre : ∀ w ∈ pre, possible (guardObject d tp) w = true)
+    (hbody : ∀ w ∈ body, possible (guardObject d tp) w = true)
+    (held : (statusAfter (some g) pre).isSome = true)
+    (hs : survivesLoopEntry (writesNamed body) = true) (k : Nat) :
+    valueAfter g (pre ++ passes body k) = g := by
+  obtain ⟨ho, hd⟩ := guardObject_admitted d tp h
+  rw [ho] at hpre hbody
+  obtain ⟨g', hg'⟩ := Option.isSome_iff_exists.mp held
+  have := loop_entry_status_holds_on_every_pass d hd g g' pre body hpre hbody hg' hs k
+  rw [this, (admitted_status_is_the_return d hd g g' pre hpre hg').1]
+
+/-- A guard through `->`: a callee rewrites the pointee while the walk still
+holds the guard. -/
+theorem pointer_guard_misreads (d : Decl) (g : Int) :
+    ∃ ws, (∀ w ∈ ws, possible (guardObject d true) w = true) ∧
+      (statusAfter (some g) ws).isSome = true ∧ valueAfter g ws ≠ g :=
+  ⟨[.external (g + 1)], by simp [possible, guardObject], by simp [statusAfter],
+    by simp only [valueAfter, Write.value]; omega⟩
+
+/-- A `static` or file-scope guard: a callee or another activation rewrites it. -/
+theorem static_guard_misreads (g : Int) :
+    ∃ ws, (∀ w ∈ ws, possible (guardObject ⟨false, false, false⟩ false) w = true) ∧
+      (statusAfter (some g) ws).isSome = true ∧ valueAfter g ws ≠ g :=
+  ⟨[.external (g + 1)], by simp [possible, guardObject], by simp [statusAfter],
+    by simp only [valueAfter, Write.value]; omega⟩
+
+/-- A `volatile` guard: the environment rewrites it. -/
+theorem volatile_guard_misreads (g : Int) :
+    ∃ ws, (∀ w ∈ ws, possible (guardObject ⟨true, true, false⟩ false) w = true) ∧
+      (statusAfter (some g) ws).isSome = true ∧ valueAfter g ws ≠ g :=
+  ⟨[.external (g + 1)], by simp [possible, guardObject], by simp [statusAfter],
+    by simp only [valueAfter, Write.value]; omega⟩
+
+/-- An address-taken guard: a store through a pointer rewrites it. -/
+theorem address_taken_guard_misreads (g : Int) :
+    ∃ ws, (∀ w ∈ ws, possible (guardObject ⟨true, false, true⟩ false) w = true) ∧
+      (statusAfter (some g) ws).isSome = true ∧ valueAfter g ws ≠ g :=
+  ⟨[.alias (g + 1)], by simp [possible, guardObject], by simp [statusAfter],
+    by simp only [valueAfter, Write.value]; omega⟩
+
+/-- **Fail-closed.** A guard through `->` is never keyed. -/
+theorem pointer_guard_is_refused (d : Decl) (lw : Bool) : guardReads d true lw = false := by
+  simp [guardReads, guardAdmitted]
+
+/-- **Fail-closed.** A guard whose base is not an admitted witness is never keyed. -/
+theorem unadmitted_guard_is_refused (d : Decl) (hd : admitted d = false) (tp lw : Bool) :
+    guardReads d tp lw = false := by
+  simp [guardReads, guardAdmitted, hd]
+
+/-- **Fail-closed.** A guard recorded before a loop that writes its base is
+dropped on loop entry. -/
+theorem loop_written_guard_is_dropped (d : Decl) (tp : Bool) :
+    guardReads d tp true = false := by
+  simp [guardReads, survivesLoopEntry]
+
+/-- **The guard rule only narrows**: a keyed guard is an admitted witness,
+reached without a pointer, not written by an enclosing loop. -/
+theorem guard_rule_only_narrows (d : Decl) (tp lw : Bool) (h : guardReads d tp lw = true) :
+    admitted d = true ∧ tp = false ∧ lw = false := by
+  cases hd : admitted d <;> cases tp <;> cases lw <;>
+    simp_all [guardReads, guardAdmitted, survivesLoopEntry]
+
+/-- Non-vacuity: a local or parameter guard (or a `.` member of one) not
+rewritten by a loop is keyed. -/
+theorem the_honest_guard_is_read : guardReads ⟨true, false, false⟩ false false = true := by
+  decide
+
 end QCore.SourceReviewStatusWitness

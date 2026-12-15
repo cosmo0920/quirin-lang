@@ -6083,7 +6083,20 @@ own anchor here.
     may write (an assignment, compound assignment, increment, `&` or
     declaration of it), so `r = f(&x); while (…) { if (r == 0) use(x);
     r = g(); }` keeps `x` missing; a status recorded inside the body after
-    entry is read as before. The rule only narrows: it never removes a
+    entry is read as before. (3) **Correlated guards** (card
+    **SOURCE-REVIEW-GUARD-WITNESS-ALIAS**, `status_witness::guard_admitted`,
+    `guard_reads`; `keyed_guard`, `guard_decls`). After `if (g) { x = 1; }`
+    the walk records that `x` is initialised whenever a later edge tests `g`
+    (a variable or member path `g.f`, `p->f`) with the same truth value. It
+    keys the guard only when its base is a local or parameter that is
+    automatic, not `volatile` and never the base of a `&`, and no member of
+    the path is reached through `->`: a file-scope, `static`, `volatile` or
+    address-taken guard, and a pointee such as `c->on`, may be rewritten by a
+    callee or a store through another pointer between the tests, so `x`
+    stays missing. The walk forgets the guard at every write naming its base
+    (assignment, compound assignment, increment, `&` handed to a call), and
+    on loop entry drops every guard whose base the loop may write, as in (2).
+    The rule only narrows: it never removes a
     missing initialization the unrestricted walk kept, and changes no custody
     verdict (the review is never an input to one). Rule 11r's own custody
     reading of a status keeps its own discipline. Premises stated, not
@@ -6093,11 +6106,16 @@ own anchor here.
     whose status the walk still holds after any writes C allows holds the
     call's return; a status surviving loop entry is the witness's value on
     every pass; a `static`, `volatile`, address-taken or loop-rewritten
-    witness can hold another value and is refused), bound by
-    `tests/vectors/status_witness.vectors.json`; controls in
-    `tests/source_review_status_witness.rs` (6 honest shapes, 8 controls,
-    pinned by its verdict lock);
-    [report](../reports/source-review-status-witness/README.md).
+    witness can hold another value and is refused; an admitted guard the walk
+    still holds has the first test's value at the second test and on every
+    pass of a loop it survived; a guard through `->`, or on a `static`,
+    `volatile` or address-taken base, can change unseen and is refused),
+    bound by `tests/vectors/status_witness.vectors.json` (tables `edge_reads`
+    and `guard_reads`); controls in `tests/source_review_status_witness.rs`
+    (6 honest shapes, 8 controls) and `tests/source_review_guard_witness.rs`
+    (8 honest shapes, 11 controls), each pinned by its verdict lock;
+    [report](../reports/source-review-status-witness/README.md),
+    [guard report](../reports/source-review-guard-witness-alias/README.md).
 
 <a id="constraint-12c"></a>
 

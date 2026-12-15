@@ -1,0 +1,199 @@
+{
+  "cases": {
+    "control_address_taken_guard": {
+      "contracts": "relational_post",
+      "contracts_sha256": "f93349499de515f5cd9323c43a9d85de95f7bdd31e44116798ffec00a26e4313",
+      "diagnostics": [
+        "UninitializedCallArgument: argument 1 of use_int: initialization of automatic x is unproved"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "cb4765a59f88655c2e79d0d32f410e724982afccdd55a3f59142a555eedddf76",
+      "verdict": "Unknown"
+    },
+    "control_address_taken_parameter_guard": {
+      "contracts": "relational_post",
+      "contracts_sha256": "f93349499de515f5cd9323c43a9d85de95f7bdd31e44116798ffec00a26e4313",
+      "diagnostics": [
+        "UninitializedCallArgument: argument 1 of use_int: initialization of automatic x is unproved"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b7eb5f45dd6dac334ecdd94dd3fc778c251a58149e02b02dc85e8f46a3b95aaa",
+      "verdict": "Unknown"
+    },
+    "control_compound_assignment_rewrites_guard": {
+      "contracts": "relational_post",
+      "contracts_sha256": "f93349499de515f5cd9323c43a9d85de95f7bdd31e44116798ffec00a26e4313",
+      "diagnostics": [
+        "UninitializedCallArgument: argument 1 of use_int: initialization of automatic x is unproved"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "da41b6ac5ba2d9ff6fe4d827dc218e1aad42871ac70a814496f86daa91361d3c",
+      "verdict": "Unknown"
+    },
+    "control_do_body_rewrites_guard": {
+      "contracts": "relational_post",
+      "contracts_sha256": "f93349499de515f5cd9323c43a9d85de95f7bdd31e44116798ffec00a26e4313",
+      "diagnostics": [
+        "UninitializedCallArgument: argument 1 of use_int: initialization of automatic x is unproved"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ec58f0b9635fab6558d7d79ee1369504bea8973ff245727ef41aa33311cd225a",
+      "verdict": "Unknown"
+    },
+    "control_file_scope_guard": {
+      "contracts": "relational_post",
+      "contracts_sha256": "f93349499de515f5cd9323c43a9d85de95f7bdd31e44116798ffec00a26e4313",
+      "diagnostics": [
+        "UninitializedCallArgument: argument 1 of use_int: initialization of automatic x is unproved"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3b1d6626eaec5347df8ecd9a0746c4eff188fb7142353796943981fffad9d886",
+      "verdict": "Unknown"
+    },
+    "control_for_body_rewrites_guard": {
+      "contracts": "relational_post",
+      "contracts_sha256": "f93349499de515f5cd9323c43a9d85de95f7bdd31e44116798ffec00a26e4313",
+      "diagnostics": [
+        "UninitializedCallArgument: argument 1 of use_int: initialization of automatic x is unproved"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "74258c860a4041a4cb2698d8f623ad066a354bf5144edd44928488db0e9516f2",
+      "verdict": "Unknown"
+    },
+    "control_increment_rewrites_guard": {
+      "contracts": "relational_post",
+      "contracts_sha256": "f93349499de515f5cd9323c43a9d85de95f7bdd31e44116798ffec00a26e4313",
+      "diagnostics": [
+        "UninitializedCallArgument: argument 1 of use_int: initialization of automatic x is unproved"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f0a0b736db983f6b31fa1f77f9013605f3307931a68a74f2bab33c3dc53009aa",
+      "verdict": "Unknown"
+    },
+    "control_pointer_member_guard": {
+      "contracts": "relational_post",
+      "contracts_sha256": "f93349499de515f5cd9323c43a9d85de95f7bdd31e44116798ffec00a26e4313",
+      "diagnostics": [
+        "UninitializedCallArgument: argument 1 of use_int: initialization of automatic x is unproved"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7c86ff3b960e19a10bd40f0fd86dcf2b30ff7470afc37add963a915851297fcc",
+      "verdict": "Unknown"
+    },
+    "control_static_guard": {
+      "contracts": "relational_post",
+      "contracts_sha256": "f93349499de515f5cd9323c43a9d85de95f7bdd31e44116798ffec00a26e4313",
+      "diagnostics": [
+        "UninitializedCallArgument: argument 1 of use_int: initialization of automatic x is unproved"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c6d55f1c27590315626d6546c44f79bf055d387aa8df17900cdd1f2928f62802",
+      "verdict": "Unknown"
+    },
+    "control_volatile_guard": {
+      "contracts": "relational_post",
+      "contracts_sha256": "f93349499de515f5cd9323c43a9d85de95f7bdd31e44116798ffec00a26e4313",
+      "diagnostics": [
+        "UninitializedCallArgument: argument 1 of use_int: initialization of automatic x is unproved"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a9976f0ed979795223d76557f2256ce1ea4f74a2bfe83211eff7f4a8925453b8",
+      "verdict": "Unknown"
+    },
+    "control_while_body_rewrites_guard": {
+      "contracts": "relational_post",
+      "contracts_sha256": "f93349499de515f5cd9323c43a9d85de95f7bdd31e44116798ffec00a26e4313",
+      "diagnostics": [
+        "UninitializedCallArgument: argument 1 of use_int: initialization of automatic x is unproved"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fb42d64e96f5c5270db5fd7b4cec8da56fad031adeb8385053d49c48197b74eb",
+      "verdict": "Unknown"
+    },
+    "honest_guard_inside_loop_body": {
+      "contracts": "relational_post",
+      "contracts_sha256": "f93349499de515f5cd9323c43a9d85de95f7bdd31e44116798ffec00a26e4313",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "72d889b5c46da73d38a6047d5fdcf7c736a1f5490fee1d100da196c343ef3b52",
+      "verdict": "Safe"
+    },
+    "honest_local_guard": {
+      "contracts": "relational_post",
+      "contracts_sha256": "f93349499de515f5cd9323c43a9d85de95f7bdd31e44116798ffec00a26e4313",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d50883e694a1c3706875cd1c07713480683f439acbe945a977851b95644737a0",
+      "verdict": "Safe"
+    },
+    "honest_local_negated_guard": {
+      "contracts": "relational_post",
+      "contracts_sha256": "f93349499de515f5cd9323c43a9d85de95f7bdd31e44116798ffec00a26e4313",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3a812af0a5703cf5e9a0b54a39bc1b866ba22b0e6340f0e25c661b254deb2132",
+      "verdict": "Safe"
+    },
+    "honest_local_pointer_guard": {
+      "contracts": "relational_post",
+      "contracts_sha256": "f93349499de515f5cd9323c43a9d85de95f7bdd31e44116798ffec00a26e4313",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e365e30025ae3f5eae095c4d17c572225d7f770c3207516de35c1f701c9feac0",
+      "verdict": "Safe"
+    },
+    "honest_local_struct_member_guard": {
+      "contracts": "relational_post",
+      "contracts_sha256": "f93349499de515f5cd9323c43a9d85de95f7bdd31e44116798ffec00a26e4313",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4b74ec7f20547f9e48d25f3874c2889eef0aa25f01af31e10380340581c1dbf1",
+      "verdict": "Safe"
+    },
+    "honest_loop_not_writing_guard": {
+      "contracts": "relational_post",
+      "contracts_sha256": "f93349499de515f5cd9323c43a9d85de95f7bdd31e44116798ffec00a26e4313",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f6c1b7c39b2dbd94a05629954fababc4a4006d858d6bb5a225a87ec926c6346e",
+      "verdict": "Safe"
+    },
+    "honest_parameter_guard": {
+      "contracts": "relational_post",
+      "contracts_sha256": "f93349499de515f5cd9323c43a9d85de95f7bdd31e44116798ffec00a26e4313",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "952f52dfbd222f761f04b82b37322c52a175e046aa9ad76be671b9948bf90361",
+      "verdict": "Safe"
+    },
+    "honest_short_circuit_local_guard": {
+      "contracts": "relational_post",
+      "contracts_sha256": "f93349499de515f5cd9323c43a9d85de95f7bdd31e44116798ffec00a26e4313",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8242b6a18ba4480c1912c5df853099e539afbc1fe1a199443926d0c87083fd03",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "source_review_guard_witness"
+}

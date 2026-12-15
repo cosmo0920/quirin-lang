@@ -60,4 +60,43 @@ theorem edge_reads_vectors_hold :
     edgeReadsVectors.all (fun (a0, a1, a2, a3, a4, expected) => edgeReadsArgs a0 a1 a2 a3 a4 == expected) = true := by
   decide
 
+def guardReadsVectors : List (Bool × Bool × Bool × Bool × Bool × Bool) :=
+  [ (false, false, false, false, false, false)
+  , (false, false, false, false, true, false)
+  , (false, false, false, true, false, false)
+  , (false, false, false, true, true, false)
+  , (false, false, true, false, false, false)
+  , (false, false, true, false, true, false)
+  , (false, false, true, true, false, false)
+  , (false, false, true, true, true, false)
+  , (false, true, false, false, false, false)
+  , (false, true, false, false, true, false)
+  , (false, true, false, true, false, false)
+  , (false, true, false, true, true, false)
+  , (false, true, true, false, false, false)
+  , (false, true, true, false, true, false)
+  , (false, true, true, true, false, false)
+  , (false, true, true, true, true, false)
+  , (true, false, false, false, false, true)
+  , (true, false, false, false, true, false)
+  , (true, false, false, true, false, false)
+  , (true, false, false, true, true, false)
+  , (true, false, true, false, false, false)
+  , (true, false, true, false, true, false)
+  , (true, false, true, true, false, false)
+  , (true, false, true, true, true, false)
+  , (true, true, false, false, false, false)
+  , (true, true, false, false, true, false)
+  , (true, true, false, true, false, false)
+  , (true, true, false, true, true, false)
+  , (true, true, true, false, false, false)
+  , (true, true, true, false, true, false)
+  , (true, true, true, true, false, false)
+  , (true, true, true, true, true, false)
+  ]
+
+theorem guard_reads_vectors_hold :
+    guardReadsVectors.all (fun (a0, a1, a2, a3, a4, expected) => guardReadsArgs a0 a1 a2 a3 a4 == expected) = true := by
+  decide
+
 end QCore.Vectors.SourceReviewStatusWitnessVectors
