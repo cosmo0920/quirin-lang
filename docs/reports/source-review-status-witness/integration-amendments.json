@@ -1,0 +1,41 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS",
+ "base": "a93db4269",
+ "measured_tip": "77da7debb",
+ "profiles": [],
+ "increment_paragraph": "PENDING",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS",
+   "operation": "register",
+   "recorded_by": "OUT-PARAM-ON-RETURN-INIT",
+   "title": "The source review's C04.13 out-slot discharge reads an unprotected status",
+   "text": "Found by OUT-PARAM-ON-RETURN-INIT. In source_observations.rs, on_edge's C04.13 path discharges a resource_out slot through any named status: a static, volatile or address-taken variable is accepted, and a status recorded before a loop survives into the body although a later statement of the body rewrites it (the walk reads a body once from the incoming state), so the edge may test a value the call did not return. Rule 123 applies protected_witnesses and drops a loop-written witness's facts on loop entry; the C04.13 path was left unchanged. DISCHARGE: apply the same protections to the relational path, re-measure the source-review rows it moves (Safe -> Unknown on the review row), with a control per shape.",
+   "source": "docs/reports/out-param-on-return-init/README.md"
+  },
+  {
+   "id": "SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS",
+   "operation": "retire",
+   "why": "PENDING",
+   "source": "docs/reports/source-review-status-witness/README.md"
+  },
+  {
+   "id": "SOURCE-REVIEW-FOR-INCREMENT-ORDER",
+   "operation": "register",
+   "recorded_by": "SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS",
+   "title": "The source review walks a for statement's increment before its body",
+   "text": "Found by SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS. source_observations.rs's generic loop arm walks a ForStmt's children in AST order (init, condition variable, condition, increment, body), so a write in the increment counts before the body's first pass: int x; for (i = 0; i < n; x = 1) { use(x); i++; } is Safe on the source-review row although the first pass reads x uninitialised (probe). DISCHARGE: walk init, condition, body, then increment (the increment's effects reach only later passes, which the loop-entry join already covers), with a control per shape and the measured review rows it moves (Safe -> Unknown).",
+   "source": "docs/reports/source-review-status-witness/README.md"
+  },
+  {
+   "id": "SOURCE-REVIEW-GUARD-WITNESS-ALIAS",
+   "operation": "register",
+   "recorded_by": "SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS",
+   "title": "The source review's correlated guard reads a guard a callee or a pointer may rewrite",
+   "text": "Found by SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS. source_observations.rs's correlated-guard path (guarded_init, extract_guard, guard_path) keys on any variable and invalidates a guard only at writes it reads: a file-scope guard rewritten by a callee (if (g) x = 1; mutate(); if (g) use(x);) and an address-taken guard rewritten through a pointer (p = &f; if (f) x = 1; *p = 1; if (f) use(x);) both stay Safe on the review row (probes). DISCHARGE: admit a guard base only when it is a protected witness (status_witness::admitted, rule 11rb) and drop guards whose base a loop may write on loop entry, or invalidate non-automatic guards at every call; controls per shape, Lean parity, measured review rows (Safe -> Unknown).",
+   "source": "docs/reports/source-review-status-witness/README.md"
+  }
+ ]
+}
