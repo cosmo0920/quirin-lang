@@ -589,6 +589,38 @@
         "68a",
         "QCore.PointerTypedefFormal"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "typedef struct a10za_s { int t; } a10za_t; void subject(a10za_t *e) { q_free(e); switch (e ? e->t : 0) { case 0: cg_sink(1); break; default: cg_sink(2); } }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "switch-conditional-read-after-release",
+      "origin": "FQ-23 rule 10za",
+      "reason": "A switch over a value `?:` on a typedef-spelled base released before the switch: rule 10za lowers the controlling expression as a fresh temporary's initializer, and the read of the released identity on the selected edge must still refuse.",
+      "rule_refs": [
+        "10za",
+        "QCore.SwitchConditional"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "typedef struct a10zb_s { int t; } a10zb_t; int subject(const a10zb_t *e) { int fd = k_open(\"x\"); if (fd < 0) return -1; switch (e ? e->t : 0) { case 0: k_close(fd); return 0; default: return 1; } }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "switch-conditional-leak-on-one-case",
+      "origin": "FQ-23 rule 10za",
+      "reason": "A descriptor closed on one case of a switch over a value `?:` on a typedef-spelled base: rule 10za dispatches without pruning any case by value, so the path through `default` keeps the descriptor and must not be Safe.",
+      "rule_refs": [
+        "10za",
+        "QCore.SwitchConditional"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",

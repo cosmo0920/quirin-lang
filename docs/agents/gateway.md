@@ -3266,7 +3266,9 @@ decided with no identity refusal; every other unknown binding keeps it.
     in a controlling expression, serialise a deciding operand before a
     sibling with an effect, re-read an `X` with an effect, pick one identity
     of a merged binding, or consult this rule before an older route of the
-    position (hard invariant 3). Parity runs record each consultation
+    position (hard invariant 3). A switch's controlling expression is
+    [rule 10za](#constraint-10za)'s position, lowered as a fresh
+    temporary's initializer is. Parity runs record each consultation
     (`position: "value-connective-statement"`/`"-return"`, its regions and
     refusal). Route T is unchanged: no typed-source consumer decides a value
     connective. Premises stated, not proved: faithful Clang extraction and
@@ -3276,6 +3278,59 @@ decided with no identity refusal; every other unknown binding keeps it.
     the re-read, order, merge, forms and positions), bound to
     `ADMISSION_VECTORS`, `TRANSPARENT`, the elaborator and route G by
     shared-vector tests; [report](../reports/archive/gateway-and-clang/cg06-value-connectives-and-conditional/README.md).
+
+<a id="constraint-10za"></a>
+
+10za. **A switch's controlling `?:` is its fresh temporary's initializer.**
+      Card **FQ-23** (follow-up K6-SWITCH-CONDITIONAL-TYPEDEF-BASE;
+      `switch_conditional.rs`: `SwitchFacts`, `admits`; the hook
+      `connective_switch` and the site `Site::Switch` in
+      `legacy_value_connective.rs`, called once from the `switch` arm of
+      `legacy_c.rs` between `FQ-23 hook` comments). librdkafka's
+      `rd_kafka_event_name` spells `switch (rkev ? rkev->rko_evtype : 0x0)`
+      over `const rd_kafka_event_t *rkev`, a defining struct typedef: the
+      lexical switch routes do not read the typedef base, the elaborated
+      condition route (rule 10s) has no value form for `?:`, and rule 10z
+      reads no controlling expression, so the switch kept its refusal while
+      the `struct` spelling and `int t = rkev ? rkev->rko_evtype : 0x0;
+      switch (t)` were decided. C evaluates a switch's controlling expression
+      exactly once, before control jumps to the selected case (C11
+      6.8.4.2p4), so `switch (F) S` performs the events of
+      `T t = F; switch (t) S` for a fresh automatic `t` whose address is never
+      taken. (1) **Position.** Asked only after every older switch route
+      refused: the lexical gate, the contracted call (B03), the typed access
+      (W43) and the call-bearing plan (W44, rule 5h) (hard invariant 3). (2)
+      **Lowering.** `F` is matched to one Clang expression node by its line
+      and exact tokens and handed to [rule 10z](#constraint-10z) as a
+      statement position's full expression: its regions, order premise, leaf
+      bound and refusals are rule 10z's (2)-(3); the first region's deciding
+      operand is an `if` condition the `if` routes decide, and each edge is
+      `F` with the arm C evaluates there, lowered by the statement position's
+      older routes or, refused there, from its elaborated events (rule 10z
+      (4)). No declaration is synthesised: the temporary's store and its read
+      by the dispatch reach no storage any other event can, so they are no
+      event. (3) **Dispatch.** The switch is then lowered with a controlling
+      expression that reads nothing (`NoOp`), after the branched evaluation in
+      one block; the CFG keeps every case entry, and the continuation when
+      there is no `default`, a successor, so no case is pruned by value. (4)
+      **Decision.** Admitted only when every older route refused, rule 10z
+      read the regions, every deciding operand decided and every edge decided;
+      anything else keeps the switch's refusal byte for byte (the probe state
+      is restored). Each consultation is a parity row (`position:
+      "value-connective-switch"`). **Do not** consult this rule before an
+      older switch route, evaluate `F` twice, prune a case by the value, or
+      read a typedef or cross a cast here: an arm's place is read only by the
+      older routes that read it in a statement, with their own cast
+      boundaries. Premises stated, not proved: faithful Clang extraction and
+      node matching (trust boundary 28), and rule 10z's premise that an
+      edge's older route decides its statement as it would the same statement
+      in source. `QCore.SwitchConditional` (`switch_is_its_temporary`,
+      `cond_switch_branches`, `reads_only_control_keeps_store`,
+      `dispatch_over_approximates`, `the_decision_fails_closed`,
+      `older_route_first`, `any_refusal_keeps_the_switch_refusal`), bound to
+      `admits` by the `decision-vectors/1` rows of
+      `tests/vectors/switch_conditional.vectors.json`; fixtures
+      `tests/switch_conditional.rs` (locked); [report](../reports/fq-23-k6-switch-conditional-typedef-base/README.md).
 
 <a id="constraint-11-series"></a>
 
