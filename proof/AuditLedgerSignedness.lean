@@ -41,3 +41,6 @@ single-source vectors (`ledger_signedness.vectors.json`). -/
 #print axioms QCore.Vectors.LedgerSignednessVectors.charge_vectors_hold
 #print axioms QCore.Vectors.LedgerSignednessVectors.breaks_vectors_hold
 #print axioms QCore.Vectors.LedgerSignednessVectors.remainder_vectors_hold
+#print axioms QCore.Vectors.LedgerSignednessVectors.charge_vectors_count
+#print axioms QCore.Vectors.LedgerSignednessVectors.breaks_vectors_count
+#print axioms QCore.Vectors.LedgerSignednessVectors.remainder_vectors_count
