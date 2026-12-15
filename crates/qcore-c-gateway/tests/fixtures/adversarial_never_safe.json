@@ -685,6 +685,38 @@
         "122",
         "QCore.OwnedNullableNullConstant"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct a12h_s { void *d; struct a12h_s *n; }; void subject(struct a12h_s *s) { q_observe((int *)s->n); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "place-view-punned-member-actual",
+      "origin": "rule 12h (3), card R12H-NARROW",
+      "reason": "A punned view of a member place at a call actual: hook H-U's place-view table is rule 10k's FL-05 table, which never peels a punned view, so the uncast statement is not lowered and the gate's refusal stays (Safe through a keyword-spelled base before the card).",
+      "rule_refs": [
+        "12h",
+        "QCore.CastActualPlace"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "typedef union { int i; char c; } a12h_u; struct a12h_t { void *d; }; void subject(struct a12h_t *s) { q_observe((a12h_u *)s->d); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "place-view-union-pointee-member-actual",
+      "origin": "rule 12h (3), card R12H-NARROW",
+      "reason": "A view of a member place to a union pointee at a call actual: FL-05's table refuses a union pointee (the rule 10w boundary), so hook H-U keeps the cast and the gate's refusal stays (Safe through a keyword-spelled base before the card).",
+      "rule_refs": [
+        "12h",
+        "QCore.CastActualPlace"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",

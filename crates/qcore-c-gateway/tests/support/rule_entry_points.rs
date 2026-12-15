@@ -119,7 +119,11 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
     RuleEntryPoint {
         rule_id: "12h",
         entry_point: "statement-fallback::uncast_value_statement",
-        adversarial_case_ids: &["void-cast-scalar-custody-pos"],
+        adversarial_case_ids: &[
+            "void-cast-scalar-custody-pos",
+            "place-view-punned-member-actual",
+            "place-view-union-pointee-member-actual",
+        ],
     },
     RuleEntryPoint {
         rule_id: "12f",

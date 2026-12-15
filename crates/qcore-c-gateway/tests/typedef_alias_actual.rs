@@ -361,9 +361,10 @@ fn cast_contracts() -> ResourceContracts {
 /// `punned-view`) over an alias-spelled base: hook H-U (rule 12h (3)) removes
 /// it and lowers `d_len(t->data)`, which rule 61a must not read, so the
 /// statement keeps the gate's refusal. Before the fix both were `Safe`. The
-/// keyword spelling of the union cast is rule 12h's own reading (H-U removes
-/// the view and W44 reads `struct t *`), pinned as measured: rule 61a does not
-/// decide it.
+/// keyword spelling of the union cast is rule 12h's own reading, which rule
+/// 61a does not decide: pinned `Safe` as measured by the fix (H-U removed the
+/// view and W44 read `struct t *`), it is `Unknown` since card R12H-NARROW
+/// narrowed H-U's place-view table to FL-05's (`r12h_narrow_place_view.rs`).
 const CAST_CONTROLS: &[(&str, &str)] = &[
     (
         "cast_union_pointee_alias_base_refused",
@@ -385,7 +386,7 @@ fn a_cast_the_typed_actual_refuses_is_never_read_through_the_alias() {
         return;
     }
     let contracts = cast_contracts();
-    for (label, source) in &CAST_CONTROLS[..2] {
+    for (label, source) in CAST_CONTROLS {
         let run = run_with(CAST_DECLARATIONS, &contracts, source);
         assert_ne!(run.status, AnalysisStatus::Safe, "{label}: {run:?}");
         assert!(
