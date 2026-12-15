@@ -86,9 +86,19 @@
 //! Card **OUT-SLOT-CALL-WRITE-FRESH-OBJECT** (rule 11r(9)) spares one more
 //! actual: the value of a clean fresh local at a position the call's own
 //! contract releases ([`fresh_object`]).
+//!
+//! Card **FQ-30 / OUT-SLOT-CALL-GLOBAL-REACH** (rule 11ra) adds the callee's
+//! own reach: a bound slot is kept only when, besides no reaching actual,
+//! every function the call names is bodiless or read global-free, and a call
+//! the AST does not read poisons whatever its positions ([`global_reach`]).
 
 #[path = "legacy_out_slot_fresh_object.rs"]
 mod fresh_object;
+
+// Card FQ-30 / OUT-SLOT-CALL-GLOBAL-REACH (rule 11ra): the functions a call
+// names may reach caller memory through non-automatic objects.
+#[path = "legacy_out_slot_global_reach.rs"]
+pub(crate) mod global_reach;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -114,6 +124,9 @@ pub(crate) struct Call {
     /// (stored as `"*X"`), used to spare fresh heap buffers held in a
     /// sanctioned slot `*X` when passed at a `Borrowed` position.
     slot_derefs: BTreeMap<usize, String>,
+    /// Card FQ-30 (rule 11ra): the class of every function the call names
+    /// (and of every indirect call inside it).
+    callees: Vec<global_reach::Callee>,
 }
 
 /// What a call may write, over one analysis.
@@ -171,9 +184,8 @@ impl Frame {
             Self::Unread => (Vec::new(), None),
         };
         if on_line.is_empty() {
-            return applied.iter().any(|call| {
-                (0..call.positions).any(|position| !call.out_positions.contains(&position))
-            });
+            // Rule 11ra: no AST call is no reading of the callee's reach.
+            return !global_reach::keeps(false, &[global_reach::Callee::Unread]);
         }
         let mut any_matched = false;
         let poisoned = on_line.iter().any(|call| {
@@ -245,31 +257,33 @@ impl Frame {
                         by_place || by_deref
                     })
             };
-            call.reaching.iter().any(|position| {
+            let actual_reaches = call.reaching.iter().any(|position| {
                 !out.contains(position)
                     && !released(position)
                     && !confined(position)
                     && !fresh_slot_buf(position)
-            })
+            });
+            // Rule 11ra: and every function the call names must be bodiless
+            // or read global-free.
+            !global_reach::keeps(actual_reaches, &call.callees)
         });
         if poisoned {
             return true;
         }
         if !any_matched {
-            return applied.iter().any(|call| {
-                (0..call.positions).any(|position| !call.out_positions.contains(&position))
-            });
+            // Rule 11ra: no AST call matches the applied callee, so its
+            // reach is unread.
+            return !global_reach::keeps(false, &[global_reach::Callee::Unread]);
         }
         false
     }
 }
 
-/// A call an instruction applies: its callee, its positions and its `Out`
+/// A call an instruction applies: its callee and its `Out`
 /// positions.
 #[derive(Debug)]
 pub(crate) struct Applied<'a> {
     callee: &'a str,
-    positions: usize,
     out_positions: Vec<usize>,
     /// The places the `Out` positions write (`*X` for a forwarded slot).
     pub(crate) out_places: Vec<&'a str>,
@@ -284,10 +298,9 @@ pub(crate) struct Applied<'a> {
 }
 
 impl<'a> Applied<'a> {
-    fn borrowed(callee: &'a str, positions: usize) -> Self {
+    fn borrowed(callee: &'a str) -> Self {
         Self {
             callee,
-            positions,
             out_positions: Vec::new(),
             out_places: Vec::new(),
             released_positions: Vec::new(),
@@ -324,7 +337,6 @@ fn collect<'a>(instruction: &'a LegacyInstruction, found: &mut Vec<Applied<'a>>)
                 .collect::<Vec<_>>();
             found.push(Applied {
                 callee: function,
-                positions: contract.parameters.len().max(arguments.len()),
                 out_places: out
                     .iter()
                     .filter_map(|index| arguments.get(*index)?.as_deref())
@@ -354,10 +366,7 @@ fn collect<'a>(instruction: &'a LegacyInstruction, found: &mut Vec<Applied<'a>>)
                     .collect(),
             });
             for call in nested {
-                let mut nested_applied = Applied::borrowed(
-                    &call.function,
-                    call.contract.parameters.len().max(call.arguments.len()),
-                );
+                let mut nested_applied = Applied::borrowed(&call.function);
                 nested_applied.confined_positions =
                     call.contract.confined_writes.iter().copied().collect();
                 found.push(nested_applied);
@@ -367,7 +376,7 @@ fn collect<'a>(instruction: &'a LegacyInstruction, found: &mut Vec<Applied<'a>>)
             call: Some(call), ..
         } => collect(call, found),
         LegacyInstruction::ElementRelease { callee, .. } => {
-            found.push(Applied::borrowed(callee, 1));
+            found.push(Applied::borrowed(callee));
         }
         LegacyInstruction::SubObjectStore {
             value: crate::legacy_c::sub_object_store::StoredValue::Call(call),
@@ -375,7 +384,7 @@ fn collect<'a>(instruction: &'a LegacyInstruction, found: &mut Vec<Applied<'a>>)
         } => collect(call, found),
         LegacyInstruction::SelfInitCall { function, .. }
         | LegacyInstruction::TrackedSelfInit { function, .. } => {
-            found.push(Applied::borrowed(function, 1));
+            found.push(Applied::borrowed(function));
         }
         _ => {}
     }
@@ -496,6 +505,7 @@ pub(crate) fn frame<'a>(
                 }
             });
             let clean = fresh_object::clean_locals(ast, &automatic, &constructors);
+            let mut reach = global_reach::Reader::new(unit);
             let mut calls = Vec::new();
             let line = |node: &Value| unit.node_line(node);
             statements(ast, None, &line, &mut |node, statement| {
@@ -539,6 +549,7 @@ pub(crate) fn frame<'a>(
                     reaching,
                     fresh,
                     slot_derefs,
+                    callees: reach.call_callees(node),
                 }));
             });
             // A call whose lines the AST does not give is no exclusion.

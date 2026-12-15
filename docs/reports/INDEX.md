@@ -802,6 +802,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-29-type-group-nested-declarator](fq-29-type-group-nested-declarator/README.md) | FQ-29: a nested abstract declarator is a type group (TYPE-GROUP-NESTED-DECLARATOR) |
 
+| [fq-30-out-slot-call-global-reach](fq-30-out-slot-call-global-reach/README.md) | FQ-30: OUT-SLOT-CALL-GLOBAL-REACH |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |

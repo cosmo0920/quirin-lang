@@ -453,6 +453,7 @@ import QCore.OtelEncodeFailureWitness
 import QCore.OtelProtoObligations
 import QCore.OutParameterBodySummary
 import QCore.OutParameterScalarFramePremise
+import QCore.OutSlotCallGlobalReach
 import QCore.OutSlotCallWrite
 import QCore.OutSlotCallWriteFresh
 import QCore.OutSlotKeepOrDeliver
@@ -748,6 +749,7 @@ import QCore.Vectors.DerivedNullPremiseAndLiteralFallbackVectors
 import QCore.Vectors.FunctionLinkerParityVectors
 import QCore.Vectors.FunctionTypedefAbiVectors
 import QCore.Vectors.OtelEncodeFailureWitnessVectors
+import QCore.Vectors.OutSlotCallGlobalReachVectors
 import QCore.Vectors.OutlivingStoreRefusalVectors
 import QCore.Vectors.OwnedNullableNullConstantVectors
 import QCore.Vectors.PassCorrelatedLoopVectors
