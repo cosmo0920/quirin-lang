@@ -1170,9 +1170,10 @@ set_option maxRecDepth 8192 in
 theorem decision_vectors_agree :
     decisionVectors.all (fun v => wf v.1 == v.2) = true := by decide
 
-/-! ## The OpenSSL premises (`quirin-provider-openssl`'s `documented.rs`): eight names,
-eleven statements (the unstated-slots premise has a handshake and a free statement, and
-the built-in lookup premise a free and a read statement) -/
+/-! ## The OpenSSL premises (`quirin-provider-openssl`'s `documented.rs`): nine names,
+twelve statements (the unstated-slots premise has a handshake and a free statement, the
+built-in lookup premise a free and a read statement, and the loaded-module premise a
+teardown and an engine statement) -/
 
 def exDataFormula : Raw := (.quant "o" (.bin .union (.bin .union (.app0 "created") (.app0 "copied")) (.app0 "freed")) (.bin .mapsTo (.app1 "ex_data" (.app1 "class" (.app0 "o"))) (.app0 "inert")))
 
