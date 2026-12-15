@@ -19,6 +19,13 @@
 //! Every test asserts the complete diagnostic vector of the entry with its
 //! status. The fixtures use a generic `c_*` surface: `Safe` here is `Safe`
 //! over synthetic trusted test assumptions and promotes nothing.
+//!
+//! Integration FQ6 migrated the suite to
+//! `locks/access_path_positions.verdicts.lock`: every case is replayed through
+//! `outcome` by `verdict_lock_matches` (the FL-05 replay pattern).
+
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use std::collections::BTreeMap;
 
@@ -112,7 +119,19 @@ fn program(result: &UnrestrictedLegacyResult) -> &LegacyProgramSummary {
 }
 
 /// The status and the complete, sorted, de-duplicated diagnostic vector of `w`.
+/// The analysis helper every case of this suite goes through; it reports each
+/// case to `verdict_lock_matches`'s replay (a no-op elsewhere).
 fn outcome(body: &str) -> (&'static str, Vec<String>) {
+    let measured = outcome_unrecorded(body);
+    verdict_lock::record_running_case(
+        &format!("{DECLARATIONS}\n{body}"),
+        measured.0,
+        measured.1.clone(),
+    );
+    measured
+}
+
+fn outcome_unrecorded(body: &str) -> (&'static str, Vec<String>) {
     let result = analyze(body);
     let status = match &result {
         UnrestrictedLegacyResult::Safe(certificate) => {
@@ -504,4 +523,82 @@ fn a_non_identity_cast_or_a_released_root_keeps_the_return_refusal() {
         assert_eq!(status, "Unknown", "{body}: {keys:?}");
         assert!(keys.contains(&RETURN.to_owned()), "{body}: {keys:?}");
     }
+}
+
+/// Every case above, replayed through `outcome` and pinned by
+/// `locks/access_path_positions.verdicts.lock` (verdict, complete diagnostic
+/// vector, source and contract digests). The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let contracts_sha =
+        verdict_lock::canonical_contracts_sha256(&[("access_path_positions.qcore", CONTRACTS)]);
+    let session = verdict_lock::replay_suite(
+        "access_path_positions",
+        "w",
+        "access_path_positions",
+        &contracts_sha,
+        &[
+            (
+                "a_typed_operand_certifies_in_every_controlling_position",
+                a_typed_operand_certifies_in_every_controlling_position as fn(),
+            ),
+            (
+                "a_short_circuit_scopes_each_operand_obligation",
+                a_short_circuit_scopes_each_operand_obligation as fn(),
+            ),
+            (
+                "a_conditional_operator_scopes_each_arm",
+                a_conditional_operator_scopes_each_arm as fn(),
+            ),
+            (
+                "a_condition_keeps_every_path_refusal",
+                a_condition_keeps_every_path_refusal as fn(),
+            ),
+            (
+                "an_assignment_operand_is_a_borrowed_read_then_the_null_branch",
+                an_assignment_operand_is_a_borrowed_read_then_the_null_branch as fn(),
+            ),
+            (
+                "a_typed_return_certifies_and_hands_nothing_back",
+                a_typed_return_certifies_and_hands_nothing_back as fn(),
+            ),
+            (
+                "a_return_through_a_released_or_tracked_root_is_not_safe",
+                a_return_through_a_released_or_tracked_root_is_not_safe as fn(),
+            ),
+            (
+                "an_interior_address_return_refuses",
+                an_interior_address_return_refuses as fn(),
+            ),
+            (
+                "a_typed_actual_at_a_borrowed_position_certifies",
+                a_typed_actual_at_a_borrowed_position_certifies as fn(),
+            ),
+            (
+                "a_typed_actual_at_a_custody_position_or_uncontracted_callee_refuses",
+                a_typed_actual_at_a_custody_position_or_uncontracted_callee_refuses as fn(),
+            ),
+            (
+                "a_redeclared_typedef_formal_reads_its_const_pointer_return",
+                a_redeclared_typedef_formal_reads_its_const_pointer_return as fn(),
+            ),
+            (
+                "an_enumeration_member_is_a_scalar_on_positive_evidence",
+                an_enumeration_member_is_a_scalar_on_positive_evidence as fn(),
+            ),
+            (
+                "an_identity_cast_of_a_returned_load_certifies",
+                an_identity_cast_of_a_returned_load_certifies as fn(),
+            ),
+            (
+                "a_non_identity_cast_or_a_released_root_keeps_the_return_refusal",
+                a_non_identity_cast_or_a_released_root_keeps_the_return_refusal as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/access_path_positions.verdicts.lock"));
 }

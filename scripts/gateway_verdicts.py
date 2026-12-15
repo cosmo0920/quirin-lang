@@ -125,7 +125,6 @@ VERDICT_TOKEN_RE = re.compile(
 LEGACY_UNLOCKED_GATEWAY_TESTS = frozenset({
     "abi_enum_const_pp",
     "access_path_position_residuals",
-    "access_path_positions",
     "access_path_statements",
     "address_of_member",
     "adversarial_never_safe",
