@@ -1,0 +1,31 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-44",
+ "base": "24d4db098",
+ "measured_tip": "955ea122f",
+ "increment_paragraph": "**FQ-44** (base `24d4db098`, discharges `ABI-DUPLICATE-TYPEDEF-READING`; gateway rule 12u amended, contract specification C04.1 item 3; Lean `QCore.DuplicateTypedefReading`). The declared-ABI reader (`legacy_declared_abi.rs`, `read_typedefs`) recorded a name typedef'd twice to different target words as unresolved, so glibc's `typedef __gnuc_va_list va_list;` beside Clang's `typedef __builtin_va_list va_list;` withdrew `rd_kafka_error_new_v(\u2026, va_list ap)` with `abi-unreadable-declaration` in every librdkafka unit. The reader now keeps every distinct recording of a name. A name with more than one is read only when every recording, resolved through links that are pure renames (exactly one typedef name, no qualifier), reaches one exact specifier spelling and pointer depth. That spelling reinterprets no word, so it is the same type on LP64 and LLP64. Disagreeing recordings (a block-scope typedef shadowing the name with another type included), an unread, qualified or over-deep link, and recordings that resolve only to a shape without type identity still refuse. Declared-ABI census over the 1,036 preprocessed Fluent Bit `046accf6` units that typedef a name twice (466,464 rows, resource view `cycle19-resource-contracts.json`): exactly 58 rows move, all `rd_kafka_error_new_v` from `withdrawn:abi-unreadable-declaration` to `agreed`, one per librdkafka unit; no other row moves. Verdicts were not re-measured on a route (`ABI-DUPLICATE-TYPEDEF-CALLER-VERDICTS`). ([report](../../reports/fq-44-abi-duplicate-typedef-reading/README.md))",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "ABI-DUPLICATE-TYPEDEF-READING",
+   "operation": "retire",
+   "why": "DISCHARGED by FQ-44 (gateway rule 12u amended, contract specification C04.1 item 3): read_typedefs keeps every distinct recording of a name, and a name recorded more than once is read only when every recording, resolved through pure-rename links (exactly one typedef name, no qualifier) by exact_reading, reaches one TypedefTarget::Declarator (compose_duplicate_readings): one exact specifier spelling and pointer depth, the same type on LP64 and LLP64. Disagreeing recordings (block-scope shadowing with another type included), unread, qualified or over-deep links and shapes without type identity still refuse. Lean QCore.DuplicateTypedefReading (12 audited theorems, a_composed_reading_is_every_recordings_reading, disagreeing_recordings_refuse, the_widening_only_adds, ...) bound by duplicate_typedef_reading.vectors.json (16 rows) in loader_abi.rs; eight control rows. Measured: declared-ABI census over the 1,036 preprocessed Fluent Bit 046accf6 units that typedef a name twice (466,464 rows, cycle19-resource-contracts.json), base 24d4db098 vs 955ea122f: exactly 58 rows move, rd_kafka_error_new_v withdrawn:abi-unreadable-declaration -> agreed, one per librdkafka unit (rdkafka_error.c included); nothing else moves. Caller verdicts registered as ABI-DUPLICATE-TYPEDEF-CALLER-VERDICTS.",
+   "source": "docs/reports/fq-44-abi-duplicate-typedef-reading/README.md"
+  },
+  {
+   "id": "ABI-DUPLICATE-TYPEDEF-CALLER-VERDICTS",
+   "operation": "register",
+   "title": "The verdict movement of rd_kafka_error_new_v's callers after its va_list declaration agrees is unmeasured",
+   "text": "FQ-44 made rd_kafka_error_new_v's declaration agree in all 58 librdkafka units (declared-ABI census, Fluent Bit 046accf6), so its contract (borrowed code/fmt/ap, owned nullable result) is now in force at every call site where it was withdrawn before. The card measured the census only: the four callers ABI-DUPLICATE-TYPEDEF-READING named (rd_kafka_error_new, rd_kafka_error_new_fatal, rd_kafka_error_new_retriable, rd_kafka_error_new_txn_requires_abort) and every other caller were not re-run on a route because the shared audit queue was busy. DISCHARGE: an opt-in current route run on the merged tip against its base, reporting every row that moves with its attribution (Unknown -> Safe where the contract discharges the obligation, a leak candidate where a caller drops the owned result), and no Safe -> non-Safe move left unexplained.",
+   "source": "docs/reports/fq-44-abi-duplicate-typedef-reading/README.md"
+  },
+  {
+   "id": "ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING",
+   "operation": "register",
+   "title": "A typedef shape the declared-ABI reader does not recognise never poisons another recording of the same name",
+   "text": "Found by FQ-44. read_typedef_declarator answers None for a typedef body it does not recognise at all (an array typedef `typedef int k_t[4];`, a declarator list ending in punctuation), and read_typedefs skips it rather than recording TypedefTarget::Unresolved, so a block-scope typedef of such a shape never refuses a readable file-scope recording of the same name. At file scope C forbids the conflicting redefinition; a block-scope one changes only declarations inside that block, which the reader does not separate from file scope. Pre-existing, not introduced by FQ-44; no corpus instance measured. DISCHARGE: record a recognisable name of an unrecognised typedef shape as Unresolved (or scope the reader), with a loader_abi control row and a census showing the moved rows.",
+   "source": "docs/reports/fq-44-abi-duplicate-typedef-reading/README.md"
+  }
+ ],
+ "profiles": []
+}
