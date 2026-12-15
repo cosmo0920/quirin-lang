@@ -337,7 +337,10 @@ pub const VOCABULARY: &[Term] = &[
         name: "store",
         arguments: &[Sort::SetObj],
         result: Sort::SetObj,
-        meaning: "the certificate store (X509_STORE) each SSL_CTX of the set holds",
+        // Card OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS (C04.18.9
+        // amended): every store a verification or chain build of the set
+        // reads through, not only the context's own.
+        meaning: "the certificate stores (X509_STORE) each SSL_CTX or SSL of the set holds: an SSL_CTX's own store, and the verify and chain stores of the certificate configuration of an SSL_CTX or SSL",
     },
     Term {
         name: "lookups",

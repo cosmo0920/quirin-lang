@@ -78,6 +78,13 @@ contract {
 // which the free statement no longer covers, so they are stated through the
 // borrowed formal at position 0 (the key is run-wide), beside
 // `openssl_builtin_teardown_functions` and `openssl_loaded_module_functions`.
+// Card OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS: it adds and runs the
+// context's store's file and directory lookups (X509_STORE_load_locations or
+// X509_STORE_set_default_paths_ex, then X509_STORE_add_lookup, X509_LOOKUP_new
+// and X509_LOOKUP_ctrl, x509_d2.c and x509_lu.c 3.5.5). X509_STORE_add_lookup
+// reuses a lookup by method identity, so only the built-in methods run, a
+// library value: `openssl_builtin_lookup_methods`, in the statement of a
+// lookup of a store the call reads through.
 extern fn SSL_CTX_set_default_verify_paths(ctx: ptr<mut, u8>) -> i32
 contract {
     requires resource_contract_v1;
@@ -87,6 +94,9 @@ contract {
         quant all #o in #freed: #teardown(#o) \ (#stated | #settable) |-> #inert);
     requires resource_premise(openssl_ex_data_callbacks,
         quant all #o in #created | #copied | #freed: #ex_data(#class(#o)) |-> #inert);
+    requires resource_premise(openssl_builtin_lookup_methods,
+        quant all #l in #lookups(#store(#of(SSL, #args) | #ctx(#of(SSL, #args)) | #of(SSL_CTX, #args))): #method(#l) in #builtin
+        -> #fns(#l) |-> #inert);
     requires resource_premise(openssl_builtin_teardown_functions,
         quant all #o in #freed: quant all #f in #teardown(#o): #f in #library
         -> #f |-> #inert);
@@ -125,6 +135,13 @@ contract {
 // which the free statement no longer covers, so they are stated through the
 // borrowed formal at position 0 (the key is run-wide), beside
 // `openssl_builtin_teardown_functions` and `openssl_loaded_module_functions`.
+// Card OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS: it adds and runs the
+// context's store's file and directory lookups (X509_STORE_load_locations or
+// X509_STORE_set_default_paths_ex, then X509_STORE_add_lookup, X509_LOOKUP_new
+// and X509_LOOKUP_ctrl, x509_d2.c and x509_lu.c 3.5.5). X509_STORE_add_lookup
+// reuses a lookup by method identity, so only the built-in methods run, a
+// library value: `openssl_builtin_lookup_methods`, in the statement of a
+// lookup of a store the call reads through.
 extern fn SSL_CTX_load_verify_locations(ctx: ptr<mut, u8>, CAfile: ptr<const, u8>, CApath: ptr<const, u8>) -> i32
 contract {
     requires resource_contract_v1;
@@ -134,6 +151,9 @@ contract {
         quant all #o in #freed: #teardown(#o) \ (#stated | #settable) |-> #inert);
     requires resource_premise(openssl_ex_data_callbacks,
         quant all #o in #created | #copied | #freed: #ex_data(#class(#o)) |-> #inert);
+    requires resource_premise(openssl_builtin_lookup_methods,
+        quant all #l in #lookups(#store(#of(SSL, #args) | #ctx(#of(SSL, #args)) | #of(SSL_CTX, #args))): #method(#l) in #builtin
+        -> #fns(#l) |-> #inert);
     requires resource_premise(openssl_builtin_teardown_functions,
         quant all #o in #freed: quant all #f in #teardown(#o): #f in #library
         -> #f |-> #inert);

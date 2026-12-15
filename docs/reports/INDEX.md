@@ -804,6 +804,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-30-out-slot-call-global-reach](fq-30-out-slot-call-global-reach/README.md) | FQ-30: OUT-SLOT-CALL-GLOBAL-REACH |
 
+| [fq-31-openssl-lookup-method-handshake-invocati](fq-31-openssl-lookup-method-handshake-invocati/README.md) | FQ-31: OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |

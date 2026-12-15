@@ -27,7 +27,10 @@ module contract;
 // SSL_CTX_set_cert_store 3.5) and of an SSL (which frees its CERT's verify
 // and chain stores and may drop its context's last reference) invoke the
 // shutdown and free slots (ssl.qv, x509_store.qv), every actual the
-// library's own X509_LOOKUP.
+// library's own X509_LOOKUP. Card OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS:
+// a verification looks certificates up through the lookups of the store it
+// reads, so the handshake and I/O calls and SSL_shutdown invoke the
+// get_by_subject slot (ssl_io.qv, ssl.qv), every actual the library's.
 //
 // The holder is the X509_LOOKUP_METHOD a setter is handed, a separate object
 // that reaches a store through X509_STORE_add_lookup. The key is run-wide

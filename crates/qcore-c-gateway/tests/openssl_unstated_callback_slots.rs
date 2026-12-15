@@ -77,6 +77,11 @@ const X509_STORE_SLOTS: &str = include_str!(
 /// setters.
 const TEARDOWN_SLOTS: &str =
     include_str!("../../../providers/quirin-provider-openssl/contracts/openssl/teardown_slots.qv");
+/// Card OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS: the lookup method setters,
+/// which register the get_by_subject slot the handshake states.
+const X509_LOOKUP_SLOTS: &str = include_str!(
+    "../../../providers/quirin-provider-openssl/contracts/openssl/x509_lookup_slots.qv"
+);
 
 /// The application's candidates: identity contracts, and one that releases
 /// what the security callback is handed as `other`.
@@ -244,6 +249,7 @@ fn crate_contracts() -> ResourceContracts {
         ("ssl_handshake_setters.qv", SSL_HANDSHAKE_SETTERS),
         ("x509_store_slots.qv", X509_STORE_SLOTS),
         ("teardown_slots.qv", TEARDOWN_SLOTS),
+        ("x509_lookup_slots.qv", X509_LOOKUP_SLOTS),
     ])
 }
 
@@ -363,8 +369,9 @@ fn the_crate_states_every_new_slot() {
         // Nine since this card; 27 since OPENSSL-UNDECLARED-HANDSHAKE-CALLBACKS;
         // 41 since OPENSSL-BIO-METHODS-AND-CALLBACKS; 67 since
         // OPENSSL-REMAINING-HANDSHAKE-SETTERS; 79 since
-        // OPENSSL-FREE-REMAINING-INDIRECT-CALLBACKS (the teardown slots).
-        assert_eq!(declaration.callbacks.len(), 79, "{call}");
+        // OPENSSL-FREE-REMAINING-INDIRECT-CALLBACKS (the teardown slots); 80
+        // since OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS (get_by_subject).
+        assert_eq!(declaration.callbacks.len(), 80, "{call}");
         assert!(
             declaration
                 .callbacks
