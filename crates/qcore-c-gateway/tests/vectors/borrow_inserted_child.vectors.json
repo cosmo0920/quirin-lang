@@ -1,0 +1,371 @@
+{
+  "schema_version": 1,
+  "module": "borrow_inserted_child",
+  "lean_module": "QCore.BorrowInsertedChild",
+  "lean_audit": "AuditBorrowInsertedChild.lean",
+  "tables": [
+    {
+      "name": "borrowed_call_admitted",
+      "lean_fn": "borrowedCallAdmitted",
+      "call_style": "args",
+      "lean_output_type": "Bool",
+      "output_kind": "bool",
+      "expected_count": 16,
+      "fields": [
+        {
+          "name": "result",
+          "lean_kind": "enum",
+          "lean_type": "CallResult"
+        },
+        {
+          "name": "base",
+          "lean_kind": "enum",
+          "lean_type": "BaseActual"
+        }
+      ],
+      "vectors": [
+        {
+          "id": "borrowed_from_base_parent",
+          "input": {
+            "result": "borrowedFromBase",
+            "base": "parent"
+          },
+          "expected": true
+        },
+        {
+          "id": "borrowed_from_base_member",
+          "input": {
+            "result": "borrowedFromBase",
+            "base": "member"
+          },
+          "expected": true
+        },
+        {
+          "id": "borrowed_from_base_other",
+          "input": {
+            "result": "borrowedFromBase",
+            "base": "other"
+          },
+          "expected": false
+        },
+        {
+          "id": "borrowed_from_base_null",
+          "input": {
+            "result": "borrowedFromBase",
+            "base": "null"
+          },
+          "expected": false
+        },
+        {
+          "id": "borrowed_from_other_parent",
+          "input": {
+            "result": "borrowedFromOther",
+            "base": "parent"
+          },
+          "expected": false
+        },
+        {
+          "id": "borrowed_from_other_member",
+          "input": {
+            "result": "borrowedFromOther",
+            "base": "member"
+          },
+          "expected": false
+        },
+        {
+          "id": "borrowed_from_other_other",
+          "input": {
+            "result": "borrowedFromOther",
+            "base": "other"
+          },
+          "expected": false
+        },
+        {
+          "id": "borrowed_from_other_null",
+          "input": {
+            "result": "borrowedFromOther",
+            "base": "null"
+          },
+          "expected": false
+        },
+        {
+          "id": "owned_parent",
+          "input": {
+            "result": "owned",
+            "base": "parent"
+          },
+          "expected": false
+        },
+        {
+          "id": "owned_member",
+          "input": {
+            "result": "owned",
+            "base": "member"
+          },
+          "expected": false
+        },
+        {
+          "id": "owned_other",
+          "input": {
+            "result": "owned",
+            "base": "other"
+          },
+          "expected": false
+        },
+        {
+          "id": "owned_null",
+          "input": {
+            "result": "owned",
+            "base": "null"
+          },
+          "expected": false
+        },
+        {
+          "id": "uncontracted_parent",
+          "input": {
+            "result": "uncontracted",
+            "base": "parent"
+          },
+          "expected": false
+        },
+        {
+          "id": "uncontracted_member",
+          "input": {
+            "result": "uncontracted",
+            "base": "member"
+          },
+          "expected": false
+        },
+        {
+          "id": "uncontracted_other",
+          "input": {
+            "result": "uncontracted",
+            "base": "other"
+          },
+          "expected": false
+        },
+        {
+          "id": "uncontracted_null",
+          "input": {
+            "result": "uncontracted",
+            "base": "null"
+          },
+          "expected": false
+        }
+      ]
+    },
+    {
+      "name": "inserted_child_admitted",
+      "lean_fn": "insertedAdmitted",
+      "call_style": "args",
+      "lean_output_type": "Bool",
+      "output_kind": "bool",
+      "expected_count": 16,
+      "fields": [
+        {
+          "name": "disposition",
+          "lean_kind": "enum",
+          "lean_type": "Disposition"
+        },
+        {
+          "name": "container",
+          "lean_kind": "enum",
+          "lean_type": "Container"
+        },
+        {
+          "name": "failure",
+          "lean_kind": "enum",
+          "lean_type": "Failure"
+        },
+        {
+          "name": "null_guard",
+          "lean_kind": "enum",
+          "lean_type": "NullGuard"
+        },
+        {
+          "name": "later",
+          "lean_kind": "enum",
+          "lean_type": "Later"
+        }
+      ],
+      "vectors": [
+        {
+          "id": "measured_shape",
+          "input": {
+            "disposition": "consumedOnSuccess",
+            "container": "unique",
+            "failure": "exitsNull",
+            "null_guard": "exitsNull",
+            "later": "confined"
+          },
+          "expected": true
+        },
+        {
+          "id": "no_null_guard",
+          "input": {
+            "disposition": "consumedOnSuccess",
+            "container": "unique",
+            "failure": "exitsNull",
+            "null_guard": "none",
+            "later": "confined"
+          },
+          "expected": true
+        },
+        {
+          "id": "null_guard_falls_through",
+          "input": {
+            "disposition": "consumedOnSuccess",
+            "container": "unique",
+            "failure": "exitsNull",
+            "null_guard": "fallsThrough",
+            "later": "confined"
+          },
+          "expected": false
+        },
+        {
+          "id": "owned_on_success",
+          "input": {
+            "disposition": "ownedOnSuccess",
+            "container": "unique",
+            "failure": "exitsNull",
+            "null_guard": "exitsNull",
+            "later": "confined"
+          },
+          "expected": false
+        },
+        {
+          "id": "success_edge_undecided",
+          "input": {
+            "disposition": "undecided",
+            "container": "unique",
+            "failure": "exitsNull",
+            "null_guard": "exitsNull",
+            "later": "confined"
+          },
+          "expected": false
+        },
+        {
+          "id": "uncontracted_insert",
+          "input": {
+            "disposition": "none",
+            "container": "unique",
+            "failure": "exitsNull",
+            "null_guard": "exitsNull",
+            "later": "confined"
+          },
+          "expected": false
+        },
+        {
+          "id": "container_absent",
+          "input": {
+            "disposition": "consumedOnSuccess",
+            "container": "absent",
+            "failure": "exitsNull",
+            "null_guard": "exitsNull",
+            "later": "confined"
+          },
+          "expected": false
+        },
+        {
+          "id": "container_ambiguous",
+          "input": {
+            "disposition": "consumedOnSuccess",
+            "container": "ambiguous",
+            "failure": "exitsNull",
+            "null_guard": "exitsNull",
+            "later": "confined"
+          },
+          "expected": false
+        },
+        {
+          "id": "failure_returns_child",
+          "input": {
+            "disposition": "consumedOnSuccess",
+            "container": "unique",
+            "failure": "returnsChild",
+            "null_guard": "exitsNull",
+            "later": "confined"
+          },
+          "expected": false
+        },
+        {
+          "id": "failure_falls_through",
+          "input": {
+            "disposition": "consumedOnSuccess",
+            "container": "unique",
+            "failure": "fallsThrough",
+            "null_guard": "exitsNull",
+            "later": "confined"
+          },
+          "expected": false
+        },
+        {
+          "id": "failure_conditional",
+          "input": {
+            "disposition": "consumedOnSuccess",
+            "container": "unique",
+            "failure": "conditional",
+            "null_guard": "exitsNull",
+            "later": "confined"
+          },
+          "expected": false
+        },
+        {
+          "id": "failure_jumps",
+          "input": {
+            "disposition": "consumedOnSuccess",
+            "container": "unique",
+            "failure": "jumps",
+            "null_guard": "exitsNull",
+            "later": "confined"
+          },
+          "expected": false
+        },
+        {
+          "id": "released_after_insert",
+          "input": {
+            "disposition": "consumedOnSuccess",
+            "container": "unique",
+            "failure": "exitsNull",
+            "null_guard": "exitsNull",
+            "later": "released"
+          },
+          "expected": false
+        },
+        {
+          "id": "copied_after_insert",
+          "input": {
+            "disposition": "consumedOnSuccess",
+            "container": "unique",
+            "failure": "exitsNull",
+            "null_guard": "exitsNull",
+            "later": "copied"
+          },
+          "expected": false
+        },
+        {
+          "id": "no_guard_owned_on_success",
+          "input": {
+            "disposition": "ownedOnSuccess",
+            "container": "unique",
+            "failure": "exitsNull",
+            "null_guard": "none",
+            "later": "confined"
+          },
+          "expected": false
+        },
+        {
+          "id": "no_guard_released_after_insert",
+          "input": {
+            "disposition": "consumedOnSuccess",
+            "container": "unique",
+            "failure": "exitsNull",
+            "null_guard": "none",
+            "later": "released"
+          },
+          "expected": false
+        }
+      ]
+    }
+  ]
+}

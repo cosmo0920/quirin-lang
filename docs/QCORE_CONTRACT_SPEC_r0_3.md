@@ -658,6 +658,8 @@ All rules of [C04.3.1](#c0431-derived-results) apply, strengthened as follows:
 
 In a translation unit defining the C body of a `resource_return_borrowed_from` function, the declaration stands **only** if the body validates structurally: the base formal `p` is never reassigned and never has its whole address taken, and every `return` yields either `NULL`, a pointer reached from `p` via member reads (across casts, parentheses, offsets, and locals assigned solely from such reads), or a local assigned from a call whose result is stored into a member of a `p`-reached object before `return` (lazy child creation). Otherwise, the declaration is withdrawn in that unit.
 
+Card BORROW-CREATED-INSERTED-CHILD admits two more provenances: a **fetched child**, the result of a call whose declaration in force is itself `resource_return_borrowed_from` at a non-null actual reached from `p`; and a **created and inserted child**, a local assigned from a call and then handed to a `p`-reached container by a custody-taking insert (`C04.14` shape (a), a `C04.13` disposition) tested at once, where the class selected on the fall-through edge consumes the child and borrows the container, every failure statement exits returning `NULL`, and the child is named nowhere else except as a declarator, an assignment target or a whole `return`. The check of each borrowed result runs against the unit's environment with every withdrawal so far applied, until no further withdrawal ([rule 13a](agents/gateway.md#constraint-13a); `QCore.BorrowInsertedChild`).
+
 > **Implementation & Provenance.** Gateway rules 12y, 13a; Lean model: `QCore.InteriorBorrow`. Card: `SLOT-MOVE-AND-INTERIOR-BORROW` (decision 2026-10-05).
 
 <a id="c0435-checked-same-item-detach-results"></a>

@@ -24,7 +24,7 @@
 //! target), so the suite gains no test target (GATE-SCOPE-READ-CENSUS-FLOOR).
 
 #[path = "../support/verdict_lock.rs"]
-mod verdict_lock;
+pub(super) mod verdict_lock;
 
 use std::collections::BTreeMap;
 
@@ -285,7 +285,10 @@ fn verdict_lock_matches() {
         );
     }
 
-    assert_eq!(session.len(), 9);
+    // Card BORROW-CREATED-INSERTED-CHILD: its cases join this session, the
+    // suite's one lock.
+    super::external_metadata_kvlist::record(&mut session);
+    assert_eq!(session.len(), 9 + super::external_metadata_kvlist::CASES);
     session.verify_or_emit(include_str!(
         "../locks/slot_move_interior_borrow.verdicts.lock"
     ));

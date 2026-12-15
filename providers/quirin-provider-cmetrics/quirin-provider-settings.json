@@ -3,7 +3,8 @@
     {
       "functions": [
         "cmt_atomic_initialize",
-        "cmt_destroy"
+        "cmt_destroy",
+        "get_or_create_external_metadata_kvlist"
       ],
       "module": "cmetrics/context_lifetime.qv",
       "package": "checkers/cmetrics-check"
@@ -1330,6 +1331,17 @@
         "ptr<mut, ptr<mut, u8>>"
       ],
       "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "get_or_create_external_metadata_kvlist",
+      "module": "cmetrics/context_lifetime.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
       "variadic": false
     },
     {

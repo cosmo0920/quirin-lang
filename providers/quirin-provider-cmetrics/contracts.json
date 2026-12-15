@@ -2,7 +2,7 @@
   "schema_version": 1,
   "plugin_id": "qcore.cmetrics",
   "contracts": {
-    "contracts/cmetrics/context_lifetime.qv": "92c42a2af345e2196033a2912bf39c6d4377814315b7bc92ee81658b74ec3898",
+    "contracts/cmetrics/context_lifetime.qv": "b12da4f4484f395c5a83909cab23b8ec44b81ebad45c698d2b91509c02f3b201",
     "contracts/cmetrics/counter_reset.qv": "20896b29b8902e821f78a450630eee2303f601e74b5745a05b0499bc9403f8ee",
     "contracts/cmetrics/logging.qv": "726db038a1527d4abbe0bf6e050b32206431a87aa7d962f08081bfc2652a0864",
     "contracts/cmetrics/map_lifetime.qv": "15ebd943190b19cf144c52929756af16d60fc2652feab1e1342a991e0cff29ba",

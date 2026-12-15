@@ -30,7 +30,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use qcore_schemas::contract::{DerivedExtent, ResourceContracts, ResourceReturnMode};
+use qcore_schemas::contract::{
+    DerivedExtent, ResourceContracts, ResourceParameterMode, ResourceReturnMode,
+};
+use qcore_schemas::relational_post::{RelationOp, ReturnRelation};
 use qcore_schemas::retained_by::RetainingContract;
 
 use super::{
@@ -1193,11 +1196,377 @@ fn stored_into(body: &[&str], name: &str, valid: &BTreeSet<String>) -> bool {
     })
 }
 
+/// The top-level actuals of the whole call `words` (`callee ( ARGS )`), or
+/// `None` when `words` is not exactly one call of a named callee.
+fn call_actuals<'a>(words: &'a [&'a str]) -> Option<(&'a str, Vec<&'a [&'a str]>)> {
+    let words = strip(words);
+    let [callee, "(", ..] = words else {
+        return None;
+    };
+    if !is_identifier(callee) || close_of(words, 1) != Some(words.len() - 1) {
+        return None;
+    }
+    let inner = &words[2..words.len() - 1];
+    let mut actuals = Vec::new();
+    if inner.is_empty() {
+        return Some((callee, actuals));
+    }
+    let mut depth = 0usize;
+    let mut start = 0usize;
+    for (index, word) in inner.iter().enumerate() {
+        match *word {
+            "(" | "[" | "{" => depth += 1,
+            ")" | "]" | "}" => depth = depth.checked_sub(1)?,
+            "," if depth == 0 => {
+                actuals.push(&inner[start..index]);
+                start = index + 1;
+            }
+            _ => {}
+        }
+    }
+    actuals.push(&inner[start..]);
+    Some((callee, actuals))
+}
+
+/// Card BORROW-CREATED-INSERTED-CHILD (rule 13a amended): whether `words` is
+/// one call of a callee whose declaration in force returns a child borrowed
+/// from its parameter `i` (`resource_return_borrowed_from`, C04.3.4), with
+/// the `i`-th actual a non-null pointer reached from a name in `valid`.
+fn borrowed_call(words: &[&str], valid: &BTreeSet<String>, contracts: &ResourceContracts) -> bool {
+    let Some((callee, actuals)) = call_actuals(words) else {
+        return false;
+    };
+    let Some(contract) = contracts.contract(callee) else {
+        return false;
+    };
+    let ResourceReturnMode::Derived {
+        parameter,
+        extent: DerivedExtent::Borrowed,
+        ..
+    } = contract.result
+    else {
+        return false;
+    };
+    actuals.len() == contract.parameters.len()
+        && actuals
+            .get(parameter)
+            .is_some_and(|base| !is_null_constant(base) && reached(base, valid))
+}
+
+/// The C comparison spelled at the start of `words` (the lexer emits each
+/// punctuator byte as its own token) and the number of tokens it takes.
+fn comparison(words: &[&str]) -> Option<(RelationOp, usize)> {
+    match words {
+        ["=", "=", ..] => Some((RelationOp::Eq, 2)),
+        ["!", "=", ..] => Some((RelationOp::Ne, 2)),
+        ["<", "=", ..] => Some((RelationOp::Le, 2)),
+        [">", "=", ..] => Some((RelationOp::Ge, 2)),
+        ["<", next, ..] if *next != "<" => Some((RelationOp::Lt, 1)),
+        [">", next, ..] if *next != ">" => Some((RelationOp::Gt, 1)),
+        _ => None,
+    }
+}
+
+/// A decimal integer constant, optionally negated.
+fn integer_constant(words: &[&str]) -> Option<i64> {
+    match strip(words) {
+        ["-", digits] => digits.parse::<i64>().ok().map(|value| -value),
+        [digits] if digits.bytes().all(|b| b.is_ascii_digit()) => digits.parse::<i64>().ok(),
+        _ => None,
+    }
+}
+
+/// `if ( COND ) STATEMENT` at `at`: the condition's range and the range of
+/// the governed statement (a braced block, or one statement through its
+/// `;`). `None` when `body[at]` is not such an `if` or an `else` follows.
+fn if_statement(body: &[&str], at: usize) -> Option<((usize, usize), (usize, usize))> {
+    if body.get(at) != Some(&"if") || body.get(at + 1) != Some(&"(") {
+        return None;
+    }
+    let close = close_of(body, at + 1)?;
+    let then_start = close + 1;
+    let then_end = if body.get(then_start) == Some(&"{") {
+        close_of(body, then_start)? + 1
+    } else {
+        then_start + body[then_start..].iter().position(|word| *word == ";")? + 1
+    };
+    if body.get(then_end) == Some(&"else") {
+        return None;
+    }
+    Some(((at + 2, close), (then_start, then_end)))
+}
+
+/// Whether the statement `body[start..end]` exits the function on every path
+/// through it with a null pointer: no `goto`, `break`, `continue` or label
+/// leaves it another way, every `return` in it returns NULL, and its last
+/// top-level statement is such a `return`.
+fn exits_null(body: &[&str], start: usize, end: usize) -> bool {
+    let statement = &body[start..end];
+    if statement.iter().any(|word| {
+        matches!(
+            *word,
+            "goto" | "break" | "continue" | "case" | "default" | ":"
+        )
+    }) {
+        return false;
+    }
+    let mut returns = 0usize;
+    for (at, word) in statement.iter().enumerate() {
+        if *word == "return" {
+            let value_end = expression_end(statement, at + 1);
+            if !is_null_constant(&statement[at + 1..value_end]) {
+                return false;
+            }
+            returns += 1;
+        }
+    }
+    // The last statement: `return NULL ;`, before the block's `}` if braced.
+    let inner_end = if statement.first() == Some(&"{") {
+        statement.len() - 1
+    } else {
+        statement.len()
+    };
+    if inner_end == 0 || statement[inner_end - 1] != ";" {
+        return false;
+    }
+    let Some(last) = statement[..inner_end - 1]
+        .iter()
+        .rposition(|word| *word == "return")
+    else {
+        return false;
+    };
+    let starts_statement = if statement.first() == Some(&"{") {
+        last >= 1 && matches!(statement[last - 1], ";" | "{" | "}")
+    } else {
+        last == 0
+    };
+    returns > 0 && starts_statement && expression_end(statement, last + 1) == inner_end - 1
+}
+
+/// Whether the condition `words` is a null test of `name` (`! name`,
+/// `name == NULL`, `NULL == name`).
+fn null_test_of(words: &[&str], name: &str) -> bool {
+    match strip(words) {
+        ["!", only] => *only == name,
+        [first, "=", "=", rest @ ..] if *first == name => is_null_constant(rest),
+        words => {
+            words.len() > 3
+                && words[words.len() - 1] == name
+                && words[words.len() - 3..words.len() - 1] == ["=", "="]
+                && is_null_constant(&words[..words.len() - 3])
+        }
+    }
+}
+
+/// Card BORROW-CREATED-INSERTED-CHILD (rule 13a amended): the assignment
+/// `name = CALL ( ... ) ;` whose value starts at `start` and ends at `end`
+/// creates a child the body hands to the parent through a custody-taking
+/// insert that succeeded (contract specification C04.14 shape (a), C04.13):
+///
+/// 1. the assignment is a whole statement, followed only by null guards
+///    `if ( NULL-TEST-OF-name ) S` each `S` exiting NULL ([`exits_null`]);
+/// 2. then `R = INSERT ( ARGS ) ;` immediately tested by `if ( R OP K ) S`,
+///    or `if ( INSERT ( ARGS ) OP K ) S`, with `S` exiting NULL;
+/// 3. `INSERT`'s return-code disposition in force selects, on the edge
+///    `!(R OP K)` that falls through, one contract that consumes the
+///    position where `name` is the whole actual and borrows the position of
+///    the one actual reached from `valid` (the container); no other actual
+///    is reached and `name` is no other actual;
+/// 4. every other mention of `name` in the body is its declarator, an
+///    assignment's left-hand side, a null guard's test, a mention inside a
+///    failure statement of step 1 or 2, or a whole `return name ;`.
+///
+/// The insert's failure classes keep the child the caller's; the body
+/// releases or keeps it only on a path that returns NULL. A child that may
+/// be released, copied or handed elsewhere on the success path is never
+/// admitted.
+fn inserted_child(
+    body: &[&str],
+    name: &str,
+    (start, end): (usize, usize),
+    valid: &BTreeSet<String>,
+    contracts: &ResourceContracts,
+) -> bool {
+    inserted_child_regions(body, name, (start, end), valid, contracts)
+        .is_some_and(|regions| mentions_confined(body, name, &regions))
+}
+
+/// The token ranges in which step 4 of [`inserted_child`] admits any mention
+/// of `name` (the guards' tests and failure statements, and the insert's
+/// actual), when steps 1-3 hold.
+fn inserted_child_regions(
+    body: &[&str],
+    name: &str,
+    (start, end): (usize, usize),
+    valid: &BTreeSet<String>,
+    contracts: &ResourceContracts,
+) -> Option<Vec<(usize, usize)>> {
+    // 1. `name = CALL ( ... ) ;` as a whole statement.
+    call_actuals(&body[start..end])?;
+    if body.get(end) != Some(&";") || start < 2 {
+        return None;
+    }
+    let lhs_end = start - 1;
+    let lhs_start = (0..lhs_end)
+        .rev()
+        .find(|index| matches!(body[*index], ";" | "{" | "}"))
+        .map(|index| index + 1)?;
+    let left = &body[lhs_start..lhs_end];
+    // `name` alone, or a declarator `TYPE ... * name`.
+    if left.last() != Some(&name)
+        || !left[..left.len() - 1]
+            .iter()
+            .all(|word| *word == "*" || is_identifier(word))
+    {
+        return None;
+    }
+    let mut regions = Vec::new();
+    let mut at = end + 1;
+    while let Some(((cond_start, cond_end), (then_start, then_end))) = if_statement(body, at) {
+        if !null_test_of(&body[cond_start..cond_end], name) {
+            break;
+        }
+        if !exits_null(body, then_start, then_end) {
+            return None;
+        }
+        regions.push((cond_start, cond_end));
+        regions.push((then_start, then_end));
+        at = then_end;
+    }
+    // 2. The insert and its immediate test.
+    let (call, test, op, constant) = if let Some(((cond_start, cond_end), (then_start, then_end))) =
+        if_statement(body, at)
+    {
+        // `if ( INSERT ( ARGS ) OP K ) S`.
+        let cond = &body[cond_start..cond_end];
+        let call_close = close_of(cond, 1)?;
+        let (op, width) = comparison(&cond[call_close + 1..])?;
+        let constant = integer_constant(&cond[call_close + 1 + width..])?;
+        (
+            (cond_start, cond_start + call_close + 1),
+            (then_start, then_end),
+            op,
+            constant,
+        )
+    } else {
+        // `R = INSERT ( ARGS ) ;` then `if ( R OP K ) S`.
+        let result = *body.get(at)?;
+        if !is_identifier(result) || result == name || body.get(at + 1) != Some(&"=") {
+            return None;
+        }
+        let call_end = expression_end(body, at + 2);
+        if body.get(call_end) != Some(&";") {
+            return None;
+        }
+        let ((cond_start, cond_end), (then_start, then_end)) = if_statement(body, call_end + 1)?;
+        let cond = strip(&body[cond_start..cond_end]);
+        if cond.first() != Some(&result) {
+            return None;
+        }
+        let (op, width) = comparison(&cond[1..])?;
+        let constant = integer_constant(&cond[1 + width..])?;
+        ((at + 2, call_end), (then_start, then_end), op, constant)
+    };
+    if !exits_null(body, test.0, test.1) {
+        return None;
+    }
+    let (insert, actuals) = call_actuals(&body[call.0..call.1])?;
+    let child = actuals.iter().position(|actual| actual == &[name])?;
+    if actuals
+        .iter()
+        .enumerate()
+        .any(|(index, actual)| index != child && actual.contains(&name))
+    {
+        return None;
+    }
+    let mut containers = actuals
+        .iter()
+        .enumerate()
+        .filter(|(index, actual)| {
+            *index != child && !is_null_constant(actual) && reached(actual, valid)
+        })
+        .map(|(index, _)| index);
+    let container = containers.next()?;
+    if containers.next().is_some() {
+        return None;
+    }
+    // 3. The disposition on the fall-through edge `!(R OP K)`.
+    let disposition = contracts.relational_contract(insert)?;
+    let success = disposition.select(ReturnRelation::new(op.negated(), constant))?;
+    if success.parameters.len() != actuals.len()
+        || !matches!(
+            success.parameters[child],
+            ResourceParameterMode::Consumed { .. }
+        )
+        || success.parameters[container] != ResourceParameterMode::Borrowed
+    {
+        return None;
+    }
+    regions.push(call);
+    regions.push(test);
+    Some(regions)
+}
+
+/// Step 4 of [`inserted_child`]: every mention of `name` outside `regions`
+/// is its declarator, an assignment's left-hand side or `return name ;`.
+fn mentions_confined(body: &[&str], name: &str, regions: &[(usize, usize)]) -> bool {
+    body.iter().enumerate().all(|(at, word)| {
+        if *word != name
+            || at
+                .checked_sub(1)
+                .is_some_and(|p| matches!(body[p], "." | "->"))
+            || regions
+                .iter()
+                .any(|&(start, end)| (start..end).contains(&at))
+        {
+            return true;
+        }
+        let previous = at.checked_sub(1).map(|p| body[p]);
+        let next = body.get(at + 1).copied();
+        let returned = previous == Some("return") && next == Some(";");
+        // `name = …` (not `name == …`).
+        let assigned = next == Some("=")
+            && body.get(at + 2) != Some(&"=")
+            && previous.is_none_or(|p| matches!(p, ";" | "{" | "}" | "*") || is_identifier(p))
+            && previous != Some("return");
+        returned || assigned || declarator(body, at)
+    })
+}
+
+/// Whether `body[at]` is the declarator of a declaration without
+/// initialiser, `TYPE ... * name ;` (one declarator, from the statement's
+/// start).
+fn declarator(body: &[&str], at: usize) -> bool {
+    if body.get(at + 1) != Some(&";") {
+        return false;
+    }
+    let start = (0..at)
+        .rev()
+        .find(|index| matches!(body[*index], ";" | "{" | "}"))
+        .map_or(0, |index| index + 1);
+    let specifiers = &body[start..at];
+    specifiers
+        .first()
+        .is_some_and(|word| is_identifier(word) && *word != "return")
+        && specifiers
+            .iter()
+            .all(|word| *word == "*" || (is_identifier(word) && *word != "return"))
+}
+
 /// The names of `body` whose every assignment is reached from `parent` (the
 /// greatest fixpoint), `parent` included, or `None` when `parent` is itself
 /// assigned. `created` admits an assignment from a call whose result the
 /// body stores into a member of a reached name (a lazily created child).
-fn valid_locals(body: &[&str], parent: &str, created: bool) -> Option<BTreeSet<String>> {
+/// `contracts`, when given (card BORROW-CREATED-INSERTED-CHILD), also admits
+/// an assignment from a call returning a child borrowed from a reached
+/// actual ([`borrowed_call`]) and a created child handed to a reached
+/// container by a custody-taking insert that succeeded ([`inserted_child`]).
+fn valid_locals(
+    body: &[&str],
+    parent: &str,
+    created: bool,
+    contracts: Option<&ResourceContracts>,
+) -> Option<BTreeSet<String>> {
     let assigned = assignments(body);
     // `&name` alone (not `&name->f`, the address of a member).
     let whole_address = |at: usize| {
@@ -1235,6 +1604,10 @@ fn valid_locals(body: &[&str], parent: &str, created: bool) -> Option<BTreeSet<S
                         && matches!(expression, [callee, "(", .., ")"] if is_identifier(callee)
                             && close_of(expression, 1) == Some(expression.len() - 1))
                         && stored_into(body, name, &valid))
+                    || contracts.is_some_and(|contracts| {
+                        borrowed_call(expression, &valid, contracts)
+                            || inserted_child(body, name, (start, end), &valid, contracts)
+                    })
             });
             if !ok {
                 valid.remove(*name);
@@ -1248,9 +1621,11 @@ fn valid_locals(body: &[&str], parent: &str, created: bool) -> Option<BTreeSet<S
 
 /// Rule 13a for a borrowed result: every `return` is NULL or reached from the
 /// parent (through locals so assigned, or a child created and stored into a
-/// member of the parent).
-fn borrowed_validated(body: &[&str], parent: &str) -> bool {
-    let Some(valid) = valid_locals(body, parent, true) else {
+/// member of the parent), or, card BORROW-CREATED-INSERTED-CHILD, a child a
+/// declared borrowed-result call takes from a reached actual, or a created
+/// child a custody-taking insert into a reached container accepted.
+fn borrowed_validated(body: &[&str], parent: &str, contracts: &ResourceContracts) -> bool {
+    let Some(valid) = valid_locals(body, parent, true, Some(contracts)) else {
         return false;
     };
     let mut returns = 0usize;
@@ -1260,7 +1635,8 @@ fn borrowed_validated(body: &[&str], parent: &str) -> bool {
         }
         returns += 1;
         let end = expression_end(body, at + 1);
-        if !reached(&body[at + 1..end], &valid) {
+        let value = &body[at + 1..end];
+        if !reached(value, &valid) && !borrowed_call(value, &valid, contracts) {
             return false;
         }
     }
@@ -1276,7 +1652,7 @@ fn slot_validated(body: &[&str], slot: &str, contracts: &ResourceContracts) -> b
 /// Rule 13a for a derived out slot: every mention is `*slot = EXPR;` with
 /// `EXPR` reached from the base, or a whole actual at a derived-out position.
 fn out_validated(body: &[&str], slot: &str, base: &str, contracts: &ResourceContracts) -> bool {
-    let Some(valid) = valid_locals(body, base, false) else {
+    let Some(valid) = valid_locals(body, base, false, None) else {
         return false;
     };
     body.iter().enumerate().all(|(at, token)| {
@@ -1330,27 +1706,67 @@ pub(crate) fn settle(tokens: &[Token], contracts: &ResourceContracts) -> Option<
             crate::contract_dependencies::validated(name, "13a");
         }
     }
-    for (name, contract) in contracts.functions() {
-        let ResourceReturnMode::Derived {
-            parameter,
-            extent: DerivedExtent::Borrowed,
-            ..
-        } = contract.result
-        else {
-            continue;
-        };
-        let Some((parameters, body)) = defined_body(tokens, name) else {
-            continue;
-        };
-        if !parameters
-            .get(parameter)
-            .is_some_and(|parent| !parent.is_empty() && borrowed_validated(&body, parent))
-        {
-            withdrawn.push(name.clone());
-        } else {
-            // Card VERDICT-CONTRACT-DEPENDENCIES (rule 13g).
-            crate::contract_dependencies::validated(name, "13a");
+    // Card BORROW-CREATED-INSERTED-CHILD: a body may rest on another
+    // borrowed-result declaration this unit also defines, so the check runs
+    // against the environment with every withdrawal so far applied, until no
+    // further declaration is withdrawn (each round only removes).
+    let borrowed = contracts
+        .functions()
+        .iter()
+        .filter_map(|(name, contract)| match contract.result {
+            ResourceReturnMode::Derived {
+                parameter,
+                extent: DerivedExtent::Borrowed,
+                ..
+            } => Some((name.clone(), parameter)),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    // Cloned only once something is withdrawn.
+    let mut current: Option<ResourceContracts> = None;
+    if !withdrawn.is_empty() {
+        let mut environment = contracts.clone();
+        for name in &withdrawn {
+            environment.withdraw_declaration(name);
         }
+        current = Some(environment);
+    }
+    let defined = borrowed
+        .iter()
+        .filter_map(|(name, parameter)| {
+            defined_body(tokens, name)
+                .map(|(parameters, body)| (name, *parameter, parameters, body))
+        })
+        .collect::<Vec<_>>();
+    let mut standing = BTreeSet::new();
+    loop {
+        let environment = current.as_ref().unwrap_or(contracts);
+        let mut round = Vec::new();
+        standing.clear();
+        for (name, parameter, parameters, body) in &defined {
+            if withdrawn.contains(*name) {
+                continue;
+            }
+            if parameters.get(*parameter).is_some_and(|parent| {
+                !parent.is_empty() && borrowed_validated(body, parent, environment)
+            }) {
+                standing.insert((*name).clone());
+            } else {
+                round.push((*name).clone());
+            }
+        }
+        if round.is_empty() {
+            break;
+        }
+        let environment = current.get_or_insert_with(|| contracts.clone());
+        for name in round {
+            environment.withdraw_declaration(&name);
+            withdrawn.push(name);
+        }
+    }
+    for name in &standing {
+        // Card VERDICT-CONTRACT-DEPENDENCIES (rule 13g).
+        crate::contract_dependencies::validated(name, "13a");
     }
     if withdrawn.is_empty() {
         return None;
@@ -1378,36 +1794,64 @@ mod tests {
              * cntp = rd_list_cnt ( & rko -> rko_u . admin_result . results ) ; \
              return ( const rd_kafka_group_result_t * * ) rko -> rko_u . admin_result . results . rl_elems ; }",
         );
-        assert!(borrowed_validated(&ret, "rko"));
+        assert!(borrowed_validated(
+            &ret,
+            "rko",
+            &ResourceContracts::default()
+        ));
         let item = words(
             "{ cJSON * current_element = NULL ; if ( ( object == NULL ) || ( name == NULL ) ) \
              { return NULL ; } current_element = object -> child ; \
              while ( ( current_element != NULL ) ) { current_element = current_element -> next ; } \
              if ( ( current_element == NULL ) ) { return NULL ; } return current_element ; }",
         );
-        assert!(borrowed_validated(&item, "object"));
+        assert!(borrowed_validated(
+            &item,
+            "object",
+            &ResourceContracts::default()
+        ));
         let private = words(
             "{ rd_kafka_topic_partition_private_t * parpriv ; \
              if ( ! ( parpriv = rktpar -> _private ) ) { parpriv = rd_kafka_topic_partition_private_new ( ) ; \
              rktpar -> _private = parpriv ; } return parpriv ; }",
         );
-        assert!(borrowed_validated(&private, "rktpar"));
+        assert!(borrowed_validated(
+            &private,
+            "rktpar",
+            &ResourceContracts::default()
+        ));
     }
 
     #[test]
     fn a_body_returning_anything_else_does_not_validate() {
         // A fresh allocation not linked into the parent.
         let fresh = words("{ char * q ; q = make ( ) ; return q ; }");
-        assert!(!borrowed_validated(&fresh, "p"));
+        assert!(!borrowed_validated(
+            &fresh,
+            "p",
+            &ResourceContracts::default()
+        ));
         // Another formal.
         let other = words("{ return other -> child ; }");
-        assert!(!borrowed_validated(&other, "p"));
+        assert!(!borrowed_validated(
+            &other,
+            "p",
+            &ResourceContracts::default()
+        ));
         // The parent rebound.
         let rebound = words("{ p = p -> next ; return p ; }");
-        assert!(!borrowed_validated(&rebound, "p"));
+        assert!(!borrowed_validated(
+            &rebound,
+            "p",
+            &ResourceContracts::default()
+        ));
         // A local reassigned from a call.
         let called = words("{ T * c = p -> child ; c = lookup ( c ) ; return c ; }");
-        assert!(!borrowed_validated(&called, "p"));
+        assert!(!borrowed_validated(
+            &called,
+            "p",
+            &ResourceContracts::default()
+        ));
     }
 
     #[test]
@@ -1440,3 +1884,9 @@ mod tests {
         assert_eq!(local_slot_name(&words("& a -> b")), None);
     }
 }
+
+// Card BORROW-CREATED-INSERTED-CHILD: the single-source decision vectors of
+// `QCore.BorrowInsertedChild` and the measured bodies.
+#[cfg(test)]
+#[path = "../tests/unit/borrow_inserted_child.rs"]
+mod borrow_inserted_child_tests;
