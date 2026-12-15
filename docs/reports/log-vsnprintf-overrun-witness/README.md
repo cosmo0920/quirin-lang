@@ -216,7 +216,23 @@ filed, or pushed.
 
 ## 6. Gate
 
-See the hand-back for the gate table (scoped card gate, base `7fce426f2`).
+Scoped card gate on implementation commit `d42611b30` (base `7fce426f2`):
+`sh private/toolchain/env.sh python3 scripts/gate_scope.py --base 7fce426f2 --out <worktree>/private/gate`,
+record [gate.json](gate.json). The diff is prose-class only, so no Rust crate,
+Lean module or provider is in scope.
+
+| Command / Step | Exit | Counts / Notes | Log / Receipt |
+|---|---|---|---|
+| `gate_scope.py` (overall) | 0 | 3 steps passed, mode scoped | `private/gate.log`, `private/gate/gate.json` |
+| `gate_scope.py` `submodules` | 0 | 1 submodule | `private/gate/submodules.log` |
+| `gate_scope.py` `fmt` | 0 | clean | `private/gate/fmt.log` |
+| `gate_scope.py` `python` | 0 | 933 tests, 0 skipped | `private/gate/python.log` |
+| `gate_scope.py` `rust-suite` | n/a | not in scope (no crate reached) | none |
+| `build_and_run.sh` (four native runs) | 0 | overrun runs exit 99 with ASan report; controls exit 0 | `private/witness/build/*.log` |
+| `apply_amendments.py --check` | 0 | registers 1 | stdout |
+| `build_docs_index.py` | 0 | 10 index files written | stdout |
+| `check_report_hygiene.py` | 0 | clean | stdout |
+| LLP64 scan over the two harness files | 1 | 10 `host-include` only (a native harness compiles against the real pinned headers, as in FQ-14); no spelling hazards. The landing `*tests*` scan does not reach these paths | stdout |
 
 ## Findings
 
