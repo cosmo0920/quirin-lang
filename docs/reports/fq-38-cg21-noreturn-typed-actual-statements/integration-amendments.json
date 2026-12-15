@@ -1,0 +1,17 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-38",
+ "base": "004c14071",
+ "measured_tip": "86990808a",
+ "profiles": [],
+ "increment_paragraph": "**FQ-38 (CG21-NORETURN-TYPED-ACTUAL-STATEMENTS)** (USER DIRECTION 2026-12-13: \"Launch a card for the remaining named followups\"; [report](../../reports/fq-38-cg21-noreturn-typed-actual-statements/README.md); base `004c14071`). The follow-up was already discharged, and FQ-38 retires it with a control and a re-measured arbiter. CONTRACT-NORETURN-AND-BORROWED-TAILS (`554588b99`) registered it: 34 `rd_kafka_crash` statements in 26 librdkafka functions, admitted by rule 10k(3)'s typed call-actual reader through a member-chain `rk`, kept their continuation. Rule 15y (GAPO-RETURN-CORRECTNESS, `539117e78`, later) settles every CFG node that still has a successor and calls a declared `resource_no_return()` callee, whichever route lowered it: a discarded whole call takes rule 11o's decision over Clang's `noreturn` resolution, and anything else is refused. New route-G controls in `gapo_return_correctness.rs` cover an `rd_kafka_crash`-shaped statement whose `rk` is `(b->rk)` or `(p->b->rk)`: with a `noreturn` declaration it is a path end (`Safe`); with a plain one it is refused (`Unknown`, `no-return contract of`). Both were `Unsafe` with the settlement disabled. Pinned corpus `66910c10` on the base analyser: rule 15y settled 38 crash lines in 29 functions, all `PathEnd`/`NoReturn`, including all 26 of the follow-up's functions with exactly its 34 lines; none refused. No source, Lean, contract, lock or verdict change.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "CG21-NORETURN-TYPED-ACTUAL-STATEMENTS",
+   "operation": "retire",
+   "why": "DISCHARGED before this card by rule 15y (GAPO-RETURN-CORRECTNESS, 539117e78, a descendant of the registering commit 554588b99). Parser::settle_no_return_nodes consults rule 11o's decision (call_exits::decide over this body's Clang resolution) for every CFG node that still has a successor and calls a declared resource_no_return() callee, whichever route admitted its actuals, rule 10k(3)'s typed call-actual reader included. FQ-38 adds the missing evidence. Route-G controls in crates/qcore-c-gateway/tests/gapo_return_correctness.rs cover an rd_kafka_crash-shaped statement with a member-chain rk ((b->rk), (p->b->rk)): with a noreturn declaration it is a path end (Safe, no successor, not an exit); with a plain one it is refused (Unknown, 'no-return contract of'). Both were Unsafe with the settlement disabled. The arbiter was re-measured on pinned corpus 66910c10 (base analyser): 38 rule 15y rows in 29 functions, all PathEnd/NoReturn on whole discarded calls; all 26 of the follow-up's functions hold one, with exactly its 34 lines; none refused (artifacts/crash-path-ends-corpus.json).",
+   "source": "docs/reports/fq-38-cg21-noreturn-typed-actual-statements/README.md"
+  }
+ ]
+}
