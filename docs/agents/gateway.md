@@ -8456,7 +8456,14 @@ own anchor here.
     `review_holds` (scope `retention`, `retained`, `holder`, the review,
     reason code `retention-undecided`). **Do not** read a hold as a decided
     retention, make it `Safe`, let it lower an `Unknown` or `Unsafe` leaf, or
-    classify an unread or exit form `Pending`. `QCore.RetentionUndecidedPending`
+    classify an unread or exit form `Pending`. Integration fix (FQ10): a
+    retained descriptor's undecided refusal (FQ-34 above) is spelled ``call to
+    `F` retains descriptor `P` in `H`, …``
+    (`retained_by::descriptor_undecided_description`, the call-site sites and
+    the transfer's `Decision::Undecided` via `Operands::descriptors`), which
+    `named_undecided_retention` never reads, so it stays `Unknown`: the
+    2026-10-05 decision names a pointer retained in a holder (follow-up
+    `RETENTION-DESCRIPTOR-UNDECIDED-PENDING`). `QCore.RetentionUndecidedPending`
     (`pending_iff_named`, `every_other_form_is_unknown`, `no_form_is_safe`,
     `a_violation_keeps_the_row_unsafe`,
     `a_hold_beside_a_standing_refusal_is_unknown`, `form_vectors_hold` and ten
