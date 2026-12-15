@@ -97,7 +97,12 @@ fn the_snapshot_carries_exactly_the_probe_state_class() {
         .collect::<Vec<_>>();
     assert_eq!(
         monotone,
-        ["shadow_guard_refused", "refused_tests", "list_frames"]
+        [
+            "shadow_guard_refused",
+            "refused_tests",
+            "if_chain_refused",
+            "list_frames"
+        ]
     );
 }
 
@@ -152,6 +157,7 @@ pub(in crate::legacy_c) fn bare<'a>(
         call_graph_components: std::cell::OnceCell::new(),
         shadow_guard_refused: std::cell::Cell::new(false),
         refused_tests: std::cell::RefCell::default(),
+        if_chain_refused: std::cell::Cell::new(None),
         cursor: 0,
         contracts,
         next_site: 3,

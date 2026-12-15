@@ -110,6 +110,179 @@ impl CfgBuilder {
             })
     }
 
+    /// Card **FQ-55** (TOKEN-ROUTE-ELSE-IF-RECURSION-STACK): an `if` and
+    /// every `if` that is the one statement of its predecessor's else-body,
+    /// compiled in a loop.
+    ///
+    /// The recursion this replaces compiled arm `k`'s then-body, then its
+    /// else-body (which is arm `k + 1`, in full), then arm `k`'s own nodes.
+    /// So the nodes are pushed in this order: every arm's then-body in chain
+    /// order, the last arm's else-body, then each arm's own nodes from the
+    /// last arm back to the first, each branching to its then-entry and to
+    /// the entry of the arm after it. The loop pushes them in that order,
+    /// so every node keeps its index and its successors.
+    fn compile_if_chain(
+        &mut self,
+        statement: &Statement,
+        continuation: LegacyNodeId,
+    ) -> LegacyNodeId {
+        #[cfg(test)]
+        if if_chain_reference::recursive() {
+            let Statement::If {
+                then_body,
+                else_body,
+                ..
+            } = statement
+            else {
+                unreachable!("compile_if_chain is handed an `if` statement")
+            };
+            let then_entry = self.compile_sequence(then_body, continuation);
+            let else_entry = self.compile_sequence(else_body, continuation);
+            return self.compile_if_node(statement, then_entry, else_entry);
+        }
+        let mut arms = vec![statement];
+        let mut tail: &[Statement] = &[];
+        while let Some(Statement::If { else_body, .. }) = arms.last() {
+            match else_body.as_slice() {
+                [next @ Statement::If { .. }] => arms.push(next),
+                other => {
+                    tail = other;
+                    break;
+                }
+            }
+        }
+        let then_entries = arms
+            .iter()
+            .map(|arm| match arm {
+                Statement::If { then_body, .. } => self.compile_sequence(then_body, continuation),
+                _ => unreachable!("every arm is an `if` statement"),
+            })
+            .collect::<Vec<_>>();
+        let mut entry = self.compile_sequence(tail, continuation);
+        for (arm, then_entry) in arms.iter().zip(then_entries).rev() {
+            entry = self.compile_if_node(arm, then_entry, entry);
+        }
+        entry
+    }
+
+    /// One `if` statement's own nodes, given its two compiled bodies' entries
+    /// (card FQ-55: moved unchanged from [`Self::compile`]).
+    fn compile_if_node(
+        &mut self,
+        statement: &Statement,
+        then_entry: LegacyNodeId,
+        else_entry: LegacyNodeId,
+    ) -> LegacyNodeId {
+        let Statement::If {
+            line,
+            writes,
+            condition_supported,
+            condition_call,
+            condition_access,
+            null_condition,
+            distinct_condition,
+            element_condition,
+            condition_plan,
+            cell_test,
+            correlation,
+            then_body: _,
+            else_body: _,
+        } = statement
+        else {
+            unreachable!("compile_if_node is handed an `if` statement")
+        };
+        // Card W44-BRANCH-CONDITION-CALLS: present only where the arm
+        // below would have pushed the refusal.
+        if let Some(plan) = condition_plan {
+            // The plan's nodes are pushed in order from here.
+            let first = self.nodes.len();
+            let entry = self.compile_planned_if(plan, *line, then_entry, else_entry);
+            // Card MK-EVENT-CELL-CROSS-FUNCTION (rule 38c): a guard
+            // test is read on the plan's one node that branches to
+            // both exits (none when there is not exactly one).
+            if let Some(step) = cell_test {
+                use condition_desugar::Target;
+                let deciding = plan
+                    .nodes
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, node)| {
+                        node.successors
+                            .iter()
+                            .any(|t| matches!(t, Target::True | Target::False))
+                    })
+                    .collect::<Vec<_>>();
+                if let [(index, node)] = deciding.as_slice() {
+                    match node.successors.as_slice() {
+                        [Target::True, Target::False] => {
+                            self.cell_tests.insert(first + index, (**step).clone());
+                        }
+                        [Target::False, Target::True] => {
+                            self.cell_tests.insert(first + index, step.flipped());
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            return entry;
+        }
+        let instruction = if let Some((base, index, true_is_null)) = element_condition {
+            // W43-INDEXED-RESOURCE-COLLECTIONS: the condition was
+            // refused (see its parse), so the fallback is exactly the
+            // refusal the arm below would have pushed.
+            LegacyInstruction::BranchOnElementNull {
+                base: base.clone(),
+                index: index.clone(),
+                true_is_null: *true_is_null,
+                fallback: Box::new(LegacyInstruction::Unknown {
+                    description: "unmodeled call, aggregate or indirect access in branch condition"
+                        .to_owned(),
+                    writes: writes.clone(),
+                }),
+            }
+        } else if let Some(condition) = null_condition {
+            condition.branch()
+        } else if let Some(condition) = distinct_condition {
+            // C02-P-ALIAS. A supported neutral condition would have
+            // become `NoOp`; this carries the same absence of custody
+            // effect and additionally lets the distinct edge discharge
+            // one may-alias obligation.
+            LegacyInstruction::BranchOnDistinct {
+                left: condition.left.clone(),
+                right: condition.right.clone(),
+                true_is_distinct: condition.true_is_distinct,
+            }
+        } else if *condition_supported || condition_call.is_some() {
+            LegacyInstruction::NoOp
+        } else if let Some(access) = condition_access {
+            // Card W43-INDEX-TRAVERSAL: the typed read, with each
+            // base's dereference obligation at the branch.
+            (**access).clone()
+        } else {
+            LegacyInstruction::Unknown {
+                description: "unmodeled call, aggregate or indirect access in branch condition"
+                    .to_owned(),
+                writes: writes.clone(),
+            }
+        };
+        let branch = self.push(instruction, vec![then_entry, else_entry], *line, false);
+        // Card CB-2 (rule 11qc): the branch node of a pure
+        // conjunction, which carries no condition call.
+        if let Some(span) = correlation
+            && condition_call.is_none()
+        {
+            self.guard_nodes.insert(span.key, branch);
+        }
+        // Card MK-EVENT-CELL-CROSS-FUNCTION (rule 38c): the branch's
+        // edges read the protocol test; its instruction is unchanged.
+        if let Some(step) = cell_test {
+            self.cell_tests.insert(branch, (**step).clone());
+        }
+        condition_call.as_ref().map_or(branch, |call| {
+            self.push((**call).clone(), vec![branch], *line, false)
+        })
+    }
+
     pub(super) fn compile(
         &mut self,
         statement: &Statement,
@@ -180,116 +353,8 @@ impl CfgBuilder {
                 };
                 self.push(instruction, Vec::new(), *line, true)
             }
-            Statement::If {
-                line,
-                writes,
-                condition_supported,
-                condition_call,
-                condition_access,
-                null_condition,
-                distinct_condition,
-                element_condition,
-                condition_plan,
-                cell_test,
-                correlation,
-                then_body,
-                else_body,
-            } => {
-                let then_entry = self.compile_sequence(then_body, continuation);
-                let else_entry = self.compile_sequence(else_body, continuation);
-                // Card W44-BRANCH-CONDITION-CALLS: present only where the arm
-                // below would have pushed the refusal.
-                if let Some(plan) = condition_plan {
-                    // The plan's nodes are pushed in order from here.
-                    let first = self.nodes.len();
-                    let entry = self.compile_planned_if(plan, *line, then_entry, else_entry);
-                    // Card MK-EVENT-CELL-CROSS-FUNCTION (rule 38c): a guard
-                    // test is read on the plan's one node that branches to
-                    // both exits (none when there is not exactly one).
-                    if let Some(step) = cell_test {
-                        use condition_desugar::Target;
-                        let deciding = plan
-                            .nodes
-                            .iter()
-                            .enumerate()
-                            .filter(|(_, node)| {
-                                node.successors
-                                    .iter()
-                                    .any(|t| matches!(t, Target::True | Target::False))
-                            })
-                            .collect::<Vec<_>>();
-                        if let [(index, node)] = deciding.as_slice() {
-                            match node.successors.as_slice() {
-                                [Target::True, Target::False] => {
-                                    self.cell_tests.insert(first + index, (**step).clone());
-                                }
-                                [Target::False, Target::True] => {
-                                    self.cell_tests.insert(first + index, step.flipped());
-                                }
-                                _ => {}
-                            }
-                        }
-                    }
-                    return entry;
-                }
-                let instruction = if let Some((base, index, true_is_null)) = element_condition {
-                    // W43-INDEXED-RESOURCE-COLLECTIONS: the condition was
-                    // refused (see its parse), so the fallback is exactly the
-                    // refusal the arm below would have pushed.
-                    LegacyInstruction::BranchOnElementNull {
-                        base: base.clone(),
-                        index: index.clone(),
-                        true_is_null: *true_is_null,
-                        fallback: Box::new(LegacyInstruction::Unknown {
-                            description:
-                                "unmodeled call, aggregate or indirect access in branch condition"
-                                    .to_owned(),
-                            writes: writes.clone(),
-                        }),
-                    }
-                } else if let Some(condition) = null_condition {
-                    condition.branch()
-                } else if let Some(condition) = distinct_condition {
-                    // C02-P-ALIAS. A supported neutral condition would have
-                    // become `NoOp`; this carries the same absence of custody
-                    // effect and additionally lets the distinct edge discharge
-                    // one may-alias obligation.
-                    LegacyInstruction::BranchOnDistinct {
-                        left: condition.left.clone(),
-                        right: condition.right.clone(),
-                        true_is_distinct: condition.true_is_distinct,
-                    }
-                } else if *condition_supported || condition_call.is_some() {
-                    LegacyInstruction::NoOp
-                } else if let Some(access) = condition_access {
-                    // Card W43-INDEX-TRAVERSAL: the typed read, with each
-                    // base's dereference obligation at the branch.
-                    (**access).clone()
-                } else {
-                    LegacyInstruction::Unknown {
-                        description:
-                            "unmodeled call, aggregate or indirect access in branch condition"
-                                .to_owned(),
-                        writes: writes.clone(),
-                    }
-                };
-                let branch = self.push(instruction, vec![then_entry, else_entry], *line, false);
-                // Card CB-2 (rule 11qc): the branch node of a pure
-                // conjunction, which carries no condition call.
-                if let Some(span) = correlation
-                    && condition_call.is_none()
-                {
-                    self.guard_nodes.insert(span.key, branch);
-                }
-                // Card MK-EVENT-CELL-CROSS-FUNCTION (rule 38c): the branch's
-                // edges read the protocol test; its instruction is unchanged.
-                if let Some(step) = cell_test {
-                    self.cell_tests.insert(branch, (**step).clone());
-                }
-                condition_call.as_ref().map_or(branch, |call| {
-                    self.push((**call).clone(), vec![branch], *line, false)
-                })
-            }
+            // Card FQ-55 (TOKEN-ROUTE-ELSE-IF-RECURSION-STACK).
+            Statement::If { .. } => self.compile_if_chain(statement, continuation),
             Statement::While {
                 line,
                 writes,

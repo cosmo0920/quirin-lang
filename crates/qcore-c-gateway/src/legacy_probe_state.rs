@@ -96,6 +96,10 @@ pub(super) const PARSER_FIELDS: &[(&str, FieldClass)] = &[
     // that added a line and was discarded leaves a withdrawal, never an
     // accusation or an admission.
     ("refused_tests", FieldClass::MonotoneFact),
+    // Card FQ-55 (rule 13za): only ever set, and read only beside a parse
+    // failure at the line it names; a discarded probe leaves a refusal's
+    // name, never an admission.
+    ("if_chain_refused", FieldClass::MonotoneFact),
     ("cursor", FieldClass::ProbeState),
     ("contracts", FieldClass::FunctionFact),
     ("next_site", FieldClass::ProbeState),
@@ -214,6 +218,7 @@ impl Parser<'_> {
             call_graph_components: _,
             shadow_guard_refused: _,
             refused_tests: _,
+            if_chain_refused: _,
             cursor,
             contracts: _,
             next_site,
