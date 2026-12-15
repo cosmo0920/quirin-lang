@@ -794,6 +794,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-25-owned-nullable-null-constant-actual](fq-25-owned-nullable-null-constant-actual/README.md) | FQ-25: OWNED-NULLABLE-NULL-CONSTANT-ACTUAL |
 
+| [fq-60-w45-sr5-pending-inventory-arm-undriven](fq-60-w45-sr5-pending-inventory-arm-undriven/README.md) | FQ-60 (`W45-SR5-PENDING-INVENTORY-ARM-UNDRIVEN`): fixtures for the audit's inventory arms |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |

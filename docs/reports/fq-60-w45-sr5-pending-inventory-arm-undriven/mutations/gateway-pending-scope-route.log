@@ -1,0 +1,6 @@
+$ cargo test -p qcore-audit --test sr5_pending_gates
+test a_held_call_beside_an_unread_definition_is_an_unknown_unit ... ok
+test a_held_call_beside_an_undecided_group_is_an_unknown_unit ... ok
+test an_undecided_group_withholds_a_safe_unit ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.77s
+exit 0
