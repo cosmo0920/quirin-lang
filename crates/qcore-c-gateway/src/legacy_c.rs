@@ -6074,7 +6074,10 @@ impl Parser<'_> {
     /// a nested statement's reading stands on stays small (card FQ-55: the
     /// nesting depth a 2 MiB thread reads must not fall below the
     /// recursion's).
+    /// The arms stay boxed: an unboxed arm moved into the vector would take
+    /// an arm-sized slot in this frame, which nested statements stand on.
     #[inline(never)]
+    #[allow(clippy::vec_box)]
     fn read_if_arms(&mut self, line: usize) -> Result<(Vec<Box<IfArm>>, Vec<Statement>), usize> {
         let mut arms = Vec::new();
         let mut line = line;
@@ -6103,6 +6106,7 @@ impl Parser<'_> {
     /// The arms folded from the innermost out: each arm's statement is the
     /// one statement of its predecessor's else-body.
     #[inline(never)]
+    #[allow(clippy::vec_box)]
     fn fold_if_arms(&self, mut arms: Vec<Box<IfArm>>, mut else_body: Vec<Statement>) -> Statement {
         let mut statement = None;
         while let Some(arm) = arms.pop() {
