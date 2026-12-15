@@ -786,6 +786,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-21-k1-typedef-root-bound-member-address](fq-21-k1-typedef-root-bound-member-address/README.md) | FQ-21: rule W44 reads a member address through a struct-alias base |
 
+| [fq-22-k4-typedef-pointer-formal-arithmetic](fq-22-k4-typedef-pointer-formal-arithmetic/README.md) | FQ-22: K4-TYPEDEF-POINTER-FORMAL-ARITHMETIC |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |

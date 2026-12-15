@@ -14470,6 +14470,50 @@ vectors test; [report](../reports/forget-mark-borrowed-use/README.md).
     `the_decision_is_the_models`), bound to `DECISION_VECTORS`;
     [report](../reports/archive/gateway-and-clang/cg10-indirect-access-sole-residuals-r3/README.md).
 
+<a id="constraint-68a"></a>
+
+68a. **A formal spelled through a pointer typedef to a scalar is its pointer
+     spelling.** Card **FQ-22** (follow-up
+     K4-TYPEDEF-POINTER-FORMAL-ARITHMETIC; `pointer_typedef_formal.rs`, hooks
+     in `typed_field_access.rs`: the accessor
+     `TypedAccessModel::pointer_typedef_formal_element` and one call in
+     `read_parameters`). The lexical declaration reader gives each name one
+     element answer (W43-INDIRECT-ACCESS-GENERAL's `ScalarElement`), read from
+     the specifier list and the declarator alone; the shared classifier
+     answers a pointer typedef (`typedef char *cfl_sds_t;`) unresolved, so a
+     formal `cfl_sds_t description` had no element where `char *description`
+     has one. Every consumer of that answer (W43's index traversal, the
+     subscript and arithmetic readers, the typed roots) then decided the two
+     spellings differently, and `metric_escape`
+     (`cmt_encode_prometheus.c:80`: `switch (description[i])` in a loop and
+     `cfl_sds_cat_safe(buf, description + i, 1)`) kept an unresolved-identity
+     report its `char *` twin does not. C11 6.7.8p3 makes a typedef name a
+     synonym for its type: where **every** `typedef` declaration of `A` in the
+     unit is exactly `typedef SPEC * A;` with one `SPEC` (rule 68's table), a
+     formal declared exactly `A NAME` (the specifier list is the alias alone:
+     no qualifier, no storage class, no `*`, no array) has type `SPEC *`, and
+     when `SPEC` resolves to a scalar it gets the element `SPEC * NAME` gets.
+     The declared type of the formal is `Opaque` under both spellings
+     already, so after this reading the two declarations differ in no fact
+     the reader records. **Do not** read under this rule a qualified or
+     storage-classed formal (`const A NAME` is `SPEC * const NAME`, which the
+     spelled reader refuses as well), a pointer to the alias (`A * NAME`), an
+     array of it, a disagreeing alias, a `void`, record, union or unresolved
+     pointee, or a block-scope local (follow-up
+     K4-TYPEDEF-POINTER-LOCAL-ELEMENT). Premises stated, not proved: faithful
+     tokenisation of the unit's typedef declarations and the formal's
+     declaration (trust boundary 28). `QCore.PointerTypedefFormal`
+     (`an_agreeing_alias_formal_is_its_pointer_spelling`,
+     `a_disagreeing_alias_reads_nothing`, `a_qualified_formal_reads_nothing`,
+     `a_starred_or_array_formal_reads_nothing`,
+     `a_non_scalar_pointee_reads_nothing`,
+     `an_admitted_reading_is_the_pointer_element`,
+     `the_decision_fails_closed`, `the_decision_is_the_models`), bound to
+     `formal_scalar_element` by the `decision-vectors/1` rows of
+     `tests/vectors/pointer_typedef_formal.vectors.json`
+     (`QCore.Vectors.PointerTypedefFormalVectors`);
+     [report](../reports/fq-22-k4-typedef-pointer-formal-arithmetic/README.md).
+
 <a id="constraint-69"></a>
 
 69. **A list helper handed a formal's embedded list is a borrowed container

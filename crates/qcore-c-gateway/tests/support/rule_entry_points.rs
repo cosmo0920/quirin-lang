@@ -353,6 +353,15 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
             "typedef-alias-member-address-custody-position",
         ],
     },
+    // --- Card FQ-22 (rule 68a) ---
+    RuleEntryPoint {
+        rule_id: "68a",
+        entry_point: "pointer_typedef_formal::formal_scalar_element",
+        adversarial_case_ids: &[
+            "pointer-typedef-formal-read-after-release",
+            "pointer-typedef-formal-interior-transfer",
+        ],
+    },
 ];
 
 /// Assert that every rule in `qcore_c_gateway::gateway_rules::REGISTRY` is

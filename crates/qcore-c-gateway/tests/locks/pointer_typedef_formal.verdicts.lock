@@ -1,0 +1,107 @@
+{
+  "cases": {
+    "n01_qualified_typedef_formal": {
+      "contracts": "pointer_typedef_formal",
+      "contracts_sha256": "21d2fe84b88ecafe49d198d9d310030a55e2994fef2245f5c6df9f0dcb16f1da",
+      "diagnostics": [
+        "unknown_alias:d"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "bf8c540ac380adec39d78e721b18e19ab7296749282501eb3133ccddac187d0d",
+      "verdict": "Unknown"
+    },
+    "n02_typedef_local_copy_of_formal": {
+      "contracts": "pointer_typedef_formal",
+      "contracts_sha256": "21d2fe84b88ecafe49d198d9d310030a55e2994fef2245f5c6df9f0dcb16f1da",
+      "diagnostics": [
+        "unknown_alias:d",
+        "unknown_alias:f"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "1b4538646df510e44d3daa4a73064537665fb001144648ad457d4e925c36f153",
+      "verdict": "Unknown"
+    },
+    "s01_escape_spelled_formal": {
+      "contracts": "pointer_typedef_formal",
+      "contracts_sha256": "21d2fe84b88ecafe49d198d9d310030a55e2994fef2245f5c6df9f0dcb16f1da",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "043da5a99b5bf7f8808b0ed2d7a0502919c169fadd0cd173698dc5d74b9e6d75",
+      "verdict": "Safe"
+    },
+    "s02_reduced_spelled_formal": {
+      "contracts": "pointer_typedef_formal",
+      "contracts_sha256": "21d2fe84b88ecafe49d198d9d310030a55e2994fef2245f5c6df9f0dcb16f1da",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "cb7c0767a0704e186824be083311feebf376604dfd5fbdfe9b1d11daa91e3bef",
+      "verdict": "Safe"
+    },
+    "s03_reduced_spelled_scalar_pointee": {
+      "contracts": "pointer_typedef_formal",
+      "contracts_sha256": "21d2fe84b88ecafe49d198d9d310030a55e2994fef2245f5c6df9f0dcb16f1da",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e26d79282d05ff687be0dc1727608eb97ec488b3465f3e6424e7d52c4d1ccbf1",
+      "verdict": "Safe"
+    },
+    "s04_released_spelled_formal": {
+      "contracts": "pointer_typedef_formal",
+      "contracts_sha256": "21d2fe84b88ecafe49d198d9d310030a55e2994fef2245f5c6df9f0dcb16f1da",
+      "diagnostics": [
+        "unknown_alias:d",
+        "unsupported:call has an unmodeled formal address or borrowed expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7a29471da858704e188d94d771881a9bf1eccd4156e1e18ddaacb06afc00fd36",
+      "verdict": "Unknown"
+    },
+    "t01_escape_typedef_formal": {
+      "contracts": "pointer_typedef_formal",
+      "contracts_sha256": "21d2fe84b88ecafe49d198d9d310030a55e2994fef2245f5c6df9f0dcb16f1da",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "fab82fe621bbbef55b3b1c18c64bb82429dfff49e2481a064972381dfeca7261",
+      "verdict": "Safe"
+    },
+    "t02_reduced_typedef_formal": {
+      "contracts": "pointer_typedef_formal",
+      "contracts_sha256": "21d2fe84b88ecafe49d198d9d310030a55e2994fef2245f5c6df9f0dcb16f1da",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "144b80c76df7bbebf9ec0f61bce12d5623ec62d0c3acd83123870d6d934a0a8e",
+      "verdict": "Safe"
+    },
+    "t03_reduced_typedef_scalar_pointee": {
+      "contracts": "pointer_typedef_formal",
+      "contracts_sha256": "21d2fe84b88ecafe49d198d9d310030a55e2994fef2245f5c6df9f0dcb16f1da",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "fcd554ecc1f963202c48c0883e313f1eb71e9abce5a005a2bd4435a951b4dcae",
+      "verdict": "Safe"
+    },
+    "t04_released_typedef_formal": {
+      "contracts": "pointer_typedef_formal",
+      "contracts_sha256": "21d2fe84b88ecafe49d198d9d310030a55e2994fef2245f5c6df9f0dcb16f1da",
+      "diagnostics": [
+        "unknown_alias:d",
+        "unsupported:call has an unmodeled formal address or borrowed expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "1bbc13b682f7ea2c835ddf4e9192fe9c16003387a38bdf1c17d6ae7dcf76acc7",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "pointer_typedef_formal"
+}

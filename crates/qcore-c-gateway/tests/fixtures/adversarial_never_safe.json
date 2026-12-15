@@ -557,6 +557,38 @@
         "61b",
         "QCore.TypedefAliasMemberAddress"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "typedef char *a68_t; void subject(a68_t d) { q_free(d); if (d[0] == 'a') q_observe(d + 1); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "pointer-typedef-formal-read-after-release",
+      "origin": "FQ-22 rule 68a",
+      "reason": "A formal spelled through a pointer typedef to a scalar, released and then subscripted and handed by arithmetic: rule 68a gives it its spelling's scalar element, and the read of the released identity must still refuse.",
+      "rule_refs": [
+        "68a",
+        "QCore.PointerTypedefFormal"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "typedef char *a68b_t; void subject(a68b_t d) { int i; for (i = 0; i < 4; i++) { if (d[i] == 'a') q_transfer(d + i); } }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "pointer-typedef-formal-interior-transfer",
+      "origin": "FQ-22 rule 68a",
+      "reason": "A formal spelled through a pointer typedef to a scalar, subscripted in a loop and handed by arithmetic to a consuming position: rule 68a reads only the element, so the custody position keeps its refusal.",
+      "rule_refs": [
+        "68a",
+        "QCore.PointerTypedefFormal"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",
