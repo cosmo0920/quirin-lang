@@ -157,7 +157,10 @@ mod tests {
         assert!(missing_after(true, SITE, Some(rel(RelationOp::Eq, 1)), ok));
         assert!(missing_after(true, SITE, Some(rel(RelationOp::Ge, 0)), ok));
         for site in [
-            WriteSite { stands: false, ..SITE },
+            WriteSite {
+                stands: false,
+                ..SITE
+            },
             WriteSite {
                 exact_actual: false,
                 ..SITE

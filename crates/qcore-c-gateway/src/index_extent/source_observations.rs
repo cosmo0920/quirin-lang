@@ -204,12 +204,7 @@ fn assigned_ids(node: &Value, out: &mut BTreeSet<String>) {
                 out.insert(id.to_owned());
             }
         }
-        "UnaryOperator"
-            if matches!(
-                node["opcode"].as_str(),
-                Some("++" | "--" | "&")
-            ) =>
-        {
+        "UnaryOperator" if matches!(node["opcode"].as_str(), Some("++" | "--" | "&")) => {
             if let Some(id) = kids(node).next().and_then(lvalue_base_id) {
                 out.insert(id.to_owned());
             }
@@ -945,10 +940,7 @@ impl Review<'_> {
         let (result, witness) = match self.call_outputs(status_node) {
             Some(direct) => (Some(direct), true),
             None => match decl_ref(status_node) {
-                Some((id, _, _)) => (
-                    state.statuses.get(id).cloned(),
-                    self.protected.contains(id),
-                ),
+                Some((id, _, _)) => (state.statuses.get(id).cloned(), self.protected.contains(id)),
                 None => (None, false),
             },
         };

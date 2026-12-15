@@ -239,7 +239,14 @@ fn review(full_source: &str) -> (&'static str, Vec<String>) {
         .iter()
         .map(|row| format!("{:?}: {}", row.kind, row.message))
         .collect::<Vec<_>>();
-    (if messages.is_empty() { "Safe" } else { "Unknown" }, messages)
+    (
+        if messages.is_empty() {
+            "Safe"
+        } else {
+            "Unknown"
+        },
+        messages,
+    )
 }
 
 fn full(source: &str) -> String {
@@ -277,7 +284,10 @@ fn every_control_keeps_the_refusal() {
 #[test]
 fn a_written_clause_states_no_custody() {
     let contracts = load_resource_contract_sources(&contract_sources()).unwrap();
-    let plain = contracts.functions().get("wr_read_u64").expect("plain entry");
+    let plain = contracts
+        .functions()
+        .get("wr_read_u64")
+        .expect("plain entry");
     assert!(
         plain
             .parameters
@@ -292,7 +302,9 @@ fn a_written_clause_states_no_custody() {
     assert!(contracts.written_on_return("wr_plain").is_none());
     assert!(contracts.relational_contract("wr_to_explicit").is_some());
     assert_eq!(
-        contracts.written_on_return("wr_to_explicit").map(<[_]>::len),
+        contracts
+            .written_on_return("wr_to_explicit")
+            .map(<[_]>::len),
         Some(1)
     );
 }

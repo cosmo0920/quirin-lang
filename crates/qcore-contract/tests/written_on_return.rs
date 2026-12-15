@@ -124,7 +124,9 @@ contract {
     .unwrap();
     assert!(contracts.retaining().contains_key("get"));
     assert_eq!(
-        contracts.standing_written_on_return("get", 3).map(<[_]>::len),
+        contracts
+            .standing_written_on_return("get", 3)
+            .map(<[_]>::len),
         Some(2)
     );
     assert_eq!(contracts.standing_written_on_return("get", 2), None);
