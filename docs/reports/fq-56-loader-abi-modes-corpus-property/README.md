@@ -8,7 +8,7 @@ triage FT-1 Batch M, effort S, area gateway, no `depends_on`).
 
 ## Increment paragraph
 
-**FQ-56 LOADER-ABI-MODES-CORPUS-PROPERTY** (2026-12-15; base `24d4db098`). Constraint 8's mode gate admitted every refinement inside one custody duty because every derivable comparison in the pinned corpus measured a nullability refinement. A re-run census over the current corpus finds that property **broken today** (preliminary: see §2). The gate now decides it: `mode_withdrawal` withdraws with `mode-refinement-contradiction` on any parameter or result mode difference that survives erasing nullability, and admits a nullability-only difference as before. Lean `QCore.DeclaredModeAgreement.an_admitted_pair_differs_in_nullability_only` proves the corpus premise of the decision. ([report](../../reports/fq-56-loader-abi-modes-corpus-property/README.md))
+**FQ-56 LOADER-ABI-MODES-CORPUS-PROPERTY** (2026-12-15; base `24d4db098`). Constraint 8's mode gate admitted every refinement inside one custody duty, sound only because every derivable comparison in the pinned corpus measured a nullability refinement. A re-run census over the current corpus (every provider crate's resource view plus `contract/profiles`, 433 of 981 planned unit/environment pairs, every library but `fluent_bit` complete) finds that premise **broken today**: 8 compared rows in 7 units differ inside one duty in something other than nullability (`cio_chunk_unlock`, `cio_file_native_resize`, `flb_oauth2_invalidate_token` declared `resource_borrowed` where W4 derives `Owned{nonnull}`; `yyjson_doc_get_root`, `ctr_id_get_buf`, `ctr_resource_span_get_resource` declared a `Derived` result where W4 derives none). The gate now decides the property: `mode_withdrawal` withdraws with `mode-refinement-contradiction` on any parameter or result mode difference that survives erasing nullability, and still admits a nullability-only difference. Lean `QCore.DeclaredModeAgreement` gains `decision` and 17 audited theorems, among them `an_admitted_pair_differs_in_nullability_only`, bound to Rust by a gate-domain checksum. Verdict movement is towards `Unknown` only, and measured as none: the census's withdrawn names have no in-unit call site except one in `flb_pack.c`, whose caller is already `Unknown`, and a base/tip reproduction over the four affected unit groups (4,835 functions) moves no status. Follow-ups `REFUTATION-MODE-REFINEMENT`, `LOADER-ABI-MODES-REFINEMENT-ORDERING` and `LOADER-ABI-MODES-CENSUS-REMAINDER` are registered; the follow-up is retired. ([report](../../reports/fq-56-loader-abi-modes-corpus-property/README.md))
 
 ## 1. Check before building
 
@@ -30,7 +30,69 @@ scope.
 
 ## 2. The census, stated before any verdict was measured
 
-Census in progress at this commit; the final records commit replaces this section.
+**Method.** The production decision (`declared_mode_census`, now also
+printing both mode vectors per compared row), release build, over every unit
+of the two pinned compile databases (Fluent Bit `66910c10a4d7`, 1,415 entries;
+Monkey, 142), each preprocessed with its own compile command plus `-E -P`
+(the analyzer's own flags). 1,532 units; 27 fail to preprocess (LuaJIT's
+generated `lj_*def.h`/`buildvm` headers, three bison/flex parsers,
+`fluent-bit.c`, `flb_dump.c`). Contracts: one environment per audited library
+of `contract/profiles/fluent-bit/library-providers.json` (its provider closure,
+every crate's `resource_view`), one per remaining provider crate (with libc),
+and `contract/profiles/libevent-core`'s module beside Monkey's — every
+resource-contract module the provider crates and profiles ship. Each unit runs
+under its own library's environment; a provider-crate environment runs every
+unit that defines one of its names. A unit that defines no contracted name is
+`undefined` by construction (the census entry point's exact short-circuit), so
+only the 981 (environment, unit) pairs whose text defines a contracted name
+were planned.
+
+**Coverage.** 433 of the 981 pairs ran to completion: every pair of every
+environment except `lib-fluent_bit` (90 of 638). The census was stopped there
+because it held two audit slots, and so every queued Rust suite on the host,
+for over two hours; the remaining 548 `lib-fluent_bit` pairs are named in
+`LOADER-ABI-MODES-CENSUS-REMAINDER`. Each finished pair is exact.
+
+**Result: the property no longer holds.** Compared rows (after the change, so a
+non-nullability refinement reads `contradicted`):
+
+| outcome | rows | what |
+|---|---|---|
+| `agreed` | 2,650 | 133 distinct names |
+| `disagreed`, modes differ | 241 | every one a nullability refinement: `mk_mem_free` 138, `rd_free` 83, `flb_free` 10, nine other releases/allocators once each (`rd_kafka_mem_free`, `rd_kafka_mem_calloc`'s result, `cmt_*_destroy`, `ctr_*_destroy`, ...) |
+| `disagreed`, modes equal | 76 | a clause beside the modes differs (`flb_task_users_inc` 59, `flb_vector*` 15, `mz_*Init` 2); outside both relations |
+| **`contradicted: mode-refinement-contradiction`** | **8** | below |
+| `contradicted`, duty | 0 | — |
+
+The eight rows that break constraint 8's premise:
+
+| name | units | declared | W4 derives |
+|---|---|---|---|
+| `cio_chunk_unlock` | `lib/chunkio/src/cio_chunk.c` | `[Borrowed]` | `[Owned{nonnull}]` |
+| `cio_file_native_resize` | `lib/chunkio/src/cio_file_unix.c` | `[Borrowed, Borrowed]` | `[Owned{nonnull}, Borrowed]` |
+| `flb_oauth2_invalidate_token` | `src/flb_oauth2.c` | `[Borrowed]` | `[Owned{nonnull}]` |
+| `yyjson_doc_get_root` | `yyjson.c`, `flb_json.c`, `flb_pack.c` | result `Derived{0, Interior, nullable, const_dropped}` | result `None` |
+| `ctr_id_get_buf` | `lib/ctraces/src/ctr_id.c` | result `Derived{0, Borrowed, nullable}` | result `None` |
+| `ctr_resource_span_get_resource` | `lib/ctraces/src/ctr_resource.c` | result `Derived{0, Borrowed, nullable}` | result `None` |
+
+Two shapes. In the first the body needs the resource live across the call
+(`Owned`), which a `Borrowed` declaration does not demand of the caller: a
+weaker precondition than the body's, the direction a caller can be wrong
+about. In the second the declaration's `Derived` result is the stronger
+interface and W4 cannot derive a `Derived` result for these accessors; there
+the withdrawal costs precision, not soundness. The gate does not order
+refinements (that was `LOADER-ABI-MODES-REFINEMENT`'s stated boundary), so it
+withdraws both, fail-closed; the ordering is `LOADER-ABI-MODES-REFINEMENT-ORDERING`.
+
+Archived: [`artifacts/census-compared-rows.tsv.gz`](artifacts/census-compared-rows.tsv.gz)
+(every compared row with both mode vectors) and
+[`artifacts/census-summary.txt`](artifacts/census-summary.txt).
+
+**Method limits.** The census reads the comparison, not the analysis; it uses
+the library-provider environments rather than the legacy
+`cycle19-resource-contracts.json` manifest; and, as card LOADER-ABI-MODES
+recorded, it applies no `selected_functions` filter, so it is an upper bound
+on what a pinned route compares.
 
 ## 3. What changed: the corpus property is now the gate's decision
 
@@ -161,7 +223,31 @@ not expand `__SIZE_TYPE__`). Its bytes are unchanged.
 
 ## 6. Verdict movement
 
-Pending the final census; see the final records commit.
+**Prediction, made from the census before measuring.** A withdrawal rewrites
+call sites *in the defining unit* only; across units the refutation table still
+reads the duty relation (`REFUTATION-MODE-REFINEMENT`). Of the seven defining
+units, six contain no call site of the withdrawn name beyond its declaration
+and definition, and `flb_pack.c` has one, in `pack_json_to_msgpack_yyjson`.
+Prediction: no status moves, and if one did it could only move to `Unknown`.
+
+**Measured.** A scratch example (not committed) ran
+`analyze_legacy_c_translation_unit` over every function of the affected units,
+built once at base `24d4db098` and once at the tip, under the same
+environments ([`artifacts/unit-reproduction.txt`](artifacts/unit-reproduction.txt)):
+
+| units | functions | base | tip | moved |
+|---|---|---|---|---|
+| `cio_file_unix.c`, `cio_chunk.c` (chunkio) | 109 | 27 Safe / 82 Unknown | same | 0 |
+| `flb_json.c`, `yyjson.c` (yyjson) | 1,949 | 267 Safe / 1,682 Unknown | same | 0 |
+| `ctr_resource.c`, `ctr_id.c` (ctraces) | 1,421 | 109 Safe / 1,312 Unknown | same | 0 |
+| `flb_pack.c` (yyjson) | 1,356 | 1,356 Unknown | same | 0 |
+
+`pack_json_to_msgpack_yyjson` is `Unknown` at base already. `flb_oauth2.c`
+has no in-unit caller. **No verdict, lock or pinned expectation moves**: the
+loader_abi_modes suite passes 24/24 with every existing test unchanged, and
+the scoped gate's Python step reports `gateway_verdicts check: OK (25 lock(s),
+322 top-level gateway test(s))`. The pinned-route histogram is the
+supervisor's full gate's to confirm (the scoped Rust suite did not run, §10).
 
 ## 7. What stays open
 
@@ -171,10 +257,30 @@ Pending the final census; see the final records commit.
   is still applied at call sites in *other* units. Fail-closed in the
   defining unit; the cross-unit half is the same open shape the refinement
   arm closed in-unit.
+- `LOADER-ABI-MODES-REFINEMENT-ORDERING` (registered): the eight withdrawals
+  above. Three (`Borrowed` declared, `Owned` derived) look like declarations
+  weaker than their bodies and want a contract review; three
+  (`Derived` declared, `None` derived) are declarations stronger than W4 can
+  derive, and recovering them needs an ordering on refinements or a W4
+  `Derived` derivation, with Lean parity.
+- `LOADER-ABI-MODES-CENSUS-REMAINDER` (registered): 548 of the 638
+  `lib-fluent_bit` (environment, unit) pairs and the 27 units that do not
+  preprocess were not censused. The enforced check makes the remainder a
+  measurement of verdict movement, not of soundness.
 
 ## 8. Findings
 
-Pending the final census.
+- **The corpus premise was already false** at base for eight compared rows
+  (§2). The base gate admitted them silently; three of them
+  (`cio_chunk_unlock`, `cio_file_native_resize`, `flb_oauth2_invalidate_token`)
+  declare a weaker precondition than their bodies need. They now withdraw.
+  None of them had an in-unit caller whose verdict the admission bought, so
+  this was a latent gap rather than a published `Safe` resting on it.
+- A census of this family costs a full W4 derivation per defining unit
+  (header inlines make ~640 Fluent Bit units "defining"); about 60 s a unit in
+  release. Any future census of it should not hold audit slots for hours.
+- `ModeOutcome::Disagreed` also covers a difference only in clauses beside the
+  modes (76 rows). Neither relation compares those clauses.
 
 ## 9. Files likely to conflict
 
@@ -184,4 +290,15 @@ Pending the final census.
 
 ## 10. Gates
 
-Pending.
+| step | command | exit | notes |
+|---|---|---|---|
+| targeted Lean | `gate_slot.py lean -- python3 scripts/gate_lean.py --module QCore.DeclaredModeAgreement --module QCore.MetricTraceContractGaps --audit AuditDeclaredModeAgreement.lean` | 0 | no warnings; `private/fq56/lean3.log` |
+| targeted Rust | `loader_abi_modes` test binary (short lane) | 0 | 24 passed; `private/fq56/test2.log` |
+| fmt | `cargo fmt -p qcore-c-gateway -- --check` | 0 | |
+| clippy (Linux) | `gate_slot.py build -- cargo clippy -p qcore-c-gateway --all-targets -- -D warnings` | 0 | `private/fq56/clippy-linux.log` |
+| clippy (Windows target) | `CARGO_TARGET_DIR=private/win-target ... cargo clippy -p qcore-c-gateway --all-targets --target x86_64-pc-windows-msvc -- -D warnings` | 0 | `private/fq56/clippy-win.log` |
+| LLP64 scan | `git diff --name-only 24d4db098 -- '*tests*' \| python3 .../llp64_fixture_scan.py --stdin` | 0 | 0 counted |
+| scoped gate | `sh .../env.sh python3 scripts/gate_scope.py --base 24d4db098 --out private/gate` on `f88168e04` | 143 (stopped) | submodules, fmt 0, Lean 0 (2 targets, 2 audits), clippy 0, Python 0 (933 tests OK; `gateway_verdicts check: OK (25 lock(s), 322 top-level gateway test(s))`). **rust-suite did not start**: queued over an hour (position 2) and stopped per the brief; the supervisor runs it on the merged tip. `private/fq56/gate.log`, `private/gate/` |
+| Lean audits | `gate_slot.py lean -- python3 scripts/check_lean_audits.py` | 0 | **668** audits passed; `private/fq56/lean-audits.log` |
+| amendments | `python3 scripts/apply_amendments.py .../integration-amendments.json --check` | 0 | |
+| report hygiene | `python3 scripts/check_report_hygiene.py` | 0 | |

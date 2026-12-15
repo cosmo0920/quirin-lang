@@ -3,14 +3,38 @@
  "card": "FQ-56",
  "base": "24d4db098",
  "measured_tip": "d568c59cb",
- "increment_paragraph": "**FQ-56 LOADER-ABI-MODES-CORPUS-PROPERTY** (2026-12-15; base `24d4db098`). Preliminary; replaced by the final records commit.",
+ "increment_paragraph": "**FQ-56 LOADER-ABI-MODES-CORPUS-PROPERTY** (2026-12-15; base `24d4db098`). Constraint 8's mode gate admitted every refinement inside one custody duty, sound only because every derivable comparison in the pinned corpus measured a nullability refinement. A re-run census over the current corpus (every provider crate's resource view plus `contract/profiles`, 433 of 981 planned unit/environment pairs, every library but `fluent_bit` complete) finds that premise **broken today**: 8 compared rows in 7 units differ inside one duty in something other than nullability (`cio_chunk_unlock`, `cio_file_native_resize`, `flb_oauth2_invalidate_token` declared `resource_borrowed` where W4 derives `Owned{nonnull}`; `yyjson_doc_get_root`, `ctr_id_get_buf`, `ctr_resource_span_get_resource` declared a `Derived` result where W4 derives none). The gate now decides the property: `mode_withdrawal` withdraws with `mode-refinement-contradiction` on any parameter or result mode difference that survives erasing nullability, and still admits a nullability-only difference. Lean `QCore.DeclaredModeAgreement` gains `decision` and 17 audited theorems, among them `an_admitted_pair_differs_in_nullability_only`, bound to Rust by a gate-domain checksum. Verdict movement is towards `Unknown` only, and measured as none: the census's withdrawn names have no in-unit call site except one in `flb_pack.c`, whose caller is already `Unknown`, and a base/tip reproduction over the four affected unit groups (4,835 functions) moves no status. Follow-ups `REFUTATION-MODE-REFINEMENT`, `LOADER-ABI-MODES-REFINEMENT-ORDERING` and `LOADER-ABI-MODES-CENSUS-REMAINDER` are registered; the follow-up is retired. ([report](../../reports/fq-56-loader-abi-modes-corpus-property/README.md))",
  "status_edits": [],
  "ledger": [
   {
    "id": "LOADER-ABI-MODES-CORPUS-PROPERTY",
    "operation": "retire",
-   "why": "DISCHARGED by FQ-56: preliminary.",
+   "why": "DISCHARGED by FQ-56: the census over the current corpus (433 of 981 unit/environment pairs; every library environment but lib-fluent_bit complete) found the all-nullability property broken today (8 rows: cio_chunk_unlock, cio_file_native_resize, flb_oauth2_invalidate_token declared Borrowed vs derived Owned{nonnull}; yyjson_doc_get_root x3, ctr_id_get_buf, ctr_resource_span_get_resource declared Derived result vs derived None). The property is now the gate's decision: mode_withdrawal withdraws with mode-refinement-contradiction on any mode difference surviving nullability erasure. Lean QCore.DeclaredModeAgreement.decision with an_admitted_pair_differs_in_nullability_only and the_gate_checksum_is_pinned (bound by the_gate_domain_checksum_matches_the_lean_decision); controls only_a_nullability_refinement_is_admitted, a_non_nullability_refinement_is_withdrawn, the_faithful_consumed_declaration_is_admitted. Measured verdict movement: none (base/tip reproduction over 4,835 functions of the affected units).",
    "source": "docs/reports/fq-56-loader-abi-modes-corpus-property/README.md"
+  },
+  {
+   "id": "REFUTATION-MODE-REFINEMENT",
+   "operation": "register",
+   "title": "The cross-unit refutation table still reads only the duty relation, so a declaration the mode gate withdraws on a non-nullability refinement in its defining unit stays applied in other units",
+   "text": "FQ-56 made the in-unit mode gate withdraw on any mode difference other than nullability (mode_withdrawal, mode-refinement-contradiction), but legacy_refuted_contract::refutations still files only mode_contradiction (the duty inequality) as a custody_duty refutation (C06.4), so callers in other translation units keep applying the declaration. Measured shapes: cio_chunk_unlock, cio_file_native_resize and flb_oauth2_invalidate_token (declared Borrowed, derived Owned{nonnull}) all have callers only in other units. DISCHARGE: decide whether a non-nullability refinement is a refutation (C06.4 text, QCore.RefutedContractWithdrawal parity), implement it fail-closed, and measure the phase-2 movement.",
+   "source": "docs/reports/fq-56-loader-abi-modes-corpus-property/README.md",
+   "recorded_by": "FQ-56"
+  },
+  {
+   "id": "LOADER-ABI-MODES-REFINEMENT-ORDERING",
+   "operation": "register",
+   "title": "Eight declarations are withdrawn by FQ-56's refinement arm; three look weaker than their bodies and three are stronger than W4 can derive",
+   "text": "Census rows: cio_chunk_unlock, cio_file_native_resize, flb_oauth2_invalidate_token declare resource_borrowed where the body needs the resource live (W4 Owned{nonnull}) - a contract review (declare resource_owned, provider sync and lock diff) would restore a faithful, admitted declaration; yyjson_doc_get_root, ctr_id_get_buf, ctr_resource_span_get_resource declare a Derived result where W4 derives none - precision lost, not soundness, recoverable only by an ordering on refinements (which side is stronger for which caller) or a W4 Derived-result derivation, with Lean parity in QCore.DeclaredModeAgreement. DISCHARGE: review the three Borrowed/Owned contracts; decide and prove an ordering for the Derived/None shape or leave it withdrawn with a measured reason.",
+   "source": "docs/reports/fq-56-loader-abi-modes-corpus-property/README.md",
+   "recorded_by": "FQ-56"
+  },
+  {
+   "id": "LOADER-ABI-MODES-CENSUS-REMAINDER",
+   "operation": "register",
+   "title": "FQ-56's derivable-comparison census stopped at 433 of 981 unit/environment pairs; 548 lib-fluent_bit pairs and 27 non-preprocessing units are unmeasured",
+   "text": "The census (declared_mode_census, release, library-provider environments) ran every pair of every environment except lib-fluent_bit (90 of 638) and was stopped because it held two audit slots for over two hours; 27 units do not preprocess (LuaJIT generated headers, three parsers, fluent-bit.c, flb_dump.c). Since FQ-56 the gate enforces the property, so the remainder measures possible verdict movement, not soundness. DISCHARGE: finish the census outside peak queue time (about 60 s per defining unit), and reproduce base/tip statuses for any unit with a mode-refinement-contradiction row and an in-unit call site.",
+   "source": "docs/reports/fq-56-loader-abi-modes-corpus-property/README.md",
+   "recorded_by": "FQ-56"
   }
  ]
 }
