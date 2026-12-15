@@ -595,3 +595,214 @@ theorem formal_step_vectors_hold : ∀ row ∈ formalStepVectors,
     formalStepEligible row.1.1 row.1.2.1 row.1.2.2 = row.2 := by decide
 
 end QCore.IndexTraversal
+
+namespace QCore.IndexTraversal
+
+/-! ## Exits: what a returned stepped pointer publishes (card FQ-51)
+
+Follow-up `TRAVERSAL-DERIVED-EXIT-STEPPED-ANY-NO-LEAN`. The integration of
+W43-INDEX-TRAVERSAL with W43-RESULT-ALIAS-RETURNED added one rule to
+`observe_exit` (`published_derived_exit` in
+`crates/qcore-c-gateway/src/legacy_transfer.rs`): an escaped binding is
+reported as a derived result (`ReturnedValue::Derived`) only when it is known,
+resolves to one site, and is derived with a movement of `No` or `Forward`. A
+binding that may sit at its object's start (`Any`) is not, so an inferred
+derived-result summary never publishes it and no caller is accused of
+releasing what may be the formal's own allocation. Every other escaped
+non-identity binding reads `Ambiguous` in the arms after it.
+
+The lattice above needs only the exact and interior extents. The exit rule
+also sees the borrowed extent of gateway rule 12y, which a step keeps, so this
+section models the Rust `Derivation` with all three extents
+(`ExitDerivation`), its `step` and `join_derivations` on the fields the exit
+rule reads, and the guard itself. All three are bound to the Rust by the
+single-source table
+`crates/qcore-c-gateway/tests/vectors/traversal_exit_publication.vectors.json`
+(generated `QCore.Vectors.IndexTraversalVectors`), whose step and join tables
+are exhaustive over these fields.
+
+* **An `Any`-stepped exit is never published derived**
+  (`an_any_stepped_exit_is_never_published_derived`).
+* **A `Forward`-stepped result is never exact.** Declared results start
+  unstepped, a step makes exact interior, and the join keeps the extent, so
+  every reachable derivation that went through a step is interior or borrowed
+  (`a_reachable_stepped_derivation_is_never_exact`). A published
+  `Forward`-stepped exit is therefore an interior or a borrowed result
+  (`a_forward_stepped_exit_is_published_interior_or_borrowed`), and an
+  interior one lies strictly after its base's start in the offset semantics
+  above (`a_published_forward_interior_exit_lies_after_its_base`).
+* **Agreement with the lattice.** On the exact and interior extents the step
+  and the join are the lattice's (`exit_step_agrees_with_the_lattice`,
+  `exit_join_agrees_with_the_lattice`), so the loop soundness theorems above
+  apply to the derivations the exit rule reads.
+
+`const_dropped` and the relative `nullable` are copied through, never read by
+the guard; the vectors fix them to `false`. That the later arms of the escape
+report no derived result, and that the Rust reads its pointer this way, are
+review premises (trust boundary 28).
+-/
+
+/-- `DerivedExtent` in Rust, with rule 12y's borrowed extent. -/
+inductive ExitExtent where
+  | exact
+  | interior
+  | borrowed
+  deriving DecidableEq, Repr
+
+/-- `Derivation` in Rust, on the fields the exit rule reads. -/
+inductive ExitDerivation where
+  | identity
+  | derived (extent : ExitExtent) (stepped : Stepped)
+  | mixed
+  deriving DecidableEq, Repr
+
+/-- What the derived arm of an exit's escape reports: no derived result (the
+later arms decide), or a derived result with its extent. -/
+inductive Published where
+  | notDerived
+  | exact
+  | interior
+  | borrowed
+  deriving DecidableEq, Repr
+
+def Published.ofExtent : ExitExtent → Published
+  | .exact => .exact
+  | .interior => .interior
+  | .borrowed => .borrowed
+
+/-- `published_derived_exit`: known, one target, derived, not `Any`. -/
+def publish (unknown oneTarget : Bool) : ExitDerivation → Published
+  | .derived e s =>
+      if !unknown && oneTarget && s != .any then .ofExtent e else .notDerived
+  | _ => .notDerived
+
+/-- `Derivation::step` on these fields: always interior except a borrowed
+binding, which keeps its borrow; a mixed binding stays mixed. -/
+def exitStep (d : ExitDerivation) (forward : Bool) : ExitDerivation :=
+  let movement := if forward then Stepped.forward else Stepped.any
+  match d with
+  | .identity => .derived .interior movement
+  | .derived e s => .derived (if e = .borrowed then .borrowed else .interior) (s.max movement)
+  | .mixed => .mixed
+
+/-- `Derivation::join_derivations` on these fields. -/
+def exitJoin : ExitDerivation → ExitDerivation → ExitDerivation
+  | .identity, .identity => .identity
+  | .identity, .derived .interior s =>
+      if isStepped s then .derived .interior .any else .mixed
+  | .derived .interior s, .identity =>
+      if isStepped s then .derived .interior .any else .mixed
+  | .derived e s, .derived e' s' =>
+      if e = e' ∧ isStepped s = isStepped s' then .derived e (s.max s') else .mixed
+  | _, _ => .mixed
+
+/-- A derivation that went through a step is not exact. -/
+def wellStepped : ExitDerivation → Bool
+  | .derived .exact s => !isStepped s
+  | _ => true
+
+/-- The derivations an analysis builds: identities, declared results (which
+start unstepped, any extent), and whatever steps and joins make of them. -/
+inductive Reachable : ExitDerivation → Prop where
+  | identity : Reachable .identity
+  | declared (e : ExitExtent) : Reachable (.derived e .no)
+  | mixed : Reachable .mixed
+  | step {d : ExitDerivation} (f : Bool) : Reachable d → Reachable (exitStep d f)
+  | join {a b : ExitDerivation} : Reachable a → Reachable b → Reachable (exitJoin a b)
+
+def allExit : List ExitDerivation :=
+  [.identity, .mixed] ++
+    ([ExitExtent.exact, ExitExtent.interior, ExitExtent.borrowed].flatMap fun e =>
+      [Stepped.no, Stepped.forward, Stepped.any].map fun s => .derived e s)
+
+theorem mem_allExit (d : ExitDerivation) : d ∈ allExit := by
+  cases d with
+  | identity => decide
+  | mixed => decide
+  | derived e s => cases e <;> cases s <;> decide
+
+theorem exit_step_keeps_well_stepped_all :
+    ∀ d ∈ allExit, ∀ f ∈ [false, true], wellStepped d = true →
+      wellStepped (exitStep d f) = true := by decide
+
+theorem exit_join_keeps_well_stepped_all :
+    ∀ a ∈ allExit, ∀ b ∈ allExit, wellStepped a = true → wellStepped b = true →
+      wellStepped (exitJoin a b) = true := by decide
+
+theorem reachable_is_well_stepped {d : ExitDerivation} (h : Reachable d) :
+    wellStepped d = true := by
+  induction h with
+  | identity => rfl
+  | declared e => cases e <;> rfl
+  | mixed => rfl
+  | @step d f _ ih =>
+      exact exit_step_keeps_well_stepped_all d (mem_allExit d) f (by cases f <;> decide) ih
+  | @join a b _ _ iha ihb =>
+      exact exit_join_keeps_well_stepped_all a (mem_allExit a) b (mem_allExit b) iha ihb
+
+/-- **A stepped derivation is never exact.** -/
+theorem a_reachable_stepped_derivation_is_never_exact {e : ExitExtent} {s : Stepped}
+    (h : Reachable (.derived e s)) (hs : s ≠ .no) : e ≠ .exact := by
+  have hw := reachable_is_well_stepped h
+  intro he
+  subst he
+  cases s <;> simp_all [wellStepped, isStepped]
+
+/-- **An `Any`-stepped exit is never published derived**, whatever its
+extent, target count or knownness. -/
+theorem an_any_stepped_exit_is_never_published_derived (unknown oneTarget : Bool)
+    (e : ExitExtent) : publish unknown oneTarget (.derived e .any) = .notDerived := by
+  simp [publish]
+
+/-- Nor is an identity or a mixed binding: only a derived binding is. -/
+theorem only_a_derived_binding_is_published (unknown oneTarget : Bool) :
+    publish unknown oneTarget .identity = .notDerived ∧
+      publish unknown oneTarget .mixed = .notDerived := ⟨rfl, rfl⟩
+
+/-- An unknown binding, or one over several sites, is never published. -/
+theorem an_unresolved_exit_is_never_published (d : ExitDerivation) (oneTarget : Bool) :
+    publish true oneTarget d = .notDerived ∧ publish false false d = .notDerived := by
+  cases d <;> simp [publish]
+
+/-- **What a `Forward`-stepped exit is.** A known, single-site, reachable
+`Forward`-stepped binding is published, and as an interior or a borrowed
+result, never an exact one. -/
+theorem a_forward_stepped_exit_is_published_interior_or_borrowed (e : ExitExtent)
+    (h : Reachable (.derived e .forward)) :
+    publish false true (.derived e .forward) = .interior ∨
+      publish false true (.derived e .forward) = .borrowed := by
+  have he := a_reachable_stepped_derivation_is_never_exact h (by decide)
+  cases e
+  · exact absurd rfl he
+  · exact Or.inl rfl
+  · exact Or.inr rfl
+
+/-- **A published interior `Forward` exit lies strictly after its base's
+start**: it is published as interior, and in the lattice's offset semantics
+every offset it admits is positive, so it is never the value the allocator
+returned. -/
+theorem a_published_forward_interior_exit_lies_after_its_base :
+    publish false true (.derived .interior .forward) = .interior ∧
+      ∀ (c : Bool) (o : Nat), admits (.derived .interior c .forward) o → 0 < o := by
+  refine ⟨rfl, ?_⟩
+  intro c o ho
+  simpa [admits, kind] using ho
+
+/-- The lattice's derivation for an exact or interior exit derivation. -/
+def ExitDerivation.toLattice : ExitDerivation → Option Derivation
+  | .identity => some .identity
+  | .mixed => some .mixed
+  | .derived .exact s => some (.derived .exact false s)
+  | .derived .interior s => some (.derived .interior false s)
+  | .derived .borrowed _ => none
+
+theorem exit_step_agrees_with_the_lattice :
+    ∀ d ∈ allExit, ∀ f ∈ [false, true],
+      (exitStep d f).toLattice = d.toLattice.map (step · f) := by decide
+
+theorem exit_join_agrees_with_the_lattice :
+    ∀ a ∈ allExit, ∀ b ∈ allExit, a.toLattice.isSome = true → b.toLattice.isSome = true →
+      (exitJoin a b).toLattice = a.toLattice.bind fun la => b.toLattice.map (join la) := by
+  decide
+
+end QCore.IndexTraversal

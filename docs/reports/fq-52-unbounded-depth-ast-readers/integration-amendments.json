@@ -1,0 +1,23 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-52",
+ "base": "24d4db098",
+ "measured_tip": "237d02432",
+ "increment_paragraph": "**FQ-52 UNBOUNDED-DEPTH-AST-READERS** (2026-12-15; base `24d4db098`; gateway rule 13r amended in place). The typed dispatch census (`typed_dispatch_census::read_unit`) and the bounds side pass (`index_extent::analyze_bounds_preprocessed`), the two Clang JSON readers that parsed with `serde_json`'s recursion limit disabled and no depth check on their own 256 MiB stacks, now read Clang's output through `deep_unit_ast::DepthGuard`: rule 13o's own depth scan (`DepthScan`, now shared by `depth` and `from_reader`), refusing with the named reason `DEPTH_REFUSAL` as soon as the text would nest beyond `ADMITTED_DEPTH` (256), before the parser sees the crossing chunk. Within the bound the reading is unchanged; beyond it a census unit is a recorded failure carrying the named reason and a bounds unit a `bounds-import-failure` (`Unknown`), never a stack overflow. `Bound::OwnStack` becomes `Guarded`; `QCore.DeepAstTransports` models the guard (`guardRun`) with 8 new audited theorems (`the_guard_passes_iff_within_the_bound`, `a_guarded_transport_reads_the_band`, `every_transport_is_bounded`, ...). Controls generate synthetic deep JSON (depth 256 read whole, 257 refused by name, at every chunking) and run Clang end to end (173 levels read, 613 refused). A depth census of every compile command of the pinned `046accf6` preparation finds no route or census-path unit beyond the bound (route selections at most 107; three unselected vendored units, `sfparse.c` 345, `mpack.c` 277, `wasm_loader.c` 275, registered as `VENDORED-UNITS-BEYOND-ADMITTED-DEPTH`), so no verdict moves. Retires `UNBOUNDED-DEPTH-AST-READERS`. ([report](../../reports/fq-52-unbounded-depth-ast-readers/README.md))",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "UNBOUNDED-DEPTH-AST-READERS",
+   "operation": "retire",
+   "why": "DISCHARGED by FQ-52 (first DISCHARGE arm: rule 13o's bound applied). typed_dispatch_census::parse_unit and index_extent::select_declarations read Clang's output through deep_unit_ast::DepthGuard (DepthScan = QCore.DeepUnitAst.step), refusing with DEPTH_REFUSAL beyond ADMITTED_DEPTH (256) before the parser descends; census refusal recorded in TypedFacts::failures with the named reason (returned before Clang's closed-pipe exit status), bounds refusal a bounds-import-failure row (Unknown). Bound::OwnStack -> Guarded; QCore.DeepAstTransports guardRun_eq, the_guard_passes_iff_within_the_bound, a_guarded_transport_reads_the_band, every_transport_is_bounded, the_guarded_transports, guarded_edges, step_deepest_mono, foldl_deepest_mono (audited, no project axioms). Controls: deep_unit_ast::tests::the_depth_guard_reads_the_bound_and_refuses_beyond_it, typed_dispatch_census::depth_guard_tests (3, one end to end through Clang), index_extent::depth_guard_tests (2). Rows re-measured by census: every compile command of the 046accf6 preparation (1,412 Fluent Bit, 142 Monkey) - route selections and census paths at most 107 levels; the 66910c10 corpus route measured by the registering card at 224. No verdict, lock or expectation moves.",
+   "source": "docs/reports/fq-52-unbounded-depth-ast-readers/README.md"
+  },
+  {
+   "id": "VENDORED-UNITS-BEYOND-ADMITTED-DEPTH",
+   "operation": "register",
+   "title": "Three vendored Fluent Bit units nest their Clang JSON beyond the admitted depth and would be refused by every transport",
+   "text": "FQ-52's depth census of the 046accf6 production build found lib/nghttp2-1.65.0/lib/sfparse.c (345 levels), lib/mpack-amalgamation-1.1.1/src/mpack/mpack.c (277) and lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/interpreter/wasm_loader.c (275) beyond rule 13o's ADMITTED_DEPTH (256). No route selection or census path reads them today; if one is selected, every Clang JSON transport refuses it (no unit index, census failure, bounds Unknown): fail-closed but no reading. DISCHARGE: when a selection adds one of them, either raise the admitted bound for the transports with their readers re-measured at the new bound (rule 13q's stack high-water method, Lean admittedDepth and vectors updated together), or record the unit as a measured boundary in the selection's report.",
+   "source": "docs/reports/fq-52-unbounded-depth-ast-readers/README.md"
+  }
+ ]
+}

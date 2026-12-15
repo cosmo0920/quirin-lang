@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/fq12 (FQ-50..FQ-54). USER DECISIONS 2026-12-13/15: \"Use Claude subagents for the remaining cards up to 5 cards\"; \"Land it when the gate passes and clean up\"; \"Next 25 from queue\". Merged with --no-ff onto main d549f7ea7; no integration fix (FQ-53's shared fixture helper carries FQ-52's pass_guarded_sites default). Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on 2d000f3dd (raw record private/fq12-gates/full/gate.json): 14 steps passed; Rust 792 units / 838 summaries, 11436 passed, 0 failed, 25 ignored; provider tests 228 passed, 0 failed, 1 ignored; provider fmt, Clippy, package build/verify exit 0; fmt, Clippy and both reevaluation examples exit 0; Lean 687 audits (unchanged); Python 938 tests OK, rerun on the records tip with QUIRIN_LANDING_GATE=1. land.py publish is owed.",
+  "workspace_tests": 11436,
+  "provider_tests": 228,
+  "python_evidence_validator_tests": 938,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate on 2d000f3dd (base 56f0bf31b): Rust 792 units, 11436 passed, 0 failed, 25 ignored; providers 228 passed, 1 ignored; Lean 687 audits; Python 938 OK; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 687
+}

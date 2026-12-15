@@ -308,8 +308,9 @@ pub struct TypedUnit {
     pub arguments: Vec<String>,
 }
 
-/// The typed reader's stack: deep enough for Clang's deepest statement nests.
-const PARSE_STACK: usize = 256 << 20;
+/// The typed reader's stack: rule 13o's reparse stack, far beyond what the
+/// admitted depth (256 levels) needs.
+const PARSE_STACK: usize = crate::deep_unit_ast::PARSE_STACK;
 
 /// Read every unit with up to `jobs` Clang processes at a time. A unit Clang
 /// cannot read is recorded in [`TypedFacts::failures`], never skipped silently.
@@ -395,21 +396,9 @@ pub fn read_unit(
             let _ = stderr.read_to_string(&mut text);
             text
         });
-        // Clang nests a statement two JSON levels per AST level (a long
-        // `else if` chain included), so the parse runs without serde_json's
-        // recursion limit, on a stack sized for it.
         let parse = std::thread::Builder::new()
             .stack_size(PARSE_STACK)
-            .spawn_scoped(scope, move || {
-                let mut reader = Reader::new(root.to_owned(), options);
-                let mut deserializer =
-                    serde_json::Deserializer::from_reader(BufReader::new(stdout));
-                deserializer.disable_recursion_limit();
-                UnitSeed(&mut reader)
-                    .deserialize(&mut deserializer)
-                    .map_err(|error| format!("unsupported Clang AST JSON: {error}"))
-                    .map(|()| reader.facts)
-            })
+            .spawn_scoped(scope, move || parse_unit(stdout, root, options))
             .map_err(|error| format!("cannot start the AST reader: {error}"));
         let parsed = parse.and_then(|handle| {
             handle
@@ -421,6 +410,13 @@ pub fn read_unit(
     let status = child
         .wait()
         .map_err(|error| format!("Clang AST failed: {error}"))?;
+    // Rule 13r: a refused document keeps its named reason, though Clang,
+    // its output no longer read, may have failed on the closed pipe.
+    if let Err(reason) = &parsed
+        && reason == crate::deep_unit_ast::DEPTH_REFUSAL
+    {
+        return parsed;
+    }
     if !status.success() {
         return Err(format!(
             "Clang AST rejected the unit: {}",
@@ -428,6 +424,32 @@ pub fn read_unit(
         ));
     }
     parsed
+}
+
+/// Read one unit's Clang JSON AST from `input`. Clang nests a statement two
+/// JSON levels per AST level (a long `else if` chain included), so the parse
+/// runs without `serde_json`'s recursion limit, on the caller's stack sized
+/// for it; card FQ-52 (rule 13r) reads `input` through
+/// [`crate::deep_unit_ast::DepthGuard`], so a document nesting beyond rule
+/// 13o's bound (256) is refused with
+/// [`crate::deep_unit_ast::DEPTH_REFUSAL`] before the parse or the walk
+/// descends past it.
+fn parse_unit(input: impl Read, root: &Path, options: &TypedOptions) -> Result<TypedFacts, String> {
+    use crate::deep_unit_ast::{DEPTH_REFUSAL, DepthGuard, refused_for_depth};
+    let mut reader = Reader::new(root.to_owned(), options);
+    let mut deserializer =
+        serde_json::Deserializer::from_reader(BufReader::new(DepthGuard::new(input)));
+    deserializer.disable_recursion_limit();
+    UnitSeed(&mut reader)
+        .deserialize(&mut deserializer)
+        .map_err(|error| {
+            if refused_for_depth(&error) {
+                DEPTH_REFUSAL.to_owned()
+            } else {
+                format!("unsupported Clang AST JSON: {error}")
+            }
+        })
+        .map(|()| reader.facts)
 }
 
 /// A path with `.` and `..` components removed lexically.
@@ -1641,5 +1663,137 @@ fn string_literal(node: &Node) -> Option<String> {
             _ => return None,
         }
         current = current.inner.first()?;
+    }
+}
+
+#[cfg(test)]
+mod depth_guard_tests {
+    //! Card FQ-52 (rule 13r): the census reads a document at rule 13o's bound
+    //! whole, and refuses one a level beyond it with the named reason.
+    use super::*;
+    use crate::deep_unit_ast::{ADMITTED_DEPTH, DEPTH_REFUSAL, depth};
+
+    /// A unit holding one definition `f` of `a.c` whose body nests `levels`
+    /// statements, the innermost with an empty `inner` when `tail`.
+    fn unit(levels: usize, tail: bool) -> String {
+        let mut body = if tail {
+            "{\"kind\":\"NullStmt\",\"inner\":[]}".to_owned()
+        } else {
+            "{\"kind\":\"NullStmt\"}".to_owned()
+        };
+        for _ in 0..levels {
+            body = format!("{{\"kind\":\"CompoundStmt\",\"inner\":[{body}]}}");
+        }
+        format!(
+            "{{\"kind\":\"TranslationUnitDecl\",\"inner\":[{{\"kind\":\"FunctionDecl\",\"name\":\"f\",\
+             \"range\":{{\"begin\":{{\"offset\":0,\"file\":\"/root/a.c\",\"line\":1}},\
+             \"end\":{{\"offset\":9,\"line\":2}}}},\"inner\":[{body}]}}]}}"
+        )
+    }
+
+    /// The deepest generated unit within the bound and the shallowest beyond.
+    fn edges() -> (String, String) {
+        let mut at = None;
+        let mut beyond = None;
+        for levels in 100..140 {
+            for tail in [false, true] {
+                let text = unit(levels, tail);
+                match depth(text.as_bytes()) {
+                    d if d == ADMITTED_DEPTH => at = Some(text),
+                    d if d == ADMITTED_DEPTH + 1 && beyond.is_none() => beyond = Some(text),
+                    _ => {}
+                }
+            }
+        }
+        (
+            at.expect("a unit at the bound"),
+            beyond.expect("a unit beyond it"),
+        )
+    }
+
+    fn read(text: &str) -> Result<TypedFacts, String> {
+        let options = TypedOptions::default();
+        std::thread::scope(|scope| {
+            std::thread::Builder::new()
+                .stack_size(PARSE_STACK)
+                .spawn_scoped(scope, || {
+                    parse_unit(text.as_bytes(), Path::new("/root"), &options)
+                })
+                .expect("the parse thread")
+                .join()
+                .expect("the parse thread joins")
+        })
+    }
+
+    #[test]
+    fn a_unit_at_the_bound_is_read_whole() {
+        let (at, _) = edges();
+        let facts = read(&at).expect("a unit at the bound is read");
+        assert!(facts.functions.contains("a.c|f"), "{:?}", facts.functions);
+        assert!(facts.failures.is_empty());
+    }
+
+    /// End to end through Clang: a unit whose `else if` chain nests its JSON
+    /// past the bound is a recorded failure with the named reason (Clang's
+    /// status on the closed pipe does not mask it); one in rule 13o's band is
+    /// read. Skipped where no Clang is configured.
+    #[test]
+    fn read_units_records_a_too_deep_unit_as_a_named_failure() {
+        if let Err(reason) = crate::clang::command() {
+            assert!(
+                std::env::var_os("QCORE_CLANG").is_none(),
+                "explicit QCORE_CLANG configuration is invalid: {reason}"
+            );
+            eprintln!("skipping Clang-dependent FQ-52 test: {reason}");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("qcore-fq52-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("a scratch directory");
+        let write = |name: &str, arms: usize| {
+            let mut body = String::from("int chain(int x) {\n    if (x == 0) return 0;\n");
+            for arm in 1..arms {
+                body.push_str(&format!("    else if (x == {arm}) return {arm};\n"));
+            }
+            body.push_str("    return -1;\n}\n");
+            let path = dir.join(name);
+            std::fs::write(&path, body).expect("the unit");
+            TypedUnit {
+                file: path.clone(),
+                directory: dir.clone(),
+                arguments: vec![
+                    "-x".to_owned(),
+                    "c".to_owned(),
+                    path.to_string_lossy().into_owned(),
+                ],
+            }
+        };
+        // 80 arms nest 173 levels (the band); 300 arms 613 (measured, Clang 21).
+        let units = [write("band.c", 80), write("deep.c", 300)];
+        let facts = read_units(&units, &dir, &TypedOptions::default(), 2);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(facts.units.contains("band.c"), "{:?}", facts.failures);
+        assert!(
+            facts.functions.contains("band.c|chain"),
+            "{:?}",
+            facts.functions
+        );
+        assert_eq!(
+            facts.failures.get("deep.c").map(String::as_str),
+            Some(DEPTH_REFUSAL)
+        );
+        assert!(!facts.units.contains("deep.c"));
+    }
+
+    #[test]
+    fn a_unit_one_level_beyond_the_bound_is_refused_by_name() {
+        let (_, beyond) = edges();
+        assert_eq!(read(&beyond).err().as_deref(), Some(DEPTH_REFUSAL));
+        // A malformed shallow unit keeps the parser's own reason.
+        let malformed =
+            read("{\"kind\":\"TranslationUnitDecl\",\"inner\":[x]}").expect_err("malformed");
+        assert!(
+            malformed.starts_with("unsupported Clang AST JSON: "),
+            "{malformed}"
+        );
     }
 }

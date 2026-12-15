@@ -560,6 +560,11 @@ name is bound that was not before. `QCore.BuiltinExpectRootClosure`
     requires an externally declared callee (no definition in this translation unit),
     a resource-free call result, and uses a `NoOp` exit, never a synthetic
     custody escape. Existing exact whole-call return behavior is preserved.
+    A B02/B03 residual that may carry a tracked descriptor
+    (`descriptor_custody::value_carries_descriptor`) reads custody, never data:
+    the route declines it and the W44 desugaring refuses it as
+    `descriptor-read` (card FQ-54,
+    [report](../reports/fq-54-w44-b02-residual-descriptor-read/README.md)).
     [B-series implementation and evidence](../reports/b-series-integration/README.md).
     **Lean parity.** `QCore.BranchConditionCall` (`AuditBranchConditionCall.lean`:
     `an_admitted_candidate_has_exactly_one_evaluation`,
@@ -567,6 +572,8 @@ name is bound that was not before. `QCore.BuiltinExpectRootClosure`
     `a_type_operator_refuses`, `two_calls_refuse`,
     `a_locally_defined_call_refuses`, `an_unmodeled_call_refuses`,
     `a_non_neutral_residual_refuses`,
+    `an_admitted_candidate_reads_no_descriptor`,
+    `a_descriptor_carrying_residual_refuses`,
     `both_unknown_result_arms_receive_the_post_call_state`,
     `the_transfer_occurs_before_either_successor`; bound via
     `branch_condition_call.vectors.json` /
@@ -9903,13 +9910,26 @@ an undeclared OpenSSL producer). `QCore.NullableReferenceDrop` (12 audited,
     over named functions of fixed shapes, so a refusal is the fail-closed
     answer), `c_numeric_obligations::typed_ast` (no route consumes it) and the
     FFI layout probe (`ffi_layout`) keep `serde_json`'s default limit. The
-    typed dispatch census and the bounds side pass already parse without a
-    limit on their own 256 MiB stacks, where their readers run too; they are
-    recorded, unchanged (residual `UNBOUNDED-DEPTH-AST-READERS`). **Do not**
-    move a transport between bounds without measuring its readers and
-    updating the table and the Lean list together.
+    typed dispatch census (`typed_dispatch_census::read_unit`) and the bounds
+    side pass (`index_extent::analyze_bounds_preprocessed`) parse without
+    `serde_json`'s limit on their own 256 MiB stacks, where their readers run
+    too; card FQ-52 reads their Clang output through
+    `deep_unit_ast::DepthGuard` (bound `guarded`), which counts nesting as
+    rule 13o's `depth` does and refuses, with the named reason
+    `deep_unit_ast::DEPTH_REFUSAL`, as soon as the text would nest beyond
+    `ADMITTED_DEPTH` (256): the chunk that crosses it never reaches the
+    parser. A document within the bound is read as before; a refused unit is
+    a recorded census failure (`TypedFacts::failures`) or a bounds-import
+    failure (`Unknown`), never a crash and never a truncated reading. No
+    transport reads anything beyond 256 levels. **Do not** move a transport
+    between bounds without measuring its readers and updating the table and
+    the Lean list together.
     `QCore.DeepAstTransports` (`a_default_transport_is_unchanged`,
-    `the_band_transports`); `deep_ast_transports::tests::lean_transports_are_the_rust_transports`.
+    `the_band_transports`, `the_guarded_transports`,
+    `a_guarded_transport_reads_the_band`, `every_transport_is_bounded`,
+    `the_guard_passes_iff_within_the_bound`);
+    `deep_ast_transports::tests::lean_transports_are_the_rust_transports`,
+    `deep_unit_ast::tests::the_depth_guard_reads_the_bound_and_refuses_beyond_it`.
 
 <a id="constraint-13s"></a>
 

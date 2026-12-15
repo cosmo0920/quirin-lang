@@ -1291,51 +1291,18 @@ fn c11_memory_read_projection_and_certificate_recheck_fail_closed() {
 /// tests drive it directly over hand-built CFGs, so they measure the dataflow
 /// and not the analyzer around it.
 fn alias_cfg(nodes: Vec<LegacyCfgNode>) -> LegacyCfg {
-    LegacyCfg {
-        function: "w".to_owned(),
-        entry: nodes.len() - 1,
-        nodes,
-        // These hand-built CFGs name no static-storage destination, so every
-        // CTWIN-PUBLISH / CTWIN-RESIDUALS fact is empty and the may-alias
-        // pre-pass measures exactly what it measured before those cards.
-        publications: PublicationFacts::default(),
-        conditional_names: BTreeSet::new(),
-        tie_names: BTreeSet::new(),
-        traversal: Default::default(),
-        cell_tests: Default::default(),
-        cell_frames: Default::default(),
-        thread_local_reads: Default::default(),
-        owned_unless: Default::default(),
-        bound_untracked_roots: Default::default(),
-        correlated_guards: Default::default(),
-        untracked_member_stores: Default::default(),
-        scalar_observations: Default::default(),
-        pass_guarded_sites: Default::default(),
-    }
+    // These hand-built CFGs name no static-storage destination, so every
+    // CTWIN-PUBLISH / CTWIN-RESIDUALS fact is empty and the may-alias
+    // pre-pass measures exactly what it measured before those cards.
+    LegacyCfg::fixture("w", nodes.len() - 1, nodes)
 }
 
 fn alias_exit() -> LegacyCfgNode {
-    LegacyCfgNode {
-        lookup: None,
-        lookup_read: None,
-        instruction: LegacyInstruction::NoOp,
-        successors: Vec::new(),
-        line: 0,
-        is_exit: true,
-        loop_exit_edge: None,
-    }
+    LegacyCfgNode::fixture(LegacyInstruction::NoOp, Vec::new(), 0, true)
 }
 
 fn alias_node(instruction: LegacyInstruction, successors: Vec<LegacyNodeId>) -> LegacyCfgNode {
-    LegacyCfgNode {
-        lookup: None,
-        lookup_read: None,
-        instruction,
-        successors,
-        line: 1,
-        is_exit: false,
-        loop_exit_edge: None,
-    }
+    LegacyCfgNode::fixture(instruction, successors, 1, false)
 }
 
 fn alias_release(source: &str) -> LegacyInstruction {
@@ -2366,6 +2333,11 @@ mod glp1_decision_vectors {
                 "b02_vec.qv",
                 "module contract;\nextern fn b02_probe(p: ptr<mut, u8>) -> i32\ncontract {\n    requires resource_contract_v1;\n    ensures normal resource_borrowed(p);\n    ensures normal resource_return_none();\n};\n",
             ),
+            // Card FQ-54: the descriptor surface the descriptor rows read.
+            (
+                "descriptor_generic.qcore",
+                include_str!("../fixtures/contracts/descriptor_generic.qv"),
+            ),
         ]);
         let results = harness.assert_table(
             "admits",
@@ -2374,6 +2346,8 @@ mod glp1_decision_vectors {
                 let externally_declared = row.bool("externally_declared");
                 let call_modeled = row.bool("call_modeled");
                 let residual_neutral = row.bool("residual_neutral");
+                // Card FQ-54: the residual names a tracked descriptor.
+                let carries_descriptor = row.bool("residual_carries_descriptor");
 
                 let callee = if !call_modeled {
                     "unmodeled_call"
@@ -2383,6 +2357,7 @@ mod glp1_decision_vectors {
                     "b02_probe"
                 };
                 let cond = match (frequency, residual_neutral) {
+                    ("exactlyOnce", true) if carries_descriptor => format!("{callee}(p) == fd"),
                     ("exactlyOnce", true) => format!("{callee}(p) == 0"),
                     ("exactlyOnce", false) => format!("{callee}(p) == *(q + 1)"),
                     ("shortCircuit", _) => format!("flag && {callee}(p) == 0"),
@@ -2396,9 +2371,18 @@ mod glp1_decision_vectors {
                 } else {
                     ""
                 };
-                let source = format!(
-                    "{local_def}int subject(int flag, int *q) {{\n  void *p = q_alloc();\n  if ({cond}) {{ q_free(p); return 1; }}\n  q_free(p);\n  return 0;\n}}"
-                );
+                // Card FQ-54: the descriptor rows hold one guarded, closed
+                // descriptor; with a descriptor-free residual the same body
+                // certifies (`a_descriptor_free_residual_beside_a_descriptor_certifies`).
+                let source = if carries_descriptor {
+                    format!(
+                        "{local_def}int subject(int flag, int *q) {{\n  void *p = q_alloc();\n  int fd = k_open(\"x\");\n  if (fd < 0) {{ q_free(p); return 0; }}\n  if ({cond}) {{ k_close(fd); q_free(p); return 1; }}\n  k_close(fd);\n  q_free(p);\n  return 0;\n}}"
+                    )
+                } else {
+                    format!(
+                        "{local_def}int subject(int flag, int *q) {{\n  void *p = q_alloc();\n  if ({cond}) {{ q_free(p); return 1; }}\n  q_free(p);\n  return 0;\n}}"
+                    )
+                };
                 // Exercise B02/B03's exact `condition_call_instruction` gates:
                 // 1) `unconditional_call_span` lexical frequency gate,
                 // 2) `find_function_body` external-declaration gate,
@@ -2422,8 +2406,46 @@ mod glp1_decision_vectors {
             },
             decision_vectors::VectorRow::expected_bool,
         );
-        assert_eq!(results.len(), 8);
+        assert_eq!(results.len(), 9);
         harness.finish();
+    }
+
+    /// Card FQ-54 (W44-B02-RESIDUAL-DESCRIPTOR-READ): controls for the
+    /// descriptor rows above. The same descriptor body certifies when the
+    /// B02 residual reads no descriptor (positive control), and stays
+    /// refused when the residual reads the tracked descriptor as data
+    /// (negative control), including through a cast or arithmetic.
+    #[test]
+    fn a_descriptor_free_residual_beside_a_descriptor_certifies() {
+        let c = fixture_contracts(&[
+            Q_BASE,
+            (
+                "b02_vec.qv",
+                "module contract;\nextern fn b02_probe(p: ptr<mut, u8>) -> i32\ncontract {\n    requires resource_contract_v1;\n    ensures normal resource_borrowed(p);\n    ensures normal resource_return_none();\n};\n",
+            ),
+            (
+                "descriptor_generic.qcore",
+                include_str!("../fixtures/contracts/descriptor_generic.qv"),
+            ),
+        ]);
+        let body = |cond: &str| {
+            format!(
+                "int subject(int *q) {{\n  void *p = q_alloc();\n  int fd = k_open(\"x\");\n  if (fd < 0) {{ q_free(p); return 0; }}\n  if ({cond}) {{ k_close(fd); q_free(p); return 1; }}\n  k_close(fd);\n  q_free(p);\n  return 0;\n}}"
+            )
+        };
+        for cond in ["b02_probe(p) == 0", "b02_probe(p) > 1", "3 != b02_probe(p)"] {
+            let summary = analyze_legacy_c(&body(cond), "subject", &c).unwrap();
+            assert_eq!(summary.status, AnalysisStatus::Safe, "{cond}: {summary:?}");
+        }
+        for cond in [
+            "b02_probe(p) == fd",
+            "fd < b02_probe(p)",
+            "b02_probe(p) > (int) fd",
+            "b02_probe(p) + fd",
+        ] {
+            let summary = analyze_legacy_c(&body(cond), "subject", &c).unwrap();
+            assert_ne!(summary.status, AnalysisStatus::Safe, "{cond}: {summary:?}");
+        }
     }
 
     #[test]
@@ -3016,4 +3038,150 @@ fn token_step_adjacency_vectors_hold() {
     );
     assert_eq!(lexed.len(), 4);
     harness.finish();
+}
+
+/// Card FQ-51 (follow-up TRAVERSAL-DERIVED-EXIT-STEPPED-ANY-NO-LEAN): the Rust
+/// binding of `QCore.IndexTraversal`'s exit-publication tables. `exit_publish`
+/// runs `published_derived_exit`, the derived arm of `observe_exit`'s escape;
+/// `exit_step` and `exit_join` run `Derivation::step` and
+/// `Derivation::join_derivations`, exhaustively over the fields the arm reads.
+mod traversal_exit_publication {
+    use super::*;
+    use crate::decision_vectors::{CtorValue, VectorFile, VectorRow};
+
+    fn extent(name: &str) -> DerivedExtent {
+        match name {
+            "exact" => DerivedExtent::Exact,
+            "interior" => DerivedExtent::Interior,
+            "borrowed" => DerivedExtent::Borrowed,
+            other => panic!("unknown ExitExtent `{other}`"),
+        }
+    }
+
+    fn extent_name(extent: DerivedExtent) -> &'static str {
+        match extent {
+            DerivedExtent::Exact => "exact",
+            DerivedExtent::Interior => "interior",
+            DerivedExtent::Borrowed => "borrowed",
+        }
+    }
+
+    fn stepped(name: &str) -> Stepped {
+        match name {
+            "no" => Stepped::No,
+            "forward" => Stepped::Forward,
+            "any" => Stepped::Any,
+            other => panic!("unknown Stepped `{other}`"),
+        }
+    }
+
+    fn stepped_name(stepped: Stepped) -> &'static str {
+        match stepped {
+            Stepped::No => "no",
+            Stepped::Forward => "forward",
+            Stepped::Any => "any",
+        }
+    }
+
+    /// `const_dropped` and the relative `nullable` are copied through and
+    /// never read by the arm; the tables fix them to `false`.
+    fn derivation(value: CtorValue<'_>, id: &str) -> Derivation {
+        match value.ctor {
+            "identity" => Derivation::Identity,
+            "mixed" => Derivation::Mixed,
+            "derived" => {
+                value.expect_arity(2, id);
+                Derivation::Derived {
+                    extent: extent(value.arg_str(0, id)),
+                    const_dropped: false,
+                    nullable: false,
+                    stepped: stepped(value.arg_str(1, id)),
+                }
+            }
+            other => panic!("vector `{id}`: unknown ExitDerivation `{other}`"),
+        }
+    }
+
+    /// The derivation's name in the table, asserting the copied-through
+    /// fields stayed `false`.
+    fn derivation_name(derivation: Derivation) -> String {
+        match derivation {
+            Derivation::Identity => "identity".to_owned(),
+            Derivation::Mixed => "mixed".to_owned(),
+            Derivation::Derived {
+                extent,
+                const_dropped,
+                nullable,
+                stepped,
+            } => {
+                assert!(!const_dropped && !nullable, "{derivation:?}");
+                format!("derived {} {}", extent_name(extent), stepped_name(stepped))
+            }
+        }
+    }
+
+    fn expected_derivation(row: &VectorRow) -> String {
+        derivation_name(derivation(row.expected_ctor(), &row.id))
+    }
+
+    #[test]
+    fn traversal_exit_publication_vectors_hold() {
+        let vf = VectorFile::from_json(include_str!(
+            "../vectors/traversal_exit_publication.vectors.json"
+        ));
+        let mut harness = vf.harness();
+        let published = harness.assert_table(
+            "exit_publish",
+            |row| {
+                let site_count = if row.bool("one_target") { 1 } else { 2 };
+                let pointer = AbstractPointer {
+                    targets: (0..site_count).collect(),
+                    unknown: row.bool("unknown"),
+                    may_be_null: false,
+                    derivation: derivation(row.ctor("derivation"), &row.id),
+                };
+                match published_derived_exit(&pointer) {
+                    None => "notDerived",
+                    Some(ReturnedValue::Derived {
+                        site,
+                        extent,
+                        nullable,
+                        const_dropped,
+                    }) => {
+                        assert_eq!(site, 0, "vector `{}`", row.id);
+                        assert!(!nullable && !const_dropped, "vector `{}`", row.id);
+                        extent_name(extent)
+                    }
+                    Some(other) => panic!("vector `{}`: published {other:?}", row.id),
+                }
+            },
+            |row| match row.expected_str() {
+                "notDerived" => "notDerived",
+                name => extent_name(extent(name)),
+            },
+        );
+        assert_eq!(published.len(), 44);
+        let steps = harness.assert_table(
+            "exit_step",
+            |row| {
+                derivation_name(
+                    derivation(row.ctor("derivation"), &row.id).step(row.bool("forward")),
+                )
+            },
+            expected_derivation,
+        );
+        assert_eq!(steps.len(), 22);
+        let joins = harness.assert_table(
+            "exit_join",
+            |row| {
+                derivation_name(Derivation::join_derivations(
+                    derivation(row.ctor("derivation"), &row.id),
+                    derivation(row.ctor("other"), &row.id),
+                ))
+            },
+            expected_derivation,
+        );
+        assert_eq!(joins.len(), 121);
+        harness.finish();
+    }
 }

@@ -80,7 +80,7 @@ use qcore_core::task_execution::{
     LeaseRange, ScalarOperand, TaskEvent, TaskExecutionObservation, TaskExecutionScript,
     TaskTerminatorKind, execute_task_module,
 };
-use qcore_core::task_trace_relation::AdmittedCausalOrder;
+use qcore_core::task_trace_relation::{AdmittedCausalOrder, ReferenceTraceError, TraceDeriveError};
 
 const CT07_SOURCE: &str = include_str!("fixtures/ct/CT07/case.qr");
 
@@ -601,11 +601,59 @@ fn ct07_artifact_is_the_lean_proved_disjoint_halves_shape() {
 
     // The premise this leg rests on, re-measured rather than assumed: the F02
     // derivation refuses this very run (constraint 15n as amended), which is
-    // why the binding goes through the ledger and not the trace.
-    assert!(
-        AdmittedCausalOrder::derive(&artifact.observation).is_err(),
+    // why the binding goes through the ledger and not the trace. Pinned to the
+    // exact refusal rather than `is_err()` (`CT07-F02-PREMISE-PIN-IS-ERROR-BLIND`):
+    // the premise is "closed BECAUSE OF THE LEASE", so any other refusal — the
+    // `derive` pre-check's `UnknownChild`, a relation `Violation`, an
+    // `UnsupportedOutcome`, or a refusal at some other event — must turn this
+    // red. The offending index is located by the event's own shape, not read
+    // back from the refusal, and is checked to be the first event of any
+    // refusing kind, the Rust instance of 15n's `refusal_is_the_first`; the
+    // refusal must then name exactly that index
+    // (`refusal_points_at_a_refused_event`), as the sibling pin `index: 2` in
+    // `trace_alphabet_lease_boundary.rs` does for the flagship.
+    let refusing = |event: &TaskEvent| {
+        matches!(
+            event,
+            TaskEvent::BufferLeased { .. }
+                | TaskEvent::BufferLeaseReturned { .. }
+                | TaskEvent::BufferByteWritten { .. }
+                | TaskEvent::BufferByteRead { .. }
+                | TaskEvent::TypedBufferAllocated { .. }
+                | TaskEvent::TypedBufferRead { .. }
+                | TaskEvent::TypedBufferWritten { .. }
+        )
+    };
+    let first_refusing = artifact
+        .observation
+        .events
+        .iter()
+        .position(refusing)
+        .expect("CT07's reference run carries an event outside the F02 alphabet");
+    let first_lease = artifact
+        .observation
+        .events
+        .iter()
+        .position(|event| matches!(event, TaskEvent::BufferLeased { .. }))
+        .expect("CT07's reference run carries a lease event");
+    assert_eq!(
+        first_refusing, first_lease,
+        "the first event outside the F02 alphabet is a lease open, so a refusal at it is \
+         the lease's: {:?}",
+        artifact.observation.events[first_refusing]
+    );
+    assert_eq!(
+        first_lease, 2,
+        "CT07's first lease opens after the allocation and the first spawn"
+    );
+    assert_eq!(
+        AdmittedCausalOrder::derive(&artifact.observation),
+        Err(TraceDeriveError::Unsupported(
+            ReferenceTraceError::UnsupportedObservedEvent { index: first_lease }
+        )),
         "CT07-PROOF-LEG-PATTERN-UNAVAILABLE: reference_trace no longer refuses the lease \
-         run, so this leg's premise has moved — re-examine the binding route"
+         run at its first lease event, so this leg's premise has moved — re-examine the \
+         binding route"
     );
 }
 

@@ -181,6 +181,20 @@ impl Parser<'_> {
             separated_sign: false,
         });
         residual.extend_from_slice(&condition[end..]);
+        // Card FQ-54 (W44-B02-RESIDUAL-DESCRIPTOR-READ): a residual that may
+        // carry a tracked descriptor reads custody, never data (card
+        // W43-DESCRIPTOR-RESOURCE-TRACKING). Decline it before the neutral
+        // expression rule can call it custody-neutral, so the condition
+        // reaches the W44 desugaring, which refuses it as `descriptor-read`.
+        let residual_texts = residual
+            .iter()
+            .map(|token| token.text.as_str())
+            .collect::<Vec<_>>();
+        if descriptor_custody::value_carries_descriptor(&residual_texts, &self.descriptor_names)
+            .is_some()
+        {
+            return None;
+        }
         if !self.supported_expression(&residual, ExpressionRole::Decides) {
             return None;
         }

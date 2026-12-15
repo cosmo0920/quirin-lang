@@ -844,11 +844,23 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-49-fb-thread-pool-flush-signature-drift](fq-49-fb-thread-pool-flush-signature-drift/README.md) | FQ-49: FB-THREAD-POOL-FLUSH-SIGNATURE-DRIFT |
 
+| [fq-50-ct07-f02-premise-pin-is-error-blind](fq-50-ct07-f02-premise-pin-is-error-blind/README.md) | FQ-50 (`CT07-F02-PREMISE-PIN-IS-ERROR-BLIND`): the CT07 leg pins the lease refusal, not `is_err()` |
+
+| [fq-51-traversal-derived-exit-stepped-any-no-le](fq-51-traversal-derived-exit-stepped-any-no-le/README.md) | FQ-51: an `Any`-stepped exit is never published derived |
+
+| [fq-52-unbounded-depth-ast-readers](fq-52-unbounded-depth-ast-readers/README.md) | UNBOUNDED-DEPTH-AST-READERS (card FQ-52) |
+
+| [fq-53-legacy-cfg-node-fixtures-spell-every-fie](fq-53-legacy-cfg-node-fixtures-spell-every-fie/README.md) | FQ-53: hand-built `LegacyCfg` and `LegacyCfgNode` fixtures get one home |
+
+| [fq-54-w44-b02-residual-descriptor-read](fq-54-w44-b02-residual-descriptor-read/README.md) | FQ-54: a B02 residual that reads a descriptor is custody, not data |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq10-integration](fq10-integration/README.md) | FQ10-INTEGRATION: FQ-40 to FQ-44 and ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING |
 
 | [fq11-integration](fq11-integration/README.md) | FQ11-INTEGRATION: FQ-45 to FQ-49 and the loader_abi LLP64 fixture |
+
+| [fq12-integration](fq12-integration/README.md) | FQ12-INTEGRATION: FQ-50 to FQ-54 |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |
 

@@ -639,14 +639,8 @@ mod tests {
     /// not, and the whole graph has a back edge so the topological pass
     /// declines it and the fixed point runs.
     fn cyclic_cfg(acquire_at: usize) -> LegacyCfg {
-        let plain = |successors: Vec<usize>| LegacyCfgNode {
-            lookup: None,
-            lookup_read: None,
-            instruction: LegacyInstruction::NoOp,
-            successors,
-            line: 0,
-            is_exit: false,
-            loop_exit_edge: None,
+        let plain = |successors: Vec<usize>| {
+            LegacyCfgNode::fixture(LegacyInstruction::NoOp, successors, 0, false)
         };
         let mut nodes = vec![
             plain(vec![1]),
@@ -660,22 +654,8 @@ mod tests {
         };
         nodes[3].is_exit = true;
         LegacyCfg {
-            function: "subject".to_string(),
-            entry: 0,
-            nodes,
-            publications: PublicationFacts::default(),
             conditional_names: BTreeSet::from(["p".to_string()]),
-            tie_names: BTreeSet::new(),
-            traversal: Default::default(),
-            cell_tests: Default::default(),
-            cell_frames: Default::default(),
-            thread_local_reads: Default::default(),
-            owned_unless: Default::default(),
-            bound_untracked_roots: Default::default(),
-            correlated_guards: Default::default(),
-            untracked_member_stores: Default::default(),
-            scalar_observations: Default::default(),
-            pass_guarded_sites: Default::default(),
+            ..LegacyCfg::fixture("subject", 0, nodes)
         }
     }
 
@@ -697,14 +677,8 @@ mod tests {
     /// round, so the rounds this graph needs grow with `chain` — which is how a
     /// real body reaches 148 without being pathological.
     fn long_cyclic_cfg(chain: usize) -> LegacyCfg {
-        let plain = |successors: Vec<usize>| LegacyCfgNode {
-            lookup: None,
-            lookup_read: None,
-            instruction: LegacyInstruction::NoOp,
-            successors,
-            line: 0,
-            is_exit: false,
-            loop_exit_edge: None,
+        let plain = |successors: Vec<usize>| {
+            LegacyCfgNode::fixture(LegacyInstruction::NoOp, successors, 0, false)
         };
         let mut nodes = vec![plain(vec![1]), plain(vec![2]), plain(vec![1, 3])];
         nodes[0].instruction = LegacyInstruction::Acquire {
@@ -719,22 +693,8 @@ mod tests {
         nodes[last].successors = Vec::new();
         nodes[last].is_exit = true;
         LegacyCfg {
-            function: "subject".to_string(),
-            entry: 0,
-            nodes,
-            publications: PublicationFacts::default(),
             conditional_names: BTreeSet::from(["p".to_string()]),
-            tie_names: BTreeSet::new(),
-            traversal: Default::default(),
-            cell_tests: Default::default(),
-            cell_frames: Default::default(),
-            thread_local_reads: Default::default(),
-            owned_unless: Default::default(),
-            bound_untracked_roots: Default::default(),
-            correlated_guards: Default::default(),
-            untracked_member_stores: Default::default(),
-            scalar_observations: Default::default(),
-            pass_guarded_sites: Default::default(),
+            ..LegacyCfg::fixture("subject", 0, nodes)
         }
     }
 
@@ -1099,14 +1059,8 @@ mod tests {
         // The same rule reached through `derive`, which is the route the
         // analyzer actually takes: acquire, call, exit. Before this card the
         // call cleared the relation and node 2 carried nothing.
-        let plain = |instruction, successors: Vec<usize>| LegacyCfgNode {
-            lookup: None,
-            lookup_read: None,
-            instruction,
-            successors,
-            line: 0,
-            is_exit: false,
-            loop_exit_edge: None,
+        let plain = |instruction, successors: Vec<usize>| {
+            LegacyCfgNode::fixture(instruction, successors, 0, false)
         };
         let mut nodes = vec![
             plain(
@@ -1131,22 +1085,8 @@ mod tests {
         ];
         nodes[2].is_exit = true;
         let cfg = LegacyCfg {
-            function: "subject".to_string(),
-            entry: 0,
-            nodes,
-            publications: PublicationFacts::default(),
             conditional_names: BTreeSet::from(["p".to_string()]),
-            tie_names: BTreeSet::new(),
-            traversal: Default::default(),
-            cell_tests: Default::default(),
-            cell_frames: Default::default(),
-            thread_local_reads: Default::default(),
-            owned_unless: Default::default(),
-            bound_untracked_roots: Default::default(),
-            correlated_guards: Default::default(),
-            untracked_member_stores: Default::default(),
-            scalar_observations: Default::default(),
-            pass_guarded_sites: Default::default(),
+            ..LegacyCfg::fixture("subject", 0, nodes)
         };
         assert_eq!(
             derive(&cfg)[2].get(&7),
