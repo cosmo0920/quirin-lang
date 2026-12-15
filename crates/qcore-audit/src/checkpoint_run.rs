@@ -1604,7 +1604,10 @@ mod tests {
             }
         });
         let error = result.unwrap_err();
-        assert!(error.contains("outside the table it applied (g)"), "{error}");
+        assert!(
+            error.contains("outside the table it applied (g)"),
+            "{error}"
+        );
         assert_eq!(applied, vec![None, Some(vec!["f".to_owned()])]);
         assert!(!out.join("report.json").exists());
         assert!(!out.join("report.contracts.json").exists());
