@@ -794,6 +794,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-25-owned-nullable-null-constant-actual](fq-25-owned-nullable-null-constant-actual/README.md) | FQ-25: OWNED-NULLABLE-NULL-CONSTANT-ACTUAL |
 
+| [fq-58-cg22-callback-open-actuals](fq-58-cg22-callback-open-actuals/README.md) | FQ-58: CG22-CALLBACK-OPEN-ACTUALS |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |
