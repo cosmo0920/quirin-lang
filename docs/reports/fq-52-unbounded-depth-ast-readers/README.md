@@ -202,4 +202,5 @@ selecting one would give `Unknown`, never `Safe`. They are registered as
 | `cargo clippy -p qcore-c-gateway --all-targets --locked -- -D warnings` | 0 | |
 | `cargo clippy -p qcore-c-gateway --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings` | 0 | |
 | `llp64_fixture_scan.py --stdin` (changed crate files) | 0 | 0 counted |
-| scoped gate `gate_scope.py --base 24d4db098` | see the gate record | `private/gate` |
+| `gate_slot.py lean -- check_lean_audits.py` | 0 | 668 Lean audits passed |
+| scoped gate `gate_scope.py --base 24d4db098` (head `0e5ddc992`, mode full: the diff reaches qcore-c-gateway) | 0 | 8 steps passed: submodules 0, fmt 0, clippy 0, lean 0 (1 audit), python 0 (933 tests), rust-suite 0 (777 units, 823 summaries, 11,260 passed, 0 failed, 25 ignored, 152 filtered; 2,877 s), both reevaluation probes 0; worktree `private/gate/gate.json` |
