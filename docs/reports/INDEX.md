@@ -838,6 +838,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq8-integration](fq8-integration/README.md) | FQ8-INTEGRATION: FQ-30 to FQ-34 |
 
+| [fq9-integration](fq9-integration/README.md) | FQ9-INTEGRATION: FQ-35 to FQ-39 |
+
 | [frame-holder-shadowed-name](archive/language-and-tooling/frame-holder-shadowed-name/README.md) | FRAME-HOLDER-SHADOWED-NAME |
 
 | [ft-1-followup-triage](ft-1-followup-triage/README.md) | FT-1: Follow-up triage (indices 0–292) |
