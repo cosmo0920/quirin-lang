@@ -202,7 +202,31 @@ actual, address-taken witness, `volatile` witness, `static` witness, a loop
 that rewrites the witness, a narrowed result (`signed char n = f()`), a
 callee without the clause. The fixtures pass the LLP64 scan.
 
-GATE_TABLE
+Scoped card gate on `86b8912eb` (`sh …/private/toolchain/env.sh python3
+scripts/gate_scope.py --base 7fce426f2 --out …/private/gate`), exit 0
+([gate.json](gate.json); logs `private/gate/`):
+
+| Step | Exit | Counts |
+| --- | ---: | --- |
+| submodules, fmt, clippy | 0 / 0 / 0 | |
+| rust-suite | 0 | 789 units, 11,349 passed, 0 failed, 25 ignored |
+| probes `reevaluation_probe`, `reevaluation_followup` | 0 / 0 | |
+| lean (all; proof root changed) | 0 | 677 audits passed |
+| python | 0 | 933 tests OK |
+| provider package build / verify-all / verify | 0 / 0 / 0 | 5 packages verified |
+| provider-test | 0 | 224 passed, 0 failed |
+| provider fmt / clippy | 0 / 0 | |
+
+Targeted checks before the gate: `cargo test -p qcore-c-gateway --test
+out_param_on_return_init --test adversarial_never_safe` (6 + 5 passed),
+`-p qcore-contract --test written_on_return` (5 passed), the unit tests of
+`return_correlated_write` (3) and `source_observations` (3); `gate_lean.py`
+on the new module (0, 16 theorems audited); Windows-target Clippy
+(`cargo clippy --target x86_64-pc-windows-msvc -p qcore-c-gateway -p
+qcore-contract -p qcore-schemas --lib --test out_param_on_return_init --test
+written_on_return -- -D warnings`, 0); LLP64 scan (`0 counted, 0 found`);
+`providers/contracts.py sync` / `check` (0 / 0); `package.py checkers` (0);
+`apply_amendments.py --check` (0); `check_report_hygiene.py` (0).
 
 ## 7. Findings and follow-ups
 
