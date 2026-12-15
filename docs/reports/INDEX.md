@@ -830,6 +830,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-43-loopwindows-lend-class-mapping-unchecked](fq-43-loopwindows-lend-class-mapping-unchecked/README.md) | FQ-43: LOOPWINDOWS-LEND-CLASS-MAPPING-UNCHECKED |
 
+| [fq-44-abi-duplicate-typedef-reading](fq-44-abi-duplicate-typedef-reading/README.md) | FQ-44: a typedef name recorded twice composes to one exact reading |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |

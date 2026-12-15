@@ -1,0 +1,158 @@
+{
+  "lean_audit": "AuditDuplicateTypedefReading.lean",
+  "lean_module": "QCore.DuplicateTypedefReading",
+  "module": "duplicate_typedef_reading",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 16,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "ReadingKind",
+          "name": "first"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "ReadingKind",
+          "name": "second"
+        }
+      ],
+      "lean_fn": "composeTwo",
+      "lean_output_type": "Outcome",
+      "name": "compose_two",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "vaList",
+          "id": "va_list_then_va_list",
+          "input": {
+            "first": "vaList",
+            "second": "vaList"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "va_list_then_uint",
+          "input": {
+            "first": "vaList",
+            "second": "uint"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "va_list_then_aggregate",
+          "input": {
+            "first": "vaList",
+            "second": "aggregate"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "va_list_then_unread",
+          "input": {
+            "first": "vaList",
+            "second": "unread"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "uint_then_va_list",
+          "input": {
+            "first": "uint",
+            "second": "vaList"
+          }
+        },
+        {
+          "expected": "uint",
+          "id": "uint_then_uint",
+          "input": {
+            "first": "uint",
+            "second": "uint"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "uint_then_aggregate",
+          "input": {
+            "first": "uint",
+            "second": "aggregate"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "uint_then_unread",
+          "input": {
+            "first": "uint",
+            "second": "unread"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "aggregate_then_va_list",
+          "input": {
+            "first": "aggregate",
+            "second": "vaList"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "aggregate_then_uint",
+          "input": {
+            "first": "aggregate",
+            "second": "uint"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "aggregate_then_aggregate",
+          "input": {
+            "first": "aggregate",
+            "second": "aggregate"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "aggregate_then_unread",
+          "input": {
+            "first": "aggregate",
+            "second": "unread"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "unread_then_va_list",
+          "input": {
+            "first": "unread",
+            "second": "vaList"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "unread_then_uint",
+          "input": {
+            "first": "unread",
+            "second": "uint"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "unread_then_aggregate",
+          "input": {
+            "first": "unread",
+            "second": "aggregate"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "unread_then_unread",
+          "input": {
+            "first": "unread",
+            "second": "unread"
+          }
+        }
+      ]
+    }
+  ]
+}
