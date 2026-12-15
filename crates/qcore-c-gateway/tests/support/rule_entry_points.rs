@@ -411,6 +411,15 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
             "switch-conditional-leak-on-one-case",
         ],
     },
+    // --- Card SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS (rule 11rb) ---
+    RuleEntryPoint {
+        rule_id: "11rb",
+        entry_point: "status_witness::edge_reads",
+        adversarial_case_ids: &[
+            "relational-static-status-witness",
+            "relational-loop-rewritten-status",
+        ],
+    },
 ];
 
 /// Assert that every rule in `qcore_c_gateway::gateway_rules::REGISTRY` is

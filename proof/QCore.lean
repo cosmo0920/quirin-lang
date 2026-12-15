@@ -649,6 +649,7 @@ import QCore.SourceLoop
 import QCore.SourceProfileWitness
 import QCore.SourceRecord
 import QCore.SourceReviewObservations
+import QCore.SourceReviewStatusWitness
 import QCore.SourceRootAdmission
 import QCore.SourceValidation
 import QCore.Sr5Soundness
@@ -769,6 +770,7 @@ import QCore.Vectors.ReturnExpressionEvaluationVectors
 import QCore.Vectors.ScalarGlobalAndMemberAddrVectors
 import QCore.Vectors.ScalarNoOpAliasReadVectors
 import QCore.Vectors.ScalarStatementFormsVectors
+import QCore.Vectors.SourceReviewStatusWitnessVectors
 import QCore.Vectors.StatementExpressionsVectors
 import QCore.Vectors.SwitchConditionalVectors
 import QCore.Vectors.TokenStepAdjacencyVectors

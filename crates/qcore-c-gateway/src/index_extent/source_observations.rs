@@ -64,6 +64,7 @@ pub(crate) fn collect(
                 for name in names {
                     let mut review = Review {
                         contracts,
+                        witnesses: BTreeSet::new(),
                         arrays: BTreeSet::new(),
                         writes: BTreeMap::new(),
                         observations: BTreeSet::new(),
@@ -86,6 +87,7 @@ pub(crate) fn collect(
                         );
                         continue;
                     };
+                    review.witnesses = protected_witnesses(body);
                     review.walk(body, &mut State::default());
                     if !review.writes.is_empty() {
                         if target.is_none() {
@@ -141,6 +143,104 @@ pub(crate) fn collect(
             .join()
             .map_err(|_| "source review worker panicked".to_owned())?
     })
+}
+
+/// Card SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS (rule 11rb): the locals of a
+/// body that [`status_witness::admitted`](crate::status_witness::admitted)
+/// keeps as status witnesses: automatic (a `VarDecl` with no storage class),
+/// not `volatile`, and never the base of a `&` anywhere in the body. Nothing
+/// but a statement naming such a variable can change it, and the walk reads
+/// every such statement.
+fn protected_witnesses(body: &Value) -> BTreeSet<String> {
+    fn visit<'a>(
+        node: &'a Value,
+        locals: &mut BTreeMap<&'a str, (bool, bool)>,
+        taken: &mut BTreeSet<&'a str>,
+    ) {
+        match kind(node) {
+            "VarDecl" => {
+                if let Some(id) = node["id"].as_str() {
+                    locals.insert(
+                        id,
+                        (
+                            node["storageClass"].as_str().is_none(),
+                            qual(node).contains("volatile"),
+                        ),
+                    );
+                }
+            }
+            "UnaryOperator" if node["opcode"] == "&" => {
+                if let Some(id) = kids(node).next().and_then(lvalue_base_id) {
+                    taken.insert(id);
+                }
+            }
+            _ => {}
+        }
+        for child in crate::typed_c_ast::children(node) {
+            visit(child, locals, taken);
+        }
+    }
+    let (mut locals, mut taken) = (BTreeMap::new(), BTreeSet::new());
+    visit(body, &mut locals, &mut taken);
+    locals
+        .into_iter()
+        .filter(|(id, (automatic, volatile))| {
+            crate::status_witness::admitted(crate::status_witness::WitnessDecl {
+                automatic: *automatic,
+                volatile: *volatile,
+                address_taken: taken.contains(id),
+            })
+        })
+        .map(|(id, _)| id.to_owned())
+        .collect()
+}
+
+/// Card SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS (rule 11rb): every variable a
+/// statement may write: an assignment's, compound assignment's or
+/// increment's variable, a variable whose address is taken, and a declared
+/// variable.
+fn assigned_ids(node: &Value, out: &mut BTreeSet<String>) {
+    match kind(node) {
+        "BinaryOperator" if node["opcode"] == "=" => {
+            if let Some(id) = kids(node).next().and_then(lvalue_base_id) {
+                out.insert(id.to_owned());
+            }
+        }
+        "CompoundAssignOperator" => {
+            if let Some(id) = kids(node).next().and_then(lvalue_base_id) {
+                out.insert(id.to_owned());
+            }
+        }
+        "UnaryOperator" if matches!(node["opcode"].as_str(), Some("++" | "--" | "&")) => {
+            if let Some(id) = kids(node).next().and_then(lvalue_base_id) {
+                out.insert(id.to_owned());
+            }
+        }
+        "VarDecl" => {
+            if let Some(id) = node["id"].as_str() {
+                out.insert(id.to_owned());
+            }
+        }
+        _ => {}
+    }
+    for child in crate::typed_c_ast::children(node) {
+        assigned_ids(child, out);
+    }
+}
+
+/// Card SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS (rule 11rb): the walk reads a
+/// loop body once, from the incoming state, so a status recorded before the
+/// loop would reach a later pass although a statement of the loop rewrote its
+/// witness. On loop entry, every status whose witness the loop's statements
+/// (`parts`: condition, increment and body) may write is dropped.
+fn drop_loop_written_statuses(parts: &[Value], state: &mut State) {
+    let mut assigned = BTreeSet::new();
+    for part in parts {
+        assigned_ids(part, &mut assigned);
+    }
+    state
+        .statuses
+        .retain(|id, _| crate::status_witness::survives_loop_entry(assigned.contains(id)));
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -273,6 +373,9 @@ fn lvalue_base_id(node: &Value) -> Option<&str> {
 
 struct Review<'a> {
     contracts: &'a ResourceContracts,
+    /// Card SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS: [`protected_witnesses`]
+    /// of the body.
+    witnesses: BTreeSet<String>,
     arrays: BTreeSet<String>,
     writes: BTreeMap<usize, String>,
     observations: BTreeSet<(usize, ObservationKind, String)>,
@@ -558,6 +661,7 @@ impl Review<'_> {
                 }
             }
             ("WhileStmt", [condition, body]) => {
+                drop_loop_written_statuses(children, state);
                 self.walk(condition, state);
                 let incoming = state.clone();
                 let saved_break = self.break_exit.take();
@@ -570,6 +674,7 @@ impl Review<'_> {
                 }
             }
             ("DoStmt", [body, condition]) => {
+                drop_loop_written_statuses(children, state);
                 let saved_break = self.break_exit.take();
                 self.walk(body, state);
                 let break_exit = std::mem::replace(&mut self.break_exit, saved_break);
@@ -624,7 +729,16 @@ impl Review<'_> {
                 // Preserve the incoming possibility around a possibly skipped assignment.
                 let incoming = state.clone();
                 let saved_break = self.break_exit.take();
-                for child in children {
+                // A `for` initializer runs once, before the first pass; Clang
+                // keeps an absent one as an empty child, so it is child 0.
+                let once = usize::from(node_kind == "ForStmt").min(children.len());
+                for child in &children[..once] {
+                    self.walk(child, state);
+                }
+                if node_kind != "SwitchStmt" {
+                    drop_loop_written_statuses(&children[once..], state);
+                }
+                for child in &children[once..] {
                     self.walk(child, state);
                 }
                 let break_exit = std::mem::replace(&mut self.break_exit, saved_break);
@@ -789,8 +903,14 @@ impl Review<'_> {
         } else {
             status
         };
+        // Card SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS (rule 11rb): a call
+        // tested where it stands is its own witness; a named status is read
+        // only through a protected witness (loop entry already dropped one
+        // the loop may rewrite).
         let result = self.call_outputs(status_node).or_else(|| {
-            decl_ref(status_node).and_then(|(id, _, _)| state.statuses.get(id).cloned())
+            decl_ref(status_node)
+                .filter(|(id, _, _)| self.witnesses.contains(*id))
+                .and_then(|(id, _, _)| state.statuses.get(id).cloned())
         });
         if let Some((callee, outputs)) = result
             && let Some(relational) = self.contracts.relational_contract(&callee)
