@@ -128,4 +128,5 @@ elsewhere; it was not read into this change.
 | same, `--target x86_64-pc-windows-msvc` | 0 | `private/fq60-clippy-win.log` |
 | LLP64 fixture scan (and `--strict`) over both changed files | 0 | 0 counted, 0 found |
 | `apply_amendments.py --check` | 0 | |
-| scoped card gate (`gate_scope.py --base 3c96189ec`) | see below | `private/gate/` |
+| scoped card gate (`gate_scope.py --base 3c96189ec`, at `9df970581`) | 0 | 9 steps passed: fmt, clippy (3 lanes), python 933 tests OK, rust-suite 239 units / 2899 passed / 0 failed / 9 ignored (3310.6 s), both re-evaluation probes; `private/gate/gate.json` |
+| `gate_slot.py lean -- check_lean_audits.py` | 0 | 673 Lean audits passed (no proof change); `private/fq60-lean-audits.log` |
