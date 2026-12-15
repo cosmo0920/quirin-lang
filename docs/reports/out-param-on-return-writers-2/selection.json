@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "name": "out-param-on-return-writers-2",
+  "description": "Units calling the writers card OUT-PARAM-ON-RETURN-WRITERS-2 declares return-correlated writes for.",
+  "groups": [
+    {"library": "fluent_bit", "label": "fluent_bit", "files": ["src/flb_input_chunk.c", "src/opentelemetry/flb_opentelemetry_otlp_json.c"]},
+    {"library": "chunkio", "label": "chunkio", "files": ["lib/chunkio/src/cio_file.c", "lib/chunkio/src/cio_memfs.c"]},
+    {"library": "cmetrics", "label": "cmetrics", "files": [
+      "lib/cmetrics/src/cmt_encode_opentelemetry.c",
+      "lib/cmetrics/src/cmt_encode_prometheus.c",
+      "lib/cmetrics/src/cmt_encode_prometheus_remote_write.c",
+      "lib/cmetrics/src/cmt_otlp_metadata.c"
+    ]},
+    {"library": "librdkafka", "label": "librdkafka", "files": ["lib/librdkafka-2.15.0/src/rdkafka_broker.c"]}
+  ]
+}
