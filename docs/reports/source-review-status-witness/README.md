@@ -20,7 +20,12 @@ non-`volatile`, never-address-taken local. On entry to a `while`, `do` or
 call tested where it stands stays its own witness. The rule only narrows and
 moves no custody verdict. In the locked suite, 7 of 8 controls move from
 `Safe` to `Unknown` on the review row, and all 6 honest shapes stay `Safe`.
-MEASUREMENT-PENDING.
+Measured at Fluent Bit `26af7778b`, no review row and no custody verdict
+moves. A Clang-AST pre-filter over the 125 units that call a C04.13 out-slot
+callee found no `static`, `volatile`, address-taken or parameter witness. It
+found loop-rewritten statuses in 18 units, and the base and tip reports over
+those units are byte-identical. The gap is closed without a measured
+Fluent Bit row having depended on it.
 
 ## 1. Check before building
 
@@ -137,11 +142,94 @@ covered when that order is fixed.
 
 ## 5. Measured verdict movement
 
-MEASUREMENT-PENDING
+**Units.** The C04.13 source-review path acts only at a call to a callee with
+a return-code disposition that gives an out slot `resource_out`. There are 44
+such callees in `providers/*/contracts`. A `git grep` at `26af7778b` in the
+read-only checkout, excluding tests, benchmarks and examples, finds 125
+calling units in the compile database and in a profile library
+(`private/measure/selection.json`: `fluent_bit` 117, `cmetrics` 3, `ctraces`
+2, `librdkafka` 3). Ten units are left out: 7 are absent from the production
+compile database, and the 3 `lib/cprofiles` units belong to no profile
+library. A first `quirin-audit current` over all 125 units, with the base
+binary, ran 72 minutes without finishing. It held the only audit slot ahead
+of queued gates, so I stopped it; it is discarded as evidence.
+
+**Pre-filter.** `private/measure/prefilter.json` holds the scan, from a script
+kept outside the tree. It ran `clang -ast-dump=json` with each unit's
+production compile command. For every function defined in the unit's main
+file, it records each variable assigned a C04.13 out-slot callee's result.
+It flags a variable that is not a local with no storage class, is
+`volatile`, has its address taken, or is written by a loop that does not
+contain the recording. That over-approximates every shape rule 11rb narrows.
+Result: 0 errors over 125 units. No `static`, file-scope, `volatile`,
+address-taken or parameter status occurs. 18 units (19 functions) hold a
+status that a later loop rewrites (`private/measure/selection-narrow.json`:
+`fluent_bit` 16, `cmetrics` 1, `ctraces` 1).
+
+**Before and after.** Both runs used `quirin-audit current` (release) over
+those 18 units of a fresh `quirin-audit prepare` checkout at `26af7778b`
+(`private/fb-26af7778b`). The checker packages were built by
+`providers/package.py checkers` from this tree; no provider changes here.
+"Before" is the binary built at the base `a93db4269`
+(`private/measure/bin-base`, SHA-256 `2adb09b5…`), and "after" is the one
+built at `77da7debb` (`private/measure/bin-tip`, `b6c05958…`).
+
+| Figure | Base | Card |
+| --- | --- | --- |
+| Functions | 537 `[Safe=107 Pending=5 Unknown=419 Unsafe=6]` | same |
+| Source-review observations | 283 | 283 |
+| Functions carrying one | 65 | 65 |
+| Review rows moved | | **0** |
+| Custody verdicts moved | | **0** |
+
+The two `diag.json` reports are byte-identical, SHA-256
+`972fee0433afd8e840d64d05b2ea9dd0883aa965bb26633ebe56bbcf0c1d39a7`;
+selection `978388505af95518d2f591a3f9e3f3c06c9f0c5f8af9f70e578226f176b7c8ab`.
+The 19 flagged functions keep identical rows: 4 carry no observation before
+or after, and 15 keep their existing observations. So in these units no
+loop-entry edge read a dropped status to discharge a slot that was otherwise
+missing. The flagged statuses (for example `ret = flb_pack_json(…)`, `ret =
+cmt_mpack_consume_string_tag(…)`) were discharged, if at all, on edges before
+the rewriting loop, which this card leaves alone. That explanation was not
+checked function by function; the measured fact is the identical report.
+Limitation: callees whose disposition the unit derives
+by rule 12s forwarding, and callers reached only through them, are outside
+the grep's name list.
 
 ## 6. Gates
 
-GATE-PENDING
+Scoped card gate on `34aa5ad22` (`sh …/private/toolchain/env.sh python3
+scripts/gate_scope.py --base a93db4269 --out …/private/gate`), exit 0
+([gate.json](gate.json); logs `private/gate/`):
+
+| Step | Exit | Counts |
+| --- | ---: | --- |
+| submodules | 0 | 1 checked |
+| fmt / clippy | 0 / 0 | |
+| lean (all; proof root changed) | 0 | 683 audits |
+| python | 0 | 938 tests OK |
+| rust-suite | 0 | 791 units, 11,381 passed, 0 failed, 25 ignored |
+| probes `reevaluation_probe`, `reevaluation_followup` | 0 / 0 | |
+
+The rust-suite waited 58m45s for its slot, partly behind this card's own
+full-selection audit (§5), which was then stopped. Targeted checks before the
+gate:
+
+- `cargo test -p qcore-c-gateway --lib -- status_witness source_observations`:
+  5 passed.
+- `--test source_review_status_witness --test adversarial_never_safe`: 4 + 6
+  passed.
+- `gate_lean.py` on the new module and audit: 0, 1 audit file.
+- Host Clippy, and Windows-target Clippy (`cargo clippy --target
+  x86_64-pc-windows-msvc -p qcore-c-gateway --lib --test
+  source_review_status_witness --test adversarial_never_safe -- -D
+  warnings`): 0 / 0.
+- LLP64 scan over the changed test paths: `0 counted, 0 found`.
+- `gen_decision_vectors.py --check`, `gen_rule_docs.py --check` (322 rule
+  files) and `gateway_verdicts.py check --base a93db4269` (41 locks): 0 / 0 /
+  0.
+- `test_adversarial_enrollment`: 8 OK.
+- `apply_amendments.py --check`, `check_report_hygiene.py`: 0 / 0.
 
 ## 7. Findings and follow-ups
 
