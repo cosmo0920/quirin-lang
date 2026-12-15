@@ -344,6 +344,14 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
         entry_point: "untracked_member_store::withholds",
         adversarial_case_ids: &["untracked-member-store-adopted-then-released"],
     },
+    RuleEntryPoint {
+        rule_id: "13za",
+        entry_point: "legacy_c::Parser::parse_if_chain",
+        adversarial_case_ids: &[
+            "else-if-chain-middle-arm-leak",
+            "else-if-chain-then-release-again",
+        ],
+    },
 ];
 
 /// Assert that every rule in `qcore_c_gateway::gateway_rules::REGISTRY` is

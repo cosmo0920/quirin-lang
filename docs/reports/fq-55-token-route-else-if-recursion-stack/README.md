@@ -194,6 +194,16 @@ Rust binding and controls (`token_route_nesting::tests`):
 * `lean_arm_bound_is_the_rust_bound`: `armBound` equals
   `IF_CHAIN_ARM_BOUND`.
 
+Adversarial enrollment (rule 13za, `tests/fixtures/adversarial_never_safe.json`,
+`tests/support/rule_entry_points.rs`, entry point
+`legacy_c::Parser::parse_if_chain`):
+
+* `else-if-chain-middle-arm-leak`: the third of five arms returns without
+  releasing the allocation, so the result must not be `Safe`.
+* `else-if-chain-then-release-again`: every arm of an unbraced chain
+  releases or consumes the allocation, and the statement after the chain
+  releases it again, so the result must not be `Safe`.
+
 The token route is not added to `QCore.DeepAstTransports.transports`. That
 list is the inventory of Clang JSON transports (rules 13q and 13r), and the
 token route parses no Clang JSON. Its own bound has its own module, which
@@ -230,7 +240,8 @@ Section filled in by the gate commit.
 * **Files likely to conflict:** `crates/qcore-c-gateway/src/legacy_c.rs` (the
   `if` arm of `parse_statement`, `Parser` fields, `LegacyCError`),
   `legacy_cfg_builder.rs`, `legacy_probe_state.rs`, `lib.rs` (one `mod`
-  line), and the generated `proof/QCore.lean`, `proof/AuditAll.lean`,
+  line), `tests/fixtures/adversarial_never_safe.json` and
+  `tests/support/rule_entry_points.rs` (appended entries), and the generated `proof/QCore.lean`, `proof/AuditAll.lean`,
   `docs/agents/gateway.md`, `docs/agents/README.md` and
   `docs/reports/INDEX.md`.
 * **History.** The branch keeps a temporary WIP commit (`441fd8075`) that is

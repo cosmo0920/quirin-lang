@@ -525,6 +525,38 @@
         "74aa",
         "QCore.UntrackedMemberStore"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "int subject(int x) { void *p; p = q_alloc(); if (x == 0) { q_free(p); return 0; } else if (x == 1) { q_free(p); return 1; } else if (x == 2) { return 2; } else if (x == 3) { q_free(p); return 3; } else { q_free(p); } return -1; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "else-if-chain-middle-arm-leak",
+      "origin": "FQ-55 rule 13za",
+      "reason": "The chain read in a loop keeps every arm: the third arm returns without releasing the allocation, a leak on that path whichever order the arms are folded in.",
+      "rule_refs": [
+        "13za",
+        "QCore.TokenRouteIfChain"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "int subject(int x) { void *p; p = q_alloc(); if (x == 0) q_free(p); else if (x == 1) q_free(p); else if (x == 2) q_transfer(p); else q_free(p); q_free(p); return x; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "else-if-chain-then-release-again",
+      "origin": "FQ-55 rule 13za",
+      "reason": "Every arm of the unbraced chain, the final else included, releases or consumes the allocation; the statement after the chain releases it again. The chain's continuation is every arm's successor, so the second release is reached.",
+      "rule_refs": [
+        "13za",
+        "QCore.TokenRouteIfChain"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",
