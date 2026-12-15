@@ -1526,6 +1526,10 @@ pub fn expected_clauses(
                 name(*item)?,
                 name(*holder)?
             ),
+            Premise::DescriptorKind(position) => format!(
+                "ensures normal resource_kind({}, descriptor)",
+                name(*position)?
+            ),
             Premise::CallbackInvoked {
                 callback,
                 arguments,
@@ -1792,9 +1796,10 @@ mod tests {
         // readers name the built-in lookup premise's read statement (115).
         // Card FQ-32: the library-value premise on the four handshake and
         // I/O calls (119). Card OPENSSL-CLIENT-CERT-ENGINE-SETTER:
-        // SSL_CTX_set_client_cert_engine names the two engine premises (121
-        // together).
-        assert_eq!(refused, 121);
+        // SSL_CTX_set_client_cert_engine names the two engine premises (121).
+        // Card FQ-34: SSL_set_fd names the BIO free, ex_data and built-in BIO
+        // method premises (124 together).
+        assert_eq!(refused, 124);
     }
 
     #[test]
@@ -3281,8 +3286,8 @@ mod tests {
         }
         // The audit's count: the 29 declarations this card premised and
         // SSL_CTX_use_certificate_chain_file; card MISSING-CONTRACTS-53 adds
-        // EVP_default_properties_is_fips_enabled.
-        assert_eq!(runs, 31);
+        // EVP_default_properties_is_fips_enabled; card FQ-34 adds SSL_set_fd.
+        assert_eq!(runs, 32);
         for documented in DOCUMENTED {
             let audited = EX_DATA_AUDIT.iter().any(|(f, _)| *f == documented.function);
             if creates_or_frees(documented.shape) {

@@ -3093,6 +3093,25 @@ fn load_function_in(
             }
         }
     }
+    // Card FQ-34 (OPENSSL-DESCRIPTOR-RETENTION, §C04.14, rule 12t): the kind
+    // of a retained `i32` borrowed position is the retention's, not the
+    // position's: a borrowed position carries no obligation, so the kind
+    // moves into the retention (`Retention::descriptor`), and the custody
+    // contract keeps the plain borrowed `i32` every other consumer reads. A
+    // kind on any other borrowed position still rejects (`check_kinds`).
+    let mut retained_descriptors = BTreeSet::new();
+    for (retained, _, _) in &retentions {
+        let Some(&position) = names.get(retained.as_str()) else {
+            continue;
+        };
+        if parameter_kinds[position] == Some(ResourceKind::Descriptor)
+            && parameters[position] == Some(ResourceParameterMode::Borrowed)
+            && parameter_types[position] == "i32"
+        {
+            parameter_kinds[position] = None;
+            retained_descriptors.insert(retained.clone());
+        }
+    }
     // Card CG23-RELATIONAL-POSTCONDITIONS: one parameter vector per exit
     // class, each finished by the same checks as a plain declaration.
     let relational_classes = if conditional.is_empty() {
@@ -3587,6 +3606,7 @@ fn load_function_in(
             &parameter_types,
             &parameter_kinds,
             &names,
+            &retained_descriptors,
         )?;
         // Card FB-EVENT-LOOP-RETENTION-AND-REGISTRATION (§C04.14, rule 12t).
         let (path_declared, removals_declared) = retained_by::paths_and_removals(

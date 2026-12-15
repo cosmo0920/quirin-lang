@@ -760,6 +760,55 @@ contract {
     ensures normal resource_return_none();
 };
 
+// SSL_set_fd: https://docs.openssl.org/1.0.2/man3/SSL_set_fd/ (also 3.5,
+// 1.1.1). No HISTORY entry. DESCRIPTION (3.5): it "sets the file descriptor
+// fd as the input/output facility for the TLS/SSL (encrypted) side of ssl";
+// "a socket BIO is automatically created to interface between the ssl and
+// fd". Pinned prototype: `int SSL_set_fd(SSL *s, int fd)`.
+// Card FQ-34 (OPENSSL-DESCRIPTOR-RETENTION, C04.14): the SSL keeps using the
+// caller's descriptor and never closes it: the socket (QUIC: datagram) BIO is
+// made with `BIO_set_fd(bio, fd, BIO_NOCLOSE)` and installed as both the
+// read and the write BIO (SSL_set_fd, ssl_lib.c:1710-1731 at 3.5.5). So `fd`
+// stays the caller's (`resource_borrowed`), carries its `descriptor` kind,
+// and is retained by `s`: the caller must keep it open until the SSL is
+// freed. A failed call (returns 0) installs nothing; the retention is read
+// in every case, the cautious reading.
+// Installing the BIO frees the SSL's previous read and write BIO chains
+// (SSL_set_bio, SSL_set0_rbio, SSL_set0_wbio: BIO_free_all; the record
+// layer's tls_set1_bio drops its reference, tls_common.c:1995 at 3.5.5; a
+// QUIC connection's quic_set0_net_rbio/wbio, quic_impl.c:1141-1180), which
+// runs those BIOs' callbacks, methods' destroy functions and ex_data free
+// callbacks, as BIO_free does; removing the output buffering BIO first
+// (BIO_pop) forwards a BIO_CTRL_POP through the buffer BIO's ctrl to the old
+// write BIO (bf_buff.c), its callbacks and method ctrl. The new BIO is of a
+// built-in method (BIO_s_socket, BIO_s_datagram), under
+// `openssl_builtin_bio_methods`, and its creation runs the BIO class's
+// ex_data new callbacks.
+extern fn SSL_set_fd(s: ptr<mut, u8>, fd: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.0.2");
+    requires resource_premise(openssl_bio_free_callbacks,
+        quant all #b in #of(BIO, #args) | #chain(#bios(#of(SSL, #args))): #b in #freed
+        -> #ex_data_free(BIO) |-> #inert);
+    requires resource_premise(openssl_ex_data_callbacks,
+        quant all #o in #created | #copied | #freed: #ex_data(#class(#o)) |-> #inert);
+    requires resource_premise(openssl_builtin_bio_methods,
+        quant all #b in #chain(#of(BIO, #args) | #bios(#of(SSL, #args))): #method(#b) in #builtin
+        -> #fns(#b) |-> #inert
+        && quant all #f in #fns(#b): #in_turn(#f, #ssl_of(#b) \ #args) |-> #inert);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_kind(fd, descriptor);
+    ensures normal resource_retained_by(fd, s);
+    ensures normal resource_callback_slot_invoked(s, bio_st.bio_callback_ex, _, _, supplied_nullable, _, _, _, _, supplied_nullable);
+    ensures normal resource_callback_slot_invoked(s, bio_st.bio_callback, _, _, supplied_nullable, _, _, _);
+    ensures normal resource_callback_slot_invoked(s, bio_method_st.meth_ctrl, _, _, _, _);
+    ensures normal resource_callback_slot_invoked(s, bio_method_st.meth_destroy, _);
+    ensures normal resource_return_none();
+};
+
 // SSL_get_certificate: https://docs.openssl.org/3.0/man3/SSL_get_certificate/
 // (also 3.5; no page at 1.1.1 or 1.0.2), so the bound is the oldest series
 // checked that documents it. DESCRIPTION (3.5): it "returns a pointer to an

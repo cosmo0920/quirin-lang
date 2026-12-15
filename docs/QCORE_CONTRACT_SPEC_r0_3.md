@@ -980,7 +980,7 @@ contract {
 
 ##### Grammar, withholding, and outlives obligation
 
-- **Placement (`G05`, total-or-reject):** `P` and any parameter holder `H` are distinct depth-1 `resource_borrowed` pointers with no kind (`H` may also be the keyword `global`, `result` under `C04.14.2`, or a holder path `FORMAL.FIELD...` under `C04.14.3`; a parameter named `global` rejects the module). Each `P` is retained at most once and each `H` reset at most once; the clauses stand beside plain parameter/result modes and revision markers (plus `C04.16` derived out slots and `C04.19` callbacks where admitted).
+- **Placement (`G05`, total-or-reject):** `P` and any parameter holder `H` are distinct depth-1 `resource_borrowed` pointers with no kind (`P` may instead be a retained descriptor, below; `H` may also be the keyword `global`, `result` under `C04.14.2`, or a holder path `FORMAL.FIELD...` under `C04.14.3`; a parameter named `global` rejects the module). Each `P` is retained at most once and each `H` reset at most once; the clauses stand beside plain parameter/result modes and revision markers (plus `C04.16` derived out slots and `C04.19` callbacks where admitted).
 - **Withheld from the function map (`ResourceContracts::retaining`):** A retained pointer is **never** reduced to a plain `resource_borrowed` call and forgotten. The loader validates the declaration in full and withholds it from the ordinary function map so any consumer unaware of retention treats the callee as uncontracted (`Unknown`).
 - **Outlives requirement and verdict standing:** The caller keeps custody of `P`, and a retention-aware consumer `MUST` prove that `P`'s object outlives `H` (or that `H` is destroyed, reset, or has its registration removed before `P` is released). Otherwise the verdict is `Unknown` (or `Pending` if gated solely on a human-resolvable hold), **never `Safe`**. Releasing `P` while held refuses as **`retention-released-while-held`** (`Unknown`, **never `Unsafe`**, because the caller alone does not prove `H` subsequently dereferences the dangling pointer).
 
@@ -997,6 +997,26 @@ Route G discharges `resource_retained_by(P, H)` in exactly five cases, refusing 
 | **Program-lifetime holder `H = global`** | Admits **only** static storage and null pointer constants; every other `P` is `retention-undecided`. |
 
 Caller-supplied holders (formals) and unnameable actuals refuse (`retention-undecided`); retentions join by set union across control-flow merges and are **not** forwarded into W4 summaries. Retaining declarations obey `C04.1` ABI and `C06.2` pin gates (unvalidated against C bodies in general under `RETAINED-BY-BODY-CHECK`, save for the guard check of `C04.14.1`).
+
+##### Retained descriptors
+
+A holder may keep a caller's **descriptor** rather than a pointer (`SSL_set_fd`: the SSL reads and writes `fd` through a socket BIO made with `BIO_NOCLOSE` and never closes it):
+
+```qv
+extern fn SSL_set_fd(s: ptr<mut, u8>, fd: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_kind(fd, descriptor);
+    ensures normal resource_retained_by(fd, s);
+    ensures normal resource_return_none();
+};
+```
+
+- **Grammar (`G05`, total-or-reject):** `P` may be an `i32` parameter whose mode is `resource_borrowed` and which carries `resource_kind(P, descriptor)`. That kind is the retention's: the loader moves it into the retention (`Retention::descriptor`), and the custody contract keeps a plain borrowed `i32`. A retained descriptor takes no `C04.14.1` guard and is never a holder, a holder path's retained object or a removal's; a `descriptor` kind on any other borrowed position, an `i32` retained without its kind, and any other kind on a retained `i32` reject the module. Every other placement rule of `C04.14` is unchanged.
+- **Decision (gateway rule 12t, card `FQ-34`):** The actual is read as a **descriptor name only**: an unrebound formal declared once that this body holds no custody of (the caller's descriptor, `CallerObject`) or one live descriptor identity the body tracks (`Tracked`). Every other spelling is `retention-undecided`. In particular an integer constant is **never** a null pointer constant or static storage: `0` is standard input, an open descriptor, so the null-constant and static rows of the table above do not apply, and the `global` holder never holds a descriptor. Decided actuals go through the table unchanged: closing a held descriptor refuses as `retention-released-while-held` (never `Unsafe`), and a tracked holder still holding at an exit refuses.
+- **Declared borrow:** A tracked descriptor passed to a declaration that retains a descriptor is a borrow of a declared callee (`C04.6` rule 5), read under the callee's own name; a tracked descriptor passed to any other retaining declaration is refused as before (follow-up `RETAINING-CALL-DESCRIPTOR-BORROW`).
 
 <a id="c04141-guarded-retentions"></a>
 ##### C04.14.1. Guarded retentions
@@ -1083,7 +1103,7 @@ Without adding `.qv` syntax, gateway rule 70 derives path-retention summaries au
 - **Body pattern:** When an uncontracted C body in the analyzed unit otherwise validates with all formals `resource_borrowed` and `resource_return_none()`, each store `F->m[.n...] = q` of an unrebound object-pointer formal `q` into a member of unrebound formal `F` (inside `*F`) is recorded as `resource_retained_by(q, F.m[.n...])`, alongside the set of **overwritten paths** of all admitted pointer stores into formal members (storing a `fnptr` records an overwritten path with zero retention).
 - **In-unit application:** The derived retention summary is installed in that unit's retaining table (withheld from the plain function map; never overriding a declared contract; never exported across units). At each call site, rule 12t checks every derived retention **and** verifies that every overwritten path resolves to a stable path holder of the caller (`P-HOLDER-PATH-STABLE`, lifting rule 10v's `P-CG11-CALLER-SLOT` up one frame), refusing (`retention-undecided`, `Unknown`) otherwise. Callers do not forward retentions into their own summaries.
 
-> **Implementation & Provenance.** Gateway rules 12t, 12w, 13e, 70. Lean models: `QCore.RetainedBy`, `QCore.RetentionNullConstant`, `QCore.RetentionStaticObject`, `QCore.RetentionGuard`, `QCore.ReferenceResult`, `QCore.RetentionPath`, `QCore.MemberStoreRetention`. Cards: `CALLEE-RETENTION-CLASS1`, `RETENTION-NULL-CONSTANT-ACTUAL`, `FQ-13` (`RETENTION-FILE-SCOPE-OBJECT-ADDRESS`), `W43-ABI-ENUM-AND-CONST-PP`, `REFCOUNT-REFERENCE-RETURNING-DECLARATIONS`, `FB-EVENT-LOOP-RETENTION-AND-REGISTRATION`, `RETENTION-UNMATCHED-REMOVAL-POISONS`, `CG10-MEMBER-STORE-RETAINED-BY`.
+> **Implementation & Provenance.** Gateway rules 12t, 12w, 13e, 70. Lean models: `QCore.RetainedBy`, `QCore.RetentionNullConstant`, `QCore.RetentionStaticObject`, `QCore.RetentionDescriptor`, `QCore.RetentionGuard`, `QCore.ReferenceResult`, `QCore.RetentionPath`, `QCore.MemberStoreRetention`. Cards: `CALLEE-RETENTION-CLASS1`, `RETENTION-NULL-CONSTANT-ACTUAL`, `FQ-13` (`RETENTION-FILE-SCOPE-OBJECT-ADDRESS`), `FQ-34` (`OPENSSL-DESCRIPTOR-RETENTION`), `W43-ABI-ENUM-AND-CONST-PP`, `REFCOUNT-REFERENCE-RETURNING-DECLARATIONS`, `FB-EVENT-LOOP-RETENTION-AND-REGISTRATION`, `RETENTION-UNMATCHED-REMOVAL-POISONS`, `CG10-MEMBER-STORE-RETAINED-BY`.
 
 ---
 
@@ -1247,7 +1267,7 @@ ensures normal resource_return_kind(KIND);
 | `resource_owned`, `resource_consumed`, `resource_released` parameter | `descriptor`, `stream`, `directory`, `dynamic_library`; in-place kinds (`regex`, `thread_key`) on `resource_released` only ([C04.6.1](#c0461-in-place-kinds)) |
 | `resource_out` parameter | Pointer-carried kinds (`stream`, `directory`, `dynamic_library`); in-place kinds (`regex`, `thread_key`) as status-witnessed initializers ([C04.6.1](#c0461-in-place-kinds)); `descriptor` **only** via the canonical lowering of a descriptor slot cell ([C04.6.2](#c0462-descriptor-cells)) |
 | `resource_return_owned` result | `descriptor`, `stream`, `directory`, `dynamic_library`, `reference` (never an in-place kind) |
-| `resource_borrowed` parameter | **None** (borrowed parameters carry no obligation), *except* an in-place kind's `use` position ([C04.6.1](#c0461-in-place-kinds)) |
+| `resource_borrowed` parameter | **None** (borrowed parameters carry no obligation), *except* an in-place kind's `use` position ([C04.6.1](#c0461-in-place-kinds)) and a retained descriptor's `descriptor` ([C04.14](#c0414-retained-pointers), whose retention carries the kind) |
 | `resource_stored`, `resource_removed` parameter; `resource_return_reallocated`, derived, or `none` result | **None** — parent/child containment cascades and `realloc` replacement are specified exclusively for heap allocations |
 
 ##### Integer-carried identities (`descriptor`) and sentinel validity

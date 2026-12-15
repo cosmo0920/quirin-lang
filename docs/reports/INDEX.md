@@ -810,6 +810,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-33-openssl-client-cert-engine-setter](fq-33-openssl-client-cert-engine-setter/README.md) | FQ-33: OPENSSL-CLIENT-CERT-ENGINE-SETTER |
 
+| [fq-34-openssl-descriptor-retention](fq-34-openssl-descriptor-retention/README.md) | FQ-34: OPENSSL-DESCRIPTOR-RETENTION |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |

@@ -829,6 +829,38 @@
         "11ra",
         "QCore.OutSlotCallGlobalReach"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct st { int fd; }; int d_keep_fd(struct st *state, int fd); void d_reset(struct st *state); void subject(void) { struct st s; d_keep_fd(&s, 0); d_reset(&s); }",
+      "contracts": "clang_gap_retained_descriptor",
+      "entry": "subject",
+      "id": "retained-descriptor-constant-zero",
+      "origin": "rule 12t (card FQ-34)",
+      "reason": "A retained descriptor whose actual is the constant 0 names standard input, an open descriptor, not a null pointer constant: rule 12t's null-constant arm never applies to a descriptor, so the retention stays undecided.",
+      "rule_refs": [
+        "12t",
+        "QCore.RetentionDescriptor"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct st { int fd; }; int d_open(const char *path); int d_close(int fd); int d_keep_fd(struct st *state, int fd); void d_reset(struct st *state); void subject(void) { struct st s; int fd = d_open(\"x\"); if (fd < 0) return; d_keep_fd(&s, fd); d_close(fd); d_reset(&s); }",
+      "contracts": "clang_gap_retained_descriptor",
+      "entry": "subject",
+      "id": "retained-descriptor-closed-while-held",
+      "origin": "rule 12t (card FQ-34)",
+      "reason": "A tracked descriptor a frame holder retains is closed before the holder is reset: the close is refused (retention-released-while-held), never accepted.",
+      "rule_refs": [
+        "12t",
+        "QCore.RetentionDescriptor"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",

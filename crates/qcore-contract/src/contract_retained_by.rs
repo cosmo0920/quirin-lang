@@ -31,6 +31,12 @@
 //! parameter, `resource_borrowed`, at most once. No kind stands on either
 //! position. A declaration carrying either clause is withheld from the
 //! function map (the loader, [`super::load_resource_contract_sources`]).
+//!
+//! Card **FQ-34** (`OPENSSL-DESCRIPTOR-RETENTION`): `p` may instead name an
+//! `i32` parameter whose mode is `resource_borrowed` and which carries
+//! `resource_kind(p, descriptor)`: a descriptor the caller keeps and the
+//! holder uses (`SSL_set_fd`). The loader moves that kind into the retention
+//! (`Retention::descriptor`); such a retention takes no guard.
 
 use std::collections::BTreeMap;
 
@@ -394,6 +400,7 @@ pub(super) fn declaration(
     parameter_types: &[String],
     parameter_kinds: &[Option<ResourceKind>],
     names: &BTreeMap<&str, usize>,
+    retained_descriptors: &std::collections::BTreeSet<String>,
 ) -> Result<RetainingContract, String> {
     let index = |name: &str| {
         names
@@ -433,7 +440,21 @@ pub(super) fn declaration(
     };
     let mut declared = Vec::with_capacity(retentions.len());
     for (retained, holder, guard) in retentions {
-        let retained = position(retained, "retained pointer")?;
+        // Card FQ-34 (OPENSSL-DESCRIPTOR-RETENTION, §C04.14): a retained `i32`
+        // the caller keeps, whose `descriptor` kind the loader moved into the
+        // retention. It takes no guard (C04.14.1's in-unit body check reads a
+        // pointer's mentions), and its holder is read as any other's.
+        let descriptor = retained_descriptors.contains(retained);
+        if descriptor && guard.is_some() {
+            return Err(format!(
+                "a retained descriptor takes no guard (`{retained}`)"
+            ));
+        }
+        let retained = if descriptor {
+            index(retained)?
+        } else {
+            position(retained, "retained pointer")?
+        };
         if declared
             .iter()
             .any(|existing: &Retention| existing.retained == retained)
@@ -510,6 +531,7 @@ pub(super) fn declaration(
             retained,
             holder,
             guard,
+            descriptor,
         });
     }
     let mut reset = Vec::with_capacity(resets.len());

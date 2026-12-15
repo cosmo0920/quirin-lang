@@ -2720,6 +2720,7 @@ mod lifetime_cache_tests {
             retained: 0,
             holder: RetentionHolder::Parameter { index: 1 },
             guard: None,
+            descriptor: false,
         });
         env.insert_retaining("primitive", retained);
         let facts = current_lifetime_source(&env).unwrap();

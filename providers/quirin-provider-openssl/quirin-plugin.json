@@ -113,6 +113,7 @@
     { "module": "openssl/ssl_io.qv", "functions": ["SSL_get_error"], "package": "checkers/openssl-check" },
     { "module": "openssl/ssl_io.qv", "functions": ["SSL_read"], "package": "checkers/openssl-check" },
     { "module": "openssl/ssl_io.qv", "functions": ["SSL_set_accept_state"], "package": "checkers/openssl-check" },
+    { "module": "openssl/ssl_io.qv", "functions": ["SSL_set_fd"], "package": "checkers/openssl-check" },
     { "module": "openssl/ssl_io.qv", "functions": ["SSL_set_cert_cb"], "package": "checkers/openssl-check" },
     { "module": "openssl/ssl_io.qv", "functions": ["SSL_set_info_callback"], "package": "checkers/openssl-check" },
     { "module": "openssl/ssl_io.qv", "functions": ["SSL_set_msg_callback"], "package": "checkers/openssl-check" },

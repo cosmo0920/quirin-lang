@@ -559,6 +559,10 @@
    "declaration": "int SSL_set_ct_validation_callback(SSL *s, ssl_ct_validation_cb callback, void *arg)",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "SSL_set_fd": {
+   "declaration": "int SSL_set_fd(SSL *s, int fd)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_set_generate_session_id": {
    "declaration": "int SSL_set_generate_session_id(SSL *s, GEN_SESSION_CB cb)",
    "header": "/usr/include/openssl/ssl.h"

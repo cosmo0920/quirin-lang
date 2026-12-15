@@ -116,6 +116,8 @@ mod relational_object_type;
 pub mod retained_by;
 // Card FQ-13 (rule 12t): the declaration a retained `&NAME` names.
 mod retention_static_object;
+// Card FQ-34 (rule 12t): a retained descriptor's actual.
+pub mod retention_descriptor;
 // Card FB-EVENT-LOOP-RETENTION-AND-REGISTRATION (rule 12n): the body check
 // of a registration forwarded through an id.
 pub mod registration_by_id;
