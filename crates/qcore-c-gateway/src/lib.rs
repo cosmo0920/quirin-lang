@@ -649,6 +649,9 @@ pub(crate) mod test_support {
 }
 
 mod call_free_condition_reads;
+// Card FQ-26 (rule 5h amended): the admission of a call-free `if`
+// connective's plan; the G hook is `legacy_bare_connective_null_leaf.rs`.
+mod bare_connective_null_leaf;
 
 /// Bounded complete recorded-site source replay; no verdict consumer.
 pub mod reading_site_domain;

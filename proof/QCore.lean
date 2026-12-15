@@ -30,6 +30,7 @@ import QCore.AtomicPublication
 import QCore.AtomicSourceRoute
 import QCore.AuditComposition
 import QCore.BacklogLedger
+import QCore.BareConnectiveNullLeaf
 import QCore.BitCountBuiltins
 import QCore.BitCountEntryPremise
 import QCore.BitCountPaths
