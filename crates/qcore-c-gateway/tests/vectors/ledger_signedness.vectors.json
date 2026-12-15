@@ -1,0 +1,323 @@
+{
+  "lean_audit": "AuditLedgerSignedness.lean",
+  "lean_module": "QCore.LedgerSignedness",
+  "module": "ledger_signedness",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 9,
+      "fields": [
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "width"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "StoreType",
+          "name": "store"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "size"
+        }
+      ],
+      "lean_fn": "chargeAt",
+      "lean_output_type": "Nat",
+      "name": "charge",
+      "output_kind": "nat",
+      "vectors": [
+        {
+          "expected": 4096,
+          "id": "fs_page",
+          "input": {
+            "size": 4096,
+            "store": "fs",
+            "width": 64
+          }
+        },
+        {
+          "expected": 0,
+          "id": "mem_empty",
+          "input": {
+            "size": 0,
+            "store": "mem",
+            "width": 64
+          }
+        },
+        {
+          "expected": 0,
+          "id": "fs_failed_size_read",
+          "input": {
+            "size": 0,
+            "store": "fs",
+            "width": 64
+          }
+        },
+        {
+          "expected": 9223372036854775808,
+          "id": "mem_above_ssize_max_round_trips",
+          "input": {
+            "size": 9223372036854775808,
+            "store": "mem",
+            "width": 64
+          }
+        },
+        {
+          "expected": 18446744073709551615,
+          "id": "fs_size_max",
+          "input": {
+            "size": 18446744073709551615,
+            "store": "fs",
+            "width": 64
+          }
+        },
+        {
+          "expected": 18446744073709551615,
+          "id": "unknown_type_charges_size_max",
+          "input": {
+            "size": 4096,
+            "store": "unknown",
+            "width": 64
+          }
+        },
+        {
+          "expected": 100,
+          "id": "w32_mem",
+          "input": {
+            "size": 100,
+            "store": "mem",
+            "width": 32
+          }
+        },
+        {
+          "expected": 4294967295,
+          "id": "w32_unknown_charges_size_max",
+          "input": {
+            "size": 0,
+            "store": "unknown",
+            "width": 32
+          }
+        },
+        {
+          "expected": 2147483648,
+          "id": "w32_fs_above_ssize_max",
+          "input": {
+            "size": 2147483648,
+            "store": "fs",
+            "width": 32
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 9,
+      "fields": [
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "width"
+        },
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "required"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "released"
+        }
+      ],
+      "lean_fn": "breaksAt",
+      "lean_output_type": "Bool",
+      "name": "breaks",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "positive_short",
+          "input": {
+            "released": 99,
+            "required": 100,
+            "width": 64
+          }
+        },
+        {
+          "expected": true,
+          "id": "positive_equal",
+          "input": {
+            "released": 100,
+            "required": 100,
+            "width": 64
+          }
+        },
+        {
+          "expected": true,
+          "id": "positive_over",
+          "input": {
+            "released": 4096,
+            "required": 100,
+            "width": 64
+          }
+        },
+        {
+          "expected": true,
+          "id": "zero_breaks_at_once",
+          "input": {
+            "released": 0,
+            "required": 0,
+            "width": 64
+          }
+        },
+        {
+          "expected": false,
+          "id": "negative_never_breaks",
+          "input": {
+            "released": 9223372036854775808,
+            "required": -1,
+            "width": 64
+          }
+        },
+        {
+          "expected": true,
+          "id": "negative_breaks_only_at_size_max",
+          "input": {
+            "released": 18446744073709551615,
+            "required": -1,
+            "width": 64
+          }
+        },
+        {
+          "expected": false,
+          "id": "ssize_max_short",
+          "input": {
+            "released": 9223372036854775806,
+            "required": 9223372036854775807,
+            "width": 64
+          }
+        },
+        {
+          "expected": false,
+          "id": "w32_positive_short",
+          "input": {
+            "released": 99,
+            "required": 100,
+            "width": 32
+          }
+        },
+        {
+          "expected": false,
+          "id": "w32_negative_never_breaks",
+          "input": {
+            "released": 2147483648,
+            "required": -1,
+            "width": 32
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 8,
+      "fields": [
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "width"
+        },
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "required"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "released"
+        }
+      ],
+      "lean_fn": "remainderAt",
+      "lean_output_type": "Int",
+      "name": "remainder",
+      "output_kind": "int",
+      "vectors": [
+        {
+          "expected": 60,
+          "id": "partial",
+          "input": {
+            "released": 40,
+            "required": 100,
+            "width": 64
+          }
+        },
+        {
+          "expected": 0,
+          "id": "exact",
+          "input": {
+            "released": 100,
+            "required": 100,
+            "width": 64
+          }
+        },
+        {
+          "expected": -3996,
+          "id": "overshoot",
+          "input": {
+            "released": 4096,
+            "required": 100,
+            "width": 64
+          }
+        },
+        {
+          "expected": 9223372036854775807,
+          "id": "ssize_max_nothing_released",
+          "input": {
+            "released": 0,
+            "required": 9223372036854775807,
+            "width": 64
+          }
+        },
+        {
+          "expected": -9223372036854775806,
+          "id": "released_at_half_minus_one_bound",
+          "input": {
+            "released": 9223372036854775807,
+            "required": 1,
+            "width": 64
+          }
+        },
+        {
+          "expected": 9223372036854775807,
+          "id": "released_past_physical_bound_wraps_positive",
+          "input": {
+            "released": 9223372036854775810,
+            "required": 1,
+            "width": 64
+          }
+        },
+        {
+          "expected": -6,
+          "id": "negative_requirement",
+          "input": {
+            "released": 5,
+            "required": -1,
+            "width": 64
+          }
+        },
+        {
+          "expected": -3996,
+          "id": "w32_overshoot",
+          "input": {
+            "released": 4096,
+            "required": 100,
+            "width": 32
+          }
+        }
+      ]
+    }
+  ]
+}
