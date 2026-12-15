@@ -1011,6 +1011,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [log-print-body-contracts](archive/language-and-tooling/log-print-body-contracts/README.md) | LOG-PRINT-BODY-CONTRACTS |
 
+| [log-vsnprintf-overrun-witness](log-vsnprintf-overrun-witness/README.md) | LOG-VSNPRINTF-OVERRUN-WITNESS: native witness of the cmetrics/ctraces log-buffer overrun |
+
 | [logger-effect-contracts](logger-effect-contracts/README.md) | Logger effect contracts |
 
 | [loop-reacquisition-leak-accusation](archive/language-and-tooling/loop-reacquisition-leak-accusation/README.md) | LOOP-REACQUISITION-LEAK-ACCUSATION: a leak joined across a refused re-acquisition |
