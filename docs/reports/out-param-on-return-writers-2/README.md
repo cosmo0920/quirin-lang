@@ -355,9 +355,28 @@ No unit verdict moved, and no `Unsafe` row appeared or changed.
 
 ## 6. Gates
 
-Scoped card gate: `sh /home/cosmo/Documents/GitHub/quirin-lang/private/toolchain/env.sh python3
-scripts/gate_scope.py --base eacaf67b4 --out <wt>/private/gate`. The step
-results are recorded in [gate.json](gate.json) once the gate completes.
+The scoped card gate ran on `77a24773a`. Command: `sh /home/cosmo/Documents/GitHub/quirin-lang/private/toolchain/env.sh python3
+scripts/gate_scope.py --base eacaf67b4 --out <wt>/private/gate`. It exited
+0 ([gate.json](gate.json), a compact copy with the target lists dropped; full record and logs in `private/gate/`). The plan had no Lean
+step, because no file under `proof/` changed.
+
+| Step | Exit | Counts |
+| --- | ---: | --- |
+| submodules, fmt, clippy (workspace and per crate) | 0 | |
+| provider fmt / clippy | 0 / 0 | |
+| provider package build / verify-all / verify | 0 / 0 / 0 | |
+| python | 0 | 933 tests OK |
+| rust-suite | 0 | 300 units, 5,527 passed, 0 failed, 12 ignored |
+| provider-test | 0 | 224 passed, 0 failed, 1 ignored |
+| probes `reevaluation_probe`, `reevaluation_followup` | 0 / 0 | |
+
+The first run, on `b8f0e94a0` (logs in `private/gate-run1/`), exited 1 for
+two reasons:
+
+- `production_symbolic_adoption` failed (see §7).
+- `composition_capability` failed in provider-test. Its prebuilt packages'
+  inputs digest did not match the source tree, because the fix was being
+  edited while that step ran.
 
 Targeted checks before the gate (all exit 0):
 
