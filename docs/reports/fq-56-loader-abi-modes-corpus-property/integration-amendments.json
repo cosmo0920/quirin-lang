@@ -1,0 +1,16 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-56",
+ "base": "24d4db098",
+ "measured_tip": "d568c59cb",
+ "increment_paragraph": "**FQ-56 LOADER-ABI-MODES-CORPUS-PROPERTY** (2026-12-15; base `24d4db098`). Preliminary; replaced by the final records commit.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "LOADER-ABI-MODES-CORPUS-PROPERTY",
+   "operation": "retire",
+   "why": "DISCHARGED by FQ-56: preliminary.",
+   "source": "docs/reports/fq-56-loader-abi-modes-corpus-property/README.md"
+  }
+ ]
+}
