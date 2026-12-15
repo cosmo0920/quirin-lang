@@ -224,4 +224,5 @@ Logs are under the worktree's `private/`.
 | LLP64 fixture scan over changed tests | 1 | 1 counted, pre-existing (section 7) |
 | `apply_amendments.py … --check` (this branch) | 1 | id registered only by FQ-44's unapplied amendments (section 7) |
 | `apply_amendments.py --root <scratch with FQ-44 applied> … --check` | 0 | valid |
-| `gate_scope.py --base 9fa66817f` (scoped) | see hand-back | `private/gate/gate.json` |
+| `gate_slot.py lean -- check_lean_audits.py` | 0 | 669 audits; `private/lean-audits.log` |
+| `gate_scope.py --base 9fa66817f` (scoped, at `7a8f4dd85`) | 0 | 8 steps: submodules, fmt, clippy, lean 1 audit, python 933 tests, rust suite 777 units / 11,256 passed / 0 failed / 25 ignored, both reevaluation probes; `private/gate/gate.json` |
