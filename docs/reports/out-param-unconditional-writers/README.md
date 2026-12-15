@@ -334,4 +334,29 @@ custody obligations, no longer initialization ones.
 
 ## 10. Gate
 
-See the table below; filled after the scoped gate.
+Every command ran as `sh private/toolchain/env.sh python3 scripts/gate_scope.py
+--base 7fce426f2 --out <worktree>/private/gate`. Logs are under the worktree's
+`private/gate-1` (first run) and `private/gate` (second run).
+
+| Step | Run 1 (tip `b9f2264d9`) | Run 2 (tip `b589ce65d`) |
+|---|---|---|
+| fmt, clippy (root) | exit 0 | exit 0 |
+| provider fmt, clippy, package build, verify (5 packages) | exit 0 | exit 0 |
+| Lean (`check_lean_audits`, all roots) | exit 0, 676 audits | exit 0, 676 audits |
+| Python suite | OK, 933 tests | OK, 933 tests |
+| Rust suite (`run_test_binaries.py`) | exit 0: 788 units, 11,341 passed, 0 failed, 25 ignored | not started: queued 13:48-14:48Z behind other cards' audits, then stopped as the brief directs |
+| Provider workspace test, probes | not run (run 1 stopped for the census follow-up) | not run |
+
+Targeted checks outside the gate:
+
+- `out_param_written` (5 tests), the source-review unit tests and
+  `function_linker` all pass.
+- `gen_decision_vectors --check` passes.
+- `contracts.py check` exits 0, and so does `package.py checkers` (tip).
+- The LLP64 fixture scan counted 0.
+- Windows-target (`x86_64-pc-windows-msvc`) Clippy of qcore-schemas,
+  qcore-contract and qcore-c-gateway exits 0.
+- `apply_amendments --check` and report hygiene pass.
+
+Run 2 differs from run 1 only by contracts, locks and records. The Rust
+suite on the final tip has not run.
