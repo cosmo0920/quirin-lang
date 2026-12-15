@@ -203,4 +203,22 @@ section); `docs/reports/INDEX.md` (generated).
 
 ## Gate
 
-See the hand-back table below; it is filled in from the scoped gate run.
+Measured on card commit `65cf24546` (base `24d4db098`). Logs are under the
+worktree's `private/gate/` and `private/fq49/`.
+
+| Command | Exit | Counts |
+|---|---:|---|
+| `env.sh python3 scripts/gate_scope.py --base 24d4db098 --out private/gate` (scoped; 17 steps) | 0 | all 17 steps passed |
+| ... fmt, clippy (root plus 4 scoped), provider fmt and clippy | 0 | |
+| ... python suite | 0 | 933 tests |
+| ... provider package build, verify-all, verify libevent | 0 | 5 packages verified |
+| ... rust-suite (7 packages plus 44 targets) | 0 | 3,673 passed, 0 failed, 10 ignored |
+| ... provider-test (`cargo test` on providers) | 0 | 224 passed, 0 failed, 1 ignored |
+| ... reevaluation_probe, reevaluation_followup | 0, 0 | |
+| `gate_slot.py lean -- python3 scripts/check_lean_audits.py` | 0 | 668 Lean audits |
+| `cargo clippy --target x86_64-pc-windows-msvc -p qcore-c-gateway --test relational_postconditions -- -D warnings` | 0 | |
+| `providers/contracts.py sync` / `check` | 0 / 0 | |
+| `cargo test -p qcore-c-gateway --test relational_postconditions` (targeted) | 0 | 22 passed (3 new) |
+| `cargo test -p qcore-compiler --test contract_loader --test qcore_contract_corpus` (targeted) | 0 | 11 + 6 passed |
+| LLP64 fixture scan over the changed tests | 0 | 0 counted |
+| `scripts/apply_amendments.py ... --check`; `check_report_hygiene.py` | 0; 0 | |
