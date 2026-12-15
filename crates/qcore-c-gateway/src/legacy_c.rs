@@ -5649,7 +5649,7 @@ pub(crate) const IF_CHAIN_ARM_BOUND: usize = 1024;
 pub(crate) const IF_CHAIN_REFUSAL: &str =
     "`if` / `else if` chain of more than 1024 arms (the token route's bound, rule 13za)";
 
-/// Card **FQ-55**: one arm of an `if` chain as [`Parser::parse_if_arm`]
+/// Card **FQ-55**: one arm of an `if` chain as [`Parser::read_if_arms`]
 /// read it; [`Parser::if_statement`] completes it with its else-body.
 struct IfArm {
     line: usize,
@@ -6053,56 +6053,91 @@ impl Parser<'_> {
     /// Card **FQ-55** (TOKEN-ROUTE-ELSE-IF-RECURSION-STACK): an `if`
     /// statement and every `else if` arm that follows it, read in a loop.
     ///
-    /// Each arm is read by [`Self::parse_if_arm`] in token order, exactly as
+    /// Each arm is read by [`Self::read_if_arms`] in token order, exactly as
     /// the recursion it replaces read it: the arm's condition and then-body,
     /// then its `else`. An `else` followed by `if` opens the next arm; any
     /// other `else` body ends the chain. The arms are then folded from the
     /// innermost out, each becoming the one statement of its predecessor's
     /// else-body, so the statement tree is the one the recursion built.
+    #[inline(never)]
     fn parse_if_chain(&mut self, line: usize) -> Result<Statement, usize> {
         #[cfg(test)]
         if if_chain_reference::recursive() {
-            let arm = self.parse_if_arm(line)?;
-            let else_body = if self.text() == Some("else") {
-                self.cursor += 1;
-                self.parse_statement_body()?
-            } else {
-                Vec::new()
-            };
-            return Ok(self.if_statement(arm, else_body));
+            return self.parse_if_recursively(line);
         }
-        let mut arms = vec![self.parse_if_arm(line)?];
-        let mut else_body = Vec::new();
-        while self.text() == Some("else") {
+        let (arms, else_body) = self.read_if_arms(line)?;
+        Ok(self.fold_if_arms(arms, else_body))
+    }
+
+    /// The arms of a chain in token order, and its final else-body (empty
+    /// when it has none). Every local is a pointer or a vector, so the frame
+    /// a nested statement's reading stands on stays small (card FQ-55: the
+    /// nesting depth a 2 MiB thread reads must not fall below the
+    /// recursion's).
+    #[inline(never)]
+    fn read_if_arms(&mut self, line: usize) -> Result<(Vec<Box<IfArm>>, Vec<Statement>), usize> {
+        let mut arms = Vec::new();
+        let mut line = line;
+        loop {
+            let mut arm = self.parse_if_head(line)?;
+            arm.then_body = self.parse_statement_body()?;
+            arms.push(arm);
+            if self.text() != Some("else") {
+                return Ok((arms, Vec::new()));
+            }
             self.cursor += 1;
-            if self.text() == Some("if") {
-                let line = self.tokens.get(self.cursor).map_or(1, |token| token.line);
-                // Rule 13za: the statement tree's other readers (its drop
-                // included) still recurse once per arm, so a chain beyond
-                // the bound is refused before its next arm is read.
-                if arms.len() == IF_CHAIN_ARM_BOUND {
-                    self.if_chain_refused.set(Some(line));
-                    return Err(line);
-                }
-                arms.push(self.parse_if_arm(line)?);
-            } else {
-                else_body = self.parse_statement_body()?;
-                break;
+            if self.text() != Some("if") {
+                return Ok((arms, self.parse_statement_body()?));
+            }
+            line = self.tokens.get(self.cursor).map_or(1, |token| token.line);
+            // Rule 13za: the statement tree's other readers (its drop
+            // included) still recurse once per arm, so a chain beyond the
+            // bound is refused before its next arm is read.
+            if arms.len() == IF_CHAIN_ARM_BOUND {
+                self.if_chain_refused.set(Some(line));
+                return Err(line);
             }
         }
+    }
+
+    /// The arms folded from the innermost out: each arm's statement is the
+    /// one statement of its predecessor's else-body.
+    #[inline(never)]
+    fn fold_if_arms(&self, mut arms: Vec<Box<IfArm>>, mut else_body: Vec<Statement>) -> Statement {
         let mut statement = None;
         while let Some(arm) = arms.pop() {
             if let Some(inner) = statement.take() {
                 else_body = vec![inner];
             }
-            statement = Some(self.if_statement(arm, std::mem::take(&mut else_body)));
+            statement = Some(self.if_statement(*arm, std::mem::take(&mut else_body)));
         }
-        Ok(statement.expect("the chain has its first arm"))
+        statement.expect("the chain has its first arm")
     }
 
-    /// One arm of an `if` statement: its condition's readings and its
-    /// then-body, everything but the else-body (card FQ-55).
-    fn parse_if_arm(&mut self, line: usize) -> Result<IfArm, usize> {
+    /// The recursive reading this card replaced: one arm, then its else-body
+    /// read as a statement (for an `else if`, the rest of the chain, by
+    /// recursion). The differential test's reference only.
+    #[cfg(test)]
+    #[inline(never)]
+    fn parse_if_recursively(&mut self, line: usize) -> Result<Statement, usize> {
+        let mut arm = self.parse_if_head(line)?;
+        arm.then_body = self.parse_statement_body()?;
+        let else_body = if self.text() == Some("else") {
+            self.cursor += 1;
+            self.parse_statement_body()?
+        } else {
+            Vec::new()
+        };
+        Ok(self.if_statement(*arm, else_body))
+    }
+
+    /// An arm's condition and its readings, in the order the recursive
+    /// reading asked them. Never inlined: its frame (the condition routes'
+    /// locals) is popped before the then-body is read, so a nested statement
+    /// does not carry it (card FQ-55: the nesting depth a 2 MiB thread
+    /// reads must not fall below the recursion's).
+    #[inline(never)]
+    fn parse_if_head(&mut self, line: usize) -> Result<Box<IfArm>, usize> {
         let if_index = self.cursor;
         self.cursor += 1;
         let condition = self.take_parenthesized()?;
@@ -6215,8 +6250,7 @@ impl Parser<'_> {
         // of a record with a declared cell protocol; a desugared plan
         // reads it on its one deciding node.
         let cell_test = self.cell_test_step(&condition, line);
-        let then_body = self.parse_statement_body()?;
-        Ok(IfArm {
+        Ok(Box::new(IfArm {
             line,
             condition,
             condition_supported,
@@ -6228,8 +6262,8 @@ impl Parser<'_> {
             cell_test,
             condition_plan,
             correlation,
-            then_body,
-        })
+            then_body: Vec::new(),
+        }))
     }
 
     /// The `if` statement of one arm and its else-body (card FQ-55).

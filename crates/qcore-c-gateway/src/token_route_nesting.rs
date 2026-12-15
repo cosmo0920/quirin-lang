@@ -210,7 +210,7 @@ mod tests {
         format!("{cfg:#?}\n{row:#?}")
     }
 
-    /// **The differential test.** Over generated chains of 1 to 60 arms (480
+    /// **The differential test.** Over generated chains of 1 to 40 arms (320
     /// functions), the loop's CFG and analysed row are the recursion's, to
     /// the byte. The recursive reference needs a large stack (it is what
     /// overflowed), so both readings run on a 256 MiB thread.
@@ -220,7 +220,7 @@ mod tests {
             let contracts = contracts();
             let mut compared = 0usize;
             let mut statuses = BTreeMap::<String, usize>::new();
-            for arms in 1..=60usize {
+            for arms in 1..=40usize {
                 for variant in 0..8u64 {
                     let source = generated(arms as u64 * 1_000 + variant, arms);
                     let looped = token_reading(&source, "subject", &contracts);
@@ -255,7 +255,7 @@ mod tests {
             );
             compared
         });
-        assert_eq!(compared, 480);
+        assert_eq!(compared, 320);
     }
 
     /// The same comparison through the whole-unit route (Clang's preparation

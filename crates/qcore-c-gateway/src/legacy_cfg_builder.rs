@@ -121,6 +121,7 @@ impl CfgBuilder {
     /// last arm back to the first, each branching to its then-entry and to
     /// the entry of the arm after it. The loop pushes them in that order,
     /// so every node keeps its index and its successors.
+    #[inline(never)]
     fn compile_if_chain(
         &mut self,
         statement: &Statement,
@@ -128,17 +129,7 @@ impl CfgBuilder {
     ) -> LegacyNodeId {
         #[cfg(test)]
         if if_chain_reference::recursive() {
-            let Statement::If {
-                then_body,
-                else_body,
-                ..
-            } = statement
-            else {
-                unreachable!("compile_if_chain is handed an `if` statement")
-            };
-            let then_entry = self.compile_sequence(then_body, continuation);
-            let else_entry = self.compile_sequence(else_body, continuation);
-            return self.compile_if_node(statement, then_entry, else_entry);
+            return self.compile_if_recursively(statement, continuation);
         }
         let mut arms = vec![statement];
         let mut tail: &[Statement] = &[];
@@ -165,8 +156,31 @@ impl CfgBuilder {
         entry
     }
 
+    /// The recursive compilation this card replaced (the differential test's
+    /// reference only).
+    #[cfg(test)]
+    #[inline(never)]
+    fn compile_if_recursively(
+        &mut self,
+        statement: &Statement,
+        continuation: LegacyNodeId,
+    ) -> LegacyNodeId {
+        let Statement::If {
+            then_body,
+            else_body,
+            ..
+        } = statement
+        else {
+            unreachable!("compile_if_recursively is handed an `if` statement")
+        };
+        let then_entry = self.compile_sequence(then_body, continuation);
+        let else_entry = self.compile_sequence(else_body, continuation);
+        self.compile_if_node(statement, then_entry, else_entry)
+    }
+
     /// One `if` statement's own nodes, given its two compiled bodies' entries
     /// (card FQ-55: moved unchanged from [`Self::compile`]).
+    #[inline(never)]
     fn compile_if_node(
         &mut self,
         statement: &Statement,
