@@ -49,6 +49,10 @@ int wr_get_content(void *ch, char **buf, __SIZE_TYPE__ *size);
 int wr_read_all(int fd, unsigned long long *out);
 int wr_to_explicit(void *m, double **bounds, __SIZE_TYPE__ *n);
 int wr_plain(void *reader, unsigned long long *out);
+typedef char *sds_t;
+int wr_take_string(void *reader, sds_t *out);
+int cmp(const char *a, const char *b);
+void destroy(sds_t p);
 int other(void);
 void sink_u64(unsigned long long v);
 void sink_ptr(char *p);
@@ -106,6 +110,20 @@ fn admitted() -> Vec<(&'static str, &'static str)> {
             "implied_relation",
             "void subject(int fd) { unsigned long long v; \
              int n = wr_read_all(fd, &v); if (n == 8) { sink_u64(v); } }",
+        ),
+        // UNINIT-ARG-CENSUS's `ctr_mpack_unpack_map` shape: C04.13's
+        // existing out reading, a `while` inside the guarded branch of a
+        // `for` body (the disposition standing in this unit).
+        (
+            "relational_while_in_for_branch",
+            "int subject(void *rd, unsigned n, const char **ids) { sds_t key; \
+             int result = 0; unsigned i; int j; \
+             for (i = 0; 0 == result && i < n; i++) { \
+             result = wr_take_string(rd, &key); \
+             if (0 == result) { j = 0; result = 9; \
+             while (9 == result && ids[j] != 0) { \
+             if (0 == cmp(ids[j], key)) { result = other(); } j++; } \
+             destroy(key); } } return result; }",
         ),
     ]
 }
@@ -345,6 +363,6 @@ fn verdict_lock_matches() {
             messages,
         );
     }
-    assert_eq!(session.len(), 22);
+    assert_eq!(session.len(), 23);
     session.verify_or_emit(include_str!("locks/out_param_on_return_init.verdicts.lock"));
 }

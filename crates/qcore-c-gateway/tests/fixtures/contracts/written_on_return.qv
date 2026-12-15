@@ -75,3 +75,15 @@ contract {
     ensures normal resource_borrowed(out);
     ensures normal resource_return_none();
 };
+
+// The `ctr_mpack_consume_string_tag` shape: a C04.13 disposition delivering
+// a fresh string through `out` on 0 (census finding
+// UNINIT-ARG-RELATIONAL-CONTRACT-NOT-APPLIED, `ctr_mpack_utils.c:424,438`).
+extern fn wr_take_string(reader: ptr<mut, u8>, out: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_on_return(eq, 0, resource_out(out, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out));
+    ensures normal resource_return_none();
+};

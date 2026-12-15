@@ -19089,7 +19089,7 @@ published in both (`tests/cross_unit_elements_released/forget_published.rs`).
      different constant, an untested result and each missing premise keep
      `x` missing; the rule only removes), bound by
      `tests/vectors/return_correlated_write.vectors.json`; controls in
-     `tests/out_param_on_return_init.rs` (8 admitted, 14 controls, pinned by
+     `tests/out_param_on_return_init.rs` (9 admitted, 14 controls, pinned by
      its verdict lock); [report](../reports/out-param-on-return-init/README.md).
 
 <!-- generated:rules:end -->
