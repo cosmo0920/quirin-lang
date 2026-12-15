@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/fq5 (custody-breakage cards). USER DIRECTION 2026-12-14: \"We have some custody breakage paths so we need to fix them\"; USER DECISIONS 2026-12-13/14: \"Use Claude subagents for the remaining cards up to 5 cards\"; \"Land it when the gate passes and clean up\". Contents: CB-1 (rule 74q), CB-2 (rule 11qc), CB-3 (rule 74aa), CB-4 (rule 12t amendment), CB-5 (rule 5h amendment); merged with --no-ff onto main 004c14071; LegacyCfg field literals, 12t.md, adversarial_never_safe.json, rule_entry_points.rs (repaired by 7430e6a4b) and the bindings.json scalar-reader digest resolved by hand. Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on 7430e6a4b (raw record private/fq5-gates/full/gate.json): Rust 777 units / 823 summaries, 11254 passed, 0 failed, 25 ignored; provider tests 224 passed, 0 failed, 1 ignored; provider fmt, Clippy, package build/verify exit 0; fmt, Clippy and both reevaluation examples exit 0; Lean 668 audits; Python 933 tests with the one expected Lean-count matrix failure, rerun on the records tip with QUIRIN_LANDING_GATE=1 after regenerating the matrix. land.py publish is owed.",
+  "workspace_tests": 11254,
+  "provider_tests": 224,
+  "python_evidence_validator_tests": 933,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate on 7430e6a4b (base 56f0bf31b): Rust 777 units, 11254 passed, 0 failed, 25 ignored; providers 224 passed, 1 ignored; Lean 668 audits; Python 933 with the expected Lean-count matrix failure, rerun after regeneration; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 668
+}

@@ -151,6 +151,16 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [cast-formalization](archive/language-and-tooling/cast-formalization/README.md) | CAST-FORMALIZATION: one formal cast semantics for route G |
 
+| [cb-1-out-parameter-sink](cb-1-out-parameter-sink/README.md) | CB-1: out-parameter as ownership sink |
+
+| [cb-2-correlated-member-store](cb-2-correlated-member-store/README.md) | CB-2: member store under a predicate correlated with the allocation |
+
+| [cb-3-variant-adoption](cb-3-variant-adoption/README.md) | CB-3: adoption through `object_from_variant` |
+
+| [cb-4-vtable-exit-release](cb-4-vtable-exit-release/README.md) | CB-4: inline setter into the plugin context, released by the vtable |
+
+| [cb-5-errno-correlation](cb-5-errno-correlation/README.md) | CB-5: errno as both an assignment guard and a later error test |
+
 | [cell-guard-result-range](archive/contracts-and-premises/cell-guard-result-range/README.md) | CELL-GUARD-RESULT-RANGE |
 
 | [cell-guard-result-range-checked](archive/contracts-and-premises/cell-guard-result-range-checked/README.md) | CELL-GUARD-RESULT-RANGE-CHECKED |
@@ -781,6 +791,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [fq3-integration](fq3-integration/README.md) | FQ3-INTEGRATION: five named follow-ups (FQ batch 3) |
 
 | [fq4-integration](fq4-integration/README.md) | FQ4-INTEGRATION: five named follow-ups (FQ batch 4) |
+
+| [fq5-integration](fq5-integration/README.md) | FQ5-INTEGRATION: custody-breakage cards CB-1 to CB-5 |
 
 | [frame-holder-shadowed-name](archive/language-and-tooling/frame-holder-shadowed-name/README.md) | FRAME-HOLDER-SHADOWED-NAME |
 

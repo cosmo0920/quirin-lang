@@ -31,6 +31,12 @@ pub(super) struct CfgBuilder {
     /// Card MK-EVENT-CELL-CROSS-FUNCTION (rule 38c): the branch nodes whose
     /// condition is a declared cell protocol's guard test.
     pub(super) cell_tests: BTreeMap<LegacyNodeId, descriptor_cells_route::ProtocolStep>,
+    /// Card CB-2 (rule 11qc): the branch node of each `if` whose condition
+    /// the parser read as a pure conjunction, keyed by its `if` token.
+    pub(super) guard_nodes: BTreeMap<usize, LegacyNodeId>,
+    /// Card CB-5 (rule 5h): the scalar observations' decision nodes.
+    pub(super) scalar_observations:
+        BTreeMap<LegacyNodeId, crate::scalar_accessor_condition::Observation>,
 }
 
 #[derive(Default)]
@@ -40,11 +46,13 @@ pub(super) struct SwitchTargets {
 }
 
 impl CfgBuilder {
+    /// The CFG, and the branch node of every guarded test (card CB-2, rule
+    /// 11qc).
     pub(super) fn build(
         function: &str,
         statements: &[Statement],
         publications: PublicationFacts,
-    ) -> LegacyCfg {
+    ) -> (LegacyCfg, BTreeMap<usize, LegacyNodeId>) {
         let mut builder = Self {
             nodes: Vec::new(),
             labels: BTreeMap::new(),
@@ -53,6 +61,8 @@ impl CfgBuilder {
             continue_targets: Vec::new(),
             switch_cases: Vec::new(),
             cell_tests: BTreeMap::new(),
+            guard_nodes: BTreeMap::new(),
+            scalar_observations: BTreeMap::new(),
         };
         let exit = builder.push(LegacyInstruction::NoOp, Vec::new(), 0, true);
         let entry = builder.compile_sequence(statements, exit);
@@ -67,7 +77,7 @@ impl CfgBuilder {
                 builder.nodes[node].successors = vec![fallback];
             }
         }
-        LegacyCfg {
+        let cfg = LegacyCfg {
             function: function.to_owned(),
             entry,
             nodes: builder.nodes,
@@ -80,7 +90,11 @@ impl CfgBuilder {
             thread_local_reads: Default::default(),
             owned_unless: Default::default(),
             bound_untracked_roots: Default::default(),
-        }
+            correlated_guards: Default::default(),
+            untracked_member_stores: Default::default(),
+            scalar_observations: builder.scalar_observations,
+        };
+        (cfg, builder.guard_nodes)
     }
 
     pub(super) fn compile_sequence(
@@ -177,6 +191,7 @@ impl CfgBuilder {
                 element_condition,
                 condition_plan,
                 cell_test,
+                correlation,
                 then_body,
                 else_body,
             } => {
@@ -259,6 +274,13 @@ impl CfgBuilder {
                     }
                 };
                 let branch = self.push(instruction, vec![then_entry, else_entry], *line, false);
+                // Card CB-2 (rule 11qc): the branch node of a pure
+                // conjunction, which carries no condition call.
+                if let Some(span) = correlation
+                    && condition_call.is_none()
+                {
+                    self.guard_nodes.insert(span.key, branch);
+                }
                 // Card MK-EVENT-CELL-CROSS-FUNCTION (rule 38c): the branch's
                 // edges read the protocol test; its instruction is unchanged.
                 if let Some(step) = cell_test {

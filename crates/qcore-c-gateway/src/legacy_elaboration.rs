@@ -1104,7 +1104,11 @@ impl Parser<'_> {
                 instruction: LegacyInstruction::NoOp,
                 successors,
             }];
-            return Ok(ConditionPlan { nodes, entry: 0 });
+            return Ok(ConditionPlan {
+                nodes,
+                entry: 0,
+                observations: Default::default(),
+            });
         }
         let instructions = self.lower_events(&elaborated)?;
         // The events in order, then one branch that refines nothing.
@@ -1120,7 +1124,11 @@ impl Parser<'_> {
             instruction: LegacyInstruction::NoOp,
             successors: vec![Target::True, Target::False],
         });
-        Ok(ConditionPlan { nodes, entry: 0 })
+        Ok(ConditionPlan {
+            nodes,
+            entry: 0,
+            observations: Default::default(),
+        })
     }
 }
 

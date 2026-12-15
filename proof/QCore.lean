@@ -156,6 +156,7 @@ import QCore.ContractTipMode
 import QCore.ContractViewProjection
 import QCore.ControlFlow
 import QCore.CopyBindSocketShape
+import QCore.CorrelatedGuard
 import QCore.CountedLoopMeasure
 import QCore.CountedUsers
 import QCore.CountedUsersConditioned
@@ -425,6 +426,7 @@ import QCore.NullableLazyConstructor
 import QCore.NullableReferenceDrop
 import QCore.NullableRemoval
 import QCore.ObsReordering
+import QCore.ObservationLeakRefusal
 import QCore.ObservedWaitComposition
 import QCore.OnigmoContractPlugin
 import QCore.OpCallbacks
@@ -560,6 +562,7 @@ import QCore.RetainingCallMintedName
 import QCore.RetentionGuard
 import QCore.RetentionNullConstant
 import QCore.RetentionPath
+import QCore.RetentionPathExitLeak
 import QCore.RetentionStaticObject
 import QCore.ReturnCallActuals
 import QCore.ReturnCallCustody
@@ -709,7 +712,9 @@ import QCore.UncontractedAccessAttribution
 import QCore.UnionArmLayout
 import QCore.UnionBitfieldPlace
 import QCore.UnmapWrapper
+import QCore.UnsanctionedStoreSink
 import QCore.UnsupportedClose
+import QCore.UntrackedMemberStore
 import QCore.UsableRecords
 import QCore.Usage
 import QCore.UsageDemand
@@ -748,6 +753,8 @@ import QCore.Vectors.TokenStepAdjacencyVectors
 import QCore.Vectors.TypeQueryAndScalarForgetVectors
 import QCore.Vectors.TypedActualCastSizeofVectors
 import QCore.Vectors.TypedefAliasActualVectors
+import QCore.Vectors.UnsanctionedStoreSinkVectors
+import QCore.Vectors.UntrackedMemberStoreVectors
 import QCore.Vectors.ValueConnectivesVectors
 import QCore.Vectors.VariadicNestedSiblingsVectors
 import QCore.VerdictSemigroup

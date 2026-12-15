@@ -1,0 +1,110 @@
+{
+  "lean_audit": "AuditUnsanctionedStoreSink.lean",
+  "lean_module": "QCore.UnsanctionedStoreSink",
+  "module": "unsanctioned_store_sink",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "struct",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "bound"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "unknown"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "in_targets"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "live"
+        }
+      ],
+      "lean_fn": "withheldSite",
+      "lean_input_type": "SiteQuery",
+      "lean_output_type": "Bool",
+      "name": "site",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "widened_live",
+          "input": {
+            "bound": true,
+            "in_targets": false,
+            "live": true,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "widened_released",
+          "input": {
+            "bound": true,
+            "in_targets": false,
+            "live": false,
+            "unknown": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "known_target_live",
+          "input": {
+            "bound": true,
+            "in_targets": true,
+            "live": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "known_target_released",
+          "input": {
+            "bound": true,
+            "in_targets": true,
+            "live": false,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "known_other_live",
+          "input": {
+            "bound": true,
+            "in_targets": false,
+            "live": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "unbound_live",
+          "input": {
+            "bound": false,
+            "in_targets": false,
+            "live": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "unknown_with_target_live",
+          "input": {
+            "bound": true,
+            "in_targets": true,
+            "live": true,
+            "unknown": true
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -341,6 +341,9 @@ mod owned_out_member;
 // Card MEMBER-EFFECT-STORES (rule 38k): the hand-off store into a member of
 // the caller's object, its formulas and its stated premise.
 pub mod member_handoff;
+// Card CB-2 (rule 11qc): an acquisition under a test a later test of the same
+// unchanged operands repeats; the premises and the CFG decision.
+pub mod correlated_guard;
 // Card OWNED-CONSTRUCTOR-OUT-PARAMETER-DELIVERY (rule 74l): the refusal of an
 // owned result stored through an unsanctioned `*NAME` slot.
 mod owned_out_formal;
@@ -350,6 +353,7 @@ mod member_store_retention;
 // Card R134-4 (rule 116): summaries for neutral struct initialisers whose
 // every pointer store writes a neutral constant into an unrebound formal.
 mod neutral_init_summary;
+mod untracked_member_store;
 // Card CG10-READER-GAPS (rule 71): a logical AND before a parenthesised
 // name is not its address.
 mod logical_and_operand;

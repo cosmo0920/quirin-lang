@@ -787,6 +787,31 @@ admission and scalar forgetting; [report](../reports/w48-bottom-up-batch5/README
     correspondence remain premises 28.
     [Report](../reports/archive/language-and-tooling/builtin-expect-null-test/README.md).
 
+    **Amendment (CB-5): uncorrelated observations refuse a leak.** Because
+    the scalar accessor decision keeps both successors, two observations of
+    one object are explored independently. A `Leak` whose acquisition is
+    reached only after a `*F() != K` edge (a must fact: any other reference
+    to `F`, an explicit `errno = …` among them, or an `== K` edge resets it)
+    and whose every path to the reporting exit then takes a `*F() == K` edge
+    with no other reference to `F` in between is reachable only if a call
+    between the reads stores `K`. No contract in force states such a store
+    (`libc/errno.qv` is custody only; C11 7.5p3 lets library calls set
+    `errno`), so the path is neither infeasible nor validated: the leak is
+    published as an `Unsupported` refusal naming both comparisons
+    (`legacy_observation_leak.rs`, after the work list settles), and the
+    function is `Unknown`, never `Safe`. The builder records each admitted
+    observation's decision node and its `== K` edge
+    (`LegacyCfg::scalar_observations`, omitted when empty) only where that
+    node branches to exactly its two edges; a leak meeting no observed pair
+    keeps its leaf, and a refusal is per leak. A genuine leak whose
+    intervening call does store `K` (`strtol`'s `ERANGE`) is refused the same
+    way: no `errno` write-set is modelled (follow-up
+    `CUSTODY-BREAKAGE-ERRNO-WRITE-SET`). `QCore.ObservationLeakRefusal` proves
+    that two reads disagree only if `K` is stored between them, that one
+    store realises the path, the transition table and the three-fact decision
+    (both bound to Rust by vectors), and that a refused or unrefused leak is
+    never `Safe`. [Report](../reports/cb-5-errno-correlation/README.md).
+
 <a id="constraint-5i"></a>
 
 5i. **An assignment's destination is its whole left-hand side.**
@@ -5732,6 +5757,64 @@ own anchor here.
     `unknown_publication_carries_single_graph`);
     [report](../reports/archive/gateway-and-clang/cg29-execution-coverage-and-reclamation/README.md).
 
+<a id="constraint-11qc"></a>
+
+11qc. **An acquisition under a test that a later test of the same unchanged
+    operands repeats is not live on the later test's false edge.** Card
+    **CB-2** (custody breakage, evaluation rows 2-5:
+    `cumulative_to_delta_core.c`'s `series_state_update_histogram` and
+    `series_state_update_exp_histogram`), a slice of
+    `CG20-SWITCH-AND-CORRELATION-PRECISION`'s branch correlation
+    ([rule 11q](#constraint-11q)'s card). Route G joins an `if`'s arms, so
+    after `nb = NULL; if (resize == FLB_TRUE && count > 0) { nb = flb_calloc(…); … }
+    if (resize == FLB_TRUE) { … state->buf = nb; } return 0;` the second
+    test's false edge carried `nb`'s identity to `return 0` and reported a
+    leak no execution has. The premises, each positive
+    (`crate::correlated_guard`; parser half, pairing and flow in
+    `legacy_correlated_guard.rs`):
+
+    * **G1/G2.** Each condition is a conjunction (top-level `&&`) of atoms
+      whose tokens are only frame-protected names (automatic locals or
+      formals no `&` reaches, not `static`, no file-scope name), integer
+      literals, parentheses, `!` and one comparison per operator run
+      (`read_conjuncts`, `read_operator_run`); no call, member, subscript,
+      dereference, assignment, shift, arithmetic or `||`.
+    * **G3.** Every conjunct of the second test is, token for token, a
+      conjunct of the first (`entails`).
+    * **G4.** No operand of the second test is in a write position
+      (`may_write_names`) from the first test's `if` to the second's closing
+      parenthesis.
+    * **G5.** Both are statements of the function body's outermost block,
+      the first earlier; the declarator and body spell no `goto`,
+      `setjmp`/`longjmp` family name, `volatile`, `__block` or `asm`, and in
+      a unit that spells `volatile` no operand is `volatile` by Clang's facts
+      (none are read: every pair declines).
+    * **G6.** On the finished CFG (after tail splitting), neither branch node
+      lies on a cycle, and a site qualifies when every node producing it
+      (`instruction_produced_sites`) is unreachable from the entry once the
+      first test's true edge is removed; a caller-held site never qualifies
+      (`prunable_sites`).
+
+    On the second test's false edge the work list, rule 84's replay
+    (`legacy_joined_leak_witness.rs`) and the leak-witness census drop each
+    qualifying site from the resource, nullable and pointer maps; a binding
+    left with no target and possibly null is the null constant's. A site any
+    other map of the state mentions (links, containment, publication,
+    retention, references, cells, unresolved or refused marks, …) keeps the
+    edge's state, and so does a binding the drop would leave targetless and
+    non-null. The rule removes identities, never a refusal: a refused row
+    stays `Unknown`. **Do not** pair tests that are nested, inside a loop or
+    reached by a jump, compare conditions other than token for token, or
+    drop a site on the true edge. Premises stated, not proved: the token and
+    write readers and Clang's `volatile` facts (trust boundary 28).
+    `QCore.CorrelatedGuard` (`no_acquisition_on_the_false_edge`,
+    `dropping_keeps_the_concrete_states`, `refine_only_removes`,
+    `a_declined_pair_is_the_identity`, `another_edge_is_the_identity`,
+    `a_refusal_keeps_unknown`, `measured_shape_drops_the_leak`,
+    `run_vectors_hold`, `an_assignment_never_reads`);
+    `crates/qcore-c-gateway/tests/correlated_guard.rs` and its verdict lock;
+    [report](../reports/cb-2-correlated-member-store/README.md).
+
 <a id="constraint-12c"></a>
 
 12c. **A `va_arg` in a controlling expression is one protocol event per
@@ -7955,6 +8038,31 @@ own anchor here.
     `STATIC_OBJECT_DECISION_VECTORS`, `STATIC_OBJECT_SPELLING_VECTORS`;
     `tests/retention_static_object.rs`;
     [report](../reports/fq-13-retention-file-scope-object-address/README.md).
+
+    **Amendment (card CB-4-VTABLE-EXIT-RELEASE; USER DIRECTION 2026-12-14,
+    "We have some custody breakage paths so we need to fix them"): a
+    path-held identity is refused at the exit, not accused.** A tracked
+    identity recorded in a path holder (`HeldObject::Site` under
+    `HeldBy::Path`, with no forwarded-lifetime proof) at an exit — an inline
+    setter's `ctx->m = p` read by rule 70 and handed the caller's own
+    allocation, as Fluent Bit's `sampling_set_context(ctx, settings)` — is
+    the record the exit already refuses (`retention-undecided`); whether the
+    path's owner took custody is exactly what that record leaves undecided,
+    so its leak is withheld there (`retained_by::exit_withholds_leak`,
+    `legacy_retained_by.rs` `exit_withheld_sites`, read beside
+    `exempt_sites` in `legacy_transfer.rs`): the row is `Unknown`, never
+    `Safe`. Every other live identity keeps its leak, including one held by
+    a frame or tracked holder or only as an interior. Records join by union,
+    so an identity held on one arm only is withheld at the joined exit too
+    (`Unknown`, the measured boundary). **Do not** withhold a leak without
+    the record's refusal at the same exit, or read the setter as a custody
+    transfer (rule 38k's hand-off at a setter call is
+    CUSTODY-BREAKAGE-SETTER-HANDOFF). `QCore.RetentionPathExitLeak`
+    (`a_withheld_leak_is_refused`, `withholding_never_yields_safe`,
+    `withholding_only_lowers_unsafe_to_unknown`,
+    `an_unheld_live_identity_still_leaks`, `exit_leak_vectors_hold` and five
+    more); `EXIT_LEAK_VECTORS`; `tests/retention_path_exit_leak.rs` (locked);
+    [report](../reports/cb-4-vtable-exit-release/README.md).
 
 <a id="constraint-12u"></a>
 
@@ -15495,6 +15603,68 @@ through `ampersand_runs`.
     `the_late_order_is_stricter`, `order_vectors_hold`);
     [report](../reports/archive/language-and-tooling/callback-member-released-effect-order/README.md).
 
+<a id="constraint-74q"></a>
+
+74q. **A refused out-slot store withholds every live identity its value may
+    be, a widened binding included.** Card CB-1 (custody breakage:
+    out-parameter as ownership sink; USER DIRECTION 2026-12-14 "We have some
+    custody breakage paths so we need to fix them"),
+    `legacy_unsanctioned_store_sink.rs` (`stored_sites`, `withhold`), one hook
+    in `legacy_transfer.rs`'s unsanctioned-destination arm. A store `*X = V`
+    (an `Alias` whose destination is an indirect place) that no out-parameter
+    contract or validated summary in force sanctions is refused as `store
+    through `*X` without an out-parameter contract` (the sibling of rule
+    74l(2)): it may have handed `V`'s identity to the caller, so this
+    projection no longer decides its custody. Rule 5l's refused hand-on
+    (W44-LEAK-PIN-AUDIT, `refused_operands`) withdraws what the statement
+    hands on, but reads only a binding's **targets**, and the state join
+    widens a binding past `MAX_ALIAS_TARGETS` (eight) sites to `unknown` with
+    its targets cleared, so such a store withdrew nothing and the next exit
+    accused every live site `V` may have been: a provisional `Unsafe` resting
+    on the effect the refusal declined to decide. Fluent Bit's
+    `cm_utils_variant_convert` (26af7778, `cm_utils.c:159-447`) assigns a
+    fresh variant to `tmp` on some twenty branches and ends `*output_value =
+    tmp; return FLB_TRUE;`. (1) **The rule.** Read before the refusal poisons
+    the bindings, the identities `V` may be are its binding's **live**
+    targets, or, for an `unknown` binding, every live identity of the state
+    (an unknown binding may be any of them, as `mark_unresolved_effect`
+    reads one); after the refusal they carry an unresolved effect through
+    `refused_operands::withdraw`'s cascade. A `Clear` (the null constant) and
+    an unbound value hand on nothing. (2) **Direction.** It only adds
+    unresolved effects, so it only withdraws an accusation; a released,
+    escaped or contained identity is not live and keeps every report (a
+    second release, a use after release), a leak acquired after the store or
+    on a path avoiding it keeps its report, and the node keeps its refusal,
+    so the row is at least `Unknown` and never `Safe`. The collateral is
+    stated: an unstored live identity that reaches a widened store is
+    withheld too. (3) **Callers are unchanged.** A caller of a declared
+    return-code disposition reads the declaration (rule 11r), so a caller
+    that drops the delivered object still leaks in the caller; a caller of an
+    undeclared function keeps `call to uncontracted function`, because a
+    body with the refusal publishes no summary. (4) **Not a transfer.** The
+    store does not discharge the obligation into the caller's slot: that is
+    W4's `Out` summary or rule 11r's class row, which a widened, refused or
+    otherwise unanalysable body does not validate. **Do not** read the
+    refused store as a delivery, withhold a released identity, or apply the
+    rule beside an admitted (sanctioned) store. Premises stated, not proved:
+    faithful token and Clang extraction (trust boundary 28). Remaining for
+    the site: the declared row fails on the widening itself and on the
+    body's other refusals, and Fluent Bit HEAD's `if (!tmp) return
+    CFL_FALSE;` guard is read over the widened binding
+    (CUSTODY-BREAKAGE-WIDENED-NULL-GUARD). `QCore.UnsanctionedStoreSink`
+    (`stored_sites_are_live`, `a_known_binding_withholds_only_its_targets`,
+    `agrees_with_the_hand_on_rule`, `the_rule_only_withdraws`,
+    `an_unstored_site_keeps_its_report`,
+    `a_widened_store_withholds_every_live_site`, `the_old_reading_accuses`,
+    `the_unknown_collateral`, `a_withheld_row_is_never_safe`,
+    `withheld_site_agrees` and three more), bound by the single-source
+    decision vectors `tests/vectors/unsanctioned_store_sink.vectors.json`
+    (`QCore.Vectors.UnsanctionedStoreSinkVectors.site_vectors_hold`, and
+    `stored_sites` in the Rust); `tests/unsanctioned_store_sink.rs` (verdict
+    lock); adversarial cases `widened-out-slot-store-refused` and
+    `widened-out-slot-store-later-leak`;
+    [report](../reports/cb-1-out-parameter-sink/README.md).
+
 <a id="constraint-74r"></a>
 
 74r. **An untracked root dereferenced through a cast group is a base.** Card
@@ -15982,6 +16152,49 @@ through `ampersand_runs`.
     `only_dropped_bases_are_discharged`, `const_vectors_hold`,
     `prune_vectors_hold`);
     [report](../reports/archive/gateway-and-clang/return-family-conditional-constant-pruning/README.md).
+
+<a id="constraint-74aa"></a>
+
+74aa. **An untracked pointer stored into a tracked aggregate's member
+    withholds the summary.** Card CB-3 (`untracked_member_store.rs`; hooks in
+    `legacy_c.rs` (`build_function_cfg_with`, the
+    `LegacyCfg::untracked_member_stores` fact) and `legacy_summary.rs`
+    (`observations_match_class`)). O04-B08's admitted store `BASE->FIELD =
+    NAME` ([`aggregate_store`](../../crates/qcore-c-gateway/src/aggregate_store.rs))
+    links `NAME`'s identity under `BASE` when the body binds `NAME`, and is an
+    identity-free `AggregateStore` when it never does. A formal the body only
+    stores is never bound, so the W4 derivation read it `Borrowed` and
+    published that to every caller. Fluent Bit's `object_from_variant`
+    (`plugins/processor_fts/fts_logs.c`, `obj->variant = v; return obj;`)
+    published `Borrowed(v)`, `Owned(nullable)`: `copy_object` was a
+    provisional leak of the variant the returned object owns (its destructor
+    `cfl_object_destroy` frees `o->variant`), and a caller releasing `v`
+    after a successful call and then destroying the object (a double release)
+    was `Safe`. [Rule 74a](#constraint-74a) records that a formal stored into
+    the body's own result is never derived; it held on rule 10v's route only.
+
+    The importer's token stream gives, once per body, every statement whose
+    destination is an admitted store place the finished CFG lowered to an
+    `AggregateStore` and whose value classifies as an untracked pointer into a
+    pointer member (`StoredValue::Untracked` with `pointer_field`); the W4
+    gate (`observations_match_class`, beside rule 10v's `has_pointer_store`)
+    then establishes no summary for the body, whatever the route (ordinary,
+    derived, keep-or-deliver, relational forwarding, rule 70 and rule 116
+    retention summaries). The body's own row is unchanged. **Do not** read the
+    call's result as holding the actual, or the actual as consumed: a positive
+    adoption reading needs a derived adoption summary, the call-site field
+    link and the result's null edge (follow-up
+    CUSTODY-BREAKAGE-HELPER-ADOPTION), and the result's destructor needs its
+    member release stated (`cfl_object_destroy`, P-B08-SHALLOW). Scalar
+    members, the null constant and a bound value (field-linked) keep the
+    gate unchanged. Premises stated, not proved: the token reading of the
+    store (trust boundary 28). `QCore.UntrackedMemberStore`
+    (`decision_vectors_hold`, `withholds_iff_untracked_pointer`,
+    `borrowed_reading_accepts_a_double_release`,
+    `borrowed_reading_reports_a_false_leak`,
+    `the_readings_differ_exactly_by_the_destructor`,
+    `withheld_summary_never_decides`); `tests/untracked_member_store.rs`
+    (verdict lock); [report](../reports/cb-3-variant-adoption/README.md).
 
 <a id="constraint-74va"></a>
 

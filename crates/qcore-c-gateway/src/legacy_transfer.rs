@@ -32,6 +32,10 @@ pub(super) mod null_join_route;
 #[path = "legacy_released_binding.rs"]
 pub(super) mod released_binding_route;
 
+// Card CB-1 (rule 74q): a refused out-slot store withholds what it stored.
+#[path = "legacy_unsanctioned_store_sink.rs"]
+pub(super) mod unsanctioned_store_sink;
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct AbstractPointer {
     pub(super) targets: BTreeSet<usize>,
@@ -2055,6 +2059,10 @@ pub(super) struct TransferContext<'a> {
     /// bound-untracked premise in `ScalarMemberStore` and
     /// `ContractCall::aggregate_addresses`.
     pub(super) bound_untracked_roots: BTreeSet<String>,
+    /// Card **CB-2** (rule 11qc): the sites each correlated second test's
+    /// false edge drops ([`correlated_guard_route::prunes`]); empty
+    /// elsewhere.
+    pub(super) correlated_prunes: BTreeMap<LegacyNodeId, BTreeSet<usize>>,
 }
 
 /// The kind of `site` under `kinds`: heap unless recorded otherwise.
@@ -2217,6 +2225,10 @@ fn split_sanctioned_cleanup_tail(cfg: &mut LegacyCfg, has_sanctioned: bool) {
             if let Some(step) = cfg.cell_tests.get(&old_id).cloned() {
                 cfg.cell_tests.insert(new_id, step);
             }
+            // Card CB-5 (rule 5h): a duplicated observation observes the same.
+            if let Some(observation) = cfg.scalar_observations.get(&old_id).cloned() {
+                cfg.scalar_observations.insert(new_id, observation);
+            }
         }
         let new_c = remap[&c];
         for succ in &mut cfg.nodes[split_pred].successors {
@@ -2287,6 +2299,13 @@ fn analyze_cfg_with_entry_collected(
             .collect(),
         owned_unless: cfg.owned_unless.clone(),
         bound_untracked_roots: cfg.bound_untracked_roots.clone(),
+        correlated_prunes: BTreeMap::new(),
+    };
+    // Card CB-2 (rule 11qc): G6 on the finished CFG, the caller's sites
+    // excluded.
+    let context = TransferContext {
+        correlated_prunes: super::correlated_guard_route::prunes(&cfg, &context.caller_sites),
+        ..context
     };
     // C02-P-ALIAS: computed once, before the custody work list starts, and only
     // read below. See [`alias_facts`].
@@ -2363,7 +2382,10 @@ fn analyze_cfg_with_entry_collected(
         output.unmodeled |= local.iter().any(is_path_poisoning);
         diagnostics.append(&mut local);
         if node.is_exit {
-            let exempt = entry_custody.exempt_sites(&output);
+            let mut exempt = entry_custody.exempt_sites(&output);
+            // Card CB-4-VTABLE-EXIT-RELEASE (rule 12t amended): an identity a
+            // path holder retains is refused below, not accused.
+            exempt.extend(retained_by_route::exit_withheld_sites(&output));
             report_leaks(
                 node.line,
                 &output,
@@ -2409,6 +2431,13 @@ fn analyze_cfg_with_entry_collected(
             if let Some(step) = cfg.cell_tests.get(&node_id) {
                 super::descriptor_cells_route::refine_protocol(step, edge, &mut edge_output);
             }
+            // Card CB-2 (rule 11qc): a correlated second test's false edge.
+            super::correlated_guard_route::refine(
+                node_id,
+                edge,
+                &mut edge_output,
+                &context.correlated_prunes,
+            );
             if let Some((source, refinement)) = refine_edge(
                 &node.instruction,
                 edge,
@@ -2736,6 +2765,9 @@ fn analyze_cfg_with_entry_collected(
     // Card R130-CFL-ARENA-EXT (rule 111 (3)): no accusation rests on an
     // undecided arm, read from the settled states.
     super::owned_unless::settle_diagnostics(&incoming, &acquisition_lines, &mut diagnostics);
+    // Card CB-5 (rule 5h): no leak rests on two uncorrelated scalar
+    // observations that only a hidden write can make disagree.
+    super::observation_leak::settle_diagnostics(&cfg, &acquisition_lines, &mut diagnostics);
     let diagnostics = diagnostics.into_iter().collect::<Vec<_>>();
     let status = classify_diagnostics(&diagnostics);
     // Card CG04-LOOP-SITE-GENERATIONS: the census of Safe results resting on
@@ -4259,7 +4291,16 @@ pub(super) fn transfer_base(
         && is_indirect_place(destination)
         && !context.sanctioned.contains(destination.as_str())
     {
+        // Card CB-1 (rule 74q): the stored identities, widened bindings
+        // included, carry an unresolved effect past the refusal.
+        let stored = match &node.instruction {
+            LegacyInstruction::Alias { source, .. } => {
+                unsanctioned_store_sink::stored_sites(&state, state.pointers.get(source))
+            }
+            _ => BTreeSet::new(),
+        };
         reject_unsanctioned_store(function, node.line, destination, &mut state, diagnostics);
+        unsanctioned_store_sink::withhold(&mut state, &stored);
         return state;
     }
     // Card W43-LIBC-RESULT-ALIAS: a derived pointer stored through a sanctioned

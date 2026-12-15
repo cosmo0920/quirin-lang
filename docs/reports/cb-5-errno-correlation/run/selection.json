@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "name": "cb-5-errno-correlation-26af7778",
+  "description": "Card CB-5: new_integer (fts_values.c) and the two true-positive controls at 26af7778.",
+  "groups": [
+    {
+      "library": "fluent_bit",
+      "label": "cb5",
+      "files": [
+        "plugins/processor_fts/fts_values.c",
+        "plugins/processor_opentelemetry_envelope/otel_envelope.c",
+        "plugins/processor_labels/labels.c"
+      ]
+    }
+  ]
+}

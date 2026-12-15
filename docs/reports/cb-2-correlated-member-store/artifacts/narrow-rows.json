@@ -1,0 +1,177 @@
+{
+ "fluent_bit_revision": "1a9b0d532ff372562f215e69d83555599bbaa06e",
+ "note": "quirin-audit current --selection scripts/selection.json over private/fb-1a9b0d532 (the three units byte-identical to 26af7778b95), without --library-providers; raw reports kept in private/cb2/{base-2,tip-2}",
+ "schema": "cb-2-narrow-rows/1",
+ "sides": {
+  "base-2": {
+   "analyzer_revision": "31a4bc13c",
+   "diagnostic_counts": {
+    "leak": 8,
+    "unknown_alias": 123,
+    "unsupported": 527
+   },
+   "report_sha256": "c27b288ca8e37cf53cc828d56dcb826414795cd2579ce4fb99fccf6173a31dbc",
+   "rows": [
+    {
+     "function": "series_state_update_exp_histogram",
+     "leaves": [
+      "unsupported plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:458: release of `state->last_exp_hist_positive_buckets`, a member of the formal `state` (member-release-through-formal)",
+      "unsupported plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:461: indirect memory access is outside the resource projection",
+      "unsupported plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:467: release of `state->last_exp_hist_negative_buckets`, a member of the formal `state` (member-release-through-formal)",
+      "unsupported plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:470: indirect memory access is outside the resource projection",
+      "leak plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:497: live obligation acquired at plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:440",
+      "leak plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:497: live obligation acquired at plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:447"
+     ],
+     "status": "Unsafe"
+    },
+    {
+     "function": "series_state_update_histogram",
+     "leaves": [
+      "unsupported plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:388: release of `state->last_hist_buckets`, a member of the formal `state` (member-release-through-formal)",
+      "unsupported plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:391: indirect memory access is outside the resource projection",
+      "leak plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:404: live obligation acquired at plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:380"
+     ],
+     "status": "Unsafe"
+    },
+    {
+     "function": "series_state_update_exp_histogram",
+     "leaves": [
+      "unsupported plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:458: release of `state->last_exp_hist_positive_buckets`, a member of the formal `state` (member-release-through-formal)",
+      "unsupported plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:461: indirect memory access is outside the resource projection",
+      "unsupported plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:467: release of `state->last_exp_hist_negative_buckets`, a member of the formal `state` (member-release-through-formal)",
+      "unsupported plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:470: indirect memory access is outside the resource projection",
+      "leak plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:497: live obligation acquired at plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:440",
+      "leak plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:497: live obligation acquired at plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:447"
+     ],
+     "status": "Unsafe"
+    },
+    {
+     "function": "series_state_update_histogram",
+     "leaves": [
+      "unsupported plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:388: release of `state->last_hist_buckets`, a member of the formal `state` (member-release-through-formal)",
+      "unsupported plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:391: indirect memory access is outside the resource projection",
+      "leak plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:404: live obligation acquired at plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:380"
+     ],
+     "status": "Unsafe"
+    },
+    {
+     "function": "process_label_modification_kvlist_setting",
+     "leaves": [
+      "unsupported plugins/processor_labels/labels.c:289: braced initializer, expression, or declaration is not modeled",
+      "unknown_alias plugins/processor_labels/labels.c:290: unresolved resource identity `source_entry`",
+      "unsupported plugins/processor_labels/labels.c:291: indirect memory access is outside the resource projection",
+      "unsupported plugins/processor_labels/labels.c:299: `__builtin_offsetof` is the Clang extension node OffsetOfExpr, which no resource contract or route models",
+      "unsupported plugins/processor_labels/labels.c:299: indirect memory access is outside the resource projection",
+      "unsupported plugins/processor_labels/labels.c:302: `__builtin_offsetof` is the Clang extension node OffsetOfExpr, which no resource contract or route models",
+      "unsupported plugins/processor_labels/labels.c:302: indirect memory access is outside the resource projection",
+      "unsupported plugins/processor_labels/labels.c:313: loop re-acquisition: an earlier generation that may be live is still held",
+      "unsupported plugins/processor_labels/labels.c:315: indirect memory access is outside the resource projection",
+      "leak plugins/processor_labels/labels.c:318: live obligation acquired at plugins/processor_labels/labels.c:305",
+      "unsupported plugins/processor_labels/labels.c:325: loop re-acquisition: an earlier generation that may be live is still held",
+      "unknown_alias plugins/processor_labels/labels.c:327: unresolved resource identity `kv_node`",
+      "unknown_alias plugins/processor_labels/labels.c:328: unresolved resource identity `kv_node`",
+      "unsupported plugins/processor_labels/labels.c:329: indirect memory access is outside the resource projection",
+      "unsupported plugins/processor_labels/labels.c:335: loop re-acquisition: an earlier generation that may be live is still held",
+      "unknown_alias plugins/processor_labels/labels.c:338: unresolved resource identity `kv_node`",
+      "unknown_alias plugins/processor_labels/labels.c:339: unresolved resource identity `kv_node`",
+      "unsupported plugins/processor_labels/labels.c:340: indirect memory access is outside the resource projection",
+      "unsupported plugins/processor_labels/labels.c:346: publication by `cfl_list_add` of `kv_node`, which owns linked objects"
+     ],
+     "status": "Unsafe"
+    },
+    {
+     "function": "metrics_add_kvlist",
+     "leaves": [
+      "leak plugins/processor_opentelemetry_envelope/otel_envelope.c:223: live obligation acquired at plugins/processor_opentelemetry_envelope/otel_envelope.c:217",
+      "unsupported plugins/processor_opentelemetry_envelope/otel_envelope.c:238: call to uncontracted function `metrics_add_kvlist`",
+      "unsupported plugins/processor_opentelemetry_envelope/otel_envelope.c:245: call to uncontracted function `metrics_add_kvlist`",
+      "unsupported plugins/processor_opentelemetry_envelope/otel_envelope.c:245: use of `var` after its object moved or its parent changed (interior-borrow-ended)"
+     ],
+     "status": "Unsafe"
+    }
+   ]
+  },
+  "tip-2": {
+   "analyzer_revision": "84ac2a136",
+   "diagnostic_counts": {
+    "leak": 2,
+    "unknown_alias": 123,
+    "unsupported": 527
+   },
+   "report_sha256": "140582a2b5eafb4a59185b3e57a2023e76e45affe5f2a71dd4fc1079c8b7b1b8",
+   "rows": [
+    {
+     "function": "series_state_update_exp_histogram",
+     "leaves": [
+      "unsupported plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:458: release of `state->last_exp_hist_positive_buckets`, a member of the formal `state` (member-release-through-formal)",
+      "unsupported plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:461: indirect memory access is outside the resource projection",
+      "unsupported plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:467: release of `state->last_exp_hist_negative_buckets`, a member of the formal `state` (member-release-through-formal)",
+      "unsupported plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:470: indirect memory access is outside the resource projection"
+     ],
+     "status": "Unknown"
+    },
+    {
+     "function": "series_state_update_histogram",
+     "leaves": [
+      "unsupported plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:388: release of `state->last_hist_buckets`, a member of the formal `state` (member-release-through-formal)",
+      "unsupported plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:391: indirect memory access is outside the resource projection"
+     ],
+     "status": "Unknown"
+    },
+    {
+     "function": "series_state_update_exp_histogram",
+     "leaves": [
+      "unsupported plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:458: release of `state->last_exp_hist_positive_buckets`, a member of the formal `state` (member-release-through-formal)",
+      "unsupported plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:461: indirect memory access is outside the resource projection",
+      "unsupported plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:467: release of `state->last_exp_hist_negative_buckets`, a member of the formal `state` (member-release-through-formal)",
+      "unsupported plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:470: indirect memory access is outside the resource projection"
+     ],
+     "status": "Unknown"
+    },
+    {
+     "function": "series_state_update_histogram",
+     "leaves": [
+      "unsupported plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:388: release of `state->last_hist_buckets`, a member of the formal `state` (member-release-through-formal)",
+      "unsupported plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:391: indirect memory access is outside the resource projection"
+     ],
+     "status": "Unknown"
+    },
+    {
+     "function": "process_label_modification_kvlist_setting",
+     "leaves": [
+      "unsupported plugins/processor_labels/labels.c:289: braced initializer, expression, or declaration is not modeled",
+      "unknown_alias plugins/processor_labels/labels.c:290: unresolved resource identity `source_entry`",
+      "unsupported plugins/processor_labels/labels.c:291: indirect memory access is outside the resource projection",
+      "unsupported plugins/processor_labels/labels.c:299: `__builtin_offsetof` is the Clang extension node OffsetOfExpr, which no resource contract or route models",
+      "unsupported plugins/processor_labels/labels.c:299: indirect memory access is outside the resource projection",
+      "unsupported plugins/processor_labels/labels.c:302: `__builtin_offsetof` is the Clang extension node OffsetOfExpr, which no resource contract or route models",
+      "unsupported plugins/processor_labels/labels.c:302: indirect memory access is outside the resource projection",
+      "unsupported plugins/processor_labels/labels.c:313: loop re-acquisition: an earlier generation that may be live is still held",
+      "unsupported plugins/processor_labels/labels.c:315: indirect memory access is outside the resource projection",
+      "leak plugins/processor_labels/labels.c:318: live obligation acquired at plugins/processor_labels/labels.c:305",
+      "unsupported plugins/processor_labels/labels.c:325: loop re-acquisition: an earlier generation that may be live is still held",
+      "unknown_alias plugins/processor_labels/labels.c:327: unresolved resource identity `kv_node`",
+      "unknown_alias plugins/processor_labels/labels.c:328: unresolved resource identity `kv_node`",
+      "unsupported plugins/processor_labels/labels.c:329: indirect memory access is outside the resource projection",
+      "unsupported plugins/processor_labels/labels.c:335: loop re-acquisition: an earlier generation that may be live is still held",
+      "unknown_alias plugins/processor_labels/labels.c:338: unresolved resource identity `kv_node`",
+      "unknown_alias plugins/processor_labels/labels.c:339: unresolved resource identity `kv_node`",
+      "unsupported plugins/processor_labels/labels.c:340: indirect memory access is outside the resource projection",
+      "unsupported plugins/processor_labels/labels.c:346: publication by `cfl_list_add` of `kv_node`, which owns linked objects"
+     ],
+     "status": "Unsafe"
+    },
+    {
+     "function": "metrics_add_kvlist",
+     "leaves": [
+      "leak plugins/processor_opentelemetry_envelope/otel_envelope.c:223: live obligation acquired at plugins/processor_opentelemetry_envelope/otel_envelope.c:217",
+      "unsupported plugins/processor_opentelemetry_envelope/otel_envelope.c:238: call to uncontracted function `metrics_add_kvlist`",
+      "unsupported plugins/processor_opentelemetry_envelope/otel_envelope.c:245: call to uncontracted function `metrics_add_kvlist`",
+      "unsupported plugins/processor_opentelemetry_envelope/otel_envelope.c:245: use of `var` after its object moved or its parent changed (interior-borrow-ended)"
+     ],
+     "status": "Unsafe"
+    }
+   ]
+  }
+ }
+}

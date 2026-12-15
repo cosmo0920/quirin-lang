@@ -102,6 +102,7 @@ mod tests {
                 successors,
             }],
             entry: 0,
+            observations: Default::default(),
         }
     }
 
@@ -121,6 +122,7 @@ mod tests {
                 },
             ],
             entry: 0,
+            observations: Default::default(),
         };
         assert!(!is_refused_test(&decided));
     }

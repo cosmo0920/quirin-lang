@@ -460,6 +460,8 @@ mod pointer_store_flow;
 pub(crate) mod keep_or_deliver;
 // Card R130-CFL-ARENA-EXT (gateway rule 111): a result owned unless its
 // selecting pointer argument is non-NULL.
+#[path = "legacy_observation_leak.rs"]
+pub(crate) mod observation_leak;
 #[path = "legacy_owned_unless.rs"]
 pub(crate) mod owned_unless;
 // Card OUT-SLOT-MEMBER-THEN-FRESH (gateway rule 96).
@@ -474,6 +476,10 @@ mod owned_out_member_route;
 // flow; the formulas and the decision live in `crate::member_handoff`.
 #[path = "legacy_member_handoff.rs"]
 mod member_handoff_route;
+// Card CB-2 (rule 11qc): the correlated-guard pairing and its false-edge
+// refinement; the premises live in `crate::correlated_guard`.
+#[path = "legacy_correlated_guard.rs"]
+mod correlated_guard_route;
 // Card CG10-BOUND-UNTRACKED-ROOTS (rule 11d): the per-path bound-untracked
 // root premise, read off one state, and its census.
 #[path = "legacy_bound_untracked.rs"]
@@ -1587,6 +1593,29 @@ pub struct LegacyCfg {
     /// `ContractCall::aggregate_addresses`.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub bound_untracked_roots: BTreeSet<String>,
+    /// Card **CB-2** (rule 11qc): `second -> first` for each pair of the
+    /// outermost block's tests where the first's conjuncts entail the
+    /// second's over operands nothing between them writes. Read only by
+    /// the false-edge refinement, which decides the CFG premises itself.
+    /// Derived from source.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub correlated_guards: BTreeMap<LegacyNodeId, LegacyNodeId>,
+    /// Card **CB-3** (rule 74aa): the admitted B08 pointer-member stores
+    /// (`BASE->FIELD`, lowered `AggregateStore`) whose value is a pointer
+    /// this body never binds, each with the stored name. A body with one
+    /// publishes no derived summary ([`crate::untracked_member_store`]).
+    /// Empty (and omitted) in every body without such a store. Derived from
+    /// source.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub untracked_member_stores: BTreeMap<String, String>,
+    /// Card **CB-5** (rule 5h): the decision nodes of the scalar accessor
+    /// comparisons (`*F() == K`, `*F() != K`), each with the comparison it
+    /// observes and the successor on which `*F() == K`. The decision refines
+    /// neither successor; this is read only by the uncorrelated-observation
+    /// leak refusal (`legacy_observation_leak.rs`). Empty (and omitted) in
+    /// every body with no admitted scalar observation. Derived from source.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub scalar_observations: BTreeMap<LegacyNodeId, crate::scalar_accessor_condition::Observation>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -4765,7 +4794,7 @@ fn build_function_cfg_unscoped(
         );
     }
     let publications = relational_refusal::carry(publications, &parser.refused_tests.borrow());
-    let mut cfg = CfgBuilder::build(function, &statements, publications);
+    let (mut cfg, guard_nodes) = CfgBuilder::build(function, &statements, publications);
     // Card CG25-RESOURCE-KINDS (rule 11v): no in-place effect is dropped by a
     // route that lowered its call without the object's place.
     in_place_custody::verify_cfg(&mut cfg);
@@ -4782,6 +4811,29 @@ fn build_function_cfg_unscoped(
     {
         storage_duration_route::settle_volatile(&mut cfg, &facts, function);
         parser.record_volatile_traces(&index);
+    }
+    // Card CB-2 (rule 11qc): pair the outermost block's guarded tests. A unit
+    // that spells `volatile` answers per name from Clang's facts, and
+    // declines every pair when they are unavailable.
+    if !guard_nodes.is_empty() {
+        let facts = storage_duration_route::mentions_volatile(tokens, body_start)
+            .then(|| parser.storage_facts().map(|(_, facts)| facts));
+        let check = |name: &str| {
+            facts
+                .as_ref()
+                .is_some_and(|facts| facts.as_ref().is_some_and(|facts| facts.is_volatile(name)))
+        };
+        let volatile: Option<&dyn Fn(&str) -> bool> =
+            (!matches!(facts, Some(None))).then_some(&check as &dyn Fn(&str) -> bool);
+        correlated_guard_route::settle(
+            &mut cfg,
+            &statements,
+            &guard_nodes,
+            tokens,
+            function,
+            body_start,
+            volatile,
+        );
     }
     // Card W45-CONTAINER-ROOT-REACH: the foreign unlinks, over the whole body.
     if let Some(body_end) = matching(tokens, body_start, "{", "}") {
@@ -4852,6 +4904,25 @@ fn build_function_cfg_unscoped(
     // Card R135-2 (rule 118): lazily settle bound-untracked root eligibility
     // for `ScalarMemberStore` and `ContractCall::aggregate_addresses` nodes.
     bound_untracked_store_address_route::settle(&mut cfg, &parser);
+    // Card CB-3 (rule 74aa): the admitted pointer-member stores of a pointer
+    // this body never binds, which withhold every derived summary.
+    if let Some(body_end) = matching(tokens, body_start, "{", "}") {
+        let body = tokens[body_start + 1..body_end]
+            .iter()
+            .map(|token| token.text.as_str())
+            .collect::<Vec<_>>();
+        cfg.untracked_member_stores = crate::untracked_member_store::stores(
+            &cfg,
+            &body,
+            &crate::untracked_member_store::StoreFacts {
+                bases: &parser.store_bases,
+                model: &parser.typed_model,
+                types: &parser.typed_types,
+                untracked: &parser.typed_bases,
+            },
+            is_null_constant,
+        );
+    }
     // Card W45-CALLEE-SUMMARY-CASCADE (`AGGREGATE-NULL-TEST-AFTER-RELEASE`):
     // a null test of a member place keeps the dereference obligation of
     // every pointer it reads through.
@@ -5319,6 +5390,9 @@ enum Statement {
         /// Card **MK-EVENT-CELL-CROSS-FUNCTION** (rule 38c): the condition is
         /// a declared cell protocol's guard test; its edges read it.
         cell_test: Option<Box<descriptor_cells_route::ProtocolStep>>,
+        /// Card **CB-2** (rule 11qc): the condition read as a pure
+        /// conjunction over frame-protected names, when it is one.
+        correlation: Option<Box<correlated_guard_route::GuardSpan>>,
         then_body: Vec<Statement>,
         else_body: Vec<Statement>,
     },
@@ -5930,8 +6004,16 @@ impl Parser<'_> {
         let line = self.tokens.get(self.cursor).map_or(1, |token| token.line);
         match self.text() {
             Some("if") => {
+                let if_index = self.cursor;
                 self.cursor += 1;
                 let condition = self.take_parenthesized()?;
+                // Card CB-2 (rule 11qc): the condition's conjuncts, when pure.
+                let correlation = correlated_guard_route::read(
+                    &condition,
+                    if_index,
+                    self.cursor - 1,
+                    &self.frame_protected,
+                );
                 let condition_supported =
                     self.supported_expression(&condition, ExpressionRole::Decides);
                 // Card GATEWAY-ANALYSIS-PATH-OPTIMIZATION: the null and
@@ -6053,6 +6135,7 @@ impl Parser<'_> {
                     element_condition,
                     cell_test,
                     condition_plan,
+                    correlation,
                     then_body,
                     else_body,
                 })

@@ -1,0 +1,16 @@
+{
+ "schema_version": 1,
+ "name": "cb3-narrow",
+ "description": "CB-3 narrow reproduction: copy_object (fts_logs.c) plus the two true-positive controls",
+ "groups": [
+  {
+   "library": "fluent_bit",
+   "label": "fluent-bit-plugin",
+   "files": [
+    "plugins/processor_fts/fts_logs.c",
+    "plugins/processor_labels/labels.c",
+    "plugins/processor_opentelemetry_envelope/otel_envelope.c"
+   ]
+  }
+ ]
+}

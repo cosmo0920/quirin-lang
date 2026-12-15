@@ -83,6 +83,9 @@ fn cfg() -> LegacyCfg {
         thread_local_reads: Default::default(),
         owned_unless: Default::default(),
         bound_untracked_roots: Default::default(),
+        correlated_guards: Default::default(),
+        untracked_member_stores: Default::default(),
+        scalar_observations: Default::default(),
     }
 }
 

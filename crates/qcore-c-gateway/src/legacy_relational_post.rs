@@ -309,6 +309,7 @@ impl Parser<'_> {
                         successors: vec![Target::True, Target::False],
                     }],
                     entry: 0,
+                    observations: Default::default(),
                 }))
             }
         }
@@ -425,7 +426,11 @@ impl Parser<'_> {
                 });
             }
         }
-        Ok(ConditionPlan { nodes, entry: 0 })
+        Ok(ConditionPlan {
+            nodes,
+            entry: 0,
+            observations: Default::default(),
+        })
     }
 }
 

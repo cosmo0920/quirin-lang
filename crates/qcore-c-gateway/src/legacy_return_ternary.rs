@@ -316,6 +316,7 @@ impl Parser<'_> {
             element_condition,
             condition_plan,
             cell_test: None,
+            correlation: None,
             then_body: vec![then_stmt],
             else_body: vec![else_stmt],
         })

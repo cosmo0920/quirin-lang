@@ -1,0 +1,123 @@
+{
+ "binaries": {
+  "base": "1e576b48c",
+  "tip": "33b2d3f9b"
+ },
+ "command": "sh scripts/run-narrow.sh BIN OUT under gate_slot.py audit (both sides in one slot job)",
+ "counts": {
+  "base": {
+   "Pending": 10,
+   "Safe": 17,
+   "Unknown": 80,
+   "Unsafe": 3
+  },
+  "tip": {
+   "Pending": 10,
+   "Safe": 17,
+   "Unknown": 81,
+   "Unsafe": 2
+  }
+ },
+ "exits": {
+  "base": 0,
+  "tip": 0
+ },
+ "fluent_bit": {
+  "note": "git archive of 26af7778 committed as a local repository (commit 9de0988fc, tree equal to 26af7778's); configured as prepare configures it and its generated-input targets built",
+  "revision": "26af7778b95dcdd148e4abe7afdddc94a7a2dcd7",
+  "tree": "511f1de49a4c5d6aecf739a9cbc82b655d55db6b"
+ },
+ "moved_functions": [
+  "plugins/processor_content_modifier/cm_utils.c::cm_utils_variant_convert"
+ ],
+ "report_sha256": {
+  "base": "a36dd312ca239380652458896760b2f161a426a49c33844d1140f9cc7166342b",
+  "tip": "50e8bbb41e45ecf1ac75c41b117058cd1399ad7168dad300cc6e85087e708da8"
+ },
+ "route": "fluent-bit-plugin arguments over scripts/cb1-selection.json (6 units), quirin-audit current, current-checkout mode",
+ "rows": {
+  "plugins/processor_content_modifier/cm_logs.c::run_action_convert": {
+   "base": {
+    "leaks": [],
+    "status": "Unknown"
+   },
+   "tip": {
+    "leaks": [],
+    "status": "Unknown"
+   }
+  },
+  "plugins/processor_content_modifier/cm_metrics.c::run_action_convert": {
+   "base": {
+    "leaks": [],
+    "status": "Unknown"
+   },
+   "tip": {
+    "leaks": [],
+    "status": "Unknown"
+   }
+  },
+  "plugins/processor_content_modifier/cm_traces.c::span_convert_attribute": {
+   "base": {
+    "leaks": [],
+    "status": "Unknown"
+   },
+   "tip": {
+    "leaks": [],
+    "status": "Unknown"
+   }
+  },
+  "plugins/processor_content_modifier/cm_utils.c::cm_utils_hash_transformer": {
+   "base": {
+    "leaks": [],
+    "status": "Unknown"
+   },
+   "tip": {
+    "leaks": [],
+    "status": "Unknown"
+   }
+  },
+  "plugins/processor_content_modifier/cm_utils.c::cm_utils_variant_convert": {
+   "base": {
+    "leaks": [
+     "plugins/processor_content_modifier/cm_utils.c:446 <- plugins/processor_content_modifier/cm_utils.c:355",
+     "plugins/processor_content_modifier/cm_utils.c:446 <- plugins/processor_content_modifier/cm_utils.c:359",
+     "plugins/processor_content_modifier/cm_utils.c:446 <- plugins/processor_content_modifier/cm_utils.c:435"
+    ],
+    "status": "Unsafe"
+   },
+   "tip": {
+    "leaks": [],
+    "status": "Unknown"
+   }
+  },
+  "plugins/processor_labels/labels.c::process_label_modification_kvlist_setting": {
+   "base": {
+    "leaks": [
+     "plugins/processor_labels/labels.c:318 <- plugins/processor_labels/labels.c:305"
+    ],
+    "status": "Unsafe"
+   },
+   "tip": {
+    "leaks": [
+     "plugins/processor_labels/labels.c:318 <- plugins/processor_labels/labels.c:305"
+    ],
+    "status": "Unsafe"
+   }
+  },
+  "plugins/processor_opentelemetry_envelope/otel_envelope.c::metrics_add_kvlist": {
+   "base": {
+    "leaks": [
+     "plugins/processor_opentelemetry_envelope/otel_envelope.c:223 <- plugins/processor_opentelemetry_envelope/otel_envelope.c:217"
+    ],
+    "status": "Unsafe"
+   },
+   "tip": {
+    "leaks": [
+     "plugins/processor_opentelemetry_envelope/otel_envelope.c:223 <- plugins/processor_opentelemetry_envelope/otel_envelope.c:217"
+    ],
+    "status": "Unsafe"
+   }
+  }
+ },
+ "schema": "cb-1-narrow-measurement/1"
+}
