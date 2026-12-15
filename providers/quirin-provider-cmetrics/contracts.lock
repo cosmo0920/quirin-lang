@@ -838,6 +838,39 @@
       ]
     },
     {
+      "function": "cmt_exp_histogram_to_explicit",
+      "module": "cmetrics/resource_metrics.qv",
+      "contract_sha256": "5dacae8ea19b9593c6b1a2ae2e7d1e93330a868b941929bf47f928853ced3930",
+      "pinned_at": "2026-12-15T12:01:58Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            },
+            {
+              "kind": "git",
+              "revision": "26af7778b95dcdd148e4abe7afdddc94a7a2dcd7"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/include/cmetrics/cmt_exp_histogram.h",
+              "kind": "declaration",
+              "declaration_sha256": "2cd933069f172997f50b3be20773fea3f3f8e25d40ff17ffc675ea0296753f07"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_exp_histogram.c",
+              "kind": "definition",
+              "declaration_sha256": "2cd933069f172997f50b3be20773fea3f3f8e25d40ff17ffc675ea0296753f07",
+              "body_sha256": "523ef0824a289bc623ac0349b22c3394b1763156e4bdf7ec902933f2e9060174"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cmt_gauge_add",
       "module": "cmetrics/resource_metrics.qv",
       "contract_sha256": "474f515611751b729e53b454c54e71895c79e87a5d0045ded375bea2e3915e65",

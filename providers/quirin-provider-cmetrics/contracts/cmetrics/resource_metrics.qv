@@ -419,3 +419,36 @@ contract {
     ensures normal resource_borrowed(snapshot);
     ensures normal resource_return_none();
 };
+
+// Card OUT-PARAM-ON-RETURN-INIT (contract spec C04.13 and C04.13.3, gateway
+// rules 11r and 123). Read at Fluent Bit
+// 26af7778b95dcdd148e4abe7afdddc94a7a2dcd7:
+// - `cmt_exp_histogram_to_explicit` (`lib/cmetrics/src/cmt_exp_histogram.c:
+//   216-346`) returns only `-1` (`:239`, `:243`, `:249`, `:268`, `:275`,
+//   `:289`, `:329`) or `0` (`:345`). Every `-1` precedes the four stores and
+//   frees whatever it allocated (`:273`, `:286-287`, `:326-327`), so a
+//   nonzero return writes nothing through any slot. The `0` return is
+//   reached only after `*upper_bounds` and `*bucket_counts` receive the two
+//   `calloc` results (`:265`, `:271`) checked non-null (`:266-268`,
+//   `:272-275`), heap blocks the caller releases with `free`, and after
+//   `*upper_bounds_count` and `*bucket_count` receive their counts
+//   (`:339-342`). `metric` is read through `cmt_metric_exp_hist_get_snapshot`
+//   and kept by no one.
+extern fn cmt_exp_histogram_to_explicit(metric: ptr<mut, u8>,
+                                        upper_bounds: ptr<mut, ptr<mut, u8>>,
+                                        upper_bounds_count: ptr<mut, u8>,
+                                        bucket_counts: ptr<mut, ptr<mut, u8>>,
+                                        bucket_count: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_on_return(eq, 0, resource_out(upper_bounds, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(upper_bounds));
+    ensures normal resource_on_return(eq, 0, resource_out(bucket_counts, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(bucket_counts));
+    ensures normal resource_borrowed(upper_bounds_count);
+    ensures normal resource_on_return(eq, 0, resource_written(upper_bounds_count));
+    ensures normal resource_borrowed(bucket_count);
+    ensures normal resource_on_return(eq, 0, resource_written(bucket_count));
+    ensures normal resource_return_none();
+};
