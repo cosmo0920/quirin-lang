@@ -38,9 +38,13 @@
 //!   the fail-closed answer), the numeric property's whole-unit AST
 //!   (`c_numeric_obligations::typed_ast`: no route consumes it), and the FFI
 //!   layout probe (`ffi_layout`: probe declarations of one tag; its readers
-//!   are not measured deep). Two readers already parse without any limit on
-//!   their own 256 MiB stacks, recursing over the document there: the typed
-//!   dispatch census and the bounds side pass. They are recorded, not changed.
+//!   are not measured deep). Two readers parse with `serde_json`'s limit
+//!   disabled on their own 256 MiB stacks, recursing over the document there:
+//!   the typed dispatch census and the bounds side pass. Card FQ-52 reads
+//!   their input through [`crate::deep_unit_ast::DepthGuard`]: a document
+//!   within rule 13o's bound is read as before, one beyond it is refused with
+//!   [`crate::deep_unit_ast::DEPTH_REFUSAL`] before the parse descends past
+//!   the bound. Every transport now reads nothing beyond 256 levels.
 //!
 //! A stack overflow aborts the process: it is a crash, not a refusal. A
 //! transport admits the band only where every reader of what it returns has
@@ -60,8 +64,10 @@ pub(crate) enum Bound {
     Band,
     /// Rule 13r: the default limit only (128 levels or more refused).
     Default,
-    /// No limit, on a dedicated stack where the readers run too.
-    OwnStack,
+    /// Card FQ-52 (rule 13r): `serde_json`'s limit disabled, on a dedicated
+    /// stack where the readers run too, the stream guarded at rule 13o's bound
+    /// (at most 256 levels read; beyond, the named refusal).
+    Guarded,
 }
 
 /// One Clang JSON transport: its site, what reads what it returns, and its
@@ -108,12 +114,12 @@ pub(crate) const TRANSPORTS: &[(&str, &str, Bound)] = &[
     (
         "typed_dispatch_census::unit_facts",
         "its streaming seed, on the parse stack",
-        Bound::OwnStack,
+        Bound::Guarded,
     ),
     (
         "index_extent::analyze_bounds_preprocessed",
         "the bounds side pass, on its analysis stack",
-        Bound::OwnStack,
+        Bound::Guarded,
     ),
 ];
 
@@ -239,7 +245,7 @@ mod tests {
                 let bound = match bound {
                     Bound::Band => ".band",
                     Bound::Default => ".default",
-                    Bound::OwnStack => ".ownStack",
+                    Bound::Guarded => ".guarded",
                 };
                 format!("(\"{site}\", {bound})")
             })

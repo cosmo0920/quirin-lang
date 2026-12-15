@@ -848,6 +848,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-51-traversal-derived-exit-stepped-any-no-le](fq-51-traversal-derived-exit-stepped-any-no-le/README.md) | FQ-51: an `Any`-stepped exit is never published derived |
 
+| [fq-52-unbounded-depth-ast-readers](fq-52-unbounded-depth-ast-readers/README.md) | UNBOUNDED-DEPTH-AST-READERS (card FQ-52) |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq10-integration](fq10-integration/README.md) | FQ10-INTEGRATION: FQ-40 to FQ-44 and ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING |

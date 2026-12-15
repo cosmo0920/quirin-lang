@@ -28,8 +28,13 @@ controls), `deep_unit_ast::values_from_slice` and
   is read when its deepest value is: a stream is admitted exactly when every
   value of it is (`a_stream_is_read_iff_every_value_is`).
 * **Rule 13r.** A transport of bound `default` reads only what the default
-  parse reads. A transport of bound `ownStack` reads without a limit on its
-  own stack (recorded, not changed).
+  parse reads. A transport of bound `guarded` (card FQ-52: the typed dispatch
+  census and the bounds side pass, which parse without `serde_json`'s limit on
+  their own stacks) reads its stream through a depth guard: the guard passes
+  the text exactly when its depth is within rule 13o's bound
+  (`the_guard_passes_iff_within_the_bound`), so it reads the band
+  (`a_guarded_transport_reads_the_band`), and no transport reads anything
+  beyond 256 levels (`every_transport_is_bounded`).
 * **Readers.** A reader whose stack use is at most `base + perLevel · d` at
   depth `d`, measured within `budget` at the bound, fits at every admitted
   depth (`fits_at_the_bound_fits_within_it`).
@@ -58,7 +63,7 @@ open QCore.DeepUnitAst (defaultLimit admittedDepth defaultReads reads)
 inductive Bound where
   | band
   | default
-  | ownStack
+  | guarded
   deriving DecidableEq, Repr
 
 /-- Shared with `deep_ast_transports::TRANSPORTS` (sites and bounds). -/
@@ -69,15 +74,15 @@ def transports : List (String × Bound) := [
   ("typed_c_ast::ast_declarations", .default),
   ("c_numeric_obligations::typed_ast", .default),
   ("ffi_layout::read_struct_layout", .default),
-  ("typed_dispatch_census::unit_facts", .ownStack),
-  ("index_extent::analyze_bounds_preprocessed", .ownStack)
+  ("typed_dispatch_census::unit_facts", .guarded),
+  ("index_extent::analyze_bounds_preprocessed", .guarded)
 ]
 
 /-- Whether a transport of bound `b` reads a well-formed document of depth `d`. -/
 def readsUnder : Bound → Nat → Bool
   | .band, d => reads d
   | .default, d => defaultReads d
-  | .ownStack, _ => true
+  | .guarded, d => decide (d ≤ admittedDepth)
 
 /-- Rule 13o's reading, restated: within the bound and nothing beyond. -/
 theorem reads_iff_within_the_bound (d : Nat) : reads d = true ↔ d ≤ admittedDepth := by
@@ -95,8 +100,9 @@ theorem the_band_keeps_every_default_reading {d : Nat} (h : defaultReads d = tru
     readsUnder .band d = true := by
   simp [readsUnder, reads, h]
 
-/-- Rules 13q, 13r: a transport with a bound reads nothing beyond 256 levels. -/
-theorem nothing_beyond_the_bound {b : Bound} {d : Nat} (hb : b ≠ .ownStack)
+/-- Rules 13q, 13r: every transport reads nothing beyond 256 levels (card
+FQ-52 removed the one bound that read without a limit). -/
+theorem nothing_beyond_the_bound {b : Bound} {d : Nat}
     (beyond : admittedDepth < d) : readsUnder b d = false := by
   cases b with
   | band =>
@@ -107,7 +113,9 @@ theorem nothing_beyond_the_bound {b : Bound} {d : Nat} (hb : b ≠ .ownStack)
     have nd : ¬ d < defaultLimit := by
       unfold admittedDepth at beyond; unfold defaultLimit at *; omega
     simp [readsUnder, defaultReads, nd]
-  | ownStack => exact absurd rfl hb
+  | guarded =>
+    have : ¬ d ≤ admittedDepth := by omega
+    simp [readsUnder, this]
 
 /-- Rule 13r: a default transport keeps the default reading exactly. -/
 theorem a_default_transport_is_unchanged (d : Nat) :
@@ -120,6 +128,90 @@ theorem the_band_transports :
       ["typed_access_path::AstIndex::from_json", "typed_c_ast::unit_declarations",
        "typed_c_ast::translation_unit_ast"] := by
   decide
+
+/-! ## Rule 13r: the guarded transports (card FQ-52) -/
+
+open QCore.DeepUnitAst (Scan step depth)
+
+/-- A guarded transport reads exactly what rule 13o's band reads. -/
+theorem a_guarded_transport_reads_the_band (d : Nat) :
+    readsUnder .guarded d = reads d := by
+  have := reads_iff_within_the_bound d
+  cases h : reads d <;> simp_all [readsUnder]
+
+/-- No transport of the inventory reads a document beyond 256 levels. -/
+theorem every_transport_is_bounded :
+    ∀ t ∈ transports, ∀ d, admittedDepth < d → readsUnder t.2 d = false :=
+  fun _ _ _ beyond => nothing_beyond_the_bound beyond
+
+/-- Exactly two transports are guarded: the census and the bounds side pass. -/
+theorem the_guarded_transports :
+    (transports.filter (fun t => t.2 == .guarded)).map Prod.fst =
+      ["typed_dispatch_census::unit_facts", "index_extent::analyze_bounds_preprocessed"] := by
+  decide
+
+/-- The guarded edges: 256 levels are read, 257 are refused. -/
+theorem guarded_edges :
+    readsUnder .guarded 256 = true ∧ readsUnder .guarded 257 = false := by
+  decide
+
+/-- The guard (`deep_unit_ast::DepthGuard`): the scan over the stream, passing
+each character on while the deepest nesting stays within the bound and
+refusing (`none`) at the first character that crosses it. -/
+def guardRun : Scan → List Char → Option Scan
+  | s, [] => some s
+  | s, c :: cs =>
+    if (step s c).deepest ≤ admittedDepth then guardRun (step s c) cs else none
+
+theorem step_deepest_mono (s : Scan) (c : Char) : s.deepest ≤ (step s c).deepest := by
+  unfold step
+  split
+  · split
+    · exact Nat.le_refl _
+    · split
+      · exact Nat.le_refl _
+      · split <;> exact Nat.le_refl _
+  · split
+    · exact Nat.le_refl _
+    · split
+      · exact Nat.le_max_left _ _
+      · split <;> exact Nat.le_refl _
+
+theorem foldl_deepest_mono (cs : List Char) (s : Scan) :
+    s.deepest ≤ (cs.foldl step s).deepest := by
+  induction cs generalizing s with
+  | nil => exact Nat.le_refl _
+  | cons c cs ih =>
+    exact Nat.le_trans (step_deepest_mono s c) (ih (step s c))
+
+/-- The guard refuses exactly when the whole stream's scan crosses the
+bound: it never refuses a stream within it, and never passes one beyond. -/
+theorem guardRun_eq (cs : List Char) (s : Scan) (h : s.deepest ≤ admittedDepth) :
+    guardRun s cs =
+      if (cs.foldl step s).deepest ≤ admittedDepth then some (cs.foldl step s) else none := by
+  induction cs generalizing s with
+  | nil => simp [guardRun, h]
+  | cons c cs ih =>
+    show guardRun s (c :: cs) =
+      if (cs.foldl step (step s c)).deepest ≤ admittedDepth then
+        some (cs.foldl step (step s c)) else none
+    by_cases hs : (step s c).deepest ≤ admittedDepth
+    · simp only [guardRun, hs, ↓reduceIte]
+      exact ih (step s c) hs
+    · have := foldl_deepest_mono cs (step s c)
+      have beyond : ¬ (cs.foldl step (step s c)).deepest ≤ admittedDepth := by omega
+      simp only [guardRun, hs, beyond, ↓reduceIte]
+
+/-- Rule 13r (card FQ-52): the guard passes a text exactly when its depth is
+within rule 13o's bound; so a guarded reader reads the band and refuses a text
+one level beyond it. -/
+theorem the_guard_passes_iff_within_the_bound (text : String) :
+    (guardRun ⟨0, 0, false, false⟩ text.toList).isSome = readsUnder .guarded (depth text) := by
+  rw [guardRun_eq _ _ (by decide)]
+  unfold depth
+  by_cases hd : (text.toList.foldl step ⟨0, 0, false, false⟩).deepest ≤ admittedDepth
+  · simp [hd, readsUnder]
+  · simp [hd, readsUnder]
 
 /-- The depth of a filtered stream: its deepest value's. -/
 def streamDepth (depths : List Nat) : Nat := depths.foldr max 0

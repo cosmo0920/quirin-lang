@@ -4047,18 +4047,41 @@ fn selected_ast(
     unit: &C11TranslationUnit<'_>,
     wanted: &BTreeSet<String>,
 ) -> Result<Value, String> {
+    use crate::deep_unit_ast::DEPTH_REFUSAL;
+    crate::typed_c_ast::translation_unit_ast_read(source, unit, |reader| {
+        select_declarations(reader, wanted)
+    })
+    .map_err(|error| {
+        // Rule 13r: the guard's refusal keeps its own name.
+        if error.contains(DEPTH_REFUSAL) {
+            DEPTH_REFUSAL.to_owned()
+        } else {
+            error
+        }
+    })
+}
+
+/// The kept declarations of a unit's Clang JSON AST read from `input`. The
+/// parse runs without `serde_json`'s recursion limit, on the side pass's own
+/// stack ([`ANALYSIS_STACK`]); card FQ-52 (rule 13r) reads `input` through
+/// [`crate::deep_unit_ast::DepthGuard`], so a document nesting beyond rule
+/// 13o's bound (256) is refused before the parse, or any walk of what it
+/// keeps, descends past it.
+fn select_declarations(
+    input: impl std::io::Read,
+    wanted: &BTreeSet<String>,
+) -> Result<Value, serde_json::Error> {
     use serde::de::DeserializeSeed;
     let mut kept = Vec::new();
-    crate::typed_c_ast::translation_unit_ast_read(source, unit, |reader| {
-        let mut deserializer =
-            serde_json::Deserializer::from_reader(std::io::BufReader::new(reader));
-        deserializer.disable_recursion_limit();
-        TopSeed {
-            wanted,
-            kept: &mut kept,
-        }
-        .deserialize(&mut deserializer)
-    })?;
+    let mut deserializer = serde_json::Deserializer::from_reader(std::io::BufReader::new(
+        crate::deep_unit_ast::DepthGuard::new(input),
+    ));
+    deserializer.disable_recursion_limit();
+    TopSeed {
+        wanted,
+        kept: &mut kept,
+    }
+    .deserialize(&mut deserializer)?;
     Ok(serde_json::json!({ "kind": "TranslationUnitDecl", "inner": kept }))
 }
 
@@ -4114,3 +4137,96 @@ pub fn check_bounds_report(
 #[cfg(test)]
 #[path = "../tests/unit/bounds_frame_and_byte_view.rs"]
 mod bounds_frame_and_byte_view_tests;
+
+#[cfg(test)]
+mod depth_guard_tests {
+    //! Card FQ-52 (rule 13r): the bounds side pass keeps a selected
+    //! definition at rule 13o's bound whole, and refuses a unit a level beyond
+    //! it with the named reason.
+    use super::*;
+    use crate::deep_unit_ast::{ADMITTED_DEPTH, DEPTH_REFUSAL, depth, refused_for_depth};
+
+    /// A unit holding the definition `f` and the declaration `g`, one of
+    /// them nesting `levels` statements (the innermost with an empty `inner`
+    /// when `tail`).
+    fn unit(levels: usize, tail: bool, in_wanted: bool) -> String {
+        let mut body = if tail {
+            "{\"kind\":\"NullStmt\",\"inner\":[]}".to_owned()
+        } else {
+            "{\"kind\":\"NullStmt\"}".to_owned()
+        };
+        for _ in 0..levels {
+            body = format!("{{\"kind\":\"CompoundStmt\",\"inner\":[{body}]}}");
+        }
+        let (f, g) = if in_wanted {
+            (body.as_str(), "")
+        } else {
+            ("", body.as_str())
+        };
+        format!(
+            "{{\"kind\":\"TranslationUnitDecl\",\"inner\":[\
+             {{\"kind\":\"FunctionDecl\",\"name\":\"f\",\"inner\":[{f}]}},\
+             {{\"kind\":\"FunctionDecl\",\"name\":\"g\",\"inner\":[{g}]}}]}}"
+        )
+    }
+
+    fn edges(in_wanted: bool) -> (String, String) {
+        let mut at = None;
+        let mut beyond = None;
+        for levels in 100..140 {
+            for tail in [false, true] {
+                let text = unit(levels, tail, in_wanted);
+                match depth(text.as_bytes()) {
+                    d if d == ADMITTED_DEPTH => at = Some(text),
+                    d if d == ADMITTED_DEPTH + 1 && beyond.is_none() => beyond = Some(text),
+                    _ => {}
+                }
+            }
+        }
+        (
+            at.expect("a unit at the bound"),
+            beyond.expect("a unit beyond it"),
+        )
+    }
+
+    fn read(text: &str) -> Result<Value, serde_json::Error> {
+        let wanted = BTreeSet::from(["f".to_owned()]);
+        std::thread::scope(|scope| {
+            std::thread::Builder::new()
+                .stack_size(ANALYSIS_STACK)
+                .spawn_scoped(scope, || select_declarations(text.as_bytes(), &wanted))
+                .expect("the parse thread")
+                .join()
+                .expect("the parse thread joins")
+        })
+    }
+
+    #[test]
+    fn a_unit_at_the_bound_is_read_whole() {
+        for in_wanted in [true, false] {
+            let (at, _) = edges(in_wanted);
+            let kept = read(&at).expect("a unit at the bound is read");
+            let source: Value = {
+                let mut deserializer = serde_json::Deserializer::from_str(&at);
+                deserializer.disable_recursion_limit();
+                serde::Deserialize::deserialize(&mut deserializer).expect("the unit")
+            };
+            // The wanted definition is kept exactly as the document holds it.
+            assert_eq!(kept["inner"][0], source["inner"][0], "{in_wanted}");
+            assert_eq!(kept["inner"][1]["name"], "g");
+        }
+    }
+
+    #[test]
+    fn a_unit_one_level_beyond_the_bound_is_refused_by_name() {
+        for in_wanted in [true, false] {
+            let (_, beyond) = edges(in_wanted);
+            let error = read(&beyond).expect_err("beyond the bound");
+            assert!(refused_for_depth(&error), "{error}");
+            assert!(error.to_string().contains(DEPTH_REFUSAL));
+        }
+        let malformed =
+            read("{\"kind\":\"TranslationUnitDecl\",\"inner\":[x]}").expect_err("malformed");
+        assert!(!refused_for_depth(&malformed));
+    }
+}

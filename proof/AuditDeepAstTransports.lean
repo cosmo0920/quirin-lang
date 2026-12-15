@@ -14,13 +14,21 @@
 
 import QCore.DeepAstTransports
 
-/-! Audited companion to DEEP-AST-TRANSPORTS-AND-WALL-TIME: the filtered and closed-world Clang JSON transports read a document within rule 13o's bound (rule 13q), the others keep their limit (rule 13r), and the per-function memo and line tree answer as the readers they replace (rules 13s, 13t). -/
+/-! Audited companion to DEEP-AST-TRANSPORTS-AND-WALL-TIME: the filtered and closed-world Clang JSON transports read a document within rule 13o's bound (rule 13q), the others keep their limit or, card FQ-52, read through the depth guard (rule 13r), and the per-function memo and line tree answer as the readers they replace (rules 13s, 13t). -/
 
 #print axioms QCore.DeepAstTransports.reads_iff_within_the_bound
 #print axioms QCore.DeepAstTransports.the_band_keeps_every_default_reading
 #print axioms QCore.DeepAstTransports.nothing_beyond_the_bound
 #print axioms QCore.DeepAstTransports.a_default_transport_is_unchanged
 #print axioms QCore.DeepAstTransports.the_band_transports
+#print axioms QCore.DeepAstTransports.a_guarded_transport_reads_the_band
+#print axioms QCore.DeepAstTransports.every_transport_is_bounded
+#print axioms QCore.DeepAstTransports.the_guarded_transports
+#print axioms QCore.DeepAstTransports.guarded_edges
+#print axioms QCore.DeepAstTransports.step_deepest_mono
+#print axioms QCore.DeepAstTransports.foldl_deepest_mono
+#print axioms QCore.DeepAstTransports.guardRun_eq
+#print axioms QCore.DeepAstTransports.the_guard_passes_iff_within_the_bound
 #print axioms QCore.DeepAstTransports.streamDepth_le_iff
 #print axioms QCore.DeepAstTransports.a_stream_is_read_iff_every_value_is
 #print axioms QCore.DeepAstTransports.fits_at_the_bound_fits_within_it

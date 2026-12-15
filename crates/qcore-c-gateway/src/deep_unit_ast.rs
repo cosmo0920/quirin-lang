@@ -70,30 +70,99 @@ pub(crate) const PARSE_STACK: usize = 256 << 20;
 /// number of `[` and `{` open at once, outside strings (a `\` escapes the next
 /// byte inside a string).
 pub(crate) fn depth(bytes: &[u8]) -> usize {
-    let (mut open, mut deepest) = (0usize, 0usize);
-    let (mut in_string, mut escaped) = (false, false);
+    let mut scan = DepthScan::default();
     for &byte in bytes {
-        if in_string {
-            if escaped {
-                escaped = false;
+        scan.feed(byte);
+    }
+    scan.deepest
+}
+
+/// The depth scan's state over a byte stream (`QCore.DeepUnitAst.Scan`): open
+/// containers, the deepest seen, inside a string, after a `\` in a string.
+#[derive(Clone, Copy, Debug, Default)]
+struct DepthScan {
+    open: usize,
+    deepest: usize,
+    in_string: bool,
+    escaped: bool,
+}
+
+impl DepthScan {
+    /// `QCore.DeepUnitAst.step` on one byte.
+    fn feed(&mut self, byte: u8) {
+        if self.in_string {
+            if self.escaped {
+                self.escaped = false;
             } else if byte == b'\\' {
-                escaped = true;
+                self.escaped = true;
             } else if byte == b'"' {
-                in_string = false;
+                self.in_string = false;
             }
         } else {
             match byte {
-                b'"' => in_string = true,
+                b'"' => self.in_string = true,
                 b'[' | b'{' => {
-                    open += 1;
-                    deepest = deepest.max(open);
+                    self.open += 1;
+                    self.deepest = self.deepest.max(self.open);
                 }
-                b']' | b'}' => open = open.saturating_sub(1),
+                b']' | b'}' => self.open = self.open.saturating_sub(1),
                 _ => {}
             }
         }
     }
-    deepest
+}
+
+/// Card FQ-52 (rule 13r, follow-up UNBOUNDED-DEPTH-AST-READERS): the named
+/// reason a depth-guarded stream refuses a document nesting beyond
+/// [`ADMITTED_DEPTH`].
+pub(crate) const DEPTH_REFUSAL: &str =
+    "Clang AST JSON nests beyond the admitted depth of 256 levels (rule 13r)";
+
+/// Card FQ-52 (rule 13r): a byte stream that refuses, with
+/// [`DEPTH_REFUSAL`], as soon as the text read through it would nest beyond
+/// [`ADMITTED_DEPTH`]. The two streaming readers that parse with
+/// `serde_json`'s limit disabled (the typed dispatch census and the bounds
+/// side pass) read Clang's output through it, so their parse and their
+/// recursive readers never see more than rule 13o's bound: the chunk that
+/// would cross it is withheld and every later read refuses too. The depth is
+/// counted by the same scan as [`depth`], so one bound and one count serve
+/// every transport.
+pub(crate) struct DepthGuard<R> {
+    inner: R,
+    scan: DepthScan,
+    refused: bool,
+}
+
+impl<R> DepthGuard<R> {
+    pub(crate) fn new(inner: R) -> Self {
+        Self {
+            inner,
+            scan: DepthScan::default(),
+            refused: false,
+        }
+    }
+}
+
+impl<R: std::io::Read> std::io::Read for DepthGuard<R> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        if self.refused {
+            return Err(std::io::Error::other(DEPTH_REFUSAL));
+        }
+        let count = self.inner.read(buf)?;
+        for &byte in &buf[..count] {
+            self.scan.feed(byte);
+            if !admitted(self.scan.deepest) {
+                self.refused = true;
+                return Err(std::io::Error::other(DEPTH_REFUSAL));
+            }
+        }
+        Ok(count)
+    }
+}
+
+/// Whether a parse failed because its [`DepthGuard`] refused the document.
+pub(crate) fn refused_for_depth(error: &serde_json::Error) -> bool {
+    error.is_io() && error.to_string().contains(DEPTH_REFUSAL)
 }
 
 /// Rule 13o: whether a document the default parse refused is read again
@@ -137,10 +206,7 @@ pub(crate) fn from_reader<T: DeserializeOwned + Send>(
     reader
         .seek(SeekFrom::Start(start))
         .map_err(serde_json::Error::io)?;
-    let mut open = 0usize;
-    let mut deepest = 0usize;
-    let mut in_string = false;
-    let mut escaped = false;
+    let mut scan = DepthScan::default();
     let mut chunk = [0; 64 * 1024];
     loop {
         let count = reader.read(&mut chunk).map_err(serde_json::Error::io)?;
@@ -148,27 +214,10 @@ pub(crate) fn from_reader<T: DeserializeOwned + Send>(
             break;
         }
         for &byte in &chunk[..count] {
-            if in_string {
-                if escaped {
-                    escaped = false;
-                } else if byte == b'\\' {
-                    escaped = true;
-                } else if byte == b'"' {
-                    in_string = false;
-                }
-            } else {
-                match byte {
-                    b'"' => in_string = true,
-                    b'[' | b'{' => {
-                        open += 1;
-                        deepest = deepest.max(open);
-                    }
-                    b']' | b'}' => open = open.saturating_sub(1),
-                    _ => {}
-                }
-            }
+            scan.feed(byte);
         }
     }
+    let deepest = scan.deepest;
     if !admitted(deepest) {
         return Err(error);
     }
@@ -354,6 +403,66 @@ mod tests {
             let unguarded =
                 <Value as serde::Deserialize>::deserialize(&mut deserializer).expect("unguarded");
             assert_eq!(value, unguarded, "{levels}");
+        }
+    }
+
+    /// A reader yielding `step` bytes at a time.
+    struct Trickle<'a> {
+        text: &'a [u8],
+        step: usize,
+    }
+
+    impl std::io::Read for Trickle<'_> {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            let count = self.step.min(buf.len()).min(self.text.len());
+            buf[..count].copy_from_slice(&self.text[..count]);
+            self.text = &self.text[count..];
+            Ok(count)
+        }
+    }
+
+    fn guarded(text: &str, step: usize) -> Result<Value, serde_json::Error> {
+        on_parse_stack(|| {
+            let mut deserializer = serde_json::Deserializer::from_reader(std::io::BufReader::new(
+                DepthGuard::new(Trickle {
+                    text: text.as_bytes(),
+                    step,
+                }),
+            ));
+            deserializer.disable_recursion_limit();
+            let value = <Value as serde::Deserialize>::deserialize(&mut deserializer)?;
+            deserializer.end()?;
+            Ok(value)
+        })
+        .expect("the parse thread")
+    }
+
+    /// Card FQ-52 (rule 13r): the guard counts as [`depth`] does, reads a
+    /// document at the bound whole (the unguarded value), and refuses one a
+    /// level beyond it by name, at every chunking of the stream.
+    #[test]
+    fn the_depth_guard_reads_the_bound_and_refuses_beyond_it() {
+        for step in [1, 7, 64 * 1024] {
+            for &(text, _, _, after) in DEPTH_VECTORS {
+                assert_eq!(guarded(text, step).is_ok(), after, "{text}");
+            }
+            for levels in [1, DEFAULT_LIMIT, ADMITTED_DEPTH] {
+                let text = nested(levels);
+                let value = guarded(&text, step).expect("within the bound");
+                assert_eq!(value, from_slice::<Value>(text.as_bytes()).expect("13o"));
+            }
+            // Brackets inside strings are not nesting.
+            let quoted = format!("[\"{}\",{}]", "[".repeat(600), nested(ADMITTED_DEPTH - 1));
+            assert_eq!(depth(quoted.as_bytes()), ADMITTED_DEPTH);
+            assert!(guarded(&quoted, step).is_ok());
+            for beyond in [nested(ADMITTED_DEPTH + 1), nested(4 * ADMITTED_DEPTH)] {
+                let error = guarded(&beyond, step).expect_err("beyond the bound");
+                assert!(refused_for_depth(&error), "{error}");
+            }
+            let malformed = format!("{}x", nested(200));
+            assert!(!refused_for_depth(
+                &guarded(&malformed, step).expect_err("malformed")
+            ));
         }
     }
 
