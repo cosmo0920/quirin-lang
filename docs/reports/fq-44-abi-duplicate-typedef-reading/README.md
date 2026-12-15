@@ -202,5 +202,5 @@ See the table below; logs are under the worktree's `private/`.
 | `gateway_verdicts.py check --base 24d4db098` | 0 | 25 locks, 322 suites |
 | `gen_decision_vectors.py --check`, `gen_rule_docs.py --check`, `gen_lean_roots.py --check` | 0 | 32 vector files; 314 rule files; 757 modules |
 | LLP64 fixture scan over changed tests | 1 | 1 counted, pre-existing (§7) |
-| `check_lean_audits.py` | see hand-back | |
-| `gate_scope.py --base 24d4db098` (scoped) | see hand-back | `private/gate/` |
+| `check_lean_audits.py` (gate lean step) | 0 | 669 audits |
+| `gate_scope.py --base 24d4db098` (scoped, at `3acddf095`) | 0 | 8 steps: fmt, clippy, lean 669 audits, python 933 tests, rust suite 777 units / 11,256 passed / 0 failed / 25 ignored, both reevaluation probes; `private/gate/gate.json` |
