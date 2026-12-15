@@ -2,7 +2,7 @@
  "schema": "quirin-amendments/2",
  "card": "FQ-54",
  "base": "24d4db098",
- "measured_tip": "MEASURED_TIP",
+ "measured_tip": "1388f2227",
  "increment_paragraph": "**FQ-54 (2026-12-15).** The one-call condition route of cards B02/B03 (`Parser::condition_call_instruction`) replaced the isolated call with `0` and judged the residual by the neutral-position rule alone, so `if (k_read(fd, b, 1) > fd)` was admitted with the residual `0 > fd` read as custody-neutral data, although card W43-DESCRIPTOR-RESOURCE-TRACKING makes any value that may carry a tracked descriptor custody. The route now asks `descriptor_custody::value_carries_descriptor` of the residual first and declines when it answers `Some`; the condition then reaches the W44 desugaring, which refuses it as `descriptor-read`, as it already refused the same read under a connective. The refusing direction only: in the reproduction the body moves Safe to Unknown, and a source census of the pinned Fluent Bit tree finds no condition this shape reaches. Lean: `QCore.BranchConditionCall` gains the `residualCarriesDescriptor` premise and two audited theorems, bound by a new decision-vector row. [Report](../../reports/fq-54-w44-b02-residual-descriptor-read/README.md).",
  "status_edits": [],
  "ledger": [
