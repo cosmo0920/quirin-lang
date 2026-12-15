@@ -1,0 +1,1839 @@
+{
+ "rows": [
+  {
+   "callee": "dlclose",
+   "file": "lib/c-ares-1.34.6/src/lib/event/ares_event_configchg.c",
+   "line": 491,
+   "loop": "for",
+   "name": "handle",
+   "nullability": "nonnull",
+   "store_line": 492
+  },
+  {
+   "callee": "otlp_any_value_destroy",
+   "file": "lib/cmetrics/src/cmt_encode_opentelemetry.c",
+   "line": 1323,
+   "loop": "macro",
+   "name": "result",
+   "nullability": "nullable",
+   "store_line": 1325
+  },
+  {
+   "callee": "otlp_any_value_destroy",
+   "file": "lib/cmetrics/src/cmt_encode_opentelemetry.c",
+   "line": 1359,
+   "loop": "for",
+   "name": "result",
+   "nullability": "nullable",
+   "store_line": 1361
+  },
+  {
+   "callee": "otlp_any_value_destroy",
+   "file": "lib/cprofiles/src/cprof_encode_opentelemetry.c",
+   "line": 365,
+   "loop": "macro",
+   "name": "result",
+   "nullability": "nullable",
+   "store_line": 367
+  },
+  {
+   "callee": "otlp_any_value_destroy",
+   "file": "lib/cprofiles/src/cprof_encode_opentelemetry.c",
+   "line": 401,
+   "loop": "for",
+   "name": "result",
+   "nullability": "nullable",
+   "store_line": 403
+  },
+  {
+   "callee": "otlp_any_value_destroy",
+   "file": "lib/ctraces/src/ctr_encode_opentelemetry.c",
+   "line": 379,
+   "loop": "macro",
+   "name": "result",
+   "nullability": "nullable",
+   "store_line": 381
+  },
+  {
+   "callee": "otlp_any_value_destroy",
+   "file": "lib/ctraces/src/ctr_encode_opentelemetry.c",
+   "line": 415,
+   "loop": "for",
+   "name": "result",
+   "nullability": "nullable",
+   "store_line": 417
+  },
+  {
+   "callee": "rd_free",
+   "file": "lib/librdkafka-2.15.0/src/rdkafka_admin.c",
+   "line": 7544,
+   "loop": "for",
+   "name": "group_id",
+   "nullability": "nullable",
+   "store_line": 7548
+  },
+  {
+   "callee": "rd_free",
+   "file": "lib/librdkafka-2.15.0/src/rdkafka_admin.c",
+   "line": 7545,
+   "loop": "for",
+   "name": "group_state",
+   "nullability": "nullable",
+   "store_line": 7549
+  },
+  {
+   "callee": "rd_free",
+   "file": "lib/librdkafka-2.15.0/src/rdkafka_admin.c",
+   "line": 7546,
+   "loop": "for",
+   "name": "proto_type",
+   "nullability": "nullable",
+   "store_line": 7550
+  },
+  {
+   "callee": "rd_free",
+   "file": "lib/librdkafka-2.15.0/src/rdkafka_admin.c",
+   "line": 7547,
+   "loop": "for",
+   "name": "group_type_str",
+   "nullability": "nullable",
+   "store_line": 7551
+  },
+  {
+   "callee": "rd_free",
+   "file": "lib/librdkafka-2.15.0/src/rdkafka_admin.c",
+   "line": 8400,
+   "loop": "while",
+   "name": "member_id",
+   "nullability": "nullable",
+   "store_line": 8404
+  },
+  {
+   "callee": "rd_free",
+   "file": "lib/librdkafka-2.15.0/src/rdkafka_admin.c",
+   "line": 8401,
+   "loop": "while",
+   "name": "group_instance_id",
+   "nullability": "nullable",
+   "store_line": 8405
+  },
+  {
+   "callee": "rd_free",
+   "file": "lib/librdkafka-2.15.0/src/rdkafka_admin.c",
+   "line": 8402,
+   "loop": "while",
+   "name": "client_id",
+   "nullability": "nullable",
+   "store_line": 8406
+  },
+  {
+   "callee": "rd_free",
+   "file": "lib/librdkafka-2.15.0/src/rdkafka_admin.c",
+   "line": 8403,
+   "loop": "while",
+   "name": "client_host",
+   "nullability": "nullable",
+   "store_line": 8407
+  },
+  {
+   "callee": "rd_free",
+   "file": "lib/librdkafka-2.15.0/src/rdkafka_admin.c",
+   "line": 8434,
+   "loop": "while",
+   "name": "group_id",
+   "nullability": "nullable",
+   "store_line": 8442
+  },
+  {
+   "callee": "rd_free",
+   "file": "lib/librdkafka-2.15.0/src/rdkafka_admin.c",
+   "line": 8435,
+   "loop": "while",
+   "name": "group_state",
+   "nullability": "nullable",
+   "store_line": 8443
+  },
+  {
+   "callee": "rd_free",
+   "file": "lib/librdkafka-2.15.0/src/rdkafka_admin.c",
+   "line": 8436,
+   "loop": "while",
+   "name": "proto_type",
+   "nullability": "nullable",
+   "store_line": 8444
+  },
+  {
+   "callee": "rd_free",
+   "file": "lib/librdkafka-2.15.0/src/rdkafka_admin.c",
+   "line": 8437,
+   "loop": "while",
+   "name": "proto",
+   "nullability": "nullable",
+   "store_line": 8445
+  },
+  {
+   "callee": "rd_free",
+   "file": "lib/librdkafka-2.15.0/src/rdkafka_admin.c",
+   "line": 8653,
+   "loop": "for",
+   "name": "group_id",
+   "nullability": "nullable",
+   "store_line": 8660
+  },
+  {
+   "callee": "rd_free",
+   "file": "lib/librdkafka-2.15.0/src/rdkafka_admin.c",
+   "line": 8654,
+   "loop": "for",
+   "name": "group_state",
+   "nullability": "nullable",
+   "store_line": 8661
+  },
+  {
+   "callee": "rd_free",
+   "file": "lib/librdkafka-2.15.0/src/rdkafka_admin.c",
+   "line": 8655,
+   "loop": "for",
+   "name": "assignor_name",
+   "nullability": "nullable",
+   "store_line": 8662
+  },
+  {
+   "callee": "sqlite3_free",
+   "file": "lib/sqlite-amalgamation-3510100/sqlite3.c",
+   "line": 102378,
+   "loop": "for",
+   "name": "zErr",
+   "nullability": "nullable",
+   "store_line": 103641
+  },
+  {
+   "callee": "sqlite3_finalize",
+   "file": "lib/sqlite-amalgamation-3510100/sqlite3.c",
+   "line": 205281,
+   "loop": "while",
+   "name": "pStmt",
+   "nullability": "nullable",
+   "store_line": 205282
+  },
+  {
+   "callee": "sqlite3_free",
+   "file": "lib/sqlite-amalgamation-3510100/sqlite3.c",
+   "line": 235035,
+   "loop": "while",
+   "name": "apVal",
+   "nullability": "nullable",
+   "store_line": 235036
+  },
+  {
+   "callee": "sqlite3_free",
+   "file": "lib/sqlite-amalgamation-3510100/sqlite3.c",
+   "line": 245942,
+   "loop": "for",
+   "name": "zRet",
+   "nullability": "nullable",
+   "store_line": 245943
+  },
+  {
+   "callee": "sqlite3_free",
+   "file": "lib/sqlite-amalgamation-3510100/sqlite3.c",
+   "line": 246023,
+   "loop": "for",
+   "name": "zRet",
+   "nullability": "nullable",
+   "store_line": 246024
+  },
+  {
+   "callee": "wasm_runtime_free",
+   "file": "lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/libraries/libc-wasi/sandboxed-system-primitives/src/posix.c",
+   "line": 1257,
+   "loop": "for",
+   "name": "buf",
+   "nullability": "nullable",
+   "store_line": 1273
+  },
+  {
+   "callee": "wasm_runtime_free",
+   "file": "lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/libraries/libc-wasi/sandboxed-system-primitives/src/posix.c",
+   "line": 1272,
+   "loop": "for",
+   "name": "buf",
+   "nullability": "nullable",
+   "store_line": 1273
+  },
+  {
+   "callee": "fclose",
+   "file": "lib/zstd-1.5.7/programs/dibio.c",
+   "line": 168,
+   "loop": "while",
+   "name": "f",
+   "nullability": "nonnull",
+   "store_line": 168
+  },
+  {
+   "callee": "flb_ra_key_value_destroy",
+   "file": "plugins/filter_log_to_metrics/log_to_metrics.c",
+   "line": 1046,
+   "loop": "for",
+   "name": "rval",
+   "nullability": "nonnull",
+   "store_line": 1047
+  },
+  {
+   "callee": "flb_ra_key_value_destroy",
+   "file": "plugins/filter_log_to_metrics/log_to_metrics.c",
+   "line": 1077,
+   "loop": "while",
+   "name": "rval",
+   "nullability": "nonnull",
+   "store_line": 1078
+  },
+  {
+   "callee": "flb_ra_key_value_destroy",
+   "file": "plugins/filter_log_to_metrics/log_to_metrics.c",
+   "line": 1084,
+   "loop": "while",
+   "name": "rval",
+   "nullability": "nonnull",
+   "store_line": 1085
+  },
+  {
+   "callee": "flb_ra_key_value_destroy",
+   "file": "plugins/filter_log_to_metrics/log_to_metrics.c",
+   "line": 1107,
+   "loop": "while",
+   "name": "rval",
+   "nullability": "nonnull",
+   "store_line": 1108
+  },
+  {
+   "callee": "flb_ra_key_value_destroy",
+   "file": "plugins/filter_log_to_metrics/log_to_metrics.c",
+   "line": 1114,
+   "loop": "while",
+   "name": "rval",
+   "nullability": "nonnull",
+   "store_line": 1115
+  },
+  {
+   "callee": "flb_free",
+   "file": "plugins/filter_parser/filter_parser.c",
+   "line": 360,
+   "loop": "while",
+   "name": "append_arr",
+   "nullability": "nullable",
+   "store_line": 421
+  },
+  {
+   "callee": "flb_free",
+   "file": "plugins/filter_parser/filter_parser.c",
+   "line": 383,
+   "loop": "while",
+   "name": "append_arr",
+   "nullability": "nullable",
+   "store_line": 421
+  },
+  {
+   "callee": "flb_free",
+   "file": "plugins/filter_parser/filter_parser.c",
+   "line": 420,
+   "loop": "while",
+   "name": "append_arr",
+   "nullability": "nullable",
+   "store_line": 421
+  },
+  {
+   "callee": "flb_free",
+   "file": "plugins/filter_record_modifier/filter_modifier.c",
+   "line": 359,
+   "loop": "while",
+   "name": "bool_map",
+   "nullability": "nullable",
+   "store_line": 360
+  },
+  {
+   "callee": "flb_free",
+   "file": "plugins/filter_record_modifier/filter_modifier.c",
+   "line": 432,
+   "loop": "while",
+   "name": "bool_map",
+   "nullability": "nullable",
+   "store_line": 433
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "plugins/in_elasticsearch/in_elasticsearch_bulk_prot.c",
+   "line": 196,
+   "loop": "while",
+   "name": "write_op",
+   "nullability": "nullable",
+   "store_line": 197
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "plugins/in_elasticsearch/in_elasticsearch_bulk_prot.c",
+   "line": 205,
+   "loop": "while",
+   "name": "write_op",
+   "nullability": "nullable",
+   "store_line": 206
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "plugins/in_elasticsearch/in_elasticsearch_bulk_prot.c",
+   "line": 214,
+   "loop": "while",
+   "name": "write_op",
+   "nullability": "nullable",
+   "store_line": 215
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "plugins/in_elasticsearch/in_elasticsearch_bulk_prot.c",
+   "line": 224,
+   "loop": "while",
+   "name": "write_op",
+   "nullability": "nullable",
+   "store_line": 225
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "plugins/in_elasticsearch/in_elasticsearch_bulk_prot.c",
+   "line": 232,
+   "loop": "while",
+   "name": "write_op",
+   "nullability": "nullable",
+   "store_line": 233
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "plugins/in_elasticsearch/in_elasticsearch_bulk_prot.c",
+   "line": 241,
+   "loop": "while",
+   "name": "write_op",
+   "nullability": "nullable",
+   "store_line": 242
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "plugins/in_elasticsearch/in_elasticsearch_bulk_prot.c",
+   "line": 247,
+   "loop": "while",
+   "name": "write_op",
+   "nullability": "nullable",
+   "store_line": 248
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "plugins/in_elasticsearch/in_elasticsearch_bulk_prot.c",
+   "line": 253,
+   "loop": "while",
+   "name": "write_op",
+   "nullability": "nullable",
+   "store_line": 254
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "plugins/in_elasticsearch/in_elasticsearch_bulk_prot.c",
+   "line": 270,
+   "loop": "while",
+   "name": "write_op",
+   "nullability": "nullable",
+   "store_line": 271
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "plugins/in_elasticsearch/in_elasticsearch_bulk_prot.c",
+   "line": 283,
+   "loop": "while",
+   "name": "write_op",
+   "nullability": "nullable",
+   "store_line": 284
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "plugins/in_elasticsearch/in_elasticsearch_bulk_prot.c",
+   "line": 299,
+   "loop": "while",
+   "name": "write_op",
+   "nullability": "nullable",
+   "store_line": 300
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "plugins/in_elasticsearch/in_elasticsearch_bulk_prot.c",
+   "line": 325,
+   "loop": "while",
+   "name": "write_op",
+   "nullability": "nullable",
+   "store_line": 326
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "plugins/in_elasticsearch/in_elasticsearch_bulk_prot.c",
+   "line": 336,
+   "loop": "while",
+   "name": "write_op",
+   "nullability": "nullable",
+   "store_line": 337
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "plugins/in_elasticsearch/in_elasticsearch_bulk_prot.c",
+   "line": 382,
+   "loop": "while",
+   "name": "write_op",
+   "nullability": "nullable",
+   "store_line": 383
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "plugins/in_elasticsearch/in_elasticsearch_bulk_prot.c",
+   "line": 394,
+   "loop": "while",
+   "name": "write_op",
+   "nullability": "nullable",
+   "store_line": 395
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "plugins/in_elasticsearch/in_elasticsearch_bulk_prot.c",
+   "line": 404,
+   "loop": "while",
+   "name": "write_op",
+   "nullability": "nullable",
+   "store_line": 405
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "plugins/in_elasticsearch/in_elasticsearch_bulk_prot.c",
+   "line": 414,
+   "loop": "while",
+   "name": "write_op",
+   "nullability": "nullable",
+   "store_line": 415
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "plugins/in_elasticsearch/in_elasticsearch_bulk_prot.c",
+   "line": 421,
+   "loop": "while",
+   "name": "write_op",
+   "nullability": "nullable",
+   "store_line": 422
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "plugins/in_elasticsearch/in_elasticsearch_bulk_prot.c",
+   "line": 427,
+   "loop": "while",
+   "name": "write_op",
+   "nullability": "nullable",
+   "store_line": 428
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "plugins/in_elasticsearch/in_elasticsearch_bulk_prot.c",
+   "line": 437,
+   "loop": "while",
+   "name": "write_op",
+   "nullability": "nullable",
+   "store_line": 438
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "plugins/in_gpu_metrics/amd_gpu.c",
+   "line": 93,
+   "loop": "while",
+   "name": "name_path",
+   "nullability": "nullable",
+   "store_line": 121
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "plugins/in_gpu_metrics/amd_gpu.c",
+   "line": 107,
+   "loop": "while",
+   "name": "name_path",
+   "nullability": "nullable",
+   "store_line": 121
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "plugins/in_gpu_metrics/amd_gpu.c",
+   "line": 114,
+   "loop": "while",
+   "name": "name_path",
+   "nullability": "nullable",
+   "store_line": 121
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "plugins/in_gpu_metrics/amd_gpu.c",
+   "line": 120,
+   "loop": "while",
+   "name": "name_path",
+   "nullability": "nullable",
+   "store_line": 121
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "plugins/in_http/http_prot.c",
+   "line": 647,
+   "loop": "while",
+   "name": "tag_from_record",
+   "nullability": "nullable",
+   "store_line": 690
+  },
+  {
+   "callee": "flb_free",
+   "file": "plugins/in_kubernetes_events/kubernetes_events.c",
+   "line": 836,
+   "loop": "while",
+   "name": "buf_data",
+   "nullability": "nullable",
+   "store_line": 838
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "plugins/in_kubernetes_events/kubernetes_events.c",
+   "line": 892,
+   "loop": "do",
+   "name": "continue_token",
+   "nullability": "nullable",
+   "store_line": 893
+  },
+  {
+   "callee": "flb_http_client_destroy",
+   "file": "plugins/in_kubernetes_events/kubernetes_events.c",
+   "line": 920,
+   "loop": "do",
+   "name": "c",
+   "nullability": "nonnull",
+   "store_line": 921
+  },
+  {
+   "callee": "flb_free",
+   "file": "plugins/in_tail/tail_file.c",
+   "line": 988,
+   "loop": "while",
+   "name": "repl_line",
+   "nullability": "nullable",
+   "store_line": 989
+  },
+  {
+   "callee": "flb_free",
+   "file": "plugins/in_tcp/tcp_conn.c",
+   "line": 290,
+   "loop": "while",
+   "name": "appended_address_buffer",
+   "nullability": "nullable",
+   "store_line": 292
+  },
+  {
+   "callee": "flb_free",
+   "file": "plugins/in_udp/udp_conn.c",
+   "line": 352,
+   "loop": "while",
+   "name": "appended_address_buffer",
+   "nullability": "nullable",
+   "store_line": 354
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "plugins/out_arvancloud_cloudlogs/arvancloud_cloudlogs.c",
+   "line": 132,
+   "loop": "while",
+   "name": "log_type_value",
+   "nullability": "nullable",
+   "store_line": 133
+  },
+  {
+   "callee": "cfl_sds_destroy",
+   "file": "plugins/out_azure_blob/azure_blob.c",
+   "line": 1617,
+   "loop": "while",
+   "name": "file_path",
+   "nullability": "nullable",
+   "store_line": 1623
+  },
+  {
+   "callee": "cfl_sds_destroy",
+   "file": "plugins/out_azure_blob/azure_blob.c",
+   "line": 1619,
+   "loop": "while",
+   "name": "stale_path_prefix",
+   "nullability": "nullable",
+   "store_line": 1620
+  },
+  {
+   "callee": "cfl_sds_destroy",
+   "file": "plugins/out_azure_blob/azure_blob.c",
+   "line": 1675,
+   "loop": "while",
+   "name": "file_path",
+   "nullability": "nullable",
+   "store_line": 1682
+  },
+  {
+   "callee": "cfl_sds_destroy",
+   "file": "plugins/out_azure_blob/azure_blob.c",
+   "line": 1676,
+   "loop": "while",
+   "name": "source",
+   "nullability": "nullable",
+   "store_line": 1683
+  },
+  {
+   "callee": "cfl_sds_destroy",
+   "file": "plugins/out_azure_blob/azure_blob.c",
+   "line": 1678,
+   "loop": "while",
+   "name": "aborted_path_prefix",
+   "nullability": "nullable",
+   "store_line": 1679
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "plugins/out_chronicle/chronicle.c",
+   "line": 1036,
+   "loop": "while",
+   "name": "record_namespace",
+   "nullability": "nullable",
+   "store_line": 1045
+  },
+  {
+   "callee": "flb_free",
+   "file": "plugins/out_es/es.c",
+   "line": 474,
+   "loop": "for",
+   "name": "ptr_key",
+   "nullability": "nullable",
+   "store_line": 476
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "plugins/out_es/es.c",
+   "line": 1046,
+   "loop": "while",
+   "name": "id_key_str",
+   "nullability": "nullable",
+   "store_line": 1047
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "plugins/out_es/es.c",
+   "line": 1070,
+   "loop": "while",
+   "name": "id_key_str",
+   "nullability": "nullable",
+   "store_line": 1071
+  },
+  {
+   "callee": "flb_free",
+   "file": "plugins/out_http/http.c",
+   "line": 102,
+   "loop": "while",
+   "name": "header_key",
+   "nullability": "nullable",
+   "store_line": 104
+  },
+  {
+   "callee": "flb_free",
+   "file": "plugins/out_http/http.c",
+   "line": 103,
+   "loop": "while",
+   "name": "header_value",
+   "nullability": "nullable",
+   "store_line": 105
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "plugins/out_kafka/kafka_schema_registry.c",
+   "line": 237,
+   "loop": "while",
+   "name": "url_copy",
+   "nullability": "nullable",
+   "store_line": 238
+  },
+  {
+   "callee": "flb_free",
+   "file": "plugins/out_opensearch/opensearch.c",
+   "line": 266,
+   "loop": "for",
+   "name": "ptr_key",
+   "nullability": "nullable",
+   "store_line": 268
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "plugins/out_opensearch/opensearch.c",
+   "line": 644,
+   "loop": "while",
+   "name": "ra_index",
+   "nullability": "nullable",
+   "store_line": 656
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "plugins/out_opensearch/opensearch.c",
+   "line": 655,
+   "loop": "while",
+   "name": "ra_index",
+   "nullability": "nullable",
+   "store_line": 656
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "plugins/out_opensearch/opensearch.c",
+   "line": 760,
+   "loop": "while",
+   "name": "id_key_str",
+   "nullability": "nullable",
+   "store_line": 761
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "plugins/out_opensearch/opensearch.c",
+   "line": 784,
+   "loop": "while",
+   "name": "id_key_str",
+   "nullability": "nullable",
+   "store_line": 785
+  },
+  {
+   "callee": "flb_free",
+   "file": "plugins/out_opentelemetry/opentelemetry_logs.c",
+   "line": 1349,
+   "loop": "while",
+   "name": "resource_log",
+   "nullability": "nullable",
+   "store_line": 1350
+  },
+  {
+   "callee": "flb_free",
+   "file": "plugins/out_opentelemetry/opentelemetry_logs.c",
+   "line": 1449,
+   "loop": "while",
+   "name": "scope_log",
+   "nullability": "nullable",
+   "store_line": 1521
+  },
+  {
+   "callee": "flb_free",
+   "file": "plugins/out_opentelemetry/opentelemetry_logs.c",
+   "line": 1461,
+   "loop": "while",
+   "name": "scope_log",
+   "nullability": "nullable",
+   "store_line": 1521
+  },
+  {
+   "callee": "otlp_any_value_destroy",
+   "file": "plugins/out_opentelemetry/opentelemetry_utils.c",
+   "line": 408,
+   "loop": "for",
+   "name": "result",
+   "nullability": "nullable",
+   "store_line": 410
+  },
+  {
+   "callee": "mk_mem_free",
+   "file": "plugins/out_oracle_log_analytics/oci_logan_conf.c",
+   "line": 123,
+   "loop": "while",
+   "name": "profile",
+   "nullability": "nullable",
+   "store_line": 124
+  },
+  {
+   "callee": "mk_mem_free",
+   "file": "plugins/out_oracle_log_analytics/oci_logan_conf.c",
+   "line": 160,
+   "loop": "while",
+   "name": "profile",
+   "nullability": "nullable",
+   "store_line": 161
+  },
+  {
+   "callee": "mk_mem_free",
+   "file": "plugins/out_oracle_log_analytics/oci_logan_conf.c",
+   "line": 164,
+   "loop": "while",
+   "name": "key",
+   "nullability": "nullable",
+   "store_line": 165
+  },
+  {
+   "callee": "cfl_sds_destroy",
+   "file": "plugins/out_s3/s3.c",
+   "line": 3657,
+   "loop": "while",
+   "name": "file_path",
+   "nullability": "nullable",
+   "store_line": 3676
+  },
+  {
+   "callee": "cfl_sds_destroy",
+   "file": "plugins/out_s3/s3.c",
+   "line": 3658,
+   "loop": "while",
+   "name": "file_remote_id",
+   "nullability": "nullable",
+   "store_line": 3675
+  },
+  {
+   "callee": "cfl_sds_destroy",
+   "file": "plugins/out_s3/s3.c",
+   "line": 3671,
+   "loop": "while",
+   "name": "file_remote_id",
+   "nullability": "nullable",
+   "store_line": 3675
+  },
+  {
+   "callee": "cfl_sds_destroy",
+   "file": "plugins/out_s3/s3.c",
+   "line": 3672,
+   "loop": "while",
+   "name": "file_path",
+   "nullability": "nullable",
+   "store_line": 3676
+  },
+  {
+   "callee": "cfl_sds_destroy",
+   "file": "plugins/out_s3/s3.c",
+   "line": 3673,
+   "loop": "while",
+   "name": "source",
+   "nullability": "nullable",
+   "store_line": 3677
+  },
+  {
+   "callee": "cfl_sds_destroy",
+   "file": "plugins/out_s3/s3.c",
+   "line": 3700,
+   "loop": "while",
+   "name": "file_path",
+   "nullability": "nullable",
+   "store_line": 3751
+  },
+  {
+   "callee": "cfl_sds_destroy",
+   "file": "plugins/out_s3/s3.c",
+   "line": 3701,
+   "loop": "while",
+   "name": "file_remote_id",
+   "nullability": "nullable",
+   "store_line": 3750
+  },
+  {
+   "callee": "cfl_sds_destroy",
+   "file": "plugins/out_s3/s3.c",
+   "line": 3746,
+   "loop": "while",
+   "name": "file_remote_id",
+   "nullability": "nullable",
+   "store_line": 3750
+  },
+  {
+   "callee": "cfl_sds_destroy",
+   "file": "plugins/out_s3/s3.c",
+   "line": 3747,
+   "loop": "while",
+   "name": "file_path",
+   "nullability": "nullable",
+   "store_line": 3751
+  },
+  {
+   "callee": "cfl_sds_destroy",
+   "file": "plugins/out_s3/s3.c",
+   "line": 3748,
+   "loop": "while",
+   "name": "source",
+   "nullability": "nullable",
+   "store_line": 3752
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "src/aws/flb_aws_util.c",
+   "line": 950,
+   "loop": "while",
+   "name": "buf",
+   "nullability": "nullable",
+   "store_line": 954
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "src/aws/flb_aws_util.c",
+   "line": 952,
+   "loop": "while",
+   "name": "tmp",
+   "nullability": "nullable",
+   "store_line": 953
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "src/aws/flb_aws_util.c",
+   "line": 1148,
+   "loop": "while",
+   "name": "buf",
+   "nullability": "nullable",
+   "store_line": 1152
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "src/aws/flb_aws_util.c",
+   "line": 1150,
+   "loop": "while",
+   "name": "tmp",
+   "nullability": "nullable",
+   "store_line": 1151
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "src/config_format/flb_cf_fluentbit.c",
+   "line": 573,
+   "loop": "while",
+   "name": "indent",
+   "nullability": "nullable",
+   "store_line": 574
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "src/config_format/flb_cf_fluentbit.c",
+   "line": 742,
+   "loop": "while",
+   "name": "indent",
+   "nullability": "nullable",
+   "store_line": 743
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "src/flb_config.c",
+   "line": 876,
+   "loop": "while",
+   "name": "tmp",
+   "nullability": "nullable",
+   "store_line": 877
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "src/flb_config.c",
+   "line": 899,
+   "loop": "while",
+   "name": "tmp",
+   "nullability": "nullable",
+   "store_line": 900
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "src/flb_config.c",
+   "line": 906,
+   "loop": "while",
+   "name": "tmp",
+   "nullability": "nullable",
+   "store_line": 907
+  },
+  {
+   "callee": "yyjson_doc_free",
+   "file": "src/flb_pack.c",
+   "line": 470,
+   "loop": "while",
+   "name": "doc",
+   "nullability": "nullable",
+   "store_line": 471
+  },
+  {
+   "callee": "yyjson_doc_free",
+   "file": "src/flb_pack.c",
+   "line": 484,
+   "loop": "while",
+   "name": "doc",
+   "nullability": "nullable",
+   "store_line": 485
+  },
+  {
+   "callee": "yyjson_doc_free",
+   "file": "src/flb_pack.c",
+   "line": 493,
+   "loop": "while",
+   "name": "doc",
+   "nullability": "nullable",
+   "store_line": 504
+  },
+  {
+   "callee": "yyjson_doc_free",
+   "file": "src/flb_pack.c",
+   "line": 503,
+   "loop": "while",
+   "name": "doc",
+   "nullability": "nullable",
+   "store_line": 504
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/flb_parser_decoder.c",
+   "line": 479,
+   "loop": "macro",
+   "name": "dec_buf",
+   "nullability": "nullable",
+   "store_line": 481
+  },
+  {
+   "callee": "flb_mp_chunk_cobj_destroy",
+   "file": "src/flb_processor.c",
+   "line": 1617,
+   "loop": "macro",
+   "name": "chunk_cobj",
+   "nullability": "nullable",
+   "store_line": 1673
+  },
+  {
+   "callee": "flb_mp_chunk_cobj_destroy",
+   "file": "src/flb_processor.c",
+   "line": 1672,
+   "loop": "macro",
+   "name": "chunk_cobj",
+   "nullability": "nullable",
+   "store_line": 1673
+  },
+  {
+   "callee": "flb_task_retry_destroy",
+   "file": "src/flb_task.c",
+   "line": 331,
+   "loop": "macro",
+   "name": "retry",
+   "nullability": "nonnull",
+   "store_line": 336
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 1487,
+   "loop": "for",
+   "name": "metric_help",
+   "nullability": "nullable",
+   "store_line": 1488
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 1674,
+   "loop": "for",
+   "name": "metric_help",
+   "nullability": "nullable",
+   "store_line": 1675
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2207,
+   "loop": "for",
+   "name": "bucket_counts",
+   "nullability": "nullable",
+   "store_line": 2208
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2213,
+   "loop": "for",
+   "name": "bucket_counts",
+   "nullability": "nullable",
+   "store_line": 2223
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2214,
+   "loop": "for",
+   "name": "point_bounds",
+   "nullability": "nullable",
+   "store_line": 2224
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2221,
+   "loop": "for",
+   "name": "bucket_counts",
+   "nullability": "nullable",
+   "store_line": 2223
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2222,
+   "loop": "for",
+   "name": "point_bounds",
+   "nullability": "nullable",
+   "store_line": 2224
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2229,
+   "loop": "for",
+   "name": "bucket_counts",
+   "nullability": "nullable",
+   "store_line": 2231
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2230,
+   "loop": "for",
+   "name": "point_bounds",
+   "nullability": "nullable",
+   "store_line": 2232
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2239,
+   "loop": "for",
+   "name": "bucket_counts",
+   "nullability": "nullable",
+   "store_line": 2241
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2240,
+   "loop": "for",
+   "name": "point_bounds",
+   "nullability": "nullable",
+   "store_line": 2242
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2250,
+   "loop": "for",
+   "name": "bucket_counts",
+   "nullability": "nullable",
+   "store_line": 2252
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2251,
+   "loop": "for",
+   "name": "point_bounds",
+   "nullability": "nullable",
+   "store_line": 2253
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2264,
+   "loop": "for",
+   "name": "bucket_counts",
+   "nullability": "nullable",
+   "store_line": 2266
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2265,
+   "loop": "for",
+   "name": "point_bounds",
+   "nullability": "nullable",
+   "store_line": 2267
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2276,
+   "loop": "for",
+   "name": "bucket_counts",
+   "nullability": "nullable",
+   "store_line": 2278
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2277,
+   "loop": "for",
+   "name": "point_bounds",
+   "nullability": "nullable",
+   "store_line": 2279
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2306,
+   "loop": "for",
+   "name": "bucket_counts",
+   "nullability": "nullable",
+   "store_line": 2308
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2307,
+   "loop": "for",
+   "name": "point_bounds",
+   "nullability": "nullable",
+   "store_line": 2309
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2327,
+   "loop": "for",
+   "name": "bucket_counts",
+   "nullability": "nullable",
+   "store_line": 2418
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2337,
+   "loop": "for",
+   "name": "bucket_counts",
+   "nullability": "nullable",
+   "store_line": 2418
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2350,
+   "loop": "for",
+   "name": "metric_help",
+   "nullability": "nullable",
+   "store_line": 2351
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2357,
+   "loop": "for",
+   "name": "bucket_counts",
+   "nullability": "nullable",
+   "store_line": 2418
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2367,
+   "loop": "for",
+   "name": "bucket_counts",
+   "nullability": "nullable",
+   "store_line": 2418
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2381,
+   "loop": "for",
+   "name": "bucket_counts",
+   "nullability": "nullable",
+   "store_line": 2418
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2391,
+   "loop": "for",
+   "name": "bucket_counts",
+   "nullability": "nullable",
+   "store_line": 2418
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2412,
+   "loop": "for",
+   "name": "point_bounds",
+   "nullability": "nullable",
+   "store_line": 2413
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2417,
+   "loop": "for",
+   "name": "bucket_counts",
+   "nullability": "nullable",
+   "store_line": 2418
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2458,
+   "loop": "for",
+   "name": "bucket_counts",
+   "nullability": "nullable",
+   "store_line": 2459
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2564,
+   "loop": "for",
+   "name": "point_quantiles",
+   "nullability": "nullable",
+   "store_line": 2566
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2565,
+   "loop": "for",
+   "name": "point_quantile_values",
+   "nullability": "nullable",
+   "store_line": 2567
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2572,
+   "loop": "for",
+   "name": "point_quantiles",
+   "nullability": "nullable",
+   "store_line": 2574
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2573,
+   "loop": "for",
+   "name": "point_quantile_values",
+   "nullability": "nullable",
+   "store_line": 2575
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2581,
+   "loop": "for",
+   "name": "point_quantiles",
+   "nullability": "nullable",
+   "store_line": 2583
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2582,
+   "loop": "for",
+   "name": "point_quantile_values",
+   "nullability": "nullable",
+   "store_line": 2584
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2611,
+   "loop": "for",
+   "name": "point_quantiles",
+   "nullability": "nullable",
+   "store_line": 2613
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2612,
+   "loop": "for",
+   "name": "point_quantile_values",
+   "nullability": "nullable",
+   "store_line": 2614
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2632,
+   "loop": "for",
+   "name": "point_quantile_values",
+   "nullability": "nullable",
+   "store_line": 2708
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2642,
+   "loop": "for",
+   "name": "point_quantile_values",
+   "nullability": "nullable",
+   "store_line": 2708
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2656,
+   "loop": "for",
+   "name": "metric_help",
+   "nullability": "nullable",
+   "store_line": 2657
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2663,
+   "loop": "for",
+   "name": "point_quantile_values",
+   "nullability": "nullable",
+   "store_line": 2708
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2672,
+   "loop": "for",
+   "name": "point_quantile_values",
+   "nullability": "nullable",
+   "store_line": 2708
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2682,
+   "loop": "for",
+   "name": "point_quantile_values",
+   "nullability": "nullable",
+   "store_line": 2708
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2702,
+   "loop": "for",
+   "name": "point_quantiles",
+   "nullability": "nullable",
+   "store_line": 2703
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2707,
+   "loop": "for",
+   "name": "point_quantile_values",
+   "nullability": "nullable",
+   "store_line": 2708
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2737,
+   "loop": "for",
+   "name": "point_quantile_values",
+   "nullability": "nullable",
+   "store_line": 2738
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2962,
+   "loop": "for",
+   "name": "positive_counts",
+   "nullability": "nullable",
+   "store_line": 2963
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2969,
+   "loop": "for",
+   "name": "positive_counts",
+   "nullability": "nullable",
+   "store_line": 2971
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2970,
+   "loop": "for",
+   "name": "negative_counts",
+   "nullability": "nullable",
+   "store_line": 2972
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 2999,
+   "loop": "for",
+   "name": "positive_counts",
+   "nullability": "nullable",
+   "store_line": 3001
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 3000,
+   "loop": "for",
+   "name": "negative_counts",
+   "nullability": "nullable",
+   "store_line": 3002
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 3016,
+   "loop": "for",
+   "name": "positive_counts",
+   "nullability": "nullable",
+   "store_line": 3084
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 3017,
+   "loop": "for",
+   "name": "negative_counts",
+   "nullability": "nullable",
+   "store_line": 3085
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 3026,
+   "loop": "for",
+   "name": "positive_counts",
+   "nullability": "nullable",
+   "store_line": 3084
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 3027,
+   "loop": "for",
+   "name": "negative_counts",
+   "nullability": "nullable",
+   "store_line": 3085
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 3039,
+   "loop": "for",
+   "name": "metric_help",
+   "nullability": "nullable",
+   "store_line": 3040
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 3045,
+   "loop": "for",
+   "name": "positive_counts",
+   "nullability": "nullable",
+   "store_line": 3084
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 3046,
+   "loop": "for",
+   "name": "negative_counts",
+   "nullability": "nullable",
+   "store_line": 3085
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 3054,
+   "loop": "for",
+   "name": "positive_counts",
+   "nullability": "nullable",
+   "store_line": 3084
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 3055,
+   "loop": "for",
+   "name": "negative_counts",
+   "nullability": "nullable",
+   "store_line": 3085
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 3064,
+   "loop": "for",
+   "name": "positive_counts",
+   "nullability": "nullable",
+   "store_line": 3084
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 3065,
+   "loop": "for",
+   "name": "negative_counts",
+   "nullability": "nullable",
+   "store_line": 3085
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 3082,
+   "loop": "for",
+   "name": "positive_counts",
+   "nullability": "nullable",
+   "store_line": 3084
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 3083,
+   "loop": "for",
+   "name": "negative_counts",
+   "nullability": "nullable",
+   "store_line": 3085
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 3108,
+   "loop": "for",
+   "name": "positive_counts",
+   "nullability": "nullable",
+   "store_line": 3142
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 3109,
+   "loop": "for",
+   "name": "negative_counts",
+   "nullability": "nullable",
+   "store_line": 3143
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 3140,
+   "loop": "for",
+   "name": "positive_counts",
+   "nullability": "nullable",
+   "store_line": 3142
+  },
+  {
+   "callee": "flb_free",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 3141,
+   "loop": "for",
+   "name": "negative_counts",
+   "nullability": "nullable",
+   "store_line": 3143
+  },
+  {
+   "callee": "cfl_sds_destroy",
+   "file": "src/opentelemetry/flb_opentelemetry_traces.c",
+   "line": 702,
+   "loop": "for",
+   "name": "val_str",
+   "nullability": "nullable",
+   "store_line": 778
+  },
+  {
+   "callee": "cfl_sds_destroy",
+   "file": "src/opentelemetry/flb_opentelemetry_traces.c",
+   "line": 902,
+   "loop": "for",
+   "name": "val_str",
+   "nullability": "nullable",
+   "store_line": 903
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "src/stream_processor/flb_sp.c",
+   "line": 137,
+   "loop": "macro",
+   "name": "name",
+   "nullability": "nullable",
+   "store_line": 139
+  },
+  {
+   "callee": "flb_sds_destroy",
+   "file": "src/stream_processor/flb_sp.c",
+   "line": 138,
+   "loop": "macro",
+   "name": "exec",
+   "nullability": "nullable",
+   "store_line": 140
+  },
+  {
+   "callee": "flb_free",
+   "file": "tests/internal/aws_compress.c",
+   "line": 675,
+   "loop": "while",
+   "name": "out_data",
+   "nullability": "nullable",
+   "store_line": 676
+  },
+  {
+   "callee": "flb_free",
+   "file": "tests/internal/aws_compress.c",
+   "line": 681,
+   "loop": "while",
+   "name": "out_data",
+   "nullability": "nullable",
+   "store_line": 687
+  },
+  {
+   "callee": "flb_free",
+   "file": "tests/internal/aws_compress.c",
+   "line": 686,
+   "loop": "while",
+   "name": "out_data",
+   "nullability": "nullable",
+   "store_line": 687
+  },
+  {
+   "callee": "flb_free",
+   "file": "tests/internal/log_event_decoder.c",
+   "line": 440,
+   "loop": "while",
+   "name": "json",
+   "nullability": "nullable",
+   "store_line": 441
+  },
+  {
+   "callee": "cfl_object_destroy",
+   "file": "tests/internal/mp_chunk_cobj.c",
+   "line": 371,
+   "loop": "while",
+   "name": "metadata_obj",
+   "nullability": "nullable",
+   "store_line": 372
+  },
+  {
+   "callee": "cfl_object_destroy",
+   "file": "tests/internal/mp_chunk_cobj.c",
+   "line": 375,
+   "loop": "while",
+   "name": "body_obj",
+   "nullability": "nullable",
+   "store_line": 376
+  },
+  {
+   "callee": "flb_free",
+   "file": "tests/internal/pack.c",
+   "line": 1438,
+   "loop": "for",
+   "name": "out_buf",
+   "nullability": "nullable",
+   "store_line": 1439
+  }
+ ],
+ "schema": "quirin-loop-null-store-census/1",
+ "summary": {
+  "by_loop": {
+   "do": 2,
+   "for": 91,
+   "macro": 9,
+   "while": 100
+  },
+  "by_nullability": {
+   "nonnull": 9,
+   "nullable": 193
+  },
+  "declared_releases": 189,
+  "sites": 202,
+  "units": 1222,
+  "units_with_a_site": 43
+ }
+}

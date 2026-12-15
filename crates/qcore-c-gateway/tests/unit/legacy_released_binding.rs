@@ -13,19 +13,24 @@
 // limitations under the License.
 
 //! Unit tests for `legacy_released_binding`, bound to
-//! `QCore.ReleasedBindingCorrelation.refineVectors`.
+//! `QCore.ReleasedBindingCorrelation.refineVectors` and (card
+//! LOOP-NULL-STORE-AFTER-RELEASE) `releaseVectors`.
 
 use super::*;
 
 const LEAN: &str = include_str!("../../../../proof/QCore/ReleasedBindingCorrelation.lean");
 
 fn lean_refine_rows() -> Vec<(bool, bool, bool, bool, bool)> {
+    lean_rows("def refineVectors")
+}
+
+fn lean_rows(definition: &str) -> Vec<(bool, bool, bool, bool, bool)> {
     let block = LEAN
-        .split("def refineVectors")
+        .split(definition)
         .nth(1)
         .and_then(|rest| rest.split('[').nth(1))
         .and_then(|rest| rest.split(']').next())
-        .expect("refineVectors in the Lean module");
+        .unwrap_or_else(|| panic!("{definition} in the Lean module"));
     block
         .lines()
         .filter_map(|line| {
@@ -135,4 +140,113 @@ fn clear_after_release_drops_released_binding_for_cleared_var_only() {
     let mut p_nonnull = state;
     refine_non_null(&mut p_nonnull, "p", 1);
     assert_eq!(p_nonnull.resources.get(&1).copied(), Some(LIVE));
+}
+
+#[test]
+fn release_vectors_match_lean_row_for_row() {
+    let lean_rows = lean_rows("def releaseVectors");
+    assert_eq!(lean_rows.len(), RELEASE_VECTORS.len());
+    for (idx, (&rust_row, &lean_row)) in RELEASE_VECTORS.iter().zip(&lean_rows).enumerate() {
+        assert_eq!(rust_row, lean_row, "row {idx} differs from Lean");
+        let (nullable, escape, may_be_null, refine, expected) = rust_row;
+        assert_eq!(
+            release_strips(nullable, escape, may_be_null, refine),
+            expected,
+            "release_strips mismatch on row {idx}: {rust_row:?}"
+        );
+    }
+}
+
+/// The loop head of `for (...) { k_free(p); p = NULL; }`: the entry path
+/// holds site 1 live through `p`, the back edge released it and cleared `p`.
+fn loop_head() -> AbstractState {
+    let mut entry = AbstractState::default();
+    entry.pointers.insert(
+        "p".to_owned(),
+        AbstractPointer {
+            targets: BTreeSet::from([1]),
+            may_be_null: true,
+            ..AbstractPointer::default()
+        },
+    );
+    entry.resources.insert(1, LIVE);
+    let mut back_edge = AbstractState::default();
+    back_edge.pointers.insert(
+        "p".to_owned(),
+        AbstractPointer {
+            may_be_null: true,
+            ..AbstractPointer::default()
+        },
+    );
+    back_edge.resources.insert(1, RELEASED);
+    entry.join(&back_edge, &BTreeSet::new());
+    entry
+}
+
+#[test]
+fn a_null_accepting_release_after_a_back_edge_store_reads_through_null() {
+    let head = loop_head();
+    let p = head.pointers["p"].clone();
+    assert_eq!(head.resources[&1], LIVE | RELEASED);
+    assert!(head.released_bindings.is_empty());
+    // The release through `p` reads the site as live.
+    assert_eq!(
+        release_status(&head, "p", &p, 1, LIVE | RELEASED, true, false),
+        LIVE
+    );
+    // A non-null contract, an escape, a non-null binding: the status whole.
+    assert_eq!(
+        release_status(&head, "p", &p, 1, LIVE | RELEASED, false, false),
+        LIVE | RELEASED
+    );
+    assert_eq!(
+        release_status(&head, "p", &p, 1, LIVE | RELEASED, true, true),
+        LIVE | RELEASED
+    );
+    let never_null = AbstractPointer {
+        may_be_null: false,
+        ..p.clone()
+    };
+    assert_eq!(
+        release_status(&head, "p", &never_null, 1, LIVE | RELEASED, true, false),
+        LIVE | RELEASED
+    );
+    // A released path that still binds `p` to the site keeps the accusation.
+    let mut bound = head.clone();
+    bound.released_bindings.insert(("p".to_owned(), 1));
+    assert_eq!(
+        release_status(&bound, "p", &p, 1, LIVE | RELEASED, true, false),
+        LIVE | RELEASED
+    );
+    // A release through `q`, which no store cleared, keeps it too.
+    let mut aliased = head.clone();
+    aliased.pointers.insert("q".to_owned(), p.clone());
+    aliased.released_bindings.insert(("q".to_owned(), 1));
+    assert_eq!(
+        release_status(&aliased, "q", &p, 1, LIVE | RELEASED, true, false),
+        LIVE | RELEASED
+    );
+    // A site released on every path has nothing else to read.
+    assert_eq!(
+        release_status(&head, "p", &p, 1, RELEASED, true, false),
+        RELEASED
+    );
+    // A summary generation keeps its status whole.
+    let summary = crate::loop_generations::older(1);
+    let generation = AbstractPointer {
+        targets: BTreeSet::from([summary]),
+        ..p.clone()
+    };
+    assert_eq!(
+        release_status(
+            &head,
+            "p",
+            &generation,
+            summary,
+            LIVE | RELEASED,
+            true,
+            false
+        ),
+        LIVE | RELEASED
+    );
 }

@@ -43,6 +43,21 @@
 //!   non-`RELEASED` bit, `RELEASED` is stripped from `resources[site]` on that
 //!   edge (and `( _, site )` removed from `released_bindings`).
 //!
+//! * **Release through null** ([`release_status`], card
+//!   LOOP-NULL-STORE-AFTER-RELEASE): a release whose contract accepts null
+//!   (`k_free(p)` with `Released { nullable: true }`) through a maybe-null,
+//!   known, identity binding `source -> {site}` is the same case split as the
+//!   non-null edge. On every path where `site` is `RELEASED`, `source` is not
+//!   bound to it (no `(source, site)` pair), so `source` is null there and the
+//!   release is a no-op; on every other path `site` is not `RELEASED`. The
+//!   double-release check therefore reads the status with `RELEASED`
+//!   stripped, under exactly [`strips_released`]'s premises. This is the
+//!   loop back edge of `for (...) { k_free(p); p = NULL; }`: the store's null
+//!   fact reaches the head as the absent pair, and the next iteration's
+//!   release no longer accuses. An escape (consumption), a non-null contract,
+//!   a pointer that is never null, or a summary generation keeps the status
+//!   whole.
+//!
 //! Soundness: `RELEASED` is stripped only when no reaching path binds `source`
 //! to `site` while `site` is `RELEASED`. Omitting `p = NULL`, partially
 //! clearing `p`, or releasing through an un-cleared alias `q` all keep
@@ -106,6 +121,76 @@ pub(crate) const REFINE_VECTORS: [(bool, bool, bool, bool, bool); 16] = [
     (true, true, true, false, false),
     (true, true, true, true, false),
 ];
+
+/// Decision predicate (`QCore.ReleasedBindingCorrelation.releaseStrips`,
+/// card LOOP-NULL-STORE-AFTER-RELEASE): whether a release through
+/// `source -> {site}` reads `site`'s status with `RELEASED` stripped. Only a
+/// release (never an escape) under a contract that accepts null, through a
+/// binding that may be null, and only where the non-null refinement itself
+/// would strip ([`strips_released`]).
+pub(super) const fn release_strips(
+    nullable: bool,
+    escape: bool,
+    may_be_null: bool,
+    refine_strips: bool,
+) -> bool {
+    nullable && !escape && may_be_null && refine_strips
+}
+
+/// `(nullable, escape, may_be_null, refine_strips, strips)`, shared with
+/// `QCore.ReleasedBindingCorrelation.releaseVectors` row by row.
+#[cfg(test)]
+pub(crate) const RELEASE_VECTORS: [(bool, bool, bool, bool, bool); 16] = [
+    (false, false, false, false, false),
+    (false, false, false, true, false),
+    (false, false, true, false, false),
+    (false, false, true, true, false),
+    (false, true, false, false, false),
+    (false, true, false, true, false),
+    (false, true, true, false, false),
+    (false, true, true, true, false),
+    (true, false, false, false, false),
+    (true, false, false, true, false),
+    (true, false, true, false, false),
+    (true, false, true, true, true),
+    (true, true, false, false, false),
+    (true, true, false, true, false),
+    (true, true, true, false, false),
+    (true, true, true, true, false),
+];
+
+/// The status a release or escape through `source` reads for `site` (card
+/// LOOP-NULL-STORE-AFTER-RELEASE). `pointer` is `source`'s binding before
+/// the action: known, identity, with `site` its only target (the caller has
+/// already refused every other shape). Returns `status` unchanged unless
+/// [`release_strips`] holds, then `status` without `RELEASED`. The state is
+/// not changed: the action itself writes the site's new status, and the
+/// post-transfer hook re-marks every binding to the newly released site.
+pub(super) fn release_status(
+    state: &AbstractState,
+    source: &str,
+    pointer: &AbstractPointer,
+    site: usize,
+    status: u8,
+    nullable: bool,
+    escape: bool,
+) -> u8 {
+    let single = !pointer.unknown
+        && pointer.derivation.is_identity()
+        && pointer.targets.len() == 1
+        && pointer.targets.contains(&site);
+    let bound_while_released = state.released_bindings.contains(&(source.to_owned(), site));
+    let refine = strips_released(
+        crate::loop_generations::is_summary(site),
+        status,
+        bound_while_released,
+    );
+    if single && release_strips(nullable, escape, pointer.may_be_null, refine) {
+        status & !RELEASED
+    } else {
+        status
+    }
+}
 
 /// Record every binding currently targeting `site` (or `unknown`) as bound
 /// while `site` is `RELEASED`.
