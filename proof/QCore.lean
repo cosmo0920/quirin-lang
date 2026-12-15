@@ -39,6 +39,7 @@ import QCore.Bitwise
 import QCore.BodyClauseStanding
 import QCore.BooleanConditionProfile
 import QCore.BooleanFieldUnit
+import QCore.BorrowInsertedChild
 import QCore.BorrowLiveness
 import QCore.BorrowedActual
 import QCore.BorrowedActualArrayDecayAndScalarCast
@@ -744,6 +745,7 @@ import QCore.VariadicNested
 import QCore.VariadicNestedSiblings
 import QCore.VariadicTailActuals
 import QCore.Variadics
+import QCore.Vectors.BorrowInsertedChildVectors
 import QCore.Vectors.BorrowedActualArrayDecayAndScalarCastVectors
 import QCore.Vectors.BoundsFrameAndByteViewVectors
 import QCore.Vectors.BranchConditionCallVectors

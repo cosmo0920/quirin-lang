@@ -56,6 +56,11 @@ mod slot_pointee_stored_back;
 // a member address.
 #[path = "slot_move_interior_borrow/derived_base_reading.rs"]
 mod derived_base_reading;
+// Card BORROW-CREATED-INSERTED-CHILD (rule 13a amended): a fetched or
+// created-and-inserted child as a validated borrowed result, over the
+// production CMetrics and CFL declarations.
+#[path = "slot_move_interior_borrow/external_metadata_kvlist.rs"]
+mod external_metadata_kvlist;
 // Card R134-5 (rule 117): in-out reallocated buffer slots.
 #[path = "slot_move_interior_borrow/inout_realloc_slot.rs"]
 mod inout_realloc_slot;

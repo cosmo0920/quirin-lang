@@ -840,6 +840,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-47-refuted-table-fixpoint-unchecked](fq-47-refuted-table-fixpoint-unchecked/README.md) | FQ-47: REFUTED-TABLE-FIXPOINT-UNCHECKED |
 
+| [fq-48-borrow-created-inserted-child](fq-48-borrow-created-inserted-child/README.md) | FQ-48: BORROW-CREATED-INSERTED-CHILD |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq10-integration](fq10-integration/README.md) | FQ10-INTEGRATION: FQ-40 to FQ-44 and ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING |
