@@ -556,6 +556,7 @@ import QCore.ResidualAccessReadings
 import QCore.Resource
 import QCore.ResourceCalls
 import QCore.ResourceKinds
+import QCore.ResourceViewClassification
 import QCore.ResultConstructorSwitch
 import QCore.ResultConstructors
 import QCore.ResultHolderRefusal

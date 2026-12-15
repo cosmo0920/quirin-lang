@@ -72,6 +72,46 @@ def loader_like(root, load_path_file):
         for record in manifest["crates"]}
 
 
+def exclude(tree, crates):
+    """Write the reviewed exclusion record (card FQ-57) for a synthetic tree:
+    `crates` maps a crate to `{module: vocabulary}`."""
+    document = {"schema_version": contracts.EXCLUSIONS_SCHEMA, "rule": "test",
+                "crates": {crate: {module: {"vocabulary": vocabulary, "reader": "test"}
+                                   for module, vocabulary in modules.items()}
+                           for crate, modules in crates.items()}}
+    (tree.root / contracts.EXCLUSIONS).write_text(contracts.render_exclusions(document))
+
+
+# Card FQ-57: a module meant as a resource contract (it selects
+# `resource_contract_v1`) with a typo in a clause, which the resource loader
+# refuses; and one whose selector itself is misspelt, so it claims no
+# vocabulary at all.
+TYPO = PARENT.replace("resource_released(ptr, nullable)", "resource_relased(ptr, nullable)")
+SELECTOR_TYPO = PARENT.replace("resource_contract_v1", "resource_contrct_v1")
+
+
+def loader_refusing_typos(root, load_path_file):
+    """`loader_like`, refusing also a misspelt clause or selector, and
+    reporting the refusal text as the probe does (`refused`)."""
+    load_path_file = Path(load_path_file)
+    manifest = json.loads(load_path_file.read_text())
+    accepted = loader_like(root, load_path_file)
+    result = {}
+    for record in manifest["crates"]:
+        view, refused = [], {}
+        for module in record["modules"]:
+            text = (load_path_file.parent / record["contracts"] / module).read_text()
+            if module not in accepted[record["name"]]:
+                refused[module] = "unsupported or duplicate requirement"
+            elif "resource_relased" in text or "resource_contrct_v1" in text:
+                refused[module] = f"{module}: unsupported postcondition"
+            else:
+                view.append(module)
+        result[record["name"]] = {"resource_view": view, "bounds_view": [], "outer_view": [],
+                                  "refused": refused}
+    return result
+
+
 # Card CHUNKIO-META-LEN-BOUNDS-CONTRACTS: a bounds contract v1 module, which
 # the resource loader refuses and the bounds loader accepts.
 BOUNDS = ("module contract;\nextern fn get_meta_len(map: ptr<mut, u8>) -> u16\ncontract {\n"
@@ -324,6 +364,7 @@ class LoadPathManifest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             tree = Tree(temporary)
             tree.crate("quirin-provider-app", "app", [], {"app/policy.qcore": POLICY})
+            exclude(tree, {"quirin-provider-app": {"app/policy.qcore": "source-policy"}})
             metadata = tree.metadata()
             written = contracts.maintain_load_path(tree.root, sync=True, metadata=metadata,
                                                    views=loader_like)
@@ -364,6 +405,121 @@ class LoadPathManifest(unittest.TestCase):
             load_path_file.write_bytes(good)
             self.assertEqual(load_path_file.read_bytes(), good)
             contracts.maintain_load_path(tree.root, metadata=metadata, views=loader_like)
+
+    def test_a_refused_module_is_classified_or_sync_and_check_fail(self):
+        """Card FQ-57 (W44-RESOURCE-VIEW-REFUSAL-UNCLASSIFIED): a module in no
+        view is either recorded as another vocabulary or refused, by `sync`
+        and by `check`; a module that claims the resource vocabulary is never
+        excluded; and classification changes no view."""
+        with tempfile.TemporaryDirectory() as temporary:
+            tree = Tree(temporary)
+            tree.crate("quirin-provider-app", "app", [], {"app/policy.qcore": POLICY,
+                                                          "app/release.qv": PARENT})
+            metadata = tree.metadata()
+            path = tree.root / contracts.LOAD_PATH
+            # Positive control: the policy module recorded; sync and check pass,
+            # and the views are exactly the loader's.
+            exclude(tree, {"quirin-provider-app": {"app/policy.qcore": "source-policy"}})
+            written = contracts.maintain_load_path(tree.root, sync=True, metadata=metadata,
+                                                   views=loader_refusing_typos)
+            self.assertEqual({c["name"]: c["resource_view"] for c in written["crates"]},
+                             {"qcore-provider-exe": ["exe/wrap.qcore"],
+                              "quirin-provider-app": ["app/release.qv", "app/wrap.qcore"],
+                              "quirin-provider-libc": ["libc/memory.qv"]})
+            contracts.maintain_load_path(tree.root, metadata=metadata, views=loader_refusing_typos)
+            good = path.read_bytes()
+            exclusions = (tree.root / contracts.EXCLUSIONS).read_bytes()
+
+            def both_refuse(message, new_module=False):
+                """`sync` and `check` both refuse, and nothing is written. A
+                module new to the tree makes `check` refuse the manifest as
+                stale first; `sync` then names the defect."""
+                for sync in (True, False):
+                    with self.subTest(sync=sync, message=message):
+                        with self.assertRaisesRegex(
+                                ValueError, "stale contract load-path manifest"
+                                if new_module and not sync else message):
+                            contracts.maintain_load_path(tree.root, sync=sync, metadata=metadata,
+                                                         views=loader_refusing_typos)
+                        self.assertEqual(path.read_bytes(), good)
+
+            # Negative control: the same module unrecorded is unclassified.
+            (tree.root / contracts.EXCLUSIONS).unlink()
+            both_refuse(r"quirin-provider-app:app/policy.qcore is in no loader's view and is "
+                        r"not recorded")
+            (tree.root / contracts.EXCLUSIONS).write_bytes(exclusions)
+            # A typo'd resource module fails, recorded or not, with the
+            # loader's refusal text: added as a new module, and as an edit of
+            # a module the view already holds.
+            module = tree.root / "quirin-provider-app/contracts/app/typo.qv"
+            module.write_text(TYPO)
+            both_refuse(r"quirin-provider-app:app/typo.qv claims the resource vocabulary but "
+                        r"the resource loader refuses it \(resource loader: app/typo.qv: "
+                        r"unsupported postcondition\)", new_module=True)
+            exclude(tree, {"quirin-provider-app": {"app/policy.qcore": "source-policy",
+                                                   "app/typo.qv": "lifecycle"}})
+            both_refuse(r"app/typo.qv claims the resource vocabulary", new_module=True)
+            (tree.root / contracts.EXCLUSIONS).write_bytes(exclusions)
+            # A misspelt selector claims nothing, so it is unclassified.
+            module.write_text(SELECTOR_TYPO)
+            both_refuse(r"quirin-provider-app:app/typo.qv is in no loader's view and is not "
+                        r"recorded", new_module=True)
+            module.unlink()
+            wrap = tree.root / "quirin-provider-app/contracts/app/release.qv"
+            original = wrap.read_bytes()
+            wrap.write_text(TYPO)
+            both_refuse(r"quirin-provider-app:app/release.qv claims the resource vocabulary but "
+                        r"the resource loader refuses it")
+            wrap.write_bytes(original)
+            self.assertEqual(wrap.read_bytes(), original)
+            # Stale or malformed exclusions are refused.
+            cases = [
+                ({"quirin-provider-app": {"app/policy.qcore": "source-policy",
+                                          "app/wrap.qcore": "lifecycle"}},
+                 r"excludes quirin-provider-app:app/wrap.qcore, which a loader accepts"),
+                ({"quirin-provider-app": {"app/policy.qcore": "source-policy",
+                                          "app/absent.qv": "lifecycle"}},
+                 r"names quirin-provider-app:app/absent.qv, which quirin-provider-app does "
+                 r"not own"),
+                ({"quirin-provider-app": {"app/policy.qcore": "source-policy"},
+                  "quirin-provider-gone": {"gone/a.qv": "lifecycle"}},
+                 r"names quirin-provider-gone, which is not on the load path"),
+                ({"quirin-provider-app": {"app/policy.qcore": "made-up"}},
+                 r"app/policy.qcore needs a vocabulary of"),
+            ]
+            for crates, message in cases:
+                exclude(tree, crates)
+                both_refuse(message)
+            (tree.root / contracts.EXCLUSIONS).write_text(
+                json.dumps(json.loads(exclusions), indent=4))
+            both_refuse("not in canonical form")
+            (tree.root / contracts.EXCLUSIONS).write_bytes(exclusions)
+            self.assertEqual((tree.root / contracts.EXCLUSIONS).read_bytes(), exclusions)
+            contracts.maintain_load_path(tree.root, metadata=metadata, views=loader_refusing_typos)
+
+    def test_classification_matches_the_lean_table(self):
+        """Card FQ-57: `classify_module` row for row as Lean
+        `QCore.ResourceViewClassification.classify_table`."""
+        table = {
+            (True, True, True): "stale-exclusion", (True, True, False): "view",
+            (True, False, True): "stale-exclusion", (True, False, False): "view",
+            (False, True, True): "malformed-resource", (False, True, False): "malformed-resource",
+            (False, False, True): "excluded", (False, False, False): "unclassified",
+        }
+        for row, expected in table.items():
+            with self.subTest(row=row):
+                self.assertEqual(contracts.classify_module(*row), expected)
+
+    def test_resource_vocabulary_claim_is_read_outside_comments(self):
+        self.assertTrue(contracts.claims_resource_vocabulary(PARENT))
+        self.assertTrue(contracts.claims_resource_vocabulary(CHILD))
+        self.assertTrue(contracts.claims_resource_vocabulary(TYPO))
+        self.assertFalse(contracts.claims_resource_vocabulary(SELECTOR_TYPO))
+        self.assertFalse(contracts.claims_resource_vocabulary(POLICY))
+        self.assertFalse(contracts.claims_resource_vocabulary(
+            "// No resource_contract_v1 marker; no contract inherit.\n" + POLICY))
+        self.assertFalse(contracts.claims_resource_vocabulary(
+            "/* requires resource_contract_v1; */\n" + POLICY))
 
     def test_bounds_views_are_generated_by_sync_and_checked(self):
         """Card CHUNKIO-META-LEN-BOUNDS-CONTRACTS: the bounds view is the
@@ -781,6 +937,13 @@ class LoadPathManifest(unittest.TestCase):
                                                          "fluent_bit/result_range.qv"],
                           "quirin-provider-fluent-otel-proto": ["fluent_otel_proto/wellformed.qv"],
                           "quirin-provider-libc": ["libc/null_deref.qv", "libc/result_sets.qv"]})
+        # Card FQ-57: every module in no view is recorded as another
+        # vocabulary (70 at base 3c96189ec); none claims the resource one.
+        self.assertEqual(contracts.classify_view_refusals(HERE, manifest, {}), {
+            "excluded": 70, "vocabularies": {
+                "allocator-profile": 1, "callee-effect": 5, "declared-model": 3,
+                "language-corpus": 1, "lifecycle": 10, "observation": 18,
+                "source-policy": 32}})
         self.assertNotIn("chunkio/meta_len_bounds.qv", views["qcore-provider-chunkio"])
         self.assertNotIn("chunkio/file_st_bounds.qv", views["qcore-provider-chunkio"])
         # The real inventories: exactly the two crates that inherit carry pins.
