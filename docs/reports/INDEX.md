@@ -1968,6 +1968,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | Card directory | Original report title |
 |---|---|
 
+| [uninit-arg-census](uninit-arg-census/README.md) | UNINIT-ARG-CENSUS: what the source-review rows are made of |
+
 | [union-opaque-record-writes](archive/language-and-tooling/union-opaque-record-writes/README.md) | UNION-OPAQUE-RECORD-WRITES-BY-TYPE: opaque record writes keyed by target |
 
 | [untracked-base-null-join](archive/language-and-tooling/untracked-base-null-join/README.md) | UNTRACKED-BASE-NULL-JOIN-DISCHARGE: a null constant on some reaching path is never rule 14n's premised alias |

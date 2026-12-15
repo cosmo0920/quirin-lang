@@ -1,0 +1,59 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "UNINIT-ARG-CENSUS",
+  "base": "7fce426f2",
+  "measured_tip": "7fce426f2",
+  "profiles": [],
+  "increment_paragraph": "**UNINIT-ARG-CENSUS** (base `7fce426f2`; measurement only, no analyser change; [report](../../reports/uninit-arg-census/README.md); USER DECISION 2026-12-15). This card classifies, on the Clang AST, every `source review Unknown` row of the two function-linker routes over Fluent Bit `26af7778b`. The routes are core-throttle (`--fb-core`) and current, run in one audit slot for 61.5 min. core-throttle prints 180 UninitializedCallArgument rows and 7 FixedArrayWrite rows; current prints 1,393 and 20; no other ObservationKind occurs. That makes 1,478 distinct sites: 1,458 UninitializedCallArgument sites in 308 functions, and 20 FixedArrayWrite sites. The UninitializedCallArgument classes are:\n- A-direct, an `&x` write whose result test dominates the use: 269 sites, 79 writers.\n- A-correlated, librdkafka's `if (!rd_slice_read(..)) rd_kafka_buf_check_len(..)` reader macros: 588 sites.\n- B, a writer whose result does not guard the use: 97 sites, 24 writers.\n- C, plain assignments: 50 sites. 36 are assignments in a condition or for-init that the walk loses, 8 are correlated guards and 6 reach the use only through a NOTREACHED assertion arm.\n- D, macro stores through `*&x` (251) or a local pointer alias (202), plus 1 other: 454 sites.\nThe FixedArrayWrite sites are 3 `vsnprintf`-return indices and 17 counter, loop-bound or guard shapes the interval model does not read. No true maybe-uninitialized use is established. It registers six follow-ups: UNINIT-ARG-LIBRDKAFKA-READ-CORRELATION, UNINIT-ARG-STORE-THROUGH-ADDRESS, UNINIT-ARG-LOCAL-POINTER-ALIAS, UNINIT-ARG-CONDITION-ASSIGNMENT, UNINIT-ARG-RELATIONAL-CONTRACT-NOT-APPLIED and FIXED-ARRAY-WRITE-BOUND-SHAPES.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "UNINIT-ARG-LIBRDKAFKA-READ-CORRELATION",
+      "operation": "register",
+      "source": "docs/reports/uninit-arg-census/README.md",
+      "recorded_by": "UNINIT-ARG-CENSUS",
+      "title": "librdkafka's buffer-read macros guard their out-write only through a correlated re-test: 588 UninitializedCallArgument sites",
+      "text": "UNINIT-ARG-CENSUS measured 588 UninitializedCallArgument sites in 90 librdkafka functions on the current function-linker route (Fluent Bit 26af7778b), whose writer is `rd_slice_read` (584) or `rd_slice_peek` (5), reached through the `rd_kafka_buf_read_*`/`_peek_*` macros. `rd_kafka_buf_read` expands to `if (!rd_slice_read(&rkbuf->rkbuf_reader, dst, len)) rd_kafka_buf_check_len(rkbuf, len);`, and check_len jumps to err_parse only when `len > rd_slice_remains(...)`; `rd_slice_read` returns 0 exactly when `rd_slice_remains(slice) < size` (rdbuf.c:918). So the use is reached only after a successful read, but by a correlation the must-initialize walk cannot see: a relational contract on rd_slice_read alone leaves the failure branch's conditional goto. DISCHARGE: either a contract for rd_slice_read whose failure class carries the `size > rd_slice_remains` fact plus a walk that reads check_len's test against it, or a declared macro-level summary for the rd_kafka_buf_read family, with controls; measure the sites moved on the current route. Not covered by OUT-PARAM-ON-RETURN-INIT or OUT-PARAM-UNCONDITIONAL-WRITERS. Overlaps UNINIT-ARG-LOCAL-POINTER-ALIAS, whose 202 sites carry the same guard."
+    },
+    {
+      "id": "UNINIT-ARG-STORE-THROUGH-ADDRESS",
+      "operation": "register",
+      "source": "docs/reports/uninit-arg-census/README.md",
+      "recorded_by": "UNINIT-ARG-CENSUS",
+      "title": "The must-initialize walk does not read `*(&x) = e` as a write of x: 251 UninitializedCallArgument sites",
+      "text": "UNINIT-ARG-CENSUS found 251 UninitializedCallArgument sites (librdkafka, 146 of them in its unit tests) where x is written by `*(dstptr) = e` inside a macro called with `&x`, for example `rd_kafka_buf_read_arraycnt` and `ut_initMetadataConditionalRack(&metadata, ...)`. source_observations.rs's \"=\" arm clears `missing` only when `decl_ref(left)` names the variable, so `*&x` (a UnaryOperator `*` over `&x`, possibly through parens and casts) is not a write. DISCHARGE: treat an assignment whose left side is `*` of the address of an automatic variable (casts that preserve the object excluded or refused) as a write of that variable, with a Lean refusal/acceptance theorem and positive and negative controls; measure the sites moved on both routes."
+    },
+    {
+      "id": "UNINIT-ARG-LOCAL-POINTER-ALIAS",
+      "operation": "register",
+      "source": "docs/reports/uninit-arg-census/README.md",
+      "recorded_by": "UNINIT-ARG-CENSUS",
+      "title": "Writes through a local pointer alias of an automatic variable are not read: 202 UninitializedCallArgument sites",
+      "text": "UNINIT-ARG-CENSUS found 202 UninitializedCallArgument sites (librdkafka production code) where `rd_kafka_buf_read_i32(rkbuf, &x)` and its siblings expand to `int32_t *_vp = &x; rd_kafka_buf_read(..., &_v, ...); *_vp = be32toh(_v);`, so x is written only through the block-local alias `_vp`. Every one also carries UNINIT-ARG-LIBRDKAFKA-READ-CORRELATION's guard. DISCHARGE: a sound must-alias step for a block-local pointer initialised to `&x` and not reassigned before a store `*p = e`, refusing every other alias shape, with Lean parity and controls; it moves sites only together with UNINIT-ARG-LIBRDKAFKA-READ-CORRELATION."
+    },
+    {
+      "id": "UNINIT-ARG-CONDITION-ASSIGNMENT",
+      "operation": "register",
+      "source": "docs/reports/uninit-arg-census/README.md",
+      "recorded_by": "UNINIT-ARG-CENSUS",
+      "title": "Assignments in a loop or if condition, or a for-init, are lost by the must-initialize walk: 36 sites",
+      "text": "UNINIT-ARG-CENSUS found 36 class-C UninitializedCallArgument sites whose only write is an assignment that every path to the use executes. The shapes are the right side of `&&` in a `while`/`if` condition read under the true edge (`while (a && (rkbuf = TAILQ_FIRST(...)))`, `if (x && (n = f()) >= (o = g()))`), a `for` init (`for (j = 0; ...)` then `j` after the loop) and a `for` condition (`RD_LIST_FOREACH`). The `&&` arm joins the skipped state and on_edge does not restore the right side's writes on the true edge; the For/While arms join the pre-loop state after walking init and condition. A further 8 C sites test the same predicate twice (`cmt_filter.c:531,549`, `rdkafka_mock_handlers.c` Heartbeat/LeaveGroup), which guarded_init does not read. DISCHARGE: walk a loop's init and first condition before the join, and keep a `&&` right side's writes on the true edge, with Lean parity and controls (including a `||` and a zero-trip control that stay unproved); measure the moved sites."
+    },
+    {
+      "id": "UNINIT-ARG-RELATIONAL-CONTRACT-NOT-APPLIED",
+      "operation": "register",
+      "source": "docs/reports/uninit-arg-census/README.md",
+      "recorded_by": "UNINIT-ARG-CENSUS",
+      "title": "UninitializedCallArgument rows remain where a relational out-contract is declared: 14 sites, 2 with the module selected",
+      "text": "UNINIT-ARG-CENSUS found 14 UninitializedCallArgument sites whose writer declares `resource_on_return(eq, 0, resource_out(output_buffer, ...))`: ctr_mpack_consume_string_or_nil_tag (ctraces/mpack_string_out.qv) 10, ctr_mpack_consume_string_tag (ctraces/resource_mpack_core.qv) 2 and cmt_mpack_consume_string_tag (cmetrics/mpack_string_out.qv) 2. Each use sits in the `result == ..._SUCCESS` branch. On the core-throttle route both ctraces modules are in provider_selection.selected_modules, yet ctr_mpack_utils.c:424,438 (a `while` loop inside the guarded branch of a `for` body) remain. On the current route the contracts record has no provider selection and never names mpack_string_out.qv, so the other 12 may have no relational contract in force. DISCHARGE: establish, with a fixture of the ctr_mpack_utils.c shape and the route's own contract set, whether the source review's contract set or the walk loses the class; fix or record the measured reason. OUT-PARAM-ON-RETURN-INIT should add this shape as a control."
+    },
+    {
+      "id": "FIXED-ARRAY-WRITE-BOUND-SHAPES",
+      "operation": "register",
+      "source": "docs/reports/uninit-arg-census/README.md",
+      "recorded_by": "UNINIT-ARG-CENSUS",
+      "title": "17 FixedArrayWrite sites refused bounds-unsupported-range for index shapes the interval model does not read",
+      "text": "UNINIT-ARG-CENSUS classified the 20 FixedArrayWrite sites of the core-throttle and current function-linker routes (Fluent Bit 26af7778b). Three are `vsnprintf`-return indices (LOG-VSNPRINTF-OVERRUN-WITNESS). The other 17 are:\n- 7 post-incremented counters with no fact tying them to the array (`seen[seen_count++]`, nanopb pb_encode_varint_32 x3, rdkafka_mock_handlers.c:4589,5067, mk_lib.c:645).\n- 5 loop counters bounded by a symbolic count.\n- 3 indices from a call bounded by an argument or by a guard the model does not read: rdkafka_offset.c:209 `r = fread(buf, 1, sizeof(buf) - 1, ...)`; mk_user.c:60 `limit + offset >= user_len` then return; mk_http_parser.c:601 `(unsigned long) len > sizeof(tmp) - 1 || len == 0` then return.\n- 1 callback-loop counter (ctr_mpack_utils.c:429).\n- 1 `8 + i` (rdkafka.c:7231).\nDISCHARGE: pick the shapes with a sound reading (the cast-and-`||` sizeof guard, the guard on a sum, and a call whose return is bounded by its size argument by contract), implement them with Lean parity and controls, and record the rest as boundaries."
+    }
+  ]
+}
