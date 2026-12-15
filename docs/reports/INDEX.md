@@ -860,6 +860,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq11-integration](fq11-integration/README.md) | FQ11-INTEGRATION: FQ-45 to FQ-49 and the loader_abi LLP64 fixture |
 
+| [fq12-integration](fq12-integration/README.md) | FQ12-INTEGRATION: FQ-50 to FQ-54 |
+
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |
 
 | [fq3-integration](fq3-integration/README.md) | FQ3-INTEGRATION: five named follow-ups (FQ batch 3) |
