@@ -1,0 +1,224 @@
+{
+  "cases": {
+    "a_nested_declarator_cast_keeps_the_return_refusal#01": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a8fb4e74e9e2ecb2ab1f9b7af6271505d15d4c12c0ed10d30574351446063f4a",
+      "verdict": "Unknown"
+    },
+    "a_nested_declarator_cast_keeps_the_return_refusal#02": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "340601bc00212538315b14f487ee2987ea4983773cbc6ccb898808116b92f0a7",
+      "verdict": "Unknown"
+    },
+    "a_nested_declarator_cast_keeps_the_return_refusal#03": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7591620ee293d567df2f6ab3d7deef062a3c1b331f5f71864ab4fc58f11bac59",
+      "verdict": "Unknown"
+    },
+    "a_nested_declarator_cast_keeps_the_return_refusal#04": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "fb467186d1e4dac40fd293dcd0e80b47cfc7295458484b89f7f94a424959d080",
+      "verdict": "Unknown"
+    },
+    "a_nested_declarator_cast_keeps_the_return_refusal#05": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "535b9fe21e1e32acdec2c136b08713891c49fa7f11ad28e277cc00da55b35046",
+      "verdict": "Unknown"
+    },
+    "a_nested_declarator_cast_keeps_the_return_refusal#06": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "ddade49d3f9763c48a6f80559209cc70c4ac2cf2558ecf7877c757bd9af0f4a7",
+      "verdict": "Unknown"
+    },
+    "a_nested_declarator_cast_keeps_the_return_refusal#07": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "68573e45d43e42934ccb9f24cfa4355b928e476efc88f1ca544b5ada772f438d",
+      "verdict": "Unknown"
+    },
+    "a_nested_declarator_cast_keeps_the_return_refusal#08": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c9d6a7e92c357eabb3c3cbec178a663440090301e5e9a10066483a0e6895d8ba",
+      "verdict": "Unknown"
+    },
+    "a_nested_declarator_cast_keeps_the_return_refusal#09": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "85b973e5583c8d83b88fc70b7506a185427f7dd72d2c78daa369badb7e0a6d44",
+      "verdict": "Unknown"
+    },
+    "a_nested_declarator_cast_keeps_the_return_refusal#10": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "3cd435bc887e7f7868325da0d5bddb405b45d22287adf0e6e79b9e00ea9e8a04",
+      "verdict": "Unknown"
+    },
+    "a_nested_declarator_cast_keeps_the_return_refusal#11": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "003595795b4509c190af5c8ba95b46aae71194dd14f38d2a4f5bb6edeb9cd5b9",
+      "verdict": "Unknown"
+    },
+    "a_nested_declarator_cast_keeps_the_return_refusal#12": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "d99853cb64946afc92563407e2c3a4ffe31ecb5e5fafabd12e5f9ece2704d313",
+      "verdict": "Unknown"
+    },
+    "a_nested_declarator_cast_keeps_the_return_refusal#13": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "abaa823c2f3a0c1370818d53daeb0a8b772f36f1367b576dabb5b0073ca8a163",
+      "verdict": "Unknown"
+    },
+    "a_nested_declarator_cast_keeps_the_return_refusal#14": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "26d37346c4512fcd5089e68bf6a452dfb0808ab282d4f4344d8368e285f49b62",
+      "verdict": "Unknown"
+    },
+    "a_nested_declarator_cast_keeps_the_return_refusal#15": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "284e582dbff24b2580087263bf99f2027066b514c8c50d24545341d877b68745",
+      "verdict": "Unknown"
+    },
+    "the_base_readings_are_kept#01": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "unknown_alias:p"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "ee9acd76a8e43d09d35d6ec176866fe1d5d34e3f8de8a8db2c47709df2b46456",
+      "verdict": "Unknown"
+    },
+    "the_base_readings_are_kept#02": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "unknown_alias:p"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "38b61fcfc54c0a6efd46aa8984dc110a76b7e111f0d7f0cba209ba0aafccddd3",
+      "verdict": "Unknown"
+    },
+    "the_base_readings_are_kept#03": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7d3650d5328d2f67660128951a11b3917a155bde8600f53c2346bd9e479f2b25",
+      "verdict": "Safe"
+    },
+    "the_base_readings_are_kept#04": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "leak"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "babec0c27ed0380141c021a81bff8f25f5ad0a1693b919a892947bc45db08127",
+      "verdict": "Unsafe"
+    },
+    "the_base_readings_are_kept#05": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c8c18347188af992795a2748f849bd364e2163ca21560436ff4844633185149c",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "return_family_nested_declarator"
+}

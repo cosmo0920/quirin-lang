@@ -1,0 +1,570 @@
+{
+  "lean_audit": "AuditTypeGroupNestedDeclarator.lean",
+  "lean_module": "QCore.TypeGroupNestedDeclarator",
+  "module": "cast_semantics",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 37,
+      "fields": [
+        {
+          "lean_kind": "string",
+          "lean_type": "String",
+          "name": "spelling"
+        },
+        {
+          "lean_kind": "list_enum",
+          "lean_type": "List NTok",
+          "name": "tokens"
+        }
+      ],
+      "lean_fn": "reading",
+      "lean_output_type": "Reading",
+      "name": "type_group_nested_declarator",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "both",
+          "id": "r01_long",
+          "input": {
+            "spelling": "long",
+            "tokens": [
+              "plain"
+            ]
+          }
+        },
+        {
+          "expected": "both",
+          "id": "r02_long_const",
+          "input": {
+            "spelling": "long * const",
+            "tokens": [
+              "plain",
+              "star",
+              "qual"
+            ]
+          }
+        },
+        {
+          "expected": "both",
+          "id": "r03_const_char_const",
+          "input": {
+            "spelling": "const char * const *",
+            "tokens": [
+              "qual",
+              "plain",
+              "star",
+              "qual",
+              "star"
+            ]
+          }
+        },
+        {
+          "expected": "neither",
+          "id": "r04_a_b",
+          "input": {
+            "spelling": "a * b",
+            "tokens": [
+              "plain",
+              "star",
+              "plain"
+            ]
+          }
+        },
+        {
+          "expected": "neither",
+          "id": "r05_empty",
+          "input": {
+            "spelling": "",
+            "tokens": []
+          }
+        },
+        {
+          "expected": "added",
+          "id": "r06_int_4",
+          "input": {
+            "spelling": "int ( * ) [ 4 ]",
+            "tokens": [
+              "plain",
+              "lpar",
+              "star",
+              "rpar",
+              "lbrack",
+              "other",
+              "rbrack"
+            ]
+          }
+        },
+        {
+          "expected": "added",
+          "id": "r07_long_4",
+          "input": {
+            "spelling": "long * ( * ) [ 4 ]",
+            "tokens": [
+              "plain",
+              "star",
+              "lpar",
+              "star",
+              "rpar",
+              "lbrack",
+              "other",
+              "rbrack"
+            ]
+          }
+        },
+        {
+          "expected": "added",
+          "id": "r08_long_const_2",
+          "input": {
+            "spelling": "long * ( * const ) [ 2 ]",
+            "tokens": [
+              "plain",
+              "star",
+              "lpar",
+              "star",
+              "qual",
+              "rpar",
+              "lbrack",
+              "other",
+              "rbrack"
+            ]
+          }
+        },
+        {
+          "expected": "added",
+          "id": "r09_void_void",
+          "input": {
+            "spelling": "void ( * ) ( void )",
+            "tokens": [
+              "plain",
+              "lpar",
+              "star",
+              "rpar",
+              "lpar",
+              "plain",
+              "rpar"
+            ]
+          }
+        },
+        {
+          "expected": "added",
+          "id": "r10_int_3_int_char",
+          "input": {
+            "spelling": "int ( * ( * ) [ 3 ] ) ( int , char * )",
+            "tokens": [
+              "plain",
+              "lpar",
+              "star",
+              "lpar",
+              "star",
+              "rpar",
+              "lbrack",
+              "other",
+              "rbrack",
+              "rpar",
+              "lpar",
+              "plain",
+              "other",
+              "plain",
+              "star",
+              "rpar"
+            ]
+          }
+        },
+        {
+          "expected": "added",
+          "id": "r11_char_8",
+          "input": {
+            "spelling": "char ( * * ) [ 8 ]",
+            "tokens": [
+              "plain",
+              "lpar",
+              "star",
+              "star",
+              "rpar",
+              "lbrack",
+              "other",
+              "rbrack"
+            ]
+          }
+        },
+        {
+          "expected": "added",
+          "id": "r12_long",
+          "input": {
+            "spelling": "long ( * )",
+            "tokens": [
+              "plain",
+              "lpar",
+              "star",
+              "rpar"
+            ]
+          }
+        },
+        {
+          "expected": "added",
+          "id": "r13_long",
+          "input": {
+            "spelling": "long ( ( * ) )",
+            "tokens": [
+              "plain",
+              "lpar",
+              "lpar",
+              "star",
+              "rpar",
+              "rpar"
+            ]
+          }
+        },
+        {
+          "expected": "added",
+          "id": "r14_long_4",
+          "input": {
+            "spelling": "long * [ 4 ]",
+            "tokens": [
+              "plain",
+              "star",
+              "lbrack",
+              "other",
+              "rbrack"
+            ]
+          }
+        },
+        {
+          "expected": "added",
+          "id": "r15_long_const_restrict_2",
+          "input": {
+            "spelling": "long * const * ( * restrict ) [ 2 ]",
+            "tokens": [
+              "plain",
+              "star",
+              "qual",
+              "star",
+              "lpar",
+              "star",
+              "qual",
+              "rpar",
+              "lbrack",
+              "other",
+              "rbrack"
+            ]
+          }
+        },
+        {
+          "expected": "added",
+          "id": "r16_atomic_long",
+          "input": {
+            "spelling": "_Atomic ( long ) *",
+            "tokens": [
+              "atomic",
+              "lpar",
+              "plain",
+              "rpar",
+              "star"
+            ]
+          }
+        },
+        {
+          "expected": "added",
+          "id": "r17_atomic_long",
+          "input": {
+            "spelling": "_Atomic ( long * ) *",
+            "tokens": [
+              "atomic",
+              "lpar",
+              "plain",
+              "star",
+              "rpar",
+              "star"
+            ]
+          }
+        },
+        {
+          "expected": "added",
+          "id": "r18_typeof_p",
+          "input": {
+            "spelling": "__typeof__ ( p )",
+            "tokens": [
+              "typeof",
+              "lpar",
+              "plain",
+              "rpar"
+            ]
+          }
+        },
+        {
+          "expected": "added",
+          "id": "r19_typeof_p",
+          "input": {
+            "spelling": "__typeof__ ( * p ) *",
+            "tokens": [
+              "typeof",
+              "lpar",
+              "star",
+              "plain",
+              "rpar",
+              "star"
+            ]
+          }
+        },
+        {
+          "expected": "added",
+          "id": "r20_long_attribute_aligned_8",
+          "input": {
+            "spelling": "long * __attribute__ ( ( aligned ( 8 ) ) )",
+            "tokens": [
+              "plain",
+              "star",
+              "attr",
+              "lpar",
+              "lpar",
+              "plain",
+              "lpar",
+              "other",
+              "rpar",
+              "rpar",
+              "rpar"
+            ]
+          }
+        },
+        {
+          "expected": "added",
+          "id": "r21_attribute_unused_long",
+          "input": {
+            "spelling": "__attribute__ ( ( unused ) ) long *",
+            "tokens": [
+              "attr",
+              "lpar",
+              "lpar",
+              "plain",
+              "rpar",
+              "rpar",
+              "plain",
+              "star"
+            ]
+          }
+        },
+        {
+          "expected": "neither",
+          "id": "r22_f_x",
+          "input": {
+            "spelling": "f ( x )",
+            "tokens": [
+              "plain",
+              "lpar",
+              "plain",
+              "rpar"
+            ]
+          }
+        },
+        {
+          "expected": "neither",
+          "id": "r23_a_0",
+          "input": {
+            "spelling": "a [ 0 ]",
+            "tokens": [
+              "plain",
+              "lbrack",
+              "other",
+              "rbrack"
+            ]
+          }
+        },
+        {
+          "expected": "neither",
+          "id": "r24_a_b",
+          "input": {
+            "spelling": "a * ( b )",
+            "tokens": [
+              "plain",
+              "star",
+              "lpar",
+              "plain",
+              "rpar"
+            ]
+          }
+        },
+        {
+          "expected": "neither",
+          "id": "r25_long",
+          "input": {
+            "spelling": "long ( )",
+            "tokens": [
+              "plain",
+              "lpar",
+              "rpar"
+            ]
+          }
+        },
+        {
+          "expected": "neither",
+          "id": "r26_long_p",
+          "input": {
+            "spelling": "long ( * p )",
+            "tokens": [
+              "plain",
+              "lpar",
+              "star",
+              "plain",
+              "rpar"
+            ]
+          }
+        },
+        {
+          "expected": "neither",
+          "id": "r27_long",
+          "input": {
+            "spelling": "( long )",
+            "tokens": [
+              "lpar",
+              "plain",
+              "rpar"
+            ]
+          }
+        },
+        {
+          "expected": "neither",
+          "id": "r28_atomic",
+          "input": {
+            "spelling": "_Atomic ( )",
+            "tokens": [
+              "atomic",
+              "lpar",
+              "rpar"
+            ]
+          }
+        },
+        {
+          "expected": "neither",
+          "id": "r29_typeof",
+          "input": {
+            "spelling": "__typeof__ ( )",
+            "tokens": [
+              "typeof",
+              "lpar",
+              "rpar"
+            ]
+          }
+        },
+        {
+          "expected": "neither",
+          "id": "r30_long_4",
+          "input": {
+            "spelling": "long ( * ) [ 4",
+            "tokens": [
+              "plain",
+              "lpar",
+              "star",
+              "rpar",
+              "lbrack",
+              "other"
+            ]
+          }
+        },
+        {
+          "expected": "neither",
+          "id": "r31_long_4",
+          "input": {
+            "spelling": "long ( * ] [ 4 )",
+            "tokens": [
+              "plain",
+              "lpar",
+              "star",
+              "rbrack",
+              "lbrack",
+              "other",
+              "rpar"
+            ]
+          }
+        },
+        {
+          "expected": "neither",
+          "id": "r32_struct_s_int_a",
+          "input": {
+            "spelling": "struct s { int a ; } *",
+            "tokens": [
+              "plain",
+              "plain",
+              "brace",
+              "plain",
+              "plain",
+              "other",
+              "brace",
+              "star"
+            ]
+          }
+        },
+        {
+          "expected": "neither",
+          "id": "r33_long_attribute",
+          "input": {
+            "spelling": "long * __attribute__",
+            "tokens": [
+              "plain",
+              "star",
+              "attr"
+            ]
+          }
+        },
+        {
+          "expected": "neither",
+          "id": "r34_empty",
+          "input": {
+            "spelling": "* ( * )",
+            "tokens": [
+              "star",
+              "lpar",
+              "star",
+              "rpar"
+            ]
+          }
+        },
+        {
+          "expected": "neither",
+          "id": "r35_a_3",
+          "input": {
+            "spelling": "a ( [ 3 ] )",
+            "tokens": [
+              "plain",
+              "lpar",
+              "lbrack",
+              "other",
+              "rbrack",
+              "rpar"
+            ]
+          }
+        },
+        {
+          "expected": "neither",
+          "id": "r36_long_void",
+          "input": {
+            "spelling": "long * ( void )",
+            "tokens": [
+              "plain",
+              "star",
+              "lpar",
+              "plain",
+              "rpar"
+            ]
+          }
+        },
+        {
+          "expected": "neither",
+          "id": "r37_long",
+          "input": {
+            "spelling": "long ( * ) { }",
+            "tokens": [
+              "plain",
+              "lpar",
+              "star",
+              "rpar",
+              "brace",
+              "brace"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

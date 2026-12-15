@@ -800,6 +800,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-28-pass-correlated-loop-allocation](fq-28-pass-correlated-loop-allocation/README.md) | FQ-28: PASS-CORRELATED-LOOP-ALLOCATION |
 
+| [fq-29-type-group-nested-declarator](fq-29-type-group-nested-declarator/README.md) | FQ-29: a nested abstract declarator is a type group (TYPE-GROUP-NESTED-DECLARATOR) |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |

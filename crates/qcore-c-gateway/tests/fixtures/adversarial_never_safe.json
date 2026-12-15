@@ -765,6 +765,38 @@
         "11aa",
         "QCore.PassCorrelatedLoop"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "long *subject(void) { const long *p = 0; return **(long * (*)[4])p; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "nested-declarator-cast-null-root",
+      "origin": "card FQ-29 negative control (rule 74ua)",
+      "reason": "A null untracked root dereferenced through a pointer-to-array cast is never Safe: rule 74ua reads the nested group as a type, so family S reaches the root (and the group's own words keep the return refusal).",
+      "rule_refs": [
+        "74ua",
+        "QCore.TypeGroupNestedDeclarator"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "long subject(void) { const long *p = 0; return (1 ? (long * (*)[4])p : 0) != 0; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "nested-declarator-cast-conditional-arm",
+      "origin": "card FQ-29 negative control (rule 74ua)",
+      "reason": "Rule 74x's cast arm reads only through rule 74u's groups, so an arm cast through a nested declarator keeps the base's refusal.",
+      "rule_refs": [
+        "74ua",
+        "QCore.TypeGroupNestedDeclarator"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",
