@@ -147,15 +147,22 @@ pub enum PendingReason {
     /// (contract spec §C04.20), named `NAME@DIGEST` in the reason. Resolved by
     /// a person reviewing the loaded code against the contract.
     OuterContract,
+    /// Card FQ-41 (gateway rule 12t amended): a call retains a named pointer
+    /// in a named holder whose lifetime the calling body does not decide
+    /// against it (contract spec §C04.14). Resolved by a person reviewing
+    /// that the holder does not outlive the object (or is reset or destroyed
+    /// before it is released).
+    RetentionUndecided,
 }
 
 impl PendingReason {
     /// Every reason, in order.
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::AwaitingHumanReview,
         Self::ContractPinMismatch,
         Self::PluginClaimUncertified,
         Self::OuterContract,
+        Self::RetentionUndecided,
     ];
 
     /// The closed §L21.1 category this reason is reported under.
@@ -166,6 +173,7 @@ impl PendingReason {
             Self::ContractPinMismatch => ReasonCategory::ContractPinMismatch,
             Self::PluginClaimUncertified => ReasonCategory::PluginClaimUncertified,
             Self::OuterContract => ReasonCategory::OuterContract,
+            Self::RetentionUndecided => ReasonCategory::RetentionUndecided,
         }
     }
 

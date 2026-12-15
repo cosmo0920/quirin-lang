@@ -4,7 +4,7 @@
       "contracts": "retained_descriptor",
       "contracts_sha256": "a26e68f93567d04da1569421dd4348863f4c845c4c453cc06bc09a5278605990",
       "diagnostics": [
-        "unsupported:call to `d_keep_fd` retains `fd + 1` in `& s`, whose lifetime this body does not decide against it (retention-undecided)"
+        "unsupported:call to `d_keep_fd` retains descriptor `fd + 1` in `& s`, whose lifetime this body does not decide against it (retention-undecided)"
       ],
       "entry": "arithmetic_actual",
       "rule_citation": null,
@@ -64,7 +64,7 @@
       "contracts": "retained_descriptor",
       "contracts_sha256": "a26e68f93567d04da1569421dd4348863f4c845c4c453cc06bc09a5278605990",
       "diagnostics": [
-        "unsupported:call to `d_keep_fd` retains `fd` in `state`, whose lifetime this body does not decide against it (retention-undecided)"
+        "unsupported:call to `d_keep_fd` retains descriptor `fd` in `state`, whose lifetime this body does not decide against it (retention-undecided)"
       ],
       "entry": "caller_holder",
       "rule_citation": null,
@@ -75,7 +75,7 @@
       "contracts": "retained_descriptor",
       "contracts_sha256": "a26e68f93567d04da1569421dd4348863f4c845c4c453cc06bc09a5278605990",
       "diagnostics": [
-        "unsupported:call to `d_keep_fd` retains `- 1` in `& s`, whose lifetime this body does not decide against it (retention-undecided)"
+        "unsupported:call to `d_keep_fd` retains descriptor `- 1` in `& s`, whose lifetime this body does not decide against it (retention-undecided)"
       ],
       "entry": "constant_minus_one",
       "rule_citation": null,
@@ -86,7 +86,7 @@
       "contracts": "retained_descriptor",
       "contracts_sha256": "a26e68f93567d04da1569421dd4348863f4c845c4c453cc06bc09a5278605990",
       "diagnostics": [
-        "unsupported:call to `d_keep_fd` retains `0` in `& s`, whose lifetime this body does not decide against it (retention-undecided)"
+        "unsupported:call to `d_keep_fd` retains descriptor `0` in `& s`, whose lifetime this body does not decide against it (retention-undecided)"
       ],
       "entry": "constant_zero",
       "rule_citation": null,
@@ -97,7 +97,7 @@
       "contracts": "retained_descriptor",
       "contracts_sha256": "a26e68f93567d04da1569421dd4348863f4c845c4c453cc06bc09a5278605990",
       "diagnostics": [
-        "unsupported:call to `d_global_fd` retains `fd` in `global`, whose lifetime this body does not decide against it (retention-undecided)"
+        "unsupported:call to `d_global_fd` retains descriptor `fd` in `global`, whose lifetime this body does not decide against it (retention-undecided)"
       ],
       "entry": "global_holder",
       "rule_citation": null,
@@ -108,7 +108,7 @@
       "contracts": "retained_descriptor",
       "contracts_sha256": "a26e68f93567d04da1569421dd4348863f4c845c4c453cc06bc09a5278605990",
       "diagnostics": [
-        "unsupported:call to `d_global_fd` retains `0` in `global`, whose lifetime this body does not decide against it (retention-undecided)"
+        "unsupported:call to `d_global_fd` retains descriptor `0` in `global`, whose lifetime this body does not decide against it (retention-undecided)"
       ],
       "entry": "global_holder_constant",
       "rule_citation": null,
@@ -161,7 +161,7 @@
       "contracts": "retained_descriptor",
       "contracts_sha256": "a26e68f93567d04da1569421dd4348863f4c845c4c453cc06bc09a5278605990",
       "diagnostics": [
-        "unsupported:call to `d_keep_fd` retains `fd` in `& s`, whose lifetime this body does not decide against it (retention-undecided)"
+        "unsupported:call to `d_keep_fd` retains descriptor `fd` in `& s`, whose lifetime this body does not decide against it (retention-undecided)"
       ],
       "entry": "rebound_formal",
       "rule_citation": null,
@@ -212,7 +212,7 @@
       "contracts": "retained_descriptor",
       "contracts_sha256": "a26e68f93567d04da1569421dd4348863f4c845c4c453cc06bc09a5278605990",
       "diagnostics": [
-        "unsupported:call to `d_keep_fd` retains `fd` in `& s`, whose lifetime this body does not decide against it (retention-undecided)"
+        "unsupported:call to `d_keep_fd` retains descriptor `fd` in `& s`, whose lifetime this body does not decide against it (retention-undecided)"
       ],
       "entry": "untested_sentinel",
       "rule_citation": null,

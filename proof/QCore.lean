@@ -109,6 +109,7 @@ import QCore.ChainedAssignment
 import QCore.ChainedTailActual
 import QCore.CheckedSelfInitCall
 import QCore.CheckedSpecification
+import QCore.CheckpointPublication
 import QCore.Checkpoints
 import QCore.ChunkIntegrityObservation
 import QCore.ChunkLifecycle
@@ -232,6 +233,7 @@ import QCore.DestroyerHelperComposition
 import QCore.DetachSameItem
 import QCore.DialectTargetIdentity
 import QCore.DisjointFootprint
+import QCore.DuplicateTypedefReading
 import QCore.ElaborationCore
 import QCore.ElaboratorCallFootprints
 import QCore.ElementDestroyer
@@ -575,6 +577,7 @@ import QCore.RetentionNullConstant
 import QCore.RetentionPath
 import QCore.RetentionPathExitLeak
 import QCore.RetentionStaticObject
+import QCore.RetentionUndecidedPending
 import QCore.ReturnCallActuals
 import QCore.ReturnCallCustody
 import QCore.ReturnCastView
@@ -751,6 +754,7 @@ import QCore.Vectors.CellProtocolCloseActualVectors
 import QCore.Vectors.ConstScalarCursorVectors
 import QCore.Vectors.CustodyFreeCopyVectors
 import QCore.Vectors.DerivedNullPremiseAndLiteralFallbackVectors
+import QCore.Vectors.DuplicateTypedefReadingVectors
 import QCore.Vectors.FunctionLinkerParityVectors
 import QCore.Vectors.FunctionTypedefAbiVectors
 import QCore.Vectors.NonNullArgumentPremiseVectors
@@ -764,6 +768,7 @@ import QCore.Vectors.PremiseFlowConsumerVectors
 import QCore.Vectors.ReferenceBodyValidationVectors
 import QCore.Vectors.RefusedBindingPoisonVectors
 import QCore.Vectors.RetentionDescriptorVectors
+import QCore.Vectors.RetentionUndecidedPendingVectors
 import QCore.Vectors.ReturnCastViewVectors
 import QCore.Vectors.ReturnExpressionEvaluationVectors
 import QCore.Vectors.ScalarGlobalAndMemberAddrVectors

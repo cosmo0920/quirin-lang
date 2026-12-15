@@ -1,0 +1,27 @@
+M1 killed (exit 101): Lean table: Lend's leaf l -> q
+    test the_lean_class_table_binds_every_buffer_event_constructor ... FAILED
+    thread 'the_lean_class_table_binds_every_buffer_event_constructor' (3826423) panicked at compiler/tests/composed_window_reach.rs:1214:9:
+    test result: FAILED. 12 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+M2 killed (exit 101): Lean table: CopyBind row removed
+    test the_lean_class_table_binds_every_buffer_event_constructor ... FAILED
+    thread 'the_lean_class_table_binds_every_buffer_event_constructor' (3826494) panicked at compiler/tests/composed_window_reach.rs:1189:9:
+    test result: FAILED. 12 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+M3 killed (exit 101): Lean table: stale row for a variant that does not exist
+    test the_lean_class_table_binds_every_buffer_event_constructor ... FAILED
+    test the_lean_window_model_and_the_rust_window_function_agree_on_shared_vectors ... FAILED
+    thread 'the_lean_class_table_binds_every_buffer_event_constructor' (3826556) panicked at compiler/tests/composed_window_reach.rs:1183:9:
+    thread 'the_lean_window_model_and_the_rust_window_function_agree_on_shared_vectors' (3826558) panicked at compiler/tests/composed_window_reach.rs:1070:18:
+    test result: FAILED. 11 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+M4 killed (exit 101): Rust window function: Lend moved to the quiet arm
+    test the_lean_class_table_binds_every_buffer_event_constructor ... FAILED
+    test the_lean_window_model_and_the_rust_window_function_agree_on_shared_vectors ... FAILED
+    thread 'the_lean_class_table_binds_every_buffer_event_constructor' (3840318) panicked at compiler/tests/composed_window_reach.rs:1214:9:
+    thread 'the_lean_window_model_and_the_rust_window_function_agree_on_shared_vectors' (3840320) panicked at compiler/tests/composed_window_reach.rs:815:21:
+    test result: FAILED. 11 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+M5 killed (exit 101): Rust window function: Extent moved to the quiet arm
+    test the_lean_class_table_binds_every_buffer_event_constructor ... FAILED
+    test the_lean_window_model_and_the_rust_window_function_agree_on_shared_vectors ... FAILED
+    thread 'the_lean_class_table_binds_every_buffer_event_constructor' (3844929) panicked at compiler/tests/composed_window_reach.rs:1214:9:
+    thread 'the_lean_window_model_and_the_rust_window_function_agree_on_shared_vectors' (3844931) panicked at compiler/tests/composed_window_reach.rs:815:21:
+    test result: FAILED. 11 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+baseline after restore: exit 0

@@ -571,6 +571,120 @@ const ROWS: &[Row] = &[
         c: "typedef unsigned long k_size;\ntypedef int k_size;\nvoid k_use(void *p, k_size n);",
         outcome: Some(AbiRefusal::UnreadableDeclaration),
     },
+    // Card FQ-44 (`ABI-DUPLICATE-TYPEDEF-READING`): distinct recordings of one
+    // name compose only when every one resolves to one exact spelling.
+    Row {
+        label: "two recordings resolving to one exact spelling compose",
+        declared: "p: ptr<mut, u8>, n: u32",
+        c: "typedef unsigned int k_word;\ntypedef k_word k_count;\n\
+            typedef unsigned int k_count;\nvoid k_use(void *p, k_count n);",
+        outcome: None,
+    },
+    Row {
+        label: "and the composed reading keeps its disagreement",
+        declared: "p: ptr<mut, u8>, n: i32",
+        c: "typedef unsigned int k_word;\ntypedef k_word k_count;\n\
+            typedef unsigned int k_count;\nvoid k_use(void *p, k_count n);",
+        outcome: Some(AbiRefusal::ParameterTypeDisagreement),
+    },
+    Row {
+        label: "a pointer level folds exactly through the renamed link",
+        declared: "p: ptr<mut, u8>, n: i32",
+        c: "typedef char k_byte;\ntypedef k_byte *k_bytes;\ntypedef char *k_bytes;\n\
+            void k_use(k_bytes p, int n);",
+        outcome: None,
+    },
+    Row {
+        label: "a block-scope typedef shadowing the name with another type refuses",
+        declared: "p: ptr<mut, u8>, n: u32",
+        c: "typedef unsigned int k_count;\nvoid k_inner(void) { typedef int k_count; }\n\
+            void k_use(void *p, k_count n);",
+        outcome: Some(AbiRefusal::UnreadableDeclaration),
+    },
+    Row {
+        label: "a block-scope typedef of the same exact type composes",
+        declared: "p: ptr<mut, u8>, n: u32",
+        c: "typedef unsigned int k_word;\ntypedef k_word k_count;\n\
+            void k_inner(void) { typedef unsigned int k_count; }\n\
+            void k_use(void *p, k_count n);",
+        outcome: None,
+    },
+    Row {
+        label: "a qualified link is not followed, so the pair still refuses",
+        declared: "p: ptr<mut, u8>, n: u32",
+        c: "typedef unsigned int k_word;\ntypedef const k_word k_count;\n\
+            typedef const unsigned int k_count;\nvoid k_use(void *p, k_count n);",
+        outcome: Some(AbiRefusal::UnreadableDeclaration),
+    },
+    Row {
+        label: "two untagged aggregates read alike but carry no type identity",
+        declared: "p: ptr<mut, u8>, n: i32",
+        c: "typedef struct { int a; } k_one;\ntypedef k_one k_rec;\n\
+            typedef struct { int b; } k_rec;\nvoid k_use(k_rec *p, int n);",
+        outcome: Some(AbiRefusal::UnreadableDeclaration),
+    },
+    Row {
+        label: "an unread link poisons the pair",
+        declared: "p: ptr<mut, u8>, n: u32",
+        c: "typedef int * const * k_word;\ntypedef k_word k_count;\n\
+            typedef unsigned int k_count;\nvoid k_use(void *p, k_count n);",
+        outcome: Some(AbiRefusal::UnreadableDeclaration),
+    },
+    // Card ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING: a typedef body the reader does
+    // not recognise records every name it declares as unread, so a
+    // block-scope one refuses a readable file-scope recording of that name.
+    Row {
+        label: "the file-scope reading alone still agrees",
+        declared: "p: ptr<mut, u8>, n: u32",
+        c: "typedef unsigned int k_count;\nvoid k_use(void *p, k_count n);",
+        outcome: None,
+    },
+    Row {
+        label: "a block-scope array typedef of the name refuses the file-scope reading",
+        declared: "p: ptr<mut, u8>, n: u32",
+        c: "typedef unsigned int k_count;\nvoid k_inner(void) { typedef int k_count[4]; }\n\
+            void k_use(void *p, k_count n);",
+        outcome: Some(AbiRefusal::UnreadableDeclaration),
+    },
+    Row {
+        label: "a block-scope pointer-to-array typedef of the name refuses",
+        declared: "p: ptr<mut, u8>, n: u32",
+        c: "typedef unsigned int k_count;\nvoid k_inner(void) { typedef int (*k_count)[4]; }\n\
+            void k_use(void *p, k_count n);",
+        outcome: Some(AbiRefusal::UnreadableDeclaration),
+    },
+    Row {
+        label: "the first name of a block-scope declarator list refuses",
+        declared: "p: ptr<mut, u8>, n: u32",
+        c: "typedef unsigned int k_count;\n\
+            void k_inner(void) { typedef int k_count, *k_other; }\n\
+            void k_use(void *p, k_count n);",
+        outcome: Some(AbiRefusal::UnreadableDeclaration),
+    },
+    Row {
+        label: "a name inside a declarator list ending in punctuation refuses",
+        declared: "p: ptr<mut, u8>, n: u32",
+        c: "typedef unsigned int k_count;\n\
+            void k_inner(void) { typedef struct { int a; } k_other, k_count[2]; }\n\
+            void k_use(void *p, k_count n);",
+        outcome: Some(AbiRefusal::UnreadableDeclaration),
+    },
+    Row {
+        label: "an unrecognised typedef of another name leaves the reading alone",
+        declared: "p: ptr<mut, u8>, n: u32",
+        c: "typedef unsigned int k_count;\n\
+            void k_inner(void) { typedef k_count k_table[4]; typedef int (*k_rows)[4]; }\n\
+            void k_use(void *p, k_count n);",
+        outcome: None,
+    },
+    Row {
+        label: "an attribute after an array typedef hides no other name",
+        declared: "p: ptr<mut, u8>, n: u32",
+        c: "typedef unsigned int k_count;\n\
+            typedef k_count k_table[4] __attribute__((aligned(16)));\n\
+            void k_use(void *p, k_count n);",
+        outcome: None,
+    },
     // -- typedefs that DEFINE their target (card CONSTRUCTOR-RESIDUALS-ABI-TYPEDEF)
     Row {
         label: "an untagged `union` definition is an object type: a pointer to it is \
@@ -1612,4 +1726,168 @@ contract {
     );
 
     harness.finish();
+}
+
+/// Card FQ-44 (`ABI-DUPLICATE-TYPEDEF-READING`): single-source decision-vector
+/// binding for `QCore.DuplicateTypedefReading`
+/// (`tests/vectors/duplicate_typedef_reading.vectors.json`). Each row writes
+/// two distinct recordings of `k_t`: the first through a renamed link, the
+/// second directly, so no pair is the same recording twice.
+#[test]
+fn duplicate_typedef_reading_decision_vectors_hold() {
+    let contract = |spelling: &str| {
+        load(&format!(
+            "extern fn k_use(p: ptr<mut, u8>, ap: {spelling}) -> unit\n\
+             contract {{\n    \
+             requires resource_contract_v1;\n    \
+             ensures normal resource_borrowed(p);\n    \
+             ensures normal resource_borrowed(ap);\n    \
+             ensures normal resource_return_none();\n\
+             }};\n"
+        ))
+    };
+    let va_list = contract("va_list");
+    let uint = contract("u32");
+    let census = |source: &str, contracts: &ResourceContracts| {
+        declared_abi_census(source, contracts)
+            .iter()
+            .map(|row| row.outcome)
+            .collect::<Vec<_>>()
+    };
+    let vf = decision_vectors::VectorFile::from_json(include_str!(
+        "vectors/duplicate_typedef_reading.vectors.json"
+    ));
+    let mut harness = vf.harness();
+    harness.assert_table(
+        "compose_two",
+        |row| {
+            let first = match row.str("first") {
+                "vaList" => "typedef k_va k_t;",
+                "uint" => "typedef k_uint k_t;",
+                "aggregate" => "typedef k_agg k_t;",
+                "unread" => "typedef int * const * k_t;",
+                other => panic!("unknown ReadingKind `{other}`"),
+            };
+            let second = match row.str("second") {
+                "vaList" => "typedef __builtin_va_list k_t;",
+                "uint" => "typedef unsigned int k_t;",
+                "aggregate" => "typedef struct { int k_y; } k_t;",
+                "unread" => "typedef char * const * k_t;",
+                other => panic!("unknown ReadingKind `{other}`"),
+            };
+            let source = format!(
+                "typedef __builtin_va_list k_va;\ntypedef unsigned int k_uint;\n\
+                 typedef struct {{ int k_x; }} k_agg;\n{first}\n{second}\n\
+                 void k_use(void *p, k_t ap);\nvoid w(void) {{ }}"
+            );
+            let read_va_list = census(&source, &va_list);
+            let read_uint = census(&source, &uint);
+            match (read_va_list.as_slice(), read_uint.as_slice()) {
+                ([AbiOutcome::Agreed], _) => "vaList",
+                (_, [AbiOutcome::Agreed]) => "uint",
+                (
+                    [AbiOutcome::Withdrawn(AbiRefusal::UnreadableDeclaration)],
+                    [AbiOutcome::Withdrawn(AbiRefusal::UnreadableDeclaration)],
+                ) => "refused",
+                other => panic!("unexpected census {other:?} for {source}"),
+            }
+        },
+        |row| row.expected_str(),
+    );
+    assert_read_shadowed(&mut harness, &|source| {
+        (census(source, &va_list), census(source, &uint))
+    });
+    harness.finish();
+}
+
+/// The census of one source under the `va_list` and the `u32` contract.
+type CensusPair = (Vec<AbiOutcome>, Vec<AbiOutcome>);
+
+/// Card ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING: the `read_shadowed` table of the
+/// same single-source vectors file, replayed by
+/// `duplicate_typedef_reading_decision_vectors_hold`. Each row writes one
+/// file-scope recording of `k_t` and, in a block, one typedef body of `k_t`
+/// the reader does not recognise; the census must read the file-scope
+/// recording only when no such body exists.
+fn assert_read_shadowed(
+    harness: &mut decision_vectors::VectorHarness<'_>,
+    census: &dyn Fn(&str) -> CensusPair,
+) {
+    harness.assert_table(
+        "read_shadowed",
+        |row| {
+            let file = match row.str("file") {
+                "vaList" => "typedef __builtin_va_list k_t;",
+                "uint" => "typedef unsigned int k_t;",
+                "unread" => "typedef int * const * k_t;",
+                other => panic!("unknown FileScope `{other}`"),
+            };
+            let shadow = match row.str("shadow") {
+                "absent" => "",
+                "arrayTypedef" => "void k_inner(void) { typedef int k_t[4]; }",
+                "declaratorList" => "void k_inner(void) { typedef int k_t, *k_other; }",
+                other => panic!("unknown Shadow `{other}`"),
+            };
+            let source =
+                format!("{file}\n{shadow}\nvoid k_use(void *p, k_t ap);\nvoid w(void) {{ }}");
+            match census(&source) {
+                (read_va_list, _) if read_va_list == [AbiOutcome::Agreed] => "vaList",
+                (_, read_uint) if read_uint == [AbiOutcome::Agreed] => "uint",
+                (read_va_list, read_uint)
+                    if read_va_list
+                        == [AbiOutcome::Withdrawn(AbiRefusal::UnreadableDeclaration)]
+                        && read_uint
+                            == [AbiOutcome::Withdrawn(AbiRefusal::UnreadableDeclaration)] =>
+                {
+                    "refused"
+                }
+                other => panic!("unexpected census {other:?} for {source}"),
+            }
+        },
+        |row| row.expected_str(),
+    );
+}
+
+/// Card FQ-44: the measured shape. glibc's `<stdio.h>` and Clang's
+/// `<stdarg.h>` both name `va_list`, through `__gnuc_va_list` and directly;
+/// `rd_kafka_error_new_v`'s `va_list ap` was withdrawn on it in
+/// `rdkafka_error.c`. The two recordings now compose to the builtin, and a
+/// pointer to it stays unread.
+#[test]
+fn the_glibc_and_clang_va_list_recordings_compose() {
+    let contracts = load(
+        "\
+extern fn k_error_new_v(code: i32, fmt: ptr<const, u8>, ap: va_list) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(code);
+    ensures normal resource_borrowed(fmt);
+    ensures normal resource_borrowed(ap);
+    ensures normal resource_return_owned(nullable);
+};
+",
+    );
+    let headers = "typedef __builtin_va_list __gnuc_va_list;\n\
+                   typedef __gnuc_va_list va_list;\n\
+                   typedef __builtin_va_list va_list;\n";
+    for (declaration, expected) in [
+        (
+            "void *k_error_new_v(int code, const char *fmt, va_list ap);",
+            AbiOutcome::Agreed,
+        ),
+        (
+            "void *k_error_new_v(int code, const char *fmt, va_list *ap);",
+            AbiOutcome::Withdrawn(AbiRefusal::UnreadableDeclaration),
+        ),
+    ] {
+        let source = format!("{headers}{declaration}\nvoid w(void) {{ }}");
+        assert_eq!(
+            declared_abi_census(&source, &contracts)
+                .iter()
+                .map(|row| row.outcome)
+                .collect::<Vec<_>>(),
+            [expected],
+            "{declaration}"
+        );
+    }
 }

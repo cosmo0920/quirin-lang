@@ -1,0 +1,44 @@
+gate_slot: build slot (builds open); stall timeout none, deadline none
+temporary copy: /tmp/claude-1000/s/022529646375/scratchpad/fq42-mutations-6zy1bwrd/tree
+baseline: test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 1826 filtered out; finished in 0.08s
+CAUGHT  static duration: a `static`/`_Thread_local` local enters the frame
+        expected: a_static_local_is_not_carried_across_a_call
+        failures: a_static_local_is_not_carried_across_a_call
+        panic: static duration: UNSOUND CALL FRAME: `p` still names a site after the call
+        test result: FAILED. 7 passed; 1 failed; 0 ignored; 0 measured; 1826 filtered out; finished in 0.17s
+CAUGHT  block-scope extern (card FQ-42's fix reverted): an `extern` local enters the frame
+        expected: a_block_scope_extern_is_outside_the_frame_reader_itself, a_block_scope_extern_object_is_not_carried_across_a_call
+        failures: a_block_scope_extern_is_outside_the_frame_reader_itself, a_block_scope_extern_object_is_not_carried_across_a_call
+        panic: {"p", "q"}
+        panic: block-scope extern: UNSOUND SETTLEMENT: the site was settled across the call: [LegacyExitResidual { node: 0, line: 0, custody: Unknown, sites: [LegacyResidualSi
+        test result: FAILED. 6 passed; 2 failed; 0 ignored; 0 measured; 1826 filtered out; finished in 0.10s
+CAUGHT  file scope: a name the unit declares at file scope enters the frame
+        expected: a_file_scope_object_is_not_carried_across_a_call
+        failures: a_file_scope_object_is_not_carried_across_a_call
+        panic: file scope: UNSOUND SETTLEMENT: the site was settled across the call: [LegacyExitResidual { node: 0, line: 0, custody: Unknown, sites: [LegacyResidualSite { sit
+        test result: FAILED. 7 passed; 1 failed; 0 ignored; 0 measured; 1826 filtered out; finished in 0.08s
+CAUGHT  address-taken: a name a `&` reaches stays in the frame
+        expected: an_address_taken_local_is_not_carried_across_a_call
+        failures: an_address_taken_local_is_not_carried_across_a_call
+        panic: address-taken: UNSOUND SETTLEMENT: the site was settled across the call: [LegacyExitResidual { node: 0, line: 0, custody: Unknown, sites: [LegacyResidualSite { 
+        test result: FAILED. 7 passed; 1 failed; 0 ignored; 0 measured; 1826 filtered out; finished in 0.07s
+CAUGHT  shadowed (reader): `unique_local_names` keeps a name declared twice
+        expected: a_shadowed_local_is_not_carried_across_a_call
+        failures: a_shadowed_local_is_not_carried_across_a_call
+        panic: shadowed: UNSOUND SETTLEMENT: the site was settled across the call: [LegacyExitResidual { node: 0, line: 0, custody: Unknown, sites: [LegacyResidualSite { site:
+        test result: FAILED. 7 passed; 1 failed; 0 ignored; 0 measured; 1826 filtered out; finished in 0.07s
+CAUGHT  shadowed (frame build): the intersection with `unique_local_names` is dropped
+        expected: a_shadowed_local_is_not_carried_across_a_call
+        failures: a_shadowed_local_is_not_carried_across_a_call
+        panic: shadowed: UNSOUND SETTLEMENT: the site was settled across the call: [LegacyExitResidual { node: 0, line: 0, custody: Unknown, sites: [LegacyResidualSite { site:
+        test result: FAILED. 7 passed; 1 failed; 0 ignored; 0 measured; 1826 filtered out; finished in 0.07s
+CAUGHT  formal: the formal subtraction is dropped
+        expected: a_formal_shadowed_in_the_body_is_not_carried_across_a_call
+        failures: a_formal_shadowed_in_the_body_is_not_carried_across_a_call
+        panic: formal: UNSOUND SETTLEMENT: the site was settled across the call: [LegacyExitResidual { node: 0, line: 0, custody: Unknown, sites: [LegacyResidualSite { site: 0
+        test result: FAILED. 7 passed; 1 failed; 0 ignored; 0 measured; 1826 filtered out; finished in 0.07s
+
+restored copy: green (test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 1826 filtered out; finished in 0.07s)
+mutations not caught exactly as expected: 0 of 7
+gate_slot: exit 0; receipt /home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/fq-42/private/gate-slot/20261215T032039Z-3869977-build.json
+exit=0

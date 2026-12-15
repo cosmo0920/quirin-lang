@@ -108,6 +108,38 @@ theorem a_written_name_is_outside_every_frame (F : Nat → Prop)
     (written : (e w).value n ≠ w.value n) : ¬ F n :=
   fun hF => written (frame w n hF)
 
+/-- **Necessity of every exclusion** (card FQ-42,
+`CALL-FRAMES-FRAME-READER-PREMISE`). A frame that admits a name some call can
+write keeps an unsound claim: there is a world in which the claim on that name
+is sound before the call, a call that brings no site into existence, and the
+kept claim is unsound after it.
+
+Each of the frame reader's slot exclusions names a class of slot some call can
+write — static duration (a re-entrant callee rebinds the one shared slot), file
+scope and block-scope `extern` (the callee reaches the object through its
+linkage), address-taken (the callee is handed a pointer to the slot) — so
+dropping any one of them admits such a name. The Rust suite
+`frame_reader_premise` exhibits each one concretely, and its mutation harness
+removes each exclusion in turn. This theorem is why `FrameRespecting` cannot be
+weakened to admit them. -/
+theorem a_frame_admitting_a_writable_name_keeps_an_unsound_claim
+    (F : Nat → Prop) (n site other : Nat) (hF : F n) (hne : other ≠ site) :
+    ∃ (w : World) (e : World → World),
+      PreservesAbsence site e ∧
+      soundAt site w (fun m => m = n) ∧
+      ¬ soundAt site (e w) (callOut F (fun m => m = n)) := by
+  refine ⟨⟨fun _ => true, fun _ => some site, fun _ => true⟩,
+    fun w => ⟨w.present, fun m => if m = n then some other else w.value m, w.live⟩,
+    ?_, ?_, ?_⟩
+  · intro w h
+    exact h
+  · intro m _ _
+    rfl
+  · intro sound
+    have h := sound n ⟨rfl, hF⟩ rfl
+    simp at h
+    exact hne h
+
 /-- **Conservative extension, exactly.** At the empty frame the new rule *is*
 the old one: nothing survives a call. The pre-card analyzer is the `F = ∅`
 instance of this card's rule, so the change is a generalisation of the previous

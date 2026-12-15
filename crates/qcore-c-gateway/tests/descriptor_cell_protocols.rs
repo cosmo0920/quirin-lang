@@ -22,6 +22,9 @@
 //! is `Safe` over those declared assumptions, the protocol included, and
 //! promotes nothing. Every test asserts the complete diagnostic vector.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -158,6 +161,12 @@ fn expect(label: &str, body: &str, status: &str, diagnostics: &[&str]) {
         return;
     }
     let (actual_status, actual) = outcome(body);
+    // Card FQ-41: reported to `verdict_lock_matches`'s replay (a no-op elsewhere).
+    verdict_lock::record_running_case(
+        &format!("{PRELUDE}\n{body}\n"),
+        &actual_status,
+        actual.clone(),
+    );
     let mut wanted = diagnostics
         .iter()
         .map(|text| (*text).to_owned())
@@ -302,7 +311,9 @@ fn a_creator_into_a_dead_record_forwards_the_cells() {
          if (s->ch[0] != -1) { return -1; } \
          int ret = mk_event_channel_create(loop, &s->ch[0], &s->ch[1], &s->event); \
          if (ret != 0) { return -1; } return 0; }",
-        "Unknown",
+        // Card FQ-41 (rule 12t amended): the named retention is the
+        // only open leaf, held for a review.
+        "Pending",
         &[
             "unsupported:call to `mk_event_channel_create` retains `& s - > event` in `loop`, whose lifetime this body does not decide against it (retention-undecided)",
         ],
@@ -398,7 +409,9 @@ fn a_flag_creator_keeps_the_protocol() {
          if (s->on == 1) { return -1; } \
          int ret = mk_event_channel_create(loop, &s->n[0], &s->n[1], &s->event); \
          if (ret != 0) { return -1; } s->on = 1; return 0; }",
-        "Unknown",
+        // Card FQ-41 (rule 12t amended): the named retention is the
+        // only open leaf, held for a review.
+        "Pending",
         &[
             "unsupported:call to `mk_event_channel_create` retains `& s - > event` in `loop`, whose lifetime this body does not decide against it (retention-undecided)",
         ],
@@ -453,4 +466,98 @@ fn a_call_reaching_a_broken_record_refuses() {
         "Unknown",
         &[&broken("s", "chan")],
     );
+}
+
+/// Card FQ-41: every `expect` case, replayed and pinned by
+/// `locks/descriptor_cell_protocols.verdicts.lock`.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let contracts_sha = verdict_lock::canonical_contracts_sha256(&[
+        ("protocols.qv", CONTRACTS),
+        (
+            "monkey/event_loop.qv",
+            include_str!(
+                "../../../providers/qcore-provider-libevent/contracts/monkey/event_loop.qv"
+            ),
+        ),
+    ]);
+    let session = verdict_lock::replay_suite(
+        "descriptor_cell_protocols",
+        "entry",
+        "protocols+event_loop",
+        &contracts_sha,
+        &[
+            (
+                "a_sentinel_teardown_of_a_callers_record_is_decided",
+                a_sentinel_teardown_of_a_callers_record_is_decided as fn(),
+            ),
+            (
+                "the_complement_test_reads_the_other_edge",
+                the_complement_test_reads_the_other_edge as fn(),
+            ),
+            (
+                "a_teardown_that_leaves_the_sentinel_refuses",
+                a_teardown_that_leaves_the_sentinel_refuses as fn(),
+            ),
+            (
+                "a_second_destroy_never_decides",
+                a_second_destroy_never_decides as fn(),
+            ),
+            (
+                "an_untested_teardown_keeps_the_guard_refusal",
+                an_untested_teardown_keeps_the_guard_refusal as fn(),
+            ),
+            (
+                "a_record_without_a_protocol_is_unchanged",
+                a_record_without_a_protocol_is_unchanged as fn(),
+            ),
+            (
+                "a_conditional_teardown_that_breaks_the_protocol_refuses",
+                a_conditional_teardown_that_breaks_the_protocol_refuses as fn(),
+            ),
+            (
+                "a_creator_into_a_dead_record_forwards_the_cells",
+                a_creator_into_a_dead_record_forwards_the_cells as fn(),
+            ),
+            (
+                "a_tracked_record_creator_keeps_the_member_store_refusal",
+                a_tracked_record_creator_keeps_the_member_store_refusal as fn(),
+            ),
+            (
+                "a_creator_that_does_not_kill_the_sentinel_first_refuses",
+                a_creator_that_does_not_kill_the_sentinel_first_refuses as fn(),
+            ),
+            (
+                "a_flag_teardown_is_decided",
+                a_flag_teardown_is_decided as fn(),
+            ),
+            (
+                "a_flag_stored_dead_over_live_cells_refuses",
+                a_flag_stored_dead_over_live_cells_refuses as fn(),
+            ),
+            (
+                "a_flag_creator_keeps_the_protocol",
+                a_flag_creator_keeps_the_protocol as fn(),
+            ),
+            (
+                "a_close_of_a_protocol_cell_leaves_the_access_gate",
+                a_close_of_a_protocol_cell_leaves_the_access_gate as fn(),
+            ),
+            (
+                "a_call_forwards_a_record_that_keeps_its_protocol",
+                a_call_forwards_a_record_that_keeps_its_protocol as fn(),
+            ),
+            (
+                "a_call_reaching_a_broken_record_refuses",
+                a_call_reaching_a_broken_record_refuses as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/descriptor_cell_protocols.verdicts.lock"
+    ));
 }

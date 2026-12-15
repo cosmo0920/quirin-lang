@@ -9,7 +9,7 @@
       "entry": "block_extern",
       "rule_citation": null,
       "source_sha256": "75a1e31a777eba2f87d58d59dfc909fc0b6f9fdca310fe5faeabaee87f32d174",
-      "verdict": "Unknown"
+      "verdict": "Pending"
     },
     "block_static": {
       "contracts": "retained_by",
@@ -20,7 +20,7 @@
       "entry": "block_static",
       "rule_citation": null,
       "source_sha256": "75a1e31a777eba2f87d58d59dfc909fc0b6f9fdca310fe5faeabaee87f32d174",
-      "verdict": "Unknown"
+      "verdict": "Pending"
     },
     "cast_global": {
       "contracts": "retained_by",
@@ -31,7 +31,7 @@
       "entry": "cast_global",
       "rule_citation": null,
       "source_sha256": "75a1e31a777eba2f87d58d59dfc909fc0b6f9fdca310fe5faeabaee87f32d174",
-      "verdict": "Unknown"
+      "verdict": "Pending"
     },
     "extern_global_inner_parentheses": {
       "contracts": "retained_by",
@@ -51,7 +51,7 @@
       "entry": "formal_shadow",
       "rule_citation": null,
       "source_sha256": "75a1e31a777eba2f87d58d59dfc909fc0b6f9fdca310fe5faeabaee87f32d174",
-      "verdict": "Unknown"
+      "verdict": "Pending"
     },
     "internal_global_parenthesised": {
       "contracts": "retained_by",
@@ -71,7 +71,7 @@
       "entry": "later_block_shadow",
       "rule_citation": null,
       "source_sha256": "75a1e31a777eba2f87d58d59dfc909fc0b6f9fdca310fe5faeabaee87f32d174",
-      "verdict": "Unknown"
+      "verdict": "Pending"
     },
     "local_shadow": {
       "contracts": "retained_by",
@@ -82,7 +82,7 @@
       "entry": "local_shadow",
       "rule_citation": null,
       "source_sha256": "75a1e31a777eba2f87d58d59dfc909fc0b6f9fdca310fe5faeabaee87f32d174",
-      "verdict": "Unknown"
+      "verdict": "Pending"
     },
     "member_global": {
       "contracts": "retained_by",
@@ -149,7 +149,7 @@
       "entry": "thread_global",
       "rule_citation": null,
       "source_sha256": "75a1e31a777eba2f87d58d59dfc909fc0b6f9fdca310fe5faeabaee87f32d174",
-      "verdict": "Unknown"
+      "verdict": "Pending"
     }
   },
   "schema_version": 1,

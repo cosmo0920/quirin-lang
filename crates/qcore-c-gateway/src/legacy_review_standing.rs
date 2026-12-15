@@ -243,15 +243,38 @@ where
     if !any_pending(rows.values()) {
         return false;
     }
-    let Some(resolved) = resolved_environment(contracts) else {
+    // Card FQ-41 (rule 12t amended): a `Pending` row may stand on a named
+    // retention held for a lifetime review. The second analysis then also
+    // accepts that review (`retained_by::with_retention_reviews_accepted`),
+    // so whatever the held retention kept unmodelled is checked as for a
+    // held call. A unit with no such row is analysed exactly as before.
+    let retention_held = rows.values().any(|row| {
+        row.status == AnalysisStatus::Pending
+            && row.diagnostics.iter().any(|diagnostic| {
+                matches!(
+                    &diagnostic.kind,
+                    LegacyDiagnosticKind::Unsupported { description }
+                        if verdict::is_retention_hold(description)
+                )
+            })
+    });
+    let resolved = match resolved_environment(contracts) {
+        Some(resolved) => resolved,
+        None if retention_held => contracts.clone(),
         // A `Pending` row with nothing held for a human act has no reason
         // this module can check it against: fail closed.
-        return settle(rows, Err("nothing is held for a human act"));
+        None => return settle(rows, Err("nothing is held for a human act")),
     };
     // Card VERDICT-CONTRACT-DEPENDENCIES (rule 13g): no body evidence is kept
     // from an analysis whose holds are not in force.
     match crate::contract_dependencies::hypothetical(|| {
-        crate::typed_access_path::without_parity_rows(|| analyse(&resolved))
+        crate::typed_access_path::without_parity_rows(|| {
+            if retention_held {
+                crate::retained_by::with_retention_reviews_accepted(|| analyse(&resolved))
+            } else {
+                analyse(&resolved)
+            }
+        })
     }) {
         Ok(resolved_rows) => settle(rows, Ok(&resolved_rows)),
         Err(error) => settle(rows, Err(&error.to_string())),

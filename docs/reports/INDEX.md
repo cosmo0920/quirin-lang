@@ -13,6 +13,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | Card directory | Original report title |
 |---|---|
 
+| [abi-typedef-unread-shape-shadowing](abi-typedef-unread-shape-shadowing/README.md) | ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING: an unread typedef body poisons its names |
+
 | [access-path-residual-census](access-path-residual-census/README.md) | ACCESS-PATH-RESIDUAL-CENSUS: the access-path residual families, re-measured (INCOMPLETE) |
 
 | [ag1-indirect-member-access](archive/gateway-and-clang/ag1-indirect-member-access/README.md) | AG1-INDIRECT-MEMBER-ACCESS: the access refusal, by sub-shape; rule 61 |
@@ -822,7 +824,19 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-39-buffer-unused-bind-werror](fq-39-buffer-unused-bind-werror/README.md) | FQ-39: BUFFER-UNUSED-BIND-WERROR |
 
+| [fq-40-checkpoint-phase-one-report-published](fq-40-checkpoint-phase-one-report-published/README.md) | FQ-40: CHECKPOINT-PHASE-ONE-REPORT-PUBLISHED |
+
+| [fq-41-retention-undecided-pending](fq-41-retention-undecided-pending/README.md) | FQ-41: a named undecided retention is Pending |
+
+| [fq-42-call-frames-frame-reader-premise](fq-42-call-frames-frame-reader-premise/README.md) | FQ-42: CALL-FRAMES-FRAME-READER-PREMISE |
+
+| [fq-43-loopwindows-lend-class-mapping-unchecked](fq-43-loopwindows-lend-class-mapping-unchecked/README.md) | FQ-43: LOOPWINDOWS-LEND-CLASS-MAPPING-UNCHECKED |
+
+| [fq-44-abi-duplicate-typedef-reading](fq-44-abi-duplicate-typedef-reading/README.md) | FQ-44: a typedef name recorded twice composes to one exact reading |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
+
+| [fq10-integration](fq10-integration/README.md) | FQ10-INTEGRATION: FQ-40 to FQ-44 and ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |
 

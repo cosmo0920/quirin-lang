@@ -1,0 +1,112 @@
+{
+  "cases": {
+    "a_creation_under_the_dead_flag_forwards_the_cells#01": {
+      "contracts": "library+teardown_destroy+event_loop",
+      "contracts_sha256": "85ce228603469998df652d87c8cecb270d4ac6665c6c9c4ab880d0b82e6a7bfd",
+      "diagnostics": [
+        "unsupported:call to `mk_event_channel_create` retains `& thi - > notification_event` in `loop`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "entry",
+      "rule_citation": null,
+      "source_sha256": "870d44fc18431cf2f05c84bbfe2db3789ffc17c44841cabad15a767baaa7cbf8",
+      "verdict": "Pending"
+    },
+    "a_flag_set_over_dead_cells_breaks_the_protocol#01": {
+      "contracts": "library+teardown_destroy+event_loop",
+      "contracts_sha256": "85ce228603469998df652d87c8cecb270d4ac6665c6c9c4ab880d0b82e6a7bfd",
+      "diagnostics": [
+        "unsupported:`thi` (a `struct flb_input_thread_instance`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)",
+        "unsupported:descriptor cell `thi->notification_channels_initialized` is not decided (descriptor-cell-protocol-broken)"
+      ],
+      "entry": "entry",
+      "rule_citation": null,
+      "source_sha256": "9ad7b731c097e54769ed717927446455500aa2368f7c1503203207c50ce366fb",
+      "verdict": "Unknown"
+    },
+    "a_record_without_a_protocol_keeps_the_guard_refusal#01": {
+      "contracts": "library+teardown_destroy+event_loop",
+      "contracts_sha256": "85ce228603469998df652d87c8cecb270d4ac6665c6c9c4ab880d0b82e6a7bfd",
+      "diagnostics": [
+        "unsupported:call to `mk_event_channel_destroy`: descriptor cell `(Interior(\"th\", [\"notification_event\"], true) as mk_event).fd` is not decided (descriptor-cell-guard-undecided)"
+      ],
+      "entry": "entry",
+      "rule_citation": null,
+      "source_sha256": "97e3c27261fc39178af39d1cc146f72d06b6e143260c9f67c8d198efa33880df",
+      "verdict": "Unknown"
+    },
+    "a_teardown_that_keeps_the_flag_breaks_the_protocol#01": {
+      "contracts": "library+teardown_destroy+event_loop",
+      "contracts_sha256": "85ce228603469998df652d87c8cecb270d4ac6665c6c9c4ab880d0b82e6a7bfd",
+      "diagnostics": [
+        "unsupported:`thi` (a `struct flb_input_thread_instance`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)"
+      ],
+      "entry": "entry",
+      "rule_citation": null,
+      "source_sha256": "667e2432ad179560e467ee8eac4ebbf11bd010bc91f105bc0370fe74b3dec12f",
+      "verdict": "Unknown"
+    },
+    "the_complement_test_reads_the_dead_edge#01": {
+      "contracts": "library+teardown_destroy+event_loop",
+      "contracts_sha256": "85ce228603469998df652d87c8cecb270d4ac6665c6c9c4ab880d0b82e6a7bfd",
+      "diagnostics": [],
+      "entry": "entry",
+      "rule_citation": null,
+      "source_sha256": "4f779436c90fd95cc8585265e29b6caab1053e54274fb2ff5b36d6031ee26d56",
+      "verdict": "Safe"
+    },
+    "the_production_result_test_does_not_establish_the_cells#01": {
+      "contracts": "library+teardown_destroy+event_loop",
+      "contracts_sha256": "85ce228603469998df652d87c8cecb270d4ac6665c6c9c4ab880d0b82e6a7bfd",
+      "diagnostics": [
+        "unsupported:`thi` (a `struct flb_input_thread_instance`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)",
+        "unsupported:call to `mk_event_channel_create` retains `& thi - > notification_event` in `loop`, whose lifetime this body does not decide against it (retention-undecided)",
+        "unsupported:descriptor cell `thi->notification_channels_initialized` is not decided (descriptor-cell-protocol-broken)",
+        "unsupported:the descriptor in cell `(thi as int).notification_channels[0] [Name(\"thi\") as int]` may outlive this function's frame (descriptor-cell-escapes)",
+        "unsupported:the descriptor in cell `(thi as int).notification_channels[1] [Name(\"thi\") as int]` may outlive this function's frame (descriptor-cell-escapes)",
+        "unsupported:the descriptor in cell `(thi.notification_event as mk_event).fd [Name(\"thi.notification_event\") as mk_event]` may outlive this function's frame (descriptor-cell-escapes)"
+      ],
+      "entry": "entry",
+      "rule_citation": null,
+      "source_sha256": "bfd7fed413d354e54759caedb59d33c149ab542ce1c68bd48326c8bdda051d7e",
+      "verdict": "Unknown"
+    },
+    "the_thread_instance_teardown_decides_its_guard#01": {
+      "contracts": "library+teardown_destroy+event_loop",
+      "contracts_sha256": "85ce228603469998df652d87c8cecb270d4ac6665c6c9c4ab880d0b82e6a7bfd",
+      "diagnostics": [
+        "unknown_alias:thi",
+        "unsupported:call to uncontracted function `flb_tp_destroy`",
+        "unsupported:release of `thi->evl`, a member of the formal `thi` (member-release-through-formal)"
+      ],
+      "entry": "entry",
+      "rule_citation": null,
+      "source_sha256": "fc4ee86bfd724e631dd3bc181dd07cfdea128e3eae50318ab059059aca3c38f0",
+      "verdict": "Unknown"
+    },
+    "the_withheld_records_keep_rule_38s_refusal#01": {
+      "contracts": "library+teardown_destroy+event_loop",
+      "contracts_sha256": "85ce228603469998df652d87c8cecb270d4ac6665c6c9c4ab880d0b82e6a7bfd",
+      "diagnostics": [
+        "unsupported:call to `mk_event_channel_destroy`: descriptor cell `(Interior(\"sched\", [\"event\"], true) as mk_event).fd` is not decided (descriptor-cell-guard-undecided)"
+      ],
+      "entry": "entry",
+      "rule_citation": null,
+      "source_sha256": "111f78be3208c83ee603319fcb3e0a1e55dd4893fbeb478f81acbe69adc67047",
+      "verdict": "Unknown"
+    },
+    "the_withheld_records_keep_rule_38s_refusal#02": {
+      "contracts": "library+teardown_destroy+event_loop",
+      "contracts_sha256": "85ce228603469998df652d87c8cecb270d4ac6665c6c9c4ab880d0b82e6a7bfd",
+      "diagnostics": [
+        "unsupported:call to `mk_event_channel_destroy`: descriptor cell `(Interior(\"config\", [\"event_thread_init\"], true) as mk_event).fd` is not decided (descriptor-cell-guard-undecided)",
+        "unsupported:call to `mk_event_channel_destroy`: descriptor cell `(Interior(\"config\", [\"notification_event\"], true) as mk_event).fd` is not decided (descriptor-cell-guard-undecided)"
+      ],
+      "entry": "entry",
+      "rule_citation": null,
+      "source_sha256": "f8b023dc44c26f9f7f70f79d3f563bb38f119baedc4726224a5ed02b92a4cd03",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "cell_protocol_fb_declarations"
+}

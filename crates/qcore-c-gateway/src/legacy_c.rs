@@ -1427,7 +1427,11 @@ fn may_write_names_with(texts: &[&str], step: impl Fn(usize) -> bool) -> BTreeSe
 ///   call exactly as a file-scope object does, so a callee can reach it. So is
 ///   any name that is *also* a file-scope object of this translation unit,
 ///   which covers a declaration run the reader misread (`a * b;` contributes
-///   `b`) whenever that name is in fact a global;
+///   `b`) whenever that name is in fact a global. Card **FQ-42** adds a name
+///   this body declares with a block-scope `extern`
+///   ([`crate::publication::body_linkage_declarations`]): it has linkage, so
+///   static storage duration, and when the unit does not also declare it at
+///   file scope neither earlier set named it;
 /// * any name a `&` in this body is followed by — after a run of `(` — is
 ///   dropped. To take the address of a declared object you must name it, and
 ///   after any parentheses that name comes first; `&p->f`, `&a[i]` and a
@@ -1442,6 +1446,7 @@ fn frame_protected_locals(
     formals: &BTreeSet<String>,
 ) -> BTreeSet<String> {
     let (declared, static_duration) = crate::publication::body_declarations(body);
+    let linkage = crate::publication::body_linkage_declarations(body);
     let file_scope = crate::publication::file_scope_objects(unit);
     let mut protected = declared
         .into_iter()
@@ -1449,6 +1454,7 @@ fn frame_protected_locals(
         .filter(|name| {
             is_plain_name_place(name)
                 && !static_duration.contains(name)
+                && !linkage.contains(name)
                 && !file_scope.contains(name)
         })
         .collect::<BTreeSet<_>>();
@@ -3274,6 +3280,9 @@ fn unresolved_projection_reason(summary: &LegacyProgramSummary) -> String {
     // Card W45-CONTRACT-REVISION-MODE: calls held for a pin mismatch, counted
     // and named in the same way, after the review component.
     let mut pin_held = 0;
+    // Card FQ-41 (rule 12t amended): named retentions held for a lifetime
+    // review, counted and named in the same way, after the pin component.
+    let mut retention_held = 0;
     for diagnostic in summary
         .functions
         .values()
@@ -3289,6 +3298,11 @@ fn unresolved_projection_reason(summary: &LegacyProgramSummary) -> String {
                 if pin_hold::held_call(description).is_some() =>
             {
                 pin_held += 1;
+            }
+            LegacyDiagnosticKind::Unsupported { description }
+                if verdict::is_retention_hold(description) =>
+            {
+                retention_held += 1;
             }
             LegacyDiagnosticKind::Unsupported { .. } => unsupported += 1,
             LegacyDiagnosticKind::UnknownAlias { .. } => aliases += 1,
@@ -3306,6 +3320,11 @@ fn unresolved_projection_reason(summary: &LegacyProgramSummary) -> String {
     if pin_held > 0 {
         reason.push_str(&format!(
             ", {pin_held} call(s) held for a contract pin mismatch"
+        ));
+    }
+    if retention_held > 0 {
+        reason.push_str(&format!(
+            ", {retention_held} retention(s) held for a lifetime review"
         ));
     }
     reason

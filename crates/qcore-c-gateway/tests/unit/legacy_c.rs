@@ -2876,6 +2876,29 @@ fn refused_binding_poison_decision_vectors_hold() {
         |row| row.expected_bool(),
     );
 
+    // Table 4: static_duration (card FQ-42). Every other premise of the frame
+    // holds — a plain, declared, never address-taken name the unit does not
+    // declare at file scope — so `p` is unprotected exactly when the storage
+    // class gives it static duration.
+    harness.assert_table(
+        "static_duration",
+        |row| {
+            let mut body_tokens: Vec<&str> = Vec::new();
+            if row.bool("static_spec") {
+                body_tokens.push("static");
+            }
+            if row.bool("thread_local_spec") {
+                body_tokens.push("_Thread_local");
+            }
+            if row.bool("extern_spec") {
+                body_tokens.push("extern");
+            }
+            body_tokens.extend(["int", "*", "p", ";"]);
+            !frame_protected_locals(&[], &body_tokens, &BTreeSet::new()).contains("p")
+        },
+        |row| row.expected_bool(),
+    );
+
     harness.finish();
 }
 

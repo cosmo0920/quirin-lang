@@ -1,0 +1,107 @@
+{
+  "cases": {
+    "formal_maybe_null": {
+      "contracts": "retained_by",
+      "contracts_sha256": "c73bc2eddf58c5c028eeede5e7565f37d2df283f97dad23d4a563d59867368b0",
+      "diagnostics": [
+        "unsupported:call to `r_keep` retains `src` in `state`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "formal_maybe_null",
+      "rule_citation": null,
+      "source_sha256": "20ea6bff8cae181e880ecd9b4cec8bb3de94f17b3f023fd5e88e5791ee3e306b",
+      "verdict": "Pending"
+    },
+    "frame_call_result": {
+      "contracts": "retained_by",
+      "contracts_sha256": "c73bc2eddf58c5c028eeede5e7565f37d2df283f97dad23d4a563d59867368b0",
+      "diagnostics": [
+        "unsupported:call to `r_keep` retains `pick ( )` in `& s`, whose lifetime this body does not decide against it (retention-undecided)",
+        "unsupported:reason standing beside a call held for a human act: with every held declaration in force as written, this function still carries: nested call `pick` inside a modeled call is outside the resource projection"
+      ],
+      "entry": "frame_call_result",
+      "rule_citation": null,
+      "source_sha256": "20ea6bff8cae181e880ecd9b4cec8bb3de94f17b3f023fd5e88e5791ee3e306b",
+      "verdict": "Unknown"
+    },
+    "local_maybe_null": {
+      "contracts": "retained_by",
+      "contracts_sha256": "c73bc2eddf58c5c028eeede5e7565f37d2df283f97dad23d4a563d59867368b0",
+      "diagnostics": [
+        "unsupported:call to `r_keep` retains `p` in `state`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "local_maybe_null",
+      "rule_citation": null,
+      "source_sha256": "20ea6bff8cae181e880ecd9b4cec8bb3de94f17b3f023fd5e88e5791ee3e306b",
+      "verdict": "Pending"
+    },
+    "non_null_cast": {
+      "contracts": "retained_by",
+      "contracts_sha256": "c73bc2eddf58c5c028eeede5e7565f37d2df283f97dad23d4a563d59867368b0",
+      "diagnostics": [
+        "unsupported:call to `r_keep` retains `( const char * ) 1` in `state`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "non_null_cast",
+      "rule_citation": null,
+      "source_sha256": "20ea6bff8cae181e880ecd9b4cec8bb3de94f17b3f023fd5e88e5791ee3e306b",
+      "verdict": "Pending"
+    },
+    "not_structural": {
+      "contracts": "retained_by",
+      "contracts_sha256": "c73bc2eddf58c5c028eeede5e7565f37d2df283f97dad23d4a563d59867368b0",
+      "diagnostics": [
+        "unsupported:call to `r_keep` retains `( const char * ) ( 1 - 1 )` in `state`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "not_structural",
+      "rule_citation": null,
+      "source_sha256": "20ea6bff8cae181e880ecd9b4cec8bb3de94f17b3f023fd5e88e5791ee3e306b",
+      "verdict": "Pending"
+    },
+    "null_global": {
+      "contracts": "retained_by",
+      "contracts_sha256": "c73bc2eddf58c5c028eeede5e7565f37d2df283f97dad23d4a563d59867368b0",
+      "diagnostics": [],
+      "entry": "null_global",
+      "rule_citation": null,
+      "source_sha256": "20ea6bff8cae181e880ecd9b4cec8bb3de94f17b3f023fd5e88e5791ee3e306b",
+      "verdict": "Safe"
+    },
+    "null_tracked": {
+      "contracts": "retained_by",
+      "contracts_sha256": "c73bc2eddf58c5c028eeede5e7565f37d2df283f97dad23d4a563d59867368b0",
+      "diagnostics": [],
+      "entry": "null_tracked",
+      "rule_citation": null,
+      "source_sha256": "20ea6bff8cae181e880ecd9b4cec8bb3de94f17b3f023fd5e88e5791ee3e306b",
+      "verdict": "Safe"
+    },
+    "null_typed_cast": {
+      "contracts": "retained_by",
+      "contracts_sha256": "c73bc2eddf58c5c028eeede5e7565f37d2df283f97dad23d4a563d59867368b0",
+      "diagnostics": [],
+      "entry": "null_typed_cast",
+      "rule_citation": null,
+      "source_sha256": "20ea6bff8cae181e880ecd9b4cec8bb3de94f17b3f023fd5e88e5791ee3e306b",
+      "verdict": "Safe"
+    },
+    "null_void_cast": {
+      "contracts": "retained_by",
+      "contracts_sha256": "c73bc2eddf58c5c028eeede5e7565f37d2df283f97dad23d4a563d59867368b0",
+      "diagnostics": [],
+      "entry": "null_void_cast",
+      "rule_citation": null,
+      "source_sha256": "20ea6bff8cae181e880ecd9b4cec8bb3de94f17b3f023fd5e88e5791ee3e306b",
+      "verdict": "Safe"
+    },
+    "null_zero": {
+      "contracts": "retained_by",
+      "contracts_sha256": "c73bc2eddf58c5c028eeede5e7565f37d2df283f97dad23d4a563d59867368b0",
+      "diagnostics": [],
+      "entry": "null_zero",
+      "rule_citation": null,
+      "source_sha256": "20ea6bff8cae181e880ecd9b4cec8bb3de94f17b3f023fd5e88e5791ee3e306b",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "retention_null_constant"
+}

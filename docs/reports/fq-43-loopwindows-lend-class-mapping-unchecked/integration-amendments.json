@@ -1,0 +1,16 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-43",
+ "base": "24d4db098",
+ "measured_tip": "153c2c1b9",
+ "increment_paragraph": "**FQ-43 LOOPWINDOWS-LEND-CLASS-MAPPING-UNCHECKED** (2026-12-15; base `24d4db098`). The collapse of the Rust `BufferEvent` constructors into `QCore.LoopWindows.LendEvent`'s three classes is no longer a doc comment: it is the Lean table `constructorClasses` (23 rows: one per constructor, with an operand-shape suffix for `Convert`, `Compute` and `FieldWrite`, whose class depends on whether the operand is a binding), decided on the Lean side by four audited theorems (`the_constructor_table_holds`, `the_constructor_table_names_each_constructor_once`, `the_custody_constructors_name_the_loan`, `the_field_path_constructors_are_exactly_the_four`; no project axioms). `compiler/tests/composed_window_reach.rs` reads that table as text and fails on any mismatch: every variant of the Rust `BufferEvent` declaration must have a row and every row must name a variant; one event of each shape, built naming the loan, must be classified by `last_uses` and `window_unnameable_events` as its row says; and every shared agreement row is now replayed with its leaves spelled by every constructor of the matching class (8 rows x 9 named x 9 quiet x 4 field-path shapes, 2,592 replays), so `Lend`, `Load`, `Extent` and `Release` are each leaves of the shared grammar. The comment had gone stale (it counted 16 constructors; the enum has 20); the check found no class mismatch, so no compiler behaviour, verdict, lock or pinned expectation moves. Five uncommitted mutations (three to the Lean table, two to the Rust window function) each turn the test red. The follow-up is retired. ([report](../../reports/fq-43-loopwindows-lend-class-mapping-unchecked/README.md))",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "LOOPWINDOWS-LEND-CLASS-MAPPING-UNCHECKED",
+   "operation": "retire",
+   "why": "DISCHARGED by FQ-43 (both discharge options): the class mapping is the Lean table QCore.LoopWindows.constructorClasses, decided by the_constructor_table_holds, the_constructor_table_names_each_constructor_once, the_custody_constructors_name_the_loan and the_field_path_constructors_are_exactly_the_four; compiler/tests/composed_window_reach.rs::the_lean_class_table_binds_every_buffer_event_constructor reads it and checks it against the BufferEvent declaration and against last_uses/window_unnameable_events per constructor shape, and the agreement test replays every shared row with every constructor of each class (Lend, Load, Extent, Release among them). Mutations M1-M5 (mutations.py, mutations.log) each turn the test red. No class mismatch found; no verdict moves.",
+   "source": "docs/reports/fq-43-loopwindows-lend-class-mapping-unchecked/README.md"
+  }
+ ]
+}

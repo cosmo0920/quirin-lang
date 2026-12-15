@@ -1,4 +1,4 @@
-# qcore-schemas 31.0.0
+# qcore-schemas 32.0.0
 
 The published, versioned schema surface of the QCore verifier ecosystem
 (layer L0 of `docs/GENERALIZATION_PLAN.md` §3.1). This crate holds the data
@@ -611,3 +611,23 @@ implementation. Existing v1 tasks keep their wire representation and
 digests. The new task and witness use protocol 1 and evidence version 2.
 The [SDK example](../../providers/quirin-provider-plugin/src/bin/example_checker.rs)
 proposes modes. Only the trusted host can validate them.
+
+## The retention-undecided reason (32.0.0)
+
+Card FQ-41 (follow-up RETENTION-UNDECIDED-PENDING; gateway rule 12t amended;
+contract specification C04.14; USER DECISION 2026-10-05: "otherwise Pending or
+Unknown, never Safe"). A call-site refusal of a retention that names both the
+retained object and the holder is held for one named act, a review that the
+holder does not outlive the object.
+
+| Addition | Kind |
+|---|---|
+| `ReasonCategory::RetentionUndecided` (`retention-undecided`, subject: analyser, human-resolvable) | new variant on an exhaustively matched enum; the closed vocabulary grows from thirteen to fourteen |
+| `PendingReason::RetentionUndecided` | new variant: a named retention held for a lifetime review |
+| projection summary component `, N retention(s) held for a lifetime review` | optional, after the pin component; classified `retention-undecided` only when no unsupported operation, unresolved alias or summary conflict remains, `unsupported-syntax` otherwise |
+
+Major bump by the exhaustive-variant precedent. **Existing reason texts
+classify as before**: a summary without the new component is read exactly as
+it was, and a summary with it beside anything else open classifies as the same
+summary did when the held retentions were counted as unsupported operations.
+Plugin protocol 1 and evidence versions 1 and 2 are unchanged.

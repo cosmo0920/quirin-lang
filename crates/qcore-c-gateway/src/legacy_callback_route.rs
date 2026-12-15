@@ -2190,17 +2190,17 @@ pub(super) fn apply(
                         Some(crate::retained_by::Decision::Record(object, by)) => {
                             state.retained.insert((object, by));
                         }
-                        _ => refuse(
-                            function,
-                            line,
-                            crate::retained_by::undecided_description(
+                        _ => {
+                            let description = crate::retained_by::undecided_description(
                                 callee,
                                 &element.join(" "),
                                 text,
-                            ),
-                            state,
-                            diagnostics,
-                        ),
+                            );
+                            // Card FQ-41: an accepted review discharges it.
+                            if !crate::retained_by::review_accepted(&description) {
+                                refuse(function, line, description, state, diagnostics);
+                            }
+                        }
                     }
                 }
                 _ => refuse(

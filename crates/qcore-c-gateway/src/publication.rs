@@ -202,6 +202,38 @@ pub(crate) fn body_declarations(body: &[&str]) -> (BTreeSet<String>, BTreeSet<St
     (declared, static_duration)
 }
 
+/// Card **FQ-42** (`CALL-FRAMES-FRAME-READER-PREMISE`): the objects one body
+/// declares with a block-scope `extern`.
+///
+/// Such an object has linkage and therefore static storage duration (C11
+/// 6.2.2p4, 6.2.4p3), and any function of the program can reach it by name.
+/// [`STATIC_DURATION_SPECIFIERS`] leaves `extern` out on the assumption that
+/// [`file_scope_objects`] answers for the object; that holds only when this
+/// translation unit also declares it at file scope. When the block-scope
+/// declaration is the unit's only one — an object defined elsewhere — neither
+/// set names it, so a reader asking "may a callee reach this slot?" must ask
+/// here too. Read with exactly [`body_declarations`]' run scan, so the two
+/// cannot disagree about which runs are declarations.
+pub(crate) fn body_linkage_declarations(body: &[&str]) -> BTreeSet<String> {
+    let mut linked = BTreeSet::new();
+    for start in 0..body.len() {
+        if start > 0 && !matches!(body[start - 1], "{" | "}" | ";" | "(" | ":") {
+            continue;
+        }
+        if !is_declaration_candidate(body, start) {
+            continue;
+        }
+        let Some(end) = statement_end(body, start) else {
+            continue;
+        };
+        let run = &body[start..end];
+        if run.contains(&"extern") {
+            collect_declared_objects(run, &mut linked);
+        }
+    }
+    linked
+}
+
 /// The object names one declaration run declares.
 fn collect_declared_objects(run: &[&str], names: &mut BTreeSet<String>) {
     if run.first() == Some(&"typedef") {

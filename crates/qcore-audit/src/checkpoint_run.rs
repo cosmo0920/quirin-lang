@@ -84,21 +84,24 @@ struct Group<'a> {
     tasks: Vec<ConfiguredTask<'a>>,
 }
 
-/// Run units independently, then compose; `Ok(true)` when any hit a gateway
-/// failure, as [`crate::current_route::run_current_route`].
+/// One phase of a checkpointed run: whether any unit hit a gateway failure,
+/// the composed rows' custody and bounds refutations, and the phase's
+/// composed outputs, staged and not yet published.
+pub(crate) struct PhaseOutcome {
+    pub failed: bool,
+    pub refutations: qcore_schemas::contract_refutation::RefutationTable,
+    pub bounds_refutations: BTreeSet<String>,
+    pub staged: Staged,
+}
+
+/// Run units independently, then compose into staged outputs
+/// ([`Staged::publish`] moves them into place).
 pub(crate) fn run(
     route: &CurrentRoute<'_>,
     audit: &CurrentAudit,
     plan: RoutePlan<'_>,
     options: &CheckpointOptions,
-) -> Result<
-    (
-        bool,
-        qcore_schemas::contract_refutation::RefutationTable,
-        BTreeSet<String>,
-    ),
-    String,
-> {
+) -> Result<PhaseOutcome, String> {
     let census = qcore_c_gateway::active_census_sinks();
     if !census.is_empty() {
         return Err(format!(
@@ -270,13 +273,28 @@ pub(crate) fn run(
         return Err("checkout HEAD changed during audit; rerun with stable inputs".into());
     }
     eprintln!("checkpoint linking {} file(s)", paths.len());
-    let summary = crate::compose::compose(
+    // Card FQ-40 (`CHECKPOINT-PHASE-ONE-REPORT-PUBLISHED`): every output is
+    // composed beside its published path and moved into place only when the
+    // route accepts this phase as its last, so a failing later phase leaves
+    // no earlier phase's report behind.
+    let bounds = std::env::var_os(crate::projection::BOUNDS_SELECTION).map(PathBuf::from);
+    let run_record = options.directory.join(RUN_RECORD);
+    let mut staging = Staging::default();
+    let report = staging.file(route.diagnostic_report)?;
+    let monkey_source_report = staging.file(route.monkey_source_report)?;
+    let binding_directory = staging.directory(route.binding_directory)?;
+    let bounds = staging.file(bounds.as_deref())?;
+    let run_record = staging
+        .file(Some(&run_record))?
+        .ok_or("the run record has a path")?;
+    let summary = crate::compose::compose_to(
         &paths,
         &crate::compose::ComposeOutputs {
-            report: route.diagnostic_report,
-            monkey_source_report: route.monkey_source_report,
-            binding_directory: route.binding_directory,
+            report: report.as_deref(),
+            monkey_source_report: monkey_source_report.as_deref(),
+            binding_directory: binding_directory.as_deref(),
         },
+        bounds.as_deref(),
         crate::compose::Console::TotalsOnly,
     )?;
     let record = json!({
@@ -289,16 +307,218 @@ pub(crate) fn run(
     });
     let mut bytes = serde_json::to_vec_pretty(&record).map_err(|error| error.to_string())?;
     bytes.push(b'\n');
-    let run_record = options.directory.join(RUN_RECORD);
     fs::write(&run_record, bytes).map_err(|error| format!("{}: {error}", run_record.display()))?;
     // Card W45-REFUTED-CONTRACT-WITHDRAWAL & FL-02: the composed rows'
     // refutations (custody and bounds), from which the route decides whether a
     // second phase is due.
-    Ok((
-        summary.gateway_failures != 0,
-        summary.refutations,
-        summary.bounds_refutations,
-    ))
+    Ok(PhaseOutcome {
+        failed: summary.gateway_failures != 0,
+        refutations: summary.refutations,
+        bounds_refutations: summary.bounds_refutations,
+        staged: staging.finish(),
+    })
+}
+
+/// Card W45-REFUTED-CONTRACT-WITHDRAWAL & FL-02, publication by card FQ-40
+/// (`CHECKPOINT-PHASE-ONE-REPORT-PUBLISHED`): phase one under the empty
+/// tables; when it refutes nothing it is the run and is published, otherwise
+/// its staged outputs are discarded unpublished and phase two runs under its
+/// tables and is published. `phase(None)` runs phase one and
+/// `phase(Some(..))` phase two under the tables given. A phase that errs
+/// publishes nothing, and phase one's outputs are never published when a
+/// second phase is due, so an error leaves no report at any published path.
+/// `Ok(true)` when the published phase hit a gateway failure.
+pub(crate) fn two_phases(
+    mut phase: impl FnMut(
+        Option<(
+            &qcore_schemas::contract_refutation::RefutationTable,
+            &BTreeSet<String>,
+        )>,
+    ) -> Result<PhaseOutcome, String>,
+) -> Result<bool, String> {
+    let first = phase(None)?;
+    if first.refutations.is_empty() && first.bounds_refutations.is_empty() {
+        first.staged.publish()?;
+        return Ok(first.failed);
+    }
+    let PhaseOutcome {
+        refutations,
+        bounds_refutations,
+        staged,
+        ..
+    } = first;
+    // Phase one's composition is not the run: removed, never published.
+    drop(staged);
+    let second = phase(Some((&refutations, &bounds_refutations)))?;
+    second.staged.publish()?;
+    Ok(second.failed)
+}
+
+/// The suffix of a staging directory beside a published output.
+const STAGING_SUFFIX: &str = "checkpoint-staging";
+
+/// Card FQ-40: builds a phase's staged outputs. Each published output `P`
+/// (a file, or a directory the composer writes into) is given a fresh
+/// staging directory `.<name>.checkpoint-staging` beside it, on the same file
+/// system, so publication is a rename. A file output is staged as
+/// `<staging>/<name>`, so its sidecars (`with_extension`) land in the same
+/// staging directory and move beside `P`.
+#[derive(Default)]
+pub(crate) struct Staging {
+    moves: Vec<Move>,
+}
+
+/// One staging directory and where its entries are published.
+struct Move {
+    staging: PathBuf,
+    target: PathBuf,
+    /// The entry moved last, so it appears only after its sidecars.
+    primary: Option<std::ffi::OsString>,
+}
+
+impl Staging {
+    /// Stage the file output `path`; `None` stays `None`.
+    pub(crate) fn file(&mut self, path: Option<&Path>) -> Result<Option<PathBuf>, String> {
+        let Some(path) = path else { return Ok(None) };
+        let (name, parent) = name_and_parent(path)?;
+        let staging = self.fresh(&parent, &name)?;
+        let staged = staging.join(&name);
+        self.moves.push(Move {
+            staging,
+            target: parent,
+            primary: Some(name),
+        });
+        Ok(Some(staged))
+    }
+
+    /// Stage the directory output `path`; `None` stays `None`.
+    pub(crate) fn directory(&mut self, path: Option<&Path>) -> Result<Option<PathBuf>, String> {
+        let Some(path) = path else { return Ok(None) };
+        let (name, parent) = name_and_parent(path)?;
+        let staging = self.fresh(&parent, &name)?;
+        self.moves.push(Move {
+            staging: staging.clone(),
+            target: path.to_path_buf(),
+            primary: None,
+        });
+        Ok(Some(staging))
+    }
+
+    /// A new, empty staging directory for `name` in `parent`; one left by an
+    /// interrupted run is removed first.
+    fn fresh(&self, parent: &Path, name: &std::ffi::OsStr) -> Result<PathBuf, String> {
+        let mut staged_name = std::ffi::OsString::from(".");
+        staged_name.push(name);
+        staged_name.push(".");
+        staged_name.push(STAGING_SUFFIX);
+        let staging = parent.join(staged_name);
+        if self
+            .moves
+            .iter()
+            .any(|existing| existing.staging == staging)
+        {
+            return Err(format!(
+                "{}: two outputs of one run share a staging directory",
+                staging.display()
+            ));
+        }
+        remove_staging(&staging)?;
+        fs::create_dir_all(&staging).map_err(|error| format!("{}: {error}", staging.display()))?;
+        Ok(staging)
+    }
+
+    /// The staged outputs, removed unless published.
+    pub(crate) fn finish(mut self) -> Staged {
+        Staged {
+            moves: std::mem::take(&mut self.moves),
+            published: false,
+        }
+    }
+}
+
+impl Drop for Staging {
+    fn drop(&mut self) {
+        for entry in &self.moves {
+            let _ = fs::remove_dir_all(&entry.staging);
+        }
+    }
+}
+
+/// A phase's composed outputs, held in their staging directories. Dropped
+/// unpublished, they are removed and nothing reaches a published path.
+pub(crate) struct Staged {
+    moves: Vec<Move>,
+    published: bool,
+}
+
+impl Staged {
+    /// Move every staged output into place, then remove the staging
+    /// directories. Outputs move in the reverse of their staging order (the
+    /// route stages the report first, so it moves last) and each output's
+    /// sidecars before the output itself.
+    pub(crate) fn publish(mut self) -> Result<(), String> {
+        for entry in self.moves.iter().rev() {
+            fs::create_dir_all(&entry.target)
+                .map_err(|error| format!("{}: {error}", entry.target.display()))?;
+            let mut names = fs::read_dir(&entry.staging)
+                .and_then(|entries| {
+                    entries
+                        .map(|entry| entry.map(|entry| entry.file_name()))
+                        .collect::<Result<Vec<_>, _>>()
+                })
+                .map_err(|error| format!("{}: {error}", entry.staging.display()))?;
+            names.sort();
+            if let Some(primary) = &entry.primary {
+                names.sort_by_key(|name| name == primary);
+            }
+            for name in names {
+                let from = entry.staging.join(&name);
+                let to = entry.target.join(&name);
+                fs::rename(&from, &to)
+                    .map_err(|error| format!("{} -> {}: {error}", from.display(), to.display()))?;
+            }
+        }
+        self.published = true;
+        for entry in &self.moves {
+            let _ = fs::remove_dir(&entry.staging);
+        }
+        Ok(())
+    }
+}
+
+impl Drop for Staged {
+    fn drop(&mut self) {
+        if !self.published {
+            for entry in &self.moves {
+                let _ = fs::remove_dir_all(&entry.staging);
+            }
+        }
+    }
+}
+
+/// `path`'s final component and its directory (`.` for a bare name).
+fn name_and_parent(path: &Path) -> Result<(std::ffi::OsString, PathBuf), String> {
+    let name = path
+        .file_name()
+        .ok_or_else(|| format!("{}: an output path names no file", path.display()))?
+        .to_owned();
+    let parent = path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."))
+        .to_path_buf();
+    Ok((name, parent))
+}
+
+/// Remove a staging directory left by an interrupted run, if any.
+fn remove_staging(staging: &Path) -> Result<(), String> {
+    match fs::symlink_metadata(staging) {
+        Ok(metadata) if metadata.is_dir() => fs::remove_dir_all(staging),
+        Ok(_) => fs::remove_file(staging),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error),
+    }
+    .map_err(|error| format!("{}: {error}", staging.display()))
 }
 
 /// Split route tasks into library groups; every label must be a plain,
@@ -1270,8 +1490,164 @@ impl Drop for RssSampler {
 
 #[cfg(test)]
 mod tests {
-    use super::run_difference;
+    use super::{PhaseOutcome, Staging, run_difference, two_phases};
     use crate::checkpoint::tests::{CHECKPOINT_VECTORS, bounds_identity};
+    use std::collections::BTreeSet;
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
+    /// A fresh, empty directory for one test.
+    fn scratch(name: &str) -> PathBuf {
+        let directory = std::env::temp_dir().join(format!(
+            "qcore-checkpoint-staging-{name}-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&directory);
+        fs::create_dir_all(&directory).unwrap();
+        directory
+    }
+
+    /// The entries of `directory`, sorted.
+    fn entries(directory: &Path) -> Vec<String> {
+        let mut names = fs::read_dir(directory)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect::<Vec<_>>();
+        names.sort();
+        names
+    }
+
+    /// A phase as `checkpoint_run::run` ends one: compose the report and its
+    /// sidecar, and a binding file, into the staging, then return `refutes`
+    /// as the bounds table, or fail after composing when `fails`.
+    fn phase(
+        out: &Path,
+        text: &str,
+        refutes: &[&str],
+        fails: bool,
+    ) -> Result<PhaseOutcome, String> {
+        let mut staging = Staging::default();
+        let report = staging.file(Some(&out.join("report.json")))?.unwrap();
+        let binding = staging.directory(Some(&out.join("binding")))?.unwrap();
+        fs::write(&report, text).unwrap();
+        fs::write(report.with_extension("contracts.json"), text).unwrap();
+        fs::write(binding.join("monkey_binding_result.json"), text).unwrap();
+        if fails {
+            return Err(format!("{text}: checkout HEAD changed during audit"));
+        }
+        Ok(PhaseOutcome {
+            failed: false,
+            refutations: qcore_schemas::contract_refutation::RefutationTable::new(),
+            bounds_refutations: refutes.iter().map(|name| (*name).to_owned()).collect(),
+            staged: staging.finish(),
+        })
+    }
+
+    /// Card FQ-40 (`CHECKPOINT-PHASE-ONE-REPORT-PUBLISHED`): phase one refutes
+    /// a declaration and phase two then errs. The run fails and no report,
+    /// sidecar or binding file exists at any published path: phase one's
+    /// composition, in which callers of the refuted declaration are not held,
+    /// is never published, and the staging directories are removed.
+    #[test]
+    fn a_failing_second_phase_publishes_no_report() {
+        let out = scratch("second-fails");
+        let mut calls = Vec::new();
+        let result = two_phases(|tables| {
+            calls.push(tables.map(|(_, bounds)| bounds.clone()));
+            match tables {
+                None => phase(&out, "phase one", &["pick"], false),
+                Some(_) => phase(&out, "phase two", &[], true),
+            }
+        });
+        assert_eq!(
+            result.unwrap_err(),
+            "phase two: checkout HEAD changed during audit"
+        );
+        assert_eq!(
+            calls,
+            vec![None, Some(BTreeSet::from(["pick".to_owned()]))],
+            "phase two ran under phase one's table"
+        );
+        assert!(!out.join("report.json").exists());
+        assert!(!out.join("report.contracts.json").exists());
+        assert!(!out.join("binding").exists());
+        assert_eq!(entries(&out), Vec::<String>::new(), "no staging remains");
+        fs::remove_dir_all(&out).unwrap();
+    }
+
+    /// Positive control: when phase two succeeds its composition, and only
+    /// its, is published, sidecars beside the report.
+    #[test]
+    fn a_succeeding_second_phase_publishes_its_own_report() {
+        let out = scratch("second-succeeds");
+        let failed = two_phases(|tables| match tables {
+            None => phase(&out, "phase one", &["pick"], false),
+            Some(_) => phase(&out, "phase two", &[], false),
+        })
+        .unwrap();
+        assert!(!failed);
+        assert_eq!(
+            fs::read_to_string(out.join("report.json")).unwrap(),
+            "phase two"
+        );
+        assert_eq!(
+            fs::read_to_string(out.join("report.contracts.json")).unwrap(),
+            "phase two"
+        );
+        assert_eq!(
+            fs::read_to_string(out.join("binding/monkey_binding_result.json")).unwrap(),
+            "phase two"
+        );
+        assert_eq!(
+            entries(&out),
+            vec!["binding", "report.contracts.json", "report.json"]
+        );
+        fs::remove_dir_all(&out).unwrap();
+    }
+
+    /// A phase one that refutes nothing is the run: published, and no second
+    /// phase runs. A phase one that errs publishes nothing.
+    #[test]
+    fn a_single_phase_publishes_and_a_failing_one_does_not() {
+        let out = scratch("single");
+        let mut runs = 0;
+        two_phases(|tables| {
+            runs += 1;
+            assert!(tables.is_none());
+            phase(&out, "phase one", &[], false)
+        })
+        .unwrap();
+        assert_eq!(runs, 1);
+        assert_eq!(
+            fs::read_to_string(out.join("report.json")).unwrap(),
+            "phase one"
+        );
+        fs::remove_dir_all(&out).unwrap();
+
+        let out = scratch("first-fails");
+        assert!(two_phases(|_| phase(&out, "phase one", &[], true)).is_err());
+        assert_eq!(entries(&out), Vec::<String>::new());
+        fs::remove_dir_all(&out).unwrap();
+    }
+
+    /// A staging directory left by an interrupted run is replaced, not
+    /// published, and a later publication overwrites an earlier report.
+    #[test]
+    fn a_leftover_staging_directory_is_replaced() {
+        let out = scratch("leftover");
+        let leftover = out.join(".report.json.checkpoint-staging");
+        fs::create_dir_all(&leftover).unwrap();
+        fs::write(leftover.join("stale.json"), "stale").unwrap();
+        fs::write(out.join("report.json"), "earlier run").unwrap();
+        two_phases(|_| phase(&out, "phase one", &[], false)).unwrap();
+        assert_eq!(
+            fs::read_to_string(out.join("report.json")).unwrap(),
+            "phase one"
+        );
+        assert!(!out.join("stale.json").exists());
+        assert!(!leftover.exists());
+        fs::remove_dir_all(&out).unwrap();
+    }
 
     /// Card FL-02 (rule 14j): a cached checkpoint is reused exactly when the
     /// bounds side of its identity equals the run's, and otherwise names the

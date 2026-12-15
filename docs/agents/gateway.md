@@ -1339,14 +1339,25 @@ Rule 10a is amended by [rule 74d](#constraint-74d): the frame reads an even
 run of `&` tokens (the lexer's `&&`) as taking no address; only an odd run
 ends in the address operator.
 
+Card `fq-42-call-frames-frame-reader-premise` widens the frame's
+static-duration exclusion: a name this body declares with a block-scope
+`extern` has linkage, so static storage duration, and is never protected
+(`publication::body_linkage_declarations`). Before it, such a name was
+protected whenever the unit declared the object nowhere at file scope. The
+exclusion feeds every reader of `frame_protected_locals`: this rule's sparing
+frame, rule 10b's call frame (`conditional_names`) and rule 12e's tie names.
+
 **Lean parity.** `QCore.RefusedBindingPoison` (`AuditRefusedBindingPoison.lean`):
 `non_plain_not_protected`, `undeclared_not_protected`,
 `static_local_not_protected`, `file_scope_unconditionally_not_protected`,
 `address_taken_not_protected`, `prefix_inc_dec_is_write`,
 `dot_member_is_write`, `postfix_inc_dec_is_write`, `assign_op_is_write`,
 `unbounded_always_poisons`, `unprotected_always_poisons`,
-`written_always_poisons`, and `spared_iff_all_three_premises`, bound to
-`legacy_c.rs` via `tests/vectors/refused_binding_poison.vectors.json`.
+`written_always_poisons`, `spared_iff_all_three_premises`,
+`block_scope_extern_has_static_duration`, `block_scope_extern_not_protected`
+and `automatic_iff_no_storage_class`, bound to `legacy_c.rs` via
+`tests/vectors/refused_binding_poison.vectors.json` (its `static_duration`
+table binds `hasStaticDuration`).
 
 <a id="constraint-10b"></a>
 
@@ -1401,6 +1412,18 @@ ends in the address operator.
     `joined-provenance-round-bound`.
 
 <!-- preserved:constraint-10b:end -->
+
+The call frame's reader is load-bearing for this rule, and card
+`fq-42-call-frames-frame-reader-premise` exercises it from the call arm's
+side: `frame_reader_premise` (in `legacy_joined_provenance.rs`) holds one
+control per exclusion — static duration, block-scope `extern`, file scope,
+address-taken, shadowed, and a formal shadowed in the body — each a
+conditional acquisition, a contracted call and a release that must not
+settle, and the card's mutation harness removes each exclusion in turn and
+records that exactly its control settles. A frame admitting any name a call
+can write keeps an unsound claim
+(`QCore.JoinedProvenanceCallFrames.a_frame_admitting_a_writable_name_keeps_an_unsound_claim`).
+Do not loosen any of the exclusions without the matching control going red.
 
 Rule 10b is amended by [rule 12e](#constraint-12e): on the null edge of a
 refused guard, a site joined provenance (over the tie names) ties to the
@@ -1588,7 +1611,9 @@ decided with no identity refusal; every other unknown binding keeps it.
     declaration's place, hold a call inside the refuted function's own body, or
     compose unit results analysed under different tables: a checkpointed run
     joins the table's digest to every group's identity (`.qo` schema 2) and
-    runs its second phase over every group. Premises stated, not
+    runs its second phase over every group, and publishes only its last
+    phase's composition, never phase one's when a second is due and nothing
+    when a phase errs (FQ-40, `QCore.CheckpointPublication`). Premises stated, not
     proved: the second pass reads the table only by membership, and a held call
     can only make a refutation undecided, never create one.
     `QCore.RefutedContractWithdrawal`;
@@ -8404,6 +8429,48 @@ own anchor here.
     `retained-descriptor-closed-while-held`;
     [report](../reports/fq-34-openssl-descriptor-retention/README.md).
 
+    **Amendment (card FQ-41, follow-up RETENTION-UNDECIDED-PENDING; USER
+    DECISION 2026-10-05, contract specification §C04.14, verbatim: the
+    caller "must establish that `P`'s object outlives the holder (or the
+    holder is reset or destroyed first), otherwise Pending or Unknown, never
+    Safe"): a named undecided retention is `Pending`.** A call-site refusal
+    ``call to `F` retains `P` in `H`, whose lifetime this body does not decide
+    against it (retention-undecided)`` whose retained actual and holder are
+    both spelled (`retained_by::named_undecided_retention`) is a hold for one
+    named act, a review that `H` does not outlive the object `P` designates
+    (or is reset or destroyed before it is released):
+    `legacy_verdict::is_held_call` reads it, its leaf is `Pending`, and it
+    joins exactly as a held call does. Every other retention refusal stays
+    `Unknown`: an unread actual (`?`), an exit at which a holder may outlive
+    the frame (including the CB-4 withheld leak above), a poisoned record, a
+    release while held, and the overwrite refusals of rules 70 and 116. The
+    projection summary counts the holds apart (`, N retention(s) held for a
+    lifetime review`), classified `retention-undecided` (a fifth
+    human-resolvable §L21.1 category, `PendingReason::RetentionUndecided`)
+    only when nothing else is open. A `Pending` row holding one is checked by
+    `legacy_review_standing` against a second analysis with every named
+    review accepted (`retained_by::with_retention_reviews_accepted`: the
+    retention is discharged with no record and the call applies its custody
+    contract), so a reason the held call kept unmodelled (a leak, a refusal)
+    makes the row `Unknown`. The audit lists each held retention in the row's
+    `review_holds` (scope `retention`, `retained`, `holder`, the review,
+    reason code `retention-undecided`). **Do not** read a hold as a decided
+    retention, make it `Safe`, let it lower an `Unknown` or `Unsafe` leaf, or
+    classify an unread or exit form `Pending`. Integration fix (FQ10): a
+    retained descriptor's undecided refusal (FQ-34 above) is spelled ``call to
+    `F` retains descriptor `P` in `H`, …``
+    (`retained_by::descriptor_undecided_description`, the call-site sites and
+    the transfer's `Decision::Undecided` via `Operands::descriptors`), which
+    `named_undecided_retention` never reads, so it stays `Unknown`: the
+    2026-10-05 decision names a pointer retained in a holder (follow-up
+    `RETENTION-DESCRIPTOR-UNDECIDED-PENDING`). `QCore.RetentionUndecidedPending`
+    (`pending_iff_named`, `every_other_form_is_unknown`, `no_form_is_safe`,
+    `a_violation_keeps_the_row_unsafe`,
+    `a_hold_beside_a_standing_refusal_is_unknown`, `form_vectors_hold` and ten
+    more); `tests/vectors/retention_undecided_pending.vectors.json`;
+    `tests/retention_undecided_pending.rs` (locked);
+    [report](../reports/fq-41-retention-undecided-pending/README.md).
+
 <a id="constraint-12u"></a>
 
 12u. **An enumeration in a declaration's C prototype is the integer type
@@ -8466,9 +8533,8 @@ own anchor here.
     from its specifiers (glibc's `strtoll`, `strtoull`, `atoll`); anywhere
     else, or twice, it stays unread. **`va_list` stays as W44-LIBC-RESIDUALS
     left it** (decision recorded with the card): a parameter of the builtin
-    reads `va_list`; a result, a pointer or array of it and a name typedef'd
-    twice to different words (`ABI-DUPLICATE-TYPEDEF-READING`) refuse, since
-    its lowering is target-dependent and no custody is written on it. **Do
+    reads `va_list`; a result and a pointer or array of it refuse, since its lowering is
+    target-dependent and no custody is written on it. **Do
     not** read the union from its typedef's name or token text alone, admit
     it at a result, or drop an interior `__extension__`. Premises stated, not
     proved: faithful extraction of Clang's AST (trust boundary 28) and GCC's
@@ -8476,6 +8542,45 @@ own anchor here.
     `QCore.TransparentUnionReader`; tests `legacy_transparent_union.rs`,
     `tests/abi_enum_const_pp.rs`, `tests/libc_gap_declarations.rs`;
     [report](../reports/w43-libc-abi-reader-shapes/README.md).
+
+    **Amended by card FQ-44 (`ABI-DUPLICATE-TYPEDEF-READING`, contract
+    specification C04.1 item 3): a name typedef'd more than once composes to
+    one exact reading.** `read_typedefs` keeps every distinct recording of a
+    name; a name with more than one is resolved recording by recording
+    (`exact_reading`: links that are a pure rename, exactly one typedef name
+    with no qualifier, are followed and their pointer depth folded) and is
+    read only when every recording reaches one `TypedefTarget::Declarator`,
+    one exact specifier spelling and depth, the same type on LP64 and LLP64
+    (`compose_duplicate_readings`). glibc's `typedef __gnuc_va_list va_list;`
+    beside Clang's `typedef __builtin_va_list va_list;` composes to the
+    builtin, so a `va_list` parameter is read in librdkafka's units.
+    Disagreeing recordings (a block-scope typedef shadowing the name with
+    another type included: the reader does not distinguish scopes), an
+    unread, qualified or over-deep link and a recording resolving only to a
+    shape without type identity (untagged aggregate or enumeration, function,
+    function pointer, transparent union, SIMD vector) refuse
+    (`abi-unreadable-declaration`), as before. **Do not** compose readings
+    by their projection, or follow a qualified link. `QCore.DuplicateTypedefReading`
+    (vectors `tests/vectors/duplicate_typedef_reading.vectors.json`); tests
+    `tests/loader_abi.rs`;
+    [report](../reports/fq-44-abi-duplicate-typedef-reading/README.md).
+
+    **Amended by card ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING (contract
+    specification C04.1 item 3): a typedef body the reader does not commit to
+    records every name it declares as unread.** `read_typedef_declarator`
+    answers nothing for a body it does not recognise (`typedef int k_t[4];`,
+    `typedef int (*k_t)[4];`, a declarator list ending in punctuation) and
+    reads only the last name of a declarator list, and such a name used to go
+    unrecorded, so a block-scope one never refused a readable file-scope
+    recording of the same name. `read_typedefs` now records each name
+    `unread_typedef_names` finds in such a body (the identifier before each
+    declarator's first suffix, over-approximated where a `(` could group or
+    list parameters) as `TypedefTarget::Unresolved`, which refuses every
+    composition it joins (`abi-unreadable-declaration`). **Do not** skip a
+    body the reader cannot parse. `QCore.DuplicateTypedefReading`
+    (`an_unrecognised_recording_refuses`, `recording_only_withdraws`; vectors
+    table `read_shadowed`); tests `tests/loader_abi.rs`;
+    [report](../reports/abi-typedef-unread-shape-shadowing/README.md).
 
 <a id="constraint-12v"></a>
 

@@ -36,6 +36,15 @@
 //! (rule 10i). Fail-closed: a held callee the environment does not withhold,
 //! or withholds with no marker, is an error, so a row is never published
 //! holding a call whose reason is unknown.
+//!
+//! Card **FQ-41** (follow-up RETENTION-UNDECIDED-PENDING; gateway rule 12t
+//! amended): a named retention held for a lifetime review is `Pending` too,
+//! and its row names the act the same way. Each distinct held retention
+//! (callee, retained actual, holder, in that order) is one entry with scope
+//! `retention`, the review a person makes (`reason`) and the reason code
+//! `retention-undecided`. They are read only from the exact refusal the
+//! gateway mints (`qcore_c_gateway::retained_by::named_undecided_retention`),
+//! need no contract environment, and follow the declaration entries.
 
 use std::collections::BTreeSet;
 
@@ -58,15 +67,47 @@ pub fn held_callees(function_row: &Value) -> BTreeSet<String> {
         .collect()
 }
 
+/// Card FQ-41: the retention reason code.
+pub const RETENTION_UNDECIDED: &str = "retention-undecided";
+
+/// Card FQ-41: the named retentions a function row holds for a lifetime
+/// review, as (callee, retained actual, holder), in that order.
+#[must_use]
+pub fn held_retentions(function_row: &Value) -> BTreeSet<(String, String, String)> {
+    function_row["diagnostics"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|diagnostic| {
+            diagnostic["description"]
+                .as_str()
+                .and_then(qcore_c_gateway::retained_by::named_undecided_retention)
+        })
+        .map(|(callee, retained, holder)| {
+            (callee.to_owned(), retained.to_owned(), holder.to_owned())
+        })
+        .collect()
+}
+
+/// Card FQ-41: the review a person makes to resolve one held retention.
+#[must_use]
+pub fn retention_review(retained: &str, holder: &str) -> String {
+    format!(
+        "review that `{holder}` does not outlive the object `{retained}` designates, or is reset \
+         or destroyed before that object is released (contract spec C04.14)"
+    )
+}
+
 /// The `review_holds` value of one function row: `None` when it holds no
-/// call, an error when a held callee has no withheld declaration or no
-/// marker.
+/// call and no retention, an error when a held callee has no withheld
+/// declaration or no marker.
 pub fn row_review_holds(
     function_row: &Value,
     contracts: &ResourceContracts,
 ) -> Result<Option<Value>, String> {
     let callees = held_callees(function_row);
-    if callees.is_empty() {
+    let retentions = held_retentions(function_row);
+    if callees.is_empty() && retentions.is_empty() {
         return Ok(None);
     }
     let mut entries = Vec::new();
@@ -100,6 +141,16 @@ pub fn row_review_holds(
                 "reason_code": AWAITING_HUMAN_REVIEW,
             }));
         }
+    }
+    for (callee, retained, holder) in &retentions {
+        entries.push(json!({
+            "declaration": callee,
+            "scope": "retention",
+            "retained": retained,
+            "holder": holder,
+            "reason": retention_review(retained, holder),
+            "reason_code": RETENTION_UNDECIDED,
+        }));
     }
     Ok(Some(Value::Array(entries)))
 }
@@ -220,6 +271,41 @@ contract {
         assert!(error.contains("its reason is unknown"), "{error}");
         let mut unit = json!({"functions": [row]});
         assert!(annotate_unit(&mut unit, &contracts()).is_err());
+    }
+
+    /// Card FQ-41: a named retention hold is listed after the declaration
+    /// entries, once per distinct (callee, retained, holder), and an unnamed
+    /// or exit refusal is not listed.
+    #[test]
+    fn a_named_retention_hold_is_listed_with_its_review() {
+        let retained = |callee: &str, p: &str, h: &str| {
+            json!({"category": "unsupported", "line": 4, "description":
+                qcore_c_gateway::retained_by::undecided_description(callee, p, h)})
+        };
+        let row = json!({"function": "w", "status": "Pending", "diagnostics": [
+            retained("keep", "src", "state"), held("a_flush"), retained("keep", "src", "state"),
+            retained("keep", "?", "state"),
+            {"category": "unsupported", "line": 9, "description":
+                qcore_c_gateway::retained_by::exit_description("src")}]});
+        let holds = row_review_holds(&row, &contracts()).unwrap().unwrap();
+        let holds = holds.as_array().unwrap();
+        assert_eq!(holds.len(), 2, "{holds:?}");
+        assert_eq!(holds[0]["declaration"], "a_flush");
+        assert_eq!(holds[1]["declaration"], "keep");
+        assert_eq!(holds[1]["scope"], "retention");
+        assert_eq!(holds[1]["retained"], "src");
+        assert_eq!(holds[1]["holder"], "state");
+        assert_eq!(holds[1]["reason_code"], "retention-undecided");
+        assert!(
+            holds[1]["reason"]
+                .as_str()
+                .unwrap()
+                .contains("`state` does not outlive")
+        );
+        // A row holding only an unnamed retention lists nothing.
+        let unnamed = json!({"function": "v", "status": "Unknown",
+            "diagnostics": [retained("keep", "?", "?")]});
+        assert_eq!(row_review_holds(&unnamed, &contracts()).unwrap(), None);
     }
 
     #[test]

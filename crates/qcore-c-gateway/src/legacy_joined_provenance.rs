@@ -43,6 +43,12 @@ use super::*;
 #[path = "provenance_rounds.rs"]
 pub(crate) mod provenance_rounds;
 
+/// Card **FQ-42** (`CALL-FRAMES-FRAME-READER-PREMISE`): the frame reader's
+/// exclusions, driven from this rule's call arm. Test-only.
+#[cfg(test)]
+#[path = "../tests/unit/call_frame_reader_premise.rs"]
+mod frame_reader_premise;
+
 type Bindings = BTreeMap<usize, BTreeSet<String>>;
 
 #[derive(Clone, Default, PartialEq, Eq)]

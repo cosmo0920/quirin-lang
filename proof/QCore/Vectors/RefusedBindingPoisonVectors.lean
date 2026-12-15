@@ -66,4 +66,21 @@ theorem poison_decision_vectors_hold :
 
 theorem poison_decision_vectors_count : poisonDecisionVectors.length = 5 := by decide
 
+def staticDurationVectors : List (Bool × Bool × Bool × Bool) :=
+  [ (false, false, false, false)
+  , (false, false, true, true)
+  , (false, true, false, true)
+  , (false, true, true, true)
+  , (true, false, false, true)
+  , (true, false, true, true)
+  , (true, true, false, true)
+  , (true, true, true, true)
+  ]
+
+theorem static_duration_vectors_hold :
+    staticDurationVectors.all (fun (a0, a1, a2, expected) => hasStaticDuration a0 a1 a2 == expected) = true := by
+  decide
+
+theorem static_duration_vectors_count : staticDurationVectors.length = 8 := by decide
+
 end QCore.Vectors.RefusedBindingPoisonVectors
