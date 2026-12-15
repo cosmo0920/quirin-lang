@@ -1291,50 +1291,18 @@ fn c11_memory_read_projection_and_certificate_recheck_fail_closed() {
 /// tests drive it directly over hand-built CFGs, so they measure the dataflow
 /// and not the analyzer around it.
 fn alias_cfg(nodes: Vec<LegacyCfgNode>) -> LegacyCfg {
-    LegacyCfg {
-        function: "w".to_owned(),
-        entry: nodes.len() - 1,
-        nodes,
-        // These hand-built CFGs name no static-storage destination, so every
-        // CTWIN-PUBLISH / CTWIN-RESIDUALS fact is empty and the may-alias
-        // pre-pass measures exactly what it measured before those cards.
-        publications: PublicationFacts::default(),
-        conditional_names: BTreeSet::new(),
-        tie_names: BTreeSet::new(),
-        traversal: Default::default(),
-        cell_tests: Default::default(),
-        cell_frames: Default::default(),
-        thread_local_reads: Default::default(),
-        owned_unless: Default::default(),
-        bound_untracked_roots: Default::default(),
-        correlated_guards: Default::default(),
-        untracked_member_stores: Default::default(),
-        scalar_observations: Default::default(),
-    }
+    // These hand-built CFGs name no static-storage destination, so every
+    // CTWIN-PUBLISH / CTWIN-RESIDUALS fact is empty and the may-alias
+    // pre-pass measures exactly what it measured before those cards.
+    LegacyCfg::fixture("w", nodes.len() - 1, nodes)
 }
 
 fn alias_exit() -> LegacyCfgNode {
-    LegacyCfgNode {
-        lookup: None,
-        lookup_read: None,
-        instruction: LegacyInstruction::NoOp,
-        successors: Vec::new(),
-        line: 0,
-        is_exit: true,
-        loop_exit_edge: None,
-    }
+    LegacyCfgNode::fixture(LegacyInstruction::NoOp, Vec::new(), 0, true)
 }
 
 fn alias_node(instruction: LegacyInstruction, successors: Vec<LegacyNodeId>) -> LegacyCfgNode {
-    LegacyCfgNode {
-        lookup: None,
-        lookup_read: None,
-        instruction,
-        successors,
-        line: 1,
-        is_exit: false,
-        loop_exit_edge: None,
-    }
+    LegacyCfgNode::fixture(instruction, successors, 1, false)
 }
 
 fn alias_release(source: &str) -> LegacyInstruction {

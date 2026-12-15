@@ -956,8 +956,8 @@ mod tests {
                 false, false
             ]
         );
-        let node = LegacyCfgNode {
-            instruction: LegacyInstruction::SelfInitCall {
+        let node = LegacyCfgNode::fixture(
+            LegacyInstruction::SelfInitCall {
                 function: "reset".into(),
                 base: "p".into(),
                 fallback: Box::new(LegacyInstruction::Unknown {
@@ -965,13 +965,10 @@ mod tests {
                     writes: RefusedWrites::Unbounded,
                 }),
             },
-            line: 1,
-            successors: vec![],
-            is_exit: true,
-            lookup: None,
-            lookup_read: None,
-            loop_exit_edge: None,
-        };
+            vec![],
+            1,
+            true,
+        );
         for (state, enabled, expected) in cases {
             assert_eq!(admits(&state, "p", enabled), expected);
             let mut diagnostics = BTreeSet::new();

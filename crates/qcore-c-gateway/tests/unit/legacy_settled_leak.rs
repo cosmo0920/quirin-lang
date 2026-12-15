@@ -70,23 +70,7 @@ fn a_withdrawal_always_has_an_unknown_leaf() {
 }
 
 fn cfg() -> LegacyCfg {
-    LegacyCfg {
-        function: "w".to_owned(),
-        entry: 0,
-        nodes: Vec::new(),
-        publications: Default::default(),
-        conditional_names: BTreeSet::new(),
-        tie_names: BTreeSet::new(),
-        traversal: Default::default(),
-        cell_tests: Default::default(),
-        cell_frames: Default::default(),
-        thread_local_reads: Default::default(),
-        owned_unless: Default::default(),
-        bound_untracked_roots: Default::default(),
-        correlated_guards: Default::default(),
-        untracked_member_stores: Default::default(),
-        scalar_observations: Default::default(),
-    }
+    LegacyCfg::fixture("w", 0, Vec::new())
 }
 
 fn refusal() -> LegacyDiagnostic {

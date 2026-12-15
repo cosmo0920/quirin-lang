@@ -556,34 +556,19 @@ mod exact_formal_tests {
     use super::*;
     #[test]
     fn exact_formal_identity_is_a_volatile_sensitive_read() {
-        let mut cfg = LegacyCfg {
-            function: "identity".into(),
-            entry: 0,
-            nodes: vec![super::super::LegacyCfgNode {
-                lookup: None,
-                lookup_read: None,
-                instruction: LegacyInstruction::ExactFormalReturn {
+        let mut cfg = LegacyCfg::fixture(
+            "identity",
+            0,
+            vec![super::super::LegacyCfgNode::fixture(
+                LegacyInstruction::ExactFormalReturn {
                     source: "p".into(),
                     parameter: 0,
                 },
-                successors: vec![],
-                line: 1,
-                is_exit: true,
-                loop_exit_edge: None,
-            }],
-            publications: Default::default(),
-            conditional_names: Default::default(),
-            tie_names: Default::default(),
-            traversal: Default::default(),
-            cell_tests: Default::default(),
-            cell_frames: Default::default(),
-            thread_local_reads: Default::default(),
-            owned_unless: Default::default(),
-            bound_untracked_roots: Default::default(),
-            correlated_guards: Default::default(),
-            untracked_member_stores: Default::default(),
-            scalar_observations: Default::default(),
-        };
+                vec![],
+                1,
+                true,
+            )],
+        );
         let facts = FunctionFacts {
             volatile_objects: BTreeSet::from(["p".into()]),
             ..Default::default()

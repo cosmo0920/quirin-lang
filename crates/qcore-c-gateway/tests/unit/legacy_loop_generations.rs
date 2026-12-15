@@ -27,18 +27,15 @@ use crate::loop_generations::{PREVIOUS_TAG, older, previous};
 const SITE: usize = 3;
 
 fn acquire_node() -> LegacyCfgNode {
-    LegacyCfgNode {
-        lookup: None,
-        lookup_read: None,
-        instruction: LegacyInstruction::Acquire {
+    LegacyCfgNode::fixture(
+        LegacyInstruction::Acquire {
             destination: "p".to_owned(),
             site: SITE,
         },
-        successors: Vec::new(),
-        line: 7,
-        is_exit: false,
-        loop_exit_edge: None,
-    }
+        Vec::new(),
+        7,
+        false,
+    )
 }
 
 fn binding(targets: &[usize]) -> AbstractPointer {
