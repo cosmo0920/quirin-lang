@@ -27,6 +27,12 @@ as admission evidence.  The call's existing transfer runs exactly once before
 the unknown Boolean result forks to both successors.  Shapes whose evaluation
 is conditional, suppressed by a type operator, contains more than one call, or
 whose residual is not neutral stay refused.
+
+Card FQ-54 (W44-B02-RESIDUAL-DESCRIPTOR-READ): a residual that may carry a
+tracked integer-carried identity (`descriptor_custody::value_carries_descriptor`)
+reads custody, never data, so it is refused even when the neutral-position rule
+would call it neutral.  This is the same `descriptor-read` refusal the W44
+desugaring applies to its leaves.
 -/
 
 namespace QCore.BranchConditionCall
@@ -48,13 +54,16 @@ structure Candidate where
   externallyDeclared : Bool
   callModeled : Bool
   residualNeutral : Bool
+  /-- The residual names a value that may hold a tracked descriptor. -/
+  residualCarriesDescriptor : Bool
   deriving DecidableEq, Repr
 
 /-- Only one externally declared, unconditionally evaluated modeled call with
-a neutral residual is admitted. -/
+a neutral residual that carries no tracked descriptor is admitted. -/
 def admits (candidate : Candidate) : Bool :=
   candidate.frequency == Frequency.exactlyOnce &&
-    candidate.externallyDeclared && candidate.callModeled && candidate.residualNeutral
+    candidate.externallyDeclared && candidate.callModeled && candidate.residualNeutral &&
+    !candidate.residualCarriesDescriptor
 
 /-- The two branch successors after the existing call transfer.  The branch
 result is deliberately unknown, so both arms receive the same post-call state. -/
@@ -65,59 +74,74 @@ theorem an_admitted_candidate_has_exactly_one_evaluation
     (candidate : Candidate) (h : admits candidate = true) :
     candidate.frequency = Frequency.exactlyOnce := by
   simp [admits] at h
-  exact h.1.1.1
+  exact h.1.1.1.1
 
 theorem an_admitted_candidate_is_externally_declared
     (candidate : Candidate) (h : admits candidate = true) :
     candidate.externallyDeclared = true := by
   simp [admits] at h
-  exact h.1.1.2
+  exact h.1.1.1.2
 
 theorem an_admitted_candidate_has_a_modeled_call
     (candidate : Candidate) (h : admits candidate = true) :
     candidate.callModeled = true := by
   simp [admits] at h
-  exact h.1.2
+  exact h.1.1.2
 
 theorem an_admitted_candidate_has_a_neutral_residual
     (candidate : Candidate) (h : admits candidate = true) :
     candidate.residualNeutral = true := by
   simp [admits] at h
+  exact h.1.2
+
+/-- Card FQ-54: an admitted residual reads no tracked descriptor. -/
+theorem an_admitted_candidate_reads_no_descriptor
+    (candidate : Candidate) (h : admits candidate = true) :
+    candidate.residualCarriesDescriptor = false := by
+  simp [admits] at h
   exact h.2
 
-theorem short_circuit_evaluation_refuses (external callModeled residualNeutral : Bool) :
-    admits ⟨Frequency.shortCircuit, external, callModeled, residualNeutral⟩ = false := by
+theorem short_circuit_evaluation_refuses (external callModeled residualNeutral carries : Bool) :
+    admits ⟨Frequency.shortCircuit, external, callModeled, residualNeutral, carries⟩ = false := by
   simp [admits]
 
-theorem conditional_evaluation_refuses (external callModeled residualNeutral : Bool) :
-    admits ⟨Frequency.conditional, external, callModeled, residualNeutral⟩ = false := by
+theorem conditional_evaluation_refuses (external callModeled residualNeutral carries : Bool) :
+    admits ⟨Frequency.conditional, external, callModeled, residualNeutral, carries⟩ = false := by
   simp [admits]
 
-theorem a_type_operator_refuses (external callModeled residualNeutral : Bool) :
-    admits ⟨Frequency.typeOperator, external, callModeled, residualNeutral⟩ = false := by
+theorem a_type_operator_refuses (external callModeled residualNeutral carries : Bool) :
+    admits ⟨Frequency.typeOperator, external, callModeled, residualNeutral, carries⟩ = false := by
   simp [admits]
 
-theorem two_calls_refuse (external callModeled residualNeutral : Bool) :
-    admits ⟨Frequency.multipleCalls, external, callModeled, residualNeutral⟩ = false := by
+theorem two_calls_refuse (external callModeled residualNeutral carries : Bool) :
+    admits ⟨Frequency.multipleCalls, external, callModeled, residualNeutral, carries⟩ = false := by
   simp [admits]
 
 theorem a_locally_defined_call_refuses
-    (frequency : Frequency) (callModeled residualNeutral : Bool) :
-    admits ⟨frequency, false, callModeled, residualNeutral⟩ = false := by
+    (frequency : Frequency) (callModeled residualNeutral carries : Bool) :
+    admits ⟨frequency, false, callModeled, residualNeutral, carries⟩ = false := by
   simp [admits]
 
 theorem an_unmodeled_call_refuses
-    (frequency : Frequency) (external residualNeutral : Bool) :
-    admits ⟨frequency, external, false, residualNeutral⟩ = false := by
+    (frequency : Frequency) (external residualNeutral carries : Bool) :
+    admits ⟨frequency, external, false, residualNeutral, carries⟩ = false := by
   simp [admits]
 
 theorem a_non_neutral_residual_refuses
-    (frequency : Frequency) (external callModeled : Bool) :
-    admits ⟨frequency, external, callModeled, false⟩ = false := by
+    (frequency : Frequency) (external callModeled carries : Bool) :
+    admits ⟨frequency, external, callModeled, false, carries⟩ = false := by
+  simp [admits]
+
+/-- Card FQ-54 (W44-B02-RESIDUAL-DESCRIPTOR-READ): a residual that may carry a
+tracked descriptor fails closed, whatever else holds — including a residual the
+neutral-position rule calls neutral. -/
+theorem a_descriptor_carrying_residual_refuses
+    (frequency : Frequency) (external callModeled residualNeutral : Bool) :
+    admits ⟨frequency, external, callModeled, residualNeutral, true⟩ = false := by
   simp [admits]
 
 theorem an_exactly_once_modeled_call_with_a_neutral_residual_is_admitted :
-    admits ⟨Frequency.exactlyOnce, true, true, true⟩ = true := by
+    admits ⟨Frequency.exactlyOnce, true, true, true, false⟩ = true := by
   decide
 
 theorem both_unknown_result_arms_receive_the_post_call_state

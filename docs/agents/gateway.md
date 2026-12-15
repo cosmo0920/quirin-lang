@@ -530,6 +530,11 @@ rule 11b's `QCore.CastRepresentation` (`AuditCastRepresentation.lean`).
     requires an externally declared callee (no definition in this translation unit),
     a resource-free call result, and uses a `NoOp` exit, never a synthetic
     custody escape. Existing exact whole-call return behavior is preserved.
+    A B02/B03 residual that may carry a tracked descriptor
+    (`descriptor_custody::value_carries_descriptor`) reads custody, never data:
+    the route declines it and the W44 desugaring refuses it as
+    `descriptor-read` (card FQ-54,
+    [report](../reports/fq-54-w44-b02-residual-descriptor-read/README.md)).
     [B-series implementation and evidence](../reports/b-series-integration/README.md).
     **Lean parity.** `QCore.BranchConditionCall` (`AuditBranchConditionCall.lean`:
     `an_admitted_candidate_has_exactly_one_evaluation`,
@@ -537,6 +542,8 @@ rule 11b's `QCore.CastRepresentation` (`AuditCastRepresentation.lean`).
     `a_type_operator_refuses`, `two_calls_refuse`,
     `a_locally_defined_call_refuses`, `an_unmodeled_call_refuses`,
     `a_non_neutral_residual_refuses`,
+    `an_admitted_candidate_reads_no_descriptor`,
+    `a_descriptor_carrying_residual_refuses`,
     `both_unknown_result_arms_receive_the_post_call_state`,
     `the_transfer_occurs_before_either_successor`; bound via
     `branch_condition_call.vectors.json` /

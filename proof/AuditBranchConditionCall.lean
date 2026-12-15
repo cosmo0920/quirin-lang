@@ -35,6 +35,8 @@ correspondence on the bounded shapes.
 #print axioms QCore.BranchConditionCall.a_locally_defined_call_refuses
 #print axioms QCore.BranchConditionCall.an_unmodeled_call_refuses
 #print axioms QCore.BranchConditionCall.a_non_neutral_residual_refuses
+#print axioms QCore.BranchConditionCall.an_admitted_candidate_reads_no_descriptor
+#print axioms QCore.BranchConditionCall.a_descriptor_carrying_residual_refuses
 #print axioms
   QCore.BranchConditionCall.an_exactly_once_modeled_call_with_a_neutral_residual_is_admitted
 #print axioms QCore.BranchConditionCall.both_unknown_result_arms_receive_the_post_call_state

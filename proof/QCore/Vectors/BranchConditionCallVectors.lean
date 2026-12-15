@@ -22,14 +22,15 @@ namespace QCore.Vectors.BranchConditionCallVectors
 open QCore.BranchConditionCall
 
 def admitsVectors : List (Candidate × Bool) :=
-  [ (⟨.exactlyOnce, true, true, true⟩, true)
-  , (⟨.shortCircuit, true, true, true⟩, false)
-  , (⟨.conditional, true, true, true⟩, false)
-  , (⟨.typeOperator, true, true, true⟩, false)
-  , (⟨.multipleCalls, true, true, true⟩, false)
-  , (⟨.exactlyOnce, false, true, true⟩, false)
-  , (⟨.exactlyOnce, true, false, true⟩, false)
-  , (⟨.exactlyOnce, true, true, false⟩, false)
+  [ (⟨.exactlyOnce, true, true, true, false⟩, true)
+  , (⟨.shortCircuit, true, true, true, false⟩, false)
+  , (⟨.conditional, true, true, true, false⟩, false)
+  , (⟨.typeOperator, true, true, true, false⟩, false)
+  , (⟨.multipleCalls, true, true, true, false⟩, false)
+  , (⟨.exactlyOnce, false, true, true, false⟩, false)
+  , (⟨.exactlyOnce, true, false, true, false⟩, false)
+  , (⟨.exactlyOnce, true, true, false, false⟩, false)
+  , (⟨.exactlyOnce, true, true, true, true⟩, false)
   ]
 
 theorem admits_vectors_hold :

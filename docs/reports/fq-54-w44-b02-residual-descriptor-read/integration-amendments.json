@@ -1,0 +1,17 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-54",
+ "base": "24d4db098",
+ "measured_tip": "MEASURED_TIP",
+ "increment_paragraph": "**FQ-54 (2026-12-15).** The one-call condition route of cards B02/B03 (`Parser::condition_call_instruction`) replaced the isolated call with `0` and judged the residual by the neutral-position rule alone, so `if (k_read(fd, b, 1) > fd)` was admitted with the residual `0 > fd` read as custody-neutral data, although card W43-DESCRIPTOR-RESOURCE-TRACKING makes any value that may carry a tracked descriptor custody. The route now asks `descriptor_custody::value_carries_descriptor` of the residual first and declines when it answers `Some`; the condition then reaches the W44 desugaring, which refuses it as `descriptor-read`, as it already refused the same read under a connective. The refusing direction only: in the reproduction the body moves Safe to Unknown, and a source census of the pinned Fluent Bit tree finds no condition this shape reaches. Lean: `QCore.BranchConditionCall` gains the `residualCarriesDescriptor` premise and two audited theorems, bound by a new decision-vector row. [Report](../../reports/fq-54-w44-b02-residual-descriptor-read/README.md).",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "W44-B02-RESIDUAL-DESCRIPTOR-READ",
+   "operation": "retire",
+   "why": "DISCHARGE (W44-B02-RESIDUAL-DESCRIPTOR-READ, FQ-54): Parser::condition_call_instruction (legacy_condition_routes.rs) now asks descriptor_custody::value_carries_descriptor of the B02/B03 residual before the neutral-expression rule and declines on Some, so the condition reaches the W44 desugaring and is refused as descriptor-read. Lean QCore.BranchConditionCall: Candidate.residualCarriesDescriptor, admits requires it false; theorems an_admitted_candidate_reads_no_descriptor and a_descriptor_carrying_residual_refuses (AuditBranchConditionCall.lean), bound by the branch_condition_call.vectors.json row descriptor_carrying_residual_refused. Controls: unit a_descriptor_free_residual_beside_a_descriptor_certifies (3 Safe, 4 refused) and condition_call_desugar.rs (`k_read(fd, b, 1) > fd` refused, `> 0` Safe). Measured: the reproduction moves Safe to Unknown; a source census of Fluent Bit 26af7778b finds 0 of 83 B02-shaped conditions in 80 descriptor-holding functions with a descriptor in the residual; no verdict lock moved.",
+   "source": "docs/reports/fq-54-w44-b02-residual-descriptor-read/README.md"
+  }
+ ],
+ "profiles": []
+}

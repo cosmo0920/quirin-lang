@@ -26,6 +26,11 @@
           "lean_kind": "bool",
           "lean_type": "Bool",
           "name": "residual_neutral"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "residual_carries_descriptor"
         }
       ],
       "lean_fn": "admits",
@@ -41,6 +46,7 @@
             "call_modeled": true,
             "externally_declared": true,
             "frequency": "exactlyOnce",
+            "residual_carries_descriptor": false,
             "residual_neutral": true
           }
         },
@@ -51,6 +57,7 @@
             "call_modeled": true,
             "externally_declared": true,
             "frequency": "shortCircuit",
+            "residual_carries_descriptor": false,
             "residual_neutral": true
           }
         },
@@ -61,6 +68,7 @@
             "call_modeled": true,
             "externally_declared": true,
             "frequency": "conditional",
+            "residual_carries_descriptor": false,
             "residual_neutral": true
           }
         },
@@ -71,6 +79,7 @@
             "call_modeled": true,
             "externally_declared": true,
             "frequency": "typeOperator",
+            "residual_carries_descriptor": false,
             "residual_neutral": true
           }
         },
@@ -81,6 +90,7 @@
             "call_modeled": true,
             "externally_declared": true,
             "frequency": "multipleCalls",
+            "residual_carries_descriptor": false,
             "residual_neutral": true
           }
         },
@@ -91,6 +101,7 @@
             "call_modeled": true,
             "externally_declared": false,
             "frequency": "exactlyOnce",
+            "residual_carries_descriptor": false,
             "residual_neutral": true
           }
         },
@@ -101,6 +112,7 @@
             "call_modeled": false,
             "externally_declared": true,
             "frequency": "exactlyOnce",
+            "residual_carries_descriptor": false,
             "residual_neutral": true
           }
         },
@@ -111,7 +123,19 @@
             "call_modeled": true,
             "externally_declared": true,
             "frequency": "exactlyOnce",
+            "residual_carries_descriptor": false,
             "residual_neutral": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "descriptor_carrying_residual_refused",
+          "input": {
+            "call_modeled": true,
+            "externally_declared": true,
+            "frequency": "exactlyOnce",
+            "residual_carries_descriptor": true,
+            "residual_neutral": true
           }
         }
       ]
