@@ -854,6 +854,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-54-w44-b02-residual-descriptor-read](fq-54-w44-b02-residual-descriptor-read/README.md) | FQ-54: a B02 residual that reads a descriptor is custody, not data |
 
+| [fq-55-token-route-else-if-recursion-stack](fq-55-token-route-else-if-recursion-stack/README.md) | TOKEN-ROUTE-ELSE-IF-RECURSION-STACK (card FQ-55) |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq10-integration](fq10-integration/README.md) | FQ10-INTEGRATION: FQ-40 to FQ-44 and ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING |

@@ -694,6 +694,7 @@ import QCore.ThreadKeyStatic
 import QCore.ThreadLocalRead
 import QCore.ThreadSyncRoleBinding
 import QCore.TimeoutTeardown
+import QCore.TokenRouteIfChain
 import QCore.TokenStepAdjacency
 import QCore.TrackedSelfInit
 import QCore.TrackedSelfInitDisjointFrame
