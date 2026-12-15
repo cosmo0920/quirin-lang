@@ -79,6 +79,18 @@ pub enum Documented {
     /// The object at `holder` keeps the pointer at `item` (C04.14); the
     /// caller keeps custody of `item`'s object.
     Retains { item: usize, holder: usize },
+    /// Card **FQ-35** (`OPENSSL-NONNULL-ARGUMENT-PREMISE`): a function that
+    /// allocates when the pointer at `position` is NULL and writes into it
+    /// and returns it otherwise, the page stating the split in `sentence`.
+    /// The declaration states the non-null arm only: the result is the
+    /// argument or NULL, `resource_return_alias(p, nullable)`, beside
+    /// `requires resource_literal_argument(p, nonnull)` (C04.5), which
+    /// withdraws it wherever the actual is not structurally an object (an
+    /// array or an address). The cited snapshot must record `sentence`.
+    AliasOnNonNullArm {
+        position: usize,
+        sentence: &'static str,
+    },
     /// Card **OPENSSL-SSL-CTX-CALLBACK-SLOTS**: a setter of a callback slot
     /// of an opaque object (C04.19.3): after the call the object at
     /// `holder` keeps the function pointer at `callback` in `slot` (one of
@@ -4866,6 +4878,20 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
     ),
     // Card FL-03 (W44-CALLEE-NO-CORPUS-BODY).
     entry("X509_NAME_cmp", "X509_cmp", "1.1.1", DOC_1_1_1, Plain),
+    // Card FQ-35 (OPENSSL-NONNULL-ARGUMENT-PREMISE): the arm where `buf` is
+    // not NULL, "at most size bytes will be written, including the ending
+    // '\0', and buf is returned" (3.5); the 1.0.2 page states the split.
+    entry(
+        "X509_NAME_oneline",
+        "X509_NAME_print_ex",
+        "1.0.2",
+        DOC_1_0_2,
+        Documented::AliasOnNonNullArm {
+            position: 1,
+            sentence: "If buf is NULL then a buffer is dynamically allocated and returned, \
+                       and size is ignored.",
+        },
+    ),
     entry(
         "X509_STORE_CTX_get_current_cert",
         "X509_STORE_CTX_get_error",

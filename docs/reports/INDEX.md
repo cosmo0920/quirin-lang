@@ -812,6 +812,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-34-openssl-descriptor-retention](fq-34-openssl-descriptor-retention/README.md) | FQ-34: OPENSSL-DESCRIPTOR-RETENTION |
 
+| [fq-35-openssl-nonnull-argument-premise](fq-35-openssl-nonnull-argument-premise/README.md) | FQ-35: OPENSSL-NONNULL-ARGUMENT-PREMISE |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |

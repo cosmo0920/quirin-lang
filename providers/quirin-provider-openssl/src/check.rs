@@ -553,8 +553,11 @@ pub fn check_function(module_path: &str, module: &str, function: &str) -> Result
         ));
     }
     // Card REFERENCE-DROP-NULL-ACCEPTING: a NULL-accepting drop stands only
-    // on a snapshot that records the page's exact NULL sentence.
-    if let Documented::NullAcceptingRelease { sentence, .. } = documented.shape {
+    // on a snapshot that records the page's exact NULL sentence. Card FQ-35:
+    // so does a non-null arm, on the sentence splitting the two arms.
+    if let Documented::NullAcceptingRelease { sentence, .. }
+    | Documented::AliasOnNonNullArm { sentence, .. } = documented.shape
+    {
         let stated = page["null_sentences"]
             .as_array()
             .into_iter()
@@ -1048,6 +1051,9 @@ pub fn describe(shape: Documented) -> &'static str {
         Documented::Retains { .. } => "retention (the holder keeps the pointer)",
         Documented::RegistersSlot { .. } => {
             "slot registration (the holder keeps the callback in one of its slots)"
+        }
+        Documented::AliasOnNonNullArm { .. } => {
+            "the argument returned on its non-null arm (an alias, or NULL)"
         }
     }
 }
@@ -1604,6 +1610,16 @@ pub fn expected_clauses(
                 name(holder)?
             ));
             clauses.push("ensures normal resource_return_none()".to_owned());
+        }
+        Documented::AliasOnNonNullArm { position, .. } => {
+            clauses.push(format!(
+                "requires resource_literal_argument({}, nonnull)",
+                name(position)?
+            ));
+            clauses.push(format!(
+                "ensures normal resource_return_alias({}, nullable)",
+                name(position)?
+            ));
         }
         Documented::RegistersSlot {
             holder,
@@ -4602,6 +4618,49 @@ mod tests {
                 check_function(path, &drifted, function).is_err(),
                 "{function}: {from}"
             );
+        }
+    }
+
+    /// Card FQ-35 (OPENSSL-NONNULL-ARGUMENT-PREMISE): `X509_NAME_oneline`
+    /// states its non-null arm exactly. Without the premise the NULL arm's
+    /// fresh buffer would read as an alias; the null-constant premise instead
+    /// would apply the alias to the allocating arm; an owned result, a
+    /// non-null result and a premise on another parameter are each refused.
+    #[test]
+    fn the_nonnull_arm_is_stated_exactly() {
+        let (path, text) = module_of("X509_NAME_oneline");
+        check_function(path, text, "X509_NAME_oneline").expect("the declaration is documented");
+        let premise = "    requires resource_literal_argument(buf, nonnull);\n";
+        assert!(text.contains(premise));
+        for (index, wrong) in [
+            text.replacen(premise, "", 1),
+            text.replacen(
+                premise,
+                "    requires resource_literal_argument(buf, 0);\n",
+                1,
+            ),
+            text.replacen(
+                premise,
+                "    requires resource_literal_argument(a, nonnull);\n",
+                1,
+            ),
+            text.replacen(
+                "    ensures normal resource_return_alias(buf, nullable);\n",
+                "    ensures normal resource_return_alias(buf, nonnull);\n",
+                1,
+            ),
+            text.replacen(
+                "    ensures normal resource_return_alias(buf, nullable);\n",
+                "    ensures normal resource_return_owned(nullable);\n",
+                1,
+            ),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            assert_ne!(wrong, text);
+            let outcome = check_function(path, &wrong, "X509_NAME_oneline");
+            assert!(outcome.is_err(), "drift {index}: {outcome:?}");
         }
     }
 }

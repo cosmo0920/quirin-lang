@@ -157,6 +157,12 @@ struct Live {
 /// does not read as an `i64` is an error, never a match.
 fn premises_hold(premises: &[DeclaredLiteralArgument], args: &[i64]) -> Result<bool, String> {
     for premise in premises {
+        // Card FQ-35: the non-null arm holds only of an actual's spelling (an
+        // array or an address), which a recorded value cannot establish, so
+        // the declaration is not applied to the execution.
+        if premise.nonnull {
+            return Ok(false);
+        }
         let text = premise.literal.concat();
         let value: i64 = text
             .parse()
