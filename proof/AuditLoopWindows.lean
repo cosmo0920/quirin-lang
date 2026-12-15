@@ -121,3 +121,18 @@ import QCore.LoopWindows
 #print axioms QCore.LoopWindows.tableHolds
 #print axioms QCore.LoopWindows.the_agreement_table_holds
 #print axioms QCore.LoopWindows.the_table_contains_a_body_only_use
+
+-- Card `FQ-43` (`LOOPWINDOWS-LEND-CLASS-MAPPING-UNCHECKED`): the collapse of the
+-- Rust `BufferEvent` constructors into `LendEvent`'s three classes is a table
+-- the Rust test reads, checks against the Rust enum declaration and the Rust
+-- window functions, and uses to spell every agreement row with every
+-- constructor of each class. These decide the table on this side.
+#print axioms QCore.LoopWindows.constructorClasses
+#print axioms QCore.LoopWindows.leafOf
+#print axioms QCore.LoopWindows.tableConstructors
+#print axioms QCore.LoopWindows.classOf
+#print axioms QCore.LoopWindows.constructorTableHolds
+#print axioms QCore.LoopWindows.the_constructor_table_holds
+#print axioms QCore.LoopWindows.the_constructor_table_names_each_constructor_once
+#print axioms QCore.LoopWindows.the_custody_constructors_name_the_loan
+#print axioms QCore.LoopWindows.the_field_path_constructors_are_exactly_the_four
