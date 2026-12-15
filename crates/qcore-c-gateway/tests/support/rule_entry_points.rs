@@ -344,6 +344,15 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
         entry_point: "untracked_member_store::withholds",
         adversarial_case_ids: &["untracked-member-store-adopted-then-released"],
     },
+    // --- Card FQ-21 (rule 61b) ---
+    RuleEntryPoint {
+        rule_id: "61b",
+        entry_point: "typedef_alias_member_address::AliasRecordBases::tag_for_member",
+        adversarial_case_ids: &[
+            "typedef-alias-member-address-released-base",
+            "typedef-alias-member-address-custody-position",
+        ],
+    },
 ];
 
 /// Assert that every rule in `qcore_c_gateway::gateway_rules::REGISTRY` is

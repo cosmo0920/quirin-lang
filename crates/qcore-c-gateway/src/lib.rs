@@ -456,6 +456,8 @@ pub mod typed_source_match;
 mod typedef_aggregate_base;
 // Card FQ-12 (CG10-W44-TYPEDEF-DEFINING-BASE-ACTUAL, rule 61a).
 mod typedef_alias_actual;
+// Card FQ-21 (K1-TYPEDEF-ROOT-BOUND-MEMBER-ADDRESS, rule 61b).
+mod typedef_alias_member_address;
 // Card CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 3 (rule 68).
 mod pointer_typedef_member;
 // Card CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 4 (rule 66).

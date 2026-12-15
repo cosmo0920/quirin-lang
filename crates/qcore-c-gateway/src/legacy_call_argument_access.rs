@@ -137,6 +137,7 @@ use super::{LegacyInstruction, Parser, Token, call_argument_spans, find_call, st
 use crate::indexed_collection::CollectionTypes;
 use crate::typed_field_access::{DeclaredType, FunctionTypes, TypedAccessModel, is_name};
 use crate::typedef_alias_actual::AliasBases;
+use crate::typedef_alias_member_address::AliasRecordBases;
 
 /// The refusal this rule is consulted for: the lexical gate's.
 pub(super) const GATE_REFUSAL: &str = "indirect memory access is outside the resource projection";
@@ -502,6 +503,36 @@ fn member_address(
         }
         _ => None,
     }
+}
+
+/// Card **FQ-21** (gateway rule 61b): `& B -> F` spanning the whole actual
+/// (after rule 75's unparenthesised names and enclosing parentheses), where
+/// `B` is declared exactly `A * B` through a struct alias the shared reader
+/// answers `Opaque` for ([`crate::typedef_alias_member_address`]) and `F` is
+/// a non-pointer member, as [`member_address`] asks of the keyword spelling.
+/// The answer is that arm's: `B` a typed read base and a record base, the
+/// value not pointer-valued. Asked only after [`recognise`] refused and only
+/// where the position admits a read.
+fn alias_member_read(
+    argument: &[&str],
+    model: &TypedAccessModel,
+    types: &FunctionTypes,
+    aliases: &AliasRecordBases,
+) -> Option<ArgumentRead> {
+    if !types.is_readable() {
+        return None;
+    }
+    let unparenthesised = unparenthesise_names(argument, types);
+    let ["&", base, "-", ">", field] = strip_parentheses(&unparenthesised) else {
+        return None;
+    };
+    if !is_name(base) || !is_name(field) {
+        return None;
+    }
+    aliases.tag_for_member(model, base, field)?;
+    let mut read = ArgumentRead::default();
+    read.add_base(base, true);
+    Some(read)
 }
 
 /// Card **MK-EVENT-CELL-ARRAY-SLOTS** (gateway rule 38a): a constant-index
@@ -1437,6 +1468,19 @@ impl Parser<'_> {
                     &self.collection_types,
                     aliases,
                 );
+                // Card FQ-21 (rule 61b): a member address through a
+                // struct-alias base, read as its keyword spelling, only where
+                // the position admits a read.
+                let lexical = match lexical {
+                    Err(refusal) if position.admits() => alias_member_read(
+                        argument,
+                        &self.typed_model,
+                        &self.typed_types,
+                        &self.alias_record_bases,
+                    )
+                    .ok_or(refusal),
+                    other => other,
+                };
                 if let Ok(read) = &lexical
                     && position.admits()
                 {
@@ -1674,7 +1718,19 @@ impl Parser<'_> {
                 &self.typed_types,
                 &self.collection_types,
                 &self.alias_bases,
-            ) {
+            )
+            .or_else(|refusal| {
+                // Card FQ-21 (rule 61b): every actual here is read as a
+                // `Borrowed` one, so the alias-spelled member address is read
+                // too, after rule 61a's pointer read (disjoint shapes).
+                alias_member_read(
+                    argument,
+                    &self.typed_model,
+                    &self.typed_types,
+                    &self.alias_record_bases,
+                )
+                .ok_or(refusal)
+            }) {
                 Ok(read) => read,
                 Err(_) => {
                     // Rule 12q: a consultation that records nothing keeps no

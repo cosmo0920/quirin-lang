@@ -704,6 +704,7 @@ import QCore.TypedSourcePathBudget
 import QCore.TypedSourceRegion
 import QCore.TypedefAggregateBase
 import QCore.TypedefAliasActual
+import QCore.TypedefAliasMemberAddress
 import QCore.TypedefProjection
 import QCore.TypedefScalarElement
 import QCore.UncastReturnAttribution
@@ -753,6 +754,7 @@ import QCore.Vectors.TokenStepAdjacencyVectors
 import QCore.Vectors.TypeQueryAndScalarForgetVectors
 import QCore.Vectors.TypedActualCastSizeofVectors
 import QCore.Vectors.TypedefAliasActualVectors
+import QCore.Vectors.TypedefAliasMemberAddressVectors
 import QCore.Vectors.UnsanctionedStoreSinkVectors
 import QCore.Vectors.UntrackedMemberStoreVectors
 import QCore.Vectors.ValueConnectivesVectors

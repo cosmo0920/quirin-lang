@@ -4542,6 +4542,10 @@ fn build_function_cfg_unscoped(
     // Card W44-COLLECTION-ALLOCATION: names whose `sizeof` dereference operand
     // is unevaluated, from the same declarator reader.
     let sizeof_operands = sizeof_operand_types(tokens, function, body_start, &typed_model);
+    // Card FQ-21 (rule 61b): bases spelled through a struct alias, for rule
+    // W44's member address only.
+    let alias_record_bases =
+        alias_record_bases(tokens, function, body_start, &typed_model, &typed_types);
     let descriptor_names = matching(tokens, body_start, "{", "}").map_or_else(
         descriptor_custody::DescriptorNames::default,
         |body_end| {
@@ -4702,6 +4706,7 @@ fn build_function_cfg_unscoped(
         collection_types,
         alias_bases,
         sizeof_operands,
+        alias_record_bases,
         element_lowerings: 0,
         descriptor_names,
         cell_witness_names,
@@ -5166,6 +5171,34 @@ fn sizeof_operand_types(
         .collect::<Vec<_>>();
     crate::sizeof_operand::OperandTypes::read(
         model,
+        &texts[open + 1..close],
+        &texts[body_start + 1..body_end],
+    )
+}
+
+/// Card **FQ-21** (rule 61b): the alias-spelled bases of rule W44's member
+/// address, from the same token stream and ranges as
+/// [`collection_types`].
+fn alias_record_bases(
+    tokens: &[Token],
+    function: &str,
+    body_start: usize,
+    model: &TypedAccessModel,
+    types: &FunctionTypes,
+) -> crate::typedef_alias_member_address::AliasRecordBases {
+    let (Some((open, close)), Some(body_end)) = (
+        function_parameter_range(tokens, function, body_start),
+        matching(tokens, body_start, "{", "}"),
+    ) else {
+        return crate::typedef_alias_member_address::AliasRecordBases::default();
+    };
+    let texts = tokens
+        .iter()
+        .map(|token| token.text.as_str())
+        .collect::<Vec<_>>();
+    crate::typedef_alias_member_address::AliasRecordBases::read(
+        model,
+        types,
         &texts[open + 1..close],
         &texts[body_start + 1..body_end],
     )
@@ -5725,6 +5758,10 @@ struct Parser<'a> {
     /// Card **W44-COLLECTION-ALLOCATION**: the names whose `sizeof`
     /// dereference operand is never evaluated (see [`crate::sizeof_operand`]).
     sizeof_operands: crate::sizeof_operand::OperandTypes,
+    /// Card **FQ-21** (rule 61b): the bases rule W44's member address reads
+    /// through a struct alias (see
+    /// [`crate::typedef_alias_member_address`]).
+    alias_record_bases: crate::typedef_alias_member_address::AliasRecordBases,
     /// Card **W43-INDEXED-RESOURCE-COLLECTIONS**: how many element operations
     /// the classifier has lowered so far. A counted loop is recognised only
     /// around a body that lowered at least one, so no other loop's CFG changes.

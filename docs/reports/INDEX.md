@@ -784,6 +784,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-20-scalar-forms-for-clause-comma](fq-20-scalar-forms-for-clause-comma/README.md) | FQ-20 (`SCALAR-FORMS-FOR-CLAUSE-COMMA`): rule 41 reads a `for`-clause comma as its operands in order |
 
+| [fq-21-k1-typedef-root-bound-member-address](fq-21-k1-typedef-root-bound-member-address/README.md) | FQ-21: rule W44 reads a member address through a struct-alias base |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |

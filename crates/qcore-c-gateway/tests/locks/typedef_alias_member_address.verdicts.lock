@@ -1,0 +1,317 @@
+{
+  "cases": {
+    "accepted_formal_address_then_release": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "667ba696e594b906615fb9904f51e37174a468beb5a6f6af5c145952987a51b1",
+      "verdict": "Safe"
+    },
+    "accepted_formal_parenthesised_address_then_release": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "19bee2e39df3eebc2f6460c6172498cfe74cd1d2b8e5452cca0d194094fb0271",
+      "verdict": "Safe"
+    },
+    "accepted_forward_and_defining_alias": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "8463d0644a531720e62405be740a1823705ec6471509c15f605b7bcf00a3357b",
+      "verdict": "Safe"
+    },
+    "accepted_owned_local_address": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e859ab3a75c0d202efa80f16e4149d5a0340e78cc26a4812b263168d6641cf7b",
+      "verdict": "Safe"
+    },
+    "agreeing_formal_scalar_read_then_release": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "4a3371f0b4d9e45206fdb3d711657353cd56c5c6f5d83c85890e1a1c61066464",
+      "verdict": "Safe"
+    },
+    "agreeing_keyword_formal_scalar_read_then_release": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "714c240d9648e60eef81fd69b1fc6a26a70eb9219988fd45e0d9931c11bbf850",
+      "verdict": "Safe"
+    },
+    "agreeing_keyword_owned_local_released_before_the_address": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"t\" }",
+        "UseAfterRelease { acquisition_line: 2 }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7b16ed6e47547fe869744a11eaf3f819afbd36d177332a9648d971979a72fd2f",
+      "verdict": "Unsafe"
+    },
+    "agreeing_keyword_owned_local_scalar_read": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "d8079099eaea606e809aefa1047107cb983f39fc925d1ec7e24ecc5ecd2f09ee",
+      "verdict": "Safe"
+    },
+    "agreeing_keyword_reassigned_from_another_formal": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "bf3717847de4c1e913a73d55cb1b3c2b133cf26776eb3174d59550228c0ed069",
+      "verdict": "Safe"
+    },
+    "agreeing_keyword_released_before_the_address": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"t\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e5ca3754ef4ed6606f6fbcb11ef14b1a15ab14f8df042def9e4ab4f77c446a77",
+      "verdict": "Unknown"
+    },
+    "agreeing_owned_local_released_before_the_address": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"t\" }",
+        "UseAfterRelease { acquisition_line: 2 }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "4a5c9e87e13d646503cca58feecc614d9596db0fd8a1d4ac42353997dfcca122",
+      "verdict": "Unsafe"
+    },
+    "agreeing_owned_local_scalar_read": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5e4234a082b4be8d2293b2140a0bbb08d5b20f990ea5bd32af9749e3d409c4b6",
+      "verdict": "Safe"
+    },
+    "agreeing_reassigned_from_another_formal": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "93c54ab306b60c66f9d1314e7c627fe7f259269b2dd4ba200890a237714b9949",
+      "verdict": "Safe"
+    },
+    "agreeing_released_before_the_address": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"t\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "4fabb1a8f5c6da5b0cdb8452c8e50665e2774c0aa4fffdf27cecbca437c96df6",
+      "verdict": "Unknown"
+    },
+    "control_keyword_formal_address_then_release": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "fabfc552f75f199355ac7c76ebdbefb844b9424c4104450071058f9d7be961a1",
+      "verdict": "Safe"
+    },
+    "control_keyword_formal_parenthesised_address_then_release": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "9ba24baecc3d72f25bcb8f01cbefc740fa186a3ff14438a623bc2b6ef1bcda51",
+      "verdict": "Safe"
+    },
+    "control_keyword_owned_local_address": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "151b4b4f252b045c845c46f8a8f43b5aa7b39ed07d84461d8cd1d2eee35c533f",
+      "verdict": "Safe"
+    },
+    "migrated_k1_incremented": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "unmodeled increment or decrement expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f152a63bc89b29de11ea1a31406c7341f3c59e49c465202b71405c95815cf79f",
+      "verdict": "Unknown"
+    },
+    "migrated_k1_owned_local": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "dbb58a819753948ad63af4deee4fcd381e6867e97553fe5b0b21419d41610af9",
+      "verdict": "Safe"
+    },
+    "migrated_k1_owned_local_released_first": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"t\" }",
+        "UseAfterRelease { acquisition_line: 3 }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "db3f3f148c5648eaaf3ad7fafc53967f9881afa7409c92e6a5ae37ca930b02a2",
+      "verdict": "Unsafe"
+    },
+    "migrated_k1_released_after_the_address": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c78a092ca48d7e3f3b1ffc2cdbda629f65c32fd78e20a83e5cbb8de9ef1dbe0b",
+      "verdict": "Safe"
+    },
+    "migrated_k1_released_before_the_address": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"t\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5892a562a0dbd79b75ef553fdd441a2e1a4b385f3f8be33ee31651fa212081c8",
+      "verdict": "Unknown"
+    },
+    "migrated_k1_released_root_in_a_condition": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"t\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "bdc9a9533ac55150b01fe47daae13f0462d069674051b14375a09f93a4809864",
+      "verdict": "Unknown"
+    },
+    "migrated_k1_whole_address_elsewhere": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "call to uncontracted function `g`"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a1f005dc4baca7819a3a23c556951ad8194e3733bcaf00573c0ecf31cd59d37c",
+      "verdict": "Unknown"
+    },
+    "refused_base_redeclared_in_an_inner_scope": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"t\" }",
+        "indirect memory access is outside the resource projection",
+        "local declaration may shadow a formal resource identity",
+        "local declaration may shadow a formal resource identity: `t` is not one declaration"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "64bab96839beffbe81fbc67f0d01cdcad30c7fb2863f5fec0b7c813ac5f6d97a",
+      "verdict": "Unknown"
+    },
+    "refused_consuming_position": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"t\" }",
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b436b32a38e07a82848e0ff22fda498e49dae12a93e45702576f1dc4f70dbc71",
+      "verdict": "Unknown"
+    },
+    "refused_incomplete_alias": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"t\" }",
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a2ef859c9048aec422c8ba42ed90397ddd5b8121ba7bbc014c85eea064130caf",
+      "verdict": "Unknown"
+    },
+    "refused_pointer_member_address": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"t\" }",
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b24d145b9510278eb3d0471cc06e49a579fbcfecd0980ce1abb70b4fb49bef72",
+      "verdict": "Unknown"
+    },
+    "refused_uncontracted_callee": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"t\" }",
+        "call to uncontracted function `ext2`"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "48ff1050a0fd9cb2af1fa7a08bafb122760d6a2cbefae14b2a05bc9f2bf1e0af",
+      "verdict": "Unknown"
+    },
+    "refused_union_alias": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"t\" }",
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7c63edbe7f3994746bc937d0b6780e478c116b25856ffe76817eb7d4e55de059",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "typedef_alias_member_address"
+}
