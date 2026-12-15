@@ -285,3 +285,13 @@ Targeted checks before the gate (all exit 0 unless noted):
 | `gen_decision_vectors.py --check`, `gen_rule_docs.py --check`, `build_docs_index.py --check`, `check_report_hygiene.py`, `apply_amendments.py --check` | 0 |
 | `cargo clippy --target x86_64-pc-windows-msvc -p qcore-schemas -p qcore-contract -p qcore-c-gateway --all-targets -- -D warnings`; provider crate clippy | 0 |
 | LLP64 fixture scan over changed test files | 0 counted |
+
+## Integration fix (FQ8)
+
+`tests/retention_descriptor.rs` hashes the OpenSSL modules it loads
+(`ssl.qv`, `ssl_ctx.qv`, `ssl_io.qv`, `ssl_handshake.qv`, …). FQ-31, FQ-32
+and FQ-33 edit those modules, so the merged `contracts_sha256` of the two
+OpenSSL cases (`openssl::context_new`, `openssl::set_fd`) moved from
+`6c171a2b…` to `d5f29dd5…`. No verdict or diagnostic moved. The lock was
+re-synced with `gateway_verdicts.py sync --suite retention_descriptor`
+(21 cases, 8 tests passed), and only those two digests changed.

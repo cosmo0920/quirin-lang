@@ -128,7 +128,7 @@
     },
     "openssl::context_new": {
       "contracts": "openssl_crate",
-      "contracts_sha256": "6c171a2bf66fe95bec74c98cafdc4b57a090f6e8a8daf6fe88d57e9fcae8eab2",
+      "contracts_sha256": "d5f29dd5c88aaf3ca1d856e56182501b080ea61c57af8efc24ac070d1a630024",
       "diagnostics": [
         "unsupported:call to `SSL_set_fd`: the callbacks stored in `bio_st.bio_callback_ex` are not a closed set of functions (`bio_st.bio_callback_ex` is a slot of a record the library keeps opaque, decided only over the run's member facts, which this route does not read) (callback-member-open)"
       ],
@@ -139,7 +139,7 @@
     },
     "openssl::set_fd": {
       "contracts": "openssl_crate",
-      "contracts_sha256": "6c171a2bf66fe95bec74c98cafdc4b57a090f6e8a8daf6fe88d57e9fcae8eab2",
+      "contracts_sha256": "d5f29dd5c88aaf3ca1d856e56182501b080ea61c57af8efc24ac070d1a630024",
       "diagnostics": [
         "unsupported:call to `SSL_set_fd`: the callbacks stored in `bio_st.bio_callback_ex` are not a closed set of functions (`bio_st.bio_callback_ex` is a slot of a record the library keeps opaque, decided only over the run's member facts, which this route does not read) (callback-member-open)"
       ],
