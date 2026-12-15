@@ -215,8 +215,23 @@ In `providers/tests/test_contract_load_path.py`, on synthetic trees:
 
 ## 8. Gate
 
-See [gate.json](gate.json) for the scoped gate record. Targeted checks run
-before it:
+Scoped gate: `sh …/private/toolchain/env.sh python3 scripts/gate_scope.py
+--base 3c96189ec --out <worktree>/private/gate`. The record is
+[gate.json](gate.json).
+
+| Step | Exit | Result |
+|---|---:|---|
+| submodules, fmt, clippy | 0 | |
+| provider fmt, clippy, package build, verify-all, verify | 0 | verify-all: 5 packages |
+| python | 0 | 933 tests OK |
+| lean (whole project, `check_lean_audits.py`) | 0 | 674 audits passed |
+| rust-suite | not started | Queued in the audit queue for about an hour (07:27Z to 08:26Z) behind four jobs, with the head draining behind two long-held audit slots. Stopped by the card per the brief (gate_scope exit 143). |
+| provider-test, reevaluation probes | not run | Scheduled after rust-suite. |
+
+No Rust source changed. The Rust suite and the provider workspace `cargo
+test` are left to the supervisor on the merged tip.
+
+Targeted checks run before the gate:
 
 | Command | Exit | Result | Log |
 |---|---:|---|---|
