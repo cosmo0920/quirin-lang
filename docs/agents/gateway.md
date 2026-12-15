@@ -1339,14 +1339,25 @@ Rule 10a is amended by [rule 74d](#constraint-74d): the frame reads an even
 run of `&` tokens (the lexer's `&&`) as taking no address; only an odd run
 ends in the address operator.
 
+Card `fq-42-call-frames-frame-reader-premise` widens the frame's
+static-duration exclusion: a name this body declares with a block-scope
+`extern` has linkage, so static storage duration, and is never protected
+(`publication::body_linkage_declarations`). Before it, such a name was
+protected whenever the unit declared the object nowhere at file scope. The
+exclusion feeds every reader of `frame_protected_locals`: this rule's sparing
+frame, rule 10b's call frame (`conditional_names`) and rule 12e's tie names.
+
 **Lean parity.** `QCore.RefusedBindingPoison` (`AuditRefusedBindingPoison.lean`):
 `non_plain_not_protected`, `undeclared_not_protected`,
 `static_local_not_protected`, `file_scope_unconditionally_not_protected`,
 `address_taken_not_protected`, `prefix_inc_dec_is_write`,
 `dot_member_is_write`, `postfix_inc_dec_is_write`, `assign_op_is_write`,
 `unbounded_always_poisons`, `unprotected_always_poisons`,
-`written_always_poisons`, and `spared_iff_all_three_premises`, bound to
-`legacy_c.rs` via `tests/vectors/refused_binding_poison.vectors.json`.
+`written_always_poisons`, `spared_iff_all_three_premises`,
+`block_scope_extern_has_static_duration`, `block_scope_extern_not_protected`
+and `automatic_iff_no_storage_class`, bound to `legacy_c.rs` via
+`tests/vectors/refused_binding_poison.vectors.json` (its `static_duration`
+table binds `hasStaticDuration`).
 
 <a id="constraint-10b"></a>
 
@@ -1401,6 +1412,18 @@ ends in the address operator.
     `joined-provenance-round-bound`.
 
 <!-- preserved:constraint-10b:end -->
+
+The call frame's reader is load-bearing for this rule, and card
+`fq-42-call-frames-frame-reader-premise` exercises it from the call arm's
+side: `frame_reader_premise` (in `legacy_joined_provenance.rs`) holds one
+control per exclusion — static duration, block-scope `extern`, file scope,
+address-taken, shadowed, and a formal shadowed in the body — each a
+conditional acquisition, a contracted call and a release that must not
+settle, and the card's mutation harness removes each exclusion in turn and
+records that exactly its control settles. A frame admitting any name a call
+can write keeps an unsound claim
+(`QCore.JoinedProvenanceCallFrames.a_frame_admitting_a_writable_name_keeps_an_unsound_claim`).
+Do not loosen any of the exclusions without the matching control going red.
 
 Rule 10b is amended by [rule 12e](#constraint-12e): on the null edge of a
 refused guard, a site joined provenance (over the tie names) ties to the

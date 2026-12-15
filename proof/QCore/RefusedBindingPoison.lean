@@ -30,6 +30,11 @@ by rule 74d / `QCore.AmpersandRunParity`).
   (`non_plain_not_protected`, `static_local_not_protected`,
   `file_scope_unconditionally_not_protected`, `address_taken_not_protected`,
   `undeclared_not_protected`).
+* **Storage duration (`hasStaticDuration`, card FQ-42).** A `static`,
+  `_Thread_local` or block-scope `extern` run reads as static duration, so a
+  block-scope `extern` object is never frame-protected
+  (`block_scope_extern_has_static_duration`, `block_scope_extern_not_protected`,
+  `automatic_iff_no_storage_class`).
 * **Write-position recognition (`isWritePosition`).** Prefix `++`/`--`
   (including through parentheses), postfix `++`/`--` (including through `)`),
   a `.` member selection, and any non-comparison operator run containing `=`
@@ -52,7 +57,8 @@ A model of the decision, not an extraction of the Rust lexer or scanner
 Single-source decision vectors in
 `crates/qcore-c-gateway/tests/vectors/refused_binding_poison.vectors.json`
 bind each table directly to `frame_protected_locals`, `may_write_names`,
-and `RefusedWrites::poisons`.
+and `RefusedWrites::poisons`; the `static_duration` table binds
+`hasStaticDuration` to `frame_protected_locals` over the storage class alone.
 -/
 
 namespace QCore.RefusedBindingPoison
@@ -71,6 +77,17 @@ inductive AfterOp where
 def isFrameProtected
     (isPlainName declaredOrFormal isStaticDuration isFileScope addressTaken : Bool) : Bool :=
   isPlainName && declaredOrFormal && !isStaticDuration && !isFileScope && !addressTaken
+
+/-- Card FQ-42: the storage-class reading of one body declaration run. A
+    `static` or `_Thread_local` specifier gives the object static storage
+    duration, and so does a block-scope `extern`: the object it declares has
+    linkage (C11 6.2.2p4) and therefore static storage duration (6.2.4p3), so
+    any function of the program can reach it by name. `extern` was previously
+    left to the file-scope reading, which misses an object this unit declares
+    only at block scope. The result is the `isStaticDuration` input of
+    `isFrameProtected`. -/
+def hasStaticDuration (staticSpec threadLocalSpec externSpec : Bool) : Bool :=
+  staticSpec || threadLocalSpec || externSpec
 
 /-- `may_write_names`: positive recognition of C write positions, defaulting
     unknown `=`-carrying operator runs toward written. -/
@@ -108,6 +125,26 @@ theorem file_scope_unconditionally_not_protected (pn df sd at_ : Bool) :
 theorem address_taken_not_protected (pn df sd fs : Bool) :
     isFrameProtected pn df sd fs true = false := by
   cases pn <;> cases df <;> cases sd <;> cases fs <;> rfl
+
+/-- Card FQ-42: a block-scope `extern` declaration has static storage
+    duration, whatever else the run spells. -/
+theorem block_scope_extern_has_static_duration (st tl : Bool) :
+    hasStaticDuration st tl true = true := by
+  cases st <;> cases tl <;> rfl
+
+/-- Card FQ-42: so a block-scope `extern` object is never frame-protected — the
+    fail-closed consequence the call-frame rule and the rule-10a sparing frame
+    both read. -/
+theorem block_scope_extern_not_protected (pn df fs at_ st tl : Bool) :
+    isFrameProtected pn df (hasStaticDuration st tl true) fs at_ = false := by
+  rw [block_scope_extern_has_static_duration]
+  exact static_local_not_protected pn df fs at_
+
+/-- Card FQ-42: only a run spelling none of the three storage classes reads as
+    automatic, so the reading is the positive one the frame needs. -/
+theorem automatic_iff_no_storage_class (st tl ex : Bool) :
+    hasStaticDuration st tl ex = false ↔ st = false ∧ tl = false ∧ ex = false := by
+  cases st <;> cases tl <;> cases ex <;> decide
 
 /-! ## Write-position theorems -/
 
