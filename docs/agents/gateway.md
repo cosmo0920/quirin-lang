@@ -8158,6 +8158,23 @@ own anchor here.
     `tests/loader_abi.rs`;
     [report](../reports/fq-44-abi-duplicate-typedef-reading/README.md).
 
+    **Amended by card ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING (contract
+    specification C04.1 item 3): a typedef body the reader does not commit to
+    records every name it declares as unread.** `read_typedef_declarator`
+    answers nothing for a body it does not recognise (`typedef int k_t[4];`,
+    `typedef int (*k_t)[4];`, a declarator list ending in punctuation) and
+    reads only the last name of a declarator list, and such a name used to go
+    unrecorded, so a block-scope one never refused a readable file-scope
+    recording of the same name. `read_typedefs` now records each name
+    `unread_typedef_names` finds in such a body (the identifier before each
+    declarator's first suffix, over-approximated where a `(` could group or
+    list parameters) as `TypedefTarget::Unresolved`, which refuses every
+    composition it joins (`abi-unreadable-declaration`). **Do not** skip a
+    body the reader cannot parse. `QCore.DuplicateTypedefReading`
+    (`an_unrecognised_recording_refuses`, `recording_only_withdraws`; vectors
+    table `read_shadowed`); tests `tests/loader_abi.rs`;
+    [report](../reports/abi-typedef-unread-shape-shadowing/README.md).
+
 <a id="constraint-12v"></a>
 
 12v. **A pointer to a pointer to const is `ptr<mut, ptr<const, u8>>`, and a
