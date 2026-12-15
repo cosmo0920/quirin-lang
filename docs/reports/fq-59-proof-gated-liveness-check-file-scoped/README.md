@@ -186,3 +186,9 @@ not take.
 | `cargo fmt --all -- --check` | 0 | |
 | `gate_slot.py build -- cargo clippy -p qcore-compiler --all-targets -- -D warnings` | 0 | |
 | `CARGO_TARGET_DIR=private/win-target gate_slot.py build -- cargo clippy -p qcore-compiler --all-targets --target x86_64-pc-windows-msvc --keep-going -- -D warnings` | 0 | Windows target |
+| `gate_slot.py lean -- python3 scripts/check_lean_audits.py` | 0 | 673 audits passed (proof/ unchanged) |
+| `gate_scope.py --base 3c96189ec --out private/gate` (scoped, on `21d376714`) | stopped | Steps that ran: submodules 0, fmt 0, clippy-qcore-audit 0, clippy-qcore-compiler 0, python 0 (933 tests OK). The rust-suite step (targets `qcore-audit::test::rule_switch_entry_points`, `qcore-compiler::test::ct_corpus`, `qcore-compiler::test::proof_leg_digests`) waited about 60 minutes in the shared audit queue without starting, so the card stopped it as its brief directs. |
+| `gate_slot.py build -- cargo test … -p qcore-compiler --test ct_corpus --test proof_leg_digests` | 0 | Same targets run directly: 9 + 3 passed |
+| `gate_slot.py build -- cargo test … -p qcore-audit --test rule_switch_entry_points` | 0 | 4 passed |
+
+The supervisor runs the Rust suite on the merged tip.
