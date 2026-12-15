@@ -842,6 +842,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-48-borrow-created-inserted-child](fq-48-borrow-created-inserted-child/README.md) | FQ-48: BORROW-CREATED-INSERTED-CHILD |
 
+| [fq-49-fb-thread-pool-flush-signature-drift](fq-49-fb-thread-pool-flush-signature-drift/README.md) | FQ-49: FB-THREAD-POOL-FLUSH-SIGNATURE-DRIFT |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq10-integration](fq10-integration/README.md) | FQ10-INTEGRATION: FQ-40 to FQ-44 and ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING |

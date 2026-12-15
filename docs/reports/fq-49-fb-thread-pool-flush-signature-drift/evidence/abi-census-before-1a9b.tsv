@@ -1,0 +1,23 @@
+private/fq49-pp-1a9b/flb_output.c.i	flb_output_thread_pool_flush	withdrawn:abi-arity-disagreement
+private/fq49-pp-1a9b/flb_output.c.i	flb_output_thread_result_fallback_pop	agreed
+private/fq49-pp-1a9b/flb_output.c.i	flb_task_retry_destroy	agreed
+private/fq49-pp-1a9b/flb_output.c.i	flb_task_route_cancel_deferred	agreed
+private/fq49-pp-1a9b/flb_output.c.i	flb_task_route_complete	agreed
+private/fq49-pp-1a9b/flb_output.c.i	flb_task_route_defer	agreed
+private/fq49-pp-1a9b/flb_output.c.i	flb_task_route_queue	agreed
+private/fq49-pp-1a9b/flb_output.c.i	flb_task_route_resume	agreed
+private/fq49-pp-1a9b/flb_output.c.i	flb_task_users_dec	agreed
+private/fq49-pp-1a9b/flb_output.c.i	flb_task_users_inc	agreed
+private/fq49-pp-1a9b/flb_output_thread.c.i	flb_output_thread_pool_flush	withdrawn:abi-arity-disagreement
+private/fq49-pp-1a9b/flb_output_thread.c.i	flb_output_thread_result_fallback_pop	agreed
+private/fq49-pp-1a9b/flb_output_thread.c.i	flb_task_retry_destroy	agreed
+private/fq49-pp-1a9b/flb_output_thread.c.i	flb_task_route_cancel_deferred	agreed
+private/fq49-pp-1a9b/flb_output_thread.c.i	flb_task_route_complete	agreed
+private/fq49-pp-1a9b/flb_output_thread.c.i	flb_task_route_defer	agreed
+private/fq49-pp-1a9b/flb_output_thread.c.i	flb_task_route_queue	agreed
+private/fq49-pp-1a9b/flb_output_thread.c.i	flb_task_route_resume	agreed
+private/fq49-pp-1a9b/flb_output_thread.c.i	flb_task_users_dec	agreed
+private/fq49-pp-1a9b/flb_output_thread.c.i	flb_task_users_inc	agreed
+--- totals
+agreed	18
+withdrawn:abi-arity-disagreement	2
