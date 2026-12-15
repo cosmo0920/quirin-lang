@@ -756,6 +756,10 @@ mod loop_sites;
 #[path = "ledger_append_region.rs"]
 mod append_region;
 
+/// Card FQ-45: the two backlog signedness sites, bound to `QCore.LedgerSignedness`.
+#[path = "ledger_signedness.rs"]
+mod signedness;
+
 // ---------------------------------------------------------------------------
 // FB-LEDGER-MEM-BUF-LIMIT-BOUND: the pause/resume shapes of `mem_buf_limit`.
 // ---------------------------------------------------------------------------

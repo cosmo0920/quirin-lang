@@ -834,6 +834,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-44-abi-duplicate-typedef-reading](fq-44-abi-duplicate-typedef-reading/README.md) | FQ-44: a typedef name recorded twice composes to one exact reading |
 
+| [fq-45-fb-ledger-signedness-sites](fq-45-fb-ledger-signedness-sites/README.md) | FQ-45: checked readings of the two backlog signedness sites |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq10-integration](fq10-integration/README.md) | FQ10-INTEGRATION: FQ-40 to FQ-44 and ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING |
