@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1117
+  "named_followups": 1119
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -6829,11 +6829,11 @@
   "note": "providers/ is a separate Cargo workspace, excluded from the core workspace; P01 verified empirically that the core workspace builds and passes its full suite with providers/ moved out of the tree."
  },
  "validation": {
-  "note": "Landing integrate/fq6 (FQ-21..FQ-25). USER DECISIONS 2026-12-13/14: \"Use Claude subagents for the remaining cards up to 5 cards\"; \"Land it when the gate passes and clean up\". Contents: FQ-21 (rule 61b), FQ-22 (rule 68a), FQ-23 (rule 10za), FQ-24 (K5-BUILTIN-EXPECT-ROOT-CLOSURE, rule 5b), FQ-25 (rule 122); merged with --no-ff onto main 24d4db098; legacy_call_argument_access.rs (61a/61b composition), lib.rs, rule_entry_points.rs, adversarial_never_safe.json and the bindings.json declaration-reader digest resolved by hand; integration fix d9fcdad65 (rule 61b withheld inside hook H-U). First full landing gate on c4f0c4720 failed access_path_positions (FQ-11 x FQ-24, an intended move); fixed by 364a26373 and 677b939ef (verdict lock, two rows Unknown -> Safe under rule 5b). Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on 677b939ef (raw record private/fq6-gates/full2/gate.json): Rust 782 units / 828 summaries, 11300 passed, 0 failed, 25 ignored; provider tests 224 passed, 0 failed, 1 ignored; provider fmt, Clippy, package build/verify exit 0; fmt, Clippy and both reevaluation examples exit 0; Lean 673 audits; Python 933 tests with the one expected Lean-count matrix failure, rerun on the records tip with QUIRIN_LANDING_GATE=1 after regenerating the matrix. land.py publish is owed.",
-  "workspace_tests": 11300,
+  "note": "Landing integrate/fq7 (R12H-NARROW, FQ-26..FQ-29). USER DECISIONS 2026-12-13/14: \"Use Claude subagents for the remaining cards up to 5 cards\"; \"Land it when the gate passes and clean up\"; \"Yes, make a card to narrow rule 12h (3)\". Merged with --no-ff onto main 3c96189ec; LegacyCfg literals (pass_guarded_sites beside the CB fields), legacy_c.rs if-arm hook order, rule 5h.md, adversarial_never_safe.json and rule_entry_points.rs resolved by hand; no digest moved. Recorded FQ-26 x CB-2 precision interaction registered as CB2-PLANNED-GUARD-NODES. Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on a43d5c274 (raw record private/fq7-gates/full/gate.json): Rust 787 units / 833 summaries, 11335 passed, 0 failed, 25 ignored; provider tests 224 passed, 0 failed, 1 ignored; provider fmt, Clippy, package build/verify exit 0; fmt, Clippy and both reevaluation examples exit 0; Lean 676 audits; Python 933 tests with the one expected Lean-count matrix failure, rerun on the records tip with QUIRIN_LANDING_GATE=1 after regenerating the matrix. land.py publish is owed.",
+  "workspace_tests": 11335,
   "provider_tests": 224,
   "python_evidence_validator_tests": 933,
-  "lean_audits": 673,
+  "lean_audits": 676,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -6850,6 +6850,7 @@
    "AuditAtomicSourceRoute.lean",
    "AuditAuditComposition.lean",
    "AuditBacklogLedger.lean",
+   "AuditBareConnectiveNullLeaf.lean",
    "AuditBitCountBuiltins.lean",
    "AuditBitCountEntryPremise.lean",
    "AuditBitCountPaths.lean",
@@ -7255,6 +7256,7 @@
    "AuditPackageTemplateBinding.lean",
    "AuditParenthesisedCallee.lean",
    "AuditParenthesisedMemberOperand.lean",
+   "AuditPassCorrelatedLoop.lean",
    "AuditPipeDesugaring.lean",
    "AuditPlatformSymbolAlias.lean",
    "AuditPluginNeutralOverlap.lean",
@@ -7461,6 +7463,7 @@
    "AuditTransferability.lean",
    "AuditTransparentUnionReader.lean",
    "AuditTwoDerivationAdmission.lean",
+   "AuditTypeGroupNestedDeclarator.lean",
    "AuditTypeGroupQualifiedPointer.lean",
    "AuditTypeQueryAndScalarForget.lean",
    "AuditTypeQueryPositions.lean",
@@ -7513,9 +7516,9 @@
   "reevaluation_followup_exit": 0,
   "cargo_fmt": "clean",
   "cargo_clippy": "clean",
-  "standing_gate": "full landing gate on 677b939ef (base 56f0bf31b): Rust 782 units, 11300 passed, 0 failed, 25 ignored; providers 224 passed, 1 ignored; Lean 673 audits; Python 933 with the expected Lean-count matrix failure, rerun after regeneration; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
+  "standing_gate": "full landing gate on a43d5c274 (base 56f0bf31b): Rust 787 units, 11335 passed, 0 failed, 25 ignored; providers 224 passed, 1 ignored; Lean 676 audits; Python 933 with the expected Lean-count matrix failure, rerun after regeneration; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
   "full_language_conformance": false,
-  "measurement_provenance": "integrator_supplied (docs/reports/fq6-integration/integration/gate.json)"
+  "measurement_provenance": "integrator_supplied (docs/reports/fq7-integration/integration/gate.json)"
  },
  "named_followups": [
   {
@@ -11283,8 +11286,8 @@
   {
    "id": "LOOP-GENERATION-COUNTER-CORRELATION",
    "title": "An acquisition guarded by a loop counter (`if (pass == 1) p = malloc(n)`) is read as re-executable: extra leak leaves in rd_kafka_snappy_java_uncompress",
-   "why": "Found by CG04-LOOP-SITE-GENERATIONS (gateway rule 11a). The flow does not relate a guard on a loop counter to the iteration, so an acquisition only the first pass runs (`for (pass = 1; pass <= 2; pass++) { ... if (pass == 1) outbuf = rd_malloc(uof); }`, snappy.c:1705) is re-acquired on the abstract second pass and its earlier generation is reported leaking at four exits (snappy.c:1680, 1694, 1712, 1721) where the source frees or returns the one buffer. The function was already provisional Unsafe on real leaks (pass-2 `return NULL` at 1648 and 1660 without freeing `outbuf`); the four new leaves are the flow's imprecision, not source leaks, and are not presented as upstream defects. `rd_kafka_sasl_safe_string` (`if (pass == 0) d = safe = rd_malloc(...)`) and, once rule 10x admits its condition, `rd_gz_decompress` (`if (pass == 1) ... decompressed = rd_malloc(...)`) take a rule-11a refusal instead. DISCHARGE: a counted-loop fact that decides a `pass == k` guard per iteration (or a recorded decision to keep the reading), re-measured. AMENDED (LOOP-REACQUISITION-LEAK-ACCUSATION, gateway rule 42): at base 82ec0e80b the four earlier-generation leaves of rd_kafka_snappy_java_uncompress (:1680, :1694, :1712, :1721) are withdrawn under the function's rule-11a refusal at :1705 (the re-acquisition is now refused); the pass guard still keeps the current generation live at :1648, :1660 and :1701, which stay provisional Unsafe. DISCHARGE unchanged.",
-   "source": "docs/reports/archive/gateway-and-clang/cg04-loop-site-generations/README.md, docs/reports/archive/language-and-tooling/loop-reacquisition-leak-accusation/README.md",
+   "why": "Found by CG04-LOOP-SITE-GENERATIONS (gateway rule 11a). The flow does not relate a guard on a loop counter to the iteration, so an acquisition only the first pass runs (`for (pass = 1; pass <= 2; pass++) { ... if (pass == 1) outbuf = rd_malloc(uof); }`, snappy.c:1705) is re-acquired on the abstract second pass and its earlier generation is reported leaking at four exits (snappy.c:1680, 1694, 1712, 1721) where the source frees or returns the one buffer. The function was already provisional Unsafe on real leaks (pass-2 `return NULL` at 1648 and 1660 without freeing `outbuf`); the four new leaves are the flow's imprecision, not source leaks, and are not presented as upstream defects. `rd_kafka_sasl_safe_string` (`if (pass == 0) d = safe = rd_malloc(...)`) and, once rule 10x admits its condition, `rd_gz_decompress` (`if (pass == 1) ... decompressed = rd_malloc(...)`) take a rule-11a refusal instead. DISCHARGE: a counted-loop fact that decides a `pass == k` guard per iteration (or a recorded decision to keep the reading), re-measured. AMENDED (LOOP-REACQUISITION-LEAK-ACCUSATION, gateway rule 42): at base 82ec0e80b the four earlier-generation leaves of rd_kafka_snappy_java_uncompress (:1680, :1694, :1712, :1721) are withdrawn under the function's rule-11a refusal at :1705 (the re-acquisition is now refused); the pass guard still keeps the current generation live at :1648, :1660 and :1701, which stay provisional Unsafe. DISCHARGE unchanged. AMENDED by FQ-28 (gateway rule 11aa, base 7990ad584): a re-acquisition only the first pass of a counted loop for (V = 0; V < N; V++) (literal N <= 127) runs, under the true arm of V == 0, 0 == V or !V, is now refused by name instead of reported as a leak, so rd_kafka_sasl_safe_string takes rule 11aa's refusal (predicted on the routes, not measured). What remains is the correlation itself (deciding a pass == k guard per iteration, so the second acquisition is infeasible and the one object is followed precisely) and the shapes rule 11aa's premises decline, among them rd_kafka_snappy_java_uncompress's for (pass = 1; pass <= 2; pass++) { ... if (pass == 1) ... }.",
+   "source": "docs/reports/archive/gateway-and-clang/cg04-loop-site-generations/README.md, docs/reports/archive/language-and-tooling/loop-reacquisition-leak-accusation/README.md, docs/reports/fq-28-pass-correlated-loop-allocation/README.md",
    "recorded_by": "CG04-LOOP-SITE-GENERATIONS"
   },
   {
@@ -13392,20 +13395,6 @@
    "recorded_by": "BUILTIN-EXPECT-NULL-TEST"
   },
   {
-   "id": "BARE-CONNECTIVE-NULL-LEAF-REFINEMENT",
-   "title": "A call-free connective or `?:` with a null leaf is accepted without refining the leaf, and accuses a leak no path has",
-   "why": "Registered by BUILTIN-EXPECT-NULL-TEST. With a nullable owned `p = k_alloc(n)`, the bare `if (!p && n) { return; } if (!p) return; k_free(p);`, `return (p != 0) ? p : 0;` and `return p ? p : 0;` each report a leak (provisional Unsafe) although every path releases or returns `p` or holds nothing; the same tests under `__builtin_expect` are desugared by rule 5h and decided Safe (fixture in crates/qcore-c-gateway/tests/builtin_expect_null_test.rs). An older whole-condition route admits the call-free connective (and the pointer `?:` return) as neutral, keeping both edges without the null leaf's refinement. Not sized on the runs. DISCHARGE: census the corpus and current runs for such conditions; then lower a call-free connective or `?:` whose leaves include a null test through rule 5h's edges (or refuse it), with fixtures, Lean parity and a measurement showing no Safe move without a discharged obligation.",
-   "source": "docs/reports/archive/language-and-tooling/builtin-expect-null-test/README.md",
-   "recorded_by": "BUILTIN-EXPECT-NULL-TEST"
-  },
-  {
-   "id": "LOOP-NULL-STORE-AFTER-RELEASE",
-   "title": "A null store after a release inside a loop does not reach the back edge, and the loop accuses a double release",
-   "why": "Registered by BUILTIN-EXPECT-NULL-TEST. With a nullable owned `p = k_alloc(n)`, `while (p != 0) { k_free(p); p = 0; }` reports a double release, and `for (i = 0; i < 2; i++) { if (p != 0) { k_free(p); p = 0; } }` a double release and a leak, although after the store the test fails on every path; the straight-line `k_free(p); p = 0; if (p != 0) k_free(p);` is Safe. Wrapped and bare tests agree, so the wrapper is not involved. Not sized on the runs. DISCHARGE: census the runs for a release followed by a null store of the same name inside a loop; then carry the store's null fact across the back edge (or refuse the site), with fixtures, Lean parity and a measurement.",
-   "source": "docs/reports/archive/language-and-tooling/builtin-expect-null-test/README.md",
-   "recorded_by": "BUILTIN-EXPECT-NULL-TEST"
-  },
-  {
    "id": "OUT-PARAMETER-ENUM-RESULT-CLASSES",
    "title": "Rule 11r(4)'s exit-specific reading admits only an int result with literal returns",
    "why": "OUT-PARAMETER-BODY-SUMMARY's census: of the 127 functions storing through an uncontracted out slot, 26 return only integer literals and so reach rule 11r(4) and 11r(6); 40 return `rd_kafka_resp_err_t` (enumerator returns such as RD_KAFKA_RESP_ERR_NO_ERROR, not literals after preprocessing) and 4 `rd_kafka_error_t *`. DISCHARGE: an exit-specific reading over an enumeration-typed result whose every return is an enumerator of that type (classes keyed by the enumerator's value, the consumer's decided test extended to enumerator constants), with Lean parity, or a record that these stay refused.",
@@ -14292,12 +14281,6 @@
    "recorded_by": "OWNED-CONSTRUCTOR-OUT-PARAMETER-DELIVERY"
   },
   {
-   "id": "PASS-CORRELATED-LOOP-ALLOCATION",
-   "title": "A loop that allocates only on its first pass reports a provisional re-acquisition leak",
-   "why": "LATER-DECLARATOR-INITIALISER-UNREAD: the chained-assignment scram fixture (crates/qcore-c-gateway/tests/chained_assignment.rs `the_scram_shape_withdraws_the_leak_and_does_not_become_safe`, the shape of librdkafka rdkafka_sasl_scram.c:214-249 rd_kafka_sasl_safe_string, `for (pass = 0; pass < 2; pass++) { ... if (pass == 0) d = safe = alloc(); }`) was Unknown only because its declaration `char *safe = 0, *d = 0;` was refused. Read one per statement (rule 74k) it is Unsafe on a leak at the allocation: the loop does not correlate `pass == 0` with the allocation, so it keeps a path that allocates twice over a held `safe`. That is not a leak in C, and the one-per-statement spelling had the same verdict at the base. The function is not among the opt-in route's rows on 046accf6. DISCHARGE: a counted-loop or flag correlation that bounds the allocation to one pass, or a refusal that names the uncorrelated re-acquisition instead of a leak; re-pin the fixture. PRIORITY0-ATTRIBUTION measured it on the pinned routes: librdkafka rdkafka_sasl_scram.c rd_kafka_sasl_safe_string and its unit go Unknown -> Unsafe on corpus and twelve-home between 2c07390b6 and 9aed1913a (placed between SP9's tip 2aaf3a585 and 4be28c3cd by the corpus figures, Unsafe 12 -> 13), a provisional Unsafe and not an upstream defect. The same row was the CURRENT-UNSAFE-TRIAGE modelling defect CHAINED-ASSIGNMENT-INNER-DESTINATION withdrew at 556460e31.",
-   "source": "docs/reports/archive/language-and-tooling/later-declarator-initialiser/README.md, docs/reports/archive/language-and-tooling/priority0-remeasurement/README.md"
-  },
-  {
    "id": "LATER-DECLARATOR-PIECE-CLANG-NODE",
    "title": "Split declarators are lowered without a Clang node, so casts, non-literal scalars and nested declarations stay refused",
    "why": "LATER-DECLARATOR-INITIALISER-UNREAD (rule 74k) lowers each init-declarator as its declaration written alone, but a piece has no Clang node of its own (node matching is by line and exact tokens), so the split declines an initialiser that spells a cast other than the null constant (rule 12h's repair is node-matched; e.g. rd_kafka_topic_cmp_rkt `rd_kafka_topic_t *rkt_a = (void *)_a, *rkt_b = (void *)_b;`, still Unknown) and a scalar initialiser that is not a numeric literal (rule 11b's pointer truth-value repair), and node-matched admissions are not asked for any piece. Declarations in a `for` clause and in a statement expression are not split. DISCHARGE: give each piece its VarDecl's node (or a synthetic one-declarator DeclStmt the typed readers accept), lift the two declines, extend the split to `for` clauses; measure the corpus.",
@@ -14612,13 +14595,6 @@
    "id": "RETURN-FAMILY-RESOLVED-QUALIFIED-CAST",
    "title": "`legacy_return_family::is_cast_group` does not resolve a qualified pointer cast group",
    "why": "TYPE-GROUP-QUALIFIED-POINTER found (report §1) that crates/qcore-c-gateway/src/legacy_return_family.rs `cast_target` (behind `is_cast_group` and family K's `cast_call`) resolves a group only as resolved words followed by trailing `*`s, so `( long * const )` is never a resolved cast. The direction is refusing: rule 74h then reads a `*` or `&` after it as undecided and keeps both readings' refusals, family S reads `( long * const ) ( x )` as a call and refuses, and family K refuses `return ( T * const ) f ( x );`. Rule 74u deliberately kept this reading, because resolving the group would admit more (a starred may-bind root after it would need only the cast reading's count, and family K would take an `Owned` result under a qualified pointer cast). DISCHARGE: let `cast_target` read `POINTER_QUALIFIERS` after each `*` (the shape of rule 74u's `type_group`) only with a proof that each newly admitted reading is sound (a cast to a qualified pointer type converts the value as the unqualified type does, C11 6.5.4p5 and 6.7.3p5), pin the admissions end to end and measure, or show no such return reaches family S or K.",
-   "source": "docs/reports/archive/gateway-and-clang/type-group-qualified-pointer/README.md",
-   "recorded_by": "TYPE-GROUP-QUALIFIED-POINTER"
-  },
-  {
-   "id": "TYPE-GROUP-NESTED-DECLARATOR",
-   "title": "`cast_semantics::type_group_open` does not read a nested abstract declarator, `_Atomic ( T )` or an attribute",
-   "why": "TYPE-GROUP-QUALIFIED-POINTER found (report §1) that crates/qcore-c-gateway/src/cast_semantics.rs `type_group_open` still reads no group holding parentheses or brackets: a pointer to an array or a function (`( int ( * ) [ 4 ] )`, `( void ( * ) ( void ) )`), the `_Atomic ( T )` specifier, `__typeof__ ( x )` and `__attribute__ ( ( ... ) )`. Its nearest-`(` search finds the inner group, which is no type name. Rule 74r's reading through groups, rule 74m's through count and rule 12h(4)'s member count stop at such a group, the same admitting direction rule 74u closed for qualifiers (for example `**(int (*)[4])p` through a null untracked `p` makes no base). DISCHARGE: read the C11 6.7.7 direct abstract declarator in `type_group_open` (balanced groups, keeping the only-refuses-more direction of every caller, `QCore.TypeGroupQualifiedPointer.the_fix_only_refuses_more`), or show no such cast reaches family S; pin and measure.",
    "source": "docs/reports/archive/gateway-and-clang/type-group-qualified-pointer/README.md",
    "recorded_by": "TYPE-GROUP-QUALIFIED-POINTER"
   },
@@ -15258,6 +15234,48 @@
    "why": "FQ-22 (rule 68a) reads only a formal declared exactly `A NAME` through an agreeing `typedef SPEC * A;` with a scalar `SPEC` (typed_field_access.rs::read_parameters). Two readings of the same synonym remain: (1) a block-scope local `A NAME;` (read_locals/read_declaration) still has no scalar element (`flb_sds_t s;`, `cfl_sds_t buf;` are common in Fluent Bit), and (2) a formal or local `T_p p` with `typedef struct T *T_p;` still has declared type Opaque where `struct T *p` has RecordPointer(T). Both are C11 6.7.8p3 synonym readings over the same consumers, but their verdict movement on the corpus route is unmeasured. DISCHARGE: extend rule 68a's reading to locals and to record pointees (or record a measured reason not to), with Lean parity in QCore.PointerTypedefFormal, typedef/spelled fixture pairs, and the opt-in `current` route measured before and after.",
    "source": "docs/reports/fq-22-k4-typedef-pointer-formal-arithmetic/README.md",
    "recorded_by": "FQ-22"
+  },
+  {
+   "id": "R12H-PLAIN-NAME-VIEW-AT-ACTUAL",
+   "title": "A punned or unclassified-pointee view of a plain name at a call actual is still admitted, though rule 10k's FL-05 table refuses it",
+   "why": "R12H-NARROW narrowed only rule 12h (3)'s member-place table (round 3) to FL-05's. A probe on its tip (scratch test, not committed) found `int w(struct t *t) { d_len((int *)t); return 0; }` (a punned view of a plain name at a Borrowed actual, FL-05's fixture declarations) Safe; FL-05's typed reader would refuse the cast. The admission is by H-U's plain-name arm (`removable`, every identity-preserving class at a value position) or by hook H-U0 (`hides_an_identity`) after the lexical reader admitted the call; which was not attributed. Rule 12h's original text admits a punned view at a value position, so this is a policy divergence between the two readers of one position, not a measured defect. Not measured on the corpus. DISCHARGE: decide, with the user, whether the plain-name arm and H-U0's re-classification at a call actual share FL-05's table as the member-place arm now does; if so narrow them with Lean parity, migrated pins and a measured arbiter; otherwise record the divergence in rules 12h and 10k as intended.",
+   "source": "docs/reports/r12h-narrow-place-view/README.md",
+   "recorded_by": "R12H-NARROW"
+  },
+  {
+   "id": "BARE-CONNECTIVE-NULL-LEAF-LOOP-POSITIONS",
+   "title": "A call-free `while`/`for`/`do`-`while` connective with a null leaf keeps the neutral reading without refining the leaf",
+   "why": "FQ-26 lowers a call-free `if` connective with a null leaf through rule 5h's edges; loop positions are unchanged. A probe at base and tip: `while (p && n) { k_free(p); p = 0; } k_free(p);` reports a double release, as the single test `while (p != 0)` does (LOOP-NULL-STORE-AFTER-RELEASE's mechanism: the null store after the release does not reach the back edge), so a loop-position lowering shows no benefit until that follow-up lands. DEPENDS ON: LOOP-NULL-STORE-AFTER-RELEASE. DISCHARGE: extend the FQ-26 hook to the loop positions (each exit edge a loop_exit_edge, constraint 5c), with fixtures, Lean parity (QCore.BareConnectiveNullLeaf's facts over every visit, cf. ConditionCallDesugar.every_visit_re_evaluates_the_condition) and a measured route.",
+   "source": "docs/reports/fq-26-bare-connective-null-leaf-refinement/README.md",
+   "recorded_by": "FQ-26"
+  },
+  {
+   "id": "COUNTED-LOOP-CONSTANT-FIRST-ITERATION",
+   "title": "A counted loop whose constant start satisfies its constant bound still has a zero-iteration exit",
+   "why": "Registered by FQ-27 (LOOP-NULL-STORE-AFTER-RELEASE). With a nullable owned p = k_alloc(n), for (i = 0; i < 2; i++) { if (p != 0) { k_free(p); p = 0; } } and for (i = 0; i < 2; i++) { k_free(p); p = 0; } each report one leak at the function's end (provisional Unsafe), although the loop runs twice and releases p on its first iteration: the loop's exit edge is taken as feasible before the first iteration. The same bodies as do ... while (i < 2) loops, or followed by a k_free(p), are Safe (locked rows for_guarded_store, for_untested_store, do_*_store, for_*_then_release). Not sized on the runs. DISCHARGE: decide the first evaluation of a counted loop's condition when the index's initial value and the bound are integer constants and the index is not written before the test (or refuse the exit edge's leak to Unknown), with fixtures, Lean parity and a measurement.",
+   "source": "docs/reports/fq-27-loop-null-store-after-release/README.md",
+   "recorded_by": "FQ-27"
+  },
+  {
+   "id": "LOOP-NULL-STORE-ESCAPE",
+   "title": "A null-accepting consumption after a back-edge null store keeps the custody-conflict reading",
+   "why": "Registered by FQ-27 (LOOP-NULL-STORE-AFTER-RELEASE). FQ-27's release_status reads through a back-edge null store for a release only: release_strips excludes an escape, so a consumption under a Consumed { nullable: true } contract through the same maybe-null binding (for (...) { consume(p); p = NULL; }) still reads the joined status LIVE | ESCAPED and reports a custody conflict, although on the paths where the object is already handed on the name is null. Probed by FQ-27 with an inline k_take contract (resource_consumed(p, nullable)): do { k_take(p); p = 0; i++; } while (i < 2); reports a custody conflict at the consumption and a leak at the exit, identical to the no-store control, while the straight-line k_take(p); is Safe. Not sized on the runs. DISCHARGE: probe it with a nullable consuming contract; if it reproduces, extend release_strips to the escape under the same premises (the escape's custody-conflict and published-object refusals read the stripped status) with Lean parity and controls, or record that no measured site needs it.",
+   "source": "docs/reports/fq-27-loop-null-store-after-release/README.md",
+   "recorded_by": "FQ-27"
+  },
+  {
+   "id": "CAST-TYPE-WORD-NESTED-DECLARATOR",
+   "title": "Rule 74r's `cast_type_word` reads no nested declarator group, so its words are roots of family S's expression",
+   "why": "FQ-29 (rule 74ua) made cast_semantics::type_group_open read a nested abstract declarator group (`( T * ( * ) [ 4 ] )`), so family S's readers walk through it. But legacy_return_family::cast_type_word (rule 74r) still recognises a cast's type word only inside a group of names and `*`s, so the words of a nested group (`T`, `long`, `const`) are read as roots: untracked ones become bases the route cannot discharge, and may-bind ones refuse. End to end every such `return` keeps the return refusal (locked suite crates/qcore-c-gateway/tests/return_family_nested_declarator.rs), and rule 74x's arm_roots keeps the base's refusal for a cast arm through a nested group. Precision only: the reading refuses. DISCHARGE: read a word of a group that type_group_open reads as a type as no root (sharing cast_semantics' reader, never a second detector), then let rule 74x's arm read through a nested group, each with a proof that the admission is sound, Lean parity and measured movement; or a census showing no corpus row it would move.",
+   "source": "docs/reports/fq-29-type-group-nested-declarator/README.md",
+   "recorded_by": "FQ-29"
+  },
+  {
+   "id": "CB2-PLANNED-GUARD-NODES",
+   "title": "An `if` lowered by FQ-26's bare-connective plan is never a CB-2 guard node",
+   "why": "Found at integration of FQ7 (tip a43d5c274). Rule 11qc (CB-2) pairs a second test with a first whose conjuncts entail it, through `guard_nodes` recorded by the CFG builder for an `if` read as a pure conjunction. FQ-26's hook (rule 5h amendment, `bare_connective_null_plan`) lowers a call-free connective with a null leaf through rule 5h's desugaring and returns through the plan branch before `guard_nodes.insert`, so the `if` is never a guard. Probe (docs/reports/fq7-integration/integration/cb2-planned-guard-probe.rs): `nb` released and nulled, then `if (flag == 1 && !nb) { nb = q_maybe_alloc(); if (nb == 0) return -1; } if (flag == 1) { q_nullable_free(nb); }` is Unsafe [leak] on the tip and Safe with the FQ-26 hook disabled; the converse shape `if (flag == 1 && !nb) { alloc; if (flag == 1) free }` is Safe on the tip and Unsafe without FQ-26. Precision only: no Unknown -> Safe, no locked or pinned test moved. DISCHARGE: let CB-2 read a planned `if` as a guard (its `prunable_sites` requires a two-way `first` node; the plan's exit edges must carry the conjunction's truth), with Lean parity in CB-2's model, the probe as a locked control, and both FQ-26's and CB-2's locks unchanged.",
+   "source": "docs/reports/fq7-integration/README.md",
+   "recorded_by": "FQ7-INTEGRATION"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."

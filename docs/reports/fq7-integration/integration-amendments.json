@@ -1,0 +1,19 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "FQ7-INTEGRATION",
+  "base": "3c96189ec",
+  "measured_tip": "a43d5c274",
+  "profiles": [],
+  "increment_paragraph": "**FQ7-INTEGRATION** ([report](../../reports/fq7-integration/README.md)). Landing R12H-NARROW and FQ-26 to FQ-29 found one cross-card precision interaction: FQ-26's bare-connective plan for an `if` returns before CB-2 (rule 11qc) records that `if` as a guard node, so a CB-2 pair whose first test carries a null leaf loses its correlation and the shape returns to its pre-CB-2 provisional leak. No verdict moves towards Safe and no locked or pinned test moved; registered as `CB2-PLANNED-GUARD-NODES`.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "CB2-PLANNED-GUARD-NODES",
+      "operation": "register",
+      "source": "docs/reports/fq7-integration/README.md",
+      "recorded_by": "FQ7-INTEGRATION",
+      "title": "An `if` lowered by FQ-26's bare-connective plan is never a CB-2 guard node",
+      "text": "Found at integration of FQ7 (tip a43d5c274). Rule 11qc (CB-2) pairs a second test with a first whose conjuncts entail it, through `guard_nodes` recorded by the CFG builder for an `if` read as a pure conjunction. FQ-26's hook (rule 5h amendment, `bare_connective_null_plan`) lowers a call-free connective with a null leaf through rule 5h's desugaring and returns through the plan branch before `guard_nodes.insert`, so the `if` is never a guard. Probe (docs/reports/fq7-integration/integration/cb2-planned-guard-probe.rs): `nb` released and nulled, then `if (flag == 1 && !nb) { nb = q_maybe_alloc(); if (nb == 0) return -1; } if (flag == 1) { q_nullable_free(nb); }` is Unsafe [leak] on the tip and Safe with the FQ-26 hook disabled; the converse shape `if (flag == 1 && !nb) { alloc; if (flag == 1) free }` is Safe on the tip and Unsafe without FQ-26. Precision only: no Unknown -> Safe, no locked or pinned test moved. DISCHARGE: let CB-2 read a planned `if` as a guard (its `prunable_sites` requires a two-way `first` node; the plan's exit edges must carry the conjunction's truth), with Lean parity in CB-2's model, the probe as a locked control, and both FQ-26's and CB-2's locks unchanged."
+    }
+  ]
+}
