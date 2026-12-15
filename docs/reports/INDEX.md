@@ -814,6 +814,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-35-openssl-nonnull-argument-premise](fq-35-openssl-nonnull-argument-premise/README.md) | FQ-35: OPENSSL-NONNULL-ARGUMENT-PREMISE |
 
+| [fq-36-auditall-tripwire-controls-uncommitted](fq-36-auditall-tripwire-controls-uncommitted/README.md) | FQ-36: AuditAll's tripwires carry committed controls |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |

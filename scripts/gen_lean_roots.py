@@ -97,15 +97,20 @@ run_elab do
     unless actual == expected do
       throwError "statement detector regression: expected {expected}, got {actual}"
 
-open Lean Meta Elab Command in
-run_elab do
+open Lean Meta in
+/-- The whole-project audit, parameterised by its scopes so that its own
+tripwires can be exercised below. `axiomScope` selects the declarations whose
+axiom closure is checked; `statementScope` the theorems whose statements are
+checked. An audit that checked nothing fails: a refactor that silently empties
+either scope must not pass as a clean audit. -/
+private def auditDeclarations (axiomScope statementScope : Name → Bool) :
+    MetaM (Nat × Nat) := do
   let allowed := #[`propext, `Classical.choice, `Quot.sound]
   let environment ← getEnv
   let mut checked : Nat := 0
   let mut statements : Nat := 0
   for (name, info) in environment.constants.toList do
-    let text := name.toString
-    if text.startsWith "QCore." || text.startsWith "_private.QCore." then
+    if axiomScope name then
       checked := checked + 1
       for dependency in (← collectAxioms name) do
         unless allowed.contains dependency do
@@ -113,16 +118,64 @@ run_elab do
     -- Check public theorems with non-internal names only. Lean-generated
     -- equality helpers contain intentional reflexivity; the axiom check covers them
     -- and private declarations. No reduction/equality tactic is banned here.
-    if text.startsWith "QCore." && !name.isInternalDetail then
+    if statementScope name && !name.isInternalDetail then
       if let .thmInfo theoremInfo := info then
         statements := statements + 1
         if let some issue ← statementIssue? theoremInfo.type then
           throwError "{name}: {issue}"
   if statements == 0 then
     throwError "QCore statement audit checked no theorems"
-  logInfo m!"QCore statement audit: {statements} public theorems checked for self-equality and exact assumed conclusions"
   if checked == 0 then
     throwError "QCore axiom audit checked no declarations"
+  return (checked, statements)
+
+open Lean Meta in
+/-- The audit's failure message, or `none` when it passed. -/
+private def auditFailure? (run : MetaM (Nat × Nat)) : MetaM (Option String) := do
+  try
+    discard run
+    return none
+  catch error =>
+    return some (← error.toMessageData.toString)
+
+-- Exercise the empty-count tripwires on scopes that select nothing, and the
+-- passing path on a scope that selects one known theorem. A tripwire that no
+-- longer fires fails this file, so the counts reported below stay guarded.
+open Lean Meta in
+run_meta do
+  let empty : Name → Bool := fun _ => false
+  let one : Name → Bool := fun name => name == ``Nat.add_zero
+  let cases : Array ((Name → Bool) × (Name → Bool) × Option String) := #[
+    (empty, one, some "QCore axiom audit checked no declarations"),
+    (one, empty, some "QCore statement audit checked no theorems"),
+    (empty, empty, some "QCore statement audit checked no theorems"),
+    (one, one, none)]
+  for (axiomScope, statementScope, expected) in cases do
+    let actual ← auditFailure? (auditDeclarations axiomScope statementScope)
+    unless actual == expected do
+      throwError "audit tripwire regression: expected {expected}, got {actual}"
+
+-- The audit runs under `-DwarningAsError=true` (scripts/check_lean_audits.py), as
+-- the library builds under proof/lakefile.toml's `warningAsError = true`. Refuse
+-- a run without it, and check that a warning is in fact escalated to an error.
+open Lean Elab Command in
+run_cmd do
+  unless warningAsError.get (← getOptions) do
+    throwError "audit run without warningAsError; run it as scripts/check_lean_audits.py does"
+  let saved := (← get).messages
+  logWarning "warningAsError control probe"
+  let probe := (← get).messages
+  modify fun state => { state with messages := saved }
+  unless probe.hasErrors do
+    throwError "warningAsError control: a warning was not escalated to an error"
+
+open Lean Meta in
+run_meta do
+  let (checked, statements) ← auditDeclarations
+    (fun name => name.toString.startsWith "QCore." ||
+      name.toString.startsWith "_private.QCore.")
+    (fun name => name.toString.startsWith "QCore.")
+  logInfo m!"QCore statement audit: {statements} public theorems checked for self-equality and exact assumed conclusions"
   logInfo m!"QCore axiom audit: {checked} declarations checked; only standard logical axioms"
 '''
 
