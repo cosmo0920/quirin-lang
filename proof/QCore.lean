@@ -436,6 +436,7 @@ import QCore.OpaqueCallbackSlots
 import QCore.OpensslBioReaders
 import QCore.OpensslBioSlots
 import QCore.OpensslCalleeShapes
+import QCore.OpensslClientCertEngine
 import QCore.OpensslContractPlugin
 import QCore.OpensslExDataPremise
 import QCore.OpensslFreeIndirectCallbacks

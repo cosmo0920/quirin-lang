@@ -1223,6 +1223,17 @@ theorem teardown_formulas_wf :
     wf builtinTeardownFormula = true ∧ wf loadedTeardownFormula = true ∧
       wf unstatedReleasedFreeFormula = true := by decide
 
+/-- Card OPENSSL-CLIENT-CERT-ENGINE-SETTER: the library-value premise of a
+call that runs the slots of an ENGINE it is handed, and the loaded-module
+premise stated over those slots. -/
+def builtinEngineFormula : Raw := (.quant "f" (.app1 "slots" (.app2 "of" (.const "ENGINE") (.app0 "args"))) (.bin .imp (.bin .mem (.app0 "f") (.app0 "library")) (.bin .mapsTo (.app0 "f") (.app0 "inert"))))
+
+def loadedEngineFormula : Raw := (.quant "f" (.app1 "slots" (.app2 "of" (.const "ENGINE") (.app0 "args"))) (.bin .imp (.bin .mem (.app0 "f") (.app0 "loaded")) (.bin .conj (.bin .mapsTo (.app0 "f") (.app0 "inert")) (.quant "g" (.app2 "in_turn" (.app0 "f") (.bin .union (.app0 "args") (.app0 "created"))) (.bin .mem (.app0 "g") (.bin .union (.app0 "library") (.app0 "loaded")))))))
+
+set_option maxRecDepth 8192 in
+theorem engine_formulas_wf :
+    wf builtinEngineFormula = true ∧ wf loadedEngineFormula = true := by decide
+
 -- Card SP4-SYMBOLIC-LIBEVENT-PREMISES: with the SP4 rows the table's lookup
 -- exceeds the default depth here too; the proof is unchanged.
 set_option maxRecDepth 8192 in

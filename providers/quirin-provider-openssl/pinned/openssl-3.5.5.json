@@ -183,6 +183,10 @@
    "declaration": "int ENGINE_set_finish_function(ENGINE *e, ENGINE_GEN_INT_FUNC_PTR finish_f)",
    "header": "/usr/include/openssl/engine.h"
   },
+  "ENGINE_set_init_function": {
+   "declaration": "int ENGINE_set_init_function(ENGINE *e, ENGINE_GEN_INT_FUNC_PTR init_f)",
+   "header": "/usr/include/openssl/engine.h"
+  },
   "ENGINE_set_pkey_asn1_meths": {
    "declaration": "int ENGINE_set_pkey_asn1_meths(ENGINE *e, ENGINE_PKEY_ASN1_METHS_PTR f)",
    "header": "/usr/include/openssl/engine.h"
@@ -361,6 +365,10 @@
   },
   "SSL_CTX_set_client_cert_cb": {
    "declaration": "void SSL_CTX_set_client_cert_cb(SSL_CTX *ctx, int (*client_cert_cb)(SSL *ssl, X509 **x509, EVP_PKEY **pkey))",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_CTX_set_client_cert_engine": {
+   "declaration": "int SSL_CTX_set_client_cert_engine(SSL_CTX *ctx, ENGINE *e)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_CTX_set_client_hello_cb": {

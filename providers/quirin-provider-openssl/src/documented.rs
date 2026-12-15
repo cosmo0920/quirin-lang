@@ -141,6 +141,22 @@ pub enum Premise {
     /// engine module the library loads from outside the run changes no
     /// custody the caller holds.
     LoadedTeardown,
+    /// Card **OPENSSL-CLIENT-CERT-ENGINE-SETTER**: `requires
+    /// resource_premise(openssl_builtin_engine_functions, …)`
+    /// ([`BUILTIN_ENGINE_STATEMENT`]), the library-value premise beside the
+    /// stated engine slots a call runs on an ENGINE it is handed (not one it
+    /// frees): a function of a built-in engine, which no setter of the run is
+    /// handed, changes no custody the caller holds.
+    BuiltinEngine,
+    /// Card **OPENSSL-CLIENT-CERT-ENGINE-SETTER**: `requires
+    /// resource_premise(openssl_loaded_module_functions, …)` with the
+    /// statement over the slots of the call's ENGINE argument
+    /// ([`LOADED_ENGINE_STATEMENT`]): a function of an engine module the
+    /// dynamic engine loads (reading R8: `#loaded`) changes no custody the
+    /// caller holds and runs no application callback in turn. The one named
+    /// premise the user decided for out-of-run modules (2026-11-21, "Both
+    /// conjuncts"), stated over the engine's slots instead of a teardown.
+    LoadedEngine,
     /// Card **OPENSSL-FREE-INDIRECT-CALLBACKS**: `requires
     /// resource_premise(openssl_builtin_lookup_methods, FORMULA)`, the
     /// library-value premise beside the stated lookup method slots: a
@@ -326,6 +342,31 @@ pub const LOADED_TEARDOWN: &str = "openssl_loaded_module_functions";
 pub const LOADED_TEARDOWN_STATEMENT: &str = "quant all #o in #freed: quant all #f in \
 #teardown(#o): #f in #loaded -> #f |-> #inert && quant all #g in #in_turn(#f, #freed | #args | \
 #created): #g in #library | #loaded";
+
+/// Card **OPENSSL-CLIENT-CERT-ENGINE-SETTER**: the name of the
+/// library-value premise of a call that runs the slots of an ENGINE it is
+/// handed (`SSL_CTX_set_client_cert_engine`'s ENGINE_init and ENGINE_finish).
+pub const BUILTIN_ENGINE: &str = "openssl_builtin_engine_functions";
+
+/// Its statement (C04.18.9). Every callback slot function of an ENGINE the
+/// call is handed that the library defines itself (a built-in engine's)
+/// takes, releases or retains nothing the caller holds.
+pub const BUILTIN_ENGINE_STATEMENT: &str =
+    "quant all #f in #slots(#of(ENGINE, #args)): #f in #library -> #f |-> #inert";
+
+/// Card **OPENSSL-CLIENT-CERT-ENGINE-SETTER**: the statement of
+/// [`LOADED_TEARDOWN`] over the slots of the call's ENGINE argument. Every
+/// such function an engine module the dynamic engine loads defines takes,
+/// releases or retains nothing the caller holds, and every callback it runs
+/// in turn on an object of the call is the library's own or a loaded
+/// module's (USER DECISION 2026-11-21, "Both conjuncts").
+pub const LOADED_ENGINE_STATEMENT: &str = "quant all #f in #slots(#of(ENGINE, #args)): #f in \
+#loaded -> #f |-> #inert && quant all #g in #in_turn(#f, #args | #created): #g in #library | \
+#loaded";
+
+/// Card **OPENSSL-CLIENT-CERT-ENGINE-SETTER**: the engine's init function, a
+/// slot run on an ENGINE a call is handed, never by a free.
+pub const ENGINE_INIT: &str = "engine_st.engine_init";
 
 /// Card **OPENSSL-FREE-REMAINING-INDIRECT-CALLBACKS**: every teardown slot
 /// (a [`SLOTS`] or [`SOURCE_SLOTS`] key run when an object is freed in
@@ -2322,6 +2363,18 @@ pub const SLOTS: &[Slot] = &[
         writers: &["ENGINE_set_destroy_function"],
         not_writers: &[],
     },
+    // Card OPENSSL-CLIENT-CERT-ENGINE-SETTER. ENGINE_add (3.5): an engine's
+    // init function runs on its first functional reference (`e->init(e)`,
+    // crypto/engine/eng_init.c:24-29 at 3.5.5), which
+    // SSL_CTX_set_client_cert_engine takes. Its one writer on the page is
+    // ENGINE_set_init_function (eng_lib.c:229-233); the page's other names
+    // are accounted for by the finish slot's lists.
+    Slot {
+        key: ENGINE_INIT,
+        page: "ENGINE_add",
+        writers: &["ENGINE_set_init_function"],
+        not_writers: &[],
+    },
     // EVP_PKEY_ASN1_METHOD (3.5): "The pkey_free() method helps freeing the
     // internals of pkey", run when a legacy EVP_PKEY whose method this is is
     // freed (evp_pkey_free_legacy, crypto/evp/p_lib.c at 3.5.5).
@@ -2688,6 +2741,18 @@ pub const SOURCE_CITATIONS: &[SourceCitation] = &[
         reading: "stores the function into the engine (line 107) and returns 1; the last \
                   structural reference calls it to enumerate the methods to free \
                   (engine_pkey_asn1_meths_free, lines 123 and 125)",
+    },
+    // Card OPENSSL-CLIENT-CERT-ENGINE-SETTER.
+    SourceCitation {
+        function: "SSL_CTX_set_client_cert_engine",
+        file: "ssl/tls_depr.c",
+        line: 81,
+        reading: "calls ENGINE_init(e) (the engine's init function on its first functional \
+                  reference, crypto/engine/eng_init.c:24-29, its finish function if the \
+                  structural count cannot be raised, line 38) and returns 0 on failure; when \
+                  ENGINE_get_ssl_client_cert_function(e) is NULL calls ENGINE_finish(e) (the \
+                  finish function on the last functional reference, lines 64-69) and returns \
+                  0; otherwise stores the engine in the context (line 92) and returns 1",
     },
 ];
 
@@ -3625,6 +3690,26 @@ const EC_KEY_METHOD_INIT: &[Premise] = &[
 /// context keeps `key` (1) beside `custom_data` (3), the shape's retention
 /// (async_wait.c:54-56 at 3.5.5).
 const WAIT_FD_KEY: &[Premise] = &[Premise::RetainedBy { item: 1, holder: 0 }];
+
+/// Card **OPENSSL-CLIENT-CERT-ENGINE-SETTER**: `SSL_CTX_set_client_cert_engine`
+/// runs the engine's init function (ENGINE_init) and, on its failure path,
+/// its finish function (ENGINE_finish), each handed the engine; a built-in
+/// engine's under [`Premise::BuiltinEngine`], a loaded engine module's under
+/// [`Premise::LoadedEngine`].
+const CLIENT_CERT_ENGINE: &[Premise] = &[
+    Premise::BuiltinEngine,
+    Premise::LoadedEngine,
+    Premise::SlotInvoked {
+        object: 1,
+        slot: ENGINE_INIT,
+        arguments: &[Some(1)],
+    },
+    Premise::SlotInvoked {
+        object: 1,
+        slot: "engine_st.engine_finish",
+        arguments: &[Some(1)],
+    },
+];
 
 /// The context's password slot, `pem_password_cb(buf, size, rwflag, u)`:
 /// four values the callee supplies.
@@ -4944,5 +5029,24 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "1.0.2",
         DOC_1_0_2,
         registers(1, "evp_pkey_method_st.pkey_meth_cleanup"),
+    ),
+    // Card OPENSSL-CLIENT-CERT-ENGINE-SETTER (client_cert_engine.qv): the
+    // engine's init function's setter, documented on the page of its finish
+    // and destroy siblings, and the client certificate engine's setter,
+    // source-derived (user decision 2026-11-21, "Admit pinned source").
+    entry(
+        "ENGINE_set_init_function",
+        "ENGINE_add",
+        "1.1.1",
+        DOC_1_1_1,
+        registers(1, ENGINE_INIT),
+    ),
+    with(
+        "SSL_CTX_set_client_cert_engine",
+        "ssl/tls_depr.c",
+        SOURCE_SERIES,
+        SINCE_3_5_5,
+        Retains { item: 1, holder: 0 },
+        CLIENT_CERT_ENGINE,
     ),
 ];

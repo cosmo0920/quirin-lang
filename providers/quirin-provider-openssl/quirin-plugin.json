@@ -17,6 +17,8 @@
     { "module": "openssl/bio_slots.qv", "functions": ["BIO_meth_set_sendmmsg"], "package": "checkers/openssl-check" },
     { "module": "openssl/bio_slots.qv", "functions": ["BIO_meth_set_recvmmsg"], "package": "checkers/openssl-check" },
     { "module": "openssl/bn.qv", "functions": ["BN_free"], "package": "checkers/openssl-check" },
+    { "module": "openssl/client_cert_engine.qv", "functions": ["ENGINE_set_init_function"], "package": "checkers/openssl-check" },
+    { "module": "openssl/client_cert_engine.qv", "functions": ["SSL_CTX_set_client_cert_engine"], "package": "checkers/openssl-check" },
     { "module": "openssl/engine.qv", "functions": ["ENGINE_free"], "package": "checkers/openssl-check" },
     { "module": "openssl/err.qv", "functions": ["ERR_clear_error"], "package": "checkers/openssl-check" },
     { "module": "openssl/err.qv", "functions": ["ERR_error_string_n"], "package": "checkers/openssl-check" },

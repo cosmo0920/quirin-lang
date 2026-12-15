@@ -55,6 +55,13 @@ const OPENSSL_MODULES: &[(&str, &str)] = &[
         "bio_slots.qv",
         include_str!("../../../providers/quirin-provider-openssl/contracts/openssl/bio_slots.qv"),
     ),
+    // Card OPENSSL-CLIENT-CERT-ENGINE-SETTER.
+    (
+        "client_cert_engine.qv",
+        include_str!(
+            "../../../providers/quirin-provider-openssl/contracts/openssl/client_cert_engine.qv"
+        ),
+    ),
     (
         "engine.qv",
         include_str!("../../../providers/quirin-provider-openssl/contracts/openssl/engine.qv"),
@@ -365,7 +372,16 @@ fn the_openssl_formulas_are_the_lean_definitions() {
         ),
         (
             "openssl_loaded_module_functions",
-            &[("def loadedTeardownFormula : Raw :=", 22)],
+            &[
+                ("def loadedTeardownFormula : Raw :=", 22),
+                // Card OPENSSL-CLIENT-CERT-ENGINE-SETTER: over the slots of
+                // SSL_CTX_set_client_cert_engine's engine.
+                ("def loadedEngineFormula : Raw :=", 1),
+            ],
+        ),
+        (
+            "openssl_builtin_engine_functions",
+            &[("def builtinEngineFormula : Raw :=", 1)],
         ),
         // Card FQ-32 (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): on the four
         // handshake and I/O calls, which state the CT validation slot.
@@ -399,8 +415,9 @@ fn the_openssl_formulas_are_the_lean_definitions() {
         );
     }
     // Card OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS (115); card FQ-32: the
-    // library-value premise on four calls (119 together).
-    assert_eq!(total, 119);
+    // library-value premise on four calls (119); card
+    // OPENSSL-CLIENT-CERT-ENGINE-SETTER: the two engine premises (121 together).
+    assert_eq!(total, 121);
 }
 
 /// Card SP3-SYMBOLIC-FLUENT-BIT-LIBC-PREMISES: the three modules of

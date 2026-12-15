@@ -118,6 +118,9 @@ pub use crate::documented::{
     SourceCitation, SourceNullableArgument, SourceSlot, TEARDOWN_SLOTS, UNSTATED_FREE_STATEMENT,
     UNSTATED_SLOTS, UNSTATED_SLOTS_STATEMENT, nullable_argument,
 };
+pub use crate::documented::{
+    BUILTIN_ENGINE, BUILTIN_ENGINE_STATEMENT, ENGINE_INIT, LOADED_ENGINE_STATEMENT,
+};
 
 /// The crate name a request's translation unit carries.
 pub const CRATE: &str = "quirin-provider-openssl";
@@ -580,6 +583,9 @@ pub fn check_function(module_path: &str, module: &str, function: &str) -> Result
     // through a store's lookups states what they run.
     lookup_reads_audited(documented, LOOKUP_READERS)
         .map_err(|failure| format!("{function}: {failure}"))?;
+    // Card OPENSSL-CLIENT-CERT-ENGINE-SETTER: a call that runs the engine's
+    // init function names what a built-in or loaded engine's functions are.
+    engine_functions_audited(documented).map_err(|failure| format!("{function}: {failure}"))?;
     // Card OPENSSL-SSL-CTX-CALLBACK-SLOTS: every slot the declaration states
     // has every writer its page names declared as its setter.
     for slot in stated_slots(documented) {
@@ -965,6 +971,61 @@ pub fn lookup_reads_audited(
             "states `{LOOKUP_GET_BY_SUBJECT}` without `{BUILTIN_LOOKUP_METHODS}` in the \
              statement of a read"
         ));
+    }
+    Ok(())
+}
+
+/// Card **OPENSSL-CLIENT-CERT-ENGINE-SETTER**: the engine premises stand
+/// exactly where the engine's init function runs.
+///
+/// * An entry invoking [`ENGINE_INIT`] (a call that takes a functional
+///   reference on an ENGINE it is handed) names both
+///   [`Premise::BuiltinEngine`] and [`Premise::LoadedEngine`]: the init
+///   function of a built-in engine or of an engine module the dynamic engine
+///   loads is no setter's value, so the stated slot alone does not cover it.
+/// * An entry naming either engine premise invokes [`ENGINE_INIT`] on the
+///   ENGINE parameter the invocation names, and states the finish slot
+///   there too (the reference it takes may be dropped again inside the call).
+/// * The teardown premises ([`Premise::BuiltinTeardown`],
+///   [`Premise::LoadedTeardown`]) quantify over the call's freed objects, so
+///   they never stand in for the engine premises.
+///
+/// # Errors
+///
+/// The first of these that fails, as the diagnostic text.
+pub fn engine_functions_audited(documented: &DocumentedFunction) -> Result<(), String> {
+    let init = documented
+        .premises
+        .iter()
+        .filter_map(|premise| match premise {
+            Premise::SlotInvoked { object, slot, .. } if *slot == ENGINE_INIT => Some(*object),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    let builtin = documented.premises.contains(&Premise::BuiltinEngine);
+    let loaded = documented.premises.contains(&Premise::LoadedEngine);
+    if !init.is_empty() && !(builtin && loaded) {
+        return Err(format!(
+            "runs the engine's init function `{ENGINE_INIT}` but does not name both \
+             `{BUILTIN_ENGINE}` and `{LOADED_TEARDOWN}` over the engine's slots"
+        ));
+    }
+    if init.is_empty() && (builtin || loaded) {
+        return Err(format!(
+            "names an engine premise but runs no engine's init function `{ENGINE_INIT}`"
+        ));
+    }
+    for object in init {
+        let finish = documented.premises.iter().any(|premise| {
+            matches!(premise, Premise::SlotInvoked { object: o, slot, .. }
+                if *o == object && *slot == "engine_st.engine_finish")
+        });
+        if !finish {
+            return Err(format!(
+                "runs the engine's init function `{ENGINE_INIT}` but not its finish function \
+                 on the same engine"
+            ));
+        }
     }
     Ok(())
 }
@@ -1412,6 +1473,13 @@ pub fn expected_clauses(
             Premise::BuiltinLookupReads => format!(
                 "requires resource_premise({BUILTIN_LOOKUP_METHODS}, {BUILTIN_LOOKUP_READS_STATEMENT})"
             ),
+            // Card OPENSSL-CLIENT-CERT-ENGINE-SETTER.
+            Premise::BuiltinEngine => format!(
+                "requires resource_premise({BUILTIN_ENGINE}, {BUILTIN_ENGINE_STATEMENT})"
+            ),
+            Premise::LoadedEngine => format!(
+                "requires resource_premise({LOADED_TEARDOWN}, {LOADED_ENGINE_STATEMENT})"
+            ),
             Premise::ExDataCallbacks => {
                 format!("requires resource_premise({EX_DATA}, {EX_DATA_STATEMENT})")
             }
@@ -1680,6 +1748,9 @@ mod tests {
             (BUILTIN_TEARDOWN, BUILTIN_TEARDOWN_STATEMENT),
             (LOADED_TEARDOWN, LOADED_TEARDOWN_STATEMENT),
             (BUILTIN_SLOT_CALLBACKS, BUILTIN_SLOT_CALLBACKS_STATEMENT),
+            // Card OPENSSL-CLIENT-CERT-ENGINE-SETTER.
+            (BUILTIN_ENGINE, BUILTIN_ENGINE_STATEMENT),
+            (LOADED_TEARDOWN, LOADED_ENGINE_STATEMENT),
         ] {
             let formula = premise_text(name, statement);
             let prose = format!(
@@ -1720,8 +1791,10 @@ mod tests {
         // OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS: the seven lookup
         // readers name the built-in lookup premise's read statement (115).
         // Card FQ-32: the library-value premise on the four handshake and
-        // I/O calls (119 together).
-        assert_eq!(refused, 119);
+        // I/O calls (119). Card OPENSSL-CLIENT-CERT-ENGINE-SETTER:
+        // SSL_CTX_set_client_cert_engine names the two engine premises (121
+        // together).
+        assert_eq!(refused, 121);
     }
 
     #[test]
@@ -2234,8 +2307,10 @@ mod tests {
         }
         // Card OPENSSL-FREE-REMAINING-INDIRECT-CALLBACKS: ten documented
         // teardown slots (and eight source-derived ones in SOURCE_SLOTS).
-        // Card FQ-32: the CT validation slot.
-        assert_eq!(SLOTS.len(), 88);
+        // Card FQ-32: the CT validation slot. Card
+        // OPENSSL-CLIENT-CERT-ENGINE-SETTER: the engine's init slot (89
+        // together).
+        assert_eq!(SLOTS.len(), 89);
         assert_eq!(SOURCE_SLOTS.len(), 8);
         // Card OPENSSL-UNSTATED-CALLBACK-SLOTS: a ctrl arm stays unstated.
         assert!(slot_writers_declared("ssl_ctx_st.servername_cb", &snapshots).is_err());
@@ -3944,9 +4019,15 @@ mod tests {
             .filter(|entry| module_of(entry.function).0 == "openssl/teardown_slots.qv")
             .collect::<Vec<_>>();
         assert_eq!(setters.len(), 13);
+        // Card OPENSSL-CLIENT-CERT-ENGINE-SETTER: the source citations of
+        // this module's setters (SSL_CTX_set_client_cert_engine is cited from
+        // client_cert_engine.qv).
         assert_eq!(
             setters.iter().filter(|e| e.series == SOURCE_SERIES).count(),
-            SOURCE_CITATIONS.len()
+            SOURCE_CITATIONS
+                .iter()
+                .filter(|c| module_of(c.function).0 == "openssl/teardown_slots.qv")
+                .count()
         );
         // A source-derived entry given a page series, a wider range, another
         // file, or no citation, and a documented entry cited from the source.
@@ -4393,5 +4474,129 @@ mod tests {
             ..*free
         };
         assert!(lookup_reads_audited(&stating, LOOKUP_READERS).is_err());
+    }
+
+    /// Card OPENSSL-CLIENT-CERT-ENGINE-SETTER: the engine's init function's
+    /// setter registers its slot, and the client certificate engine's setter
+    /// (source-derived) states the retention, the init and finish
+    /// invocations on the engine it is handed, and both engine premises.
+    /// Every drift of the module, and every entry the engine audit refuses,
+    /// fails.
+    #[test]
+    fn the_client_cert_engine_setter_runs_the_engine_slots() {
+        let (path, text) = module_of("SSL_CTX_set_client_cert_engine");
+        assert_eq!(path, "openssl/client_cert_engine.qv");
+        for function in ["ENGINE_set_init_function", "SSL_CTX_set_client_cert_engine"] {
+            check_function(path, text, function).unwrap_or_else(|failure| panic!("{failure}"));
+        }
+        let setter = *DOCUMENTED
+            .iter()
+            .find(|entry| entry.function == "SSL_CTX_set_client_cert_engine")
+            .unwrap();
+        assert_eq!(setter.series, SOURCE_SERIES);
+        assert_eq!(
+            source_cited(&setter).unwrap().unwrap().file,
+            "ssl/tls_depr.c"
+        );
+        engine_functions_audited(&setter).unwrap();
+        let init = *DOCUMENTED
+            .iter()
+            .find(|entry| entry.function == "ENGINE_set_init_function")
+            .unwrap();
+        assert_eq!(registered_slots(&init), vec![ENGINE_INIT]);
+        assert_eq!(source_cited(&init), Ok(None));
+        let snapshots: Value = serde_json::from_str(crate::DOC_SNAPSHOTS).unwrap();
+        slot_writers_declared(ENGINE_INIT, &snapshots).unwrap();
+        // The engine audit: an init invocation without both engine premises,
+        // an engine premise with no init invocation, an init invocation with
+        // no finish on the same engine, and the teardown premises in place of
+        // the engine ones all refuse.
+        const FINISH: Premise = Premise::SlotInvoked {
+            object: 1,
+            slot: "engine_st.engine_finish",
+            arguments: &[Some(1)],
+        };
+        const START: Premise = Premise::SlotInvoked {
+            object: 1,
+            slot: ENGINE_INIT,
+            arguments: &[Some(1)],
+        };
+        const B: Premise = Premise::BuiltinEngine;
+        const L: Premise = Premise::LoadedEngine;
+        const REFUSED: [&[Premise]; 6] = [
+            &[B, START, FINISH],
+            &[L, START, FINISH],
+            &[
+                Premise::BuiltinTeardown,
+                Premise::LoadedTeardown,
+                START,
+                FINISH,
+            ],
+            &[B, L, FINISH],
+            &[B, L, START],
+            &[L],
+        ];
+        for premises in REFUSED {
+            assert!(
+                engine_functions_audited(&DocumentedFunction { premises, ..setter }).is_err(),
+                "{premises:?}"
+            );
+        }
+        assert!(
+            engine_functions_audited(&DocumentedFunction {
+                premises: &[B, L, START, FINISH],
+                ..setter
+            })
+            .is_ok()
+        );
+        assert!(engine_functions_audited(&init).is_ok());
+        // The module drifted: the init invocation, the finish invocation,
+        // the retention or a premise dropped; the init registered into the
+        // finish slot; the range widened.
+        for (function, from, to) in [
+            (
+                "SSL_CTX_set_client_cert_engine",
+                "    ensures normal resource_callback_slot_invoked(e, engine_st.engine_init, e);\n",
+                "",
+            ),
+            (
+                "SSL_CTX_set_client_cert_engine",
+                "    ensures normal resource_callback_slot_invoked(e, engine_st.engine_finish, e);\n",
+                "",
+            ),
+            (
+                "SSL_CTX_set_client_cert_engine",
+                "    ensures normal resource_retained_by(e, ctx);\n",
+                "",
+            ),
+            (
+                "SSL_CTX_set_client_cert_engine",
+                "openssl_builtin_engine_functions",
+                "openssl_builtin_teardown_functions",
+            ),
+            (
+                "SSL_CTX_set_client_cert_engine",
+                "#f in #library",
+                "#f in #loaded",
+            ),
+            (
+                "SSL_CTX_set_client_cert_engine",
+                "since \"3.5.5\"",
+                "since \"1.0.0\"",
+            ),
+            (
+                "ENGINE_set_init_function",
+                "engine_st.engine_init, init_f",
+                "engine_st.engine_finish, init_f",
+            ),
+        ] {
+            let start = text.find(&format!("extern fn {function}(")).unwrap();
+            let drifted = format!("{}{}", &text[..start], text[start..].replacen(from, to, 1));
+            assert_ne!(drifted, *text, "{function}: {from}");
+            assert!(
+                check_function(path, &drifted, function).is_err(),
+                "{function}: {from}"
+            );
+        }
     }
 }

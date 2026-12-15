@@ -158,6 +158,12 @@
       "pinned_at": "2026-11-20T18:45:11Z"
     },
     {
+      "function": "ENGINE_set_init_function",
+      "module": "openssl/client_cert_engine.qv",
+      "contract_sha256": "e7c5612a6692d32d6dddc69467fa79fac1d76b63c65f3fe154c250f5106736b1",
+      "pinned_at": "2026-12-14T15:40:40Z"
+    },
+    {
       "function": "ENGINE_set_pkey_asn1_meths",
       "module": "openssl/teardown_slots.qv",
       "contract_sha256": "32e043991801a217a49c32db6aeaab748956a65b9a0e65ad3ecc1b48666a9b5e",
@@ -426,6 +432,12 @@
       "module": "openssl/ssl_ctx.qv",
       "contract_sha256": "4fa5f7da6d9d353c37670e5cf4cef185e3f119037ac86b80fd8454a83c829047",
       "pinned_at": "2026-11-18T09:10:28Z"
+    },
+    {
+      "function": "SSL_CTX_set_client_cert_engine",
+      "module": "openssl/client_cert_engine.qv",
+      "contract_sha256": "229788128a9d94af8e4783aa6680608b25773af3a85c727e5c67fec1c5d5b7af",
+      "pinned_at": "2026-12-14T15:40:40Z"
     },
     {
       "function": "SSL_CTX_set_client_hello_cb",
