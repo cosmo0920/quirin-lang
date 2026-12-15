@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1119
+  "named_followups": 1122
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -6829,11 +6829,11 @@
   "note": "providers/ is a separate Cargo workspace, excluded from the core workspace; P01 verified empirically that the core workspace builds and passes its full suite with providers/ moved out of the tree."
  },
  "validation": {
-  "note": "Landing integrate/fq7 (R12H-NARROW, FQ-26..FQ-29). USER DECISIONS 2026-12-13/14: \"Use Claude subagents for the remaining cards up to 5 cards\"; \"Land it when the gate passes and clean up\"; \"Yes, make a card to narrow rule 12h (3)\". Merged with --no-ff onto main 3c96189ec; LegacyCfg literals (pass_guarded_sites beside the CB fields), legacy_c.rs if-arm hook order, rule 5h.md, adversarial_never_safe.json and rule_entry_points.rs resolved by hand; no digest moved. Recorded FQ-26 x CB-2 precision interaction registered as CB2-PLANNED-GUARD-NODES. Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on a43d5c274 (raw record private/fq7-gates/full/gate.json): Rust 787 units / 833 summaries, 11335 passed, 0 failed, 25 ignored; provider tests 224 passed, 0 failed, 1 ignored; provider fmt, Clippy, package build/verify exit 0; fmt, Clippy and both reevaluation examples exit 0; Lean 676 audits; Python 933 tests with the one expected Lean-count matrix failure, rerun on the records tip with QUIRIN_LANDING_GATE=1 after regenerating the matrix. land.py publish is owed.",
-  "workspace_tests": 11335,
-  "provider_tests": 224,
+  "note": "Landing integrate/fq8 (FQ-30..FQ-34). USER DECISIONS 2026-12-13/14: \"Use Claude subagents for the remaining cards up to 5 cards\"; \"Land it when the gate passes and clean up\". Merged with --no-ff onto main 7fce426f2; OpenSSL provider sources, ssl_io.qv, summed pinned counts (premises 124, SLOTS 89, ex_data 32, slot invocations 81), spec C04.18, rules/12t.md, PremiseFormula.lean and adversarial_never_safe.json resolved by hand; OpenSSL contracts.lock regenerated; integration fixes 8019954f6 (FQ-30 unit tests enter Clang), b2c1390e7 (retention_descriptor lock contracts digest), b45a1084b (Lean header). Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on 6d871af8b (raw record private/fq8-gates/full/gate.json): Rust 789 units / 835 summaries, 11363 passed, 0 failed, 25 ignored; provider tests 227 passed, 0 failed, 1 ignored; provider fmt, Clippy, package build/verify exit 0; fmt, Clippy and both reevaluation examples exit 0; Lean 681 audits; Python 933 tests with the one expected Lean-count matrix failure, rerun on the records tip with QUIRIN_LANDING_GATE=1 after regenerating the matrix. land.py publish is owed.",
+  "workspace_tests": 11363,
+  "provider_tests": 227,
   "python_evidence_validator_tests": 933,
-  "lean_audits": 676,
+  "lean_audits": 681,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -7222,6 +7222,7 @@
    "AuditOpensslBioReaders.lean",
    "AuditOpensslBioSlots.lean",
    "AuditOpensslCalleeShapes.lean",
+   "AuditOpensslClientCertEngine.lean",
    "AuditOpensslContractPlugin.lean",
    "AuditOpensslExDataPremise.lean",
    "AuditOpensslFreeIndirectCallbacks.lean",
@@ -7229,6 +7230,8 @@
    "AuditOpensslFreeTeardownSlots.lean",
    "AuditOpensslHandshakeSlots.lean",
    "AuditOpensslInnerFreesAudit.lean",
+   "AuditOpensslLibraryWrittenSlots.lean",
+   "AuditOpensslLookupHandshakeInvocations.lean",
    "AuditOpensslObjectFreesAudit.lean",
    "AuditOpensslReleasedSlots.lean",
    "AuditOpensslRemainingSetters.lean",
@@ -7239,6 +7242,7 @@
    "AuditOtelProtoObligations.lean",
    "AuditOutParameterBodySummary.lean",
    "AuditOutParameterScalarFramePremise.lean",
+   "AuditOutSlotCallGlobalReach.lean",
    "AuditOutSlotCallWrite.lean",
    "AuditOutSlotCallWriteFresh.lean",
    "AuditOutSlotKeepOrDeliver.lean",
@@ -7343,6 +7347,7 @@
    "AuditResultSet.lean",
    "AuditRetainedBy.lean",
    "AuditRetainingCallMintedName.lean",
+   "AuditRetentionDescriptor.lean",
    "AuditRetentionGuard.lean",
    "AuditRetentionNullConstant.lean",
    "AuditRetentionPath.lean",
@@ -7516,9 +7521,9 @@
   "reevaluation_followup_exit": 0,
   "cargo_fmt": "clean",
   "cargo_clippy": "clean",
-  "standing_gate": "full landing gate on a43d5c274 (base 56f0bf31b): Rust 787 units, 11335 passed, 0 failed, 25 ignored; providers 224 passed, 1 ignored; Lean 676 audits; Python 933 with the expected Lean-count matrix failure, rerun after regeneration; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
+  "standing_gate": "full landing gate on 6d871af8b (base 56f0bf31b): Rust 789 units, 11363 passed, 0 failed, 25 ignored; providers 227 passed, 1 ignored; Lean 681 audits; Python 933 with the expected Lean-count matrix failure, rerun after regeneration; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
   "full_language_conformance": false,
-  "measurement_provenance": "integrator_supplied (docs/reports/fq7-integration/integration/gate.json)"
+  "measurement_provenance": "integrator_supplied (docs/reports/fq8-integration/integration/gate.json)"
  },
  "named_followups": [
   {
@@ -13430,13 +13435,6 @@
    "recorded_by": "OUT-SLOT-CALL-WRITE-ALIASING"
   },
   {
-   "id": "OUT-SLOT-CALL-GLOBAL-REACH",
-   "title": "A call may write a file-scope object that is the caller's out slot without any reaching actual",
-   "why": "Found by OUT-SLOT-CALL-WRITE-ALIASING (rule 11r(8)): the rule reads only a call's actuals, so `int r(char **buf) { *buf = data; reset(); return 0; }` keeps its slot when the caller passes `&g` and `reset` writes the file-scope `g`. That is P-BORROW-FRAME's premise (rule 12y: a call reaches only what its actuals reach), stated for borrowed results but not for out slots. DISCHARGE: census the Safe rows with an out slot bound across a call that may write file-scope objects (bodied callees' global writes, contracted callees with no stated frame), then either poison the slot at such a call or state the premise for out slots in rule 11r(8) and the rows' assumptions.",
-   "source": "docs/reports/archive/language-and-tooling/out-slot-call-write-aliasing/README.md",
-   "recorded_by": "OUT-SLOT-CALL-WRITE-ALIASING"
-  },
-  {
    "id": "SCALAR-FORMS-ADDRESS-DEREF-PLACE",
    "title": "Read `*(&X)` as the named object X in the typed reader",
    "why": "SCALAR-STATEMENT-FORMS' census of the user's current run (fluent-bit 046accf6): 96 `unrecognized assignment destination` readings are `*(&TopicsCnt) = (int32_t)_uva - 1`, the store rd_kafka_buf_read_arraycnt's expansion makes through the address of a scalar local. C11 6.5.3.2p3: `*&E` is `E`. The typed reader's path walk refuses a `&` step, so rule 41 refuses the destination (unread-destination). DISCHARGE: the reader reads `*(&X)` (parentheses and qualifier conversions only) as the place X with X's own class, never as a dereference of a pointer value; Lean parity; a measured re-pin. The same expansions also declare `T *_vp = &X;` (899 readings, refused as a pointer destination), so a function moves only with SCALAR-FORMS-LOCAL-ADDRESS-POINTER.",
@@ -13903,13 +13901,6 @@
    "recorded_by": "OPENSSL-PROVIDER-REMAINING-CALLEES"
   },
   {
-   "id": "OPENSSL-DESCRIPTOR-RETENTION",
-   "title": "SSL_set_fd keeps the caller's descriptor",
-   "why": "SSL_set_fd makes the SSL use (not close) the descriptor; reading it borrowed would hide that the SSL must not outlive the descriptor, and resource_retained_by takes a pointer only. current: 1 pair (Monkey context_new, Unsafe on other diagnostics). DISCHARGE: a retention of a descriptor-kind integer, then the declaration. Size: small vocabulary card.",
-   "source": "docs/reports/archive/contracts-and-premises/openssl-provider-remaining-callees/README.md",
-   "recorded_by": "OPENSSL-PROVIDER-REMAINING-CALLEES"
-  },
-  {
    "id": "OPENSSL-QUEUE-OUT-SLOTS",
    "title": "Out slots receiving pointers the error queue keeps (ERR_peek_last_error_all)",
    "why": "ERR_peek_last_error_all writes into four const char ** slots pointers into the thread's error record; C04.16's derived out slot derives from a parameter, and a borrowed reading would not end the caller's earlier binding of the slot. current: 1 pair (rd_kafka_ssl_last_error_str, 1 other diagnostic). DISCHARGE: an out slot borrowed from a global holder. Size: small vocabulary card.",
@@ -13973,13 +13964,6 @@
    "recorded_by": "OPENSSL-PEM-CALLBACK-ARM"
   },
   {
-   "id": "OPENSSL-CT-VALIDATION-LIBRARY-WRITER",
-   "title": "The CT validation slot has a writer that stores the library's own callback",
-   "why": "SSL_CTX_set_ct_validation_callback (3.5) names SSL_CTX_set_ct_validation_callback and SSL_set_ct_validation_callback (function pointer setters) beside SSL_CTX_enable_ct / SSL_enable_ct, which set the library's own permissive or strict callback, and SSL_CTX_disable_ct / SSL_disable_ct (macros clearing it). A slot's run set is what its declared setters are handed, so a value the library writes itself is never a candidate; the slot stays under openssl_unstated_callback_slots on the handshake and I/O calls. DISCHARGE: a reading of a library-written slot value (a library callback declared by name with its own contract, admitted as a candidate wherever an enable call is reachable, or a premise naming it), the CT setters declared, the invocation stated, Lean beside QCore.OpensslHandshakeSlots (a_library_written_slot_is_never_accepted). Size: small to medium. OPENSSL-REMAINING-HANDSHAKE-SETTERS: the statement of openssl_unstated_callback_slots now names 'the certificate transparency validation callback' explicitly. The discharge drops that phrase from the statement.",
-   "source": "docs/reports/archive/contracts-and-premises/openssl-undeclared-handshake-callbacks/README.md, docs/reports/archive/contracts-and-premises/openssl-remaining-handshake-setters/README.md",
-   "recorded_by": "OPENSSL-UNDECLARED-HANDSHAKE-CALLBACKS"
-  },
-  {
    "id": "CALLBACK-SUPPLIED-OUTPUT-OBLIGATION",
    "title": "What a slot candidate hands back through a supplied pointer is not composed",
    "why": "Several of the new slots' pages put obligations on what the callback stores through a pointer the library supplies: the ALPN selection callback's out 'may point directly into in, or to a buffer that outlives the handshake'; the NPN advertisement callback's list: 'the SSL does keep a reference to it'; the PSK use-session and find-session callbacks' *sess: 'Ownership of the SSL_SESSION object is passed to the OpenSSL library'; a custom extension add callback's *out is later handed to its free callback. C04.19's composition reads a `_` actual as the callee's, so a candidate whose own contract states nothing about the pointee is admitted as the identity without these lifetime and ownership transfers (a candidate allocating a session into *sess, or pointing out at a stack buffer, is analysed on its own row only). DISCHARGE: a supplied-output marker for such actuals (an out-pointer whose stored value the library keeps or takes), a candidate admitted only where its contract states the matching retention or hand-off, Lean beside QCore.CallbackContracts; with CALLBACK-SUPPLIED-NULL-ACTUAL. Size: medium. OPENSSL-REMAINING-HANDSHAKE-SETTERS adds more slots whose pages put an obligation on what a candidate hands back:\n- the SRP client password callback's returned string, which 'will be freed by the library';\n- a store get_issuer's *issuer, which it 'must up-ref';\n- the lookup_certs and lookup_crls stacks it returns;\n- get_crl's *crl;\n- the DH object a tmp_dh callback returns, whose 'Ownership ... is retained by the application';\n- the session secret callback's *cipher;\n- the QUIC pending connection callback's new_ssl, on which 'no references should be held' until SSL_accept_connection.\nEach is read today through the identity composition only.",
@@ -14003,8 +13987,8 @@
   {
    "id": "CALLBACK-UNSET-ARGUMENT-NULL",
    "title": "Callback arguments that are NULL when unset, which no page states",
-   "why": "CALLBACK-SUPPLIED-NULL-ACTUAL marks a `_` actual supplied_nullable only on a page sentence. Left `_` (a candidate's resource_owned(nonnull) there is read as met): the user argument pointers a setter keeps and the slot hands back, NULL when the application set none (OpenSSL cert_cb arg, default_passwd_cb u, msg_callback arg, the ALPN/NPN/cert-verify/ClientHello/record-padding/early-data arg, the custom extensions' add_arg/parse_arg; librdkafka's rk_conf opaque); the custom extension callbacks' x outside Certificate messages; BIO method meth_ctrl's parg. A supplementary run reading every `_` as nullable showed the blanket default costs a correct Safe row (bsearch comparators). DISCHARGE: read the argument's nullability from the run's closed set of the setter's retained actuals (nullable unless every registration hands a non-null value), or mark each from a source that states it; Lean beside QCore.CallbackSuppliedNull. Size: medium. OPENSSL-REMAINING-HANDSHAKE-SETTERS leaves `_` on these new arguments, which no page states may be NULL:\n- the arg pointers the session ticket, session secret and QUIC pending connection setters keep;\n- the async and SRP callbacks' arg, set by separate _arg setters;\n- the session ticket dec_cb's ss, which is unusable on a failed decryption, described in words and not as NULL.\nOnly the session secret callback's peer_ciphers is supplied_nullable, from its page.",
-   "source": "docs/reports/archive/language-and-tooling/callback-supplied-null-actual/README.md, docs/reports/archive/contracts-and-premises/openssl-remaining-handshake-setters/README.md",
+   "why": "CALLBACK-SUPPLIED-NULL-ACTUAL marks a `_` actual supplied_nullable only on a page sentence. Left `_` (a candidate's resource_owned(nonnull) there is read as met): the user argument pointers a setter keeps and the slot hands back, NULL when the application set none (OpenSSL cert_cb arg, default_passwd_cb u, msg_callback arg, the ALPN/NPN/cert-verify/ClientHello/record-padding/early-data arg, the custom extensions' add_arg/parse_arg; librdkafka's rk_conf opaque); the custom extension callbacks' x outside Certificate messages; BIO method meth_ctrl's parg. A supplementary run reading every `_` as nullable showed the blanket default costs a correct Safe row (bsearch comparators). DISCHARGE: read the argument's nullability from the run's closed set of the setter's retained actuals (nullable unless every registration hands a non-null value), or mark each from a source that states it; Lean beside QCore.CallbackSuppliedNull. Size: medium. OPENSSL-REMAINING-HANDSHAKE-SETTERS leaves `_` on these new arguments, which no page states may be NULL:\n- the arg pointers the session ticket, session secret and QUIC pending connection setters keep;\n- the async and SRP callbacks' arg, set by separate _arg setters;\n- the session ticket dec_cb's ss, which is unusable on a failed decryption, described in words and not as NULL.\nOnly the session secret callback's peer_ciphers is supplied_nullable, from its page. FQ-32-OPENSSL-CT-VALIDATION-LIBRARY-WRITER leaves `_` on the CT validation callback's scts and arg (ssl_ctx_st.ct_validation_callback), which no page states may be NULL: arg is NULL when the application passed none and whenever SSL_CTX_enable_ct or SSL_enable_ct set the slot (they pass NULL), and the library's own ct_strict guards scts != NULL (OpenSSL 3.5.5 ssl/ssl_lib.c:6491; SSL_get0_peer_scts returns the connection's list, which may be unset).",
+   "source": "docs/reports/archive/language-and-tooling/callback-supplied-null-actual/README.md, docs/reports/archive/contracts-and-premises/openssl-remaining-handshake-setters/README.md, docs/reports/fq-32-openssl-ct-validation-library-writer/README.md",
    "recorded_by": "CALLBACK-SUPPLIED-NULL-ACTUAL"
   },
   {
@@ -14012,13 +13996,6 @@
    "title": "Handshake callback setters the pinned header declares and no OpenSSL manual page documents",
    "why": "Found by OPENSSL-REMAINING-HANDSHAKE-SETTERS. The pinned openssl/ssl.h declares SSL_CTX_set_not_resumable_session_callback, SSL_set_not_resumable_session_callback (cb(ssl, is_forward_secure)) and SSL_set_session_ticket_ext_cb (tls_session_ticket_ext_cb_fn cb, void *arg). https://docs.openssl.org/3.5/man3/<name>/ is not found for any of them, and no 3.5 page's NAME section names them, so no page supports a writer list or an invocation. They are not declared, and their slots stay under openssl_unstated_callback_slots on the handshake and I/O calls, whose statement names them. DISCHARGE: a documented source (an upstream manual page, or a user decision admitting the pinned 3.5.5 source as evidence, as OPENSSL-UNDOCUMENTED-CALLEES needs), then the setters declared, the invocations stated and the premise statement narrowed. Size: small once a source is decided; needs a user decision.",
    "source": "docs/reports/archive/contracts-and-premises/openssl-remaining-handshake-setters/README.md",
-   "recorded_by": "OPENSSL-REMAINING-HANDSHAKE-SETTERS"
-  },
-  {
-   "id": "OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS",
-   "title": "The handshake's chain verification runs the store's lookup methods, which no clause states",
-   "why": "Found by OPENSSL-REMAINING-HANDSHAKE-SETTERS. The handshake and I/O calls now state the twelve X509_STORE_set_* callbacks of a certificate store. Verification with the default get_issuer and lookup_certs also reaches the store's X509_LOOKUPs, whose methods (X509_LOOKUP_meth_new 3.5: get_by_subject, get_by_issuer_serial, get_by_fingerprint, get_by_alias, ctrl, init, new_item) are user-settable through X509_LOOKUP_meth_set_*; the built-in methods (X509_LOOKUP_file, X509_LOOKUP_hash_dir, X509_LOOKUP_store) are library values no setter is handed. They stay under openssl_unstated_callback_slots, whose statement names them ('a function of an X509_LOOKUP_METHOD of a lookup the certificate store of the SSL_CTX holds'). OPENSSL-FREE-INDIRECT-CALLBACKS declares the same setters for the frees, so this was not done in parallel. DISCHARGE: after OPENSSL-FREE-INDIRECT-CALLBACKS declares the X509_LOOKUP_meth_set_* setters, state the lookup method slots the verification runs on the four handshake and I/O calls beside a built-in lookup method premise (as openssl_builtin_bio_methods), then drop that kind from the statement (QCore.OpensslRemainingSetters.dropping_a_kind_needs_its_slots_stated). Size: small after that card. OPENSSL-FREE-INDIRECT-CALLBACKS declared the nine X509_LOOKUP_meth_set_* setters (x509_lookup_slots.qv, keys x509_lookup_method_st.lookup_meth_*) and the library-value premise openssl_builtin_lookup_methods, and stated only the shutdown and free slots, at the frees. The handshake's lookups (X509_STORE_CTX_get_by_subject reaches get_by_subject; 3.5.5 has no setter for get_by_subject_ex or ctrl_ex, so a user method runs get_by_subject) remain this card. The built-in premise's statement names a lookup of a store the call frees; the handshake needs it widened to a lookup the call reads through. SSL_CTX_load_verify_locations and SSL_CTX_set_default_verify_paths reach only built-in lookups (X509_STORE_add_lookup reuses a lookup by method identity) and read that silently too.",
-   "source": "docs/reports/archive/contracts-and-premises/openssl-remaining-handshake-setters/README.md, docs/reports/archive/contracts-and-premises/openssl-free-indirect-callbacks/README.md",
    "recorded_by": "OPENSSL-REMAINING-HANDSHAKE-SETTERS"
   },
   {
@@ -14202,13 +14179,6 @@
    "why": "MEASURED by card STATUS-REGROWTH-BY-PREPEND (base bdad6a04e): the generated unpublished-landings sentence reads each landing from the free-text note of docs/reports/*/integration/gate.json: the label from a leading 'Landing integrate/<label>' and the cards from the 'merges CARD <revision>' clause. On the tree merged with main 590f7d9f1, 46 records name 44 landings; r17 (the merge of both lanes), r21 (a branch move/busy-state-fluent-bit) and r42 (branch fix/windows-plain-long-fixtures) have no parsable card and are named by their report directories; integrate/ag-gaps and integrate/cg25-thread-key have no rN; r18 and r40 have no record at all; two lanes both produced an r15. 'python3 scripts/land.py unpublished' lists these as problems. DISCHARGE: the landing step writes a structured landing object (label, cards, merge revision) into the gate record, the generator reads it, and the free-text parser remains only for the committed historical records.",
    "source": "docs/reports/status-regrowth-by-prepend/README.md",
    "recorded_by": "STATUS-REGROWTH-BY-PREPEND"
-  },
-  {
-   "id": "OPENSSL-CLIENT-CERT-ENGINE-SETTER",
-   "title": "SSL_CTX_set_client_cert_engine is undeclared: it registers no function and runs the engine's init function",
-   "why": "Found by OPENSSL-FREE-REMAINING-INDIRECT-CALLBACKS. The user decision of 2026-11-21 (\"Admit pinned source\") covers SSL_CTX_set_client_cert_engine, which has no 3.5 page. It was not declared: it stores an ENGINE, not a function (ssl/tls_depr.c:81-94 at 3.5.5), so it is no slot writer, and the engine's finish and destroy functions the context's free runs are stated through the engine slots (engine_st.engine_finish, .engine_destroy) whatever stored the engine. Declaring the setter itself needs more than its retention: it calls ENGINE_init (the engine's init function, engine_st init, whose setter ENGINE_set_init_function is undeclared) and, when the engine has no client certificate function, ENGINE_finish (the finish slot). DISCHARGE: declare ENGINE_set_init_function (ENGINE_add 3.5) and SSL_CTX_set_client_cert_engine (source-derived) with the retention and the init and finish invocations and a library-value premise for built-in engines' init functions. Size: small. Metadata only.",
-   "source": "docs/reports/archive/contracts-and-premises/openssl-free-remaining-indirect-callbacks/README.md",
-   "recorded_by": "OPENSSL-FREE-REMAINING-INDIRECT-CALLBACKS"
   },
   {
    "id": "OPENSSL-ALLOCATOR-FREE-HOOK",
@@ -15276,6 +15246,61 @@
    "why": "Found at integration of FQ7 (tip a43d5c274). Rule 11qc (CB-2) pairs a second test with a first whose conjuncts entail it, through `guard_nodes` recorded by the CFG builder for an `if` read as a pure conjunction. FQ-26's hook (rule 5h amendment, `bare_connective_null_plan`) lowers a call-free connective with a null leaf through rule 5h's desugaring and returns through the plan branch before `guard_nodes.insert`, so the `if` is never a guard. Probe (docs/reports/fq7-integration/integration/cb2-planned-guard-probe.rs): `nb` released and nulled, then `if (flag == 1 && !nb) { nb = q_maybe_alloc(); if (nb == 0) return -1; } if (flag == 1) { q_nullable_free(nb); }` is Unsafe [leak] on the tip and Safe with the FQ-26 hook disabled; the converse shape `if (flag == 1 && !nb) { alloc; if (flag == 1) free }` is Safe on the tip and Unsafe without FQ-26. Precision only: no Unknown -> Safe, no locked or pinned test moved. DISCHARGE: let CB-2 read a planned `if` as a guard (its `prunable_sites` requires a two-way `first` node; the plan's exit edges must carry the conjunction's truth), with Lean parity in CB-2's model, the probe as a locked control, and both FQ-26's and CB-2's locks unchanged.",
    "source": "docs/reports/fq7-integration/README.md",
    "recorded_by": "FQ7-INTEGRATION"
+  },
+  {
+   "id": "OUT-SLOT-CALL-GLOBAL-REACH-PREMISE-LISTING",
+   "title": "P-BORROW-FRAME for out slots is stated in rules 11ra and 11r(8) but not listed among the assumptions of rows that rest on it",
+   "why": "Remainder of OUT-SLOT-CALL-GLOBAL-REACH (card FQ-30, rule 11ra). A bound out slot is kept across a call to a function with no body in the unit under the stated premise P-BORROW-FRAME for out slots (called with no actual that may designate caller memory, it writes no caller object and returns no pointer through which one may be written); a global-free body's reach rests on it for the bodiless functions it calls. The premise is stated in the rule text, not carried in rule_obligations: carrying it needs a scope like 11r(7)'s effective_type::with_premise over every route that sanctions slots (rule 4's W4 Out summaries and probes, 11r(4)/(6)/(7) classes, 12s(2) rows, declared resource_out bodies), noted where a call keeps a bound slot because a named function is bodiless. FQ-30's census found no Safe row with a pointer out slot bound across any call on two Fluent Bit 046accf6 current reports, so no published row rests on it today. DISCHARGE: carry the premise (rule 11ra) on every row whose validated slot survives a call to a bodiless function, with its in-unit readers attributed as 11r(7) does, Lean parity (QCore.OutSlotCallGlobalReach), and measured premise movement; or measure that no route row rests on it and record it.",
+   "source": "docs/reports/fq-30-out-slot-call-global-reach/README.md",
+   "recorded_by": "FQ-30"
+  },
+  {
+   "id": "OUT-SLOT-DIRECT-GLOBAL-STORE",
+   "title": "A by-name store to a file-scope object after the slot store keeps a bound out slot",
+   "why": "Found by FQ-30 (probe on 0271d50b8): in `static char *g; static int r(char **buf) { char *data = x_alloc(8); if (!data) return -1; *buf = data; g = 0; return 0; }` the slot's own body writes the file-scope `g`, which a caller may pass as the slot (`r(&g)`), after binding it, and `r` is Safe. Rule 11ra reads only calls; rule 11r(6)'s refused-write frame poisons bound slots at a typed scalar store, not at a store to a named non-automatic object. DISCHARGE: census the Safe rows whose body writes, increments or takes the address of a non-automatic object after a slot store, then poison every bound sanctioned slot at such a store (rule 11ra's mention reading applied to the function's own statements), with fixtures, a verdict-locked suite and Lean parity.",
+   "source": "docs/reports/fq-30-out-slot-call-global-reach/README.md",
+   "recorded_by": "FQ-30"
+  },
+  {
+   "id": "OUT-SLOT-CONST-POINTEE-DEEP-REACH",
+   "title": "Rule 11r(8)'s const exclusion does not cover a pointer loaded from the const pointee",
+   "why": "Found by FQ-30 by reading (not probed): rule 11r(8) excludes an actual whose pointee Clang types const, on the stated premise that the callee does not write through it. A callee handed `const struct s *p` may still load a non-const pointer member (`p->buf`) and write through it, and that member may designate the caller's out slot. Rule 11ra's global-free body reading inherits the exclusion. DISCHARGE: probe the shape (a callee writing through a pointer member read from a const actual after the slot store); then either restrict the exclusion to pointees whose type holds no pointer, or state the deeper premise in rule 11r(8) with the rows' assumptions, with Lean parity in QCore.OutSlotCallWrite.",
+   "source": "docs/reports/fq-30-out-slot-call-global-reach/README.md",
+   "recorded_by": "FQ-30"
+  },
+  {
+   "id": "OPENSSL-VERIFY-PATHS-WRITTEN-BUILTIN-LOOKUP-TABLES",
+   "title": "The verify-path calls run lookup functions an application can write into the built-in tables, which no clause states",
+   "why": "Found by FQ-31 (OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS). SSL_CTX_load_verify_locations and SSL_CTX_set_default_verify_paths add the built-in lookups (X509_STORE_add_lookup with X509_LOOKUP_file(), X509_LOOKUP_hash_dir(), X509_LOOKUP_store()) and run their new_item (X509_LOOKUP_new), ctrl (X509_LOOKUP_ctrl_ex, which runs ctrl when the table has no ctrl_ex: the hash_dir table) and, on a failed push, free functions (x509_lu.c, x509_d2.c, by_dir.c at 3.5.5). Those three functions return non-const static tables, so an application can write their slots with X509_LOOKUP_meth_set_new_item, _set_ctrl or _set_free; such a table is then no longer #builtin (a table handed to a setter), so the read statement of openssl_builtin_lookup_methods does not cover it, and the two calls state no lookup slot. DISCHARGE: state x509_lookup_method_st.lookup_meth_new_item, .lookup_meth_ctrl and .lookup_meth_free on the two calls (each handed the library's X509_LOOKUP), citing ctrl's NULL argc (X509_LOOKUP_add_dir(lookup, NULL, X509_FILETYPE_DEFAULT) in X509_STORE_set_default_paths_ex) and NULL ret (the X509_LOOKUP_load_file_ex and add_dir macros) as source-derived supplied_nullable actuals (SOURCE_NULLABLE_ARGUMENTS), or measure that no run can write a built-in table. Fluent Bit calls no X509_LOOKUP_meth_set_*, so no measured row moves either way.",
+   "source": "docs/reports/fq-31-openssl-lookup-method-handshake-invocati/README.md",
+   "recorded_by": "FQ-31"
+  },
+  {
+   "id": "OPENSSL-SHUTDOWN-POST-HANDSHAKE-STORE-SLOTS",
+   "title": "SSL_shutdown may verify a TLS 1.3 post-handshake certificate but does not state the certificate store's callbacks",
+   "why": "Found by FQ-31 (OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS). After SSL_shutdown sends its close_notify it still processes TLS 1.3 handshake records (ssl/record/rec_layer_s3.c:946-957 at 3.5.5: 'We ignore any handshake messages sent to us unless they are TLSv1.3 in which case we want to process them'), so a post-handshake Certificate (post-handshake authentication) verifies the peer's chain inside SSL_shutdown. FQ-31 states the lookup method's get_by_subject on SSL_shutdown for that reason. The twelve x509_store_st.* slots (verify_cb ... cleanup_fn), which the four handshake and I/O calls state since OPENSSL-REMAINING-HANDSHAKE-SETTERS, are not stated on SSL_shutdown, and its handshake statement's #slots names the slots of the SSL object and its SSL_CTX, not of the certificate store. DISCHARGE: state the twelve store slots (every actual _) on SSL_shutdown, or show that #slots of the SSL_CTX covers its store's callbacks and say so in C04.18.9. No measured row moves: Fluent Bit registers no store callback.",
+   "source": "docs/reports/fq-31-openssl-lookup-method-handshake-invocati/README.md",
+   "recorded_by": "FQ-31"
+  },
+  {
+   "id": "OPENSSL-CT-ENABLE-DECLARATIONS",
+   "title": "SSL_CTX_enable_ct and SSL_enable_ct stay undeclared",
+   "why": "FQ-32 lists SSL_CTX_enable_ct and SSL_enable_ct as the CT validation slot's library writers and covers the value they write with openssl_builtin_slot_callbacks, but declares neither, so a function calling one stays Unknown on that call (no contract in force). Their effects at 3.5.5 (ssl/ssl_lib.c:6667-6690): they write ct_permissive or ct_strict with arg NULL through the CT setter, which for a non-NULL callback also requests OCSP stapling (SSL_set_tlsext_status_type), and return 0 when a custom SCT extension handler is registered. DISCHARGE: declare both (page SSL_CTX_set_ct_validation_callback, documented \"1.1.1\") with a contract stating the library-value write (a vocabulary for a slot write of a library value, or a reading that such a write adds nothing to the run's set beside the premise), Lean beside QCore.OpensslLibraryWrittenSlots, and controls. Size: small.",
+   "source": "docs/reports/fq-32-openssl-ct-validation-library-writer/README.md",
+   "recorded_by": "FQ-32-OPENSSL-CT-VALIDATION-LIBRARY-WRITER"
+  },
+  {
+   "id": "OPENSSL-CLIENT-CERT-ENGINE-HANDSHAKE-LOAD",
+   "title": "A client handshake runs the client certificate engine's load_ssl_client_cert function, whose slot no declaration states",
+   "why": "Found by FQ-33 (OPENSSL-CLIENT-CERT-ENGINE-SETTER). With a client certificate engine set by SSL_CTX_set_client_cert_engine (now declared), a client handshake calls ENGINE_load_ssl_client_cert on it (ssl/statem/statem_clnt.c:4099 and ssl/tls_depr.c:73 at 3.5.5), which runs the engine's load_ssl_client_cert function. Its setter ENGINE_set_load_ssl_client_cert_function is undeclared (no 3.5 manual page names it; the ENGINE_add NAME list does not), so an application engine's function refuses at that setter's call, and a built-in or dynamically loaded engine's is library or loaded code. The handshake's unstated-slots statement names #slots(#ctx(#of(SSL, #args)) | #of(SSL_CTX, #args)); whether a slot of the engine the context holds is among them is not decided. DISCHARGE: declare ENGINE_set_load_ssl_client_cert_function (source-derived, user decision 2026-11-21) with a new slot engine_st.engine_load_ssl_client_cert, and state its invocation at the client handshake calls beside the engine premises over the context's engine, or record with evidence that the handshake statement's #slots names it. Size: small. Metadata only.",
+   "source": "docs/reports/fq-33-openssl-client-cert-engine-setter/README.md"
+  },
+  {
+   "id": "RETAINING-CALL-DESCRIPTOR-BORROW",
+   "title": "The W43 descriptor guard reads a retaining call's minted name",
+   "why": "Found by card FQ-34. legacy_classify.rs classify_simple_descriptors refuses a tracked descriptor passed to a callee outside declared_callees. A call to a retaining declaration carries its minted name (qcore_retained__NAME), which is never in that set, so a tracked descriptor passed to a borrowed i32 position of any retaining declaration is refused as undeclared, though the declaration states the position borrowed. FQ-34 reads the callee's own name only where the declaration retains a descriptor. DISCHARGE: read every retaining call under its callee's own name (retained_by::retained_callee), measure the rows that move (event-loop and callback declarations taking an fd), and re-pin with attribution, or keep the refusal with a measured reason.",
+   "source": "docs/reports/fq-34-openssl-descriptor-retention/README.md",
+   "recorded_by": "FQ-34"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."

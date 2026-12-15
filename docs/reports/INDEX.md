@@ -826,6 +826,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq7-integration](fq7-integration/README.md) | FQ7-INTEGRATION: R12H-NARROW and FQ-26 to FQ-29 |
 
+| [fq8-integration](fq8-integration/README.md) | FQ8-INTEGRATION: FQ-30 to FQ-34 |
+
 | [frame-holder-shadowed-name](archive/language-and-tooling/frame-holder-shadowed-name/README.md) | FRAME-HOLDER-SHADOWED-NAME |
 
 | [ft-1-followup-triage](ft-1-followup-triage/README.md) | FT-1: Follow-up triage (indices 0–292) |
