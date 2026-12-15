@@ -1,0 +1,6 @@
+t01_escape_typedef_formal: void w(char **buf, x_sds_t description, _Bool q) { int i; x_size len; len = x_len(description); for (i = 0; i < len; i++) { switch (description[i]) { case '\\': x_cat(buf, "\\\\", 2); break; case '"': if (q) { x_cat(buf, "x", 2); break; } default: x_cat(buf, description + i, 1); break; } } }
+  measured Unknown ["unknown_alias:description"], expected Safe []
+t02_reduced_typedef_formal: void w(char **buf, x_sds_t d) { int i; x_size len; len = x_len(d); for (i = 0; i < len; i++) { switch (d[i]) { default: x_cat(buf, d + i, 1); break; } } }
+  measured Unknown ["unknown_alias:d"], expected Safe []
+t03_reduced_typedef_scalar_pointee: void w(char **buf, x_bytes_t d) { int i; x_size len; len = x_len((const char *) d); for (i = 0; i < len; i++) { switch (d[i]) { default: x_cat(buf, (const char *) (d + i), 1); break; } } }
+  measured Unknown ["unknown_alias:d"], expected Safe []

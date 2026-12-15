@@ -172,6 +172,7 @@ pub(in crate::legacy_c) fn bare<'a>(
         collection_types: Default::default(),
         alias_bases: Default::default(),
         sizeof_operands: Default::default(),
+        alias_record_bases: Default::default(),
         element_lowerings: 2,
         descriptor_names: Default::default(),
         cell_witness_names: Default::default(),

@@ -525,6 +525,166 @@
         "74aa",
         "QCore.UntrackedMemberStore"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "typedef struct a61b_s { long n; } a61b_t; void subject(void) { a61b_t *w = q_alloc(); q_free(w); q_observe(&w->n); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "typedef-alias-member-address-released-base",
+      "origin": "rule 61b",
+      "reason": "A non-pointer member's address at a Borrowed position through a struct-alias base this body already released: rule 61b recognises the actual, and W43's typed read of the base must still refuse the released identity.",
+      "rule_refs": [
+        "61b",
+        "QCore.TypedefAliasMemberAddress"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "typedef struct a61bc_s { long n; } a61bc_t; void subject(a61bc_t *w) { q_transfer(&w->n); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "typedef-alias-member-address-custody-position",
+      "origin": "rule 61b",
+      "reason": "A non-pointer member's address of a caller's struct-alias base handed to a consuming position: rule 61b reads aliases only where the position admits a read, so the custody position keeps its refusal.",
+      "rule_refs": [
+        "61b",
+        "QCore.TypedefAliasMemberAddress"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "typedef char *a68_t; void subject(a68_t d) { q_free(d); if (d[0] == 'a') q_observe(d + 1); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "pointer-typedef-formal-read-after-release",
+      "origin": "FQ-22 rule 68a",
+      "reason": "A formal spelled through a pointer typedef to a scalar, released and then subscripted and handed by arithmetic: rule 68a gives it its spelling's scalar element, and the read of the released identity must still refuse.",
+      "rule_refs": [
+        "68a",
+        "QCore.PointerTypedefFormal"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "typedef char *a68b_t; void subject(a68b_t d) { int i; for (i = 0; i < 4; i++) { if (d[i] == 'a') q_transfer(d + i); } }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "pointer-typedef-formal-interior-transfer",
+      "origin": "FQ-22 rule 68a",
+      "reason": "A formal spelled through a pointer typedef to a scalar, subscripted in a loop and handed by arithmetic to a consuming position: rule 68a reads only the element, so the custody position keeps its refusal.",
+      "rule_refs": [
+        "68a",
+        "QCore.PointerTypedefFormal"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "typedef struct a10za_s { int t; } a10za_t; void subject(a10za_t *e) { q_free(e); switch (e ? e->t : 0) { case 0: cg_sink(1); break; default: cg_sink(2); } }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "switch-conditional-read-after-release",
+      "origin": "FQ-23 rule 10za",
+      "reason": "A switch over a value `?:` on a typedef-spelled base released before the switch: rule 10za lowers the controlling expression as a fresh temporary's initializer, and the read of the released identity on the selected edge must still refuse.",
+      "rule_refs": [
+        "10za",
+        "QCore.SwitchConditional"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "typedef struct a10zb_s { int t; } a10zb_t; int subject(const a10zb_t *e) { int fd = k_open(\"x\"); if (fd < 0) return -1; switch (e ? e->t : 0) { case 0: k_close(fd); return 0; default: return 1; } }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "switch-conditional-leak-on-one-case",
+      "origin": "FQ-23 rule 10za",
+      "reason": "A descriptor closed on one case of a switch over a value `?:` on a typedef-spelled base: rule 10za dispatches without pruning any case by value, so the path through `default` keeps the descriptor and must not be Safe.",
+      "rule_refs": [
+        "10za",
+        "QCore.SwitchConditional"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct S { int n; struct S *next; }; int subject(struct S *r) { struct S *n; if (__builtin_expect(((n = r->next) != 0), 1)) { q_free(r); return n->n; } return -1; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "builtin-expect-root-released-after",
+      "origin": "FQ-24 rule 5b (K5-BUILTIN-EXPECT-ROOT-CLOSURE)",
+      "reason": "A root read inside a literal-hint __builtin_expect and released afterwards must still refuse: the wrapper reads as its operand, not as nothing.",
+      "rule_refs": [
+        "5b",
+        "QCore.BuiltinExpectRootClosure"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct S { int n; struct S *next; }; int subject(struct S *r) { struct S *n; if (__builtin_expect(((n = r->next) != 0 && (q_transfer(r), 1)), 1)) return n->n; return -1; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "builtin-expect-root-handed-on-inside",
+      "origin": "FQ-24 rule 5b (K5-BUILTIN-EXPECT-ROOT-CLOSURE)",
+      "reason": "A root handed to a custody-taking call inside a literal-hint __builtin_expect operand must still be bound by the closure.",
+      "rule_refs": [
+        "5b",
+        "QCore.BuiltinExpectRootClosure"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "void subject(void) { q_mutate(0); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "owned-nonnull-null-constant",
+      "origin": "card FQ-25 negative control (rule 122)",
+      "reason": "A null pointer constant at resource_owned(p, nonnull) meets no live object; rule 122 reads a null constant as no object only at a nullable position.",
+      "rule_refs": [
+        "122",
+        "QCore.OwnedNullableNullConstant"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "void subject(void) { q_mutate(((void *) 0)); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "owned-nonnull-void-null-constant",
+      "origin": "card FQ-25 negative control (rule 122)",
+      "reason": "The (void *) 0 spelling at resource_owned(p, nonnull) is still refused.",
+      "rule_refs": [
+        "122",
+        "QCore.OwnedNullableNullConstant"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",

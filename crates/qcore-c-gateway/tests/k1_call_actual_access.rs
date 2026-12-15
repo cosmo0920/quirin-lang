@@ -43,7 +43,6 @@ typedef union { char b[40]; long a; } mtx_t; \
 typedef struct t { mtx_t lock; long n; char *name; struct t *next; long a[4]; } t_t;";
 
 const GATE: &str = "unsupported:indirect memory access is outside the resource projection";
-const BRANCH: &str = "unsupported:unmodeled call, aggregate or indirect access in branch condition";
 
 fn contracts() -> ResourceContracts {
     load_resource_contract_sources(&BTreeMap::from([
@@ -207,62 +206,20 @@ fn the_plain_spelling_is_unchanged() {
     );
 }
 
-// -- refused: the root is bound by another event -------------------------------
-
-/// A root released, whole-addressed, reassigned from a call, incremented or
-/// bound from an allocation keeps the refusal (and the released one its
-/// obligation): rule 75 drops only the member operand's own seed.
-#[test]
-fn a_root_bound_by_another_event_keeps_the_refusal() {
-    if !clang_available() {
-        return;
-    }
-    expect(
-        "released after the address",
-        "long w(t_t *t) {\n d_len(&(t)->n);\n k_free(t);\n return 0;\n}",
-        "Unknown",
-        &["unknown_alias:t", GATE],
-    );
-    expect(
-        "released before the address",
-        "long w(t_t *t) {\n k_free(t);\n d_len(&(t)->n);\n return 0;\n}",
-        "Unknown",
-        &["unknown_alias:t", GATE],
-    );
-    expect(
-        "whole address elsewhere",
-        "void g(t_t **p);\nlong w(t_t *t) {\n g(&(t));\n d_len(&(t)->n);\n return 0;\n}",
-        "Unknown",
-        &["unsupported:call to uncontracted function `g`", GATE],
-    );
-    expect(
-        "incremented",
-        "long w(t_t *t) {\n (t)++;\n d_len(&(t)->n);\n return 0;\n}",
-        "Unknown",
-        &[
-            GATE,
-            "unsupported:unmodeled increment or decrement expression",
-        ],
-    );
-    expect(
-        "owned local",
-        "long w(void) {\n t_t *t = k_alloc(sizeof *t);\n if (!t)\n  return 0;\n d_len(&(t)->n);\n k_free(t);\n return 0;\n}",
-        "Unknown",
-        &[GATE],
-    );
-    expect(
-        "owned local released first",
-        "long w(void) {\n t_t *t = k_alloc(sizeof *t);\n if (!t)\n  return 0;\n k_free(t);\n d_len(&(t)->n);\n return 0;\n}",
-        "Unknown",
-        &[GATE],
-    );
-}
+// -- moved: the root is bound by another event --------------------------------
+//
+// Card FQ-21 (rule 61b) reads the member address of a root released,
+// whole-addressed elsewhere, incremented or bound from an allocation as its
+// `struct t *` spelling; each other event keeps its own refusal or obligation.
+// Those rows moved to the locked suite `tests/typedef_alias_member_address.rs`
+// (`migrated_k1_*`).
 
 // -- refused: not this shape ---------------------------------------------------
 
 /// A pointer or array member's address (a write through it may reach a
-/// linked member), a custody-taking position and a branch condition whose
-/// root is released keep their refusals.
+/// linked member) and a custody-taking position keep their refusals. The
+/// branch condition whose root is released moved to the locked suite
+/// `tests/typedef_alias_member_address.rs` (card FQ-21, rule 61b).
 #[test]
 fn other_shapes_keep_their_refusals() {
     if !clang_available() {
@@ -285,12 +242,6 @@ fn other_shapes_keep_their_refusals() {
         "long w(t_t *t) {\n d_consume(&(t)->n);\n return 0;\n}",
         "Unknown",
         &[GATE],
-    );
-    expect(
-        "released root in a condition",
-        "long w(t_t *t) {\n k_free(t);\n if (d_len(&(t)->n))\n  return 1;\n return 0;\n}",
-        "Unknown",
-        &["unknown_alias:t", BRANCH],
     );
 }
 

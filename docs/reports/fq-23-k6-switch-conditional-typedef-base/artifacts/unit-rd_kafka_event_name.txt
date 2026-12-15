@@ -1,0 +1,5 @@
+# rd_kafka_event_name in rdkafka_event.c (librdkafka 2.15.0, Fluent Bit 26af7778 prepared tree), -E -P unit sha256 f72d1539db8cc450222e24eb477e7303f41a6daf3664d22d122c99edcc087574, generic harness contracts, unit_probe of artifacts/fq23_probe_scratch.rs.txt. UNIT <program status> <function> <function diagnostics@line>.
+base 31a4bc13c:
+UNIT Unknown rd_kafka_event_name Some(["unsupported:unmodeled call, aggregate or indirect access in switch expression@19615"])
+tip 37c8717b3:
+UNIT Unknown rd_kafka_event_name Some([])

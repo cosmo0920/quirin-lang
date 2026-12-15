@@ -1,0 +1,107 @@
+{
+  "lean_audit": "AuditPointerTypedefFormal.lean",
+  "lean_module": "QCore.PointerTypedefFormal",
+  "module": "pointer_typedef_formal",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 8,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "agreeing"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "plain_formal"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "scalar_pointee"
+        }
+      ],
+      "lean_fn": "admits",
+      "lean_output_type": "Bool",
+      "name": "formal_scalar_element",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "agreeing_true_plain_true_scalar_true",
+          "input": {
+            "agreeing": true,
+            "plain_formal": true,
+            "scalar_pointee": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "agreeing_true_plain_true_scalar_false",
+          "input": {
+            "agreeing": true,
+            "plain_formal": true,
+            "scalar_pointee": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "agreeing_true_plain_false_scalar_true",
+          "input": {
+            "agreeing": true,
+            "plain_formal": false,
+            "scalar_pointee": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "agreeing_true_plain_false_scalar_false",
+          "input": {
+            "agreeing": true,
+            "plain_formal": false,
+            "scalar_pointee": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "agreeing_false_plain_true_scalar_true",
+          "input": {
+            "agreeing": false,
+            "plain_formal": true,
+            "scalar_pointee": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "agreeing_false_plain_true_scalar_false",
+          "input": {
+            "agreeing": false,
+            "plain_formal": true,
+            "scalar_pointee": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "agreeing_false_plain_false_scalar_true",
+          "input": {
+            "agreeing": false,
+            "plain_formal": false,
+            "scalar_pointee": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "agreeing_false_plain_false_scalar_false",
+          "input": {
+            "agreeing": false,
+            "plain_formal": false,
+            "scalar_pointee": false
+          }
+        }
+      ]
+    }
+  ]
+}

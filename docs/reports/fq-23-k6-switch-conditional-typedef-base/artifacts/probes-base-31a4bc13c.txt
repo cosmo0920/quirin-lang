@@ -1,0 +1,58 @@
+PROBE Safe []
+   struct ev { int t; }; const char *w(const struct ev *e) { switch (e ? e->t : 0) { case 0: return "a"; default: return "b"; } }
+PROBE Safe []
+   struct ev { int t; }; const char *w(const struct ev *e) { int t = e ? e->t : 0; switch (t) { case 0: return "a"; default: return "b"; } }
+PROBE Unknown ["unsupported:unmodeled call, aggregate or indirect access in switch expression"]
+   typedef struct ev_s { int rko_evtype; } ev_t; const char *w(const ev_t *rkev) { switch (rkev ? rkev->rko_evtype : 0x0) { case 0x0: return "(NONE)"; case 0x1: return "Dr"; default: return "?ERROR?"; } }
+PROBE Safe []
+   typedef struct ev_s { int rko_evtype; } ev_t; const char *w(const ev_t *rkev) { int t = rkev ? rkev->rko_evtype : 0x0; switch (t) { case 0x0: return "(NONE)"; default: return "?ERROR?"; } }
+PROBE Safe []
+   typedef struct ev_s { int rko_evtype; } ev_t; const char *w(const ev_t *rkev) { if (rkev ? rkev->rko_evtype : 0x0) return "a"; return "b"; }
+PROBE Safe []
+   typedef struct ev_s { int rko_evtype; } ev_t; const char *w(const ev_t *rkev) { switch (rkev->rko_evtype) { case 0x0: return "(NONE)"; default: return "?ERROR?"; } }
+PROBE Unknown ["unknown_alias:rkev", "unsupported:unmodeled call, aggregate or indirect access in switch expression"]
+   typedef struct ev_s { int rko_evtype; } ev_t; const char *w(ev_t *rkev) { k_free(rkev); switch (rkev ? rkev->rko_evtype : 0x0) { case 0x0: return "(NONE)"; default: return "?ERROR?"; } }
+PROBE Unknown ["unsupported:unmodeled call, aggregate or indirect access in switch expression"]
+   typedef struct ev_s { int rko_evtype; } ev_t; const char *w(const ev_t *rkev) { switch (rkev ? ext(rkev->rko_evtype) : 0x0) { case 0x0: return "(NONE)"; default: return "?ERROR?"; } }
+PROBE Unknown ["unsupported:unmodeled call, aggregate or indirect access in switch expression"]
+   typedef struct ev_s { int rko_evtype; } ev_t; const char *w(const ev_t *rkev) { switch (rkev->rko_evtype ?: 3) { case 0x0: return "(NONE)"; default: return "?ERROR?"; } }
+PROBE Unknown ["unsupported:unmodeled call, aggregate or indirect access in switch expression"]
+   typedef struct ev_s { int rko_evtype; } ev_t; const char *w(const ev_t *rkev) { switch (rkev && rkev->rko_evtype) { case 0x0: return "(NONE)"; default: return "?ERROR?"; } }
+PROBE Unknown ["unsupported:unmodeled call, aggregate or indirect access in switch expression"]
+   typedef struct ev_s { int rko_evtype; } ev_t; const char *w(const ev_t *rkev) { switch (rkev ? k_open("x") : 0x0) { case 0x0: return "(NONE)"; default: return "?ERROR?"; } }
+PROBE Unknown ["unsupported:unmodeled call, aggregate or indirect access in switch expression"]
+   typedef struct ev_s { int rko_evtype; } ev_t; const char *w(const ev_t *rkev, int c) { switch (c ? rkev->rko_evtype : 0x0) { case 0x0: return "(NONE)"; default: return "?ERROR?"; } }
+PROBE Unknown ["unsupported:unmodeled call, aggregate or indirect access in switch expression"]
+   typedef struct ev_s { int rko_evtype; } ev_t; int w(const ev_t *rkev) { int r = 0; switch (rkev ? rkev->rko_evtype : 0x0) { case 0x0: r = 1; break; case 0x1: r = 2; default: r = 3; } return r; }
+PROBE Unknown ["unsupported:unmodeled call, aggregate or indirect access in switch expression"]
+   typedef struct ev_s { int rko_evtype; } ev_t; const char *w(const void *p) { switch (p ? ((const ev_t *)p)->rko_evtype : 0x0) { case 0x0: return "(NONE)"; default: return "?ERROR?"; } }
+PROBE Unknown ["unknown_alias:rkev"]
+   typedef struct ev_s { int rko_evtype; } ev_t; const char *w(ev_t *rkev) { k_free(rkev); int t = rkev ? rkev->rko_evtype : 0x0; switch (t) { case 0x0: return "(NONE)"; default: return "?ERROR?"; } }
+PROBE Unknown ["unsupported:call to uncontracted function `ext`"]
+   typedef struct ev_s { int rko_evtype; } ev_t; const char *w(const ev_t *rkev) { int t = rkev ? ext(rkev->rko_evtype) : 0x0; switch (t) { case 0x0: return "(NONE)"; default: return "?ERROR?"; } }
+PROBE Safe []
+   typedef struct ev_s { int rko_evtype; } ev_t; const char *w(const ev_t *rkev) { int t = rkev->rko_evtype ?: 3; switch (t) { case 0x0: return "(NONE)"; default: return "?ERROR?"; } }
+PROBE Safe []
+   typedef struct ev_s { int rko_evtype; } ev_t; const char *w(const ev_t *rkev) { int t = rkev && rkev->rko_evtype; switch (t) { case 0x0: return "(NONE)"; default: return "?ERROR?"; } }
+PROBE Unsafe ["leak"]
+   typedef struct ev_s { int rko_evtype; } ev_t; const char *w(const ev_t *rkev) { int t = rkev ? k_open("x") : 0x0; switch (t) { case 0x0: return "(NONE)"; default: return "?ERROR?"; } }
+PROBE Safe []
+   typedef struct ev_s { int rko_evtype; } ev_t; const char *w(const ev_t *rkev, int c) { int t = c ? rkev->rko_evtype : 0x0; switch (t) { case 0x0: return "(NONE)"; default: return "?ERROR?"; } }
+PROBE Unknown ["unsupported:indirect memory access is outside the resource projection"]
+   typedef struct ev_s { int rko_evtype; } ev_t; const char *w(const void *p) { int t = p ? ((const ev_t *)p)->rko_evtype : 0x0; switch (t) { case 0x0: return "(NONE)"; default: return "?ERROR?"; } }
+PROBE Unknown ["unsupported:unmodeled call, aggregate or indirect access in switch expression"]
+   struct ev_s { int rko_evtype; }; const char *w(const void *p) { switch (p ? ((const struct ev_s *)p)->rko_evtype : 0x0) { case 0x0: return "(NONE)"; default: return "?ERROR?"; } }
+PROBE Unknown ["unknown_alias:rkev"]
+   struct ev_s { int rko_evtype; }; const char *w(struct ev_s *rkev) { k_free(rkev); switch (rkev ? rkev->rko_evtype : 0x0) { case 0x0: return "(NONE)"; default: return "?ERROR?"; } }
+PROBE Unknown ["unknown_alias:fd", "unsupported:nullable resource `fd` used by a non-null contract", "unsupported:unmodeled call, aggregate or indirect access in switch expression"]
+   typedef struct ev_s { int rko_evtype; } ev_t; const char *w(const ev_t *rkev) { int fd = k_open("x"); switch (rkev ? rkev->rko_evtype : fd) { case 0x0: k_close(fd); return "(NONE)"; default: k_close(fd); return "?ERROR?"; } }
+PROBE Unknown ["unknown_alias:fd", "unsupported:nullable resource `fd` used by a non-null contract", "unsupported:unmodeled call, aggregate or indirect access in switch expression"]
+   typedef struct ev_s { int rko_evtype; } ev_t; const char *w(const ev_t *rkev) { int fd = k_open("x"); switch (rkev ? rkev->rko_evtype : fd) { case 0x0: k_close(fd); return "(NONE)"; default: return "?ERROR?"; } }
+PROBE Unknown ["unsupported:unmodeled call, aggregate or indirect access in switch expression"]
+   typedef struct ev_s { int rko_evtype; } ev_t; const char *w(const ev_t *rkev, int *n) { switch (rkev ? rkev->rko_evtype : (*n)++) { case 0x0: return "(NONE)"; default: return "?ERROR?"; } }
+PROBE Unknown ["unsupported:unmodeled call, aggregate or indirect access in switch expression"]
+   typedef struct ev_s { int rko_evtype; } ev_t; const char *w(const ev_t *rkev, int c) { switch (c ? (rkev ? rkev->rko_evtype : 1) : 0x0) { case 0x0: return "(NONE)"; default: return "?ERROR?"; } }
+PROBE Safe []
+   typedef struct ev_s { int rko_evtype; } ev_t; const char *w(const ev_t *rkev, int *n) { int t = rkev ? rkev->rko_evtype : (*n)++; switch (t) { case 0x0: return "(NONE)"; default: return "?ERROR?"; } }
+PROBE Safe []
+   typedef struct ev_s { int rko_evtype; } ev_t; const char *w(const ev_t *rkev, int c) { int t = c ? (rkev ? rkev->rko_evtype : 1) : 0x0; switch (t) { case 0x0: return "(NONE)"; default: return "?ERROR?"; } }

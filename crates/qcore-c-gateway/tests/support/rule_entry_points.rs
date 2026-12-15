@@ -330,6 +330,15 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
             "borrowed-actual-null-root-return",
         ],
     },
+    // --- Card FQ-25 (rule 122) ---
+    RuleEntryPoint {
+        rule_id: "122",
+        entry_point: "owned_null_constant::null_positions",
+        adversarial_case_ids: &[
+            "owned-nonnull-null-constant",
+            "owned-nonnull-void-null-constant",
+        ],
+    },
     // --- Card FQ-12 (rule 61a) ---
     RuleEntryPoint {
         rule_id: "61a",
@@ -343,6 +352,33 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
         rule_id: "74aa",
         entry_point: "untracked_member_store::withholds",
         adversarial_case_ids: &["untracked-member-store-adopted-then-released"],
+    },
+    // --- Card FQ-21 (rule 61b) ---
+    RuleEntryPoint {
+        rule_id: "61b",
+        entry_point: "typedef_alias_member_address::AliasRecordBases::tag_for_member",
+        adversarial_case_ids: &[
+            "typedef-alias-member-address-released-base",
+            "typedef-alias-member-address-custody-position",
+        ],
+    },
+    // --- Card FQ-22 (rule 68a) ---
+    RuleEntryPoint {
+        rule_id: "68a",
+        entry_point: "pointer_typedef_formal::formal_scalar_element",
+        adversarial_case_ids: &[
+            "pointer-typedef-formal-read-after-release",
+            "pointer-typedef-formal-interior-transfer",
+        ],
+    },
+    // --- Card FQ-23 (rule 10za) ---
+    RuleEntryPoint {
+        rule_id: "10za",
+        entry_point: "switch_conditional::admits",
+        adversarial_case_ids: &[
+            "switch-conditional-read-after-release",
+            "switch-conditional-leak-on-one-case",
+        ],
     },
 ];
 

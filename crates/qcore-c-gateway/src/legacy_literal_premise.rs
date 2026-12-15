@@ -387,6 +387,27 @@ fn satisfies_premise(actual: &[String], premise: &LiteralArgument) -> bool {
         || (premise.pointer && premise.literal == ["0"] && void_pointer_null_constant(actual))
 }
 
+/// Card **FQ-25** (gateway rule 122): whether `actual`, as spelled, is one of
+/// §C04.5.1's spellings of the pointer literal `0` — exactly what
+/// [`satisfies_premise`] admits at a pointer-typed premise whose literal is
+/// `0`: `0` with matched parentheses and an admitted integer suffix, or the
+/// exact `(void *)` cast of one. Structural: nothing is evaluated, and every
+/// other spelling (`NULL` unexpanded, `(char *) 0`, `0x0`) is not one.
+pub(crate) fn null_pointer_constant_spelling(actual: &[&str]) -> bool {
+    let actual = actual
+        .iter()
+        .map(|word| (*word).to_owned())
+        .collect::<Vec<_>>();
+    satisfies_premise(
+        &actual,
+        &LiteralArgument {
+            index: 0,
+            literal: vec!["0".to_owned()],
+            pointer: true,
+        },
+    )
+}
+
 /// Whether `actual` is `(void *) 0`, modulo matched enclosing parentheses
 /// around the whole and around the operand.
 fn void_pointer_null_constant(actual: &[String]) -> bool {

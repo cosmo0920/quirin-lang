@@ -1,0 +1,103 @@
+{
+  "lean_audit": "AuditBuiltinExpectRootClosure.lean",
+  "lean_module": "QCore.BuiltinExpectRootClosure",
+  "module": "builtin_expect_root",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "TokenHint",
+          "name": "spelling"
+        }
+      ],
+      "lean_fn": "tokenAdmitted",
+      "lean_output_type": "Bool",
+      "name": "hint_spelling",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "digits_admitted",
+          "input": {
+            "spelling": "digits"
+          }
+        },
+        {
+          "expected": false,
+          "id": "suffixed_or_prefixed_refused",
+          "input": {
+            "spelling": "suffixedOrPrefixed"
+          }
+        },
+        {
+          "expected": false,
+          "id": "name_refused",
+          "input": {
+            "spelling": "name"
+          }
+        },
+        {
+          "expected": false,
+          "id": "effectful_refused",
+          "input": {
+            "spelling": "effectful"
+          }
+        },
+        {
+          "expected": false,
+          "id": "other_refused",
+          "input": {
+            "spelling": "other"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "HintNode",
+          "name": "node"
+        }
+      ],
+      "lean_fn": "nodeAdmitted",
+      "lean_output_type": "Bool",
+      "name": "hint_node",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "integer_literal_admitted",
+          "input": {
+            "node": "integerLiteral"
+          }
+        },
+        {
+          "expected": false,
+          "id": "name_refused",
+          "input": {
+            "node": "name"
+          }
+        },
+        {
+          "expected": false,
+          "id": "call_refused",
+          "input": {
+            "node": "call"
+          }
+        },
+        {
+          "expected": false,
+          "id": "explicit_cast_refused",
+          "input": {
+            "node": "explicitCast"
+          }
+        }
+      ]
+    }
+  ]
+}

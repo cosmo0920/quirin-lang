@@ -55,6 +55,7 @@ import QCore.BranchConditionCall
 import QCore.BranchJoin
 import QCore.BucketTally
 import QCore.BuiltinExpectCondition
+import QCore.BuiltinExpectRootClosure
 import QCore.CGatewayRefinements
 import QCore.CMetricsGetterOwnership
 import QCore.CNumeric
@@ -460,6 +461,7 @@ import QCore.OuterContract
 import QCore.OuterListCandidates
 import QCore.OutlivingStoreRefusal
 import QCore.OwnedFieldCopyReach
+import QCore.OwnedNullableNullConstant
 import QCore.OwnedOutFormalDelivery
 import QCore.OwnedOutMemberSlot
 import QCore.OwnedTaskExecution
@@ -481,6 +483,7 @@ import QCore.PointerQualifierReader
 import QCore.PointerStore
 import QCore.PointerStoreDerived
 import QCore.PointerStoreSelfOrNeutral
+import QCore.PointerTypedefFormal
 import QCore.PointerTypedefMember
 import QCore.PremiseFlow
 import QCore.PremiseFlowConsumer
@@ -659,6 +662,7 @@ import QCore.SubcommandCertificateRoute
 import QCore.SubcommandPlugins
 import QCore.SubcommandRowComposition
 import QCore.SummaryValidationPremises
+import QCore.SwitchConditional
 import QCore.SymbolicClassAdmission
 import QCore.SymbolicOverlapAdmission
 import QCore.SyncRunFacts
@@ -704,6 +708,7 @@ import QCore.TypedSourcePathBudget
 import QCore.TypedSourceRegion
 import QCore.TypedefAggregateBase
 import QCore.TypedefAliasActual
+import QCore.TypedefAliasMemberAddress
 import QCore.TypedefProjection
 import QCore.TypedefScalarElement
 import QCore.UncastReturnAttribution
@@ -729,6 +734,7 @@ import QCore.Variadics
 import QCore.Vectors.BorrowedActualArrayDecayAndScalarCastVectors
 import QCore.Vectors.BoundsFrameAndByteViewVectors
 import QCore.Vectors.BranchConditionCallVectors
+import QCore.Vectors.BuiltinExpectRootClosureVectors
 import QCore.Vectors.CNumericRangeTransferVectors
 import QCore.Vectors.CachedMemoryInvalidationVectors
 import QCore.Vectors.CallbackBodyValidationVectors
@@ -740,6 +746,8 @@ import QCore.Vectors.FunctionLinkerParityVectors
 import QCore.Vectors.FunctionTypedefAbiVectors
 import QCore.Vectors.OtelEncodeFailureWitnessVectors
 import QCore.Vectors.OutlivingStoreRefusalVectors
+import QCore.Vectors.OwnedNullableNullConstantVectors
+import QCore.Vectors.PointerTypedefFormalVectors
 import QCore.Vectors.PremiseFlowConsumerVectors
 import QCore.Vectors.ReferenceBodyValidationVectors
 import QCore.Vectors.RefusedBindingPoisonVectors
@@ -749,10 +757,12 @@ import QCore.Vectors.ScalarGlobalAndMemberAddrVectors
 import QCore.Vectors.ScalarNoOpAliasReadVectors
 import QCore.Vectors.ScalarStatementFormsVectors
 import QCore.Vectors.StatementExpressionsVectors
+import QCore.Vectors.SwitchConditionalVectors
 import QCore.Vectors.TokenStepAdjacencyVectors
 import QCore.Vectors.TypeQueryAndScalarForgetVectors
 import QCore.Vectors.TypedActualCastSizeofVectors
 import QCore.Vectors.TypedefAliasActualVectors
+import QCore.Vectors.TypedefAliasMemberAddressVectors
 import QCore.Vectors.UnsanctionedStoreSinkVectors
 import QCore.Vectors.UntrackedMemberStoreVectors
 import QCore.Vectors.ValueConnectivesVectors

@@ -1151,6 +1151,38 @@ impl TypedAccessModel {
     }
     // --- CG10-INDIRECT-ACCESS-SOLE-RESIDUALS r3 (rule 68) hook: end ---
 
+    // --- FQ-22 K4-TYPEDEF-POINTER-FORMAL-ARITHMETIC (rule 68a) hook: begin ---
+    /// Rule 68a: the scalar element of a formal declared exactly `A NAME`
+    /// (the specifier list is the alias alone, no `*`, no array) where every
+    /// typedef declaration of `A` is `typedef SPEC * A;` with `SPEC` a scalar:
+    /// the element `SPEC * NAME` has. `None` otherwise (the formal keeps the
+    /// answer it had).
+    fn pointer_typedef_formal_element(
+        &self,
+        specifiers: &[&str],
+        declarator: &Declarator,
+    ) -> Option<ScalarElement> {
+        let plain_formal = declarator.stars == 0
+            && declarator.dimensions == 0
+            && !declarator.array
+            && specifiers.len() == 1;
+        let target = specifiers
+            .first()
+            .and_then(|alias| self.pointer_typedefs.get(*alias))
+            .and_then(Option::as_ref);
+        let scalar_pointee = target.is_some_and(|target| {
+            let target = target.iter().map(String::as_str).collect::<Vec<_>>();
+            self.classify_specifiers(&target, 1) == DeclaredType::Scalar
+        });
+        crate::pointer_typedef_formal::formal_scalar_element(
+            target.is_some(),
+            plain_formal,
+            scalar_pointee,
+        )
+        .then_some(ScalarElement::Pointer)
+    }
+    // --- FQ-22 K4-TYPEDEF-POINTER-FORMAL-ARITHMETIC (rule 68a) hook: end ---
+
     fn classify_specifiers(&self, specifiers: &[&str], depth: usize) -> DeclaredType {
         self.classify_specifiers_noting(specifiers, depth, &mut OpaqueNote::default())
     }
@@ -1852,6 +1884,14 @@ pub(crate) fn bound_names(body: &[&str], protected_formals: &BTreeSet<String>) -
             continue;
         }
         if body.get(index + 1) == Some(&"(") {
+            // FQ-24 hook (K5-BUILTIN-EXPECT-ROOT-CLOSURE, rule 5b): begin. A
+            // literal-hint `__builtin_expect ( E , K )` is no callee: its
+            // tokens read as a parenthesised `E`, so a name of `E` is bound
+            // exactly where the bare `( E )` binds it.
+            if crate::builtin_expect_root::literal_hint_tokens(body, index).is_some() {
+                continue;
+            }
+            // FQ-24 hook (K5-BUILTIN-EXPECT-ROOT-CLOSURE, rule 5b): end
             if let Some(close) = matching_close(body, index + 1, "(", ")") {
                 argument_depth += 1;
                 call_closes.insert(close);
@@ -2025,7 +2065,10 @@ fn read_parameters(
             );
             return false;
         };
-        let element = scalar_element(model, &specifiers, &declarator);
+        // FQ-22 (rule 68a): a formal spelled through an agreeing pointer
+        // typedef to a scalar has its pointer spelling's element.
+        let element = scalar_element(model, &specifiers, &declarator)
+            .or_else(|| model.pointer_typedef_formal_element(&specifiers, &declarator));
         let Some(name) = declarator.name else {
             continue;
         };

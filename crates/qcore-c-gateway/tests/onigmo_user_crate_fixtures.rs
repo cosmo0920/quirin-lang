@@ -25,6 +25,13 @@
 //! (C06.2), the version range (rule 53) nor the plugin firewall (rule 10h)
 //! is evaluated here, so an admitted row is the host's `Safe`, which the
 //! audit routes publish `Pending` behind the crate's checker.
+//!
+//! Card FQ-25 (OWNED-NULLABLE-NULL-CONSTANT-ACTUAL) migrated the suite to
+//! `locks/onigmo_user_crate_fixtures.verdicts.lock` (every fixture row's
+//! verdict and diagnostics).
+
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use std::collections::BTreeMap;
 
@@ -370,6 +377,15 @@ fn contracts() -> ResourceContracts {
 
 /// A function's row: its status and every diagnostic, as text.
 fn row(name: &str, contracts: &ResourceContracts) -> (AnalysisStatus, Vec<String>) {
+    let (status, leaves, _) = row_with_keys(name, contracts);
+    (status, leaves)
+}
+
+/// [`row`], plus every diagnostic as a verdict-lock key.
+fn row_with_keys(
+    name: &str,
+    contracts: &ResourceContracts,
+) -> (AnalysisStatus, Vec<String>, Vec<String>) {
     let text = format!("{HEADER}{FIXTURES}");
     let outcome = analyze_unrestricted_c11(
         &C11TranslationUnit {
@@ -396,7 +412,17 @@ fn row(name: &str, contracts: &ResourceContracts) -> (AnalysisStatus, Vec<String
             other => format!("{other:?}"),
         })
         .collect();
-    (row.status, leaves)
+    let keys = row
+        .diagnostics
+        .iter()
+        .map(|diagnostic| match &diagnostic.kind {
+            LegacyDiagnosticKind::Unsupported { description } => {
+                format!("unsupported:{description}")
+            }
+            other => format!("{other:?}"),
+        })
+        .collect();
+    (row.status, leaves, keys)
 }
 
 fn has(leaves: &[String], word: &str) -> bool {
@@ -466,6 +492,18 @@ fn admitted_shapes() {
         "backref",
         // onig_foreach_name with a candidate whose contract is the identity.
         "names_each",
+        // Card FQ-25 (OWNED-NULLABLE-NULL-CONSTANT-ACTUAL, rule 122): no
+        // region, a null pointer constant (`0`, `((void *) 0)`) at
+        // `resource_owned(region, nullable)`, designates no object. Re-pinned
+        // from Unknown (`arguments do not match resource contract`).
+        "search_no_region",
+        "match_no_region",
+        // The same search after a null test of the slot's variable: the
+        // region's null constant was the only refusal (the base lock carries
+        // no `reg` leaf), so the test refines the slot's nullable identity.
+        // Re-pinned from Unknown by card FQ-25.
+        "search_after_compile",
+        "search_after_null_exit",
     ] {
         let (status, leaves) = row(name, &contracts);
         assert_eq!(status, AnalysisStatus::Safe, "{name}: {leaves:?}");
@@ -490,17 +528,6 @@ fn refused_and_accused_near_misses() {
         // `regcomp.c:5883`, `:5892`): `reg` is owned and non-null.
         ("search_failed_compile", AnalysisStatus::Unknown),
         ("search_null", AnalysisStatus::Unknown),
-        // No region: the null pointer constant at `resource_owned(region,
-        // nullable)` is not admitted by the gateway (a precision limit,
-        // ONIGMO-NULL-REGION-ACTUAL; refusing).
-        ("search_no_region", AnalysisStatus::Unknown),
-        ("match_no_region", AnalysisStatus::Unknown),
-        // The same search after a null test of the slot's variable: the test
-        // does not refine an out slot's nullable identity of a withheld
-        // (retaining) declaration, so the non-null requirement is not shown
-        // (a precision limit, ONIGMO-OUT-SLOT-NULL-REFINEMENT; refusing).
-        ("search_after_compile", AnalysisStatus::Unknown),
-        ("search_after_null_exit", AnalysisStatus::Unknown),
         // A regex read from a member: no custody this body can show.
         ("search_member", AnalysisStatus::Unknown),
         // A region leaked, freed with `free_self` 0 (the undeclared arm), with
@@ -537,18 +564,15 @@ fn refusal_reasons() {
     reason("compile_double_free", "DoubleRelease");
     reason("region_leak", "Leak");
     reason("region_double_free", "DoubleRelease");
-    for name in [
-        "compile_use_after_free",
-        "search_failed_compile",
+    // A null constant at `resource_owned(reg, nonnull)` is still refused
+    // (card FQ-25 admits one only at a nullable position).
+    reason(
         "search_null",
-        "search_after_compile",
-        "search_after_null_exit",
-        "search_no_region",
-    ] {
-        reason(
-            name,
-            "arguments do not match resource contract for `onig_search`",
-        );
+        "arguments do not match resource contract for `onig_search`",
+    );
+    // A released or possibly-null regex at the nonnull position.
+    for name in ["compile_use_after_free", "search_failed_compile"] {
+        reason(name, "UnknownAlias { variable: \"reg\" }");
     }
     for name in ["region_arrays_only", "region_variable_self"] {
         reason(
@@ -560,4 +584,72 @@ fn refusal_reasons() {
     reason("names_kept", "callback `names_keep`");
     reason("names_undeclared", "callback-undecided");
     reason("end_library", "uncontracted function `onig_end`");
+}
+
+/// Every fixture function, in source order.
+const ROWS: [&str; 27] = [
+    "init_once",
+    "compile_frame",
+    "compile_fluent_bit",
+    "compile_leak",
+    "compile_use_after_free",
+    "compile_double_free",
+    "search_failed_compile",
+    "destroy",
+    "region_cycle",
+    "region_leak",
+    "region_arrays_only",
+    "region_variable_self",
+    "region_double_free",
+    "search_region",
+    "search_region_after_free",
+    "match_region",
+    "match_no_region",
+    "search_no_region",
+    "backref",
+    "names_each",
+    "names_kept",
+    "names_undeclared",
+    "end_library",
+    "search_member",
+    "search_null",
+    "search_after_compile",
+    "search_after_null_exit",
+];
+
+/// Every fixture row's verdict, pinned by
+/// `locks/onigmo_user_crate_fixtures.verdicts.lock`.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let mut named = MODULES.to_vec();
+    named.push(("candidates.qv", CANDIDATES));
+    let contracts_sha = verdict_lock::canonical_contracts_sha256(&named);
+    let contracts = contracts();
+    let text = format!("{HEADER}{FIXTURES}");
+    let mut session = verdict_lock::VerdictLockSession::new("onigmo_user_crate_fixtures");
+    for name in ROWS {
+        let (status, _, keys) = row_with_keys(name, &contracts);
+        let verdict = match status {
+            AnalysisStatus::Safe => "Safe",
+            AnalysisStatus::Unsafe => "Unsafe",
+            AnalysisStatus::Unknown => "Unknown",
+            AnalysisStatus::Pending => "Pending",
+        };
+        session.record(
+            name,
+            name,
+            "quirin-provider-onigmo",
+            &contracts_sha,
+            &text,
+            verdict,
+            keys,
+        );
+    }
+    assert_eq!(session.len(), 27);
+    session.verify_or_emit(include_str!(
+        "locks/onigmo_user_crate_fixtures.verdicts.lock"
+    ));
 }

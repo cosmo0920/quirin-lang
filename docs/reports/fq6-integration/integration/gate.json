@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/fq6 (FQ-21..FQ-25). USER DECISIONS 2026-12-13/14: \"Use Claude subagents for the remaining cards up to 5 cards\"; \"Land it when the gate passes and clean up\". Contents: FQ-21 (rule 61b), FQ-22 (rule 68a), FQ-23 (rule 10za), FQ-24 (K5-BUILTIN-EXPECT-ROOT-CLOSURE, rule 5b), FQ-25 (rule 122); merged with --no-ff onto main 24d4db098; legacy_call_argument_access.rs (61a/61b composition), lib.rs, rule_entry_points.rs, adversarial_never_safe.json and the bindings.json declaration-reader digest resolved by hand; integration fix d9fcdad65 (rule 61b withheld inside hook H-U). First full landing gate on c4f0c4720 failed access_path_positions (FQ-11 x FQ-24, an intended move); fixed by 364a26373 and 677b939ef (verdict lock, two rows Unknown -> Safe under rule 5b). Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on 677b939ef (raw record private/fq6-gates/full2/gate.json): Rust 782 units / 828 summaries, 11300 passed, 0 failed, 25 ignored; provider tests 224 passed, 0 failed, 1 ignored; provider fmt, Clippy, package build/verify exit 0; fmt, Clippy and both reevaluation examples exit 0; Lean 673 audits; Python 933 tests with the one expected Lean-count matrix failure, rerun on the records tip with QUIRIN_LANDING_GATE=1 after regenerating the matrix. land.py publish is owed.",
+  "workspace_tests": 11300,
+  "provider_tests": 224,
+  "python_evidence_validator_tests": 933,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate on 677b939ef (base 56f0bf31b): Rust 782 units, 11300 passed, 0 failed, 25 ignored; providers 224 passed, 1 ignored; Lean 673 audits; Python 933 with the expected Lean-count matrix failure, rerun after regeneration; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 673
+}

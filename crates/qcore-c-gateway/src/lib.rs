@@ -189,6 +189,8 @@ pub mod inout_realloc_slot;
 // bound-untracked roots, scalar-typed member casts, constant-index scalar
 // array element members, and `(void *)&scalar_local` at Borrowed/tail actuals.
 pub mod borrowed_actual_decay_cast;
+// Card FQ-25 (rule 122): a null pointer constant at an owned nullable position.
+pub mod owned_null_constant;
 // Card REFCOUNT-RESOURCE-KIND (gateway rules 13b, 13c): the reference-count
 // kind's pure decisions are here, the G hooks in `legacy_reference_count.rs`.
 pub mod reference_count;
@@ -286,6 +288,10 @@ pub mod derived_null_premise_literal;
 // from untracked objects is decided at a null test and a return as the load.
 pub mod borrowed_path_local;
 // K5-LOCAL-ORIGIN-ALIASES hook (rule 77): end
+// FQ-24 hook (K5-BUILTIN-EXPECT-ROOT-CLOSURE, rule 5b): begin. The custody
+// closures read `__builtin_expect(E, K)` with a literal hint as `E`.
+mod builtin_expect_root;
+// FQ-24 hook (K5-BUILTIN-EXPECT-ROOT-CLOSURE, rule 5b): end
 #[cfg(feature = "indirect-census")]
 pub mod traversal_census;
 mod type_query;
@@ -422,6 +428,10 @@ pub mod layout_extents;
 // Card CG06-VALUE-CONNECTIVES-AND-CONDITIONAL (rule 10z): value regions and
 // their order premise; the G hooks are in `legacy_value_connective.rs`.
 mod value_connective;
+// Card FQ-23 (K6-SWITCH-CONDITIONAL-TYPEDEF-BASE, rule 10za): a switch's
+// controlling `?:` lowered as a fresh temporary's initializer; the G hook is
+// `legacy_value_connective.rs`'s `connective_switch`.
+mod switch_conditional;
 // Card CG06-VALUE-CONNECTIVE-RESIDUALS, sibling-effect part (rule 11m): a
 // region composed with its siblings by CG05's footprints.
 mod connective_footprints;
@@ -456,8 +466,12 @@ pub mod typed_source_match;
 mod typedef_aggregate_base;
 // Card FQ-12 (CG10-W44-TYPEDEF-DEFINING-BASE-ACTUAL, rule 61a).
 mod typedef_alias_actual;
+// Card FQ-21 (K1-TYPEDEF-ROOT-BOUND-MEMBER-ADDRESS, rule 61b).
+mod typedef_alias_member_address;
 // Card CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 3 (rule 68).
 mod pointer_typedef_member;
+// Card FQ-22 (K4-TYPEDEF-POINTER-FORMAL-ARITHMETIC, rule 68a).
+mod pointer_typedef_formal;
 // Card CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 4 (rule 66).
 mod typedef_scalar_element;
 // Card CG01-T-OPERATOR-CLOSURE (rule 10r): route T's operator and literal

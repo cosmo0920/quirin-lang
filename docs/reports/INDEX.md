@@ -784,6 +784,16 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-20-scalar-forms-for-clause-comma](fq-20-scalar-forms-for-clause-comma/README.md) | FQ-20 (`SCALAR-FORMS-FOR-CLAUSE-COMMA`): rule 41 reads a `for`-clause comma as its operands in order |
 
+| [fq-21-k1-typedef-root-bound-member-address](fq-21-k1-typedef-root-bound-member-address/README.md) | FQ-21: rule W44 reads a member address through a struct-alias base |
+
+| [fq-22-k4-typedef-pointer-formal-arithmetic](fq-22-k4-typedef-pointer-formal-arithmetic/README.md) | FQ-22: K4-TYPEDEF-POINTER-FORMAL-ARITHMETIC |
+
+| [fq-23-k6-switch-conditional-typedef-base](fq-23-k6-switch-conditional-typedef-base/README.md) | FQ-23: K6-SWITCH-CONDITIONAL-TYPEDEF-BASE |
+
+| [fq-24-k5-builtin-expect-root-closure](fq-24-k5-builtin-expect-root-closure/README.md) | FQ-24: K5-BUILTIN-EXPECT-ROOT-CLOSURE |
+
+| [fq-25-owned-nullable-null-constant-actual](fq-25-owned-nullable-null-constant-actual/README.md) | FQ-25: OWNED-NULLABLE-NULL-CONSTANT-ACTUAL |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |
@@ -793,6 +803,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [fq4-integration](fq4-integration/README.md) | FQ4-INTEGRATION: five named follow-ups (FQ batch 4) |
 
 | [fq5-integration](fq5-integration/README.md) | FQ5-INTEGRATION: custody-breakage cards CB-1 to CB-5 |
+
+| [fq6-integration](fq6-integration/README.md) | FQ6-INTEGRATION: five named follow-ups (FQ-21 to FQ-25) |
 
 | [frame-holder-shadowed-name](archive/language-and-tooling/frame-holder-shadowed-name/README.md) | FRAME-HOLDER-SHADOWED-NAME |
 

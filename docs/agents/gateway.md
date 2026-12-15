@@ -440,6 +440,36 @@ rule 11b's `QCore.CastRepresentation` (`AuditCastRepresentation.lean`).
     `c-gateway-return-position`.
 <!-- preserved:constraint-5b:end -->
 
+**Amendment (FQ-24, K5-BUILTIN-EXPECT-ROOT-CLOSURE): a literal-hint
+`__builtin_expect` is no callee to the closures.** The return premise's
+closures (the lexical closure `borrowed_actual::untracked_bases`, the
+lexical `may_bind` `typed_field_access::bound_names` and rule 10l's AST
+closure) read `__builtin_expect(E, K)`, with exactly two actuals and a hint
+that is one token of ASCII digits through parentheses (the token readers,
+rule 5h's spelling) or an `IntegerLiteral` through parentheses and implicit
+casts (the AST reader), as `E` itself, exactly as rule 5h reads the
+condition (`builtin_expect_root.rs`). The builtin's value is `E` and a
+literal hint evaluates nothing, so its actuals seed no custody actual and no
+`may_bind` name; every call, write, address or assignment inside `E` is read
+as it is in the bare `( E )`. A named, suffixed or effectful hint, a third
+actual and `__builtin_expect_with_probability` keep the uncontracted-call
+reading, which binds more. It only removes the wrapper's own bindings, so no
+name is bound that was not before. `QCore.BuiltinExpectRootClosure`
+(`AuditBuiltinExpectRootClosure.lean`:
+`a_literal_wrapper_reads_as_its_operand`,
+`a_literal_wrapper_evaluates_as_its_operand`,
+`the_reading_binds_within_the_call_reading`,
+`the_reading_may_bind_within_the_call_reading`,
+`a_non_literal_hint_keeps_the_call_reading`,
+`a_non_literal_hint_binds_the_operand_roots`,
+`a_call_inside_the_operand_still_binds`, `admitted_nodes_are_literals`,
+`admitted_tokens_are_literals`, `the_timers_next_root_is_served`), bound to
+`builtin_expect_root.rs` by the single-source decision vectors
+`builtin_expect_root.vectors.json`
+(`QCore.Vectors.BuiltinExpectRootClosureVectors`); gateway suite
+`k5_builtin_expect_root_closure` (locked).
+[Report](../reports/fq-24-k5-builtin-expect-root-closure/README.md).
+
 <a id="constraint-5c"></a>
 
 5c. **A constant `do … while (0)` is sequential composition, and the key is
@@ -3266,7 +3296,9 @@ decided with no identity refusal; every other unknown binding keeps it.
     in a controlling expression, serialise a deciding operand before a
     sibling with an effect, re-read an `X` with an effect, pick one identity
     of a merged binding, or consult this rule before an older route of the
-    position (hard invariant 3). Parity runs record each consultation
+    position (hard invariant 3). A switch's controlling expression is
+    [rule 10za](#constraint-10za)'s position, lowered as a fresh
+    temporary's initializer is. Parity runs record each consultation
     (`position: "value-connective-statement"`/`"-return"`, its regions and
     refusal). Route T is unchanged: no typed-source consumer decides a value
     connective. Premises stated, not proved: faithful Clang extraction and
@@ -3276,6 +3308,59 @@ decided with no identity refusal; every other unknown binding keeps it.
     the re-read, order, merge, forms and positions), bound to
     `ADMISSION_VECTORS`, `TRANSPARENT`, the elaborator and route G by
     shared-vector tests; [report](../reports/archive/gateway-and-clang/cg06-value-connectives-and-conditional/README.md).
+
+<a id="constraint-10za"></a>
+
+10za. **A switch's controlling `?:` is its fresh temporary's initializer.**
+      Card **FQ-23** (follow-up K6-SWITCH-CONDITIONAL-TYPEDEF-BASE;
+      `switch_conditional.rs`: `SwitchFacts`, `admits`; the hook
+      `connective_switch` and the site `Site::Switch` in
+      `legacy_value_connective.rs`, called once from the `switch` arm of
+      `legacy_c.rs` between `FQ-23 hook` comments). librdkafka's
+      `rd_kafka_event_name` spells `switch (rkev ? rkev->rko_evtype : 0x0)`
+      over `const rd_kafka_event_t *rkev`, a defining struct typedef: the
+      lexical switch routes do not read the typedef base, the elaborated
+      condition route (rule 10s) has no value form for `?:`, and rule 10z
+      reads no controlling expression, so the switch kept its refusal while
+      the `struct` spelling and `int t = rkev ? rkev->rko_evtype : 0x0;
+      switch (t)` were decided. C evaluates a switch's controlling expression
+      exactly once, before control jumps to the selected case (C11
+      6.8.4.2p4), so `switch (F) S` performs the events of
+      `T t = F; switch (t) S` for a fresh automatic `t` whose address is never
+      taken. (1) **Position.** Asked only after every older switch route
+      refused: the lexical gate, the contracted call (B03), the typed access
+      (W43) and the call-bearing plan (W44, rule 5h) (hard invariant 3). (2)
+      **Lowering.** `F` is matched to one Clang expression node by its line
+      and exact tokens and handed to [rule 10z](#constraint-10z) as a
+      statement position's full expression: its regions, order premise, leaf
+      bound and refusals are rule 10z's (2)-(3); the first region's deciding
+      operand is an `if` condition the `if` routes decide, and each edge is
+      `F` with the arm C evaluates there, lowered by the statement position's
+      older routes or, refused there, from its elaborated events (rule 10z
+      (4)). No declaration is synthesised: the temporary's store and its read
+      by the dispatch reach no storage any other event can, so they are no
+      event. (3) **Dispatch.** The switch is then lowered with a controlling
+      expression that reads nothing (`NoOp`), after the branched evaluation in
+      one block; the CFG keeps every case entry, and the continuation when
+      there is no `default`, a successor, so no case is pruned by value. (4)
+      **Decision.** Admitted only when every older route refused, rule 10z
+      read the regions, every deciding operand decided and every edge decided;
+      anything else keeps the switch's refusal byte for byte (the probe state
+      is restored). Each consultation is a parity row (`position:
+      "value-connective-switch"`). **Do not** consult this rule before an
+      older switch route, evaluate `F` twice, prune a case by the value, or
+      read a typedef or cross a cast here: an arm's place is read only by the
+      older routes that read it in a statement, with their own cast
+      boundaries. Premises stated, not proved: faithful Clang extraction and
+      node matching (trust boundary 28), and rule 10z's premise that an
+      edge's older route decides its statement as it would the same statement
+      in source. `QCore.SwitchConditional` (`switch_is_its_temporary`,
+      `cond_switch_branches`, `reads_only_control_keeps_store`,
+      `dispatch_over_approximates`, `the_decision_fails_closed`,
+      `older_route_first`, `any_refusal_keeps_the_switch_refusal`), bound to
+      `admits` by the `decision-vectors/1` rows of
+      `tests/vectors/switch_conditional.vectors.json`; fixtures
+      `tests/switch_conditional.rs` (locked); [report](../reports/fq-23-k6-switch-conditional-typedef-base/README.md).
 
 <a id="constraint-11-series"></a>
 
@@ -14155,6 +14240,78 @@ vectors test; [report](../reports/forget-mark-borrowed-use/README.md).
      `tests/typedef_alias_actual.rs`,
      `tests/owned_out_member_slot.rs::a_writer_base_spelled_through_a_defining_typedef_is_read_by_rule_61a`.
 
+<a id="constraint-61b"></a>
+
+61b. **Rule W44 reads a member address through a base spelled with a struct
+     alias.** Card **FQ-21** (follow-up K1-TYPEDEF-ROOT-BOUND-MEMBER-ADDRESS,
+     [report](../reports/fq-21-k1-typedef-root-bound-member-address/README.md);
+     `typedef_alias_member_address.rs`, hooks in
+     `legacy_call_argument_access.rs` (`alias_member_read`, asked in
+     `candidate_arguments` after `recognise` refused at a position that admits
+     a read, and in rule 12k's `reclassified_with_borrowed_actuals`) and
+     `legacy_c.rs` (`alias_record_bases`, read once per function beside
+     `collection_types`)). Rule W44's `& B -> F` arm (`member_address`) asked
+     only the shared declaration reader, which answers `Opaque` for a typedef
+     that defines its struct (kept byte for byte since
+     ABI-TYPEDEF-ADDRESS-OF-MEMBER). Card K1's probes found
+     `d_len(&t->n); k_free(t);` `Safe` through `struct t *t` and `Unknown`
+     through `t_t *t`: the only reader left was the typed actual (rules
+     10k(3), 10n(1)), which needs the never-bound premise, so a formal
+     another event releases and an owned local `t_t *t = k_alloc(…)` kept
+     the gate's refusal. C11 6.7.8p3 makes a typedef name a synonym for its
+     type. (1) **The reading.** Where every `typedef` declaration of `A` in
+     the unit names one struct `TAG` with exactly one complete, non-union
+     definition (rule 61's `struct_alias_tag`), the base `B` is declared
+     exactly once in the function, formals and locals together (the shared
+     reader's `unique_local_names` over the formal groups written as
+     declarations ahead of the body; a name a parenthesised formal group
+     mentions is never read), that one declaration is exactly `A * B` (a
+     formal parameter group, or a body statement `A * B ;` or `A * B = … ;`:
+     one declarator, one `*`, no qualifier, storage class or array), the
+     shared reader committed to no type for `B` (`Opaque`), and `F` is a
+     non-pointer member of `TAG` (`addressable_field`, the keyword arm's own
+     test), the actual `& B -> F` (after rule 75's unparenthesised names, so
+     `&(t)->n` too) is recognised as for `struct TAG * B`: not pointer-valued,
+     `B` a typed read base and a record base. (2) **Position.** It is asked
+     only where the position admits a read (`Borrowed` or a data tail; rule
+     12k's reading, which reads every actual as a `Borrowed` one, too); a
+     release, custody, excess or uncontracted position keeps its refusal or
+     its own route. A statement hook H-U ([rule 12h](#constraint-12h) (3))
+     lowers as its uncast spelling is given no table (integration fix FQ6,
+     as rule 61a's FL-05 cast boundary): a removed cast is never read back
+     into `&B->F` through the alias (`legacy_cast_semantics.rs`,
+     `uncast_value_statement`). (3) **Unchanged.** Every W44 premise after recognition
+     decides as for the keyword spelling: the typed read of the base (W43's
+     `IndirectScalarAccess`: unbound, target-free non-null, or one known live
+     identity, else `UnknownAlias`; a released identity a `use_after_release`
+     candidate, so an owned local released before the address is the same
+     validated `Unsafe` as through `struct TAG *`) and the second obligation.
+     The shared reader's answer, the scalar walker and every other consumer
+     are unchanged; `typed_field_access.rs` is not edited. A scalar member
+     read `B->F` through such a base is already decided without this rule
+     (measured), and a pointer member's read is rule 61a's. **Do not** read a
+     qualified, multi-star, array or multi-declarator declaration, a union,
+     pointer, disagreeing, anonymous or incomplete alias (a struct the shared
+     record reader refused, such as one holding a nested definition), a
+     redeclared or shadowed base, a pointer or missing member, a chain
+     (`&B->F->G`), or a base the shared reader typed otherwise. Premises
+     stated, not proved: faithful token extraction of the declarations (trust
+     boundary 28). `QCore.TypedefAliasMemberAddress`
+     (`a_missing_fact_never_admits`, `every_fact_holds_when_admitted`,
+     `an_admitted_base_reads_as_its_keyword_spelling`,
+     `the_obligation_is_the_keyword_spellings`,
+     `a_member_address_is_never_pointer_valued`,
+     `a_refused_alias_keeps_the_refusal`,
+     `an_unclassed_member_keeps_the_refusal`,
+     `a_refused_reading_is_never_a_candidate`,
+     `a_non_admitting_position_reads_no_alias`,
+     `an_uncast_statement_reads_no_alias`), bound to the Rust decision by
+     the `decision-vectors/1` rows
+     `crates/qcore-c-gateway/tests/vectors/typedef_alias_member_address.vectors.json`
+     (`QCore.Vectors.TypedefAliasMemberAddressVectors`,
+     `typedef_alias_member_address::tests::decision_vectors_hold`);
+     `tests/typedef_alias_member_address.rs` (verdict-locked).
+
 <a id="constraint-62"></a>
 
 62. **A copy of a source that carries no identity leaves its destination
@@ -14397,6 +14554,50 @@ vectors test; [report](../reports/forget-mark-borrowed-use/README.md).
     `an_unresolved_pointee_is_never_single`, `decision_vectors_hold`,
     `the_decision_is_the_models`), bound to `DECISION_VECTORS`;
     [report](../reports/archive/gateway-and-clang/cg10-indirect-access-sole-residuals-r3/README.md).
+
+<a id="constraint-68a"></a>
+
+68a. **A formal spelled through a pointer typedef to a scalar is its pointer
+     spelling.** Card **FQ-22** (follow-up
+     K4-TYPEDEF-POINTER-FORMAL-ARITHMETIC; `pointer_typedef_formal.rs`, hooks
+     in `typed_field_access.rs`: the accessor
+     `TypedAccessModel::pointer_typedef_formal_element` and one call in
+     `read_parameters`). The lexical declaration reader gives each name one
+     element answer (W43-INDIRECT-ACCESS-GENERAL's `ScalarElement`), read from
+     the specifier list and the declarator alone; the shared classifier
+     answers a pointer typedef (`typedef char *cfl_sds_t;`) unresolved, so a
+     formal `cfl_sds_t description` had no element where `char *description`
+     has one. Every consumer of that answer (W43's index traversal, the
+     subscript and arithmetic readers, the typed roots) then decided the two
+     spellings differently, and `metric_escape`
+     (`cmt_encode_prometheus.c:80`: `switch (description[i])` in a loop and
+     `cfl_sds_cat_safe(buf, description + i, 1)`) kept an unresolved-identity
+     report its `char *` twin does not. C11 6.7.8p3 makes a typedef name a
+     synonym for its type: where **every** `typedef` declaration of `A` in the
+     unit is exactly `typedef SPEC * A;` with one `SPEC` (rule 68's table), a
+     formal declared exactly `A NAME` (the specifier list is the alias alone:
+     no qualifier, no storage class, no `*`, no array) has type `SPEC *`, and
+     when `SPEC` resolves to a scalar it gets the element `SPEC * NAME` gets.
+     The declared type of the formal is `Opaque` under both spellings
+     already, so after this reading the two declarations differ in no fact
+     the reader records. **Do not** read under this rule a qualified or
+     storage-classed formal (`const A NAME` is `SPEC * const NAME`, which the
+     spelled reader refuses as well), a pointer to the alias (`A * NAME`), an
+     array of it, a disagreeing alias, a `void`, record, union or unresolved
+     pointee, or a block-scope local (follow-up
+     K4-TYPEDEF-POINTER-LOCAL-ELEMENT). Premises stated, not proved: faithful
+     tokenisation of the unit's typedef declarations and the formal's
+     declaration (trust boundary 28). `QCore.PointerTypedefFormal`
+     (`an_agreeing_alias_formal_is_its_pointer_spelling`,
+     `a_disagreeing_alias_reads_nothing`, `a_qualified_formal_reads_nothing`,
+     `a_starred_or_array_formal_reads_nothing`,
+     `a_non_scalar_pointee_reads_nothing`,
+     `an_admitted_reading_is_the_pointer_element`,
+     `the_decision_fails_closed`, `the_decision_is_the_models`), bound to
+     `formal_scalar_element` by the `decision-vectors/1` rows of
+     `tests/vectors/pointer_typedef_formal.vectors.json`
+     (`QCore.Vectors.PointerTypedefFormalVectors`);
+     [report](../reports/fq-22-k4-typedef-pointer-formal-arithmetic/README.md).
 
 <a id="constraint-69"></a>
 
@@ -18629,5 +18830,45 @@ published in both (`tests/cross_unit_elements_released/forget_published.rs`).
      * **Tests.**
        `crates/qcore-c-gateway/tests/borrowed_field_actuals/r135_5_borrowed_actual_decay_cast.rs`;
        [report](../reports/r135-5-borrowed-actual-decay-cast/README.md).
+
+<a id="constraint-122"></a>
+
+122. **A null pointer constant at a plain owned nullable position designates
+     no object.** Card **FQ-25** (follow-up OWNED-NULLABLE-NULL-CONSTANT-ACTUAL;
+     `crates/qcore-c-gateway/src/owned_null_constant.rs`, the recogniser
+     `null_pointer_constant_spelling` in `legacy_literal_premise.rs`, one hook
+     in `legacy_classify.rs`). Contract specification §C04.2:
+     `resource_owned(p, nullable)` requires live tracked custody at `p`
+     "unless modeled NULL under `nullable`". The classifier reads a position
+     as **no object** only when (1) it is declared `resource_owned(p,
+     nullable)`; (2) it is a heap position no other clause names: no
+     resource kind (a `descriptor`'s `0` is a descriptor), not the parameter
+     of a reallocated, removed or derived result, not a stored or removed
+     position's owner, and no container, counted-user, link,
+     link-precondition, confined-write, interior or failure-use clause;
+     (3) the callee is a declaration of the plain function map under its own
+     name (never a minted callee: a retaining declaration's custody
+     contract, a disposition class, a hold or a withdrawal keeps its
+     positions); and (4) its actual is one of §C04.5.1's structural spellings of the pointer
+     literal `0`, exactly what a pointer premise of `0` admits (C11
+     6.3.2.3p3). Such a position is read as `resource_borrowed` with no
+     place, the reading card CURRENT-CONTEXT-NEW-TRIAGE gives a static-held
+     position; every other position keeps its check, so the reading is a
+     strict widening and replaces only the refusal `arguments do not match
+     resource contract`. **Do not** read a `nonnull` position, a named
+     position, `NULL` unexpanded, `(char *) 0`, `(const void *) 0`, `0x0`,
+     `00`, arithmetic or a variable that may be null as no object. Premise
+     stated, not proved: the §C04.5.1 spellings denote the null pointer, and
+     faithful Clang token extraction (trust boundary 28). Measured: the
+     Onigmo crate's `search_no_region`, `match_no_region`,
+     `search_after_compile` and `search_after_null_exit` move Unknown → Safe
+     (the last two were refused only by their region's null constant, so
+     RETAINING-OUT-SLOT-NULL-REFINEMENT is retired with them); no other
+     verdict moves. `QCore.OwnedNullableNullConstant` (the reading admits
+     only that combination, every old admission stands, the no-object reading
+     meets the nullable precondition and never a nonnull one, and moves no
+     obligation), bound by `tests/vectors/owned_null_constant.vectors.json`;
+     controls in `tests/owned_nullable_null_constant.rs`;
+     [report](../reports/fq-25-owned-nullable-null-constant-actual/README.md).
 
 <!-- generated:rules:end -->
