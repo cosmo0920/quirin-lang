@@ -172,5 +172,22 @@ vector binds it to the Rust. It is out of this card's scope.
 | `python3 scripts/gen_decision_vectors.py --check` | 0 | 32 vector files, 32 generated modules | |
 | `python3 -m unittest scripts/tests/test_decision_vectors.py` | 0 | 23 tests | |
 
-No C fixture is added, so the LLP64 scan has nothing new to read. The scoped
-gate's results are recorded below when it finishes.
+No C fixture is added, so the LLP64 scan has nothing new to read. 
+**Scoped card gate** (on `93d0ac30e`). The command was
+`env.sh python3 scripts/gate_scope.py --base 24d4db098 --out <worktree>/private/gate`.
+It exited 0 with 8 of 8 steps passed. [gate.json](gate.json) records the
+selection. The diff reaches `qcore-c-gateway` as a whole, so the whole Rust
+suite ran. The `proof/QCore.lean` root changed, so the whole Lean audit ran.
+
+| Step | Exit | Counts |
+|---|---|---|
+| submodules | 0 | 1 submodule |
+| fmt | 0 | clean |
+| clippy | 0 | clean |
+| lean (`check_lean_audits.py`) | 0 | 668 audits |
+| python | 0 | 933 tests |
+| rust-suite | 0 | 777 units: 11,255 passed, 0 failed, 25 ignored, 823 summaries |
+| probe-reevaluation_probe | 0 | |
+| probe-reevaluation_followup | 0 | |
+
+The logs are in `private/gate/` (private).
