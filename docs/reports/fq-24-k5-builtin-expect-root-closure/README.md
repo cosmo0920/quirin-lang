@@ -234,3 +234,36 @@ had not started.
 `tests/fixtures/adversarial_never_safe.json`, `docs/agents/rules/5b.md`, and
 the generated `proof/QCore.lean`, `docs/agents/gateway.md` and
 `docs/reports/INDEX.md`.
+
+## Integration fix (FQ6)
+
+The FQ6 landing gate on `c4f0c4720` failed
+`access_path_positions::an_identity_cast_of_a_returned_load_certifies`. FQ-11
+pinned `rd_list_elem`'s `__builtin_expect`-guarded loop there as
+`unknown(&[RETURN])`, and named this follow-up as the cause. This card
+discharges that follow-up, so the two rows moved by design:
+
+| Returned spelling, under `if (__builtin_expect(!!(idx < rl->rl_cnt), 1))` | Base | Now |
+|---|---|---|
+| `(void *)rl->rl_elems[idx]` | Unknown (`unmodeled call, aggregate or indirect access in return expression`) | Safe, no diagnostics |
+| `rl->rl_elems[idx]` | Unknown (same) | Safe, no diagnostics |
+
+- **Why Safe is sound.** Measured at the merged tip, the same bodies give
+  `Safe` with no diagnostics, and the certificate rechecks, under the guards
+  `idx < rl->rl_cnt` and `!!(idx < rl->rl_cnt)`, with and without the cast.
+  Rule 5b reads a literal-hint `__builtin_expect(E, K)` as `E`
+  (`a_literal_wrapper_reads_as_its_operand`,
+  `a_literal_wrapper_evaluates_as_its_operand`). The reading binds only roots
+  the call reading binds (`the_reading_binds_within_the_call_reading`). So the
+  guarded form now agrees with its unguarded control. No rule or Lean change
+  was needed.
+- **The suite is now locked.** `access_path_positions` was an unlocked legacy
+  suite, so its pin could not flip in place. Commit `364a26373`
+  (branch `fq6/access-path-positions-lock`, from main) migrated the suite to
+  `locks/access_path_positions.verdicts.lock` at main's behaviour. That is
+  52 cases, using FL-05's replay through `outcome`, and the suite is removed
+  from `LEGACY_UNLOCKED_GATEWAY_TESTS`. The integration branch then re-pins
+  the two rows (`#07`, `#08`) with `gateway_verdicts.py sync --suite
+  access_path_positions --rule 5b`. Their source digests are unchanged and
+  every other case is unchanged.
+- **Records.** FQ-11's comment in the test now records the move.

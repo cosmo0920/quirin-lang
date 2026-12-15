@@ -475,10 +475,14 @@ fn an_identity_cast_of_a_returned_load_certifies() {
     }
     // `rd_list_elem` as the K6 re-census read it (rdlist.c:328, the unit's
     // `-E -P` spelling, K6-DIRECT-POSITION-ACCESS `probes/probes5.txt`).
-    // Without its `likely` guard the cast return certifies; with it, `rl`
-    // inside the `__builtin_expect` actual is bound by rule 5b's closure,
-    // which refuses the uncast return identically
-    // (K5-BUILTIN-EXPECT-ROOT-CLOSURE), so the row keeps that refusal.
+    // Without its `likely` guard the cast return certifies. With it, `rl`
+    // inside the `__builtin_expect` actual was bound by rule 5b's closure,
+    // which refused the cast and the uncast return identically. Card FQ-24
+    // (K5-BUILTIN-EXPECT-ROOT-CLOSURE, rule 5b) reads a literal-hint
+    // `__builtin_expect(E, K)` as `E` (`a_literal_wrapper_reads_as_its_operand`),
+    // so the guard binds `rl` exactly as `!!(idx < rl->rl_cnt)` does and both
+    // returns certify as the unguarded control does (integration fix FQ6;
+    // BEFORE: `unknown(&[RETURN])`).
     let rd_list = "typedef struct rd_list_s { int rl_size; int rl_cnt; void **rl_elems; \
         int rl_flags; } rd_list_t; ";
     let unguarded = format!(
@@ -492,7 +496,7 @@ fn an_identity_cast_of_a_returned_load_certifies() {
              if (__builtin_expect(!!(idx < rl->rl_cnt), 1)) return {returned}; \
              return ((void *)0); }}"
         );
-        assert_eq!(outcome(&likely), unknown(&[RETURN]), "{likely}");
+        assert_eq!(outcome(&likely), safe(), "{likely}");
     }
 }
 

@@ -483,24 +483,20 @@
     "an_identity_cast_of_a_returned_load_certifies#07": {
       "contracts": "access_path_positions",
       "contracts_sha256": "c53ef03ca24434d2acf54b75285f8f776e5290513b816f9e26bd133999e79d88",
-      "diagnostics": [
-        "unsupported:unmodeled call, aggregate or indirect access in return expression"
-      ],
+      "diagnostics": [],
       "entry": "w",
-      "rule_citation": null,
+      "rule_citation": "5b",
       "source_sha256": "0861c96c4c15f0497a3e62f650676db65c4a6733cd05356158ba730d1d475623",
-      "verdict": "Unknown"
+      "verdict": "Safe"
     },
     "an_identity_cast_of_a_returned_load_certifies#08": {
       "contracts": "access_path_positions",
       "contracts_sha256": "c53ef03ca24434d2acf54b75285f8f776e5290513b816f9e26bd133999e79d88",
-      "diagnostics": [
-        "unsupported:unmodeled call, aggregate or indirect access in return expression"
-      ],
+      "diagnostics": [],
       "entry": "w",
-      "rule_citation": null,
+      "rule_citation": "5b",
       "source_sha256": "43b55907a1226ab391b26569627a3a66cda4c1cead9cfc61718cd0203c90b6af",
-      "verdict": "Unknown"
+      "verdict": "Safe"
     },
     "an_interior_address_return_refuses#01": {
       "contracts": "access_path_positions",
