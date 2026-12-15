@@ -117,7 +117,8 @@ arms (`lib/wasm-micro-runtime-WAMR-2.4.1/wamr-compiler/main.c`). Next come 39
     for C function", so the reason classification (`unsupported-syntax`) is
     unchanged, and `None` prints exactly as before.
   * `parse_if_head`, `read_if_arms`, `fold_if_arms` and `parse_if_chain` are
-    `#[inline(never)]`, and arms travel boxed. A first version kept the arm's
+    `#[inline(never)]`, and arms travel boxed (`clippy::vec_box` allowed
+    with that reason). A first version kept the arm's
     locals on the path that nested statements recurse through, and lowered
     the nested-`if` depth: release 381 → 248, debug 42 → 34. The measured
     version raises it (section 2).
