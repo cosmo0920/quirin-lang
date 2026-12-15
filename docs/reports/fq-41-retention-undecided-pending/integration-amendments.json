@@ -2,7 +2,7 @@
   "schema": "quirin-amendments/2",
   "card": "FQ-41",
   "base": "24d4db098",
-  "measured_tip": "pending",
+  "measured_tip": "1ab0e79cc",
   "increment_paragraph": "**FQ-41 / RETENTION-UNDECIDED-PENDING** ([report](../../reports/fq-41-retention-undecided-pending/README.md)). USER DECISION 2026-10-05 (contract spec C04.14, verbatim): the caller \"must establish that `P`'s object outlives the holder (or the holder is reset or destroyed first), otherwise Pending or Unknown, never Safe\". Rule 12t is amended in place: a call-site `retention-undecided` refusal naming both the retained actual and the holder is a hold for one named act (a review that the holder does not outlive the object) and is `Pending`; every other retention refusal (unread actual, exit, poisoned record, release while held, overwrite) stays `Unknown`. New closed reason category and `PendingReason` `retention-undecided` (qcore-schemas 32.0.0), projection summary component `N retention(s) held for a lifetime review`, `review_holds` entries with scope `retention`, and the review-standing second analysis with the review accepted, so a reason the held call kept unmodelled makes the row `Unknown`. `QCore.RetentionUndecidedPending` (16 theorems + vectors); locked suite `retention_undecided_pending`; five legacy suites migrated to locks. Fixture movement: 23 distinct rows `Unknown -> Pending`, diagnostics identical, nothing to or from `Safe`/`Unsafe`. Corpus not measured by the card (predicted: the follow-up's 11 corpus and 2 system sole-leaf rows move to `Pending`).",
   "status_edits": [],
   "ledger": [
