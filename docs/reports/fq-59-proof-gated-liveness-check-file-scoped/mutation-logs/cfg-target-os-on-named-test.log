@@ -1,0 +1,22 @@
+exit 101
+
+running 1 test
+test proof_gated_cases_name_a_live_test_that_reads_the_cases_own_fixture ... FAILED
+
+failures:
+
+---- proof_gated_cases_name_a_live_test_that_reads_the_cases_own_fixture stdout ----
+
+thread 'proof_gated_cases_name_a_live_test_that_reads_the_cases_own_fixture' (2781665) panicked at compiler/tests/ct_corpus.rs:8386:13:
+CT07: `compiler/tests/ct07_proof_leg.rs::ct07_artifact_is_the_lean_proved_disjoint_halves_shape`: `fn ct07_artifact_is_the_lean_proved_disjoint_halves_shape()` carries `#[cfg(target_os="linux")]`, which can compile the proof leg out while the proof numerator counts it; only a `target_os` scope equal to the case's recorded proof `host_gate` (None) is accepted
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    proof_gated_cases_name_a_live_test_that_reads_the_cases_own_fixture
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.01s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.02s
+     Running tests/ct_corpus.rs (target/debug/deps/ct_corpus-30e81410228a9b03)
+error: test failed, to rerun pass `-p qcore-compiler --test ct_corpus`

@@ -1,0 +1,9 @@
+exit 0
+
+running 1 test
+test proof_gated_cases_name_a_live_test_that_reads_the_cases_own_fixture ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.17s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.02s
+     Running tests/ct_corpus.rs (target/debug/deps/ct_corpus-30e81410228a9b03)
