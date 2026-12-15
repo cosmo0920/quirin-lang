@@ -233,6 +233,9 @@ pub mod gateway_rules;
 // Card RULE34-PILOT: the gateway as host of the transfer position (rule 34).
 mod legacy_condition_call;
 mod loop_generations;
+// Card FQ-28 (rule 11aa): a counted loop's first-pass acquisition, named as an
+// uncorrelated re-acquisition; the G hooks are in `legacy_pass_correlated_loop.rs`.
+mod pass_correlated_loop;
 mod transfer_rules;
 // Card B08-FIELD-LINK-JOIN-SILENT-UNRESOLVED (rule 11c): partial field links
 // and the settled-exit floor; the G hooks are in `legacy_field_link_join.rs`.

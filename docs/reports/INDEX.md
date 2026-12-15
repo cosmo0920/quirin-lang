@@ -798,6 +798,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-27-loop-null-store-after-release](fq-27-loop-null-store-after-release/README.md) | FQ-27: LOOP-NULL-STORE-AFTER-RELEASE |
 
+| [fq-28-pass-correlated-loop-allocation](fq-28-pass-correlated-loop-allocation/README.md) | FQ-28: PASS-CORRELATED-LOOP-ALLOCATION |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |

@@ -118,6 +118,11 @@ pub(super) const PARSER_FIELDS: &[(&str, FieldClass)] = &[
     ("sizeof_operands", FieldClass::FunctionFact),
     ("alias_record_bases", FieldClass::FunctionFact),
     ("element_lowerings", FieldClass::ProbeState),
+    // Card FQ-28 (rule 11aa): raised and lowered around a loop body by the
+    // statement parser (balanced, like `list_frames`). Its recorded sites only
+    // ever add a refusal (rule 11aa never admits), so a declined probe that
+    // recorded one leaves a refusal, never an admission.
+    ("pass_loops", FieldClass::MonotoneFact),
     ("descriptor_names", FieldClass::FunctionFact),
     ("cell_witness_names", FieldClass::FunctionFact),
     ("result_witness_names", FieldClass::FunctionFact),
@@ -237,6 +242,7 @@ impl Parser<'_> {
             sizeof_operands: _,
             alias_record_bases: _,
             element_lowerings,
+            pass_loops: _,
             descriptor_names: _,
             cell_witness_names: _,
             result_witness_names: _,

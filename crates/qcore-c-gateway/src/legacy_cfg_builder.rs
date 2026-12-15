@@ -93,6 +93,7 @@ impl CfgBuilder {
             correlated_guards: Default::default(),
             untracked_member_stores: Default::default(),
             scalar_observations: builder.scalar_observations,
+            pass_guarded_sites: Default::default(),
         };
         (cfg, builder.guard_nodes)
     }

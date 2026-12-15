@@ -97,7 +97,12 @@ fn the_snapshot_carries_exactly_the_probe_state_class() {
         .collect::<Vec<_>>();
     assert_eq!(
         monotone,
-        ["shadow_guard_refused", "refused_tests", "list_frames"]
+        [
+            "shadow_guard_refused",
+            "refused_tests",
+            "pass_loops",
+            "list_frames"
+        ]
     );
 }
 
@@ -174,6 +179,7 @@ pub(in crate::legacy_c) fn bare<'a>(
         sizeof_operands: Default::default(),
         alias_record_bases: Default::default(),
         element_lowerings: 2,
+        pass_loops: Default::default(),
         descriptor_names: Default::default(),
         cell_witness_names: Default::default(),
         result_witness_names: Default::default(),

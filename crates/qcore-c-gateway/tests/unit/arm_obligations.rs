@@ -212,6 +212,7 @@ fn row(status: AnalysisStatus, diagnostics: Vec<LegacyDiagnostic>) -> LegacyFunc
             correlated_guards: Default::default(),
             untracked_member_stores: Default::default(),
             scalar_observations: Default::default(),
+            pass_guarded_sites: Default::default(),
         },
         exits: Vec::new(),
         counted_users: Vec::new(),

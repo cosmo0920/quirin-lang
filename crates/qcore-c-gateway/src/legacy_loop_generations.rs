@@ -282,9 +282,14 @@ fn rename(state: &mut AbstractState, from: usize, into: usize) {
 
 /// Shift the generations of every site `node` produces that `state` already
 /// mentions (see the module comment), and return the sites shifted. Every
-/// other state is returned unchanged.
+/// other state is returned unchanged. Card FQ-28 (rule 11aa): a site in
+/// `pass_guarded` (the function's `LegacyCfg::pass_guarded_sites`) whose
+/// earlier generation may be live reports
+/// [`crate::pass_correlated_loop::PASS_UNCORRELATED`] where rule 11a does not
+/// refuse.
 pub(super) fn shift(
     function: &str,
+    pass_guarded: &BTreeSet<usize>,
     node: &LegacyCfgNode,
     mut state: AbstractState,
     diagnostics: &mut BTreeSet<LegacyDiagnostic>,
@@ -323,11 +328,32 @@ pub(super) fn shift(
             refuse(&mut state, diagnostics, SITE_NOT_INDEXABLE, site);
             continue;
         }
-        let step = decide(earlier(&state, site, &overwritten));
+        let earlier = earlier(&state, site, &overwritten);
+        let current_live = live(&state, site);
+        let step = decide(earlier);
         rename(&mut state, previous(site), older(site));
         rename(&mut state, site, previous(site));
         if step == Step::ShiftRefused {
             refuse(&mut state, diagnostics, SHIFT_REFUSED, older(site));
+        } else if crate::pass_correlated_loop::uncorrelated(
+            earlier,
+            current_live,
+            pass_guarded.contains(&site),
+        ) {
+            // Card FQ-28 (rule 11aa): the possibly-live earlier generation,
+            // under its shifted identity (the current one is now previous,
+            // the previous one merged into the older summary).
+            let held = if current_live {
+                previous(site)
+            } else {
+                older(site)
+            };
+            refuse(
+                &mut state,
+                diagnostics,
+                crate::pass_correlated_loop::PASS_UNCORRELATED,
+                held,
+            );
         }
         shifted.push(site);
     }
@@ -358,10 +384,12 @@ pub(super) fn settle_refused(
 }
 
 /// The acquisition sites whose re-acquisition the settled analysis refuses
-/// ([`Step::ShiftRefused`]), read from the settled incoming states. The
-/// decision is monotone in the state, so the settled state decides as the
-/// last iterate of each node did, and that iterate reported
-/// [`SHIFT_REFUSED`] there. Reads only.
+/// ([`Step::ShiftRefused`], or rule 11aa's
+/// [`crate::pass_correlated_loop::refuses`]), read from the settled incoming
+/// states. The decision is monotone in the state, so the settled state
+/// decides as the last iterate of each node did, and that iterate reported
+/// [`SHIFT_REFUSED`] or [`crate::pass_correlated_loop::PASS_UNCORRELATED`]
+/// there. Reads only.
 pub(super) fn refused_reacquisitions(
     cfg: &LegacyCfg,
     incoming: &[Option<AbstractState>],
@@ -375,7 +403,11 @@ pub(super) fn refused_reacquisitions(
         for site in instruction_produced_sites(&node.instruction) {
             if indexable(site)
                 && mentioned(state, site)
-                && decide(earlier(state, site, &overwritten)) == Step::ShiftRefused
+                && crate::pass_correlated_loop::refuses(
+                    earlier(state, site, &overwritten),
+                    live(state, site),
+                    cfg.pass_guarded_sites.contains(&site),
+                )
             {
                 refused.insert(site);
             }
