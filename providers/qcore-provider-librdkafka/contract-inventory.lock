@@ -159,8 +159,8 @@
       "sha256": "f890b04a53f975bce7e884b41889b31438dd7fc8b84ad21fe09eb8a061d45209"
     },
     "librdkafka/client.qv": {
-      "clause_count": 2653,
-      "declaration_count": 129,
+      "clause_count": 2664,
+      "declaration_count": 130,
       "declarations": [
         {
           "clauses": 5,
@@ -1508,6 +1508,21 @@
           "name": "rd_kafka_share_commit_sync_fanout_op",
           "resource_mode": null,
           "resource_table": "retaining"
+        },
+        {
+          "clauses": 11,
+          "name": "rd_kafka_broker_name_parse",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
@@ -2629,7 +2644,7 @@
           }
         ]
       },
-      "sha256": "f35f8f908baa81d9e382d2b33f0ce150b069894b43fd93be42a5ee45325bc505"
+      "sha256": "2687fe3dc8a863047f3bb4081494000bb0ed329f386232053e6f26e2502d846e"
     },
     "librdkafka/compress_out.qv": {
       "clause_count": 24,

@@ -2695,6 +2695,34 @@
       ]
     },
     {
+      "function": "rd_kafka_broker_name_parse",
+      "module": "librdkafka/client.qv",
+      "contract_sha256": "1c20b4c13bee86c612674a831defc9d86d0c5f5a8050b9f7f53840b02d47aadd",
+      "pinned_at": "2026-12-15T13:51:12Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            },
+            {
+              "kind": "git",
+              "revision": "26af7778b95dcdd148e4abe7afdddc94a7a2dcd7"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/librdkafka-2.15.0/src/rdkafka_broker.c",
+              "kind": "definition",
+              "declaration_sha256": "310a82e5f2d4bcaa968f1bc28c8e4c97ab7eab00a754ec7e59ccbe42feb037b3",
+              "body_sha256": "6a71fba3967662e17f03d98cd48e35e35d64856be33eb6fffa3dab7833fbaeb2"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "rd_kafka_buf_crc_init",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "03d193f9caa6e114c353a9b32b62951b7eff3468b78d5c40c24388ff55ddf206",

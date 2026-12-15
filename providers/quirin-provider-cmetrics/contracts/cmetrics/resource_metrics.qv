@@ -452,3 +452,94 @@ contract {
     ensures normal resource_on_return(eq, 0, resource_written(bucket_count));
     ensures normal resource_return_none();
 };
+
+// ## Card OUT-PARAM-ON-RETURN-WRITERS-2 (contract spec C04.13.3, gateway rule 123)
+//
+// Four file-static cmetrics helpers that store a plain value through a
+// caller's pointer only on some returns. Each clause states initialization
+// only; every slot stays `resource_borrowed` (no custody passes through it).
+// Read at Fluent Bit 26af7778b95dcdd148e4abe7afdddc94a7a2dcd7; each body is
+// byte-identical at 1a9b0d532. Each name has one definition in the tree
+// except `kvlist_fetch_uint64`, whose second definition is cited below.
+//
+// - `kvlist_fetch_uint64` (`lib/cmetrics/src/cmt_encode_opentelemetry.c:217-237`):
+//   returns `-1` when the key is absent (`:221-224`) or the value is neither
+//   an unsigned nor a non-negative signed integer (`:236`), writing nothing;
+//   returns `0` only after `*out = ...` (`:226-229`, `:231-234`). The second
+//   file-static definition of the name,
+//   `src/opentelemetry/flb_opentelemetry_otlp_json.c:1946-1968`, has the same
+//   four returns in the same order (`*output` stored at `:1958` and `:1963`
+//   before each `return 0`; `-1` at `:1954` and `:1967`), so the clause holds
+//   for both bodies. `0` proves the `uint64_t` written.
+extern fn kvlist_fetch_uint64(kvlist: ptr<mut, u8>,
+                              key: ptr<const, u8>,
+                              out: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(kvlist);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(out);
+    ensures normal resource_on_return(eq, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+// - `prom_label_iter_next` (`lib/cmetrics/src/cmt_encode_prometheus.c:336-372`):
+//   returns `CMT_TRUE` (`!CMT_FALSE`, `1`; `include/cmetrics/cmetrics.h:23-24`)
+//   only after `*key` and `*val` receive a static label's key and value
+//   (`:347-349`) or a map label's name and value (`:365-367`); the one other
+//   return is `CMT_FALSE` (`0`, `:371`). So every nonzero return proves both
+//   `cfl_sds_t` slots written. The stored pointers are owned by the labels
+//   the iterator walks, not by the caller.
+extern fn prom_label_iter_next(iter: ptr<mut, u8>,
+                               key: ptr<mut, ptr<mut, u8>>,
+                               val: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(iter);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_on_return(ne, 0, resource_written(key));
+    ensures normal resource_on_return(ne, 0, resource_written(val));
+    ensures normal resource_return_none();
+};
+
+// - `set_up_time_series_for_label_set`
+//   (`lib/cmetrics/src/cmt_encode_prometheus_remote_write.c:378-605`, declared
+//   `static` at `:72-76`): returns `CMT_ENCODE_PROMETHEUS_REMOTE_WRITE_SUCCESS`
+//   (`0`, `include/cmetrics/cmt_encode_prometheus_remote_write.h:30`) at `:419`
+//   after `*time_series = time_series_entry` (`:417`), and at `:604` after the
+//   same store (`:602`), reached only past the `result != SUCCESS` return at
+//   `:583-589`. Every other return is a nonzero error before any store
+//   (`:454`, `:464`, `:475`, `:506`, `:588`). So `0` proves the slot written.
+//   The stored entry is on `context->time_series_entries` (`:600`), owned by
+//   the context, not by the caller.
+extern fn set_up_time_series_for_label_set(context: ptr<mut, u8>,
+                                           map: ptr<mut, u8>,
+                                           metric: ptr<mut, u8>,
+                                           time_series: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(time_series);
+    ensures normal resource_on_return(eq, 0, resource_written(time_series));
+    ensures normal resource_return_none();
+};
+
+// - `point_fingerprint` (`lib/cmetrics/src/cmt_otlp_metadata.c:272-341`):
+//   returns `-1` when an exponential histogram snapshot fails (`:305-307`),
+//   before any store; its only other return is `0` (`:340`), right after
+//   `*fingerprint = cfl_hash_64bits_digest(&state)` (`:339`). So `0` proves
+//   the `uint64_t` written.
+extern fn point_fingerprint(map: ptr<mut, u8>,
+                            sample: ptr<mut, u8>,
+                            fingerprint: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(sample);
+    ensures normal resource_borrowed(fingerprint);
+    ensures normal resource_on_return(eq, 0, resource_written(fingerprint));
+    ensures normal resource_return_none();
+};

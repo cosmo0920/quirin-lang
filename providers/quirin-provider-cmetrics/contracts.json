@@ -16,7 +16,7 @@
     "contracts/cmetrics/resource_codec_labels.qv": "faecfeff117dda87cda527ed028e8f17db2efb6cd24e4199ea207ff1cfe3e3a3",
     "contracts/cmetrics/resource_codec_setters.qv": "1c64b26a43a133c1d8dd5f298b76df2d822ae490c1627c6bf9ed3247fecd7457",
     "contracts/cmetrics/resource_map.qv": "33e0e5ca1da420654421dd4f81b9e05f725859e3914cd8ff287d1355e1f78bfe",
-    "contracts/cmetrics/resource_metrics.qv": "34654f00a280327cfdfc7fcfea316960dd686a5363892f2ec759469831c7c623",
+    "contracts/cmetrics/resource_metrics.qv": "f404f93279a6186426163200eb22c9d2713fb81b0607bdf5e76d34255344400f",
     "contracts/cmetrics/typed_setters.qv": "9704f9b330dd0b86b20145fd001023c77bb0c001fef56c4dd316ebd091c70df2"
   }
 }
