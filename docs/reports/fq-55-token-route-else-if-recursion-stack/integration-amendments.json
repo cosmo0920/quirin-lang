@@ -1,0 +1,23 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-55",
+ "base": "24d4db098",
+ "measured_tip": "d99009b95",
+ "increment_paragraph": "**FQ-55 TOKEN-ROUTE-ELSE-IF-RECURSION-STACK** (2026-12-15; base `24d4db098`; new gateway rule 13za). The legacy token parser read each `else if` arm by one more recursion (`parse_statement` -> `parse_statement_body` -> `parse_statement`) and the CFG builder compiled it by one more, so a 2 MiB thread overflowed (a crash, not a refusal) at 47 arms in debug and 386-387 arms in a release worker. `Parser::parse_if_chain` now reads the arms in token order (`read_if_arms`, `parse_if_head`) and folds them from the innermost out (`fold_if_arms`); `CfgBuilder::compile_if_chain` pushes every then-body, the last else-body, then each arm's own nodes (`compile_if_node`, moved unchanged) from the last arm back, the recursion's order. A differential test over 320 generated chains (null tests, calls, connectives, custody calls, dangling `else`, loops, `goto`; Safe, Unsafe and Unknown rows) compares the full CFG and analysed row against the recursive reading kept as a test-only reference, byte for byte, and through the Clang unit route on five chains. The statement tree's drop still recurses, so a chain beyond `IF_CHAIN_ARM_BOUND` (1024) arms is refused by name (`MalformedFunction` with reason `IF_CHAIN_REFUSAL`, an unprojected body, never Safe): 2.6 times the deepest chain the recursion read on a release worker and 22 times the deepest chain in the pinned Fluent Bit, Monkey and libevent sources (45 arms, 5,626 files). The nesting depth of non-chain statements a 2 MiB thread reads rose too (release 381 -> 1,182, debug 42 -> 44). `QCore.TokenRouteIfChain`, 8 audited theorems (`the_loop_builds_the_recursive_tree`, `the_loop_pushes_the_recursive_order`, `a_refused_chain_is_never_safe`, ...). No verdict moves. Retires `TOKEN-ROUTE-ELSE-IF-RECURSION-STACK`; registers `TOKEN-ROUTE-STATEMENT-NESTING-STACK`. ([report](../../reports/fq-55-token-route-else-if-recursion-stack/README.md))",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "TOKEN-ROUTE-ELSE-IF-RECURSION-STACK",
+   "operation": "retire",
+   "why": "DISCHARGED by FQ-55 (both DISCHARGE arms). Measured on a 2 MiB thread: before, the token route overflowed at 47 arms (debug) and 386-387 (release), the unit route at 46 and 383-385. Parser::parse_if_chain / read_if_arms / fold_if_arms and CfgBuilder::compile_if_chain read the chain in a loop; token_route_nesting::tests::the_loop_reads_every_generated_chain_as_the_recursion_did (320 generated chains, CFG and row byte-identical to the recursive reference) and the_unit_route_reads_generated_chains_as_the_recursion_did. The remaining recursion (Statement drop) overflowed at 20,000 arms (debug); IF_CHAIN_ARM_BOUND = 1024 refuses beyond it by name (MalformedFunction reason IF_CHAIN_REFUSAL; a_chain_at_the_bound_is_read_on_a_worker_stack, a_chain_beyond_the_bound_is_refused_by_name, both routes, 2 MiB). Deepest chain in the pinned sources 45 arms. QCore.TokenRouteIfChain (8 theorems, audited), bound bound to Rust by lean_arm_bound_is_the_rust_bound. Rule 13za. No verdict, lock or expectation moves.",
+   "source": "docs/reports/fq-55-token-route-else-if-recursion-stack/README.md"
+  },
+  {
+   "id": "TOKEN-ROUTE-STATEMENT-NESTING-STACK",
+   "operation": "register",
+   "title": "The token route still recurses once per nested statement level and overflows a 2 MiB thread on deep nesting",
+   "text": "Registered by FQ-55 (rule 13za), which made the `else if` chain iterative. Nested statements that are not a chain (blocks, `if` inside `if`, loops) still recurse once per level in the legacy parser (`parse_statement` -> `parse_block` / `parse_statement_body`), the CFG builder (`compile` -> `compile_sequence`) and the `Statement` drop. Measured on a 2 MiB thread with nested `if (...) {` levels: token route overflows at 45 (debug) and 1,183 (release), unit route at 44 and 1,176 (base: 43 / 382 and 42 / 379); Clang read 300 nested braces, so no Clang bound applies. A stack overflow is a crash, not a refusal. DISCHARGE: a nesting-depth bound in the parser that refuses by name before the measured debug overflow (with the corpus's deepest nesting measured below it), or an explicit-stack reading of nested statements and an iterative drop.",
+   "source": "docs/reports/fq-55-token-route-else-if-recursion-stack/README.md"
+  }
+ ]
+}
