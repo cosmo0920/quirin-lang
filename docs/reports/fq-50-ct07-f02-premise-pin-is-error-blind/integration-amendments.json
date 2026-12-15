@@ -1,0 +1,17 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "CT07-F02-PREMISE-PIN-IS-ERROR-BLIND",
+  "base": "24d4db098",
+  "measured_tip": "c82867b02",
+  "profiles": [],
+  "increment_paragraph": "**FQ-50 (`CT07-F02-PREMISE-PIN-IS-ERROR-BLIND`)** (base `24d4db098`, measured tip `c82867b02`; [report](../../reports/fq-50-ct07-f02-premise-pin-is-error-blind/README.md)). The CT07 proof leg's F02 premise pin (`compiler/tests/ct07_proof_leg.rs::ct07_artifact_is_the_lean_proved_disjoint_halves_shape`) now asserts the exact refusal instead of `is_err()`: it locates the first event outside the F02 alphabet by its own shape, checks it is the run's first `BufferLeased` at index 2 (the Rust instance of constraint 15n's `refusal_is_the_first`), and asserts `AdmittedCausalOrder::derive` returns `Err(TraceDeriveError::Unsupported(ReferenceTraceError::UnsupportedObservedEvent { index: 2 }))` (the instance of `refusal_points_at_a_refused_event`). Two temporary, uncommitted mutations of the observation (a child task's parent set off-root, giving `Violation(UnknownChild)`; a byte read inserted at index 1, giving a refusal at 1) kept the old `is_err()` green and turn the new pin red. Test-only: no compiler or Lean change, no verdict moves. Retires `CT07-F02-PREMISE-PIN-IS-ERROR-BLIND`; `CT07-PROOF-LEG-F02-PREMISE-PIN` stays open as stated.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "CT07-F02-PREMISE-PIN-IS-ERROR-BLIND",
+      "operation": "retire",
+      "why": "Discharged by FQ-50 (`c82867b02`). compiler/tests/ct07_proof_leg.rs's premise pin asserts AdmittedCausalOrder::derive(&artifact.observation) == Err(TraceDeriveError::Unsupported(ReferenceTraceError::UnsupportedObservedEvent { index: first_lease })), with first_lease located by shape as the first BufferLeased, checked to be the first event of any refusing kind (refusal_is_the_first) and pinned to 2 as in trace_alphabet_lease_boundary.rs. Measured non-vacuous: a temporary mutation setting a child's parent off-root (derive = Err(Violation(UnknownChild { child: 1 }))) and one inserting a BufferByteRead at index 1 (derive = Err(Unsupported(UnsupportedObservedEvent { index: 1 }))) each keep is_err() true and fail the new pin; the unmutated run gives exactly UnsupportedObservedEvent { index: 2 }.",
+      "source": "docs/reports/fq-50-ct07-f02-premise-pin-is-error-blind/README.md"
+    }
+  ]
+}

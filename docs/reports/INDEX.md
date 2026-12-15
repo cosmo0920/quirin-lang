@@ -844,6 +844,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-49-fb-thread-pool-flush-signature-drift](fq-49-fb-thread-pool-flush-signature-drift/README.md) | FQ-49: FB-THREAD-POOL-FLUSH-SIGNATURE-DRIFT |
 
+| [fq-50-ct07-f02-premise-pin-is-error-blind](fq-50-ct07-f02-premise-pin-is-error-blind/README.md) | FQ-50 (`CT07-F02-PREMISE-PIN-IS-ERROR-BLIND`): the CT07 leg pins the lease refusal, not `is_err()` |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq10-integration](fq10-integration/README.md) | FQ10-INTEGRATION: FQ-40 to FQ-44 and ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING |
