@@ -852,6 +852,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-53-legacy-cfg-node-fixtures-spell-every-fie](fq-53-legacy-cfg-node-fixtures-spell-every-fie/README.md) | FQ-53: hand-built `LegacyCfg` and `LegacyCfgNode` fixtures get one home |
 
+| [fq-54-w44-b02-residual-descriptor-read](fq-54-w44-b02-residual-descriptor-read/README.md) | FQ-54: a B02 residual that reads a descriptor is custody, not data |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq10-integration](fq10-integration/README.md) | FQ10-INTEGRATION: FQ-40 to FQ-44 and ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING |

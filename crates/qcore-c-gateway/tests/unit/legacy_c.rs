@@ -2333,6 +2333,11 @@ mod glp1_decision_vectors {
                 "b02_vec.qv",
                 "module contract;\nextern fn b02_probe(p: ptr<mut, u8>) -> i32\ncontract {\n    requires resource_contract_v1;\n    ensures normal resource_borrowed(p);\n    ensures normal resource_return_none();\n};\n",
             ),
+            // Card FQ-54: the descriptor surface the descriptor rows read.
+            (
+                "descriptor_generic.qcore",
+                include_str!("../fixtures/contracts/descriptor_generic.qv"),
+            ),
         ]);
         let results = harness.assert_table(
             "admits",
@@ -2341,6 +2346,8 @@ mod glp1_decision_vectors {
                 let externally_declared = row.bool("externally_declared");
                 let call_modeled = row.bool("call_modeled");
                 let residual_neutral = row.bool("residual_neutral");
+                // Card FQ-54: the residual names a tracked descriptor.
+                let carries_descriptor = row.bool("residual_carries_descriptor");
 
                 let callee = if !call_modeled {
                     "unmodeled_call"
@@ -2350,6 +2357,7 @@ mod glp1_decision_vectors {
                     "b02_probe"
                 };
                 let cond = match (frequency, residual_neutral) {
+                    ("exactlyOnce", true) if carries_descriptor => format!("{callee}(p) == fd"),
                     ("exactlyOnce", true) => format!("{callee}(p) == 0"),
                     ("exactlyOnce", false) => format!("{callee}(p) == *(q + 1)"),
                     ("shortCircuit", _) => format!("flag && {callee}(p) == 0"),
@@ -2363,9 +2371,18 @@ mod glp1_decision_vectors {
                 } else {
                     ""
                 };
-                let source = format!(
-                    "{local_def}int subject(int flag, int *q) {{\n  void *p = q_alloc();\n  if ({cond}) {{ q_free(p); return 1; }}\n  q_free(p);\n  return 0;\n}}"
-                );
+                // Card FQ-54: the descriptor rows hold one guarded, closed
+                // descriptor; with a descriptor-free residual the same body
+                // certifies (`a_descriptor_free_residual_beside_a_descriptor_certifies`).
+                let source = if carries_descriptor {
+                    format!(
+                        "{local_def}int subject(int flag, int *q) {{\n  void *p = q_alloc();\n  int fd = k_open(\"x\");\n  if (fd < 0) {{ q_free(p); return 0; }}\n  if ({cond}) {{ k_close(fd); q_free(p); return 1; }}\n  k_close(fd);\n  q_free(p);\n  return 0;\n}}"
+                    )
+                } else {
+                    format!(
+                        "{local_def}int subject(int flag, int *q) {{\n  void *p = q_alloc();\n  if ({cond}) {{ q_free(p); return 1; }}\n  q_free(p);\n  return 0;\n}}"
+                    )
+                };
                 // Exercise B02/B03's exact `condition_call_instruction` gates:
                 // 1) `unconditional_call_span` lexical frequency gate,
                 // 2) `find_function_body` external-declaration gate,
@@ -2389,8 +2406,46 @@ mod glp1_decision_vectors {
             },
             decision_vectors::VectorRow::expected_bool,
         );
-        assert_eq!(results.len(), 8);
+        assert_eq!(results.len(), 9);
         harness.finish();
+    }
+
+    /// Card FQ-54 (W44-B02-RESIDUAL-DESCRIPTOR-READ): controls for the
+    /// descriptor rows above. The same descriptor body certifies when the
+    /// B02 residual reads no descriptor (positive control), and stays
+    /// refused when the residual reads the tracked descriptor as data
+    /// (negative control), including through a cast or arithmetic.
+    #[test]
+    fn a_descriptor_free_residual_beside_a_descriptor_certifies() {
+        let c = fixture_contracts(&[
+            Q_BASE,
+            (
+                "b02_vec.qv",
+                "module contract;\nextern fn b02_probe(p: ptr<mut, u8>) -> i32\ncontract {\n    requires resource_contract_v1;\n    ensures normal resource_borrowed(p);\n    ensures normal resource_return_none();\n};\n",
+            ),
+            (
+                "descriptor_generic.qcore",
+                include_str!("../fixtures/contracts/descriptor_generic.qv"),
+            ),
+        ]);
+        let body = |cond: &str| {
+            format!(
+                "int subject(int *q) {{\n  void *p = q_alloc();\n  int fd = k_open(\"x\");\n  if (fd < 0) {{ q_free(p); return 0; }}\n  if ({cond}) {{ k_close(fd); q_free(p); return 1; }}\n  k_close(fd);\n  q_free(p);\n  return 0;\n}}"
+            )
+        };
+        for cond in ["b02_probe(p) == 0", "b02_probe(p) > 1", "3 != b02_probe(p)"] {
+            let summary = analyze_legacy_c(&body(cond), "subject", &c).unwrap();
+            assert_eq!(summary.status, AnalysisStatus::Safe, "{cond}: {summary:?}");
+        }
+        for cond in [
+            "b02_probe(p) == fd",
+            "fd < b02_probe(p)",
+            "b02_probe(p) > (int) fd",
+            "b02_probe(p) + fd",
+        ] {
+            let summary = analyze_legacy_c(&body(cond), "subject", &c).unwrap();
+            assert_ne!(summary.status, AnalysisStatus::Safe, "{cond}: {summary:?}");
+        }
     }
 
     #[test]

@@ -568,6 +568,25 @@ fn a_descriptor_keeps_the_sentinel_validity_rules() {
     );
     let run = run_with(&source, "w", &descriptor_contracts());
     assert!(run.refused(BRANCH), "{run:?}");
+    // Card FQ-54 (W44-B02-RESIDUAL-DESCRIPTOR-READ): the one-call B02 route
+    // no longer admits the same read with no connective. Before the card the
+    // residual `0 > fd` was judged custody-neutral and the body certified;
+    // now the route declines and the desugaring refuses it (`descriptor-read`).
+    let source = format!(
+        "{DESCRIPTOR_DECLARATIONS}\nvoid w(const char *path, char *b) {{ int fd = k_open(path); if (fd < 0) {{ return; }} if (k_read(fd, b, 1) > fd) {{ }} k_close(fd); }}\n"
+    );
+    let run = run_with(&source, "w", &descriptor_contracts());
+    assert!(run.refused(BRANCH), "{run:?}");
+    assert_ne!(run.status, AnalysisStatus::Safe, "{run:?}");
+    // Positive control: the descriptor as the call's actual, with a residual
+    // that reads no descriptor, is still the B02 call.
+    let source = format!(
+        "{DESCRIPTOR_DECLARATIONS}\nvoid w(const char *path, char *b) {{ int fd = k_open(path); if (fd < 0) {{ return; }} if (k_read(fd, b, 1) > 0) {{ }} k_close(fd); }}\n"
+    );
+    let run = run_with(&source, "w", &descriptor_contracts());
+    assert!(!run.refused(BRANCH), "{run:?}");
+    assert_eq!(run.status, AnalysisStatus::Safe, "{run:?}");
+    assert_eq!(run.calls("k_read"), 1, "{run:?}");
 }
 
 const DERIVED_DECLARATIONS: &str = "\
