@@ -1820,8 +1820,8 @@
       "sha256": "9c1f8661ae0262b86501ddcfbf5739a9a881b33ac87fc035a44462d9f79943a6"
     },
     "fluent_bit/flb_output_thread.qv": {
-      "clause_count": 3,
-      "declaration_count": 1,
+      "clause_count": 7,
+      "declaration_count": 2,
       "declarations": [
         {
           "clauses": 3,
@@ -1837,13 +1837,19 @@
             }
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_output_thread_pool_flush",
+          "resource_mode": null,
+          "resource_table": "relational"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "bbd0689fbe8ec35b9ac67fdad9e201f0d32102cb22259461402749a0b962c93c"
+      "sha256": "9c2b934efef82c1f2baeed5b282cc46d289990f5916d7e78f8fd8f4bcbf5a977"
     },
     "fluent_bit/flb_pipe.qv": {
       "clause_count": 5,
@@ -9921,8 +9927,8 @@
       "sha256": "68fd67c4f09fe5b10344e0c1255693c72cbecd3dda27b383dba2c27abf7ce8a1"
     },
     "fluent_bit/task_users.qv": {
-      "clause_count": 50,
-      "declaration_count": 9,
+      "clause_count": 44,
+      "declaration_count": 8,
       "declarations": [
         {
           "clauses": 4,
@@ -9984,22 +9990,6 @@
                   "nullable": false
                 }
               }
-            ],
-            "result": "none"
-          },
-          "resource_table": "functions"
-        },
-        {
-          "clauses": 6,
-          "name": "flb_output_thread_pool_flush",
-          "resource_mode": {
-            "counted_users": {
-              "neutral": true
-            },
-            "parameters": [
-              "borrowed",
-              "borrowed",
-              "borrowed"
             ],
             "result": "none"
           },
@@ -10108,7 +10098,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "d81db996c42989f29414ceacce6f64b4ae87940b3bb2c1ffdb9debb0fadc6266"
+      "sha256": "6d44ff3aa57fc2f179a07a62fdc21c57e91b758c97ed05979f308644eb3ff9af"
     },
     "fluent_bit/teardown_destroy.qv": {
       "clause_count": 140,

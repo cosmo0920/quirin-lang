@@ -1,0 +1,29 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-49",
+ "base": "24d4db098",
+ "measured_tip": "24d4db098",
+ "increment_paragraph": "**FQ-49 FB-THREAD-POOL-FLUSH-SIGNATURE-DRIFT** (2026-12-15; base `24d4db098`). `task_users.qv` declared `flb_output_thread_pool_flush(task, out_ins, config)` (borrowed x3, user-neutral). Fluent Bit 20116090a changed the function to take one `struct flb_output_dispatch *`, and that is its form at 1a9b0d532 and at the live lock revision 26af7778. The provider lock still paired the three-formal contract text with a 26af7778 identity that hashes the one-formal source. The card measured the declared-ABI check on the preprocessed 1a9b0d532 units `src/flb_output.c` and `src/flb_output_thread.c` with the production decision (`declared_abi_census`). It withdraws the old declaration in both units (`abi-arity-disagreement`), so the stale text was never applied there. The card removes that declaration. In its place, `flb_output_thread.qv` declares the current form as a C04.13 return-code disposition: on `-1` the caller keeps the dispatch (`resource_owned`), and on any other value the worker's queue takes it (`resource_consumed`). That is how the body behaves: both `-1` exits come before `mk_list_add`. The census now reports the declaration as `agreed` in both 1a9b0d532 units, and as withdrawn in both 046accf6 units, where the three-formal prototype remains. `quirin-audit pin` re-pinned the entry at 26af7778, voiding the old identity, and the source digests are unchanged. Three executed Clang controls load the production module: a caller that tests against `-1` is `Safe`; destroying on the success edge or leaking on `-1` is `Unsafe`; a discarded result is refused as `relational-untested`; and under the three-formal prototype the declaration is withdrawn (`abi-arity-disagreement`). No in-tree verdict lock or pinned expectation moves. The follow-up is retired, and `PIN-RECORDS-ABI-DISAGREEING-DECLARATION` is registered for the pin tool's gap that let the drift land. ([report](../../reports/fq-49-fb-thread-pool-flush-signature-drift/README.md))",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "FB-THREAD-POOL-FLUSH-SIGNATURE-DRIFT",
+   "operation": "retire",
+   "why": "DISCHARGED by FQ-49. Measured with the production declared_abi_census on the preprocessed 1a9b0d532 units src/flb_output.c and src/flb_output_thread.c: the three-formal task_users.qv declaration was withdrawn in both (abi-arity-disagreement), so it was never applied there. The lock identity was in fact reviewed at 26af7778 (the live lock tie), which has the same one-formal prototype and body as 1a9b0d532; the signature changed in Fluent Bit 20116090a. The stale declaration is removed and flb_output_thread.qv now declares flb_output_thread_pool_flush(dispatch) as a C04.13 disposition: on -1 resource_owned(dispatch, nonnull), on ne -1 resource_consumed(dispatch, nonnull), as the body behaves (both -1 exits come before mk_list_add). The census gives agreed at 1a9b0d532 and withdrawn at 046accf6. The entry was re-pinned with quirin-audit pin at 26af7778 (old identity voided, site digests unchanged) and the inventory lock regenerated (contracts.py check exit 0). Executed Clang controls in relational_postconditions.rs load the production module: positive, negative, untested and three-formal ABI withdrawal. No in-tree verdict lock moves.",
+   "source": "docs/reports/fq-49-fb-thread-pool-flush-signature-drift/README.md"
+  },
+  {
+   "id": "W45-FB-CROSS-UNIT-USER-PREMISES",
+   "operation": "amend",
+   "text": "AMENDED (FQ-49): the flb_output_thread_pool_flush half no longer exists as stated. The three-formal resource_user_neutral declaration was removed, because the source has had one struct flb_output_dispatch * formal since Fluent Bit 20116090a, and the current form is a C04.13 disposition in flb_output_thread.qv that is ABI-withdrawn at 046accf6. A fresh run of the 046accf6 slice therefore sees that call uncontracted, so OR-7's refutation loses this premise (movement only towards Unknown). The flb_task_retry_destroy half is unchanged.",
+   "source": "docs/reports/fq-49-fb-thread-pool-flush-signature-drift/README.md"
+  },
+  {
+   "id": "PIN-RECORDS-ABI-DISAGREEING-DECLARATION",
+   "operation": "register",
+   "title": "quirin-audit pin records an identity for a declaration the declared-ABI check withdraws at the pinned revision",
+   "text": "FQ-49 found flb_output_thread_pool_flush pinned at 26af7778 with a three-formal contract over a one-formal prototype: pin hashes the source sites and the contract text independently and never compares the declared arity or types with the prototype it hashes. This is fail-closed at audit time (the declared-ABI check withdraws the declaration, abi-arity-disagreement), but the lock records a review that could not have passed, and a stale declaration can sit in force-by-pin indefinitely. Whether other lock entries drift the same way was not measured. DISCHARGE: pin (and pin --check) runs the declared-ABI comparison of each pinned declaration against the header/definition prototype at the reviewed revision and refuses or flags a disagreement, with a census of the current locks and a negative control.",
+   "source": "docs/reports/fq-49-fb-thread-pool-flush-signature-drift/README.md"
+  }
+ ]
+}

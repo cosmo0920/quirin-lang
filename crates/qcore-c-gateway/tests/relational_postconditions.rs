@@ -1142,3 +1142,155 @@ fn a_refused_test_withholds_the_calls_custody_effect() {
         }
     }
 }
+
+// ---------------------------------------------------------------------------
+// Card FQ-49 (follow-up FB-THREAD-POOL-FLUSH-SIGNATURE-DRIFT): the production
+// disposition of `flb_output_thread_pool_flush` against its call shape
+// ---------------------------------------------------------------------------
+
+/// The production module, as the provider ships it, beside the `q_*` family.
+fn pool_flush_contracts() -> ResourceContracts {
+    load_resource_contract_sources(&BTreeMap::from([
+        (
+            "q_base.qcore".to_owned(),
+            include_str!("fixtures/contracts/q_base.qv").to_owned(),
+        ),
+        (
+            "flb_output_thread.qcore".to_owned(),
+            include_str!(
+                "../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/flb_output_thread.qv"
+            )
+            .to_owned(),
+        ),
+    ]))
+    .expect("the production flb_output_thread.qv loads")
+}
+
+/// The one-formal prototype of Fluent Bit 1a9b0d532 and 26af7778.
+const POOL_FLUSH_DISPATCH: &str = "\
+void *q_alloc(void); void q_free(void *p);
+struct flb_output_dispatch;
+int flb_output_thread_pool_flush(struct flb_output_dispatch *dispatch);
+";
+
+/// The three-formal prototype of Fluent Bit 046accf6 and 66910c10.
+const POOL_FLUSH_THREE_FORMALS: &str = "\
+void *q_alloc(void); void q_free(void *p);
+struct flb_task; struct flb_output_instance; struct flb_config;
+int flb_output_thread_pool_flush(struct flb_task *task,
+                                 struct flb_output_instance *out_ins,
+                                 struct flb_config *config);
+";
+
+fn run_pool_flush(prototype: &str, source: &str) -> Outcome {
+    let text = format!("{prototype}\n{source}\n");
+    let outcome = analyze_unrestricted_c11(
+        &C11TranslationUnit {
+            source: &text,
+            ..Default::default()
+        },
+        "subject",
+        &pool_flush_contracts(),
+    )
+    .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
+    if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
+        check_legacy_safety_certificate(certificate).expect("a Safe result rechecks");
+    }
+    let result = summary_of(&outcome)
+        .and_then(|summary| summary.functions.get("subject"))
+        .unwrap_or_else(|| panic!("no row for `subject`: {outcome:?}"));
+    Outcome {
+        status: result.status,
+        diagnostics: result
+            .diagnostics
+            .iter()
+            .map(|d| format!("{:?}", d.kind))
+            .collect(),
+        located: Vec::new(),
+        unsupported: result
+            .diagnostics
+            .iter()
+            .filter_map(|d| match &d.kind {
+                LegacyDiagnosticKind::Unsupported { description } => Some(description.clone()),
+                _ => None,
+            })
+            .collect(),
+    }
+}
+
+/// `flb_output_task_flush`'s shape at 1a9b0d532 (`src/flb_output.c:871-884`):
+/// the stored result is tested against `-1` and the dispatch destroyed there.
+#[test]
+fn the_pool_flush_disposition_keeps_the_dispatch_only_on_minus_one() {
+    if !clang_available() {
+        return;
+    }
+    for source in [
+        "void subject(void) { struct flb_output_dispatch *d = q_alloc(); int ret; \
+         ret = flb_output_thread_pool_flush(d); if (ret == -1) { q_free(d); return; } }",
+        "void subject(void) { struct flb_output_dispatch *d = q_alloc(); \
+         if (flb_output_thread_pool_flush(d) != -1) return; q_free(d); }",
+    ] {
+        let outcome = run_pool_flush(POOL_FLUSH_DISPATCH, source);
+        assert!(outcome.safe(), "{source}: {outcome:?}");
+    }
+}
+
+#[test]
+fn the_pool_flush_disposition_refuses_every_violating_or_untested_caller() {
+    if !clang_available() {
+        return;
+    }
+    // Destroyed on the edge where the worker's queue took it.
+    let outcome = run_pool_flush(
+        POOL_FLUSH_DISPATCH,
+        "void subject(void) { struct flb_output_dispatch *d = q_alloc(); \
+         if (flb_output_thread_pool_flush(d) != -1) q_free(d); }",
+    );
+    assert_eq!(outcome.status, AnalysisStatus::Unsafe, "{outcome:?}");
+    // Kept on `-1` and never destroyed.
+    let outcome = run_pool_flush(
+        POOL_FLUSH_DISPATCH,
+        "void subject(void) { struct flb_output_dispatch *d = q_alloc(); \
+         if (flb_output_thread_pool_flush(d) == -1) return; }",
+    );
+    assert_eq!(outcome.status, AnalysisStatus::Unsafe, "{outcome:?}");
+    assert!(outcome.has("Leak"), "{outcome:?}");
+    // The result discarded: the join of the classes refuses.
+    let outcome = run_pool_flush(
+        POOL_FLUSH_DISPATCH,
+        "void subject(void) { struct flb_output_dispatch *d = q_alloc(); \
+         flb_output_thread_pool_flush(d); }",
+    );
+    assert!(!outcome.safe(), "{outcome:?}");
+    assert!(outcome.refused_with(UNTESTED), "{outcome:?}");
+    // `== 0` does not separate the classes: `ne -1` holds 0 and every other
+    // value but -1, so the false edge reaches both.
+    let outcome = run_pool_flush(
+        POOL_FLUSH_DISPATCH,
+        "void subject(void) { struct flb_output_dispatch *d = q_alloc(); \
+         if (flb_output_thread_pool_flush(d) == 0) return; q_free(d); }",
+    );
+    assert!(!outcome.safe(), "{outcome:?}");
+}
+
+/// The declared-ABI check (C04.1) withdraws the one-formal declaration in a
+/// unit whose prototype has the three formals of 046accf6, so the correctly
+/// tested caller is no longer Safe there: the declaration never applies to a
+/// signature it does not name.
+#[test]
+fn the_pool_flush_declaration_is_withdrawn_under_the_three_formal_prototype() {
+    if !clang_available() {
+        return;
+    }
+    let outcome = run_pool_flush(
+        POOL_FLUSH_THREE_FORMALS,
+        "void subject(void) { void *d = q_alloc(); int ret; \
+         ret = flb_output_thread_pool_flush(d, d, d); if (ret == -1) { q_free(d); return; } }",
+    );
+    assert!(!outcome.safe(), "{outcome:?}");
+    assert!(
+        outcome.refused_with("abi-arity-disagreement") || outcome.has("abi-arity-disagreement"),
+        "{outcome:?}"
+    );
+}
