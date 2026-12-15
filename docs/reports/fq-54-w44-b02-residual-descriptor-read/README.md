@@ -129,4 +129,17 @@ None beyond the follow-up.
 
 ## Gate
 
-GATE_TABLE
+Measured at `16bca1959` (implementation `1388f2227`). Logs are private
+(`private/gate/`, `private/targeted/` in the card worktree).
+
+| Command | Exit | Counts |
+|---|---:|---|
+| `env.sh python3 scripts/gate_scope.py --base 24d4db098 --out private/gate` (scoped) | 0 | 8 steps: submodules, fmt, clippy, Lean (2 modules, 1 audit), Python 933 tests, Rust suite 777 units / 11,255 passed / 0 failed / 25 ignored, both reevaluation probes |
+| `env.sh gate_slot.py lean -- python3 scripts/check_lean_audits.py` | 0 | 668 audits |
+| `env.sh gate_slot.py build -- cargo clippy --target x86_64-pc-windows-msvc -p qcore-c-gateway --all-targets -- -D warnings` | 0 | — |
+| `python3 scripts/gateway_verdicts.py check` | 0 | 25 locks, 322 top-level tests |
+| `python3 scripts/gen_decision_vectors.py --check` | 0 | 31 vector files |
+| LLP64 fixture scan over the changed test files | 0 | 0 counted |
+| `python3 scripts/apply_amendments.py … --check` | 0 | retires 1 |
+| `python3 scripts/check_report_hygiene.py` | 0 | — |
+| Targeted test binaries (`branch_condition`, `descriptor` unit filters; `condition_call_desugar`, `descriptor_custody`, `branch_condition_calls`) | 0 | 1 + 10 + 25 + 15 + 11 passed |
