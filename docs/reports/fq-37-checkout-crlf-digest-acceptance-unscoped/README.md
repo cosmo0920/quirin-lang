@@ -145,4 +145,24 @@ checkout translation, so no CI checkout produces it.
 
 ## Gate
 
-The scoped gate runs on the records commit; its results are recorded in the next commit.
+Run through `sh private/toolchain/env.sh python3 scripts/gate_scope.py --base
+004c14071 --out private/gate` on `ffac57e2d` (logs under the worktree's ignored
+`private/`). The plan selected 25 Rust packages (qcore-schemas reaches most of
+the workspace), no Lean step and no provider gate.
+
+| Step | Exit | Counts |
+|---|---|---|
+| submodules | 0 | |
+| fmt | 0 | |
+| Clippy (`--all-targets -D warnings`) | 0 | |
+| Python suite | 0 | 933 tests |
+| Rust suite | not run | queued from 02:05 to 03:08 UTC behind another card's suite and a pinned-corpus audit; stopped by this card |
+| reevaluation probes | not run | |
+| `gate_slot.py lean -- python3 scripts/check_lean_audits.py` (separate) | 0 | 663 audits |
+| Windows-target Clippy on the four touched crates (separate, above) | 0 | |
+
+The rust-suite step never started within an hour in the shared queue, so the
+card stopped its own gate as its brief directs; the supervisor runs the Rust
+suite on the merged tip. Targeted tests for every changed module passed (table
+under Controls). The provider workspace depends on `qcore-schemas` only
+through additive public functions and was not gated here.
