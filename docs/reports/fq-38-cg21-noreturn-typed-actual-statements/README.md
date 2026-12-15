@@ -153,6 +153,7 @@ Nothing from this follow-up.
 | `run_pinned_audit.py` corpus `66910c10` (section 3) | 0 | |
 | `python3 scripts/apply_amendments.py … --check` | 0 | |
 | `python3 scripts/check_report_hygiene.py` | 0 | |
-| scoped gate `gate_scope.py --base 004c14071` | see below | |
+| scoped gate `gate_scope.py --base 004c14071 --out private/gate` (tip `3a9430743`) | 0 | 9 steps: submodules, fmt, 5 scoped Clippy runs, Python (933 tests, 0 skipped), Rust suite (15 targets incl. `gapo_return_correctness`; 108 passed, 0 failed, 2 ignored; 1,722 s) |
+| `gate_slot.py lean -- python3 scripts/check_lean_audits.py` | 0 | 663 Lean audits passed (no `proof/` change) |
 
-GATE_RESULTS
+Logs are private, in the card worktree: `private/gate/gate.json`, `private/gate/*.log`, `private/fq38/{corpus,lean,gate}.log`. Windows-target Clippy: `gate_slot.py build -- cargo clippy --target x86_64-pc-windows-msvc -p qcore-c-gateway --test gapo_return_correctness -- -D warnings`, exit 0.
