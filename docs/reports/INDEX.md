@@ -822,6 +822,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-39-buffer-unused-bind-werror](fq-39-buffer-unused-bind-werror/README.md) | FQ-39: BUFFER-UNUSED-BIND-WERROR |
 
+| [fq-40-checkpoint-phase-one-report-published](fq-40-checkpoint-phase-one-report-published/README.md) | FQ-40: CHECKPOINT-PHASE-ONE-REPORT-PUBLISHED |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |

@@ -1,0 +1,17 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-40",
+ "base": "004c14071",
+ "measured_tip": "91e7d0af2",
+ "increment_paragraph": "**FQ-40 (2026-12-15).** In checkpoint mode each phase composed straight into the published paths, so when phase one refuted a declaration and phase two then erred, phase one's report was left in place, with callers of the refuted declaration unheld. Each phase now composes its outputs (report and sidecars, Unknown sidecars, bounds rows, `checkpoint-run.json`) into a `.<name>.checkpoint-staging` directory beside each published path. `checkpoint_run::two_phases` publishes phase one only when it refutes nothing; otherwise it discards phase one's staging and publishes phase two. A phase that errs publishes nothing. Unit tests force a phase-two error and assert that no report exists, with positive controls. Lean: `QCore.CheckpointPublication` (6 audited theorems). No verdict moved. [Report](../../reports/fq-40-checkpoint-phase-one-report-published/README.md).",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "CHECKPOINT-PHASE-ONE-REPORT-PUBLISHED",
+   "operation": "retire",
+   "why": "DISCHARGE (CHECKPOINT-PHASE-ONE-REPORT-PUBLISHED, FQ-40): checkpoint_run::run composes into staging directories (.<name>.checkpoint-staging beside each published path) and returns a Staged handle. checkpoint_run::two_phases publishes phase one only when its custody and bounds tables are both empty; otherwise it drops phase one's staging unpublished and publishes phase two. A phase that errs drops its staging, so nothing reaches a published path. The test a_failing_second_phase_publishes_no_report forces a phase-two error and asserts that no report, sidecar or binding file exists, with positive controls. Lean QCore.CheckpointPublication has 6 theorems (AuditCheckpointPublication.lean). No verdict or lock moved.",
+   "source": "docs/reports/fq-40-checkpoint-phase-one-report-published/README.md"
+  }
+ ],
+ "profiles": []
+}

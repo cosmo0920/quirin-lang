@@ -123,9 +123,25 @@ fn disagreement(left: &RunIdentity, right: &RunIdentity) -> Option<&'static str>
 }
 
 /// Compose `files` into one run's outputs. See the module documentation.
+/// The bounds rows go where `QCORE_BOUNDS_PROPERTY` names, as in the route.
 pub fn compose(
     files: &[PathBuf],
     outputs: &ComposeOutputs<'_>,
+    console: Console,
+) -> Result<ComposeSummary, String> {
+    let bounds = std::env::var_os(crate::projection::BOUNDS_SELECTION).map(PathBuf::from);
+    compose_to(files, outputs, bounds.as_deref(), console)
+}
+
+/// [`compose`] with the bounds rows' path stated rather than read from the
+/// environment. Card FQ-40 (`CHECKPOINT-PHASE-ONE-REPORT-PUBLISHED`): the
+/// checkpointed route composes each phase into a staging directory and moves
+/// it into place only once the phase is its last, so it names the staged
+/// bounds path here.
+pub(crate) fn compose_to(
+    files: &[PathBuf],
+    outputs: &ComposeOutputs<'_>,
+    bounds: Option<&Path>,
     console: Console,
 ) -> Result<ComposeSummary, String> {
     let mut members = open_members(files)?;
@@ -305,7 +321,7 @@ pub fn compose(
     // bounds selection (fail-closed, never writing empty/partial bounds from
     // non-bounds checkpoints) and write the exact bounds outputs.
     let bounds_refutations = crate::bounds_evidence::refutation_table(&totals.bounds_evidence);
-    if let Some(bounds_path) = std::env::var_os(crate::projection::BOUNDS_SELECTION) {
+    if let Some(bounds_path) = bounds {
         let Some(selection) = global.bounds_selection.as_ref() else {
             return Err(format!(
                 "cannot compose the bounds selection ({}): these checkpoints were recorded without \
@@ -326,7 +342,7 @@ pub fn compose(
         )
         .map_err(|error| format!("malformed bounds declaration metadata in checkpoint: {error}"))?;
         crate::report::write_bounds_selection_files(
-            Path::new(&bounds_path),
+            bounds_path,
             &totals.bounds_rows,
             &totals.bounds_evidence,
             record,

@@ -747,17 +747,24 @@ pub fn run_current_route_with_options(
         // loaded contracts (custody and bounds); when either table is not
         // empty, every group again under both tables, whose digests join each
         // group's identity.
-        audit.set_refuted_table(&qcore_schemas::contract_refutation::RefutationTable::new());
-        crate::bounds_selection::apply_refutation_table(&std::collections::BTreeSet::new());
-        let (failed, found, bounds_found) =
-            crate::checkpoint_run::run(route, &audit, plan.clone(), options)?;
-        if found.is_empty() && bounds_found.is_empty() {
-            return Ok(failed);
-        }
-        audit.set_refuted_table(&found);
-        crate::bounds_selection::apply_refutation_table(&bounds_found);
-        return crate::checkpoint_run::run(route, &audit, plan, options)
-            .map(|(failed, _, _)| failed);
+        // Card FQ-40: only the last phase's outputs are published.
+        return crate::checkpoint_run::two_phases(|tables| {
+            match tables {
+                None => {
+                    audit.set_refuted_table(
+                        &qcore_schemas::contract_refutation::RefutationTable::new(),
+                    );
+                    crate::bounds_selection::apply_refutation_table(
+                        &std::collections::BTreeSet::new(),
+                    );
+                }
+                Some((found, bounds_found)) => {
+                    audit.set_refuted_table(found);
+                    crate::bounds_selection::apply_refutation_table(bounds_found);
+                }
+            }
+            crate::checkpoint_run::run(route, &audit, plan.clone(), options)
+        });
     }
     if let Some(library_table) = route.library_providers {
         if opted {
