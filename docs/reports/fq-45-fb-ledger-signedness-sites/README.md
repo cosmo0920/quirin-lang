@@ -27,7 +27,7 @@ negative requirement would over-evict. The reading is
 digests, the cited lines and a writer census over 31 files. It still holds
 at 26af7778 (53 revision-independent checks). Nine mutation controls each
 fail their named check. Lean: `QCore.LedgerSignedness`, 15 audited theorems
-plus three decision-vector tables. The single-source vectors bind them to
+plus three decision-vector tables (their hold and count theorems audited). The single-source vectors bind them to
 the target's own `u64`/`i64` and `u32`/`i32` conversions in the gateway's
 unit tests. No crate source, rule, contract or route changes, and no verdict
 moves. [Report](../../reports/fq-45-fb-ledger-signedness-sites/README.md).
@@ -167,3 +167,21 @@ worktree's `private/`.
 | reading | `scripts/signedness.py <clone> 046accf6` / `26af7778` | 0 / 0 | 79 / 53 checks, 0 failures |
 | controls | `scripts/controls.py <clone> private/controls` | 0 | 10 of 10 ok |
 | vectors | `gen_decision_vectors.py --check` | 0 | 32 files |
+| Windows Clippy | `cargo clippy --target x86_64-pc-windows-msvc -p qcore-c-gateway --lib --profile test -- -D warnings` | 0 | `private/targeted/clippy-windows.log` |
+| LLP64 scan | `llp64_fixture_scan.py --stdin` over the card's test paths | 0 | 0 counted |
+
+Scoped gate (`gate_scope.py --base 24d4db098 --out private/gate`), on
+`9c2aa60dd` (code tip `e58fbfc9a`): submodules, fmt, the five Clippy steps
+(`qcore-audit`, `qcore-compiler`, `qcore-verification`,
+`quirin-audit-plugin-measure`, `qcore-c-gateway` lib) exit 0; Lean (all,
+because `proof/QCore.lean` changed) **669 audits**, exit 0; Python **933
+tests**, OK. The rust-suite step (14 test targets, including the gateway lib)
+did not start: it waited about 40 minutes in the shared audit queue behind
+three other rust-suites and an audit, so the run was stopped (exit 143) as
+the brief directs. The supervisor runs the Rust suite on the merged tip. The
+gateway unit tests this card adds pass in the targeted run above.
+
+The first attempt (`private/gate-attempt1/`, on `90af4c0f0`) failed one
+Python test, `test_decision_vectors.test_every_vector_file_is_audited_in_lean`:
+the audit lacked the three `*_vectors_count` theorems. `e58fbfc9a` adds
+them; that run was stopped before its rust-suite.
