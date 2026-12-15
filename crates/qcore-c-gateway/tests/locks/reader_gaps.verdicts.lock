@@ -63,7 +63,7 @@
       "entry": "subject",
       "rule_citation": null,
       "source_sha256": "571fa682a1d6fafefd5891749a2e621e958529851eba1f5bb6137797070cc520",
-      "verdict": "Unknown"
+      "verdict": "Pending"
     },
     "rule_71_reads_a_logical_and_before_a_parenthesised_name_as_no_address#02": {
       "contracts": "q_base+indirect_sole+embedded_list+reader_gaps",

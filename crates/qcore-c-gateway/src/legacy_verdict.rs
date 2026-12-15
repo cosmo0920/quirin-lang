@@ -33,6 +33,21 @@
 //! the function `Unknown` exactly as before. No diagnostic moves towards
 //! `Safe`, and no diagnostic moves towards or away from `Unsafe`.
 //!
+//! Card **FQ-41** (follow-up RETENTION-UNDECIDED-PENDING; gateway rule 12t
+//! amended in place) adds one held form: a call-site refusal of a retention
+//! whose named holder's lifetime the body does not decide against the named
+//! retained object (`retained_by::named_undecided_retention`). USER DECISION
+//! 2026-10-05 (contract specification §C04.14, verbatim): "the caller keeps
+//! custody but must establish that `P`'s object outlives the holder (or the
+//! holder is reset or destroyed first), otherwise Pending or Unknown, never
+//! Safe". The named act is a review that the holder does not outlive the
+//! object; the refusal is `Pending` like a held call, and joins exactly as
+//! one does. Every other retention refusal (an unread actual, an exit at
+//! which a holder may outlive the frame, a poisoned record, a release while
+//! held, an overwrite) stays `Unknown`, so a function is `Pending` for it only
+//! when nothing else is open; `review_standing` then checks the row against
+//! the analysis with the review accepted.
+//!
 //! [`diagnostic_verdict`] matches every diagnostic kind by name, so a new kind
 //! cannot be added without deciding its verdict.
 
@@ -76,6 +91,16 @@ pub fn is_held_call(description: &str) -> bool {
         // Card CELL-PROTOCOL-RELEASE-WINDOW-FRAMES (rule 38g): a call a
         // declared, unestablished callee frame holds for review.
         || super::cell_frames_route::frame_held_call(description).is_some()
+        // Card FQ-41 (rule 12t amended): a named retention held for a
+        // lifetime review.
+        || is_retention_hold(description)
+}
+
+/// Card FQ-41: `true` when `description` is a named retention held for a
+/// lifetime review (`retained_by::named_undecided_retention`).
+#[must_use]
+pub fn is_retention_hold(description: &str) -> bool {
+    crate::retained_by::named_undecided_retention(description).is_some()
 }
 
 /// The verdict one diagnostic contributes to its function.

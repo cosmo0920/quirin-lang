@@ -22,8 +22,12 @@
 //! (`fixtures/contracts/retained_by.qv`): a `Safe` here is `Safe` over them
 //! and promotes nothing.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
+use qcore_c_gateway::legacy_c::verdict::is_retention_hold;
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, UnrestrictedLegacyResult,
     analyze_unrestricted_c11, check_legacy_safety_certificate,
@@ -65,11 +69,23 @@ fn clang_available() -> bool {
     }
 }
 
+const CONTRACTS: &str = include_str!("fixtures/contracts/retained_by.qv");
+
 /// `(status, unsupported descriptions)` of every row of the fixture unit.
 fn rows() -> BTreeMap<String, (AnalysisStatus, Vec<String>)> {
+    rows_with_keys()
+        .into_iter()
+        .map(|(name, (status, unsupported, _))| (name, (status, unsupported)))
+        .collect()
+}
+
+/// `(status, unsupported descriptions, every diagnostic as a lock key)` of
+/// every row of the fixture unit (card FQ-41 migrated the suite to a lock).
+#[allow(clippy::type_complexity)]
+fn rows_with_keys() -> BTreeMap<String, (AnalysisStatus, Vec<String>, Vec<String>)> {
     let contracts = load_resource_contract_sources(&BTreeMap::from([(
         "retained_by.qcore".to_owned(),
-        include_str!("fixtures/contracts/retained_by.qv").to_owned(),
+        CONTRACTS.to_owned(),
     )]))
     .expect("the fixture contracts load");
     let text = format!("{PRELUDE}\n{SOURCE}\n");
@@ -104,7 +120,19 @@ fn rows() -> BTreeMap<String, (AnalysisStatus, Vec<String>)> {
                     _ => None,
                 })
                 .collect();
-            (name.clone(), (row.status, unsupported))
+            let mut keys = row
+                .diagnostics
+                .iter()
+                .map(|diagnostic| match &diagnostic.kind {
+                    LegacyDiagnosticKind::Unsupported { description } => {
+                        format!("unsupported:{description}")
+                    }
+                    other => format!("{other:?}"),
+                })
+                .collect::<Vec<_>>();
+            keys.sort();
+            keys.dedup();
+            (name.clone(), (row.status, unsupported, keys))
         })
         .collect()
 }
@@ -131,7 +159,10 @@ fn a_null_constant_retains_nothing() {
 
 /// Every other actual is decided as before: a local or a formal that may be
 /// null, a call's result, an integer expression the reading does not
-/// evaluate and a non-null cast all keep their refusal.
+/// evaluate and a non-null cast all keep their refusal. Card FQ-41 (rule 12t
+/// amended): a row whose only leaves name the retained actual and the holder
+/// is `Pending` (a review the holder does not outlive the object), never
+/// `Safe`; the lock pins each row.
 #[test]
 fn an_actual_that_may_be_null_is_decided_as_before() {
     if !clang_available() {
@@ -145,7 +176,13 @@ fn an_actual_that_may_be_null_is_decided_as_before() {
         "non_null_cast",
     ] {
         let (status, leaves) = &rows[name];
-        assert_eq!(*status, AnalysisStatus::Unknown, "{name}: {leaves:?}");
+        let held = !leaves.is_empty() && leaves.iter().all(|leaf| is_retention_hold(leaf));
+        let expected = if held {
+            AnalysisStatus::Pending
+        } else {
+            AnalysisStatus::Unknown
+        };
+        assert_eq!(*status, expected, "{name}: {leaves:?}");
         assert!(
             leaves
                 .iter()
@@ -155,4 +192,35 @@ fn an_actual_that_may_be_null_is_decided_as_before() {
     }
     let (status, leaves) = &rows["frame_call_result"];
     assert_ne!(*status, AnalysisStatus::Safe, "{leaves:?}");
+}
+
+/// Card FQ-41: the fixture rows' verdicts, pinned by
+/// `locks/retention_null_constant.verdicts.lock`.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let contracts_sha =
+        verdict_lock::canonical_contracts_sha256(&[("retained_by.qcore", CONTRACTS)]);
+    let text = format!("{PRELUDE}\n{SOURCE}\n");
+    let mut session = verdict_lock::VerdictLockSession::new("retention_null_constant");
+    for (name, (status, _, keys)) in rows_with_keys() {
+        let verdict = match status {
+            AnalysisStatus::Safe => "Safe",
+            AnalysisStatus::Unsafe => "Unsafe",
+            AnalysisStatus::Unknown => "Unknown",
+            AnalysisStatus::Pending => "Pending",
+        };
+        session.record(
+            name.clone(),
+            name,
+            "retained_by",
+            &contracts_sha,
+            &text,
+            verdict,
+            keys,
+        );
+    }
+    session.verify_or_emit(include_str!("locks/retention_null_constant.verdicts.lock"));
 }

@@ -204,6 +204,40 @@ fn reason_corpus() -> Vec<(&'static str, ReasonCategory)> {
              1 call(s) held awaiting human review, 1 call(s) held for a contract pin mismatch",
             Review,
         ),
+        // Card FQ-41: the retention component follows the pin component and
+        // names the unit's reason only when nothing else is open; beside
+        // anything else it counts as the unsupported operations it was.
+        (
+            "resource projection unresolved: 0 unsupported operation(s), \
+             0 unresolved alias(es), 0 custody summary conflict(s), \
+             2 retention(s) held for a lifetime review",
+            ReasonCategory::RetentionUndecided,
+        ),
+        (
+            "resource projection unresolved: 1 unsupported operation(s), \
+             0 unresolved alias(es), 0 custody summary conflict(s), \
+             2 retention(s) held for a lifetime review",
+            Syntax,
+        ),
+        (
+            "resource projection unresolved: 0 unsupported operation(s), \
+             1 unresolved alias(es), 0 custody summary conflict(s), \
+             1 retention(s) held for a lifetime review",
+            Syntax,
+        ),
+        (
+            "resource projection unresolved: 0 unsupported operation(s), \
+             0 unresolved alias(es), 0 custody summary conflict(s), \
+             1 call(s) held awaiting human review, 1 retention(s) held for a lifetime review",
+            Review,
+        ),
+        (
+            "resource projection unresolved: 3 unsupported operation(s), \
+             0 unresolved alias(es), 0 custody summary conflict(s), \
+             1 call(s) held for a contract pin mismatch, 1 retention(s) held for a lifetime \
+             review",
+            Pin,
+        ),
         (
             "call to `k_close` whose pinned contract is not in force: the audited source \
              does not match its lock (contract-pin-mismatch)",
@@ -585,6 +619,24 @@ fn an_unrecognised_reason_is_refused_and_never_defaulted() {
         "resource projection unresolved: 0 unsupported operation(s), \
          0 unresolved alias(es), 0 custody summary conflict(s), \
          1 call(s) held for a contract pin mismatch, 1 call(s) held awaiting human review",
+        // Card FQ-41: a zero, malformed, repeated or misplaced retention
+        // component is refused likewise.
+        "resource projection unresolved: 0 unsupported operation(s), \
+         0 unresolved alias(es), 0 custody summary conflict(s), \
+         0 retention(s) held for a lifetime review",
+        "resource projection unresolved: 0 unsupported operation(s), \
+         0 unresolved alias(es), 0 custody summary conflict(s), \
+         some retention(s) held for a lifetime review",
+        "resource projection unresolved: 0 unsupported operation(s), \
+         0 unresolved alias(es), 0 custody summary conflict(s), \
+         1 retention(s) held for a lifetime review, 1 call(s) held awaiting human review",
+        "resource projection unresolved: 0 unsupported operation(s), \
+         0 unresolved alias(es), 0 custody summary conflict(s), \
+         1 retention(s) held for a lifetime review, 1 retention(s) held for a lifetime review",
+        // A per-call retention refusal is not a projection summary and is
+        // not classified: its verdict is the gateway's, not this table's.
+        "call to `keep` retains `p` in `h`, whose lifetime this body does not decide \
+         against it (retention-undecided)",
     ] {
         assert_eq!(
             ReasonCategory::classify(reason),

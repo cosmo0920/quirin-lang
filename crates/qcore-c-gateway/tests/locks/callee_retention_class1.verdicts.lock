@@ -1,0 +1,648 @@
+{
+  "cases": {
+    "a_forwarding_wrapper_takes_its_callee_classes_and_its_row_is_decided_per_class#01": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "d3b2590cca8143f43638815cd70cd93183d451629edd726778532f8857965e01",
+      "verdict": "Safe"
+    },
+    "a_forwarding_wrapper_takes_its_callee_classes_and_its_row_is_decided_per_class#02": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [
+        "unsupported:call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "d3b2590cca8143f43638815cd70cd93183d451629edd726778532f8857965e01",
+      "verdict": "Unknown"
+    },
+    "a_forwarding_wrapper_takes_its_callee_classes_and_its_row_is_decided_per_class#03": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "d3b2590cca8143f43638815cd70cd93183d451629edd726778532f8857965e01",
+      "verdict": "Safe"
+    },
+    "a_forwarding_wrapper_takes_its_callee_classes_and_its_row_is_decided_per_class#04": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "d3b2590cca8143f43638815cd70cd93183d451629edd726778532f8857965e01",
+      "verdict": "Safe"
+    },
+    "a_forwarding_wrapper_takes_its_callee_classes_and_its_row_is_decided_per_class#05": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "d3b2590cca8143f43638815cd70cd93183d451629edd726778532f8857965e01",
+      "verdict": "Safe"
+    },
+    "a_global_holder_keeps_only_static_storage#01": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [
+        "unsupported:call to `r_keep` retains `src` in `& s`, whose lifetime this body does not decide against it (retention-undecided)",
+        "unsupported:store through `*out` without an out-parameter contract"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Unknown"
+    },
+    "a_global_holder_keeps_only_static_storage#02": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Safe"
+    },
+    "a_global_holder_keeps_only_static_storage#03": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [
+        "unsupported:call to `r_global` retains `p` in `global`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Pending"
+    },
+    "a_global_holder_keeps_only_static_storage#04": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Safe"
+    },
+    "a_global_holder_keeps_only_static_storage#05": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [
+        "unsupported:`p` is released or transferred while a live holder retains it (retention-released-while-held)"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Unknown"
+    },
+    "a_global_holder_keeps_only_static_storage#06": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Safe"
+    },
+    "a_global_holder_keeps_only_static_storage#07": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [
+        "unsupported:`p` is released or transferred while a live holder retains it (retention-released-while-held)"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Unknown"
+    },
+    "a_global_holder_keeps_only_static_storage#08": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Safe"
+    },
+    "a_global_holder_keeps_only_static_storage#09": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [
+        "unsupported:call to `r_keep` retains `src` in `state`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Pending"
+    },
+    "a_holder_outliving_the_pointer_is_never_safe#01": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [
+        "unsupported:call to `r_keep` retains `src` in `& s`, whose lifetime this body does not decide against it (retention-undecided)",
+        "unsupported:store through `*out` without an out-parameter contract"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Unknown"
+    },
+    "a_holder_outliving_the_pointer_is_never_safe#02": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Safe"
+    },
+    "a_holder_outliving_the_pointer_is_never_safe#03": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [
+        "unsupported:call to `r_global` retains `p` in `global`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Pending"
+    },
+    "a_holder_outliving_the_pointer_is_never_safe#04": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Safe"
+    },
+    "a_holder_outliving_the_pointer_is_never_safe#05": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [
+        "unsupported:`p` is released or transferred while a live holder retains it (retention-released-while-held)"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Unknown"
+    },
+    "a_holder_outliving_the_pointer_is_never_safe#06": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Safe"
+    },
+    "a_holder_outliving_the_pointer_is_never_safe#07": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [
+        "unsupported:`p` is released or transferred while a live holder retains it (retention-released-while-held)"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Unknown"
+    },
+    "a_holder_outliving_the_pointer_is_never_safe#08": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Safe"
+    },
+    "a_holder_outliving_the_pointer_is_never_safe#09": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [
+        "unsupported:call to `r_keep` retains `src` in `state`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Pending"
+    },
+    "a_pointer_outliving_its_holder_is_safe#01": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [
+        "unsupported:call to `r_keep` retains `src` in `& s`, whose lifetime this body does not decide against it (retention-undecided)",
+        "unsupported:store through `*out` without an out-parameter contract"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Unknown"
+    },
+    "a_pointer_outliving_its_holder_is_safe#02": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Safe"
+    },
+    "a_pointer_outliving_its_holder_is_safe#03": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [
+        "unsupported:call to `r_global` retains `p` in `global`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Pending"
+    },
+    "a_pointer_outliving_its_holder_is_safe#04": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Safe"
+    },
+    "a_pointer_outliving_its_holder_is_safe#05": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [
+        "unsupported:`p` is released or transferred while a live holder retains it (retention-released-while-held)"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Unknown"
+    },
+    "a_pointer_outliving_its_holder_is_safe#06": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Safe"
+    },
+    "a_pointer_outliving_its_holder_is_safe#07": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [
+        "unsupported:`p` is released or transferred while a live holder retains it (retention-released-while-held)"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Unknown"
+    },
+    "a_pointer_outliving_its_holder_is_safe#08": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Safe"
+    },
+    "a_pointer_outliving_its_holder_is_safe#09": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [
+        "unsupported:call to `r_keep` retains `src` in `state`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Pending"
+    },
+    "a_release_before_the_holder_reset_is_never_safe#01": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [
+        "unsupported:call to `r_keep` retains `src` in `& s`, whose lifetime this body does not decide against it (retention-undecided)",
+        "unsupported:store through `*out` without an out-parameter contract"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Unknown"
+    },
+    "a_release_before_the_holder_reset_is_never_safe#02": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Safe"
+    },
+    "a_release_before_the_holder_reset_is_never_safe#03": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [
+        "unsupported:call to `r_global` retains `p` in `global`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Pending"
+    },
+    "a_release_before_the_holder_reset_is_never_safe#04": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Safe"
+    },
+    "a_release_before_the_holder_reset_is_never_safe#05": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [
+        "unsupported:`p` is released or transferred while a live holder retains it (retention-released-while-held)"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Unknown"
+    },
+    "a_release_before_the_holder_reset_is_never_safe#06": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Safe"
+    },
+    "a_release_before_the_holder_reset_is_never_safe#07": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [
+        "unsupported:`p` is released or transferred while a live holder retains it (retention-released-while-held)"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Unknown"
+    },
+    "a_release_before_the_holder_reset_is_never_safe#08": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Safe"
+    },
+    "a_release_before_the_holder_reset_is_never_safe#09": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [
+        "unsupported:call to `r_keep` retains `src` in `state`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Pending"
+    },
+    "a_transfer_on_success_with_the_caller_releasing_on_failure_is_safe#01": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "c3ed898371719a6f6b10e8f4d15cbaa53821b82a57696d680db5ffad9d15b954",
+      "verdict": "Safe"
+    },
+    "a_transfer_on_success_with_the_caller_releasing_on_failure_is_safe#02": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "c3ed898371719a6f6b10e8f4d15cbaa53821b82a57696d680db5ffad9d15b954",
+      "verdict": "Safe"
+    },
+    "a_transfer_on_success_with_the_caller_releasing_on_failure_is_safe#03": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "c3ed898371719a6f6b10e8f4d15cbaa53821b82a57696d680db5ffad9d15b954",
+      "verdict": "Safe"
+    },
+    "a_transfer_on_success_with_the_caller_releasing_on_failure_is_safe#04": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [
+        "unsupported:call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "c3ed898371719a6f6b10e8f4d15cbaa53821b82a57696d680db5ffad9d15b954",
+      "verdict": "Unknown"
+    },
+    "a_transfer_on_success_with_the_caller_releasing_on_failure_is_safe#05": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "c3ed898371719a6f6b10e8f4d15cbaa53821b82a57696d680db5ffad9d15b954",
+      "verdict": "Safe"
+    },
+    "a_transfer_on_success_with_the_caller_releasing_on_failure_is_safe#06": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "c3ed898371719a6f6b10e8f4d15cbaa53821b82a57696d680db5ffad9d15b954",
+      "verdict": "Safe"
+    },
+    "a_transfer_on_success_with_the_caller_releasing_on_failure_is_safe#07": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "c3ed898371719a6f6b10e8f4d15cbaa53821b82a57696d680db5ffad9d15b954",
+      "verdict": "Safe"
+    },
+    "an_unknown_holder_lifetime_is_unknown#01": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [
+        "unsupported:call to `r_keep` retains `src` in `& s`, whose lifetime this body does not decide against it (retention-undecided)",
+        "unsupported:store through `*out` without an out-parameter contract"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Unknown"
+    },
+    "an_unknown_holder_lifetime_is_unknown#02": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Safe"
+    },
+    "an_unknown_holder_lifetime_is_unknown#03": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [
+        "unsupported:call to `r_global` retains `p` in `global`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Pending"
+    },
+    "an_unknown_holder_lifetime_is_unknown#04": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Safe"
+    },
+    "an_unknown_holder_lifetime_is_unknown#05": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [
+        "unsupported:`p` is released or transferred while a live holder retains it (retention-released-while-held)"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Unknown"
+    },
+    "an_unknown_holder_lifetime_is_unknown#06": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Safe"
+    },
+    "an_unknown_holder_lifetime_is_unknown#07": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [
+        "unsupported:`p` is released or transferred while a live holder retains it (retention-released-while-held)"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Unknown"
+    },
+    "an_unknown_holder_lifetime_is_unknown#08": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Safe"
+    },
+    "an_unknown_holder_lifetime_is_unknown#09": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [
+        "unsupported:call to `r_keep` retains `src` in `state`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8cf460d8745d06960271805a558d37e785ab05695630c644bf3492980ec58a1e",
+      "verdict": "Pending"
+    },
+    "releasing_on_success_or_leaving_the_value_untested_is_never_safe#01": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [
+        "unsupported:call to `wrap_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8604bec3213217ae9f58cf3afb5f0270b422db1bd8a2f2f01102525a84f6530d",
+      "verdict": "Unknown"
+    },
+    "releasing_on_success_or_leaving_the_value_untested_is_never_safe#02": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8604bec3213217ae9f58cf3afb5f0270b422db1bd8a2f2f01102525a84f6530d",
+      "verdict": "Safe"
+    },
+    "releasing_on_success_or_leaving_the_value_untested_is_never_safe#03": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [
+        "unsupported:call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8604bec3213217ae9f58cf3afb5f0270b422db1bd8a2f2f01102525a84f6530d",
+      "verdict": "Unknown"
+    },
+    "releasing_on_success_or_leaving_the_value_untested_is_never_safe#04": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8604bec3213217ae9f58cf3afb5f0270b422db1bd8a2f2f01102525a84f6530d",
+      "verdict": "Safe"
+    },
+    "releasing_on_success_or_leaving_the_value_untested_is_never_safe#05": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8604bec3213217ae9f58cf3afb5f0270b422db1bd8a2f2f01102525a84f6530d",
+      "verdict": "Safe"
+    },
+    "releasing_on_success_or_leaving_the_value_untested_is_never_safe#06": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8604bec3213217ae9f58cf3afb5f0270b422db1bd8a2f2f01102525a84f6530d",
+      "verdict": "Safe"
+    },
+    "releasing_on_success_or_leaving_the_value_untested_is_never_safe#07": {
+      "contracts": "q_base+relational_post+retained_by",
+      "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
+      "diagnostics": [
+        "Leak { acquisition_line: 8 }",
+        "ReleaseAfterEscape { acquisition_line: 8 }"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "8604bec3213217ae9f58cf3afb5f0270b422db1bd8a2f2f01102525a84f6530d",
+      "verdict": "Unsafe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "callee_retention_class1"
+}

@@ -576,6 +576,7 @@ import QCore.RetentionNullConstant
 import QCore.RetentionPath
 import QCore.RetentionPathExitLeak
 import QCore.RetentionStaticObject
+import QCore.RetentionUndecidedPending
 import QCore.ReturnCallActuals
 import QCore.ReturnCallCustody
 import QCore.ReturnCastView
@@ -765,6 +766,7 @@ import QCore.Vectors.PremiseFlowConsumerVectors
 import QCore.Vectors.ReferenceBodyValidationVectors
 import QCore.Vectors.RefusedBindingPoisonVectors
 import QCore.Vectors.RetentionDescriptorVectors
+import QCore.Vectors.RetentionUndecidedPendingVectors
 import QCore.Vectors.ReturnCastViewVectors
 import QCore.Vectors.ReturnExpressionEvaluationVectors
 import QCore.Vectors.ScalarGlobalAndMemberAddrVectors

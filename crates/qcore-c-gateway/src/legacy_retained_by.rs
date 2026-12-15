@@ -893,10 +893,12 @@ impl Parser<'_> {
                     ));
                 }
                 (Some(RetainedSpelling::Frame(_)), _) => {
-                    return Some(refuse(
-                        self,
-                        undecided_description(function, &retained_text, &holder_text),
-                    ));
+                    let description = undecided_description(function, &retained_text, &holder_text);
+                    // Card FQ-41: an accepted review discharges it.
+                    if crate::retained_by::review_accepted(&description) {
+                        continue;
+                    }
+                    return Some(refuse(self, description));
                 }
                 (Some(retained), Some((held, _)))
                     if held != HolderSpelling::Global
@@ -910,10 +912,12 @@ impl Parser<'_> {
                         .push((retained, retained_text, held, holder_text));
                 }
                 _ => {
-                    return Some(refuse(
-                        self,
-                        undecided_description(function, &retained_text, &holder_text),
-                    ));
+                    let description = undecided_description(function, &retained_text, &holder_text);
+                    // Card FQ-41: an accepted review discharges it.
+                    if crate::retained_by::review_accepted(&description) {
+                        continue;
+                    }
+                    return Some(refuse(self, description));
                 }
             }
         }
@@ -1024,10 +1028,12 @@ impl Parser<'_> {
                         .push((retained, retained_text, held, holder_text));
                 }
                 _ => {
-                    return Some(refuse(
-                        self,
-                        undecided_description(function, &retained_text, &holder_text),
-                    ));
+                    let description = undecided_description(function, &retained_text, &holder_text);
+                    // Card FQ-41: an accepted review discharges it.
+                    if crate::retained_by::review_accepted(&description) {
+                        continue;
+                    }
+                    return Some(refuse(self, description));
                 }
             }
         }
@@ -1752,16 +1758,19 @@ pub(super) fn apply(
                 state.retained.insert(record);
             }
             Decision::Undecided => {
+                let description = undecided_description(
+                    retained_callee(called).unwrap_or(called),
+                    retained_text,
+                    holder_text,
+                );
+                // Card FQ-41: an accepted review discharges it (no record).
+                if crate::retained_by::review_accepted(&description) {
+                    continue;
+                }
                 diagnostics.insert(LegacyDiagnostic {
                     function: function.to_owned(),
                     line,
-                    kind: LegacyDiagnosticKind::Unsupported {
-                        description: undecided_description(
-                            retained_callee(called).unwrap_or(called),
-                            retained_text,
-                            holder_text,
-                        ),
-                    },
+                    kind: LegacyDiagnosticKind::Unsupported { description },
                 });
                 state.unmodeled = true;
             }

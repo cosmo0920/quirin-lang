@@ -3915,12 +3915,13 @@ Assumptions are stamped **conditionally and minimally**: an assumption appears o
 Every verification judgment evaluates to one of four mutually exclusive values:
 
 * **`Safe`:** The named property is established for the identified artifact, scope, and declared assumptions with **complete obligation coverage** under the selected semantic profile.
-* **`Pending`** *(card `W45-USER-CONTRACT-PLUGINS`, approved 2026-09-26; extended by `OUTER-CONTRACT`)*: The property is not decided by the tool and awaits **one of four named human acts**:
+* **`Pending`** *(card `W45-USER-CONTRACT-PLUGINS`, approved 2026-09-26; extended by `OUTER-CONTRACT` and `FQ-41`)*: The property is not decided by the tool and awaits **one of five named human acts**:
   1. completing a deferred human contract review (`awaiting-human-review`);
   2. re-pinning a contract lock after auditing upstream source changes (`contract-pin-mismatch`);
-  3. supplying an independently checkable certificate for a contract-attached checker plugin's claim (`plugin-claim-uncertified`); or
-  4. reviewing dynamically loaded runtime code against an outer contract (`outer-contract`, emitted in the runtime projection only).
-  `Pending` is **not `Safe`**, remains in every safety/coverage denominator identically to `Unknown`, and can be constructed **only** from those four closed reasons (§L21.2).
+  3. supplying an independently checkable certificate for a contract-attached checker plugin's claim (`plugin-claim-uncertified`);
+  4. reviewing dynamically loaded runtime code against an outer contract (`outer-contract`, emitted in the runtime projection only); or
+  5. reviewing that a named holder does not outlive the named object a call retains in it, or is reset or destroyed before that object is released (`retention-undecided`, §C04.14, gateway rule 12t; USER DECISION 2026-10-05: "otherwise Pending or Unknown, never Safe").
+  `Pending` is **not `Safe`**, remains in every safety/coverage denominator identically to `Unknown`, and can be constructed **only** from those five closed reasons (§L21.2).
 * **`Unknown`:** The requested property was **not established** — covering unsupported syntax or control flow, incomplete source imports or obligation derivations, missing or refused premises, invalid or stale evidence, provider failure, conflicting contract bundles or composition accounts, or exhausted analysis bounds.
 * **`Unsafe`:** A **validated, reachable defect or counterexample** under the selected semantic profile.
 
@@ -3995,7 +3996,7 @@ Integrating verification results produced by **separate producers** — distinct
 
 Historically, uncovered obligations carried only free-text English strings (`DerivationIncomplete.reason` on `VerificationTask`, `ChunkSourceResult::Unknown { reason }` in source importers, and per-unit `"reason"` fields in audit JSON). Free text is neither machine-queryable nor capable of cleanly separating a limitation in modeling the analyzed source from an analyzer hold, missing compiler environment, or broken provider pipe.
 
-Card `REASON-CODES` (2026-09-08, extended by `W45-*`, `OUTER-CONTRACT`, `AUDIT-COMPOSITION`, and `CONTRACT-SUPERSESSION`) establishes the **closed 13-category reason vocabulary** in `qcore_schemas::reason::ReasonCategory`:
+Card `REASON-CODES` (2026-09-08, extended by `W45-*`, `OUTER-CONTRACT`, `AUDIT-COMPOSITION`, `CONTRACT-SUPERSESSION`, and `FQ-41`) establishes the **closed 14-category reason vocabulary** in `qcore_schemas::reason::ReasonCategory`:
 
 | Category | Subject | Standalone Verdict | Normative Meaning & Precedence | Representative Reasons in Force |
 |---|---|---|---|---|
@@ -4012,16 +4013,18 @@ Card `REASON-CODES` (2026-09-08, extended by `W45-*`, `OUTER-CONTRACT`, `AUDIT-C
 | `outer-contract` | Analyzer hold (human-resolvable, runtime projection) | `Pending` | In the **runtime projection only** (§C04.20, gateway rule 31, card `OUTER-CONTRACT`), a closed-world fact rests on dynamically loadable plugin/extension code vouched for by an active `#outer` contract (`NAME@DIGEST`). Never contributes to provisional `Unsafe`. | ``rests on outer contract `flb_external_plugin@…` through stable:flb_output_instance.p (runtime projection, rule 31; outer-contract)`` |
 | `composition-conflict` | Analyzer provenance merge | `Unknown` *(not human-resolvable)* | Two cross-result components (§L21.2 `⊕`) for the same row under the **same** provenance key differ byte for byte (`AUDIT-COMPOSITION`). Both are retained; row is at least `Unknown`, never contributes to provisional `Unsafe`. | ``composition-conflict: components of row `unit#0` under one provenance (analyzer `qcore-audit@0.1.0:unrecorded-build`) differ; all are kept and none is chosen`` |
 | `contract-conflict` | Analyzer contract selection | `Unknown` *(not human-resolvable)* | Multiple contract bundles declare a called function and their supersession pin stamps (§C06.6) fail to select a unique winner — equal maximal stamps on differing texts, missing/malformed/stale stamps, or unpinned declarations (`CONTRACT-SUPERSESSION`). Every candidate is retained; never contributes to provisional `Unsafe`. | ``call to `k_close` whose contract bundles conflict: their pin stamps do not decide which declaration is in force (contract-conflict)`` |
+| `retention-undecided` | Analyzer hold (human-resolvable) | `Pending` | A call retains a pointer whose retained actual and holder are both named in a holder whose lifetime the calling body does not decide against it (§C04.14, gateway rule 12t as amended by card `FQ-41`). USER DECISION 2026-10-05 (§C04.14): "otherwise Pending or Unknown, never Safe". Resolved by a review that the holder does not outlive the object (or is reset or destroyed before it is released). Every other retention refusal (an unread actual, an exit refusal, a poisoned record, a release while held) stays `Unknown`. A projection summary takes this category only when nothing else is open; never contributes to provisional `Unsafe`. | ``call to `r_keep` retains `src` in `state`, whose lifetime this body does not decide against it (retention-undecided)``; `resource projection unresolved: 0 unsupported operation(s), 0 unresolved alias(es), 0 custody summary conflict(s), 1 retention(s) held for a lifetime review` |
 
 #### Human-Resolvable Subset (`ReasonCategory::is_human_resolvable`)
 
-Exactly **four** categories represent holds resolvable by a single named human act:
+Exactly **five** categories represent holds resolvable by a single named human act:
 1. `awaiting-human-review`
 2. `contract-pin-mismatch`
 3. `plugin-claim-uncertified`
 4. `outer-contract`
+5. `retention-undecided` (card `FQ-41`)
 
-A row withheld solely for reasons in this four-element subset evaluates to `Pending` (§L21.2); any row carrying even one reason from the remaining nine categories joins to `Unknown` (or `Unsafe` on a validated violation). Notice that `stale-evidence` (`contract-refuted-by-body`), `composition-conflict`, and `contract-conflict` are deliberately **outside** the human-resolvable subset and always produce at least `Unknown`.
+A row withheld solely for reasons in this five-element subset evaluates to `Pending` (§L21.2); any row carrying even one reason from the remaining nine categories joins to `Unknown` (or `Unsafe` on a validated violation). Notice that `stale-evidence` (`contract-refuted-by-body`), `composition-conflict`, and `contract-conflict` are deliberately **outside** the human-resolvable subset and always produce at least `Unknown`.
 
 #### Binding Implementation and Digest-Stability Invariants
 
@@ -4032,7 +4035,8 @@ A row withheld solely for reasons in this four-element subset evaluates to `Pend
 > **Implementation & Provenance.** `crates/qcore-schemas/src/{reason,obligation}.rs`,
 > `crates/qcore-verification/src/audit.rs`; cards `REASON-CODES`, `W45-CONTRACT-DEFERRED-REVIEW`,
 > `W45-CONTRACT-REVISION-MODE`, `W45-REFUTED-CONTRACT-WITHDRAWAL`, `W45-USER-CONTRACT-PLUGINS`,
-> `OUTER-CONTRACT`, `AUDIT-COMPOSITION`, `CONTRACT-SUPERSESSION`.
+> `OUTER-CONTRACT`, `AUDIT-COMPOSITION`, `CONTRACT-SUPERSESSION`, `FQ-41`
+> (`proof/QCore/RetentionUndecidedPending.lean`).
 
 ---
 

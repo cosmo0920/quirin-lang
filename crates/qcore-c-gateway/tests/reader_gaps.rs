@@ -180,7 +180,9 @@ fn rule_71_reads_a_logical_and_before_a_parenthesised_name_as_no_address() {
         "int subject(kafka_t *rk, const char *n, on_send_t *f, void *o) {{ {REJECT_IF_SHARE} \
          return el_method_add(&rk->rk_conf.interceptors.on_send, n, (void *)f, o); }}"
     ));
-    assert_eq!(status, AnalysisStatus::Unknown, "{descriptions:?}");
+    // Card FQ-41 (rule 12t amended): the named retention is the only leaf,
+    // held for a review.
+    assert_eq!(status, AnalysisStatus::Pending, "{descriptions:?}");
     assert_eq!(
         descriptions,
         [

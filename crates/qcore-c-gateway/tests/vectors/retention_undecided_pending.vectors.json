@@ -1,0 +1,73 @@
+{
+  "lean_audit": "AuditRetentionUndecidedPending.lean",
+  "lean_module": "QCore.RetentionUndecidedPending",
+  "module": "retention_undecided_pending",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Form",
+          "name": "form"
+        }
+      ],
+      "lean_fn": "isHold",
+      "lean_output_type": "Bool",
+      "name": "form",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "call_site_named",
+          "input": {
+            "form": "callSiteNamed"
+          }
+        },
+        {
+          "expected": false,
+          "id": "call_site_unread_retained",
+          "input": {
+            "form": "callSiteUnreadRetained"
+          }
+        },
+        {
+          "expected": false,
+          "id": "call_site_unread_holder",
+          "input": {
+            "form": "callSiteUnreadHolder"
+          }
+        },
+        {
+          "expected": false,
+          "id": "exit_holder",
+          "input": {
+            "form": "exitHolder"
+          }
+        },
+        {
+          "expected": false,
+          "id": "exit_poisoned",
+          "input": {
+            "form": "exitPoisoned"
+          }
+        },
+        {
+          "expected": false,
+          "id": "released_while_held",
+          "input": {
+            "form": "releasedWhileHeld"
+          }
+        },
+        {
+          "expected": false,
+          "id": "overwrite",
+          "input": {
+            "form": "overwrite"
+          }
+        }
+      ]
+    }
+  ]
+}

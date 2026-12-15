@@ -140,13 +140,24 @@ pub enum ReasonCategory {
     /// not human-resolvable as such, because which bundle should win is not
     /// one named act on this row.
     ContractConflict,
+    /// Card FQ-41 (follow-up RETENTION-UNDECIDED-PENDING; gateway rule 12t
+    /// amended): a call retains a named pointer in a named holder whose
+    /// lifetime the calling body does not decide against it (contract spec
+    /// §C04.14). USER DECISION 2026-10-05: the caller "must establish that
+    /// `P`'s object outlives the holder (or the holder is reset or destroyed
+    /// first), otherwise Pending or Unknown, never Safe". A person resolves it
+    /// by one named act, a review that the holder does not outlive the object
+    /// (or is reset or destroyed before it is released). Subject: the analyser
+    /// — the row says nothing about the analysed source and never contributes
+    /// to a provisional `Unsafe`.
+    RetentionUndecided,
 }
 
 impl ReasonCategory {
     /// Every category, in declaration order. The vocabulary is closed: adding a
     /// member is a compatibility event, and the totality tests enumerate this
     /// array rather than a hand-written list.
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::UnsupportedSyntax,
         Self::MissingPremise,
         Self::IncompleteObligationCoverage,
@@ -160,6 +171,7 @@ impl ReasonCategory {
         Self::OuterContract,
         Self::CompositionConflict,
         Self::ContractConflict,
+        Self::RetentionUndecided,
     ];
 
     /// The spec spelling, identical to the serde representation.
@@ -179,6 +191,7 @@ impl ReasonCategory {
             Self::OuterContract => "outer-contract",
             Self::CompositionConflict => "composition-conflict",
             Self::ContractConflict => "contract-conflict",
+            Self::RetentionUndecided => "retention-undecided",
         }
     }
 
@@ -196,7 +209,8 @@ impl ReasonCategory {
             | Self::PluginClaimUncertified
             | Self::OuterContract
             | Self::CompositionConflict
-            | Self::ContractConflict => ReasonSubject::Analyser,
+            | Self::ContractConflict
+            | Self::RetentionUndecided => ReasonSubject::Analyser,
             Self::EnvironmentUnavailable => ReasonSubject::Environment,
         }
     }
@@ -228,7 +242,9 @@ impl ReasonCategory {
     /// re-pin after review (`contract-pin-mismatch`) or a checkable
     /// certificate for a plugin's claim (`plugin-claim-uncertified`) or a
     /// review of loaded code against an outer contract (`outer-contract`,
-    /// card OUTER-CONTRACT). A row
+    /// card OUTER-CONTRACT) or a review that a named holder does not
+    /// outlive a named retained object (`retention-undecided`, card FQ-41).
+    /// A row
     /// withheld for one of these alone is `Pending`
     /// ([`crate::verdict::Verdict::Pending`]); every other category leaves its
     /// row `Unknown`. Exactly the categories of
@@ -241,6 +257,7 @@ impl ReasonCategory {
                 | Self::ContractPinMismatch
                 | Self::PluginClaimUncertified
                 | Self::OuterContract
+                | Self::RetentionUndecided
         )
     }
 
@@ -271,9 +288,10 @@ impl ReasonCategory {
             // every summary written before the card classifies as it did.
             // Card W45-CONTRACT-REVISION-MODE: a second optional component
             // names calls held for a pinned contract that is not in force, in
-            // the same way and after the review component.
+            // the same way and after the review component. Card FQ-41: a
+            // third names retentions held for a lifetime review, after both.
             let held = match rest.split_once(PROJECTION_HELD_SEPARATOR) {
-                None => Some((0, 0)),
+                None => Some((0, 0, 0)),
                 Some((_, tail)) => held_components(tail),
             };
             return match (held, unsupported) {
@@ -282,10 +300,22 @@ impl ReasonCategory {
                 // whatever the projection then leaves open downstream of it
                 // is not a statement about the source: the held premise is
                 // named first, so no held row reaches a source category.
-                (Some((review, _)), Some(_)) if review > 0 => Ok(Self::AwaitingHumanReview),
+                (Some((review, _, _)), Some(_)) if review > 0 => Ok(Self::AwaitingHumanReview),
                 // A call held for a pin mismatch withholds a declared contract
                 // in the same way.
-                (Some((_, pinned)), Some(_)) if pinned > 0 => Ok(Self::ContractPinMismatch),
+                (Some((_, pinned, _)), Some(_)) if pinned > 0 => Ok(Self::ContractPinMismatch),
+                // Card FQ-41: retentions held for a lifetime review name the
+                // unit's reason only when nothing else is open (no unmodeled
+                // operation, unresolved alias or summary conflict). Beside
+                // anything else they count as the unsupported operations they
+                // were before the card, so no other summary moves category.
+                (Some((_, _, retained)), Some(other)) if retained > 0 => {
+                    if other == 0 && nothing_else_open(rest) {
+                        Ok(Self::RetentionUndecided)
+                    } else {
+                        Ok(Self::UnsupportedSyntax)
+                    }
+                }
                 // No unmodeled operation: the model ran and left custody open.
                 (Some(_), Some(0)) => Ok(Self::ResidualCustody),
                 // At least one construct the model does not cover.
@@ -315,24 +345,53 @@ const PROJECTION_HELD_SUFFIX: &str = " call(s) held awaiting human review";
 /// is not in force (card W45-CONTRACT-REVISION-MODE).
 const PROJECTION_PIN_HELD_SUFFIX: &str = " call(s) held for a contract pin mismatch";
 
+/// The suffix of the component naming retentions held for a lifetime review
+/// (card FQ-41).
+const PROJECTION_RETENTION_HELD_SUFFIX: &str = " retention(s) held for a lifetime review";
+
 /// The held components after the summary's conflict count: an optional review
-/// component, then an optional pin component, each named only when its count
-/// is positive. `None` for anything else, so a malformed or zero count refuses.
-fn held_components(tail: &str) -> Option<(u64, u64)> {
+/// component, then an optional pin component, then (card FQ-41) an optional
+/// retention component, each named only when its count is positive and in
+/// that order. `None` for anything else, so a malformed, zero, repeated or
+/// reordered count refuses.
+fn held_components(tail: &str) -> Option<(u64, u64, u64)> {
     let positive = |text: &str, suffix: &str| {
         text.strip_suffix(suffix)
             .and_then(|n| n.parse::<u64>().ok())
             .filter(|n| *n > 0)
     };
-    match tail.split_once(", ") {
-        Some((review, pinned)) => Some((
-            positive(review, PROJECTION_HELD_SUFFIX)?,
-            positive(pinned, PROJECTION_PIN_HELD_SUFFIX)?,
-        )),
-        None => positive(tail, PROJECTION_HELD_SUFFIX)
-            .map(|review| (review, 0))
-            .or_else(|| positive(tail, PROJECTION_PIN_HELD_SUFFIX).map(|pinned| (0, pinned))),
+    let suffixes = [
+        PROJECTION_HELD_SUFFIX,
+        PROJECTION_PIN_HELD_SUFFIX,
+        PROJECTION_RETENTION_HELD_SUFFIX,
+    ];
+    let mut counts = [0u64; 3];
+    let mut next = 0;
+    for part in tail.split(", ") {
+        let (slot, count) = suffixes
+            .iter()
+            .enumerate()
+            .skip(next)
+            .find_map(|(slot, suffix)| positive(part, suffix).map(|count| (slot, count)))?;
+        counts[slot] = count;
+        next = slot + 1;
     }
+    Some((counts[0], counts[1], counts[2]))
+}
+
+/// Card FQ-41: whether the summary (after its prefix) names no unresolved
+/// alias and no custody summary conflict; the unsupported count is read by the
+/// caller. Fail-closed: a malformed count answers `false`.
+fn nothing_else_open(rest: &str) -> bool {
+    let mut parts = rest.split(", ");
+    let _unsupported = parts.next();
+    let zero = |part: Option<&str>, suffix: &str| {
+        part.and_then(|text| text.strip_suffix(suffix))
+            .and_then(|n| n.parse::<u64>().ok())
+            == Some(0)
+    };
+    zero(parts.next(), " unresolved alias(es)")
+        && zero(parts.next(), " custody summary conflict(s)")
 }
 
 /// The ordered, documented string → category rules used by

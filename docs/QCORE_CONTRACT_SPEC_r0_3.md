@@ -997,7 +997,7 @@ Route G discharges `resource_retained_by(P, H)` in exactly five cases, refusing 
 | **Tracked heap holder `H`** | Retention is recorded on `H`'s identity until `H` is released or `resource_holder_reset(H)` runs. If `H` still holds retentions at function exit (returned, stored, or leaked), `H` may outlive the frame and the exit refuses (`retention-undecided`). |
 | **Program-lifetime holder `H = global`** | Admits **only** static storage and null pointer constants; every other `P` is `retention-undecided`. |
 
-Caller-supplied holders (formals) and unnameable actuals refuse (`retention-undecided`); retentions join by set union across control-flow merges and are **not** forwarded into W4 summaries. Retaining declarations obey `C04.1` ABI and `C06.2` pin gates (unvalidated against C bodies in general under `RETAINED-BY-BODY-CHECK`, save for the guard check of `C04.14.1`).
+Caller-supplied holders (formals) and unnameable actuals refuse (`retention-undecided`). A call-site refusal that names both the retained actual and the holder is `Pending` under the human-resolvable reason `retention-undecided` (card `FQ-41`: a review that the holder does not outlive the object, or is reset or destroyed before it is released; its row's analysis with that review accepted must leave nothing else standing); an unread actual, an exit refusal, a poisoned record and a release while held stay `Unknown`. Retentions join by set union across control-flow merges and are **not** forwarded into W4 summaries. Retaining declarations obey `C04.1` ABI and `C06.2` pin gates (unvalidated against C bodies in general under `RETAINED-BY-BODY-CHECK`, save for the guard check of `C04.14.1`).
 
 ##### Retained descriptors
 

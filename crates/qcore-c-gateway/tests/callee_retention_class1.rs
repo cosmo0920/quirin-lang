@@ -20,8 +20,12 @@
 //! are synthetic trusted test assumptions: a `Safe` here is `Safe` over them
 //! and promotes nothing.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
+use qcore_c_gateway::legacy_c::verdict::is_retention_hold;
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, LegacyProgramSummary,
     ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
@@ -129,6 +133,29 @@ fn rows(prelude: &str, source: &str, environment: &ResourceContracts) -> BTreeMa
         check_legacy_safety_certificate(certificate).expect("a Safe result rechecks");
     }
     let summary = summary_of(&outcome).unwrap_or_else(|| panic!("no summary: {outcome:?}"));
+    // Card FQ-41: every row is reported to `verdict_lock_matches`'s replay
+    // (a no-op elsewhere), in name order.
+    for row in summary.functions.values() {
+        let verdict = match row.status {
+            AnalysisStatus::Safe => "Safe",
+            AnalysisStatus::Unsafe => "Unsafe",
+            AnalysisStatus::Unknown => "Unknown",
+            AnalysisStatus::Pending => "Pending",
+        };
+        let mut keys = row
+            .diagnostics
+            .iter()
+            .map(|d| match &d.kind {
+                LegacyDiagnosticKind::Unsupported { description } => {
+                    format!("unsupported:{description}")
+                }
+                other => format!("{other:?}"),
+            })
+            .collect::<Vec<_>>();
+        keys.sort();
+        keys.dedup();
+        verdict_lock::record_running_case(&text, verdict, keys);
+    }
     summary
         .functions
         .iter()
@@ -317,9 +344,24 @@ fn a_global_holder_keeps_only_static_storage() {
         "{:?}",
         rows["global_literal"]
     );
+    // Card FQ-41 (rule 12t amended): the heap pointer in the `global`
+    // holder is a named hold, `Pending` for a review, never `Safe`.
     let row = &rows["global_heap"];
-    assert_eq!(row.status, AnalysisStatus::Unknown, "{row:?}");
+    assert_eq!(row.status, held_status(row), "{row:?}");
     assert!(row.refused_with("retention-undecided"), "{row:?}");
+}
+
+/// Card FQ-41: `Pending` exactly when every open leaf is a named retention
+/// hold, `Unknown` otherwise (these rows carry no violation).
+fn held_status(row: &Row) -> AnalysisStatus {
+    if row.kinds.len() == row.unsupported.len()
+        && !row.unsupported.is_empty()
+        && row.unsupported.iter().all(|d| is_retention_hold(d))
+    {
+        AnalysisStatus::Pending
+    } else {
+        AnalysisStatus::Unknown
+    }
 }
 
 #[test]
@@ -330,7 +372,8 @@ fn an_unknown_holder_lifetime_is_unknown() {
     let rows = controls();
     for name in ["unknown_holder", "frame_copied"] {
         let row = &rows[name];
-        assert_eq!(row.status, AnalysisStatus::Unknown, "{name}: {row:?}");
+        assert_eq!(row.status, held_status(row), "{name}: {row:?}");
+        assert_ne!(row.status, AnalysisStatus::Safe, "{name}: {row:?}");
         assert!(row.refused_with("retention-undecided"), "{name}: {row:?}");
     }
 }
@@ -342,4 +385,67 @@ fn a_retaining_declaration_is_never_in_the_function_map() {
     assert!(environment.retaining_contract("r_keep").is_some());
     assert!(environment.retaining_contract("r_reset").is_some());
     assert!(environment.contract("r_alloc").is_some());
+}
+
+/// Card FQ-41: every case above, replayed through `rows` and pinned by
+/// `locks/callee_retention_class1.verdicts.lock`.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let contracts_sha = verdict_lock::canonical_contracts_sha256(&[
+        ("q_base.qcore", include_str!("fixtures/contracts/q_base.qv")),
+        (
+            "relational_post.qcore",
+            include_str!("fixtures/contracts/relational_post.qv"),
+        ),
+        (
+            "retained_by.qcore",
+            include_str!("fixtures/contracts/retained_by.qv"),
+        ),
+    ]);
+    let session = verdict_lock::replay_suite(
+        "callee_retention_class1",
+        "unit",
+        "q_base+relational_post+retained_by",
+        &contracts_sha,
+        &[
+            (
+                "a_forwarding_wrapper_takes_its_callee_classes_and_its_row_is_decided_per_class",
+                a_forwarding_wrapper_takes_its_callee_classes_and_its_row_is_decided_per_class
+                    as fn(),
+            ),
+            (
+                "a_transfer_on_success_with_the_caller_releasing_on_failure_is_safe",
+                a_transfer_on_success_with_the_caller_releasing_on_failure_is_safe as fn(),
+            ),
+            (
+                "releasing_on_success_or_leaving_the_value_untested_is_never_safe",
+                releasing_on_success_or_leaving_the_value_untested_is_never_safe as fn(),
+            ),
+            (
+                "a_pointer_outliving_its_holder_is_safe",
+                a_pointer_outliving_its_holder_is_safe as fn(),
+            ),
+            (
+                "a_release_before_the_holder_reset_is_never_safe",
+                a_release_before_the_holder_reset_is_never_safe as fn(),
+            ),
+            (
+                "a_holder_outliving_the_pointer_is_never_safe",
+                a_holder_outliving_the_pointer_is_never_safe as fn(),
+            ),
+            (
+                "a_global_holder_keeps_only_static_storage",
+                a_global_holder_keeps_only_static_storage as fn(),
+            ),
+            (
+                "an_unknown_holder_lifetime_is_unknown",
+                an_unknown_holder_lifetime_is_unknown as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/callee_retention_class1.verdicts.lock"));
 }
