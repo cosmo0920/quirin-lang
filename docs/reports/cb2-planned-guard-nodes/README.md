@@ -222,8 +222,7 @@ level.
 
 ## 8. Gate
 
-Targeted checks ran before the scoped gate; the scoped gate's row is
-filled in after it runs.
+The [gate record](gate.json) holds the figures.
 
 | step | command | exit | counts |
 | --- | --- | --- | --- |
@@ -233,4 +232,6 @@ filled in after it runs.
 | locks | `gateway_verdicts.py check` | 0 | 37 locks |
 | fmt / Clippy | `cargo fmt --all -- --check`; `cargo clippy -p qcore-c-gateway --all-targets -- -D warnings` | 0 / 0 | |
 | LLP64 scan | `llp64_fixture_scan.py --stdin` over changed tests | 0 | 0 counted |
-| scoped gate | `gate_scope.py --base 7fce426f2` | pending | |
+| scoped gate | `gate_scope.py --base 7fce426f2` on `97e3996a1` | 0 | 8 steps; Rust 788 units, 11,340 passed, 0 failed, 25 ignored; Python 933 OK; Lean 1 module, 1 audit; fmt, Clippy, both probes 0 |
+| Lean audits | `check_lean_audits.py` | 0 | 676 audits |
+| Windows Clippy | `cargo clippy -p qcore-c-gateway --all-targets --target x86_64-pc-windows-msvc -- -D warnings` | 0 | |
