@@ -161,6 +161,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [cb-5-errno-correlation](cb-5-errno-correlation/README.md) | CB-5: errno as both an assignment guard and a later error test |
 
+| [cb2-planned-guard-nodes](cb2-planned-guard-nodes/README.md) | CB2-PLANNED-GUARD-NODES: a planned `if` as a CB-2 guard |
+
 | [cell-guard-result-range](archive/contracts-and-premises/cell-guard-result-range/README.md) | CELL-GUARD-RESULT-RANGE |
 
 | [cell-guard-result-range-checked](archive/contracts-and-premises/cell-guard-result-range-checked/README.md) | CELL-GUARD-RESULT-RANGE-CHECKED |

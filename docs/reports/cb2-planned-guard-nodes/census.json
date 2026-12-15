@@ -1,0 +1,575 @@
+{
+ "counts": {
+  "files": 659,
+  "functions": 7127,
+  "guards": 7625,
+  "planned_guards": 53
+ },
+ "pairs": [
+  {
+   "file": "src/flb_engine.c",
+   "first": "ret == FLB_OK",
+   "first_planned": false,
+   "function": "handle_output_event",
+   "second": "ret == FLB_OK",
+   "second_planned": false
+  },
+  {
+   "file": "src/flb_file_glob.c",
+   "first": "star == NULL",
+   "first_planned": false,
+   "function": "glob_windows",
+   "second": "star == NULL",
+   "second_planned": false
+  },
+  {
+   "file": "src/flb_http_client.c",
+   "first": "passwd",
+   "first_planned": false,
+   "function": "flb_http_add_auth_header",
+   "second": "passwd",
+   "second_planned": false
+  },
+  {
+   "file": "src/flb_input_chunk.c",
+   "first": "label != NULL && label_length > 0",
+   "first_planned": false,
+   "function": "input_chunk_collect_output_references",
+   "second": "label != NULL && label_length > 0",
+   "second_planned": false
+  },
+  {
+   "file": "src/flb_input_chunk.c",
+   "first": "has_labels == FLB_TRUE",
+   "first_planned": false,
+   "function": "flb_input_chunk_write_header_v2",
+   "second": "has_labels == FLB_TRUE",
+   "second_planned": false
+  },
+  {
+   "file": "src/flb_input_chunk.c",
+   "first": "wide_ids == FLB_TRUE",
+   "first_planned": false,
+   "function": "flb_input_chunk_write_header_v2",
+   "second": "wide_ids == FLB_TRUE",
+   "second_planned": false
+  },
+  {
+   "file": "src/flb_input_chunk.c",
+   "first": "has_plugins == FLB_TRUE",
+   "first_planned": false,
+   "function": "flb_input_chunk_write_header_v2",
+   "second": "has_plugins == FLB_TRUE",
+   "second_planned": false
+  },
+  {
+   "file": "src/flb_input_chunk.c",
+   "first": "has_labels == FLB_TRUE",
+   "first_planned": false,
+   "function": "flb_input_chunk_write_header_v2",
+   "second": "has_labels == FLB_TRUE",
+   "second_planned": false
+  },
+  {
+   "file": "src/flb_input_chunk.c",
+   "first": "has_plugins == FLB_TRUE",
+   "first_planned": false,
+   "function": "flb_input_chunk_write_header_v2",
+   "second": "has_plugins == FLB_TRUE",
+   "second_planned": false
+  },
+  {
+   "file": "src/flb_input_chunk.c",
+   "first": "event_type == FLB_INPUT_LOGS && n_records == 0",
+   "first_planned": true,
+   "function": "input_chunk_append_raw",
+   "second": "event_type == FLB_INPUT_LOGS",
+   "second_planned": false
+  },
+  {
+   "file": "src/flb_input_log.c",
+   "first": "direct_routes && direct_count > 0",
+   "first_planned": true,
+   "function": "route_payload_apply_outputs",
+   "second": "direct_routes",
+   "second_planned": false
+  },
+  {
+   "file": "src/flb_log.c",
+   "first": "signal_pending == FLB_FALSE",
+   "first_planned": false,
+   "function": "log_queue_enqueue",
+   "second": "signal_pending == FLB_FALSE",
+   "second_planned": false
+  },
+  {
+   "file": "src/flb_pack.c",
+   "first": "json_format == FLB_PACK_JSON_FORMAT_JSON",
+   "first_planned": false,
+   "function": "flb_pack_msgpack_to_json_format",
+   "second": "json_format == FLB_PACK_JSON_FORMAT_JSON",
+   "second_planned": false
+  },
+  {
+   "file": "src/flb_pack.c",
+   "first": "json_format == FLB_PACK_JSON_FORMAT_JSON",
+   "first_planned": false,
+   "function": "flb_pack_msgpack_to_json_format",
+   "second": "json_format == FLB_PACK_JSON_FORMAT_JSON",
+   "second_planned": false
+  },
+  {
+   "file": "src/flb_pack_gelf.c",
+   "first": "in_array == FLB_FALSE",
+   "first_planned": false,
+   "function": "flb_msgpack_gelf_key",
+   "second": "in_array == FLB_FALSE",
+   "second_planned": false
+  },
+  {
+   "file": "src/flb_pack_gelf.c",
+   "first": "quote == FLB_TRUE",
+   "first_planned": false,
+   "function": "flb_msgpack_gelf_value",
+   "second": "quote == FLB_TRUE",
+   "second_planned": false
+  },
+  {
+   "file": "src/flb_pack_gelf.c",
+   "first": "quote == FLB_TRUE",
+   "first_planned": false,
+   "function": "flb_msgpack_gelf_value_ext",
+   "second": "quote == FLB_TRUE",
+   "second_planned": false
+  },
+  {
+   "file": "src/flb_parser.c",
+   "first": "timecnt > 0",
+   "first_planned": false,
+   "function": "tzif_parse_data",
+   "second": "timecnt > 0",
+   "second_planned": false
+  },
+  {
+   "file": "src/flb_reload.c",
+   "first": "file != NULL",
+   "first_planned": false,
+   "function": "flb_reload",
+   "second": "file != NULL",
+   "second_planned": false
+  },
+  {
+   "file": "src/flb_task.c",
+   "first": "label != NULL && label_length > 0",
+   "first_planned": false,
+   "function": "task_collect_output_references",
+   "second": "label != NULL && label_length > 0",
+   "second_planned": false
+  },
+  {
+   "file": "src/flb_task.c",
+   "first": "transfer_queued_owner == FLB_TRUE",
+   "first_planned": false,
+   "function": "flb_task_route_defer",
+   "second": "transfer_queued_owner == FLB_TRUE",
+   "second_planned": false
+  },
+  {
+   "file": "src/fluent-bit.c",
+   "first": "file",
+   "first_planned": false,
+   "function": "service_configure",
+   "second": "file",
+   "second_planned": false
+  },
+  {
+   "file": "src/wasm/sdk.c",
+   "first": "cancel",
+   "first_planned": false,
+   "function": "sdk_engine_ingest",
+   "second": "cancel",
+   "second_planned": false
+  },
+  {
+   "file": "src/tls/openssl.c",
+   "first": "alpn != NULL",
+   "first_planned": false,
+   "function": "tls_context_alpn_set",
+   "second": "alpn != NULL",
+   "second_planned": false
+  },
+  {
+   "file": "src/opentelemetry/flb_opentelemetry_otlp_json.c",
+   "first": "pretty == FLB_TRUE",
+   "first_planned": false,
+   "function": "wrap_rendered_root_array_output",
+   "second": "pretty == FLB_TRUE",
+   "second_planned": false
+  },
+  {
+   "file": "src/multiline/flb_ml.c",
+   "first": "! ml",
+   "first_planned": false,
+   "function": "flb_ml_create",
+   "second": "! ml",
+   "second_planned": false
+  },
+  {
+   "file": "src/multiline/flb_ml.c",
+   "first": "deduplicate_metadata",
+   "first_planned": false,
+   "function": "flb_ml_flush_metadata_buffer",
+   "second": "deduplicate_metadata",
+   "second_planned": false
+  },
+  {
+   "file": "src/config_format/flb_cf_fluentbit.c",
+   "first": "file",
+   "first_planned": false,
+   "function": "local_init",
+   "second": "file",
+   "second_planned": false
+  },
+  {
+   "file": "src/aws/flb_aws_msk_iam.c",
+   "first": "temp_provider",
+   "first_planned": false,
+   "function": "oauthbearer_token_refresh_cb",
+   "second": "temp_provider",
+   "second_planned": false
+  },
+  {
+   "file": "src/aws/compression/arrow/compress.c",
+   "first": "columnar_format == FLB_AWS_COMPRESS_FORMAT_PARQUET",
+   "first_planned": false,
+   "function": "flb_aws_compression_compress_columnar",
+   "second": "columnar_format == FLB_AWS_COMPRESS_FORMAT_PARQUET",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/processor_tda/tda.c",
+   "first": "m == 1",
+   "first_planned": false,
+   "function": "tda_window_run_ripser",
+   "second": "m == 1",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/processor_fts/fts_logs.c",
+   "first": "context",
+   "first_planned": false,
+   "function": "run_record",
+   "second": "context",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/processor_fts/fts_logs.c",
+   "first": "type == FLB_LOG_EVENT_GROUP_START",
+   "first_planned": false,
+   "function": "append_marker",
+   "second": "type == FLB_LOG_EVENT_GROUP_START",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/processor_fts/fts_telemetry.c",
+   "first": "metrics",
+   "first_planned": false,
+   "function": "stage",
+   "second": "metrics",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c",
+   "first": "resize_buckets == FLB_TRUE && bucket_count > 0",
+   "first_planned": false,
+   "function": "series_state_update_histogram",
+   "second": "resize_buckets == FLB_TRUE",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c",
+   "first": "resize_buckets == FLB_TRUE && bucket_count > 0",
+   "first_planned": false,
+   "function": "series_state_update_histogram",
+   "second": "bucket_count > 0",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c",
+   "first": "resize_positive == FLB_TRUE && positive_count > 0",
+   "first_planned": false,
+   "function": "series_state_update_exp_histogram",
+   "second": "resize_positive == FLB_TRUE",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c",
+   "first": "resize_negative == FLB_TRUE && negative_count > 0",
+   "first_planned": false,
+   "function": "series_state_update_exp_histogram",
+   "second": "resize_negative == FLB_TRUE",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c",
+   "first": "resize_positive == FLB_TRUE && positive_count > 0",
+   "first_planned": false,
+   "function": "series_state_update_exp_histogram",
+   "second": "positive_count > 0",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c",
+   "first": "resize_negative == FLB_TRUE && negative_count > 0",
+   "first_planned": false,
+   "function": "series_state_update_exp_histogram",
+   "second": "negative_count > 0",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c",
+   "first": "reset_detected == FLB_TRUE",
+   "first_planned": false,
+   "function": "process_counter_sample",
+   "second": "reset_detected == FLB_TRUE",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c",
+   "first": "reset_detected == FLB_TRUE",
+   "first_planned": false,
+   "function": "process_counter_sample",
+   "second": "reset_detected == FLB_TRUE",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c",
+   "first": "reset_detected == FLB_TRUE",
+   "first_planned": false,
+   "function": "process_histogram_sample",
+   "second": "reset_detected == FLB_TRUE",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c",
+   "first": "reset_detected == FLB_TRUE",
+   "first_planned": false,
+   "function": "process_exp_histogram_sample",
+   "second": "reset_detected == FLB_TRUE",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c",
+   "first": "current_sum_set == CMT_TRUE",
+   "first_planned": false,
+   "function": "process_exp_histogram_sample",
+   "second": "current_sum_set == CMT_TRUE",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/out_vivo_exporter/vivo.c",
+   "first": "ret == 0",
+   "first_planned": false,
+   "function": "cb_vivo_flush",
+   "second": "ret == 0",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/out_vivo_exporter/vivo_http.c",
+   "first": "version == 2",
+   "first_planned": false,
+   "function": "vivo_http_serve_content",
+   "second": "version == 2",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/out_stackdriver/stackdriver.c",
+   "first": "compressed == FLB_TRUE",
+   "first_planned": false,
+   "function": "cb_stackdriver_flush",
+   "second": "compressed == FLB_TRUE",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/out_splunk/splunk.c",
+   "first": "compressed == FLB_TRUE",
+   "first_planned": false,
+   "function": "cb_splunk_flush",
+   "second": "compressed == FLB_TRUE",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/out_kinesis_streams/kinesis_api.c",
+   "first": "c",
+   "first_planned": false,
+   "function": "put_records",
+   "second": "c",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/out_kinesis_firehose/firehose_api.c",
+   "first": "c",
+   "first_planned": false,
+   "function": "put_record_batch",
+   "second": "c",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/out_cloudwatch_logs/cloudwatch_api.c",
+   "first": "c",
+   "first_planned": false,
+   "function": "set_log_group_retention",
+   "second": "c",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/out_cloudwatch_logs/cloudwatch_api.c",
+   "first": "c",
+   "first_planned": false,
+   "function": "create_log_group",
+   "second": "c",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/out_cloudwatch_logs/cloudwatch_api.c",
+   "first": "c",
+   "first_planned": false,
+   "function": "create_log_stream",
+   "second": "c",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/out_chronicle/chronicle.c",
+   "first": "namespace",
+   "first_planned": false,
+   "function": "chronicle_pack_unstructured_logs",
+   "second": "namespace",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/out_chronicle/chronicle.c",
+   "first": "label_count > 0",
+   "first_planned": false,
+   "function": "chronicle_pack_unstructured_logs",
+   "second": "label_count > 0",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/out_azure_blob/azure_blob_conf.c",
+   "first": "port != NULL",
+   "first_planned": false,
+   "function": "flb_azure_blob_apply_remote_configuration",
+   "second": "port != NULL",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/out_azure_blob/azure_blob_db.c",
+   "first": "ret != SQLITE_DONE",
+   "first_planned": false,
+   "function": "azb_db_file_delete",
+   "second": "ret != SQLITE_DONE",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/out_azure_blob/azure_blob_db.c",
+   "first": "ret != SQLITE_DONE",
+   "first_planned": false,
+   "function": "azb_db_file_set_aborted_state",
+   "second": "ret != SQLITE_DONE",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/out_azure_blob/azure_blob_db.c",
+   "first": "ret != SQLITE_DONE",
+   "first_planned": false,
+   "function": "azb_db_file_reset_part_upload_states",
+   "second": "ret != SQLITE_DONE",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/out_azure_blob/azure_blob_db.c",
+   "first": "ret != SQLITE_DONE",
+   "first_planned": false,
+   "function": "azb_db_file_reset_upload_states",
+   "second": "ret != SQLITE_DONE",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/in_tail/tail_db.c",
+   "first": "file_count > 0",
+   "first_planned": false,
+   "function": "flb_tail_db_stale_file_delete",
+   "second": "file_count > 0",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/in_tail/tail_fs_inotify.c",
+   "first": "file",
+   "first_planned": false,
+   "function": "debug_event_mask",
+   "second": "file",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/in_forward/fw_prot.c",
+   "first": "event_type == FLB_EVENT_TYPE_LOGS",
+   "first_planned": false,
+   "function": "append_log",
+   "second": "event_type == FLB_EVENT_TYPE_LOGS",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/in_etw/etw.c",
+   "first": "! have_guid && ! have_name",
+   "first_planned": true,
+   "function": "configure_provider",
+   "second": "! have_name",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/in_blob/blob_db.c",
+   "first": "ret != SQLITE_DONE",
+   "first_planned": false,
+   "function": "blob_db_file_delete",
+   "second": "ret != SQLITE_DONE",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/filter_kubernetes/kube_meta.c",
+   "first": "api_buf != NULL",
+   "first_planned": false,
+   "function": "merge_namespace_meta",
+   "second": "api_buf != NULL",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/filter_kubernetes/kube_meta.c",
+   "first": "api_buf != NULL",
+   "first_planned": false,
+   "function": "merge_pod_meta",
+   "second": "api_buf != NULL",
+   "second_planned": false
+  },
+  {
+   "file": "plugins/filter_geoip2/libmaxminddb-1.12.2/t/libtap/tap.c",
+   "first": "! test",
+   "first_planned": false,
+   "function": "vok_at_loc",
+   "second": "! test",
+   "second_planned": false
+  }
+ ],
+ "pairs_by_kind": {
+  "first_planned=False,second_planned=False": 66,
+  "first_planned=True,second_planned=False": 3
+ },
+ "source": {
+  "commit": "11b1abf9ce8eb925d648fd9f78ab688f18750592",
+  "extraction": "git archive HEAD (read-only checkout)",
+  "repository": "fluent-bit",
+  "scope": [
+   "src",
+   "plugins"
+  ]
+ }
+}
