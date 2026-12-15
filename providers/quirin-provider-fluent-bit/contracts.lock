@@ -9488,8 +9488,8 @@
     {
       "function": "flb_mp_validate_log_chunk",
       "module": "fluent_bit/flb_mp.qv",
-      "contract_sha256": "acd16a4038d7a4eb8a705727e8e931d8298b11e6b8ee680f2f75413ba5c0e9db",
-      "pinned_at": "2026-12-12T08:26:41Z",
+      "contract_sha256": "ba636d83329178dd84898095078e2fb12fffb7893302cffe4fd1e329e85bbacc",
+      "pinned_at": "2026-12-15T12:48:30Z",
       "identities": [
         {
           "reviewed_at": [
@@ -9517,8 +9517,8 @@
     {
       "function": "flb_mp_validate_metric_chunk",
       "module": "fluent_bit/flb_mp.qv",
-      "contract_sha256": "82c4468e3bb05963e79ded827a2e4cbd78e2cd6abd92af9950018f3ffa08031e",
-      "pinned_at": "2026-12-12T08:26:41Z",
+      "contract_sha256": "bd9149cde09bce3f2016364f8bb5b4d9b58f083c952f8ae046682eafabd44ab7",
+      "pinned_at": "2026-12-15T12:48:30Z",
       "identities": [
         {
           "reviewed_at": [
@@ -9546,8 +9546,8 @@
     {
       "function": "flb_mp_validate_trace_chunk",
       "module": "fluent_bit/flb_mp.qv",
-      "contract_sha256": "24f943e3b20b0a03927281a28fef4badb4110718b1959098c2fac6d2956ccb88",
-      "pinned_at": "2026-12-12T08:26:41Z",
+      "contract_sha256": "3c513571c90249cf7b51a26b812056a3c02801f70876f5adcf9dc2081c843859",
+      "pinned_at": "2026-12-15T12:48:30Z",
       "identities": [
         {
           "reviewed_at": [

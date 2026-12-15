@@ -21,6 +21,16 @@ module contract;
 // - `flb_mp_validate_{metric,trace,log}_chunk` (`src/flb_mp.c:1388,1432,1459`):
 //   validate msgpack chunks into scalar out-params (`out_*`, `processed_bytes`),
 //   destroying any temporary decoded contexts; borrow all 4 arguments.
+//   Card OUT-PARAM-UNCONDITIONAL-WRITERS: `resource_written` on both
+//   out-params of each, read off every return path at 26af7778b:
+//   * metric (1388-1430): `return 0` (1422) after `*out_series = count;
+//     *processed_bytes = pre_off;` (1420-1421); every other path reaches
+//     `error:` (1425), which stores both (1426-1427) before `return -1` (1429).
+//   * trace (1432-1457): both stored unconditionally at entry (1442-1443),
+//     before the loop's `return -1` (1448) and the final `return 0` (1456).
+//   * log (1459-1565): `return 0` at 1505 after both stores (1503-1504), at
+//     1557 after 1555-1556, and `error:` (1559) stores both (1561-1562)
+//     before `return -1` (1564).
 
 extern fn flb_mp_validate_metric_chunk(data: ptr<const, u8>,
                                        bytes: usize,
@@ -32,6 +42,8 @@ contract {
     ensures normal resource_borrowed(bytes);
     ensures normal resource_borrowed(out_series);
     ensures normal resource_borrowed(processed_bytes);
+    ensures normal resource_written(out_series);
+    ensures normal resource_written(processed_bytes);
     ensures normal resource_return_none();
 };
 
@@ -45,6 +57,8 @@ contract {
     ensures normal resource_borrowed(bytes);
     ensures normal resource_borrowed(out_contexts);
     ensures normal resource_borrowed(processed_bytes);
+    ensures normal resource_written(out_contexts);
+    ensures normal resource_written(processed_bytes);
     ensures normal resource_return_none();
 };
 
@@ -58,5 +72,7 @@ contract {
     ensures normal resource_borrowed(bytes);
     ensures normal resource_borrowed(out_records);
     ensures normal resource_borrowed(processed_bytes);
+    ensures normal resource_written(out_records);
+    ensures normal resource_written(processed_bytes);
     ensures normal resource_return_none();
 };

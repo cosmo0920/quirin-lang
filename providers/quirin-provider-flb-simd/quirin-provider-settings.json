@@ -26,7 +26,7 @@
     "name": "quirin-provider-flb-simd",
     "namespace": "flb_simd",
     "published": {
-      "flb_simd/simd.qv": "e287e09daebd152a5bb452f22820d2beb0b56a2d54d0688442f7f15470e9ce8d"
+      "flb_simd/simd.qv": "dae2a92f258fb99546a45067f3ce63eb01122fed250a1d89337e1f86a6223f30"
     },
     "resource_view": [
       "flb_simd/simd.qv"

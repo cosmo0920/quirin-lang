@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "name": "out-param-unconditional-writers-26af7778",
-  "description": "Card OUT-PARAM-UNCONDITIONAL-WRITERS: every Fluent Bit 26af7778b unit that passes an address to lua_tolstring, luaL_checklstring or flb_input_chunk_get_tag.",
+  "description": "Card OUT-PARAM-UNCONDITIONAL-WRITERS: every Fluent Bit 26af7778b unit that passes an address to lua_tolstring, luaL_checklstring, flb_input_chunk_get_tag, flb_mp_validate_*_chunk or flb_vector8_load.",
   "groups": [
     {
       "library": "fluent_bit",
@@ -22,7 +22,9 @@
         "src/flb_engine_dispatch.c",
         "src/flb_input_chunk.c",
         "src/flb_input_log.c",
-        "src/flb_lua.c"
+        "src/flb_lua.c",
+        "src/flb_pack.c",
+        "src/flb_utils.c"
       ]
     }
   ]
