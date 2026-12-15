@@ -1441,7 +1441,7 @@ fn the_production_entry_point_and_the_certificate_agree_with_the_census() {
         return;
     }
     let contracts = load(UNIT_RESULT);
-    let withdrawn = format!("void *k_alloc(unsigned long size);\n{DISCARDING_BODY}");
+    let withdrawn = format!("void *k_alloc(__SIZE_TYPE__ size);\n{DISCARDING_BODY}");
     match analyze_unrestricted_c11(
         &C11TranslationUnit {
             source: &withdrawn,
