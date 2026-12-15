@@ -181,7 +181,14 @@ serves the second), and composes again. Both phases seal to the same
 resumed run whose table is not empty finds, in each phase, the other phase's
 digest and recomputes every unit, reusing none
 (`CHECKPOINT-TWO-PHASE-RESUME-NEVER-REUSES`). Only a run whose table is empty,
-which has no second phase, reuses on `--resume`. Checkpoints sealed under different
+which has no second phase, reuses on `--resume`. Each phase composes its
+outputs (the report and its sidecars, the Unknown sidecars, the bounds rows and
+`checkpoint-run.json`) into a `.<name>.checkpoint-staging` directory beside
+each published path, and only the phase that is the run's last moves them into
+place: phase one's composition is discarded unpublished when a second phase is
+due, and a phase that errs publishes nothing, so no report from before the last
+phase is ever left at a published path (card FQ-40,
+`QCore.CheckpointPublication`). Checkpoints sealed under different
 tables disagree on the contract set and never compose. The run records the
 applied table in its assumptions before any unit, and the composer renders the
 `refuted_contracts` section from it and from the rows.

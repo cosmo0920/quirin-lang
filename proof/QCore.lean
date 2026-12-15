@@ -107,6 +107,7 @@ import QCore.ChainedAssignment
 import QCore.ChainedTailActual
 import QCore.CheckedSelfInitCall
 import QCore.CheckedSpecification
+import QCore.CheckpointPublication
 import QCore.Checkpoints
 import QCore.ChunkIntegrityObservation
 import QCore.ChunkLifecycle
