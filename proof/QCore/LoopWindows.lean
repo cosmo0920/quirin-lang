@@ -458,7 +458,7 @@ produces, and answered by a theorem that a mutation can falsify.
 `§4`'s `the_unrolling_is_loop_v1s` is stated at `QCore.StdBuffer.Event`, whose
 eight constructors are `bind`/`acquire`/`store`/`load`/`extent`/`release`/
 `line`/`ret` — **no loan**. The Rust `BufferEvent` the window function runs
-over has sixteen, `Lend` and the four field-path events among them, so the one
+over has many more, `Lend` and the four field-path events among them, so the one
 theorem tying the model to `LOOP-V1` was proved over an alphabet with nothing
 in it to lend (`LOOPWINDOWS-LEAN-IS-A-TRANSCRIPTION`). `LendEvent` below is
 that alphabet, collapsed to exactly what the window function distinguishes, and
@@ -467,16 +467,22 @@ that alphabet, collapsed to exactly what the window function distinguishes, and
 /-- The window-relevant shape of `qcore_core::std_buffer::BufferEvent`. Three
 classes, because the window function distinguishes three and no more:
 
-* `names n` — the five events that name a buffer or a loan at a custody or
-  access position (`Store`, `Load`, `Extent`, `Release`, `Lend`). A name here
-  is a **plain binding**, which is the only shape a lend binding has.
-* `fieldPath` — the four events that address a buffer as `RECORD.FIELD`
+* `names n` — an event that names a buffer or a loan at a custody or access
+  position (`Store`, `Load`, `Extent`, `Release`, `Lend`, and the events that
+  name a plain binding as a source or operand). A name here is a **plain
+  binding**, which is the only shape a lend binding has.
+* `fieldPath` — an event that addresses a buffer as `RECORD.FIELD`
   (`FieldStore`, `FieldLoad`, `FieldExtent`, `FieldRelease`). The window's key
   space is plain bindings, so this name cannot be expressed in it at all.
-* `quiet` — the six that name neither (`Bind`, `Acquire`, `Construct`, `Field`,
-  `Line`, `Return`).
+* `quiet` — an event that names neither.
 
-`Repeat` is not a constructor here: it is `Stmt.loop`, §1's own. -/
+`Repeat` is not a constructor here: it is `Stmt.loop`, §1's own.
+
+Which Rust constructor falls in which class is **not** stated in prose: it is
+the table `constructorClasses` (§9, card `FQ-43`), which
+`compiler/tests/composed_window_reach.rs` reads as text and checks against the
+Rust `BufferEvent` declaration and against what `last_uses` and
+`window_unnameable_events` actually do with one event of each constructor. -/
 inductive LendEvent where
   | names (name : String)
   | fieldPath
@@ -668,6 +674,121 @@ would agree with a window that ignores loops. -/
 theorem the_table_contains_a_body_only_use :
     lastUseShallow (usesLoan "l") [.leaf (.names "z"), .loop 2 [.leaf (.names "l")], .leaf (.names "z")] = 0
       ∧ lastUse (usesLoan "l") [.leaf (.names "z"), .loop 2 [.leaf (.names "l")], .leaf (.names "z")] = 1 := by
+  decide
+
+/-! ### The class mapping, as a table the Rust test reads (card `FQ-43`)
+
+`LendEvent` collapses the Rust `BufferEvent` constructors into three classes.
+Before card `FQ-43` that collapse was stated in a doc comment, and the shared
+grammar above built only `Store`, `FieldStore`, `Bind` and `Repeat`, so no test
+noticed when the Rust enum grew past the comment's count or when a constructor's
+class changed (`LOOPWINDOWS-LEND-CLASS-MAPPING-UNCHECKED`, measured by
+`STABILITY-REEVAL-5`).
+
+`constructorClasses` is now the one statement of that mapping. Each row names a
+Rust constructor — with a `.shape` suffix where the constructor's class depends
+on its operand: `.scalar`/`.name` when the operand is a binding, `.literal` when
+it is not — and the class it falls in, as the shared grammar's leaf (`l` a leaf
+naming the loan, `f` a field path, `q` quiet, `[` a loop). The Rust test
+`the_lean_class_table_binds_every_buffer_event_constructor` reads it and checks,
+failing on any disagreement:
+
+* every variant of the Rust `BufferEvent` declaration has a row, and every row
+  names a variant that exists;
+* one event of each row's shape, built naming the loan, is classified by the
+  Rust window functions as the row says — `last_uses` sees the loan exactly for
+  `l`, `window_unnameable_events` reports it exactly for `f`;
+* every `agreement` row above is replayed with its `l`/`z`, `q` and `f` leaves
+  spelled by **every** constructor of the matching class, so each constructor —
+  `Lend`, `Load`, `Extent` and `Release` among them — is a leaf of the shared
+  grammar.
+
+The same table is checked here: each row's leaf is the rendering of the class it
+declares (`the_constructor_table_holds`), and the constructors the window
+function cannot name are exactly the four field-path ones
+(`the_field_path_constructors_are_exactly_the_four`). -/
+
+/-- One row of the class mapping: a Rust `BufferEvent` constructor (with its
+operand shape where that decides the class), its shared-grammar leaf, and the
+class it denotes at the loan `l` — `none` for `Repeat`, which is `Stmt.loop`. -/
+structure ConstructorRow where
+  rust : String
+  leaf : String
+  event : Option LendEvent
+
+/-- **The class mapping.** One row per Rust constructor or operand shape; the
+Rust test fails if a constructor is missing, a row is stale, or a class is not
+the one the Rust window functions give. -/
+def constructorClasses : List ConstructorRow :=
+  [ { rust := "Bind", leaf := "q", event := some .quiet }
+  , { rust := "Convert.scalar", leaf := "l", event := some (.names "l") }
+  , { rust := "Convert.literal", leaf := "q", event := some .quiet }
+  , { rust := "Compute.name", leaf := "l", event := some (.names "l") }
+  , { rust := "Compute.literal", leaf := "q", event := some .quiet }
+  , { rust := "Acquire", leaf := "q", event := some .quiet }
+  , { rust := "Store", leaf := "l", event := some (.names "l") }
+  , { rust := "Load", leaf := "l", event := some (.names "l") }
+  , { rust := "Extent", leaf := "l", event := some (.names "l") }
+  , { rust := "Release", leaf := "l", event := some (.names "l") }
+  , { rust := "Lend", leaf := "l", event := some (.names "l") }
+  , { rust := "Line", leaf := "q", event := some .quiet }
+  , { rust := "Repeat", leaf := "[", event := none }
+  , { rust := "Construct", leaf := "q", event := some .quiet }
+  , { rust := "Field", leaf := "q", event := some .quiet }
+  , { rust := "FieldStore", leaf := "f", event := some .fieldPath }
+  , { rust := "FieldLoad", leaf := "f", event := some .fieldPath }
+  , { rust := "FieldExtent", leaf := "f", event := some .fieldPath }
+  , { rust := "FieldRelease", leaf := "f", event := some .fieldPath }
+  , { rust := "FieldWrite.name", leaf := "l", event := some (.names "l") }
+  , { rust := "FieldWrite.literal", leaf := "q", event := some .quiet }
+  , { rust := "CopyBind", leaf := "l", event := some (.names "l") }
+  , { rust := "Return", leaf := "q", event := some .quiet }
+  ]
+
+/-- The shared-grammar leaf of a class: its rendering, or `[` for a loop. -/
+def leafOf : Option LendEvent → String
+  | some e => renderEvent e
+  | none => "["
+
+/-- The rows' constructors, in order. -/
+def tableConstructors : List String := constructorClasses.map (·.rust)
+
+/-- The class a constructor's row declares, if it has one. -/
+def classOf (rust : String) : Option (Option LendEvent) :=
+  (constructorClasses.find? (·.rust == rust)).map (·.event)
+
+def constructorTableHolds : Bool :=
+  constructorClasses.all (fun row => row.leaf == leafOf row.event)
+    && constructorClasses.any (fun row => row.leaf == "l")
+    && constructorClasses.any (fun row => row.leaf == "f")
+    && constructorClasses.any (fun row => row.leaf == "q")
+
+/-- **The table is well-formed and every class is inhabited.** Each row's leaf
+is the rendering of the class it declares, so the character the Rust test reads
+and the class this module reasons about cannot disagree, and each of the three
+classes has at least one Rust constructor to spell it. -/
+theorem the_constructor_table_holds : constructorTableHolds = true := by decide
+
+/-- **Each constructor has one row.** A duplicate row could state two classes
+for one constructor and let the Rust test check only one of them. -/
+theorem the_constructor_table_names_each_constructor_once : tableConstructors.Nodup := by
+  decide
+
+/-- **The five custody and access events name the loan** — `Lend` among them,
+the constructor the agreement table could not spell before this card. -/
+theorem the_custody_constructors_name_the_loan :
+    ["Store", "Load", "Extent", "Release", "Lend"].all
+      (fun c => classOf c == some (some (.names "l"))) = true := by
+  decide
+
+/-- **The constructors the window cannot name are exactly the four field-path
+ones.** Together with `the_unnameable_events_are_exactly_the_inadmissible_ones`,
+these four and no others are the events a loop body may not hold beside a loan;
+a Rust change that gave a fifth constructor a field-path name, or a plain name to
+one of these four, fails the Rust test against this row set. -/
+theorem the_field_path_constructors_are_exactly_the_four :
+    (constructorClasses.filter (fun row => row.event == some .fieldPath)).map (·.rust)
+      = ["FieldStore", "FieldLoad", "FieldExtent", "FieldRelease"] := by
   decide
 
 end QCore.LoopWindows

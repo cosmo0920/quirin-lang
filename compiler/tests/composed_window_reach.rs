@@ -758,63 +758,11 @@ fn the_lean_window_model_and_the_rust_window_function_agree_on_shared_vectors() 
         found
     }
 
-    /// Build the Rust events a Lean spelling denotes. The grammar is the one
-    /// `QCore.LoopWindows.render` produces: `l`/`z` a leaf naming that
-    /// binding, `f` a leaf at a field path, `q` a quiet leaf, `[N…]` a loop.
+    /// Build the Rust events a Lean spelling denotes, with the constructors
+    /// this test always used: `Store` for a named leaf, `Bind` for a quiet one
+    /// and `FieldStore` for a field path.
     fn parse(spelling: &str) -> Vec<BufferEvent> {
-        fn build(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) -> Vec<BufferEvent> {
-            let mut events = Vec::new();
-            while let Some(&c) = chars.peek() {
-                match c {
-                    ']' => break,
-                    '[' => {
-                        chars.next();
-                        let count: u32 = chars
-                            .next()
-                            .and_then(|digit| digit.to_digit(10))
-                            .expect("a loop's count is one digit");
-                        let body = build(chars);
-                        assert_eq!(chars.next(), Some(']'), "a loop's body must be closed");
-                        events.push(BufferEvent::Repeat {
-                            variable: "i".to_owned(),
-                            count,
-                            index: qcore_core::std_buffer::LoopIndex::I32,
-                            body,
-                        });
-                    }
-                    'l' | 'z' => {
-                        chars.next();
-                        events.push(BufferEvent::Store {
-                            name: c.to_string(),
-                            index: BufferOperand::Literal(0),
-                            value: BufferOperand::Literal(1),
-                        });
-                    }
-                    'f' => {
-                        chars.next();
-                        events.push(BufferEvent::FieldStore {
-                            record: "p".to_owned(),
-                            path: vec!["buf".to_owned()],
-                            index: BufferOperand::Literal(0),
-                            value: BufferOperand::Literal(1),
-                        });
-                    }
-                    'q' => {
-                        chars.next();
-                        events.push(BufferEvent::Bind {
-                            binding: "q".to_owned(),
-                            value: 0,
-                        });
-                    }
-                    other => panic!("`{other}` is not a character of the shared grammar"),
-                }
-            }
-            events
-        }
-        let mut chars = spelling.chars().peekable();
-        let events = build(&mut chars);
-        assert!(chars.next().is_none(), "`{spelling}` has a trailing `]`");
-        events
+        parse_with(spelling, "Store", "Bind", "FieldStore")
     }
 
     let table = rows(LEAN);
@@ -840,6 +788,46 @@ fn the_lean_window_model_and_the_rust_window_function_agree_on_shared_vectors() 
     }
     assert_eq!(checked, table.len());
 
+    // Card `FQ-43`: replay every row with its leaves spelled by **every** Rust
+    // constructor of the matching class, read from the Lean `constructorClasses`
+    // table — so `Lend`, `Load`, `Extent`, `Release` and the rest are each a
+    // leaf of the shared grammar, not only `Store`, `Bind` and `FieldStore`.
+    let classes = class_rows(LEAN);
+    let of_leaf = |leaf: &str| -> Vec<&str> {
+        classes
+            .iter()
+            .filter(|(_, l)| l == leaf)
+            .map(|(key, _)| key.as_str())
+            .collect()
+    };
+    let (named, quiet, field) = (of_leaf("l"), of_leaf("q"), of_leaf("f"));
+    assert!(
+        !named.is_empty() && !quiet.is_empty() && !field.is_empty(),
+        "every class of the Lean table must have a constructor"
+    );
+    let mut replayed = 0usize;
+    for (spelling, expected) in &table {
+        for named_key in &named {
+            for quiet_key in &quiet {
+                for field_key in &field {
+                    let events = parse_with(spelling, named_key, quiet_key, field_key);
+                    let actual = last_uses(&events, &loan).get("l").copied().unwrap_or(0);
+                    assert_eq!(
+                        actual, *expected,
+                        "`{spelling}` spelled with `{named_key}`/`{quiet_key}`/`{field_key}`: \
+                         the Lean model says the loan's window runs through {expected} and the \
+                         Rust `last_uses` says {actual}"
+                    );
+                    replayed += 1;
+                }
+            }
+        }
+    }
+    assert_eq!(
+        replayed,
+        table.len() * named.len() * quiet.len() * field.len()
+    );
+
     // The table must contain a row whose loan is used **only inside a loop
     // body** — otherwise every row would also agree with a window that
     // ignores loops, and the differential would be vacuous. The Lean side
@@ -864,6 +852,376 @@ fn the_lean_window_model_and_the_rust_window_function_agree_on_shared_vectors() 
         flat_window, 0,
         "the body-only row must be one the replaced top-level-only window got wrong"
     );
+}
+
+/// The rows of the Lean `constructorClasses` table (card `FQ-43`): each Rust
+/// `BufferEvent` constructor, with an operand-shape suffix where the shape
+/// decides the class, and its shared-grammar leaf.
+fn class_rows(text: &str) -> Vec<(String, String)> {
+    let mut found = Vec::new();
+    for line in text.lines() {
+        let Some((_, rest)) = line.split_once("rust := \"") else {
+            continue;
+        };
+        let (key, after) = rest
+            .split_once('"')
+            .unwrap_or_else(|| panic!("an unterminated `rust` in `{line}`"));
+        let (_, leaf) = after
+            .split_once("leaf := \"")
+            .unwrap_or_else(|| panic!("row `{key}` has no `leaf`"));
+        let (leaf, _) = leaf
+            .split_once('"')
+            .unwrap_or_else(|| panic!("row `{key}` has an unterminated `leaf`"));
+        found.push((key.to_owned(), leaf.to_owned()));
+    }
+    found
+}
+
+/// The variant names of `pub enum BufferEvent`, read from its declaration.
+fn buffer_event_variants(source: &str) -> Vec<String> {
+    let start = source
+        .find("pub enum BufferEvent {")
+        .expect("`std_buffer.rs` declares `pub enum BufferEvent`");
+    let mut variants = Vec::new();
+    for line in source[start..].lines().skip(1) {
+        if line == "}" {
+            return variants;
+        }
+        let Some(rest) = line.strip_prefix("    ") else {
+            continue;
+        };
+        if !rest.starts_with(|c: char| c.is_ascii_uppercase()) {
+            continue;
+        }
+        let name: String = rest
+            .chars()
+            .take_while(char::is_ascii_alphanumeric)
+            .collect();
+        variants.push(name);
+    }
+    panic!("`pub enum BufferEvent` is not closed by a `}}` line");
+}
+
+/// The table key of one event: its constructor, with the operand-shape suffix
+/// the Lean table uses. **Exhaustive, no wildcard**: a new `BufferEvent`
+/// variant is a compile error here until it is given a key and a row.
+fn shape_key(event: &BufferEvent) -> &'static str {
+    use qcore_core::std_buffer::FieldOperand;
+    match event {
+        BufferEvent::Bind { .. } => "Bind",
+        BufferEvent::Convert {
+            operand: BufferOperand::Scalar(_),
+            ..
+        } => "Convert.scalar",
+        BufferEvent::Convert {
+            operand: BufferOperand::Literal(_),
+            ..
+        } => "Convert.literal",
+        BufferEvent::Compute { operation, .. } => {
+            if operation.names().is_empty() {
+                "Compute.literal"
+            } else {
+                "Compute.name"
+            }
+        }
+        BufferEvent::Acquire { .. } => "Acquire",
+        BufferEvent::Store { .. } => "Store",
+        BufferEvent::Load { .. } => "Load",
+        BufferEvent::Extent { .. } => "Extent",
+        BufferEvent::Release { .. } => "Release",
+        BufferEvent::Lend { .. } => "Lend",
+        BufferEvent::Line(_) => "Line",
+        BufferEvent::Repeat { .. } => "Repeat",
+        BufferEvent::Construct { .. } => "Construct",
+        BufferEvent::Field { .. } => "Field",
+        BufferEvent::FieldStore { .. } => "FieldStore",
+        BufferEvent::FieldLoad { .. } => "FieldLoad",
+        BufferEvent::FieldExtent { .. } => "FieldExtent",
+        BufferEvent::FieldRelease { .. } => "FieldRelease",
+        BufferEvent::FieldWrite {
+            value: FieldOperand::Name(_),
+            ..
+        } => "FieldWrite.name",
+        BufferEvent::FieldWrite {
+            value: FieldOperand::Literal(_) | FieldOperand::Bool(_) | FieldOperand::Float(_),
+            ..
+        } => "FieldWrite.literal",
+        BufferEvent::CopyBind { .. } => "CopyBind",
+        BufferEvent::Return => "Return",
+    }
+}
+
+/// One event of the shape `key` names, putting `name` at every position the
+/// constructor has for a name — so a class the window function gives it is a
+/// class it gives *with the loan present*, not for want of a name.
+fn sample(key: &str, name: &str) -> BufferEvent {
+    use qcore_core::scalar_types::{Op, ScalarType};
+    use qcore_core::std_buffer::{FieldOperand, LoopIndex, ValueOperand, ValueOperation};
+    use qcore_core::std_io::{Rendering, StdIoEvent, StdIoOperand};
+    let n = || name.to_owned();
+    let event = match key {
+        "Bind" => BufferEvent::Bind {
+            binding: n(),
+            value: 0,
+        },
+        "Convert.scalar" => BufferEvent::Convert {
+            binding: "c".to_owned(),
+            operand: BufferOperand::Scalar(n()),
+            to: ScalarType::I64,
+        },
+        "Convert.literal" => BufferEvent::Convert {
+            binding: n(),
+            operand: BufferOperand::Literal(1),
+            to: ScalarType::I64,
+        },
+        "Compute.name" => BufferEvent::Compute {
+            binding: "c".to_owned(),
+            operation: ValueOperation::Binary(
+                Op::Add,
+                ValueOperand::Name(n()),
+                ValueOperand::Integer(1),
+            ),
+        },
+        "Compute.literal" => BufferEvent::Compute {
+            binding: n(),
+            operation: ValueOperation::Negate(ValueOperand::Integer(1)),
+        },
+        "Acquire" => BufferEvent::Acquire {
+            name: n(),
+            extent: 4,
+        },
+        "Store" => BufferEvent::Store {
+            name: n(),
+            index: BufferOperand::Literal(0),
+            value: BufferOperand::Literal(1),
+        },
+        "Load" => BufferEvent::Load {
+            binding: "v".to_owned(),
+            name: n(),
+            index: BufferOperand::Literal(0),
+        },
+        "Extent" => BufferEvent::Extent {
+            binding: "v".to_owned(),
+            name: n(),
+        },
+        "Release" => BufferEvent::Release { name: n() },
+        "Lend" => BufferEvent::Lend {
+            binding: "m".to_owned(),
+            name: n(),
+            low: BufferOperand::Literal(0),
+            high: BufferOperand::Literal(1),
+        },
+        "Line" => BufferEvent::Line(StdIoEvent::Print {
+            rendering: Rendering::Dec,
+            operand: StdIoOperand::Scalar(n()),
+        }),
+        "Repeat" => BufferEvent::Repeat {
+            variable: "i".to_owned(),
+            count: 2,
+            index: LoopIndex::I32,
+            body: vec![sample("Store", name)],
+        },
+        "Construct" => BufferEvent::Construct {
+            binding: "r".to_owned(),
+            type_name: "R".to_owned(),
+            fields: vec![("a".to_owned(), FieldOperand::Name(n()))],
+        },
+        "Field" => BufferEvent::Field {
+            binding: "v".to_owned(),
+            record: n(),
+            path: vec!["a".to_owned()],
+        },
+        "FieldStore" => BufferEvent::FieldStore {
+            record: n(),
+            path: vec!["buf".to_owned()],
+            index: BufferOperand::Literal(0),
+            value: BufferOperand::Literal(1),
+        },
+        "FieldLoad" => BufferEvent::FieldLoad {
+            binding: "v".to_owned(),
+            record: n(),
+            path: vec!["buf".to_owned()],
+            index: BufferOperand::Literal(0),
+        },
+        "FieldExtent" => BufferEvent::FieldExtent {
+            binding: "v".to_owned(),
+            record: n(),
+            path: vec!["buf".to_owned()],
+        },
+        "FieldRelease" => BufferEvent::FieldRelease {
+            record: n(),
+            path: vec!["buf".to_owned()],
+        },
+        "FieldWrite.name" => BufferEvent::FieldWrite {
+            record: "r".to_owned(),
+            path: vec!["a".to_owned()],
+            value: FieldOperand::Name(n()),
+        },
+        "FieldWrite.literal" => BufferEvent::FieldWrite {
+            record: n(),
+            path: vec!["a".to_owned()],
+            value: FieldOperand::Literal(1),
+        },
+        "CopyBind" => BufferEvent::CopyBind {
+            binding: "c".to_owned(),
+            source: n(),
+        },
+        "Return" => BufferEvent::Return,
+        other => panic!("the Lean class table names `{other}`, which this test cannot build"),
+    };
+    assert_eq!(
+        shape_key(&event),
+        key,
+        "the sample built for `{key}` is not of that shape"
+    );
+    event
+}
+
+/// Build the Rust events a Lean spelling denotes. The grammar is the one
+/// `QCore.LoopWindows.render` produces: `l`/`z` a leaf naming that binding,
+/// `f` a leaf at a field path, `q` a quiet leaf, `[N…]` a loop. Each leaf is
+/// built by the constructor the caller names for its class.
+fn parse_with(spelling: &str, named: &str, quiet: &str, field: &str) -> Vec<BufferEvent> {
+    fn build(
+        chars: &mut std::iter::Peekable<std::str::Chars<'_>>,
+        keys: (&str, &str, &str),
+    ) -> Vec<BufferEvent> {
+        let mut events = Vec::new();
+        while let Some(&c) = chars.peek() {
+            match c {
+                ']' => break,
+                '[' => {
+                    chars.next();
+                    let count: u32 = chars
+                        .next()
+                        .and_then(|digit| digit.to_digit(10))
+                        .expect("a loop's count is one digit");
+                    let body = build(chars, keys);
+                    assert_eq!(chars.next(), Some(']'), "a loop's body must be closed");
+                    events.push(BufferEvent::Repeat {
+                        variable: "i".to_owned(),
+                        count,
+                        index: qcore_core::std_buffer::LoopIndex::I32,
+                        body,
+                    });
+                }
+                'l' | 'z' => {
+                    chars.next();
+                    events.push(sample(keys.0, &c.to_string()));
+                }
+                'f' => {
+                    chars.next();
+                    events.push(sample(keys.2, "p"));
+                }
+                'q' => {
+                    chars.next();
+                    events.push(sample(keys.1, "q"));
+                }
+                other => panic!("`{other}` is not a character of the shared grammar"),
+            }
+        }
+        events
+    }
+    let mut chars = spelling.chars().peekable();
+    let events = build(&mut chars, (named, quiet, field));
+    assert!(chars.next().is_none(), "`{spelling}` has a trailing `]`");
+    events
+}
+
+/// The leaf the Rust window functions give one event, at the loan `l`: `l`
+/// when `last_uses` sees the loan, `f` when `window_unnameable_events` reports
+/// a name the window cannot express, `q` when neither.
+fn observed_leaf(event: BufferEvent) -> &'static str {
+    let events = vec![event];
+    let loan: BTreeSet<&str> = ["l"].into_iter().collect();
+    let named = last_uses(&events, &loan).contains_key("l");
+    let unnameable = !window_unnameable_events(&events).is_empty();
+    match (named, unnameable) {
+        (true, false) => "l",
+        (false, true) => "f",
+        (false, false) => "q",
+        (true, true) => panic!("`{events:?}` both names the loan and is unnameable"),
+    }
+}
+
+/// **`LOOPWINDOWS-LEND-CLASS-MAPPING-UNCHECKED`** (card `FQ-43`).
+///
+/// `QCore.LoopWindows.LendEvent` collapses the Rust `BufferEvent` constructors
+/// into three classes. The collapse is the Lean table `constructorClasses`,
+/// and this test is what makes it a binding rather than a transcription:
+///
+/// * every variant of the Rust `BufferEvent` **declaration** (read from the
+///   source) has a row, and every row names a variant that exists;
+/// * one event of each row's shape, built with the loan at every name
+///   position, is classified by `last_uses` and `window_unnameable_events`
+///   exactly as the row says; the same shape built naming another binding
+///   never names the loan;
+/// * `Repeat` is a loop: quiet over an empty body, naming the loan through a
+///   body that names it.
+///
+/// The replay of every agreement row under every constructor of each class is
+/// in `the_lean_window_model_and_the_rust_window_function_agree_on_shared_vectors`.
+#[test]
+fn the_lean_class_table_binds_every_buffer_event_constructor() {
+    const LEAN: &str = include_str!("../../proof/QCore/LoopWindows.lean");
+    const RUST: &str = include_str!("../../crates/qcore-core/src/std_buffer.rs");
+
+    let rows = class_rows(LEAN);
+    let variants = buffer_event_variants(RUST);
+    assert!(
+        variants.len() >= 20,
+        "read only {} `BufferEvent` variants from the declaration",
+        variants.len()
+    );
+    let variant_of = |key: &str| key.split_once('.').map_or(key, |(v, _)| v).to_owned();
+    let mut keys = BTreeSet::new();
+    for (key, _) in &rows {
+        assert!(
+            keys.insert(key.as_str()),
+            "the Lean class table repeats `{key}`"
+        );
+        assert!(
+            variants.contains(&variant_of(key)),
+            "the Lean class table names `{key}`, which is not a `BufferEvent` variant"
+        );
+    }
+    for variant in &variants {
+        assert!(
+            rows.iter().any(|(key, _)| &variant_of(key) == variant),
+            "`BufferEvent::{variant}` has no row in the Lean class table `constructorClasses`"
+        );
+    }
+
+    let loan: BTreeSet<&str> = ["l"].into_iter().collect();
+    for (key, leaf) in &rows {
+        if leaf == "[" {
+            assert_eq!(key, "Repeat", "only `Repeat` is a loop");
+            let empty = BufferEvent::Repeat {
+                variable: "i".to_owned(),
+                count: 2,
+                index: qcore_core::std_buffer::LoopIndex::I32,
+                body: Vec::new(),
+            };
+            assert_eq!(observed_leaf(empty), "q", "an empty loop names nothing");
+            assert_eq!(
+                observed_leaf(sample(key, "l")),
+                "l",
+                "a loop names its body's names"
+            );
+            continue;
+        }
+        let actual = observed_leaf(sample(key, "l"));
+        assert_eq!(
+            actual, leaf,
+            "`BufferEvent` shape `{key}`: the Lean class table says `{leaf}` and the Rust \
+             window functions give `{actual}`"
+        );
+        let other = vec![sample(key, "z")];
+        assert!(
+            !last_uses(&other, &loan).contains_key("l"),
+            "`{key}` naming `z` must not name the loan `l`"
+        );
+    }
 }
 
 /// The Lean module names this test file, and this file names that module. A
