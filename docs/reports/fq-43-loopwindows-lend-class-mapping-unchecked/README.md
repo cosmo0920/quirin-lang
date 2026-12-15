@@ -171,10 +171,31 @@ The successor `LOOPWINDOWS-BINDING-IS-FINITE` remains as recorded.
 | `gate_slot.py build -- cargo test -p qcore-compiler --test composed_window_reach` | 0 | 13 passed, 0 failed |
 | `mutations.py` | 0 | 5/5 killed; baseline exit 0 |
 | `cargo fmt --all -- --check` | 0 | |
-| `cargo clippy -p qcore-compiler --test composed_window_reach -- -D warnings` | see hand-back | |
-| Windows target: the same clippy with `--target x86_64-pc-windows-msvc` | see hand-back | |
-| `scripts/gate_scope.py --base 24d4db098` (scoped) | see hand-back | |
-| `scripts/check_lean_audits.py` | see hand-back | |
+| `cargo clippy -p qcore-compiler --test composed_window_reach -- -D warnings` | 0 | |
+| Windows target: the same clippy with `--target x86_64-pc-windows-msvc` | 0 | `CARGO_TARGET_DIR=private/win-target` |
+| `gate_slot.py lean -- check_lean_audits.py` | 0 | 668 Lean audits passed |
+| `scripts/gate_scope.py --base 24d4db098` (scoped, at `15a20c816`) | 143 (stopped) | See below |
+
+The scoped gate was stopped by this card. These steps passed:
+
+- `submodules`;
+- `fmt` (0);
+- `clippy-qcore-audit` (0);
+- `clippy-qcore-compiler` (0);
+- `lean` (0: 1 module, 1 audit);
+- `python` (933 tests, OK).
+
+Its `rust-suite` step waited 58 minutes in the shared audit/rust-suite queue
+without starting, behind a full landing suite. Per the brief, the gate was
+stopped (exit 143). The step's four planned targets were run directly in the
+build slot on the same tree, and all passed (exit 0):
+
+- `qcore-compiler::test::composed_window_reach` (13 passed);
+- `proof_leg_digests` (3 passed);
+- `float_ieee_vectors` (3 passed);
+- `qcore-audit::test::rule_switch_entry_points` (4 passed).
+
+The supervisor runs the Rust suite on the merged tip.
 
 Logs are private, under `private/gate-slot/` and `private/fq43-mutations/` in
 the worktree.
