@@ -1,0 +1,477 @@
+{
+ "checks": [
+  {
+   "detail": "exactly one definition matching '^static int sb_append_chunk_to_segregated_backlogs\\\\('",
+   "holds": true,
+   "id": "sb.append_def"
+  },
+  {
+   "detail": "'^\\\\s*size_t\\\\s+chunk_size;' in lines 292-355: [299]",
+   "holds": true,
+   "id": "sb.chunk_size_decl"
+  },
+  {
+   "detail": "'^\\\\s*chunk_size = cio_chunk_get_real_size\\\\(target_chunk\\\\);' in lines 292-355: [317]",
+   "holds": true,
+   "id": "sb.chunk_size_assign"
+  },
+  {
+   "detail": "'^\\\\s*if \\\\(chunk_size < 0\\\\) \\\\{' in lines 292-355: [319]",
+   "holds": true,
+   "id": "sb.chunk_size_negative_test"
+  },
+  {
+   "detail": "'\\\\bchunk_size\\\\s*=[^=]' in lines 292-355: [317]",
+   "holds": true,
+   "id": "sb.chunk_size_single_store"
+  },
+  {
+   "detail": "cio_chunk_get_real_size is declared to return ssize_t",
+   "holds": true,
+   "id": "chunk_h.real_size_ssize_t"
+  },
+  {
+   "detail": "exactly one definition matching '^ssize_t cio_chunk_get_real_size\\\\(struct cio_chunk \\\\*ch\\\\)'",
+   "holds": true,
+   "id": "chunk.real_size_def"
+  },
+  {
+   "detail": "the body's returns are buf_len, cio_file_real_size, fs_size, -1: [(347, 'return mf->buf_len;'), (354, 'return cio_file_real_size(cf);'), (357, 'return cf->fs_size;'), (360, 'return -1;')]",
+   "holds": true,
+   "id": "chunk.real_size_returns"
+  },
+  {
+   "detail": "'^\\\\s*if \\\\(type == CIO_STORE_MEM\\\\) \\\\{' in lines 336-361: [345]",
+   "holds": true,
+   "id": "chunk.real_size_mem_branch"
+  },
+  {
+   "detail": "'^\\\\s*else if \\\\(type == CIO_STORE_FS\\\\) \\\\{' in lines 336-361: [349]",
+   "holds": true,
+   "id": "chunk.real_size_fs_branch"
+  },
+  {
+   "detail": "'^\\\\s*return -1;' in lines 336-361: [360]",
+   "holds": true,
+   "id": "chunk.real_size_minus_one"
+  },
+  {
+   "detail": "'^\\\\s*type = ch->st->type;' in lines 336-361: [344]",
+   "holds": true,
+   "id": "chunk.real_size_type_read"
+  },
+  {
+   "detail": "return -1 at 360 closes the chain 345/349, body ends 361",
+   "holds": true,
+   "id": "chunk.real_size_minus_one_after_chain"
+  },
+  {
+   "detail": "cio_memfs.buf_len is size_t",
+   "holds": true,
+   "id": "memfs_h.buf_len_size_t"
+  },
+  {
+   "detail": "cio_file.fs_size is size_t",
+   "holds": true,
+   "id": "file_h.fs_size_size_t"
+  },
+  {
+   "detail": "cio_file_real_size is declared to return size_t",
+   "holds": true,
+   "id": "file_h.real_size_size_t"
+  },
+  {
+   "detail": "exactly one definition matching '^size_t cio_file_real_size\\\\(struct cio_file \\\\*cf\\\\)'",
+   "holds": true,
+   "id": "file.real_size_def"
+  },
+  {
+   "detail": "cio_file_real_size returns 0 on a failed size read, else its size_t: ['return 0;', 'return file_size;']",
+   "holds": true,
+   "id": "file.real_size_returns"
+  },
+  {
+   "detail": "'^\\\\s*size_t\\\\s+file_size;' in lines 576-588: [578]",
+   "holds": true,
+   "id": "file.real_size_size_t_local"
+  },
+  {
+   "detail": "exactly one definition matching '^struct cio_chunk \\\\*cio_chunk_open\\\\('",
+   "holds": true,
+   "id": "chunk.open_def"
+  },
+  {
+   "detail": "'^\\\\s*void \\\\*backend = NULL;' in lines 30-109: [35]",
+   "holds": true,
+   "id": "chunk.open_backend_null"
+  },
+  {
+   "detail": "'(?<![>.\\\\w])backend\\\\s*=[^=]' in lines 30-109: [35, 81, 85]",
+   "holds": true,
+   "id": "chunk.open_backend_writes"
+  },
+  {
+   "detail": "'^\\\\s*ch->st = st;' in lines 30-109: [68]",
+   "holds": true,
+   "id": "chunk.open_st"
+  },
+  {
+   "detail": "'^\\\\s*backend = cio_file_open\\\\(' in lines 30-109: [81]",
+   "holds": true,
+   "id": "chunk.open_fs_backend"
+  },
+  {
+   "detail": "'^\\\\s*backend = cio_memfs_open\\\\(' in lines 30-109: [85]",
+   "holds": true,
+   "id": "chunk.open_mem_backend"
+  },
+  {
+   "detail": "'^\\\\s*if \\\\(!backend\\\\) \\\\{' in lines 30-109: [88]",
+   "holds": true,
+   "id": "chunk.open_null_backend"
+  },
+  {
+   "detail": "'^\\\\s*return ch;' in lines 30-109: [108]",
+   "holds": true,
+   "id": "chunk.open_return_ch"
+  },
+  {
+   "detail": "backend is opened only under the FS and MEM tests, then tested before return ch",
+   "holds": true,
+   "id": "chunk.open_branches"
+  },
+  {
+   "detail": "a NULL backend frees the chunk and returns NULL: ['if (!backend) {', 'mk_list_del(&ch->_head);', 'free(ch->name);', 'free(ch);', 'return NULL;', '}']",
+   "holds": true,
+   "id": "chunk.open_null_returns_null"
+  },
+  {
+   "detail": "exactly one definition matching '^struct cio_stream \\\\*cio_stream_create\\\\('",
+   "holds": true,
+   "id": "stream.create_def"
+  },
+  {
+   "detail": "'^\\\\s*st->type = type;' in lines 113-178: [162]",
+   "holds": true,
+   "id": "stream.type_store"
+  },
+  {
+   "detail": "st stores: ['lib/chunkio/src/cio_chunk.c:68']",
+   "holds": true,
+   "id": "writers.st"
+  },
+  {
+   "detail": "type stores: [('lib/chunkio/src/cio_stream.c:162', 'st->type = type;'), ('src/flb_chunk_trace.c:487', 'ctxt->limit.type = FLB_CHUNK_TRACE_LIMIT_TIME;'), ('src/flb_chunk_trace.c:494', 'ctxt->limit.type = FLB_CHUNK_TRACE_LIMIT_COUNT;'), ('src/flb_engine.c:1197', 'config->event_thread_init.type = FLB_ENGINE_EV_THREAD_ENGINE;'), ('src/flb_engine.c:1257', 'config->notification_event.type = FLB_ENGINE_EV_NOTIFICATION;'), ('src/flb_storage.c:619', 'si->type = in->storage_type;')]",
+   "holds": true,
+   "id": "writers.type"
+  },
+  {
+   "detail": "by-value chunk/stream objects: []",
+   "holds": true,
+   "id": "writers.objects"
+  },
+  {
+   "detail": "sizeof(struct cio_chunk|cio_stream): ['lib/chunkio/src/cio_chunk.c:61', 'lib/chunkio/src/cio_stream.c:157']",
+   "holds": true,
+   "id": "writers.allocations"
+  },
+  {
+   "detail": "memcpy of a chunk/stream: []",
+   "holds": true,
+   "id": "writers.copies"
+  },
+  {
+   "detail": "on Windows chunkio's ssize_t is SSIZE_T (pointer-width, as size_t)",
+   "holds": true,
+   "id": "compat.ssize_t"
+  },
+  {
+   "detail": "exactly one definition matching '^int sb_release_output_queue_space\\\\('",
+   "holds": true,
+   "id": "sb.release_def"
+  },
+  {
+   "detail": "the second parameter is ssize_t *required_space: 'ssize_t                    *required_space)'",
+   "holds": true,
+   "id": "sb.release_param"
+  },
+  {
+   "detail": "'^\\\\s*size_t\\\\s+released_space;' in lines 525-578: [531]",
+   "holds": true,
+   "id": "sb.released_decl"
+  },
+  {
+   "detail": "'^\\\\s*released_space = 0;' in lines 525-578: [549]",
+   "holds": true,
+   "id": "sb.released_zero"
+  },
+  {
+   "detail": "'^\\\\s*released_space \\\\+= chunk->size;' in lines 525-578: [554]",
+   "holds": true,
+   "id": "sb.released_add"
+  },
+  {
+   "detail": "'^\\\\s*if \\\\(released_space >= \\\\*required_space\\\\) \\\\{' in lines 525-578: [570]",
+   "holds": true,
+   "id": "sb.release_compare"
+  },
+  {
+   "detail": "'^\\\\s*\\\\*required_space -= released_space;' in lines 525-578: [575]",
+   "holds": true,
+   "id": "sb.release_remainder"
+  },
+  {
+   "detail": "'required_space' in lines 525-578: [526, 570, 575]",
+   "holds": true,
+   "id": "sb.release_requirement_uses"
+  },
+  {
+   "detail": "'\\\\breleased_space\\\\s*(=|\\\\+=|-=)[^=]' in lines 525-578: [549, 554]",
+   "holds": true,
+   "id": "sb.released_writes"
+  },
+  {
+   "detail": "sb_out_chunk.size is size_t",
+   "holds": true,
+   "id": "sb.chunk_size_field"
+  },
+  {
+   "detail": "one call of sb_release_output_queue_space: ['src/flb_input_chunk.c:1128:        result = sb_release_output_queue_space(output_plugin,']",
+   "holds": true,
+   "id": "ic.single_call"
+  },
+  {
+   "detail": "the call's guard: 'if (required_space_remainder > 0) {'",
+   "holds": true,
+   "id": "ic.remainder_guard"
+  },
+  {
+   "detail": "the argument: '&required_space_remainder);'",
+   "holds": true,
+   "id": "ic.release_argument"
+  },
+  {
+   "detail": "exactly one definition matching '^int flb_input_chunk_release_space_compound\\\\('",
+   "holds": true,
+   "id": "ic.compound_def"
+  },
+  {
+   "detail": "call 1128 in (1100, 1171)",
+   "holds": true,
+   "id": "ic.call_in_compound"
+  },
+  {
+   "detail": "'^\\\\s*ssize_t\\\\s+required_space_remainder;' in lines 1100-1171: [1107]",
+   "holds": true,
+   "id": "ic.remainder_decl"
+  },
+  {
+   "detail": "705012c176a27a34d0d101c40bc4b28eb7e5ef35595a40b20c2a3a2b8670cf04 == census 705012c176a27a34d0d101c40bc4b28eb7e5ef35595a40b20c2a3a2b8670cf04",
+   "holds": true,
+   "id": "pin.plugins/in_storage_backlog/sb.c"
+  },
+  {
+   "detail": "0fdf7af3f6b976c7790fb6ded755e5f4cd20ea813cb7d868907a3c16eb10db8d == census 0fdf7af3f6b976c7790fb6ded755e5f4cd20ea813cb7d868907a3c16eb10db8d",
+   "holds": true,
+   "id": "pin.src/flb_input_chunk.c"
+  },
+  {
+   "detail": "1c3eb285307108deb2b22c68cf282c0121619a35bbe36adc216f276d51925257 == census 1c3eb285307108deb2b22c68cf282c0121619a35bbe36adc216f276d51925257",
+   "holds": true,
+   "id": "pin.lib/chunkio/src/cio_file.c"
+  },
+  {
+   "detail": "8f6064c742b3fcc53d75b66dbd07d5c7f03d2f245ec7716f8605a2c3a6efd6c8 == census 8f6064c742b3fcc53d75b66dbd07d5c7f03d2f245ec7716f8605a2c3a6efd6c8",
+   "holds": true,
+   "id": "pin.lib/chunkio/src/cio_chunk.c"
+  },
+  {
+   "detail": "5226efb40578e3fc78de3c57cdb9e9e6adfa17b5d3aa2252c9545a7b777a2634 == census 5226efb40578e3fc78de3c57cdb9e9e6adfa17b5d3aa2252c9545a7b777a2634",
+   "holds": true,
+   "id": "pin.lib/chunkio/src/cio_stream.c"
+  },
+  {
+   "detail": "299 == 299",
+   "holds": true,
+   "id": "line.sb.chunk_size_decl"
+  },
+  {
+   "detail": "317 == 317",
+   "holds": true,
+   "id": "line.sb.chunk_size_assign"
+  },
+  {
+   "detail": "319 == 319",
+   "holds": true,
+   "id": "line.sb.chunk_size_negative_test"
+  },
+  {
+   "detail": "336 == 336",
+   "holds": true,
+   "id": "line.chunk.real_size_def"
+  },
+  {
+   "detail": "360 == 360",
+   "holds": true,
+   "id": "line.chunk.real_size_minus_one"
+  },
+  {
+   "detail": "30 == 30",
+   "holds": true,
+   "id": "line.chunk.open_def"
+  },
+  {
+   "detail": "68 == 68",
+   "holds": true,
+   "id": "line.chunk.open_st"
+  },
+  {
+   "detail": "81 == 81",
+   "holds": true,
+   "id": "line.chunk.open_fs_backend"
+  },
+  {
+   "detail": "85 == 85",
+   "holds": true,
+   "id": "line.chunk.open_mem_backend"
+  },
+  {
+   "detail": "88 == 88",
+   "holds": true,
+   "id": "line.chunk.open_null_backend"
+  },
+  {
+   "detail": "162 == 162",
+   "holds": true,
+   "id": "line.stream.type_store"
+  },
+  {
+   "detail": "525 == 525",
+   "holds": true,
+   "id": "line.sb.release_def"
+  },
+  {
+   "detail": "526 == 526",
+   "holds": true,
+   "id": "line.sb.release_param"
+  },
+  {
+   "detail": "531 == 531",
+   "holds": true,
+   "id": "line.sb.released_decl"
+  },
+  {
+   "detail": "549 == 549",
+   "holds": true,
+   "id": "line.sb.released_zero"
+  },
+  {
+   "detail": "554 == 554",
+   "holds": true,
+   "id": "line.sb.released_add"
+  },
+  {
+   "detail": "570 == 570",
+   "holds": true,
+   "id": "line.sb.release_compare"
+  },
+  {
+   "detail": "575 == 575",
+   "holds": true,
+   "id": "line.sb.release_remainder"
+  },
+  {
+   "detail": "1107 == 1107",
+   "holds": true,
+   "id": "line.ic.remainder_decl"
+  },
+  {
+   "detail": "1127 == 1127",
+   "holds": true,
+   "id": "line.ic.remainder_guard"
+  },
+  {
+   "detail": "1128 == 1128",
+   "holds": true,
+   "id": "line.ic.release_call"
+  }
+ ],
+ "failures": [],
+ "holds": true,
+ "lines": {
+  "chunk.open_backend_null": 35,
+  "chunk.open_backend_writes": 35,
+  "chunk.open_def": 30,
+  "chunk.open_fs_backend": 81,
+  "chunk.open_mem_backend": 85,
+  "chunk.open_null_backend": 88,
+  "chunk.open_return_ch": 108,
+  "chunk.open_st": 68,
+  "chunk.real_size_def": 336,
+  "chunk.real_size_fs_branch": 349,
+  "chunk.real_size_mem_branch": 345,
+  "chunk.real_size_minus_one": 360,
+  "chunk.real_size_type_read": 344,
+  "file.real_size_def": 576,
+  "file.real_size_size_t_local": 578,
+  "ic.compound_def": 1100,
+  "ic.release_call": 1128,
+  "ic.remainder_decl": 1107,
+  "ic.remainder_guard": 1127,
+  "sb.append_def": 292,
+  "sb.chunk_size_assign": 317,
+  "sb.chunk_size_decl": 299,
+  "sb.chunk_size_negative_test": 319,
+  "sb.chunk_size_single_store": 317,
+  "sb.release_compare": 570,
+  "sb.release_def": 525,
+  "sb.release_param": 526,
+  "sb.release_remainder": 575,
+  "sb.release_requirement_uses": 526,
+  "sb.released_add": 554,
+  "sb.released_decl": 531,
+  "sb.released_writes": 549,
+  "sb.released_zero": 549,
+  "stream.create_def": 113,
+  "stream.type_store": 162
+ },
+ "mutations": [],
+ "pinned": true,
+ "revision": "046accf6aded7906f66a1baf0202da349e521736",
+ "schema": "fq-45-signedness-reading/1",
+ "scope_files": 31,
+ "sha256": {
+  "include/fluent-bit/flb_chunk_trace.h": "33ce1c467930b9d04c146fa6781b68ab179e6cffa844db7b8b5922dc87f1159f",
+  "include/fluent-bit/flb_fstore.h": "6e4c81de5ca7a5e6e19fd814bb0db3ac7dc26db15cceb052a28d95949a15e595",
+  "include/fluent-bit/flb_input_chunk.h": "fc456c464b52cdcb9e59d6b5782d34e928c47c052b42e08a3e56c1904ac01b64",
+  "include/fluent-bit/flb_storage.h": "bfb7a5d42aa3317877987949830a6a16e7e7143008fbdaed68611a329e27ebfb",
+  "lib/chunkio/include/chunkio/chunkio.h": "7521e7ff71a6806392ba40415374abad36d853e494c48c099fe569298678fce7",
+  "lib/chunkio/include/chunkio/chunkio_compat.h": "0018bb818f125a1cc09e44da1c0f9eed1ad79ea9cc8971364c6ac1ce9bf64ef1",
+  "lib/chunkio/include/chunkio/cio_chunk.h": "a210e185d9aee64556b5895145d9819cf2d58b32ec44af34fad49030785ce3ef",
+  "lib/chunkio/include/chunkio/cio_error.h": "d5809df21bcff7e7665c00275fdb2d97ee77a6c76f976fbd3290498b2f57037c",
+  "lib/chunkio/include/chunkio/cio_file.h": "13aad7f49c3f9f31813acdcb94f372b3d4f220adc91c52a3245cfe000cc2ce22",
+  "lib/chunkio/include/chunkio/cio_memfs.h": "8be8b597b2ed0af4ab2f46b41e936f723d00d16ebba9d2b8a7a7ab439ed8efd8",
+  "lib/chunkio/include/chunkio/cio_meta.h": "15565b7f887b910bb3a54f07e4d777b50940d4c4154ee43380098fda1002dfc9",
+  "lib/chunkio/include/chunkio/cio_stream.h": "33ff19b98b1d04a435325d2baea2d8a9de5d18f4d9ba7ffaa0c9ab9dcbee52ac",
+  "lib/chunkio/src/CMakeLists.txt": "dda6ddb1f208ca101999508d2c37de56e141012959af7cccc6a9748c7b12b6c9",
+  "lib/chunkio/src/chunkio.c": "70e82e18a3b9f42eb01e5cdd2a2530229fd6ebfa76519d15e15d864577ff89bd",
+  "lib/chunkio/src/cio_chunk.c": "8f6064c742b3fcc53d75b66dbd07d5c7f03d2f245ec7716f8605a2c3a6efd6c8",
+  "lib/chunkio/src/cio_error.c": "96ea54b5bd2452cd6ab001cacf7405ff7ce869ae6983d3f471b6bda08a607914",
+  "lib/chunkio/src/cio_file.c": "1c3eb285307108deb2b22c68cf282c0121619a35bbe36adc216f276d51925257",
+  "lib/chunkio/src/cio_file_unix.c": "29a392dbf68676bea741d579f8b4cc6c5bcfc0ba3b3e8b3a11fb185443a07fb0",
+  "lib/chunkio/src/cio_file_win32.c": "70b21c803d4c3ea5d8462fb112b40b73cb224ec5bc498b16bc00fb2ec5681d2e",
+  "lib/chunkio/src/cio_memfs.c": "de82d7d9d78d310d40864c2b1d45e09d257f955404a9e7c1f5cf60b3863ac9b9",
+  "lib/chunkio/src/cio_meta.c": "06285ce862f0db161777e5078d0bcbcf68f7219e35dac94839a47e9670eedbdd",
+  "lib/chunkio/src/cio_scan.c": "2040b4d764d3233a8b88bae99959470d0b085376911cb37f7d26aa8971f3955e",
+  "lib/chunkio/src/cio_stats.c": "275f0ab1156bef06ea43db7742beda5bc1eb9491777f66a5556f13e368c653ef",
+  "lib/chunkio/src/cio_stream.c": "5226efb40578e3fc78de3c57cdb9e9e6adfa17b5d3aa2252c9545a7b777a2634",
+  "plugins/in_storage_backlog/sb.c": "705012c176a27a34d0d101c40bc4b28eb7e5ef35595a40b20c2a3a2b8670cf04",
+  "plugins/out_s3/s3_store.c": "0339329b057314f2b6fbaffa6b7cd7a9c221768e8cbc719ddfaaad2b6fbd0429",
+  "src/flb_chunk_trace.c": "1a503b81bc438f13ff651e504e33cbad698c2d810c4d9595c0df2befba9f0059",
+  "src/flb_dump.c": "e6c496f02dc4f78b1ca84af4aa524f8f24b97765919af98d590b681ac8d2297f",
+  "src/flb_engine.c": "2f70e703eb8f8bd853b436d50b51214c89402bc93b79b5e979024dd2ab578683",
+  "src/flb_fstore.c": "dfad6e7554598ad99dd98d1702d0b784619b17cb848279f2ded5a87437d2947a",
+  "src/flb_input_chunk.c": "0fdf7af3f6b976c7790fb6ded755e5f4cd20ea813cb7d868907a3c16eb10db8d",
+  "src/flb_storage.c": "740c66e2ee3a05394c77c738099a4a6b6e6cbb7307cc3c92f2d5099b2b1a608b"
+ }
+}

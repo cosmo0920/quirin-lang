@@ -1,0 +1,17 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-45",
+ "base": "24d4db098",
+ "measured_tip": "f9779044f",
+ "increment_paragraph": "**FQ-45 (2026-12-15).** The two backlog signedness sites that FB-BACKLOG-ACCOUNTING left as premises now have checked readings against Fluent Bit 046accf6. The first is the store-type premise P-LEDGER-STORE-TYPE. `sb.c:317` stores `cio_chunk_get_real_size`'s `ssize_t` in a `size_t`, so the `< 0` test at `:319` never fires. That function returns `-1` only when the stream's type is neither memory nor file system (`cio_chunk.c:360`), and `cio_chunk_open` returns a chunk only when one of those two branches opened a backend (`:79-93`). So every chunk it returns is charged exactly its backend's `size_t` size. The second site is the release requirement. `sb_release_output_queue_space` compares its `size_t` sum with the converted `ssize_t *required_space` (`sb.c:570`, `:575`). Its only call (`flb_input_chunk.c:1127-1130`) passes an `ssize_t` remainder only after testing it `> 0`. For such a requirement the comparison is exact, and so is the remainder while the released bytes stay below `2^(w-1)`. A zero or negative requirement would over-evict. The reading is `scripts/signedness.py`: 79 checks at 046accf6, covering the census digests, the cited lines and a writer census over 31 files. It still holds at 26af7778 (53 revision-independent checks). Nine mutation controls each fail their named check. Lean: `QCore.LedgerSignedness`, 15 audited theorems plus three decision-vector tables. The single-source vectors bind them to the target's own `u64`/`i64` and `u32`/`i32` conversions in the gateway's unit tests. No crate source, rule, contract or route changes, and no verdict moves. [Report](../../reports/fq-45-fb-ledger-signedness-sites/README.md).",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "FB-LEDGER-SIGNEDNESS-SITES",
+   "operation": "retire",
+   "why": "DISCHARGE (FB-LEDGER-SIGNEDNESS-SITES, FQ-45): checked readings of both conversions against Fluent Bit 046accf6 (census SHA-256 pins re-checked), docs/reports/fq-45-fb-ledger-signedness-sites/scripts/signedness.py, 79 checks, 0 failures; still holds at 26af7778 (53 revision-independent checks); nine mutation controls each fail their named check. Store-type premise P-LEDGER-STORE-TYPE: cio_chunk_get_real_size returns -1 only after its memory and file-system branches (cio_chunk.c:360) and cio_chunk_open returns a chunk only when one of those branches opened a backend (:79-93; the writer census over 31 chunkio-naming files finds no other st or stream type store), so an opened chunk is charged its exact size_t size and the dead sb.c:319 test guards nothing reachable. Release requirement: the only call of sb_release_output_queue_space (flb_input_chunk.c:1127-1130) passes an ssize_t remainder only after testing it > 0, so sb.c:570's converted comparison is exact and sb.c:575's remainder is exact below 2^(w-1) released bytes (P-LEDGER-PHYSICAL). Lean QCore.LedgerSignedness (15 audited theorems: roundtrip, opened_charge_exact, unknown_type_charges_max, negative_test_dead, breaks_exact, remainder_exact, zero_required_evicts_one, negative_required_evicts_all, evict_covers_or_exhausts, caller_precondition, sb_call_exact, ...) plus three vector tables bound to Rust's u64/i64 and u32/i32 conversions by ledger_signedness.vectors.json in qcore-c-gateway's unit tests. Recorded readings, not defect claims; no verdict moves.",
+   "source": "docs/reports/fq-45-fb-ledger-signedness-sites/README.md"
+  }
+ ],
+ "profiles": []
+}
