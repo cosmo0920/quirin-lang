@@ -483,6 +483,15 @@ impl<'a> Walk<'a, '_> {
     }
 
     fn call(&mut self, node: &'a Value) {
+        // FQ-24 hook (K5-BUILTIN-EXPECT-ROOT-CLOSURE, rule 5b): begin. A
+        // literal-hint `__builtin_expect(E, K)` is no callee: its actuals are
+        // neither custody actuals nor `may_bind`; the walk still reads every
+        // event inside `E` (an inner call, address, write or assignment), as
+        // it reads the bare `E`.
+        if crate::builtin_expect_root::literal_hint_call(node) {
+            return;
+        }
+        // FQ-24 hook (K5-BUILTIN-EXPECT-ROOT-CLOSURE, rule 5b): end
         let inner = children(node);
         let Some((callee, actuals)) = inner.split_first() else {
             return;

@@ -270,6 +270,10 @@ pub(crate) fn closure_reasons(
         add(text, reason.into());
     }
     for (open, callee) in call_sites(body) {
+        // FQ-24 (rule 5b): the literal-hint wrapper is read as its operand.
+        if crate::builtin_expect_root::literal_hint_tokens(body, open).is_some() {
+            continue;
+        }
         let contract = root_custody_contract(contracts, callee);
         let Some(arguments) = argument_spans(body, open) else {
             continue;
@@ -475,6 +479,15 @@ fn seed_call_arguments(
     risky: &mut BTreeSet<String>,
 ) {
     for (open, callee) in call_sites(body) {
+        // FQ-24 hook (K5-BUILTIN-EXPECT-ROOT-CLOSURE, rule 5b): begin. A
+        // literal-hint `__builtin_expect ( E , K )` changes no custody: its
+        // value is `E` and `K` evaluates nothing, so its actuals seed nothing
+        // here; every call, address, write or assignment inside `E` is still
+        // seeded by its own reading, as in the bare `( E )`.
+        if crate::builtin_expect_root::literal_hint_tokens(body, open).is_some() {
+            continue;
+        }
+        // FQ-24 hook (K5-BUILTIN-EXPECT-ROOT-CLOSURE, rule 5b): end
         let contract = root_custody_contract(contracts, callee);
         let Some(arguments) = argument_spans(body, open) else {
             // An unbalanced argument list: refuse every root name after it

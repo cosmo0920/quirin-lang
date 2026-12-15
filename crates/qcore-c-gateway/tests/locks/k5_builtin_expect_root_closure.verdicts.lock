@@ -1,0 +1,152 @@
+{
+  "cases": {
+    "admit_01_timers_next_shape": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "078b4833afc185aa537eb030776defc1f09bf14d3ff9a046f2fcf2e0c06336e8",
+      "verdict": "Safe"
+    },
+    "admit_02_timers_next_bare": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "0f09097015e69dc21d500ac872686a330b5f5814296ca63567eb2950fd23ff21",
+      "verdict": "Safe"
+    },
+    "admit_03_unlikely_null_test": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "302c1be1333eae0a670c532e52b19a37f574c812f671af2438b1d80647583750",
+      "verdict": "Safe"
+    },
+    "admit_04_parenthesised_hint": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "0ead003dacb69731be9669df0353ddced1923094e2cf776296d0cd0e7d6c5d7d",
+      "verdict": "Safe"
+    },
+    "admit_05_returned_loaded_local": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "6a6940d56f77ce23d17e552a2d3e912f95db4b1c2d92f78f2173779ff447ce9b",
+      "verdict": "Safe"
+    },
+    "admit_06_wrapper_inside_a_borrowed_actual": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "0df5b621f04f947feb5409d99d7665e41824c178bde2ec06d14194bcfa662571",
+      "verdict": "Safe"
+    },
+    "keep_01_named_hint": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in branch condition"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "42fcdded71ddbb8b955688443ea415aceea25dbc30751009488816c0b2d8a149",
+      "verdict": "Unknown"
+    },
+    "keep_02_suffixed_hint": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in branch condition"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "fb82b6c52905d990de9796dde1295357d78e3e6bff64e6bbc3727dcb7954946a",
+      "verdict": "Unknown"
+    },
+    "keep_03_effectful_hint": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in branch condition"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "97db3222a3d4c3685e189fd9aed18d169d26fa9896502c7ddf1e4dcddfb0d2ca",
+      "verdict": "Unknown"
+    },
+    "keep_04_with_probability": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in branch condition"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5ac0f3370d87f3d835b027fc8640ed783c7157e7b8abfb27f7c08067adaad120",
+      "verdict": "Unknown"
+    },
+    "keep_05_uncontracted_call_inside": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "unsupported:call to uncontracted function `k_other` in branch condition"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7f7bf850bb2e226f7001ab469829bbc8a28e7abe48b87179e6d7108d40a8fccc",
+      "verdict": "Unknown"
+    },
+    "keep_06_root_rebound_inside": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in branch condition"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "409e3fc1c2829e2a6f21d56d2d8e057075062c712b2fe0908d3531689552c83f",
+      "verdict": "Unknown"
+    },
+    "keep_07_root_released_after": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "unknown_alias:n",
+        "unknown_alias:n/r",
+        "unknown_alias:r"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "085ebe95d3f705cf04cf3b95034d4fc17c149e6b194ff573dddcf1c5227c6d18",
+      "verdict": "Unknown"
+    },
+    "keep_08_root_handed_on_before": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "unknown_alias:n",
+        "unknown_alias:r",
+        "unsupported:call to uncontracted function `k_other`"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "740fbe8172e77772282e9d6d4d33910752ca22ed3b809a3bedb59c1321c8680a",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "k5_builtin_expect_root_closure"
+}

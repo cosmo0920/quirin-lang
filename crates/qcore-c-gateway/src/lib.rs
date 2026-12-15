@@ -286,6 +286,10 @@ pub mod derived_null_premise_literal;
 // from untracked objects is decided at a null test and a return as the load.
 pub mod borrowed_path_local;
 // K5-LOCAL-ORIGIN-ALIASES hook (rule 77): end
+// FQ-24 hook (K5-BUILTIN-EXPECT-ROOT-CLOSURE, rule 5b): begin. The custody
+// closures read `__builtin_expect(E, K)` with a literal hint as `E`.
+mod builtin_expect_root;
+// FQ-24 hook (K5-BUILTIN-EXPECT-ROOT-CLOSURE, rule 5b): end
 #[cfg(feature = "indirect-census")]
 pub mod traversal_census;
 mod type_query;

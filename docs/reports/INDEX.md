@@ -790,6 +790,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-23-k6-switch-conditional-typedef-base](fq-23-k6-switch-conditional-typedef-base/README.md) | FQ-23: K6-SWITCH-CONDITIONAL-TYPEDEF-BASE |
 
+| [fq-24-k5-builtin-expect-root-closure](fq-24-k5-builtin-expect-root-closure/README.md) | FQ-24: K5-BUILTIN-EXPECT-ROOT-CLOSURE |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |

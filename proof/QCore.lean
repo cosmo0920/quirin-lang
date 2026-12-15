@@ -55,6 +55,7 @@ import QCore.BranchConditionCall
 import QCore.BranchJoin
 import QCore.BucketTally
 import QCore.BuiltinExpectCondition
+import QCore.BuiltinExpectRootClosure
 import QCore.CGatewayRefinements
 import QCore.CMetricsGetterOwnership
 import QCore.CNumeric
@@ -732,6 +733,7 @@ import QCore.Variadics
 import QCore.Vectors.BorrowedActualArrayDecayAndScalarCastVectors
 import QCore.Vectors.BoundsFrameAndByteViewVectors
 import QCore.Vectors.BranchConditionCallVectors
+import QCore.Vectors.BuiltinExpectRootClosureVectors
 import QCore.Vectors.CNumericRangeTransferVectors
 import QCore.Vectors.CachedMemoryInvalidationVectors
 import QCore.Vectors.CallbackBodyValidationVectors
