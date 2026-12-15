@@ -96,4 +96,5 @@ and the generated `docs/reports/INDEX.md`.
 | `gate_slot.py short -- cargo test -p qcore-compiler --test ct07_proof_leg` | 0 | 5 passed; log `private/logs/ct07-green.log` |
 | temporary mutation run (3 variants, reverted) | as tabled | log `private/logs/ct07-mutation.log` |
 | `apply_amendments.py integration-amendments.json --check` | 0 | retires `CT07-F02-PREMISE-PIN-IS-ERROR-BLIND` |
-| scoped gate `gate_scope.py --base 24d4db098` | see the card hand-back | run after this records commit, as the brief directs |
+| Windows-target `cargo clippy -p qcore-compiler --test ct07_proof_leg --target x86_64-pc-windows-msvc -- -D warnings` | 0 | log `private/logs/win-clippy.log` |
+| scoped gate `gate_scope.py --base 24d4db098` on `a8964701e` | 0 | 6 steps passed. The steps were submodules, fmt, clippy (qcore-audit and qcore-compiler test targets) and Python (933 tests OK). The Rust suite ran 4 targets, 20 passed and 0 failed: `ct07_proof_leg` 5, `proof_leg_digests` 3, `ct_corpus` 8, `rule_switch_entry_points` 4. Lean was not planned, because `proof/` is unchanged. Logs: `private/gate/`. |
