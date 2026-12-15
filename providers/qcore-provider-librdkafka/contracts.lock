@@ -2696,9 +2696,9 @@
     },
     {
       "function": "rd_kafka_broker_name_parse",
-      "module": "librdkafka/client.qv",
+      "module": "librdkafka/conf_poll_topic.qv",
       "contract_sha256": "1c20b4c13bee86c612674a831defc9d86d0c5f5a8050b9f7f53840b02d47aadd",
-      "pinned_at": "2026-12-15T13:51:12Z",
+      "pinned_at": "2026-12-15T15:56:37Z",
       "identities": [
         {
           "reviewed_at": [

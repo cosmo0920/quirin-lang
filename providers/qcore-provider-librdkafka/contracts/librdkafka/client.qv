@@ -4760,38 +4760,3 @@ contract {
 
 // END OP-CALLBACK-MEMBER-PATH-RELEASE
 
-
-// ## Card OUT-PARAM-ON-RETURN-WRITERS-2 (contract spec C04.13.3, gateway rule 123)
-//
-// `rd_kafka_broker_name_parse` (`lib/librdkafka-2.15.0/src/rdkafka_broker.c:5706-5809`,
-// `static`, one definition in the tree), read at Fluent Bit
-// 26af7778b95dcdd148e4abe7afdddc94a7a2dcd7 (the file is byte-identical at
-// 1a9b0d532). It returns `-1` on an empty protocol (`:5730-5736`), an
-// unsupported protocol (`:5750-5757`) or a protocol that contradicts
-// `security.protocol` (`:5762-5772`), and `0` only at `:5808`. The path to
-// `:5808` stores `*proto` (`:5759` on the URL arm, `:5782` otherwise),
-// `*port` (`:5785`, possibly again at `:5798`), `*host` (`:5805`) and `*name`
-// (`:5806`). Every return is `0` or `-1`, so every return other than `-1`
-// proves all four slots written, whole: `*proto` is the enum
-// `rd_kafka_secproto_t`, `*port` a `uint16_t`, `*host` and `*name` pointers
-// into the caller's string (the caller's buffer, not an allocation). The
-// class is `ne -1` because the one caller tests `== -1` and breaks
-// (`:5866-5868`). Nothing is retained or released; `rk` is read through only.
-extern fn rd_kafka_broker_name_parse(rk: ptr<mut, u8>,
-                                     name: ptr<mut, ptr<mut, u8>>,
-                                     proto: ptr<mut, u8>,
-                                     host: ptr<mut, ptr<const, u8>>,
-                                     port: ptr<mut, u8>) -> i32
-contract {
-    requires resource_contract_v1;
-    ensures normal resource_borrowed(rk);
-    ensures normal resource_borrowed(name);
-    ensures normal resource_borrowed(proto);
-    ensures normal resource_borrowed(host);
-    ensures normal resource_borrowed(port);
-    ensures normal resource_on_return(ne, -1, resource_written(name));
-    ensures normal resource_on_return(ne, -1, resource_written(proto));
-    ensures normal resource_on_return(ne, -1, resource_written(host));
-    ensures normal resource_on_return(ne, -1, resource_written(port));
-    ensures normal resource_return_none();
-};

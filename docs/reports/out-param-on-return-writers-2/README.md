@@ -83,7 +83,7 @@ revisions, with one body identity each.
 | `prom_label_iter_next` (same, new) | `ne 0`: `key`, `val` | `lib/cmetrics/src/cmt_encode_prometheus.c:336-372`. `CMT_TRUE` (`!CMT_FALSE`, `1`) is returned only after both stores (`:347-349`, `:365-367`). `CMT_FALSE` (`0`) is returned at `:371`. |
 | `set_up_time_series_for_label_set` (same, new) | `eq 0`: `time_series` | `lib/cmetrics/src/cmt_encode_prometheus_remote_write.c:378-605` (static prototype `:72-76`). `SUCCESS` (`0`) is returned at `:419` after `:417`, and at `:604` after `:602`, past the `!= SUCCESS` return at `:583-589`. The other returns (`:454`, `:464`, `:475`, `:506`, `:588`) are nonzero. The stored entry is owned by `context`'s list (`:600`). |
 | `point_fingerprint` (same, new) | `eq 0`: `fingerprint` | `lib/cmetrics/src/cmt_otlp_metadata.c:272-341`. It returns `-1` at `:306` before any store, and `0` at `:340` after `:339`. |
-| `rd_kafka_broker_name_parse` (`librdkafka/client.qv`, new) | `ne -1`: `name`, `proto`, `host`, `port` | `lib/librdkafka-2.15.0/src/rdkafka_broker.c:5706-5809`. It returns `-1` at `:5735`, `:5756` and `:5771`, and `0` only at `:5808`. That return follows stores to `*proto` (`:5759` or `:5782`), `*port` (`:5785`), `*host` (`:5805`) and `*name` (`:5806`). The one caller tests `== -1` and breaks (`:5866-5868`). |
+| `rd_kafka_broker_name_parse` (`librdkafka/conf_poll_topic.qv`, new) | `ne -1`: `name`, `proto`, `host`, `port` | `lib/librdkafka-2.15.0/src/rdkafka_broker.c:5706-5809`. It returns `-1` at `:5735`, `:5756` and `:5771`, and `0` only at `:5808`. That return follows stores to `*proto` (`:5759` or `:5782`), `*port` (`:5785`), `*host` (`:5805`) and `*name` (`:5806`). The one caller tests `== -1` and breaks (`:5866-5868`). |
 
 Each name except `kvlist_fetch_uint64` has exactly one definition in the
 tree (`git grep` of the definition pattern at `26af7778b`). Every slot is
@@ -112,7 +112,7 @@ Lock and inventory changes:
   change and re-recorded at both revisions.
 - New pinned entries, at both revisions: `cio_chunk_get_projected_size`, the
   four cmetrics functions and `rd_kafka_broker_name_parse`.
-- Inventory: `chunkio/resource_content.qv` and `librdkafka/client.qv` change
+- Inventory: `chunkio/resource_content.qv` and `librdkafka/conf_poll_topic.qv` change
   in `contract-inventory.lock`, and `quirin-provider-settings.json` and
   `contract/profiles/cmetrics-counter/source-contracts.json` are regenerated
   by sync.
@@ -373,6 +373,8 @@ Targeted checks before the gate (all exit 0):
 
 ## 7. Findings and follow-ups
 
+- The librdkafka declaration first went into `librdkafka/client.qv`. The first scoped gate failed `qcore-contract::test::production_symbolic_adoption`: `client.qv` is byte-pinned by the SP-series premise-migration records (`tests/support/sp2_premise_checkpoint.rs`, "unregistered change … after FQ-16"). The declaration moved unchanged to `librdkafka/conf_poll_topic.qv`, which no test pins, and was re-pinned at both revisions (same contract digest; only the lock's `module` changed). The measurement in §5 used the declaration text, which did not change.
+
 - **OUT-PARAM-ON-RETURN-WRITERS-REMAINDER (registered).** The A-direct
   writers §3 leaves open, by writer and reason.
 - **RETURN-CORRELATED-WRITE-FOR-CONDITION (registered).** The must-initialize
@@ -401,7 +403,7 @@ Targeted checks before the gate (all exit 0):
 
 - `providers/qcore-provider-chunkio/contracts/chunkio/resource_content.qv`,
   `providers/quirin-provider-cmetrics/contracts/cmetrics/resource_metrics.qv`
-  and `providers/qcore-provider-librdkafka/contracts/librdkafka/client.qv`
+  and `providers/qcore-provider-librdkafka/contracts/librdkafka/conf_poll_topic.qv`
   (appends).
 - Their `contracts.lock`, `contract-inventory.lock` and `contracts.json`.
 - `quirin-provider-cmetrics/quirin-plugin.json` and

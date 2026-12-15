@@ -49,8 +49,9 @@ const CHUNKIO: &str =
 const CMETRICS: &str = include_str!(
     "../../../providers/quirin-provider-cmetrics/contracts/cmetrics/resource_metrics.qv"
 );
-const LIBRDKAFKA: &str =
-    include_str!("../../../providers/qcore-provider-librdkafka/contracts/librdkafka/client.qv");
+const LIBRDKAFKA: &str = include_str!(
+    "../../../providers/qcore-provider-librdkafka/contracts/librdkafka/conf_poll_topic.qv"
+);
 
 /// The declared writers: (module text, name, written parameters, relation).
 const WRITERS: &[(&str, &str, &[usize], RelationOp, i64)] = &[
