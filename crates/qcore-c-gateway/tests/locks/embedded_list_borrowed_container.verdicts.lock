@@ -69,7 +69,7 @@
       "entry": "subject",
       "rule_citation": null,
       "source_sha256": "e48bbee72e0a910cba79376218827ff8ffc59387231b7e78da191357bcd7c60b",
-      "verdict": "Unknown"
+      "verdict": "Pending"
     },
     "a_retention_in_the_callers_container_stays_undecided#02": {
       "contracts": "callbacks+embedded_list",
@@ -80,7 +80,7 @@
       "entry": "subject",
       "rule_citation": null,
       "source_sha256": "66562a68718fed6910b80f1cb2af987824c903a9352e97bd1c541f06c89b65d7",
-      "verdict": "Unknown"
+      "verdict": "Pending"
     },
     "a_retention_in_the_callers_container_stays_undecided#03": {
       "contracts": "callbacks+embedded_list",
@@ -91,7 +91,7 @@
       "entry": "subject",
       "rule_citation": null,
       "source_sha256": "f30fdc8e564b725d5c140d8ca6d9f6417f9bbfd6afc8d4de2be87906b14dfe18",
-      "verdict": "Unknown"
+      "verdict": "Pending"
     },
     "an_added_element_never_passes_to_a_borrowed_container#01": {
       "contracts": "callbacks+embedded_list",

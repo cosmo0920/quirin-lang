@@ -130,14 +130,17 @@ fn clang_available() -> bool {
     }
 }
 
-/// `Unknown`, exactly one leaf, and that leaf is `expected`.
+/// Exactly one leaf, and that leaf is `expected`; `Unknown`, or `Pending`
+/// when the leaf is a named retention held for a review (card FQ-41, rule
+/// 12t amended).
 fn assert_named(source: &str, expected: &str) {
     let (status, descriptions) = run(source);
-    assert_eq!(
-        status,
-        AnalysisStatus::Unknown,
-        "{source}\n{descriptions:?}"
-    );
+    let wanted = if qcore_c_gateway::legacy_c::verdict::is_retention_hold(expected) {
+        AnalysisStatus::Pending
+    } else {
+        AnalysisStatus::Unknown
+    };
+    assert_eq!(status, wanted, "{source}\n{descriptions:?}");
     assert_eq!(descriptions, [expected.to_owned()], "{source}");
 }
 

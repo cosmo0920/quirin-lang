@@ -1,0 +1,105 @@
+{
+  "cases": {
+    "formal_holder": {
+      "contracts": "retained_by",
+      "contracts_sha256": "c73bc2eddf58c5c028eeede5e7565f37d2df283f97dad23d4a563d59867368b0",
+      "diagnostics": [
+        "unsupported:call to `r_keep` retains `src` in `state`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "formal_holder",
+      "rule_citation": null,
+      "source_sha256": "2c4f00cd3c74ba33658bab09c9d17d97a7646b6ba60849de9f4fcfd6528378b1",
+      "verdict": "Pending"
+    },
+    "frame_holder_decided": {
+      "contracts": "retained_by",
+      "contracts_sha256": "c73bc2eddf58c5c028eeede5e7565f37d2df283f97dad23d4a563d59867368b0",
+      "diagnostics": [],
+      "entry": "frame_holder_decided",
+      "rule_citation": null,
+      "source_sha256": "2c4f00cd3c74ba33658bab09c9d17d97a7646b6ba60849de9f4fcfd6528378b1",
+      "verdict": "Safe"
+    },
+    "global_holder": {
+      "contracts": "retained_by",
+      "contracts_sha256": "c73bc2eddf58c5c028eeede5e7565f37d2df283f97dad23d4a563d59867368b0",
+      "diagnostics": [
+        "unsupported:call to `r_global` retains `value` in `global`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "global_holder",
+      "rule_citation": null,
+      "source_sha256": "2c4f00cd3c74ba33658bab09c9d17d97a7646b6ba60849de9f4fcfd6528378b1",
+      "verdict": "Pending"
+    },
+    "hold_beside_unknown": {
+      "contracts": "retained_by",
+      "contracts_sha256": "c73bc2eddf58c5c028eeede5e7565f37d2df283f97dad23d4a563d59867368b0",
+      "diagnostics": [
+        "unsupported:call to `r_keep` retains `src` in `state`, whose lifetime this body does not decide against it (retention-undecided)",
+        "unsupported:call to uncontracted function `opaque`"
+      ],
+      "entry": "hold_beside_unknown",
+      "rule_citation": null,
+      "source_sha256": "2c4f00cd3c74ba33658bab09c9d17d97a7646b6ba60849de9f4fcfd6528378b1",
+      "verdict": "Unknown"
+    },
+    "hold_masks_a_leak": {
+      "contracts": "retained_by",
+      "contracts_sha256": "c73bc2eddf58c5c028eeede5e7565f37d2df283f97dad23d4a563d59867368b0",
+      "diagnostics": [
+        "unsupported:call to `r_keep` retains `src` in `state`, whose lifetime this body does not decide against it (retention-undecided)",
+        "unsupported:reason standing beside a call held for a human act: with every held declaration in force as written, this function still carries: a leak candidate, not validated: it rests on a declaration awaiting a human act"
+      ],
+      "entry": "hold_masks_a_leak",
+      "rule_citation": null,
+      "source_sha256": "2c4f00cd3c74ba33658bab09c9d17d97a7646b6ba60849de9f4fcfd6528378b1",
+      "verdict": "Unknown"
+    },
+    "literal_in_global": {
+      "contracts": "retained_by",
+      "contracts_sha256": "c73bc2eddf58c5c028eeede5e7565f37d2df283f97dad23d4a563d59867368b0",
+      "diagnostics": [],
+      "entry": "literal_in_global",
+      "rule_citation": null,
+      "source_sha256": "2c4f00cd3c74ba33658bab09c9d17d97a7646b6ba60849de9f4fcfd6528378b1",
+      "verdict": "Safe"
+    },
+    "tracked_holder_escapes": {
+      "contracts": "retained_by",
+      "contracts_sha256": "c73bc2eddf58c5c028eeede5e7565f37d2df283f97dad23d4a563d59867368b0",
+      "diagnostics": [
+        "unsupported:a holder retaining `src` may outlive this function's frame (retention-undecided)"
+      ],
+      "entry": "tracked_holder_escapes",
+      "rule_citation": null,
+      "source_sha256": "2c4f00cd3c74ba33658bab09c9d17d97a7646b6ba60849de9f4fcfd6528378b1",
+      "verdict": "Unknown"
+    },
+    "two_holds": {
+      "contracts": "retained_by",
+      "contracts_sha256": "c73bc2eddf58c5c028eeede5e7565f37d2df283f97dad23d4a563d59867368b0",
+      "diagnostics": [
+        "unsupported:call to `r_keep` retains `src` in `a`, whose lifetime this body does not decide against it (retention-undecided)",
+        "unsupported:call to `r_keep` retains `src` in `b`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "two_holds",
+      "rule_citation": null,
+      "source_sha256": "2c4f00cd3c74ba33658bab09c9d17d97a7646b6ba60849de9f4fcfd6528378b1",
+      "verdict": "Pending"
+    },
+    "violation_beside_hold": {
+      "contracts": "retained_by",
+      "contracts_sha256": "c73bc2eddf58c5c028eeede5e7565f37d2df283f97dad23d4a563d59867368b0",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 12 }",
+        "unsupported:call to `r_keep` retains `src` in `state`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "violation_beside_hold",
+      "rule_citation": null,
+      "source_sha256": "2c4f00cd3c74ba33658bab09c9d17d97a7646b6ba60849de9f4fcfd6528378b1",
+      "verdict": "Unsafe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "retention_undecided_pending"
+}

@@ -196,7 +196,18 @@ fn every_other_address_is_decided_as_before() {
         "cast_global",
     ] {
         let (status, leaves) = &rows[name];
-        assert_eq!(*status, AnalysisStatus::Unknown, "{name}: {leaves:?}");
+        // Card FQ-41 (rule 12t amended): a row whose only leaves are named
+        // retentions is `Pending` for a review, never `Safe`.
+        let held = !leaves.is_empty()
+            && leaves
+                .iter()
+                .all(|leaf| qcore_c_gateway::legacy_c::verdict::is_retention_hold(leaf));
+        let expected = if held {
+            AnalysisStatus::Pending
+        } else {
+            AnalysisStatus::Unknown
+        };
+        assert_eq!(*status, expected, "{name}: {leaves:?}");
         assert!(
             leaves
                 .iter()

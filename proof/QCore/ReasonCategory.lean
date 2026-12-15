@@ -16,7 +16,7 @@
 obligations (`docs/QCORE_SPEC_r0_3.md` §L21.1).
 
 This models the *classification relation* of
-`crates/qcore-schemas/src/reason.rs`: the twelve closed categories, the
+`crates/qcore-schemas/src/reason.rs`: the fourteen closed categories, the
 three-way subject partition, and the fail-closed mapping from the free-text
 reason families this workspace really emits.
 
@@ -50,7 +50,7 @@ inductive Subject where
   | environment
   deriving DecidableEq, Repr
 
-/-- The closed twelve-category vocabulary. `awaitingHumanReview` was added by
+/-- The closed fourteen-category vocabulary. `awaitingHumanReview` was added by
 card W45-CONTRACT-DEFERRED-REVIEW: a declared contract the row depends on is
 marked as awaiting human review. `contractPinMismatch` was added by card
 W45-CONTRACT-REVISION-MODE: a pinned contract the row depends on is not in
@@ -64,7 +64,10 @@ AUDIT-COMPOSITION: two components of one row under one provenance key differ,
 so both are kept and the row is at least `Unknown` (`QCore.AuditComposition`).
 `contractConflict` was added by card CONTRACT-SUPERSESSION: the pin stamps of
 the bundles declaring a called function do not decide which declaration is in
-force, so none is (`QCore.ContractSupersession`). -/
+force, so none is (`QCore.ContractSupersession`). `retentionUndecided` was
+added by card FQ-41 (follow-up RETENTION-UNDECIDED-PENDING): a named retention
+whose outlives obligation the body does not decide awaits a person's review
+that the holder does not outlive the object (`QCore.RetentionUndecidedPending`). -/
 inductive Category where
   | unsupportedSyntax
   | missingPremise
@@ -79,6 +82,7 @@ inductive Category where
   | outerContract
   | compositionConflict
   | contractConflict
+  | retentionUndecided
   deriving DecidableEq, Repr
 
 namespace Category
@@ -88,7 +92,8 @@ def all : List Category :=
   [ .unsupportedSyntax, .missingPremise, .incompleteObligationCoverage,
     .staleEvidence, .providerFailure, .residualCustody, .environmentUnavailable,
     .awaitingHumanReview, .contractPinMismatch, .pluginClaimUncertified,
-    .outerContract, .compositionConflict, .contractConflict ]
+    .outerContract, .compositionConflict, .contractConflict,
+    .retentionUndecided ]
 
 /-- The spec spelling, identical to the Rust serde representation. -/
 def spelling : Category → String
@@ -105,6 +110,7 @@ def spelling : Category → String
   | .outerContract => "outer-contract"
   | .compositionConflict => "composition-conflict"
   | .contractConflict => "contract-conflict"
+  | .retentionUndecided => "retention-undecided"
 
 /-- The subject partition, mirroring `ReasonCategory::subject`. -/
 def subject : Category → Subject
@@ -120,6 +126,7 @@ def subject : Category → Subject
   | .outerContract => .analyser
   | .compositionConflict => .analyser
   | .contractConflict => .analyser
+  | .retentionUndecided => .analyser
   | .environmentUnavailable => .environment
 
 def describesAnalysedSource (c : Category) : Bool := subject c == .analysedSource
@@ -138,6 +145,7 @@ def isHumanResolvable : Category → Bool
   | .contractPinMismatch => true
   | .pluginClaimUncertified => true
   | .outerContract => true
+  | .retentionUndecided => true
   | _ => false
 
 end Category
@@ -148,11 +156,11 @@ open Category
 theorem all_is_complete (c : Category) : c ∈ all := by
   cases c <;> simp [all]
 
-theorem all_has_no_duplicates : all.length = 13 ∧ all.eraseDups.length = 13 := by
+theorem all_has_no_duplicates : all.length = 14 ∧ all.eraseDups.length = 14 := by
   constructor <;> rfl
 
 theorem spellings_are_pairwise_distinct :
-    (all.map spelling).eraseDups.length = 13 := by decide
+    (all.map spelling).eraseDups.length = 14 := by decide
 
 /-- Every human-resolvable category speaks about the analyser, so none can
 support a provisional `Unsafe`. -/
@@ -160,12 +168,12 @@ theorem a_human_resolvable_category_never_supports_unsafe (c : Category)
     (resolvable : isHumanResolvable c = true) : maySupportUnsafe c = false := by
   cases c <;> simp_all [isHumanResolvable, maySupportUnsafe, describesAnalysedSource, subject]
 
-/-- Exactly four categories are human-resolvable (card OUTER-CONTRACT added
-`outerContract`). -/
-theorem exactly_four_categories_are_human_resolvable :
+/-- Exactly five categories are human-resolvable (card OUTER-CONTRACT added
+`outerContract`, card FQ-41 `retentionUndecided`). -/
+theorem exactly_five_categories_are_human_resolvable :
     (all.filter isHumanResolvable) =
       [.awaitingHumanReview, .contractPinMismatch, .pluginClaimUncertified,
-        .outerContract] := rfl
+        .outerContract, .retentionUndecided] := rfl
 
 /-- §L21.1 rule 1, structurally: `environmentUnavailable` is the sole member of
 the environment subject. -/
@@ -252,6 +260,8 @@ inductive Family where
   | compositionConflictLeaf
   -- CONTRACT-SUPERSESSION: the held call of a function whose bundles conflict
   | heldCallContractConflict
+  -- FQ-41: a projection summary naming retentions held for a lifetime review
+  | projectionHeldRetentionReview
   deriving DecidableEq, Repr
 
 namespace Family
@@ -274,7 +284,7 @@ def all : List Family :=
     .projectionHeldAwaitingHumanReview, .heldCallAwaitingHumanReview,
     .projectionHeldContractPinMismatch, .heldCallContractPinMismatch,
     .pluginClaimUncertified, .outerContractCovered, .compositionConflictLeaf,
-    .heldCallContractConflict ]
+    .heldCallContractConflict, .projectionHeldRetentionReview ]
 
 theorem all_is_complete (f : Family) : f ∈ all := by
   cases f <;> simp [all]
@@ -326,6 +336,7 @@ def categoryOf : Family → Category
   | .outerContractCovered => .outerContract
   | .compositionConflictLeaf => .compositionConflict
   | .heldCallContractConflict => .contractConflict
+  | .projectionHeldRetentionReview => .retentionUndecided
 
 /-- Totality: every enumerated family receives a category of the closed set. -/
 theorem the_mapping_is_total (f : Family) : categoryOf f ∈ Category.all :=
@@ -349,6 +360,7 @@ theorem every_category_is_reached (c : Category) :
   · exact ⟨.outerContractCovered, rfl⟩
   · exact ⟨.compositionConflictLeaf, rfl⟩
   · exact ⟨.heldCallContractConflict, rfl⟩
+  · exact ⟨.projectionHeldRetentionReview, rfl⟩
 
 /-- The families whose subject really is the environment: a missing or
 mismatched tool, checkout or compile command. -/

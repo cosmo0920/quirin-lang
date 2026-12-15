@@ -538,6 +538,66 @@ pub fn undecided_description(callee: &str, retained: &str, holder: &str) -> Stri
     )
 }
 
+/// Card **FQ-41** (follow-up `RETENTION-UNDECIDED-PENDING`; rule 12t amended
+/// in place): the callee, retained actual and holder a call-site refusal of an
+/// undecided retention names, when `description` is exactly one
+/// ([`undecided_description`]) and both the retained actual and the holder are
+/// spelled. `None` for everything else: an actual the reader could not read
+/// (`?`), an exit refusal ([`exit_description`], [`poisoned_exit_description`]),
+/// a release while held, an overwrite refusal of rules 70 or 116, and any text
+/// that merely resembles one.
+///
+/// USER DECISION 2026-10-05 (contract specification §C04.14, verbatim): "the
+/// caller keeps custody but must establish that `P`'s object outlives the
+/// holder (or the holder is reset or destroyed first), otherwise Pending or
+/// Unknown, never Safe". A refusal this function reads is the one whose
+/// outlives obligation a person can resolve by one named act, a review that
+/// the named holder does not outlive the named object (or is reset or destroyed
+/// before it is released); the gateway classifies it `Pending`
+/// (`legacy_verdict::is_held_call`). Every other retention refusal stays
+/// `Unknown`. The Lean model is `QCore.RetentionUndecidedPending`.
+#[must_use]
+pub fn named_undecided_retention(description: &str) -> Option<(&str, &str, &str)> {
+    let rest = description.strip_prefix("call to `")?;
+    let rest = rest.strip_suffix(&format!(
+        "`, whose lifetime this body does not decide against it ({UNDECIDED})"
+    ))?;
+    let (callee, rest) = rest.split_once("` retains `")?;
+    let (retained, holder) = rest.split_once("` in `")?;
+    let named = |text: &str| !text.is_empty() && text != "?" && !text.contains('`');
+    (named(callee) && named(retained) && named(holder)).then_some((callee, retained, holder))
+}
+
+thread_local! {
+    /// Card FQ-41: set only inside [`with_retention_reviews_accepted`].
+    static REVIEWS_ACCEPTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Card **FQ-41**: run `f` as the analysis the named human act would produce,
+/// a review accepting that every named holder does not outlive the object it
+/// retains. Only `legacy_review_standing` uses it, for the second analysis it
+/// joins onto a `Pending` row; nothing is ever published from it.
+pub(crate) fn with_retention_reviews_accepted<T>(f: impl FnOnce() -> T) -> T {
+    struct Restore(bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            REVIEWS_ACCEPTED.with(|accepted| accepted.set(self.0));
+        }
+    }
+    let _restore = Restore(REVIEWS_ACCEPTED.with(|accepted| accepted.replace(true)));
+    f()
+}
+
+/// Card **FQ-41**: whether `description`, a refusal about to be recorded, is a
+/// named retention hold whose review the current analysis accepts
+/// ([`with_retention_reviews_accepted`]). Under acceptance the retention is
+/// discharged as an outliving one (no record) instead of refused; outside it
+/// this is always `false`.
+#[must_use]
+pub(crate) fn review_accepted(description: &str) -> bool {
+    REVIEWS_ACCEPTED.with(std::cell::Cell::get) && named_undecided_retention(description).is_some()
+}
+
 /// Card **R130-INSTANCE-TRAIT** (contract specification §C04.23.4): the
 /// holder of a retention a custody trait's registration states, spelled with
 /// its trace: the owner's actual, the trait, the owner's list the created

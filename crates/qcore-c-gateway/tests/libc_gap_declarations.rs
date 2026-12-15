@@ -38,8 +38,12 @@
 //! the target is GNU/Linux; elsewhere the headers do not exist.
 #![cfg(all(target_os = "linux", target_env = "gnu"))]
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::{BTreeMap, BTreeSet};
 
+use qcore_c_gateway::legacy_c::verdict::is_retention_hold;
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, LegacyProgramSummary,
     ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
@@ -208,6 +212,36 @@ const HEADERS: &str = "\
 pthread_key_t key;
 ";
 
+/// Card FQ-41: every row of the unit `HEADERS + source` under the production
+/// modules, each reported to `verdict_lock_matches`'s replay (a no-op
+/// elsewhere) in name order.
+fn rows_locked(source: &str) -> BTreeMap<String, Row> {
+    let rows = rows(source, &contracts(true));
+    for row in rows.values() {
+        let verdict = match row.status {
+            AnalysisStatus::Safe => "Safe",
+            AnalysisStatus::Unsafe => "Unsafe",
+            AnalysisStatus::Unknown => "Unknown",
+            AnalysisStatus::Pending => "Pending",
+        };
+        let mut keys = row.diagnostics.clone();
+        keys.sort();
+        keys.dedup();
+        verdict_lock::record_running_case(&format!("{HEADERS}\n{source}\n"), verdict, keys);
+    }
+    rows
+}
+
+/// Card FQ-41: `Pending` exactly when every leaf is a named retention hold
+/// (rule 12t amended), `Unknown` otherwise.
+fn held_status(row: &Row) -> AnalysisStatus {
+    if !row.diagnostics.is_empty() && row.diagnostics.iter().all(|d| is_retention_hold(d)) {
+        AnalysisStatus::Pending
+    } else {
+        AnalysisStatus::Unknown
+    }
+}
+
 /// Every row of the unit `HEADERS + source`, keyed by function.
 fn rows(source: &str, environment: &ResourceContracts) -> BTreeMap<String, Row> {
     let text = format!("{HEADERS}\n{source}\n");
@@ -301,7 +335,7 @@ fn every_declaration_agrees_with_glibc_and_admits_its_pass_through_caller() {
     if !clang_available() {
         return;
     }
-    let rows = rows(PASS_THROUGH, &contracts(true));
+    let rows = rows_locked(PASS_THROUGH);
     for name in DECLARED {
         let row = &rows[&caller_of(name)];
         assert!(row.safe(), "{name}: {row:?}");
@@ -385,7 +419,7 @@ void descriptor_use_then_close(void) {
     close(fd);
 }
 ";
-    let rows = rows(source, &contracts(true));
+    let rows = rows_locked(source);
     let stream = &rows["stream_after_close"];
     assert_eq!(stream.status, AnalysisStatus::Unsafe, "{stream:?}");
     assert!(stream.has("UseAfterClose"), "{stream:?}");
@@ -408,10 +442,16 @@ void set_then_free(void) { void *p = malloc(4); if (!p) return; pthread_setspeci
 void get_free(void) { void *p = pthread_getspecific(key); free(p); }
 void get_free_twice(void) { void *p = pthread_getspecific(key); free(p); free(p); }
 ";
-    let rows = rows(source, &contracts(true));
+    let rows = rows_locked(source);
+    // Card FQ-41: a value only held (`set_formal`) is `Pending` for a review;
+    // a heap value the review would leave leaking or released while held
+    // stays `Unknown`.
     for name in ["set_heap", "set_formal", "set_then_free"] {
         let row = &rows[name];
-        assert_eq!(row.status, AnalysisStatus::Unknown, "{name}: {row:?}");
+        assert_ne!(row.status, AnalysisStatus::Safe, "{name}: {row:?}");
+        if row.status != AnalysisStatus::Unknown {
+            assert_eq!(row.status, held_status(row), "{name}: {row:?}");
+        }
         assert!(row.has("retention-undecided"), "{name}: {row:?}");
     }
     // The result carries no identity: a release of it is refused, never
@@ -462,14 +502,14 @@ void base_released(void) {
     free(d);
 }
 ";
-    let rows = rows(source, &contracts(true));
+    let rows = rows_locked(source);
     for name in ["buffer_freed_while_held", "group_buffer_freed_while_held"] {
         let row = &rows[name];
         assert_eq!(row.status, AnalysisStatus::Unknown, "{name}: {row:?}");
         assert!(row.has("retention-released-while-held"), "{name}: {row:?}");
     }
     let local = &rows["local_buffer"];
-    assert_eq!(local.status, AnalysisStatus::Unknown, "{local:?}");
+    assert_eq!(local.status, held_status(local), "{local:?}");
     assert!(local.has("retention-undecided"), "{local:?}");
     let alias = &rows["alias_released"];
     assert_ne!(alias.status, AnalysisStatus::Safe, "{alias:?}");
@@ -662,7 +702,7 @@ fn every_address_taking_call_agrees_under_gnu_source_and_admits_its_caller() {
         READER_SHAPES_CALLERS,
     )
     .expect("reader-shapes section relation must hold");
-    let rows = rows(READER_SHAPES_CALLERS, &contracts(true));
+    let rows = rows_locked(READER_SHAPES_CALLERS);
     for name in
         section_names
             .iter()
@@ -709,7 +749,7 @@ void accept_used_after_close(int fd, const void *b) {
     send(c, b, 1, 0);
 }
 ";
-    let rows = rows(source, &contracts(true));
+    let rows = rows_locked(source);
     for name in ["accept_leaked", "accept4_leaked"] {
         let row = &rows[name];
         assert_ne!(row.status, AnalysisStatus::Safe, "{name}: {row:?}");
@@ -718,4 +758,48 @@ void accept_used_after_close(int fd, const void *b) {
     let used = &rows["accept_used_after_close"];
     assert_eq!(used.status, AnalysisStatus::Unsafe, "{used:?}");
     assert!(used.has("UseAfterClose"), "{used:?}");
+}
+
+/// Card FQ-41: every case under the production modules, replayed through
+/// `rows_locked` and pinned by `locks/libc_gap_declarations.verdicts.lock`.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let contracts_sha = verdict_lock::canonical_contracts_sha256(MODULES);
+    let session = verdict_lock::replay_suite(
+        "libc_gap_declarations",
+        "unit",
+        "libc",
+        &contracts_sha,
+        &[
+            (
+                "every_declaration_agrees_with_glibc_and_admits_its_pass_through_caller",
+                every_declaration_agrees_with_glibc_and_admits_its_pass_through_caller as fn(),
+            ),
+            (
+                "a_use_after_release_of_a_stream_or_descriptor_is_a_candidate",
+                a_use_after_release_of_a_stream_or_descriptor_is_a_candidate as fn(),
+            ),
+            (
+                "a_thread_specific_value_is_retained_and_its_read_back_owns_nothing",
+                a_thread_specific_value_is_retained_and_its_read_back_owns_nothing as fn(),
+            ),
+            (
+                "a_release_of_a_record_buffer_or_an_alias_is_never_safe",
+                a_release_of_a_record_buffer_or_an_alias_is_never_safe as fn(),
+            ),
+            (
+                "every_address_taking_call_agrees_under_gnu_source_and_admits_its_caller",
+                every_address_taking_call_agrees_under_gnu_source_and_admits_its_caller as fn(),
+            ),
+            (
+                "an_accepted_descriptor_is_owned_by_its_caller",
+                an_accepted_descriptor_is_owned_by_its_caller as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/libc_gap_declarations.verdicts.lock"));
 }
