@@ -1,0 +1,294 @@
+{
+ "measured": "2026-12-15",
+ "tool": "census.py + jdepth.c (serde_json depth count of clang -fsyntax-only -w -Xclang -ast-dump=json with each compile command's own arguments, -o/-c dropped), Ubuntu clang 21.1.8",
+ "databases": {
+  "fluent-bit-clang-production (Fluent Bit 046accf6aded7906f66a1baf0202da349e521736, quirin-audit prepare)": {
+   "records": 1412,
+   "beyond_256": [
+    {
+     "file": "lib/nghttp2-1.65.0/lib/sfparse.c",
+     "depth": 345,
+     "clang_exit": 0,
+     "bytes": 24665544
+    },
+    {
+     "file": "lib/mpack-amalgamation-1.1.1/src/mpack/mpack.c",
+     "depth": 277,
+     "clang_exit": 0,
+     "bytes": 69689792
+    },
+    {
+     "file": "lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/interpreter/wasm_loader.c",
+     "depth": 275,
+     "clang_exit": 0,
+     "bytes": 131980508
+    }
+   ],
+   "clang_failed": [
+    {
+     "file": "lib/zstd-1.5.7/lib/decompress/huf_decompress_amd64.S",
+     "depth": 8,
+     "clang_exit": 1,
+     "bytes": 39854
+    },
+    {
+     "file": "lib/luajit-cmake/lj_vm.S",
+     "depth": 8,
+     "clang_exit": 1,
+     "bytes": 3239
+    }
+   ],
+   "deepest_20": [
+    {
+     "file": "lib/nghttp2-1.65.0/lib/sfparse.c",
+     "depth": 345,
+     "clang_exit": 0,
+     "bytes": 24665544
+    },
+    {
+     "file": "lib/mpack-amalgamation-1.1.1/src/mpack/mpack.c",
+     "depth": 277,
+     "clang_exit": 0,
+     "bytes": 69689792
+    },
+    {
+     "file": "lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/interpreter/wasm_loader.c",
+     "depth": 275,
+     "clang_exit": 0,
+     "bytes": 131980508
+    },
+    {
+     "file": "lib/onigmo/regparse.c",
+     "depth": 125,
+     "clang_exit": 0,
+     "bytes": 116287594
+    },
+    {
+     "file": "lib/luajit-7152e154/src/lj_meta.c",
+     "depth": 120,
+     "clang_exit": 0,
+     "bytes": 34304362
+    },
+    {
+     "file": "lib/luajit-7152e154/src/lj_trace.c",
+     "depth": 112,
+     "clang_exit": 0,
+     "bytes": 36516497
+    },
+    {
+     "file": "src/flb_input.c",
+     "depth": 107,
+     "clang_exit": 0,
+     "bytes": 162512213
+    },
+    {
+     "file": "src/flb_input.c",
+     "depth": 107,
+     "clang_exit": 0,
+     "bytes": 162512213
+    },
+    {
+     "file": "lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/libraries/libc-wasi/sandboxed-system-primitives/src/posix.c",
+     "depth": 105,
+     "clang_exit": 0,
+     "bytes": 82748368
+    },
+    {
+     "file": "lib/onigmo/regexec.c",
+     "depth": 103,
+     "clang_exit": 0,
+     "bytes": 60461270
+    },
+    {
+     "file": "lib/luajit-7152e154/src/lj_serialize.c",
+     "depth": 100,
+     "clang_exit": 0,
+     "bytes": 30686034
+    },
+    {
+     "file": "lib/luajit-7152e154/src/lib_math.c",
+     "depth": 96,
+     "clang_exit": 0,
+     "bytes": 18235518
+    },
+    {
+     "file": "lib/zstd-1.5.7/lib/compress/zstd_compress.c",
+     "depth": 95,
+     "clang_exit": 0,
+     "bytes": 186816592
+    },
+    {
+     "file": "lib/luajit-7152e154/src/lj_snap.c",
+     "depth": 94,
+     "clang_exit": 0,
+     "bytes": 38473679
+    },
+    {
+     "file": "src/flb_output.c",
+     "depth": 93,
+     "clang_exit": 0,
+     "bytes": 151833550
+    },
+    {
+     "file": "src/flb_output.c",
+     "depth": 93,
+     "clang_exit": 0,
+     "bytes": 151833550
+    },
+    {
+     "file": "lib/luajit-7152e154/src/lib_string.c",
+     "depth": 92,
+     "clang_exit": 0,
+     "bytes": 24803552
+    },
+    {
+     "file": "lib/luajit-7152e154/src/lj_state.c",
+     "depth": 92,
+     "clang_exit": 0,
+     "bytes": 24330635
+    },
+    {
+     "file": "lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/interpreter/wasm_interp_fast.c",
+     "depth": 91,
+     "clang_exit": 0,
+     "bytes": 144301140
+    },
+    {
+     "file": "lib/luajit-7152e154/src/lj_err.c",
+     "depth": 90,
+     "clang_exit": 0,
+     "bytes": 26712608
+    }
+   ],
+   "raw_sha256": "807408f72b931b6d8ea05bcaa8976d0b37155aa573b3cbb91f10284c655f1a21"
+  },
+  "monkey-build (Monkey of the same 046accf6 preparation)": {
+   "records": 142,
+   "beyond_256": [],
+   "clang_failed": [],
+   "deepest_20": [
+    {
+     "file": "mk_core/deps/libevent/event.c",
+     "depth": 60,
+     "clang_exit": 0,
+     "bytes": 62097608
+    },
+    {
+     "file": "mk_core/deps/libevent/event.c",
+     "depth": 60,
+     "clang_exit": 0,
+     "bytes": 61299184
+    },
+    {
+     "file": "mk_core/deps/libevent/event.c",
+     "depth": 60,
+     "clang_exit": 0,
+     "bytes": 62097608
+    },
+    {
+     "file": "mk_core/deps/libevent/event.c",
+     "depth": 60,
+     "clang_exit": 0,
+     "bytes": 61299184
+    },
+    {
+     "file": "mk_core/deps/libevent/evdns.c",
+     "depth": 56,
+     "clang_exit": 0,
+     "bytes": 67945749
+    },
+    {
+     "file": "mk_core/deps/libevent/evdns.c",
+     "depth": 56,
+     "clang_exit": 0,
+     "bytes": 66772617
+    },
+    {
+     "file": "mk_core/deps/libevent/evdns.c",
+     "depth": 56,
+     "clang_exit": 0,
+     "bytes": 67945749
+    },
+    {
+     "file": "mk_core/deps/libevent/evdns.c",
+     "depth": 56,
+     "clang_exit": 0,
+     "bytes": 66772617
+    },
+    {
+     "file": "mk_core/deps/libevent/buffer.c",
+     "depth": 53,
+     "clang_exit": 0,
+     "bytes": 47505018
+    },
+    {
+     "file": "mk_core/deps/libevent/bufferevent.c",
+     "depth": 53,
+     "clang_exit": 0,
+     "bytes": 27160944
+    },
+    {
+     "file": "mk_core/deps/libevent/bufferevent_ratelim.c",
+     "depth": 53,
+     "clang_exit": 0,
+     "bytes": 28515112
+    },
+    {
+     "file": "mk_core/deps/libevent/evmap.c",
+     "depth": 53,
+     "clang_exit": 0,
+     "bytes": 29179665
+    },
+    {
+     "file": "mk_core/deps/libevent/watch.c",
+     "depth": 53,
+     "clang_exit": 0,
+     "bytes": 15394457
+    },
+    {
+     "file": "mk_core/deps/libevent/signal.c",
+     "depth": 53,
+     "clang_exit": 0,
+     "bytes": 18004232
+    },
+    {
+     "file": "mk_core/deps/libevent/select.c",
+     "depth": 53,
+     "clang_exit": 0,
+     "bytes": 18212843
+    },
+    {
+     "file": "mk_core/deps/libevent/poll.c",
+     "depth": 53,
+     "clang_exit": 0,
+     "bytes": 17455066
+    },
+    {
+     "file": "mk_core/deps/libevent/epoll.c",
+     "depth": 53,
+     "clang_exit": 0,
+     "bytes": 23335780
+    },
+    {
+     "file": "mk_core/deps/libevent/signalfd.c",
+     "depth": 53,
+     "clang_exit": 0,
+     "bytes": 16595683
+    },
+    {
+     "file": "mk_core/deps/libevent/buffer.c",
+     "depth": 53,
+     "clang_exit": 0,
+     "bytes": 46437917
+    },
+    {
+     "file": "mk_core/deps/libevent/bufferevent.c",
+     "depth": 53,
+     "clang_exit": 0,
+     "bytes": 26118458
+    }
+   ],
+   "raw_sha256": "84354c2ba681047162d3d1a71d658486b828e773c6e1cddc5b451bb3003e6835"
+  }
+ }
+}
