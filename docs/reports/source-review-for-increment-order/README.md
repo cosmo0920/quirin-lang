@@ -23,7 +23,12 @@ if (c) continue; x = 1; } while (…); use(x);`, which was also `Safe`. A `for`
 now exits from the state at its condition test, not from the state before its
 initializer. The rule only narrows and moves no custody verdict. In the locked
 suite, 7 of 12 controls move from `Safe` to `Unknown`, and all 7 honest shapes
-stay `Safe`. The Fluent Bit measurement is in §6.
+stay `Safe`. Measured at Fluent Bit `26af7778b`, a Clang-AST pre-filter over 723
+production units picked 44 that hold a `for` increment write, a `do`
+`continue` or a `for` body ending in `return` or `goto`. Over those 44 units,
+3 review rows move from `Safe` to `Unknown`. Each is a `mk_event_foreach` loop
+whose `event` the first pass reads before the increment writes it, guarded
+only by a correlation the review cannot prove. No custody verdict moves.
 
 ## 1. Check before building
 
@@ -198,12 +203,123 @@ the locked controls.
 
 ## 6. Measured verdict movement
 
-Pending: the unit-level measurement at Fluent Bit `26af7778b` follows in a
-records-only commit.
+**Units.** The universe is the 723 production units of the profile
+libraries at `26af7778b`: `fluent_bit` (`src/`, `plugins/`) 525, `librdkafka`
+94, `monkey-libevent` 38, `cmetrics` 34, `ctraces` 17 and `chunkio` 15.
+Tests, examples, benchmarks and `libmaxminddb` are excluded. The source is a
+fresh `quirin-audit prepare` checkout (`private/fb-26af7778b`, from the
+read-only `/home/cosmo/Documents/GitHub/fluent-bit`). The checker packages
+were built first by `providers/package.py checkers` (exit 0).
+
+**Pre-filter.** A script kept outside the tree (`private/measure/prefilter.py`)
+ran `clang -ast-dump=json` with each unit's production compile command. It
+decoded only the main file's function definitions. A function counts only if
+it has an automatic, uninitialised, non-array scalar or pointer local passed
+directly as a call argument, the only shape a `UninitializedCallArgument` row
+reads. It flags these shapes:
+
+- `for-increment-write`: the increment assigns an uninitialised local, or a
+  call's result to a variable the initializer does not assign, or holds `&`,
+  a call, `?:`, `&&` or `||`;
+- `do-continue`;
+- `for-body-leaves`: the body ends in `return` or `goto`;
+- `for-continue` and `while-continue`.
+
+Result: 0 errors over 723 units. The function counts are
+`for-increment-write` 54 (34 units), `do-continue` 3 (3 units),
+`for-body-leaves` 12 (10 units), `for-continue` 476 (216 units) and
+`while-continue` 148 (122 units). The selection is the 44 units holding one
+of the first three flags ([selection-narrow.json](selection-narrow.json),
+SHA-256 `c9aa41fb…`: `fluent_bit` 33, `librdkafka` 8, `monkey-libevent` 3).
+The `continue`-only units were not run. In a `for` or `while`, rule 11rc adds
+`continue` states only to joins that the entry or incoming state already
+bounds, so they can only narrow guards and statuses after a loop. That
+channel is unmeasured. A first pre-filter run that parsed the whole
+translation-unit JSON was stopped by the short lane's 4 GiB hard stop
+(`private/measure/prefilter-attempt1-oom.log`) and is discarded.
+
+**Before and after.** `quirin-audit current` (release) ran over the
+selection with one audit slot, base then tip, 24 and 23 minutes. "Before" is
+the binary built with `source_observations.rs` at `06e2c6c07` swapped in
+(`private/measure/bin-base`, SHA-256 `2483c92c…`). The round trip was checked
+afterwards. "After" is the binary built at `e2220f6ea`
+(`private/measure/bin-tip`, `f90c6331…`).
+
+| Figure | Base | Card |
+| --- | --- | --- |
+| Unit entries | 45 (`flb_pack.c` has two compile commands) | same |
+| Functions | 1441 `[Safe=317 Pending=7 Unknown=1112 Unsafe=5]` | same |
+| Source-review observations | 454 | 460 |
+| Functions carrying one | 127 | 130 |
+| Review rows moved | | **3**, all `Safe` → `Unknown` |
+| Custody verdicts moved | | **0** |
+
+Every moved row:
+
+| Function | Base | Card | Added observations |
+| --- | --- | --- | --- |
+| `fluent_bit/src/flb_downstream_worker.c::downstream_worker_thread` | Safe | Unknown | `:293` argument 1 of `downstream_worker_dispatch_event`: `event` |
+| `monkey-libevent/lib/monkey/mk_server/mk_server.c::mk_server_loop_balancer` | Safe | Unknown | `:401` argument 2 of `mk_server_listen_handler`: `event` |
+| `monkey-libevent/lib/monkey/mk_server/mk_server.c::mk_server_worker_loop` | Safe | Unknown | `:560` argument 2 of `mk_server_listen_handler`, `:574` argument 1 of an indirect call, `:620` argument 1 of `mk_http_thread_event`, `:624` argument 1 of `mk_fifo_worker_read`: `event` |
+
+All three come from monkey's epoll `mk_event_foreach(event, evl)`:
+
+```c
+if (evl->n_events > 0) { event = __ctx->events[0].data.ptr; }
+for (__i = 0; __i < evl->n_events;
+     __i++, event = ((__i < evl->n_events) ? __ctx->events[__i].data.ptr : NULL))
+```
+
+The base walk counted the increment's `event = …` before the body, so the
+body's uses were `Safe`. On the first pass, `event` is written only by the
+`if` before the loop. The loop runs only when `__i = 0 < evl->n_events`,
+which is the same test, but the review does not track that correlation. So
+`Unknown` is the honest row. The base `Safe` rested on the wrong order, not on
+a proof. `event` is in fact initialised, so these rows record no defect.
+`diag.json` SHA-256: base `880bc885…`, tip `31f5a3c1…`. The comparison
+script is `private/measure/compare.py`.
 
 ## 7. Gates
 
-Pending: the scoped card gate on this commit.
+Scoped card gate on `f82e57e15` (`sh …/private/toolchain/env.sh python3
+scripts/gate_scope.py --base 06e2c6c07 --out …/private/gate`), exit 0
+([gate.json](gate.json); logs `private/gate/`):
+
+| Step | Exit | Counts |
+| --- | ---: | --- |
+| submodules | 0 | 1 checked |
+| fmt / clippy | 0 / 0 | |
+| lean (all; proof root changed) | 0 | 684 audits |
+| python | 0 | 938 tests OK |
+| rust-suite | 0 | 792 units, 11,387 passed, 0 failed, 25 ignored |
+| probes `reevaluation_probe`, `reevaluation_followup` | 0 / 0 | |
+
+A first gate attempt on the same commit failed to build: rust-suite 101 and
+both probes 101, with E0464 "multiple candidates for `dylib` dependency
+`qcore_c_gateway`". My own earlier targeted `cargo test` runs without
+`scripts/test_link_config.py` had rebuilt `libqcore_c_gateway-<hash>.rlib`
+beside the wrapper's stale `.so` of the same hash. I removed both with `cargo
+clean -p qcore-c-gateway` and deleted the stale `.so`, then reran
+(`private/gate-attempt1/`, discarded). The measurement commit after the gate
+is records-only.
+
+Targeted checks before the gate:
+
+- `cargo test -p qcore-c-gateway --lib` (1879 passed, which includes
+  `loop_walk_order` and `source_observations`), and `--test
+  adversarial_never_safe --test source_review_status_witness --test
+  source_review_for_increment_order` (6 + 4 + 4 passed).
+- `gate_lean.py` on the new module and audit: 0, 1 audit file.
+- Host Clippy, and Windows-target Clippy (`cargo clippy --target
+  x86_64-pc-windows-msvc -p qcore-c-gateway --lib --test
+  source_review_for_increment_order --test adversarial_never_safe -- -D
+  warnings`): 0 / 0.
+- LLP64 scan over the changed test paths: `0 counted, 0 found`.
+- `gen_decision_vectors.py --check` (43 files), `gen_rule_docs.py --check`
+  (323 rule files) and `gateway_verdicts.py check --base 06e2c6c07` (42
+  locks): 0 / 0 / 0.
+- `test_adversarial_enrollment`: 8 OK. `apply_amendments.py --check` and
+  `check_report_hygiene.py`: 0 / 0.
 
 ## 8. What stays open and findings
 
