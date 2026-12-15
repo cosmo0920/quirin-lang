@@ -214,12 +214,42 @@ also keeps this card clear of FQ-52's amendment of that file.
 None expected. Every chain the base read on a release worker has at most
 386 arms, and the corpus has at most 45. Both are within the bound, and the
 differential test shows the reading below it is the recursion's. The base
-crashed on every chain the card now refuses. Section 6 records the measured
-locks and suites.
+crashed on every chain the card now refuses. `gateway_verdicts.py check
+--base 24d4db098` passes (25 locks, 322 suites), and no lock or pinned
+expectation changed. The adversarial corpus test passes with the two new
+cases.
 
 ## 6. Gate
 
-Section filled in by the gate commit.
+The scoped card gate (`scripts/gate_scope.py --base 24d4db098 --out
+private/gate`) ran on tip `1ba7abace` (measured code tip `b6b54bb81`; the
+later commits change records only).
+
+| step | command | exit | counts / log |
+| --- | --- | --- | --- |
+| submodules | gate preflight | 0 | `private/gate/submodules.log` |
+| fmt | `cargo fmt --all -- --check` | 0 | `private/gate/fmt.log` |
+| clippy | `cargo clippy --all-targets -- -D warnings` (gate) | 0 | `private/gate/clippy.log` |
+| lean | `check_lean_audits.py` (gate, all) | 0 | 669 audits passed; `private/gate/lean.log` |
+| python | `python3 -m unittest discover -s scripts/tests` (gate) | 0 | 933 tests OK; `private/gate/python.log` |
+| rust-suite | `run_test_binaries.py` (gate) | **not run** | waited 2 h in the slot queue, behind two long audit holders (the drain gave up after 2h1s), so the card stopped its gate as the brief directs; the supervisor runs the Rust suite on the merged tip |
+| probes | reevaluation probes | not run | after the rust-suite |
+| Windows clippy | `cargo clippy --target x86_64-pc-windows-msvc -p qcore-c-gateway --all-targets -- -D warnings` | 0 | `private/fq55/clippy-windows.log` (a first run failed on `clippy::vec_box`, fixed in `166814dc5`) |
+| Lean, module | `gate_lean.py --module QCore.TokenRouteIfChain --audit AuditTokenRouteIfChain.lean` | 0 | 8 theorems, at most `propext` |
+| verdict locks | `gateway_verdicts.py check --base 24d4db098` | 0 | 25 locks, 322 suites |
+| adversarial | `adversarial_never_safe` test binary | 0 | 6 passed |
+| FQ-55 tests | `qcore-c-gateway` lib, `token_route_nesting` | 0 | 7 passed, 2 ignored (measurements); the 480-chain version of the differential test took 127 s in debug, and the committed version reads 320 |
+| LLP64 scan | `llp64_fixture_scan.py --stdin` on the new fixtures | 0 | 0 counted |
+| amendments | `apply_amendments.py … --check` | 0 | |
+| hygiene | `check_report_hygiene.py` | 0 | |
+
+A first gate run, on `a90f75491`, failed the Python step: rule 13za was not
+enrolled in the adversarial corpus. `b6b54bb81` enrolls it. An earlier
+attempt was stopped by the card on the `vec_box` Clippy finding.
+
+The whole `qcore-c-gateway` lib suite was queued separately in the short
+lane but did not run before it was stopped, so it has not run on this
+branch. The Rust suite remains to be run.
 
 ## 7. Open, findings, conflicts
 
