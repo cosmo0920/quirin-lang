@@ -669,6 +669,7 @@ mod tests {
             correlated_guards: Default::default(),
             untracked_member_stores: Default::default(),
             scalar_observations: Default::default(),
+            pass_guarded_sites: Default::default(),
         }
     }
 
@@ -727,6 +728,7 @@ mod tests {
             correlated_guards: Default::default(),
             untracked_member_stores: Default::default(),
             scalar_observations: Default::default(),
+            pass_guarded_sites: Default::default(),
         }
     }
 
@@ -1138,6 +1140,7 @@ mod tests {
             correlated_guards: Default::default(),
             untracked_member_stores: Default::default(),
             scalar_observations: Default::default(),
+            pass_guarded_sites: Default::default(),
         };
         assert_eq!(
             derive(&cfg)[2].get(&7),

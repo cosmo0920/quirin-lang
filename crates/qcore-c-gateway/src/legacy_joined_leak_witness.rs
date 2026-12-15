@@ -156,8 +156,13 @@ impl Replay<'_, '_> {
         let context = self.context;
         let node = &cfg.nodes[node_id];
         let mut local = BTreeSet::new();
-        let (state, shifted) =
-            loop_generations_route::shift(&cfg.function, node, state, &mut local);
+        let (state, shifted) = loop_generations_route::shift(
+            &cfg.function,
+            &cfg.pass_guarded_sites,
+            node,
+            state,
+            &mut local,
+        );
         let conditional_release =
             joined_provenance::release_site(node, &state, &self.joined[node_id]);
         let handed = refused_operands::read_sites(&state, &cfg.publications.line_reads, node);

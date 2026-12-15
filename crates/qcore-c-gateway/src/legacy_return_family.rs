@@ -1091,6 +1091,12 @@ fn arm_roots(
         && let Some(close) = close_of(texts, lo)
         && close + 1 < hi
         && crate::cast_semantics::type_group_open(texts, close) == Some(lo)
+        // Card TYPE-GROUP-NESTED-DECLARATOR (rule 74ua): reading an arm
+        // through a group is the one reading that admits more, so an arm
+        // reads only through a group rule 74u read, and a nested declarator
+        // group keeps the base's refusal
+        // (`QCore.TypeGroupNestedDeclarator.the_arm_reads_as_before`).
+        && !crate::cast_semantics::nested_group(&texts[lo + 1..close])
     {
         return arm_roots(texts, close + 1, hi, names, roots);
     }

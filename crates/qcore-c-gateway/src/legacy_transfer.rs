@@ -2351,8 +2351,13 @@ fn analyze_cfg_with_entry_collected(
         // Card CG04-LOOP-SITE-GENERATIONS: a re-acquisition shifts its site's
         // generations first, so every read below and the transfer see the
         // earlier generation under its own identity.
-        let (state, shifted) =
-            loop_generations_route::shift(&cfg.function, node, state, &mut local);
+        let (state, shifted) = loop_generations_route::shift(
+            &cfg.function,
+            &cfg.pass_guarded_sites,
+            node,
+            state,
+            &mut local,
+        );
         let conditional_release = joined_provenance::release_site(node, &state, &joined[node_id]);
         // Card W44-LEAK-PIN-AUDIT: the live identities this statement hands
         // on, read from the state it runs in (`refused_operands`).
@@ -2690,8 +2695,13 @@ fn analyze_cfg_with_entry_collected(
         };
         let mut ignored = BTreeSet::new();
         // Card CG04-LOOP-SITE-GENERATIONS: as in the work list.
-        let (state, shifted) =
-            loop_generations_route::shift(&cfg.function, node, state, &mut ignored);
+        let (state, shifted) = loop_generations_route::shift(
+            &cfg.function,
+            &cfg.pass_guarded_sites,
+            node,
+            state,
+            &mut ignored,
+        );
         let conditional_release = joined_provenance::release_site(node, &state, &joined[node_id]);
         // Card W44-LEAK-PIN-AUDIT: the refused hand-on rule, as in the work list.
         let handed = refused_operands::read_sites(&state, &cfg.publications.line_reads, node);
@@ -6281,8 +6291,14 @@ fn resource_action(
         mark_unresolved_effect(state, &pointer);
         return;
     }
-    for site in pointer.targets {
+    for site in pointer.targets.clone() {
         let status = state.resources.get(&site).copied().unwrap_or(0);
+        // Card LOOP-NULL-STORE-AFTER-RELEASE: a null-accepting release through
+        // a maybe-null binding that no `RELEASED` path binds to `site` is a
+        // no-op on those paths, so it reads the status without `RELEASED`.
+        let status = released_binding_route::release_status(
+            state, source, &pointer, site, status, nullable, escape,
+        );
         // Card W45-FB-RETRY-LIFETIME: a published object belongs to its
         // container; transferring it again is refused, not accused. A release
         // of it keeps the `release_after_escape` report below.

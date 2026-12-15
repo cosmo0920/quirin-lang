@@ -35,6 +35,10 @@ use qcore_c_gateway::legacy_c::{
 const CHAINED: &str = "chained assignment writes an inner destination too; it is read only \
                        as its sequential assignments (C11 6.5.16p3)";
 
+/// Rule 11aa's refusal (`pass_correlated_loop.rs`, card FQ-28).
+const PASS_UNCORRELATED: &str = "loop re-acquisition: only the counted loop's first pass runs \
+                                 the acquisition, and the passes are not correlated";
+
 const S: &str = "struct S { int a; int b; void *p; void *v; };\n";
 
 fn gs(source: &str) -> G {
@@ -113,6 +117,13 @@ fn leaks(run: &G) -> bool {
 /// Before, the refused declaration hid this; it is the analyser's verdict on
 /// the one-per-statement spelling at the base too, and is not a leak in C
 /// (follow-up PASS-CORRELATED-LOOP-ALLOCATION).
+///
+/// Card FQ-28 (rule 11aa, PASS-CORRELATED-LOOP-ALLOCATION): only the counted
+/// loop's first pass runs the chain, so its abstract second-pass
+/// re-acquisition is named as rule 11aa's refusal and rule 42 withdraws the
+/// earlier generation's leak under it: `Unknown`, no leak, never `Safe`.
+/// The verdict and diagnostics are pinned by
+/// `locks/pass_correlated_loop.verdicts.lock` (`admitted_scram_shape`).
 const SCRAM: &str = "char *subject(const char *str) {
     char *safe = 0, *d = 0;
     int pass;
@@ -146,6 +157,10 @@ fn the_scram_shape_withdraws_the_leak_and_does_not_become_safe() {
     let instructions = lowered(SCRAM);
     assert!(binds(&instructions, "safe"), "{instructions:?}");
     assert!(aliases(&instructions, "d", "safe"), "{instructions:?}");
+    // Card FQ-28 (rule 11aa): the uncorrelated re-acquisition is named, and
+    // no leak is reported.
+    assert!(run.refused(PASS_UNCORRELATED), "{run:?}");
+    assert!(!leaks(&run), "{run:?}");
     // The old reading, spelled out: the call bound to `d` alone reports the
     // loop re-acquisition at the chain. Deliberate pin update, card
     // SETTLED-LEAK-OTHER-REFUSAL-SCHEDULE (rule 84 amended): its leak was

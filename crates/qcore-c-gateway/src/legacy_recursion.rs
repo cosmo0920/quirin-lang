@@ -529,6 +529,13 @@ pub(crate) fn combine(mut zero: LegacyCfg, mut nonzero: LegacyCfg) -> LegacyCfg 
     // one body, so their frame standings agree; the union is kept.
     zero.cell_frames
         .extend(std::mem::take(&mut nonzero.cell_frames));
+    // Card FQ-28 (rule 11aa): each half's first-pass sites, the nonzero
+    // half's under its offset.
+    let shifted = std::mem::take(&mut nonzero.pass_guarded_sites)
+        .into_iter()
+        .map(|site| site + site_offset)
+        .collect::<Vec<_>>();
+    zero.pass_guarded_sites.extend(shifted);
     // Card R130-CFL-ARENA-EXT (rule 111): both halves read one environment.
     zero.owned_unless
         .extend(std::mem::take(&mut nonzero.owned_unless));

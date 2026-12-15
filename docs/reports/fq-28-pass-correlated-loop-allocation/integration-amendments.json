@@ -1,0 +1,23 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-28-PASS-CORRELATED-LOOP-ALLOCATION",
+ "base": "7990ad584",
+ "measured_tip": "441f4381c",
+ "profiles": [],
+ "increment_paragraph": "**FQ-28** (Batch G, base `7990ad584`, discharges `PASS-CORRELATED-LOOP-ALLOCATION`; gateway rule 11aa, `QCore.PassCorrelatedLoop`; [report](../../reports/fq-28-pass-correlated-loop-allocation/README.md)). Rule 11a's flow does not relate a test on a loop counter to the pass, so `for (pass = 0; pass < 2; pass++) { ... if (pass == 0) d = safe = alloc(); }` (librdkafka `rd_kafka_sasl_safe_string`, the chained-assignment scram fixture) re-acquired the site on the abstract second pass over a live generation only bindings held, and the overwritten bindings reported a provisional leak no execution has. Such a re-acquisition is now named: under positive premises (header `V = 0; V < N; V++` with a literal `N <= 127`, `V` frame-protected and unwritten in the body, the loop in no other loop, no `goto`/`setjmp`/`volatile`/`asm`, the site in the true arm of `V == 0`, `0 == V` or `!V` with no loop between), a re-acquisition with a possibly-live generation that rule 11a does not refuse reports `loop re-acquisition: only the counted loop's first pass runs the acquisition, and the passes are not correlated`, and rule 42 withdraws the earlier generation's leak under it. The rule only refuses: the scram shape goes provisional `Unsafe` to `Unknown`, no case becomes `Safe`, a first-pass site released on its pass keeps `Safe`. New suite `tests/pass_correlated_loop.rs` with a 22-case verdict lock (8 admitted, 14 controls); 12 theorems plus 3 generated vector theorems; the corpus row is predicted, not measured.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "PASS-CORRELATED-LOOP-ALLOCATION",
+   "operation": "retire",
+   "why": "DISCHARGED by FQ-28 (gateway rule 11aa, QCore.PassCorrelatedLoop), the DISCHARGE's second branch: a re-acquisition only a counted loop's first pass runs (for (V = 0; V < N; V++) with a literal N <= 127, V frame-protected and unwritten, the loop in no other loop, no goto/setjmp/volatile/asm, the site in the true arm of V == 0, 0 == V or !V with no loop between), whose generation may be live and that rule 11a does not refuse, reports the refusal 'loop re-acquisition: only the counted loop's first pass runs the acquisition, and the passes are not correlated', and rule 42 withdraws the earlier generation's leak under it. The chained-assignment scram fixture is re-pinned (crates/qcore-c-gateway/tests/chained_assignment.rs asserts the refusal and no leak; provisional Unsafe -> Unknown) and pinned by crates/qcore-c-gateway/tests/locks/pass_correlated_loop.verdicts.lock (admitted_scram_shape, 22 cases, 14 controls keeping their base verdicts). The corpus and twelve-home row rd_kafka_sasl_safe_string (Fluent Bit 046accf6 lib/librdkafka-2.15.0 meets every premise) is predicted to go Unsafe -> Unknown, not measured by the card. Following the one object precisely stays LOOP-GENERATION-COUNTER-CORRELATION.",
+   "source": "docs/reports/fq-28-pass-correlated-loop-allocation/README.md"
+  },
+  {
+   "id": "LOOP-GENERATION-COUNTER-CORRELATION",
+   "operation": "append",
+   "text": "AMENDED by FQ-28 (gateway rule 11aa, base 7990ad584): a re-acquisition only the first pass of a counted loop for (V = 0; V < N; V++) (literal N <= 127) runs, under the true arm of V == 0, 0 == V or !V, is now refused by name instead of reported as a leak, so rd_kafka_sasl_safe_string takes rule 11aa's refusal (predicted on the routes, not measured). What remains is the correlation itself (deciding a pass == k guard per iteration, so the second acquisition is infeasible and the one object is followed precisely) and the shapes rule 11aa's premises decline, among them rd_kafka_snappy_java_uncompress's for (pass = 1; pass <= 2; pass++) { ... if (pass == 1) ... }.",
+   "source": "docs/reports/fq-28-pass-correlated-loop-allocation/README.md"
+  }
+ ]
+}

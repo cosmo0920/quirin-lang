@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/fq7 (R12H-NARROW, FQ-26..FQ-29). USER DECISIONS 2026-12-13/14: \"Use Claude subagents for the remaining cards up to 5 cards\"; \"Land it when the gate passes and clean up\"; \"Yes, make a card to narrow rule 12h (3)\". Merged with --no-ff onto main 3c96189ec; LegacyCfg literals (pass_guarded_sites beside the CB fields), legacy_c.rs if-arm hook order, rule 5h.md, adversarial_never_safe.json and rule_entry_points.rs resolved by hand; no digest moved. Recorded FQ-26 x CB-2 precision interaction registered as CB2-PLANNED-GUARD-NODES. Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on a43d5c274 (raw record private/fq7-gates/full/gate.json): Rust 787 units / 833 summaries, 11335 passed, 0 failed, 25 ignored; provider tests 224 passed, 0 failed, 1 ignored; provider fmt, Clippy, package build/verify exit 0; fmt, Clippy and both reevaluation examples exit 0; Lean 676 audits; Python 933 tests with the one expected Lean-count matrix failure, rerun on the records tip with QUIRIN_LANDING_GATE=1 after regenerating the matrix. land.py publish is owed.",
+  "workspace_tests": 11335,
+  "provider_tests": 224,
+  "python_evidence_validator_tests": 933,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate on a43d5c274 (base 56f0bf31b): Rust 787 units, 11335 passed, 0 failed, 25 ignored; providers 224 passed, 1 ignored; Lean 676 audits; Python 933 with the expected Lean-count matrix failure, rerun after regeneration; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 676
+}

@@ -30,6 +30,7 @@ import QCore.AtomicPublication
 import QCore.AtomicSourceRoute
 import QCore.AuditComposition
 import QCore.BacklogLedger
+import QCore.BareConnectiveNullLeaf
 import QCore.BitCountBuiltins
 import QCore.BitCountEntryPremise
 import QCore.BitCountPaths
@@ -472,6 +473,7 @@ import QCore.PackageTemplateBinding
 import QCore.ParentTeardown
 import QCore.ParenthesisedCallee
 import QCore.ParenthesisedMemberOperand
+import QCore.PassCorrelatedLoop
 import QCore.PipeDesugaring
 import QCore.PlatformSymbolAlias
 import QCore.PluginNeutralOverlap
@@ -688,6 +690,7 @@ import QCore.Transferability
 import QCore.TranslationValidation
 import QCore.TransparentUnionReader
 import QCore.TwoDerivationAdmission
+import QCore.TypeGroupNestedDeclarator
 import QCore.TypeGroupQualifiedPointer
 import QCore.TypeQueryAndScalarForget
 import QCore.TypeQueryPositions
@@ -747,6 +750,7 @@ import QCore.Vectors.FunctionTypedefAbiVectors
 import QCore.Vectors.OtelEncodeFailureWitnessVectors
 import QCore.Vectors.OutlivingStoreRefusalVectors
 import QCore.Vectors.OwnedNullableNullConstantVectors
+import QCore.Vectors.PassCorrelatedLoopVectors
 import QCore.Vectors.PointerTypedefFormalVectors
 import QCore.Vectors.PremiseFlowConsumerVectors
 import QCore.Vectors.ReferenceBodyValidationVectors
@@ -759,6 +763,7 @@ import QCore.Vectors.ScalarStatementFormsVectors
 import QCore.Vectors.StatementExpressionsVectors
 import QCore.Vectors.SwitchConditionalVectors
 import QCore.Vectors.TokenStepAdjacencyVectors
+import QCore.Vectors.TypeGroupNestedDeclaratorVectors
 import QCore.Vectors.TypeQueryAndScalarForgetVectors
 import QCore.Vectors.TypedActualCastSizeofVectors
 import QCore.Vectors.TypedefAliasActualVectors

@@ -272,6 +272,24 @@ fn cast_input(
     }
 }
 
+/// Card R12H-NARROW (rule 12h (3), narrowed to this amendment's table): the
+/// decision input of one explicit cast `node` at a call actual, read exactly
+/// as [`peel_pointer_actual`] reads each link (its class in rule 12h's table,
+/// its result and operand spellings). Hook H-U's place-view table
+/// (`legacy_cast_semantics.rs::place_view_at_actual`) decides with it and
+/// [`admit_pointer_cast_actual`], so the two readers of a cast at a call
+/// actual share one classifier. `None` (no class, no spelling, no operand)
+/// is a refusal.
+pub(crate) fn actual_cast_input(
+    node: &Value,
+    position: ActualPosition,
+) -> Option<PointerCastActualInput> {
+    let class = classify_node(node)?;
+    let to_text = qual(node)?;
+    let from_text = qual(children(node).first()?)?;
+    Some(cast_input(class, from_text, to_text, position))
+}
+
 /// Peel parentheses, value-preserving implicit casts (`LValueToRValue`,
 /// `NoOp`, `BitCast`), and admitted explicit identity-preserving pointer casts
 /// (`CStyleCastExpr`) around a typed call actual.

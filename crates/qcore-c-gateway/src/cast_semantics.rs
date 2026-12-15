@@ -613,11 +613,32 @@ pub(crate) fn tail_transparent(class: ConversionClass) -> bool {
 /// qualifier (`( a * b )`) still makes no group. Every group the base read is
 /// read, and every caller only refuses more through more groups
 /// (`QCore.TypeGroupQualifiedPointer`).
+///
+/// Card **TYPE-GROUP-NESTED-DECLARATOR** (gateway rule 74ua): the group is
+/// the one whose `(` matches `close` (a balanced scan back), so a group
+/// holding parentheses or brackets is read as a whole, and [`type_group`]
+/// reads C11 6.7.7's direct abstract declarator, `_Atomic ( T )`,
+/// `__typeof__ ( … )` and `__attribute__ ( ( … ) )` ([`nested_type_name`]).
+/// For a group with no parenthesis inside, the matching `(` is the nearest
+/// one, so every group the base read is read at the same `(`
+/// (`QCore.TypeGroupNestedDeclarator`).
 pub(crate) fn type_group_open(texts: &[&str], close: usize) -> Option<usize> {
     if texts.get(close) != Some(&")") {
         return None;
     }
-    let open = (0..close).rev().find(|&at| texts[at] == "(")?;
+    let mut depth = 0usize;
+    let open = (0..close).rev().find(|&at| match texts[at] {
+        ")" => {
+            depth += 1;
+            false
+        }
+        "(" if depth == 0 => true,
+        "(" => {
+            depth -= 1;
+            false
+        }
+        _ => false,
+    })?;
     type_group(&texts[open + 1..close]).then_some(open)
 }
 
@@ -644,7 +665,29 @@ pub(crate) const POINTER_QUALIFIERS: &[&str] = &[
 /// a type name `word+ ( * qualifier* )*` (`QCore.TypeGroupQualifiedPointer.
 /// accepts`). The words before the first `*` are the specifier-qualifier
 /// list, read as identifiers as before the card.
+///
+/// Rule 74ua: a group holding a parenthesis, a bracket or a brace is read
+/// by [`nested_type_name`] instead; a group without one keeps exactly this
+/// reading (`QCore.TypeGroupNestedDeclarator.accepts`).
 pub(crate) fn type_group(group: &[&str]) -> bool {
+    if nested_group(group) {
+        return nested_type_name(group);
+    }
+    qualified_pointer_group(group)
+}
+
+/// Rule 74ua: whether `group` holds a parenthesis, a bracket or a brace, so
+/// that rule 74u never read it as a type (`QCore.TypeGroupNestedDeclarator.flat`
+/// is its negation).
+pub(crate) fn nested_group(group: &[&str]) -> bool {
+    group
+        .iter()
+        .any(|text| matches!(*text, "(" | ")" | "[" | "]" | "{" | "}"))
+}
+
+/// Rule 74u's reading of a group with no parenthesis, bracket or brace:
+/// `word+ ( * qualifier* )*` (`QCore.TypeGroupQualifiedPointer.accepts`).
+pub(crate) fn qualified_pointer_group(group: &[&str]) -> bool {
     let words = group.iter().take_while(|text| **text != "*").count();
     words > 0
         && group[..words].iter().all(|text| {
@@ -656,6 +699,159 @@ pub(crate) fn type_group(group: &[&str]) -> bool {
         && group[words..]
             .iter()
             .all(|text| *text == "*" || POINTER_QUALIFIERS.contains(text))
+}
+
+/// Rule 74ua: the `typeof` specifier spellings (C23 6.7.2.5 and GNU's).
+pub(crate) const TYPEOF_SPECIFIERS: &[&str] = &[
+    "typeof",
+    "__typeof",
+    "__typeof__",
+    "typeof_unqual",
+    "__typeof_unqual",
+    "__typeof_unqual__",
+];
+
+/// Rule 74ua: the GNU attribute keyword spellings.
+pub(crate) const ATTRIBUTE_KEYWORDS: &[&str] = &["__attribute__", "__attribute"];
+
+/// Rule 74ua: an identifier spelling, as [`type_group`] reads a word.
+fn type_word(text: &str) -> bool {
+    text.chars()
+        .next()
+        .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+        && text.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+/// Rule 74ua: `tokens` starts just after an opening `(` (`paren`) or `[`;
+/// the tokens after its matching closer, with every `(`/`)` and `[`/`]`
+/// pair inside balanced and of one kind. A brace, a mismatched closer or no
+/// closer is `None` (`QCore.TypeGroupNestedDeclarator.closeGroup`).
+fn after_group<'a, 'b>(tokens: &'b [&'a str], paren: bool) -> Option<&'b [&'a str]> {
+    let mut open = vec![paren];
+    for (at, text) in tokens.iter().enumerate() {
+        match *text {
+            "(" => open.push(true),
+            "[" => open.push(false),
+            ")" | "]" => {
+                if open.pop()? != (*text == ")") {
+                    return None;
+                }
+                if open.is_empty() {
+                    return Some(&tokens[at + 1..]);
+                }
+            }
+            "{" | "}" => return None,
+            _ => {}
+        }
+    }
+    None
+}
+
+/// Rule 74ua: `__attribute__ ( ( … ) )` after its keyword: the tokens after
+/// it (`QCore.TypeGroupNestedDeclarator.attribute`).
+fn after_attribute<'a, 'b>(tokens: &'b [&'a str]) -> Option<&'b [&'a str]> {
+    match tokens {
+        ["(", "(", rest @ ..] => match after_group(rest, true)? {
+            [")", rest @ ..] => Some(rest),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// Rule 74ua: the specifier-qualifier list (C11 6.7.2.1): words, read as
+/// before, and `_Atomic ( type-name )`, a `typeof` specifier over a
+/// non-empty balanced group, and an attribute. A plain word followed by `(`
+/// ends the list, and the `(` starts the declarator
+/// (`QCore.TypeGroupNestedDeclarator.specs`).
+fn after_specifiers<'a, 'b>(mut tokens: &'b [&'a str]) -> Option<&'b [&'a str]> {
+    loop {
+        tokens = match tokens {
+            ["_Atomic", "(", rest @ ..] => match rest {
+                [first, ..] if type_word(first) => match after_declarator(after_specifiers(rest)?)?
+                {
+                    [")", rest @ ..] => rest,
+                    _ => return None,
+                },
+                _ => return None,
+            },
+            [word, "(", rest @ ..] if TYPEOF_SPECIFIERS.contains(word) => match rest {
+                [")", ..] => return None,
+                _ => after_group(rest, true)?,
+            },
+            [word, rest @ ..] if ATTRIBUTE_KEYWORDS.contains(word) => after_attribute(rest)?,
+            [word, rest @ ..] if type_word(word) => rest,
+            _ => return Some(tokens),
+        };
+    }
+}
+
+/// Rule 74ua: C11 6.7.6.1's `pointer` with GNU attributes among each `*`'s
+/// qualifiers; `tokens` itself when it starts with no `*`
+/// (`QCore.TypeGroupNestedDeclarator.afterStars`).
+fn after_pointer<'a, 'b>(mut tokens: &'b [&'a str]) -> &'b [&'a str] {
+    if tokens.first() != Some(&"*") {
+        return tokens;
+    }
+    loop {
+        tokens = match tokens {
+            ["*", rest @ ..] => rest,
+            [word, rest @ ..] if POINTER_QUALIFIERS.contains(word) => rest,
+            [word, rest @ ..] if ATTRIBUTE_KEYWORDS.contains(word) => match after_attribute(rest) {
+                Some(rest) => rest,
+                None => return tokens,
+            },
+            _ => return tokens,
+        };
+    }
+}
+
+/// Rule 74ua: C11 6.7.7's abstract declarator, `pointer_opt
+/// direct-abstract-declarator_opt`, possibly empty: the tokens after it. The
+/// direct declarator's head is a parenthesised non-empty abstract
+/// declarator, or, only after a `pointer`, a `[ … ]` (so `a [ 4 ]` and
+/// `a ( b )`, which read as a subscript and a call, are never read); any
+/// number of balanced `[ … ]` and `( … )` suffixes follow it
+/// (`QCore.TypeGroupNestedDeclarator.declarator`).
+fn after_declarator<'a, 'b>(tokens: &'b [&'a str]) -> Option<&'b [&'a str]> {
+    let rest = after_pointer(tokens);
+    let pointered = rest.len() < tokens.len();
+    let mut rest = match rest {
+        ["(", inner @ ..] => match inner {
+            [")", ..] => return None,
+            _ => match after_declarator(inner)? {
+                [")", rest @ ..] => rest,
+                _ => return None,
+            },
+        },
+        ["[", inner @ ..] if pointered => after_group(inner, false)?,
+        _ => return Some(rest),
+    };
+    loop {
+        rest = match rest {
+            ["(", inner @ ..] => after_group(inner, true)?,
+            ["[", inner @ ..] => after_group(inner, false)?,
+            _ => return Some(rest),
+        };
+    }
+}
+
+/// Rule 74ua: whether `group` (holding a parenthesis, bracket or brace) is
+/// a type name, C11 6.7.7's `specifier-qualifier-list
+/// abstract-declarator_opt` read by [`after_specifiers`] and
+/// [`after_declarator`] to its end, its first token a word
+/// (`QCore.TypeGroupNestedDeclarator.nested`). `( int ( * ) [ 4 ] )`,
+/// `( void ( * ) ( void ) )`, `( long * ( * const ) [ 2 ] )`,
+/// `( _Atomic ( long ) * )`, `( __typeof__ ( p ) )` and
+/// `( long * __attribute__ ( ( aligned ( 8 ) ) ) )` are type groups; a call
+/// `( f ( x ) )`, a subscript `( a [ 0 ] )` and `( a * ( b ) )` are not.
+pub(crate) fn nested_type_name(group: &[&str]) -> bool {
+    match group.first() {
+        Some(first) if type_word(first) => {
+            matches!(after_specifiers(group).and_then(after_declarator), Some([]))
+        }
+        _ => false,
+    }
 }
 
 /// The scalar kinds whose `NoOp` reading is a scalar identity conversion.
@@ -1084,3 +1280,7 @@ mod tests;
 #[cfg(test)]
 #[path = "../tests/unit/cast_semantics_type_group.rs"]
 mod type_group_tests;
+
+#[cfg(test)]
+#[path = "../tests/unit/cast_semantics_nested_declarator.rs"]
+mod nested_declarator_tests;

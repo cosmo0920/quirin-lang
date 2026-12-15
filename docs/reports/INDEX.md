@@ -794,6 +794,14 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-25-owned-nullable-null-constant-actual](fq-25-owned-nullable-null-constant-actual/README.md) | FQ-25: OWNED-NULLABLE-NULL-CONSTANT-ACTUAL |
 
+| [fq-26-bare-connective-null-leaf-refinement](fq-26-bare-connective-null-leaf-refinement/README.md) | FQ-26: BARE-CONNECTIVE-NULL-LEAF-REFINEMENT |
+
+| [fq-27-loop-null-store-after-release](fq-27-loop-null-store-after-release/README.md) | FQ-27: LOOP-NULL-STORE-AFTER-RELEASE |
+
+| [fq-28-pass-correlated-loop-allocation](fq-28-pass-correlated-loop-allocation/README.md) | FQ-28: PASS-CORRELATED-LOOP-ALLOCATION |
+
+| [fq-29-type-group-nested-declarator](fq-29-type-group-nested-declarator/README.md) | FQ-29: a nested abstract declarator is a type group (TYPE-GROUP-NESTED-DECLARATOR) |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |
@@ -805,6 +813,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [fq5-integration](fq5-integration/README.md) | FQ5-INTEGRATION: custody-breakage cards CB-1 to CB-5 |
 
 | [fq6-integration](fq6-integration/README.md) | FQ6-INTEGRATION: five named follow-ups (FQ-21 to FQ-25) |
+
+| [fq7-integration](fq7-integration/README.md) | FQ7-INTEGRATION: R12H-NARROW and FQ-26 to FQ-29 |
 
 | [frame-holder-shadowed-name](archive/language-and-tooling/frame-holder-shadowed-name/README.md) | FRAME-HOLDER-SHADOWED-NAME |
 
@@ -1398,6 +1408,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [r128-integration](r128-integration/README.md) | R128-INTEGRATION: integration decisions for batch r128 |
 
 | [r129-integration](r129-integration/README.md) | R129-INTEGRATION: integration decisions for batch r129 |
+
+| [r12h-narrow-place-view](r12h-narrow-place-view/README.md) | R12H-NARROW: rule 12h (3)'s place-view table narrowed to rule 10k's FL-05 table |
 
 | [r130-cfl-arena-custody](r130-cfl-arena-custody/README.md) | R130-CFL-ARENA-EXT |
 

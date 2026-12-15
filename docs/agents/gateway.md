@@ -842,6 +842,32 @@ admission and scalar forgetting; [report](../reports/w48-bottom-up-batch5/README
     (both bound to Rust by vectors), and that a refused or unrefused leak is
     never `Safe`. [Report](../reports/cb-5-errno-correlation/README.md).
 
+    **Amendment (FQ-26, `BARE-CONNECTIVE-NULL-LEAF-REFINEMENT`): a call-free
+    `if` connective with a null leaf.** The whole-condition route admits a
+    call-free connective such as `!p && n` as a custody-neutral operand and
+    keeps both edges unrefined, so `if (!p && n) return; if (!p) return;
+    k_free(p);` accused a leak no path has, while `unlikely(!p) && n` was
+    decided through this rule's edges. Where an `if` condition was admitted
+    that way, is no single null or distinct test (each keeps its route), has
+    no cell-protocol guard step, and is lexically pure (no call, assignment,
+    increment, decrement, comma or brace), the condition is handed to this
+    rule's desugaring unchanged; its plan replaces the neutral reading only
+    when every node is a `BranchOnNull` or a `NoOp` and at least one is a
+    `BranchOnNull`. Otherwise the probe state is restored and the neutral
+    reading stands. Each null leaf then refines its pointer on the edges it
+    decides, exactly as the bare `if (!p)` does; a neutral leaf refines
+    nothing. Loop, `for`, `do`-`while` and switch positions are unchanged
+    (follow-up `BARE-CONNECTIVE-NULL-LEAF-LOOP-POSITIONS`). The `return C ?
+    E1 : E2;` half of the follow-up was already decided by rule 114.
+    `QCore.BareConnectiveNullLeaf` proves that the plan decides exactly the
+    leaves C evaluates, in order and with their values, that every edge fact
+    is the leaf's value on the execution (so a null edge's refinement is true
+    of the concrete pointer and drops no execution), that the plan leaves by
+    C's exit, and that each admission premise refuses on its own, with the
+    admission vector bound in Rust (`bare_connective_null_leaf.rs`);
+    extraction and correspondence remain premises 28.
+    [Report](../reports/fq-26-bare-connective-null-leaf-refinement/README.md).
+
 <a id="constraint-5i"></a>
 
 5i. **An assignment's destination is its whole left-hand side.**
@@ -1872,6 +1898,8 @@ decided with no identity refusal; every other unknown binding keeps it.
     laundered through `void *`) stays refused; any refused link leaves the
     whole chain unpeeled.
     [Report](../reports/fl-05-w44-call-argument-untyped-actual/README.md).
+    [Rule 12h](#constraint-12h) (3)'s hook H-U removes a member-place view at
+    a call actual only where this table admits it (R12H-NARROW).
     **Amendment (K6-RETURN-IDENTITY-CAST): (2)'s value through an identity
     cast.** A top-level explicit cast of the returned value (through
     parentheses) that [rule 12h](#constraint-12h) classes as `qualifier`,
@@ -5842,6 +5870,67 @@ own anchor here.
     `unknown_publication_carries_single_graph`);
     [report](../reports/archive/gateway-and-clang/cg29-execution-coverage-and-reclamation/README.md).
 
+<a id="constraint-11aa"></a>
+
+11aa. **A re-acquisition only a counted loop's first pass runs is named, not
+    accused.** Card **FQ-28** (`PASS-CORRELATED-LOOP-ALLOCATION`), a refinement
+    of [rule 11a](#constraint-11a)'s shift. The flow does not relate a test on a
+    loop counter to the pass, so in
+    `for (pass = 0; pass < 2; pass++) { … if (pass == 0) d = safe = alloc(); }`
+    (librdkafka `rd_kafka_sasl_safe_string`, `rdkafka_sasl_scram.c:214-249`)
+    the abstract second pass re-acquired the site over a live generation only
+    bindings held, rule 11a shifted without refusing, and the overwritten
+    bindings reported a provisional leak no execution has. The premises, each
+    positive (`crate::pass_correlated_loop::guarded`; parser half in
+    `legacy_pass_correlated_loop.rs`, carried on
+    `LegacyCfg::pass_guarded_sites`):
+
+    * the `for` header is `V = 0; V < N; V++` (or `++V`, or `int V = 0`) with
+      `N` an integer literal no greater than 127 (`pass_header`), so `V + 1`
+      is representable in every integer type and `V` never returns to `0`;
+    * `V` is frame-protected (no `&V`, not `static`, not file scope) and the
+      loop body never writes it (`may_write_names`);
+    * the loop lies inside no other loop, and the function body spells no
+      `goto`, `setjmp`/`longjmp` family name, `volatile` or `asm`
+      (`body_admits`);
+    * the acquisition site is produced in the true arm of an `if` whose
+      condition is exactly `V == 0`, `0 == V` or `!V` (`first_pass_test`), with
+      no loop between the counted loop and the test, nor between the test and
+      the site (sites are numbered in source order, so the arm's sites are the
+      range the parser's counter advanced over, minus every range a nested
+      loop body produced).
+
+    At a re-acquisition of such a site, when the current generation, the
+    previous one or the older summary may be live and rule 11a's decision does
+    not already refuse (`uncorrelated`), the shift reports `Unsupported`
+    `loop re-acquisition: only the counted loop's first pass runs the
+    acquisition, and the passes are not correlated` and marks the
+    possibly-live generation (under its shifted identity) unresolved.
+    `refused_reacquisitions` reads the combined decision (`refuses`, monotone),
+    so [rule 42](#constraint-42) withdraws the earlier generation's leak under
+    either refusal. **Fail-closed**: the rule only adds a refusal; it removes
+    no identity, discharges no obligation and never moves a verdict to `Safe`.
+    A first-pass site whose earlier generation is released (`if (pass == 0) {
+    p = alloc(); free(p); }`) is not refused and keeps its verdict. **Do not**
+    read a non-zero start, another test (`pass == 1`), a name or larger bound,
+    a written index, an enclosing loop, a loop around the acquisition inside
+    the arm, or a jump as first-pass; those keep rule 11a's reading. Following
+    the one object precisely (bounding the allocation to one pass, and the
+    snappy `pass == 1` shape) is
+    `LOOP-GENERATION-COUNTER-CORRELATION`. Premises stated, not proved: the
+    token readers, the loop depth and site ranges of the parser, and that a
+    declined parser probe's recorded sites only add refusals (trust boundary
+    28). `QCore.PassCorrelatedLoop` (`guarded_iff_every_premise`,
+    `the_first_pass_test_runs_at_most_once`, `the_increment_never_wraps`,
+    `an_unguarded_site_is_rule_11a`, `the_rule_only_adds_refusals`,
+    `a_fresh_acquisition_is_never_refused`,
+    `a_released_earlier_generation_is_not_refused`,
+    `a_guarded_live_reacquisition_is_refused`, `refuses_iff`,
+    `the_refusal_is_monotone`, `the_scram_shape_is_refused`), bound through
+    `tests/vectors/pass_correlated_loop.vectors.json`;
+    `crates/qcore-c-gateway/tests/pass_correlated_loop.rs` and its verdict
+    lock; [report](../reports/fq-28-pass-correlated-loop-allocation/README.md).
+
 <a id="constraint-11qc"></a>
 
 11qc. **An acquisition under a test that a later test of the same unchanged
@@ -6249,6 +6338,23 @@ own anchor here.
     `only_a_call_actual_is_uncast`, `a_qualified_view_is_kept`,
     `a_removed_view_is_the_place`), bound to `PLACE_VIEW_VECTORS`;
     [report](../reports/archive/gateway-and-clang/cg10-indirect-access-sole-residuals-r3/README.md).
+    **AMENDED (R12H-NARROW):** round 3's member-place view is removed only
+    where [rule 10k](#constraint-10k)'s FL-05 table admits the cast at a call
+    actual, decided by the same classifier
+    (`typed_actual_cast_sizeof::{actual_cast_input,
+    admit_pointer_cast_actual}`, read at `Borrowed`): a `byte-view`,
+    `typed-view` or `qualifier` with no `volatile`/`_Atomic` pointee on
+    either side and a positively classified pointee. A `punned-view`, a
+    `union`, an opaque or untagged record typedef, a pointer or a function
+    pointee keeps the cast and the older answer, so `struct t *t` and
+    `t_t *t` both refuse `d_len((mtx_t *)t->data)` and
+    `d_len((int *)t->next)`. The narrowing only removes admissions; the
+    plain-name removal above is unchanged. `QCore.CastActualPlace`
+    (`the_table_is_the_typed_actual_table`,
+    `a_punned_view_is_never_removed`,
+    `an_unclassified_pointee_is_never_removed`,
+    `the_narrowed_table_refines_round_3`);
+    [report](../reports/r12h-narrow-place-view/README.md).
 
 <a id="constraint-12i"></a>
 
@@ -13138,6 +13244,13 @@ that only when every arriving edge has it.
     `the_rule_moves_no_verdict_to_safe`), bound to `WITHDRAW_VECTORS` and the
     fixtures' verdicts (`SHAPE_VECTORS`, `tests/loop_reacquisition_leak.rs`);
     [report](../reports/archive/language-and-tooling/loop-reacquisition-leak-accusation/README.md).
+    **Amended by card FQ-28** ([rule 11aa](#constraint-11aa)): the refusal
+    rule 11aa reports at a counted loop's first-pass site is that site's
+    refused re-acquisition too. `refused_reacquisitions` reads rule 11aa's
+    combined decision (`pass_correlated_loop::refuses`, which contains rule
+    11a's and is monotone), and the reported-at test accepts either
+    description; a current generation's report is still published, and the
+    function stays `Unknown`.
 
 <a id="constraint-43"></a>
 
@@ -16029,8 +16142,8 @@ through `ampersand_runs`.
     `volatile`, `restrict` and `_Atomic`, their GNU spellings and Clang's
     nullability qualifiers. A word after a `*` that is no qualifier
     (`( a * b )`) still makes no group, and so do a nested declarator group
-    (`( char ( * ) [ 4 ] )`), `_Atomic ( T )` and an attribute (registered
-    follow-up). Every group the base read is read. **Direction.** Each
+    (`( char ( * ) [ 4 ] )`), `_Atomic ( T )` and an attribute (read since
+    [rule 74ua](#constraint-74ua)). Every group the base read is read. **Direction.** Each
     reader only refuses more through more groups: rule 12h(4)'s member and
     subscript count and rule 74m's through count only grow, so a root
     admitted at a count of zero or one was admitted at the base, and rule
@@ -16396,6 +16509,62 @@ through `ampersand_runs`.
     `the_readings_differ_exactly_by_the_destructor`,
     `withheld_summary_never_decides`); `tests/untracked_member_store.rs`
     (verdict lock); [report](../reports/cb-3-variant-adoption/README.md).
+
+<a id="constraint-74ua"></a>
+
+74ua. **A nested abstract declarator is a type group.** Card
+    TYPE-GROUP-NESTED-DECLARATOR, amending [rule 74u](#constraint-74u)'s
+    `type_group_open` and so every reader of it (rule 12h(4)'s member count,
+    [rule 74m](#constraint-74m)'s starred count, [rule 74r](#constraint-74r)'s
+    starred base, [rule 74t](#constraint-74t)'s walk back,
+    [rule 74w](#constraint-74w)'s, [rule 74x](#constraint-74x)'s and
+    [rule 74y](#constraint-74y)'s widening walks and rule 74x's cast arm). At
+    the base the detector took the nearest `(` before the `)`, so a group
+    holding parentheses or brackets found its inner group, which is no type
+    name: `* * ( T * ( * ) [ 4 ] ) p` made no base of an untracked `p` and
+    `* ( T * ( * ) [ 4 ] ) q - > f` admitted a may-bind `q` with a count of
+    zero, the admitting direction rule 74u closed for qualifiers. The detector
+    now takes the `(` whose balanced scan back matches the `)` (the nearest
+    one for a group with no parenthesis inside, so every group the base read
+    is read at the same `(`), and a group holding a parenthesis, bracket or
+    brace is read by `cast_semantics::nested_type_name`: a specifier list of
+    words, `_Atomic ( type-name )`, a `typeof` specifier
+    (`TYPEOF_SPECIFIERS`) over a non-empty balanced group and attributes
+    (`ATTRIBUTE_KEYWORDS`, `( ( … ) )`), then an abstract declarator: a
+    `pointer` whose `*`s carry `POINTER_QUALIFIERS` and attributes, then a
+    direct abstract declarator whose head is a parenthesised non-empty
+    abstract declarator, or a `[ … ]` after a `pointer`, followed by any
+    number of balanced `[ … ]` and `( … )` suffixes; the whole group must be
+    read and its first token must be a word. A brace or an unbalanced or
+    mismatched group is none. A group with no parenthesis, bracket or brace
+    keeps rule 74u's reading exactly. **No expression is read as a type.**
+    A word directly followed by `[` or `(` (`( a [ 0 ] )`, `( f ( x ) )`,
+    `( f ( ) )`) and a `*` directly followed by a `( … )` that is no
+    declarator (`( a * ( b ) )`) are not read, so a newly read group has a
+    keyword-led group (`_Atomic`, `typeof`, an attribute), a `( * … )` or
+    `( ( … ) )` holding no operand, or a `* [`, none of which C reads as an
+    expression. **Direction.** Each count, base and walk only refuses more
+    through more groups. Rule 74x's cast arm is the one reading through a
+    group that admits more (an unread cast arm is unclassified and refuses),
+    so `arm_roots` reads only through a group `cast_semantics::nested_group`
+    rejects, exactly rule 74u's groups, and keeps the base's refusal for a
+    nested one.
+    **Reach.** End to end no verdict moves: family S reads the group's own
+    words as roots (rule 74r's `cast_type_word` reads no nested group), and a
+    word or `)` followed by `(` is read as a call, so every such `return`
+    keeps its refusal; the change closes the unit-level gap. **Do not** read
+    a cast arm through a nested group without a proof that the admission is
+    sound, read a word followed by `[` or `(`, or a `*` followed by a
+    non-declarator `( … )`, as a declarator, or drop the matching-`(` scan.
+    Premises stated, not proved: the token classes, each walk's steps, and
+    that no newly read group is also a C expression (trust boundary 28).
+    `QCore.TypeGroupNestedDeclarator` (`old_is_flat`, `flat_reads_as_before`,
+    `old_le_new`, `count_mono`, `through_mono`, `the_fix_only_refuses_more`,
+    `opened_mono`, `accessed_mono`, `walk_mono`, `the_arm_reads_as_before`,
+    `nested_only_refuses_more`, `old_misses_the_nested_group`,
+    `a_member_root_through_the_nested_group_refuses`), bound by
+    `tests/vectors/type_group_nested_declarator.vectors.json`;
+    [report](../reports/fq-29-type-group-nested-declarator/README.md).
 
 <a id="constraint-74va"></a>
 

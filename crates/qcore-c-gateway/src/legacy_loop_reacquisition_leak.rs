@@ -83,13 +83,22 @@ impl Deferred {
             return;
         }
         let refused = super::loop_generations_route::refused_reacquisitions(cfg, incoming);
+        // Card FQ-28 (rule 11aa): rule 11aa's refusal is a refused
+        // re-acquisition too.
         let reported_at = |line: usize| {
-            diagnostics.contains(&LegacyDiagnostic {
-                function: cfg.function.clone(),
-                line,
-                kind: LegacyDiagnosticKind::Unsupported {
-                    description: super::loop_generations_route::SHIFT_REFUSED.to_owned(),
-                },
+            [
+                super::loop_generations_route::SHIFT_REFUSED,
+                crate::pass_correlated_loop::PASS_UNCORRELATED,
+            ]
+            .into_iter()
+            .any(|description| {
+                diagnostics.contains(&LegacyDiagnostic {
+                    function: cfg.function.clone(),
+                    line,
+                    kind: LegacyDiagnosticKind::Unsupported {
+                        description: description.to_owned(),
+                    },
+                })
             })
         };
         let mut published = Vec::new();

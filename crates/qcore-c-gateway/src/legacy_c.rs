@@ -212,6 +212,12 @@ pub use descriptor_custody::ValidityFact;
 #[path = "legacy_condition_desugar.rs"]
 mod condition_desugar;
 
+// Card FQ-26 (BARE-CONNECTIVE-NULL-LEAF-REFINEMENT, rule 5h amended): a
+// call-free `if` connective with a null leaf, lowered through rule 5h's
+// edges where the whole-condition route admitted it as neutral. One thin hook.
+#[path = "legacy_bare_connective_null_leaf.rs"]
+mod bare_connective_null_leaf_route;
+
 // Card AG3-CONDITION-RETURN-CALLS (gateway rule 63): a residual read beside
 // identity calls and an uncontracted call's named refusal, asked at each
 // controlling-expression position after rule 5h answered no plan (one thin
@@ -346,6 +352,11 @@ mod loop_generations_route;
 // refusal. The hooks below naming the card are thin.
 #[path = "legacy_loop_reacquisition_leak.rs"]
 mod loop_reacquisition_leak_route;
+
+// Card FQ-28 (rule 11aa): a counted loop's first-pass acquisition is named as
+// an uncorrelated re-acquisition. The hooks below naming the card are thin.
+#[path = "legacy_pass_correlated_loop.rs"]
+mod pass_correlated_loop_route;
 
 // Card NULLABLE-GUARDED-RELEASE (rule 74c): a leak claim must hold at the
 // settled exit; a refused effect is evidence of neither a discharge nor a
@@ -1616,6 +1627,11 @@ pub struct LegacyCfg {
     /// every body with no admitted scalar observation. Derived from source.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub scalar_observations: BTreeMap<LegacyNodeId, crate::scalar_accessor_condition::Observation>,
+    /// Card **FQ-28** (rule 11aa): the acquisition sites only a counted
+    /// loop's first pass runs (`legacy_pass_correlated_loop.rs`). Derived
+    /// from source; empty (and omitted) wherever no premise set holds.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub pass_guarded_sites: BTreeSet<usize>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -4708,6 +4724,7 @@ fn build_function_cfg_unscoped(
         sizeof_operands,
         alias_record_bases,
         element_lowerings: 0,
+        pass_loops: Default::default(),
         descriptor_names,
         cell_witness_names,
         result_witness_names,
@@ -4800,6 +4817,8 @@ fn build_function_cfg_unscoped(
     }
     let publications = relational_refusal::carry(publications, &parser.refused_tests.borrow());
     let (mut cfg, guard_nodes) = CfgBuilder::build(function, &statements, publications);
+    // Card FQ-28 (rule 11aa): the first-pass acquisition sites.
+    cfg.pass_guarded_sites = std::mem::take(&mut parser.pass_loops.guarded);
     // Card CG25-RESOURCE-KINDS (rule 11v): no in-place effect is dropped by a
     // route that lowered its call without the object's place.
     in_place_custody::verify_cfg(&mut cfg);
@@ -5766,6 +5785,8 @@ struct Parser<'a> {
     /// the classifier has lowered so far. A counted loop is recognised only
     /// around a body that lowered at least one, so no other loop's CFG changes.
     element_lowerings: usize,
+    /// Card **FQ-28** (rule 11aa): the first-pass acquisition sites.
+    pass_loops: pass_correlated_loop_route::PassLoops,
     /// Card **W43-DESCRIPTOR-RESOURCE-TRACKING**: the names of this body that
     /// may hold a tracked integer-carried identity. Empty in every environment
     /// that declares no integer-kinded result, which makes every rule reading
@@ -6154,7 +6175,23 @@ impl Parser<'_> {
                 // of a record with a declared cell protocol; a desugared plan
                 // reads it on its one deciding node.
                 let cell_test = self.cell_test_step(&condition, line);
+                // Card FQ-26 (rule 5h amended): a call-free connective the
+                // whole-condition route admitted as neutral, with a null
+                // leaf, decides through rule 5h's edges.
+                let condition_plan = match condition_plan {
+                    None if cell_test.is_none() => self.bare_connective_null_plan(
+                        &condition,
+                        condition_supported,
+                        null_condition.is_some() || distinct_condition.is_some(),
+                    ),
+                    other => other,
+                };
+                // Card FQ-28 (rule 11aa).
+                let pass_test = self.is_pass_test(&condition).then_some(self.next_site);
                 let then_body = self.parse_statement_body()?;
+                if let Some(first) = pass_test {
+                    self.note_pass_test(first);
+                }
                 let else_body = if self.text() == Some("else") {
                     self.cursor += 1;
                     self.parse_statement_body()?
@@ -6214,7 +6251,7 @@ impl Parser<'_> {
                             refused,
                         )
                     });
-                let body = self.parse_statement_body()?;
+                let body = self.parse_loop_body()?;
                 Ok(Statement::While {
                     line,
                     writes: self.expression_writes(&condition),
@@ -6297,7 +6334,11 @@ impl Parser<'_> {
                             refused,
                         )
                     });
-                let body = self.parse_statement_body()?;
+                // Card FQ-28 (rule 11aa).
+                let pass_frame = self.enter_pass_loop(&init, &condition, &increment);
+                let body = self.parse_loop_body();
+                self.leave_pass_loop(pass_frame, body.is_ok());
+                let body = body?;
                 let body_end = self.cursor;
                 // Card W45-PARENTHESISED-CALLEE: a clause whose stripped
                 // spelling lost its groups is never admitted from it.
@@ -6375,7 +6416,7 @@ impl Parser<'_> {
             }
             Some("do") => {
                 self.cursor += 1;
-                let body = self.parse_statement_body()?;
+                let body = self.parse_loop_body()?;
                 if self.text() != Some("while") {
                     return Err(line);
                 }

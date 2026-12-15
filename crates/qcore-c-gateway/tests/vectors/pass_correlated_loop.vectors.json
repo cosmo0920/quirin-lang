@@ -1,0 +1,763 @@
+{
+  "lean_audit": "AuditPassCorrelatedLoop.lean",
+  "lean_module": "QCore.PassCorrelatedLoop",
+  "module": "pass_correlated_loop",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "present"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "previous_live"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "previous_held"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "previous_unresolved"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "older_live"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "older_held"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "older_unresolved"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "current_live"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "guarded"
+        }
+      ],
+      "lean_fn": "uncorrelated",
+      "lean_output_type": "Bool",
+      "name": "uncorrelated",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "absent_guarded",
+          "input": {
+            "current_live": false,
+            "guarded": true,
+            "older_held": false,
+            "older_live": false,
+            "older_unresolved": false,
+            "present": false,
+            "previous_held": false,
+            "previous_live": false,
+            "previous_unresolved": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "absent_live_bits_guarded",
+          "input": {
+            "current_live": true,
+            "guarded": true,
+            "older_held": true,
+            "older_live": true,
+            "older_unresolved": false,
+            "present": false,
+            "previous_held": true,
+            "previous_live": true,
+            "previous_unresolved": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "scram_first_reacquisition_guarded",
+          "input": {
+            "current_live": true,
+            "guarded": true,
+            "older_held": false,
+            "older_live": false,
+            "older_unresolved": false,
+            "present": true,
+            "previous_held": false,
+            "previous_live": false,
+            "previous_unresolved": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "scram_first_reacquisition_unguarded",
+          "input": {
+            "current_live": true,
+            "guarded": false,
+            "older_held": false,
+            "older_live": false,
+            "older_unresolved": false,
+            "present": true,
+            "previous_held": false,
+            "previous_live": false,
+            "previous_unresolved": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "scram_later_reacquisition_guarded",
+          "input": {
+            "current_live": true,
+            "guarded": true,
+            "older_held": false,
+            "older_live": false,
+            "older_unresolved": false,
+            "present": true,
+            "previous_held": false,
+            "previous_live": true,
+            "previous_unresolved": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "scram_later_reacquisition_unguarded",
+          "input": {
+            "current_live": true,
+            "guarded": false,
+            "older_held": false,
+            "older_live": false,
+            "older_unresolved": false,
+            "present": true,
+            "previous_held": false,
+            "previous_live": true,
+            "previous_unresolved": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "older_live_guarded",
+          "input": {
+            "current_live": false,
+            "guarded": true,
+            "older_held": false,
+            "older_live": true,
+            "older_unresolved": false,
+            "present": true,
+            "previous_held": false,
+            "previous_live": false,
+            "previous_unresolved": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "both_live_guarded",
+          "input": {
+            "current_live": false,
+            "guarded": true,
+            "older_held": false,
+            "older_live": true,
+            "older_unresolved": false,
+            "present": true,
+            "previous_held": false,
+            "previous_live": true,
+            "previous_unresolved": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "released_earlier_guarded",
+          "input": {
+            "current_live": false,
+            "guarded": true,
+            "older_held": false,
+            "older_live": false,
+            "older_unresolved": false,
+            "present": true,
+            "previous_held": false,
+            "previous_live": false,
+            "previous_unresolved": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "released_earlier_unresolved_guarded",
+          "input": {
+            "current_live": false,
+            "guarded": true,
+            "older_held": false,
+            "older_live": false,
+            "older_unresolved": true,
+            "present": true,
+            "previous_held": false,
+            "previous_live": false,
+            "previous_unresolved": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "held_previous_guarded",
+          "input": {
+            "current_live": true,
+            "guarded": true,
+            "older_held": false,
+            "older_live": false,
+            "older_unresolved": false,
+            "present": true,
+            "previous_held": true,
+            "previous_live": true,
+            "previous_unresolved": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "held_previous_unguarded",
+          "input": {
+            "current_live": true,
+            "guarded": false,
+            "older_held": false,
+            "older_live": false,
+            "older_unresolved": false,
+            "present": true,
+            "previous_held": true,
+            "previous_live": true,
+            "previous_unresolved": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "unresolved_mix_guarded",
+          "input": {
+            "current_live": false,
+            "guarded": true,
+            "older_held": false,
+            "older_live": false,
+            "older_unresolved": true,
+            "present": true,
+            "previous_held": false,
+            "previous_live": true,
+            "previous_unresolved": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "unresolved_mix_unguarded",
+          "input": {
+            "current_live": false,
+            "guarded": false,
+            "older_held": false,
+            "older_live": false,
+            "older_unresolved": true,
+            "present": true,
+            "previous_held": false,
+            "previous_live": true,
+            "previous_unresolved": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "present_nothing_unguarded",
+          "input": {
+            "current_live": false,
+            "guarded": false,
+            "older_held": false,
+            "older_live": false,
+            "older_unresolved": false,
+            "present": true,
+            "previous_held": false,
+            "previous_live": false,
+            "previous_unresolved": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "older_live_unguarded",
+          "input": {
+            "current_live": false,
+            "guarded": false,
+            "older_held": false,
+            "older_live": true,
+            "older_unresolved": false,
+            "present": true,
+            "previous_held": false,
+            "previous_live": false,
+            "previous_unresolved": false
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "present"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "previous_live"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "previous_held"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "previous_unresolved"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "older_live"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "older_held"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "older_unresolved"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "current_live"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "guarded"
+        }
+      ],
+      "lean_fn": "refuses",
+      "lean_output_type": "Bool",
+      "name": "refuses",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "absent_guarded",
+          "input": {
+            "current_live": false,
+            "guarded": true,
+            "older_held": false,
+            "older_live": false,
+            "older_unresolved": false,
+            "present": false,
+            "previous_held": false,
+            "previous_live": false,
+            "previous_unresolved": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "absent_live_bits_guarded",
+          "input": {
+            "current_live": true,
+            "guarded": true,
+            "older_held": true,
+            "older_live": true,
+            "older_unresolved": false,
+            "present": false,
+            "previous_held": true,
+            "previous_live": true,
+            "previous_unresolved": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "scram_first_reacquisition_guarded",
+          "input": {
+            "current_live": true,
+            "guarded": true,
+            "older_held": false,
+            "older_live": false,
+            "older_unresolved": false,
+            "present": true,
+            "previous_held": false,
+            "previous_live": false,
+            "previous_unresolved": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "scram_first_reacquisition_unguarded",
+          "input": {
+            "current_live": true,
+            "guarded": false,
+            "older_held": false,
+            "older_live": false,
+            "older_unresolved": false,
+            "present": true,
+            "previous_held": false,
+            "previous_live": false,
+            "previous_unresolved": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "scram_later_reacquisition_guarded",
+          "input": {
+            "current_live": true,
+            "guarded": true,
+            "older_held": false,
+            "older_live": false,
+            "older_unresolved": false,
+            "present": true,
+            "previous_held": false,
+            "previous_live": true,
+            "previous_unresolved": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "scram_later_reacquisition_unguarded",
+          "input": {
+            "current_live": true,
+            "guarded": false,
+            "older_held": false,
+            "older_live": false,
+            "older_unresolved": false,
+            "present": true,
+            "previous_held": false,
+            "previous_live": true,
+            "previous_unresolved": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "older_live_guarded",
+          "input": {
+            "current_live": false,
+            "guarded": true,
+            "older_held": false,
+            "older_live": true,
+            "older_unresolved": false,
+            "present": true,
+            "previous_held": false,
+            "previous_live": false,
+            "previous_unresolved": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "both_live_guarded",
+          "input": {
+            "current_live": false,
+            "guarded": true,
+            "older_held": false,
+            "older_live": true,
+            "older_unresolved": false,
+            "present": true,
+            "previous_held": false,
+            "previous_live": true,
+            "previous_unresolved": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "released_earlier_guarded",
+          "input": {
+            "current_live": false,
+            "guarded": true,
+            "older_held": false,
+            "older_live": false,
+            "older_unresolved": false,
+            "present": true,
+            "previous_held": false,
+            "previous_live": false,
+            "previous_unresolved": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "released_earlier_unresolved_guarded",
+          "input": {
+            "current_live": false,
+            "guarded": true,
+            "older_held": false,
+            "older_live": false,
+            "older_unresolved": true,
+            "present": true,
+            "previous_held": false,
+            "previous_live": false,
+            "previous_unresolved": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "held_previous_guarded",
+          "input": {
+            "current_live": true,
+            "guarded": true,
+            "older_held": false,
+            "older_live": false,
+            "older_unresolved": false,
+            "present": true,
+            "previous_held": true,
+            "previous_live": true,
+            "previous_unresolved": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "held_previous_unguarded",
+          "input": {
+            "current_live": true,
+            "guarded": false,
+            "older_held": false,
+            "older_live": false,
+            "older_unresolved": false,
+            "present": true,
+            "previous_held": true,
+            "previous_live": true,
+            "previous_unresolved": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "unresolved_mix_guarded",
+          "input": {
+            "current_live": false,
+            "guarded": true,
+            "older_held": false,
+            "older_live": false,
+            "older_unresolved": true,
+            "present": true,
+            "previous_held": false,
+            "previous_live": true,
+            "previous_unresolved": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "unresolved_mix_unguarded",
+          "input": {
+            "current_live": false,
+            "guarded": false,
+            "older_held": false,
+            "older_live": false,
+            "older_unresolved": true,
+            "present": true,
+            "previous_held": false,
+            "previous_live": true,
+            "previous_unresolved": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "present_nothing_unguarded",
+          "input": {
+            "current_live": false,
+            "guarded": false,
+            "older_held": false,
+            "older_live": false,
+            "older_unresolved": false,
+            "present": true,
+            "previous_held": false,
+            "previous_live": false,
+            "previous_unresolved": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "older_live_unguarded",
+          "input": {
+            "current_live": false,
+            "guarded": false,
+            "older_held": false,
+            "older_live": true,
+            "older_unresolved": false,
+            "present": true,
+            "previous_held": false,
+            "previous_live": false,
+            "previous_unresolved": false
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "header"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "protected"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "unwritten"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "outermost"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "body_admits"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "first_pass_arm"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "no_inner_loop"
+        }
+      ],
+      "lean_fn": "guarded",
+      "lean_output_type": "Bool",
+      "name": "guarded",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "all_premises",
+          "input": {
+            "body_admits": true,
+            "first_pass_arm": true,
+            "header": true,
+            "no_inner_loop": true,
+            "outermost": true,
+            "protected": true,
+            "unwritten": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "without_header",
+          "input": {
+            "body_admits": true,
+            "first_pass_arm": true,
+            "header": false,
+            "no_inner_loop": true,
+            "outermost": true,
+            "protected": true,
+            "unwritten": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "without_protected",
+          "input": {
+            "body_admits": true,
+            "first_pass_arm": true,
+            "header": true,
+            "no_inner_loop": true,
+            "outermost": true,
+            "protected": false,
+            "unwritten": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "without_unwritten",
+          "input": {
+            "body_admits": true,
+            "first_pass_arm": true,
+            "header": true,
+            "no_inner_loop": true,
+            "outermost": true,
+            "protected": true,
+            "unwritten": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "without_outermost",
+          "input": {
+            "body_admits": true,
+            "first_pass_arm": true,
+            "header": true,
+            "no_inner_loop": true,
+            "outermost": false,
+            "protected": true,
+            "unwritten": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "without_body_admits",
+          "input": {
+            "body_admits": false,
+            "first_pass_arm": true,
+            "header": true,
+            "no_inner_loop": true,
+            "outermost": true,
+            "protected": true,
+            "unwritten": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "without_first_pass_arm",
+          "input": {
+            "body_admits": true,
+            "first_pass_arm": false,
+            "header": true,
+            "no_inner_loop": true,
+            "outermost": true,
+            "protected": true,
+            "unwritten": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "without_no_inner_loop",
+          "input": {
+            "body_admits": true,
+            "first_pass_arm": true,
+            "header": true,
+            "no_inner_loop": false,
+            "outermost": true,
+            "protected": true,
+            "unwritten": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "no_premise",
+          "input": {
+            "body_admits": false,
+            "first_pass_arm": false,
+            "header": false,
+            "no_inner_loop": false,
+            "outermost": false,
+            "protected": false,
+            "unwritten": false
+          }
+        }
+      ]
+    }
+  ]
+}
