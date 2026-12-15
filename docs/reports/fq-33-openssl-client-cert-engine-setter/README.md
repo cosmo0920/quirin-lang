@@ -266,3 +266,14 @@ The targeted checks run before the gate follow.
 | provider clippy (Linux, Windows MSVC target) | `cargo clippy --manifest-path providers/Cargo.toml -p quirin-provider-openssl --all-targets [--target x86_64-pc-windows-msvc] -- -D warnings` | 0 / 0 | `clippy-linux-provider.log`, `clippy-win-provider.log` |
 | fmt (root, providers) | `cargo fmt --all -- --check` | 0 / 0 | |
 | amendments, report hygiene | `apply_amendments.py … --check`, `check_report_hygiene.py` | 0 / 0 | |
+
+## Integration fix (FQ8)
+
+`proof/QCore/PremiseFormula.lean`'s OpenSSL section header still counted
+the names and statements from before this card. With FQ-31 and FQ-32 merged,
+it now reads nine names and twelve statements. This card adds the
+`openssl_builtin_engine_functions` name and its statement, and the loaded
+module premise's engine statement. This is a comment only. The merged
+binding total in `premise_formula.rs` is 124 (FQ-31 +7, FQ-32 +4, this card
++2, FQ-34 +3, over 108). The merged `SLOTS.len()` is 89: FQ-32's CT slot and
+this card's init slot.
