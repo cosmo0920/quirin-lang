@@ -184,6 +184,45 @@ fn unused_buffer_route_bindings_are_discarded_and_build() {
     }
 }
 
+/// Card `FQ-39` (follow-up `BUFFER-UNUSED-BIND-WERROR`, recorded by
+/// `OWNED-FIELD-ROUTE-REACH` before this file's discard scan landed): every
+/// binding form that follow-up names — the plain `let`, the copy bind, the
+/// extent read and the byte read — left unread at the top level of a plain
+/// `source.buffer.v1` program is discarded with its own `(void)`, the binding
+/// it copies from is not (the copy reads it), and an acquisition read only by
+/// its `drop` emits no scalar at all. The program builds under `-Werror` and
+/// prints its reference stream.
+#[cfg(unix)]
+#[test]
+fn every_unused_binding_form_the_follow_up_names_is_discarded_and_builds() {
+    let source = "#import std.buffer;\n#import std.fmt;\n#import std.io;\nfn main() -> unit effects { io, alloc, mut } {\n    let b = bytes(4);\n    let c = bytes(2);\n    b[0] = 1;\n    let n = 5;\n    let m = n;\n    let e = extent(b);\n    let x = b[0];\n    print dec 7;\n    drop c;\n    drop b;\n    return;\n}\n";
+    let label = "BUFFER-UNUSED-BIND-WERROR";
+    let m = admitted(source);
+    let (out, err) = streams(&m.extern_observation.clone().unwrap_or_default());
+    assert_eq!(out, "7\n", "{label}: the reference");
+    let c = m.c_source.clone().unwrap();
+    for discarded in ["s_m", "s_e", "s_x"] {
+        assert_eq!(
+            c.matches(&format!("(void) {discarded};")).count(),
+            1,
+            "{label}: exactly one discard of {discarded}\n{c}"
+        );
+    }
+    for read in ["s_n", "b_b", "b_c"] {
+        assert!(
+            !c.contains(&format!("(void) {read};")),
+            "{label}: {read} is read, so it is not discarded\n{c}"
+        );
+    }
+    for (run_out, run_err, status) in run(&c, label) {
+        assert_eq!(
+            (run_out.as_str(), run_err.as_str(), status),
+            (out.as_str(), err.as_str(), Some(0)),
+            "{label}"
+        );
+    }
+}
+
 /// A binding read later gets no discard, so a program whose every binding is
 /// read keeps its bytes.
 #[test]

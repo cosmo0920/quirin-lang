@@ -820,6 +820,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-38-cg21-noreturn-typed-actual-statements](fq-38-cg21-noreturn-typed-actual-statements/README.md) | FQ-38: CG21-NORETURN-TYPED-ACTUAL-STATEMENTS |
 
+| [fq-39-buffer-unused-bind-werror](fq-39-buffer-unused-bind-werror/README.md) | FQ-39: BUFFER-UNUSED-BIND-WERROR |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |
