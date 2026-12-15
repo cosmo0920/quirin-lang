@@ -1864,6 +1864,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [source-annotation-enforcement](archive/language-and-tooling/source-annotation-enforcement/README.md) | SOURCE-ANNOTATION-ENFORCEMENT |
 
+| [source-review-guard-witness-alias](source-review-guard-witness-alias/README.md) | SOURCE-REVIEW-GUARD-WITNESS-ALIAS: correlated guards key on a protected witness |
+
 | [source-review-status-witness](source-review-status-witness/README.md) | SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS: a protected status witness |
 
 | [source-scalar-calls-v1](source-scalar-calls-v1/README.md) | SOURCE-SCALAR-CALLS-V1 |
