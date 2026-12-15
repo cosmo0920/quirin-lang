@@ -136,6 +136,122 @@
       "source_sha256": "4fabb1a8f5c6da5b0cdb8452c8e50665e2774c0aa4fffdf27cecbca437c96df6",
       "verdict": "Unknown"
     },
+    "cast_alias_byte_view": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"t\" }",
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "3519bd800b2009ac9f27e45d6d30604ad17ab62d618bf1e66c8d7f7b0803b1b3",
+      "verdict": "Unknown"
+    },
+    "cast_alias_owned_local_punned_view": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7affc3bdd90d79bc3b25d044daba46a2d221478f1ce085adca02827d8d49a351",
+      "verdict": "Unknown"
+    },
+    "cast_alias_owned_local_union_pointee": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e9b6bd73447000e9c7900feaf2fb473b0edcadf17175974299af0ba7e03ce075",
+      "verdict": "Unknown"
+    },
+    "cast_alias_punned_view": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"t\" }",
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "af3687cb417c5f34aa1215cc0daeb2bb689788b7507097973631c27a8e596193",
+      "verdict": "Unknown"
+    },
+    "cast_alias_union_pointee": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"t\" }",
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "391045e3b1c6d2bf0597139271efe47fddc299146517a6d9472c664f5def6981",
+      "verdict": "Unknown"
+    },
+    "cast_keyword_byte_view": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"t\" }",
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b1ff041a93470e2b23af8ee0c035402732f736a62be95110ebeb3b78f0f37c76",
+      "verdict": "Unknown"
+    },
+    "cast_keyword_owned_local_punned_view": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "6d7fd785af8c7806339f3547e8b2428058fa19c2e5cdf0aa77a111146cb5b60a",
+      "verdict": "Unknown"
+    },
+    "cast_keyword_owned_local_union_pointee": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5c42a21d32f50449e7af89a8942206203ffdb54a922e13b2863758e7b2daf217",
+      "verdict": "Unknown"
+    },
+    "cast_keyword_punned_view": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"t\" }",
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "0a8c0e5eb293ec882ccf8f80fdc6b56be30be12af389242b425256687f8f4e9c",
+      "verdict": "Unknown"
+    },
+    "cast_keyword_union_pointee": {
+      "contracts": "descriptor_generic+derived_result_generic",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"t\" }",
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "1daf416f82ba0a43d7da56247807361ece468c4f490eeaa909716fc5a167f2da",
+      "verdict": "Unknown"
+    },
     "control_keyword_formal_address_then_release": {
       "contracts": "descriptor_generic+derived_result_generic",
       "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",

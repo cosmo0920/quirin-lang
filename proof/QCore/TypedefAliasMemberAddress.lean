@@ -165,4 +165,24 @@ theorem a_non_admitting_position_reads_no_alias (p : Position) (h : p.admits = f
     (tag : Option String) : aliasAt p tag = none := by
   simp [aliasAt, h]
 
+/-- Integration fix FQ6 (the FL-05 cast boundary, as for rule 61a's
+    `QCore.TypedefAliasActual.an_uncast_statement_reads_no_alias`): a statement
+    hook H-U (rule 12h (3)) lowers as its uncast spelling is given no
+    member-address alias table, so a cast the typed actual reader refuses is
+    never removed into an `&B->F` read through the alias
+    (`legacy_cast_semantics.rs`, `uncast_value_statement`). A statement as
+    spelled keeps the position's table. -/
+def aliasIn (uncast : Bool) (p : Position) (tag : Option String) : Option String :=
+  if uncast then none else aliasAt p tag
+
+/-- An uncast statement reads no member-address alias, at every position. -/
+theorem an_uncast_statement_reads_no_alias (p : Position) (tag : Option String) :
+    aliasIn true p tag = none := by
+  simp [aliasIn]
+
+/-- A statement as spelled reads exactly the position's alias table. -/
+theorem a_spelled_statement_reads_the_positions_alias (p : Position) (tag : Option String) :
+    aliasIn false p tag = aliasAt p tag := by
+  simp [aliasIn]
+
 end QCore.TypedefAliasMemberAddress

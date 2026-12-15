@@ -26,5 +26,7 @@ import QCore.Vectors.TypedefAliasMemberAddressVectors
 #print axioms QCore.TypedefAliasMemberAddress.an_unclassed_member_keeps_the_refusal
 #print axioms QCore.TypedefAliasMemberAddress.a_refused_reading_is_never_a_candidate
 #print axioms QCore.TypedefAliasMemberAddress.a_non_admitting_position_reads_no_alias
+#print axioms QCore.TypedefAliasMemberAddress.an_uncast_statement_reads_no_alias
+#print axioms QCore.TypedefAliasMemberAddress.a_spelled_statement_reads_the_positions_alias
 
 #print axioms QCore.Vectors.TypedefAliasMemberAddressVectors.admits_vectors_hold

@@ -217,3 +217,37 @@ The first scoped gate, on `77e27978a` (`private/gate/`), exited 1: the rust
 suite failed exactly two tests (11,143 passed), both in
 `k1_call_actual_access.rs`, the pins §4.1 migrated. Every other step passed
 there too (Lean 658 audits, Python 929 tests).
+
+## Integration fix (FQ6)
+
+FQ-21 branched before FQ-12 (rule 61a) and its FL-05 cast-boundary fix
+(`901401725`) landed. At the FQ6 merge:
+
+* **Composition with rule 61a.** `recognise` is asked first with FQ-12's
+  table (`alias_bases`, position-gated); rule 61b's `alias_member_read` is
+  asked only when that refused and only where the position admits a read, in
+  `candidate_arguments` and as the `or_else` in rule 12k's
+  `reclassified_with_borrowed_actuals`. The shapes are disjoint (61a reads the
+  pointer-member read `B->F`, 61b the non-pointer member address `&B->F`), and
+  their base tests agree (exact `A * B`, unique, `Opaque`, rule 61's table);
+  61a's partial-record extension (2) is not used by 61b, so 61b admits no base
+  61a refuses on a fail-closed ground. Every W44 premise after recognition
+  still decides.
+* **FL-05 cast boundary.** Hook H-U (rule 12h (3)) now withholds
+  `alias_record_bases` as well as `alias_bases` while lowering an uncast
+  statement (`legacy_cast_semantics.rs`, `uncast_value_statement`), by FQ-12's
+  argument: a cast the typed actual reader refuses (a `union` pointee, a
+  `punned-view`) must not be removed into an `&B->F` read through the alias.
+  Measured before the fix: no case reopened (every cast over `&t->n` through
+  `t_t *t` or `struct t *t` with a binding event kept the gate's refusal), so
+  the fix is defensive and flips no verdict. Ten locked controls
+  (`cast_alias_*`, `cast_keyword_*`: union pointee, punned view, their owned
+  local forms, and a byte view, both spellings) join the suite's lock (30 to
+  40 cases, the 30 earlier cases unchanged), and
+  `a_cast_the_typed_actual_refuses_is_never_read_through_the_alias` asserts
+  the union and punned forms are never `Safe`. Lean:
+  `an_uncast_statement_reads_no_alias` and
+  `a_spelled_statement_reads_the_positions_alias` in
+  `QCore.TypedefAliasMemberAddress`, audited.
+* FL-05's controls (`fl_05_typed_actual_cast_sizeof.rs`) and FQ-12's cast
+  controls (`typedef_alias_actual.rs`) stay as pinned with FQ-21 merged.

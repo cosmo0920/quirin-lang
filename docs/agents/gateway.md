@@ -14191,7 +14191,11 @@ vectors test; [report](../reports/forget-mark-borrowed-use/README.md).
      only where the position admits a read (`Borrowed` or a data tail; rule
      12k's reading, which reads every actual as a `Borrowed` one, too); a
      release, custody, excess or uncontracted position keeps its refusal or
-     its own route. (3) **Unchanged.** Every W44 premise after recognition
+     its own route. A statement hook H-U ([rule 12h](#constraint-12h) (3))
+     lowers as its uncast spelling is given no table (integration fix FQ6,
+     as rule 61a's FL-05 cast boundary): a removed cast is never read back
+     into `&B->F` through the alias (`legacy_cast_semantics.rs`,
+     `uncast_value_statement`). (3) **Unchanged.** Every W44 premise after recognition
      decides as for the keyword spelling: the typed read of the base (W43's
      `IndirectScalarAccess`: unbound, target-free non-null, or one known live
      identity, else `UnknownAlias`; a released identity a `use_after_release`
@@ -14215,7 +14219,8 @@ vectors test; [report](../reports/forget-mark-borrowed-use/README.md).
      `a_refused_alias_keeps_the_refusal`,
      `an_unclassed_member_keeps_the_refusal`,
      `a_refused_reading_is_never_a_candidate`,
-     `a_non_admitting_position_reads_no_alias`), bound to the Rust decision by
+     `a_non_admitting_position_reads_no_alias`,
+     `an_uncast_statement_reads_no_alias`), bound to the Rust decision by
      the `decision-vectors/1` rows
      `crates/qcore-c-gateway/tests/vectors/typedef_alias_member_address.vectors.json`
      (`QCore.Vectors.TypedefAliasMemberAddressVectors`,

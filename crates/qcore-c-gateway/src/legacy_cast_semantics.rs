@@ -503,9 +503,14 @@ impl Parser<'_> {
         // amendment: a `punned-view`, a `union` pointee) would be removed
         // and the uncast `B->F` admitted through the alias, so
         // `d_len((mtx_t *)t->data)` over `t_t *t` was `Safe`.
+        // Integration fix FQ6 (rule 61b): the member-address alias table is
+        // withheld by the same argument, so a removed cast is never read
+        // back into `&B->F` through the alias either.
         let aliases = std::mem::take(&mut self.alias_bases);
+        let record_aliases = std::mem::take(&mut self.alias_record_bases);
         let answer = self.lower_uncast_value(statement, tokens, &synthetic, line, &removed);
         self.alias_bases = aliases;
+        self.alias_record_bases = record_aliases;
         answer
     }
 

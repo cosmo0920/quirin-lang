@@ -309,6 +309,57 @@ const MIGRATED: &[(&str, &str)] = &[
     ),
 ];
 
+/// Integration fix FQ6 (the FL-05 cast boundary, as for rule 61a's controls
+/// in `tests/typedef_alias_actual.rs`): a cast over a member address through
+/// an alias-spelled base another event binds. Hook H-U (rule 12h (3)) lowers
+/// such a statement with no member-address alias table, so a cast rule 10k's
+/// FL-05 amendment refuses (a `union` pointee, a `punned-view`) is never read
+/// back into `&B->F` through the alias. Measured before the fix as well: every
+/// body here, both spellings, kept the gate's refusal; the byte view and the
+/// keyword spellings are pinned as measured. `T` stands for the base's type.
+const CAST_CONTROLS: &[(&str, &str)] = &[
+    (
+        "union_pointee",
+        "long w(T *t) { d_len((mtx_t *)&t->n); k_free(t); return 0; }",
+    ),
+    (
+        "punned_view",
+        "long w(T *t) { d_len((int *)&t->n); k_free(t); return 0; }",
+    ),
+    (
+        "owned_local_union_pointee",
+        "long w(void) { T *t = k_alloc(sizeof *t); if (!t) return 0; \
+           d_len((mtx_t *)&t->n); k_free(t); return 0; }",
+    ),
+    (
+        "owned_local_punned_view",
+        "long w(void) { T *t = k_alloc(sizeof *t); if (!t) return 0; \
+           d_len((int *)&t->n); k_free(t); return 0; }",
+    ),
+    (
+        "byte_view",
+        "long w(T *t) { d_len((void *)&t->n); k_free(t); return 0; }",
+    ),
+];
+
+#[test]
+fn a_cast_the_typed_actual_refuses_is_never_read_through_the_alias() {
+    if !clang_available() {
+        return;
+    }
+    for (label, body) in &CAST_CONTROLS[..4] {
+        let (alias, _) = spellings(body);
+        let run = run_in(K1_DECLARATIONS, &alias);
+        assert_ne!(run.status, AnalysisStatus::Safe, "{label}: {run:?}");
+        assert!(
+            run.descriptions
+                .iter()
+                .any(|text| text == "indirect memory access is outside the resource projection"),
+            "{label}: {run:?}"
+        );
+    }
+}
+
 /// Every case's verdict, complete diagnostic vector, source digest and
 /// contract digest, pinned by `locks/typedef_alias_member_address.verdicts.lock`.
 #[test]
@@ -347,6 +398,11 @@ fn verdict_lock_matches() {
             (*body).to_owned(),
         ));
     }
+    for (label, body) in CAST_CONTROLS {
+        let (alias, keyword) = spellings(body);
+        cases.push((K1_DECLARATIONS, format!("cast_alias_{label}"), alias));
+        cases.push((K1_DECLARATIONS, format!("cast_keyword_{label}"), keyword));
+    }
     for (declarations, id, source) in &cases {
         let measured = run_in(declarations, source);
         let verdict = match measured.status {
@@ -365,7 +421,7 @@ fn verdict_lock_matches() {
             measured.descriptions,
         );
     }
-    assert_eq!(session.len(), 30);
+    assert_eq!(session.len(), 40);
     session.verify_or_emit(include_str!(
         "locks/typedef_alias_member_address.verdicts.lock"
     ));
