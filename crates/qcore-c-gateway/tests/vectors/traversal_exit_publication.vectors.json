@@ -1,0 +1,3395 @@
+{
+  "lean_audit": "AuditIndexTraversal.lean",
+  "lean_module": "QCore.IndexTraversal",
+  "module": "traversal_exit_publication",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 44,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "unknown"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "one_target"
+        },
+        {
+          "ctor_arities": {
+            "derived": 2,
+            "identity": 0,
+            "mixed": 0
+          },
+          "lean_kind": "ctor",
+          "lean_type": "ExitDerivation",
+          "name": "derivation"
+        }
+      ],
+      "lean_fn": "publish",
+      "lean_output_type": "Published",
+      "name": "exit_publish",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "notDerived",
+          "id": "publish_identity_known_several",
+          "input": {
+            "derivation": "identity",
+            "one_target": false,
+            "unknown": false
+          }
+        },
+        {
+          "expected": "notDerived",
+          "id": "publish_identity_known_one",
+          "input": {
+            "derivation": "identity",
+            "one_target": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": "notDerived",
+          "id": "publish_identity_unknown_several",
+          "input": {
+            "derivation": "identity",
+            "one_target": false,
+            "unknown": true
+          }
+        },
+        {
+          "expected": "notDerived",
+          "id": "publish_identity_unknown_one",
+          "input": {
+            "derivation": "identity",
+            "one_target": true,
+            "unknown": true
+          }
+        },
+        {
+          "expected": "notDerived",
+          "id": "publish_mixed_known_several",
+          "input": {
+            "derivation": "mixed",
+            "one_target": false,
+            "unknown": false
+          }
+        },
+        {
+          "expected": "notDerived",
+          "id": "publish_mixed_known_one",
+          "input": {
+            "derivation": "mixed",
+            "one_target": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": "notDerived",
+          "id": "publish_mixed_unknown_several",
+          "input": {
+            "derivation": "mixed",
+            "one_target": false,
+            "unknown": true
+          }
+        },
+        {
+          "expected": "notDerived",
+          "id": "publish_mixed_unknown_one",
+          "input": {
+            "derivation": "mixed",
+            "one_target": true,
+            "unknown": true
+          }
+        },
+        {
+          "expected": "notDerived",
+          "id": "publish_exact_no_known_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "unknown": false
+          }
+        },
+        {
+          "expected": "exact",
+          "id": "publish_exact_no_known_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": "notDerived",
+          "id": "publish_exact_no_unknown_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "unknown": true
+          }
+        },
+        {
+          "expected": "notDerived",
+          "id": "publish_exact_no_unknown_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "unknown": true
+          }
+        },
+        {
+          "expected": "notDerived",
+          "id": "publish_exact_forward_known_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "unknown": false
+          }
+        },
+        {
+          "expected": "exact",
+          "id": "publish_exact_forward_known_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": "notDerived",
+          "id": "publish_exact_forward_unknown_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "unknown": true
+          }
+        },
+        {
+          "expected": "notDerived",
+          "id": "publish_exact_forward_unknown_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "unknown": true
+          }
+        },
+        {
+          "expected": "notDerived",
+          "id": "publish_exact_any_known_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "unknown": false
+          }
+        },
+        {
+          "expected": "notDerived",
+          "id": "publish_exact_any_known_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": "notDerived",
+          "id": "publish_exact_any_unknown_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "unknown": true
+          }
+        },
+        {
+          "expected": "notDerived",
+          "id": "publish_exact_any_unknown_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "unknown": true
+          }
+        },
+        {
+          "expected": "notDerived",
+          "id": "publish_interior_no_known_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "unknown": false
+          }
+        },
+        {
+          "expected": "interior",
+          "id": "publish_interior_no_known_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": "notDerived",
+          "id": "publish_interior_no_unknown_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "unknown": true
+          }
+        },
+        {
+          "expected": "notDerived",
+          "id": "publish_interior_no_unknown_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "unknown": true
+          }
+        },
+        {
+          "expected": "notDerived",
+          "id": "publish_interior_forward_known_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "unknown": false
+          }
+        },
+        {
+          "expected": "interior",
+          "id": "publish_interior_forward_known_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": "notDerived",
+          "id": "publish_interior_forward_unknown_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "unknown": true
+          }
+        },
+        {
+          "expected": "notDerived",
+          "id": "publish_interior_forward_unknown_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "unknown": true
+          }
+        },
+        {
+          "expected": "notDerived",
+          "id": "publish_interior_any_known_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "unknown": false
+          }
+        },
+        {
+          "expected": "notDerived",
+          "id": "publish_interior_any_known_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": "notDerived",
+          "id": "publish_interior_any_unknown_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "unknown": true
+          }
+        },
+        {
+          "expected": "notDerived",
+          "id": "publish_interior_any_unknown_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "unknown": true
+          }
+        },
+        {
+          "expected": "notDerived",
+          "id": "publish_borrowed_no_known_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "unknown": false
+          }
+        },
+        {
+          "expected": "borrowed",
+          "id": "publish_borrowed_no_known_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": "notDerived",
+          "id": "publish_borrowed_no_unknown_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "unknown": true
+          }
+        },
+        {
+          "expected": "notDerived",
+          "id": "publish_borrowed_no_unknown_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "unknown": true
+          }
+        },
+        {
+          "expected": "notDerived",
+          "id": "publish_borrowed_forward_known_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "unknown": false
+          }
+        },
+        {
+          "expected": "borrowed",
+          "id": "publish_borrowed_forward_known_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": "notDerived",
+          "id": "publish_borrowed_forward_unknown_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "unknown": true
+          }
+        },
+        {
+          "expected": "notDerived",
+          "id": "publish_borrowed_forward_unknown_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "unknown": true
+          }
+        },
+        {
+          "expected": "notDerived",
+          "id": "publish_borrowed_any_known_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "unknown": false
+          }
+        },
+        {
+          "expected": "notDerived",
+          "id": "publish_borrowed_any_known_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": "notDerived",
+          "id": "publish_borrowed_any_unknown_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "unknown": true
+          }
+        },
+        {
+          "expected": "notDerived",
+          "id": "publish_borrowed_any_unknown_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "unknown": true
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 22,
+      "fields": [
+        {
+          "ctor_arities": {
+            "derived": 2,
+            "identity": 0,
+            "mixed": 0
+          },
+          "lean_kind": "ctor",
+          "lean_type": "ExitDerivation",
+          "name": "derivation"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "forward"
+        }
+      ],
+      "lean_fn": "exitStep",
+      "lean_output_type": "ExitDerivation",
+      "name": "exit_step",
+      "output_ctor_arities": {
+        "derived": 2,
+        "identity": 0,
+        "mixed": 0
+      },
+      "output_kind": "ctor",
+      "vectors": [
+        {
+          "expected": {
+            "args": [
+              "interior",
+              "any"
+            ],
+            "ctor": "derived"
+          },
+          "id": "step_identity_any",
+          "input": {
+            "derivation": "identity",
+            "forward": false
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "interior",
+              "forward"
+            ],
+            "ctor": "derived"
+          },
+          "id": "step_identity_forward",
+          "input": {
+            "derivation": "identity",
+            "forward": true
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "step_mixed_any",
+          "input": {
+            "derivation": "mixed",
+            "forward": false
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "step_mixed_forward",
+          "input": {
+            "derivation": "mixed",
+            "forward": true
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "interior",
+              "any"
+            ],
+            "ctor": "derived"
+          },
+          "id": "step_exact_no_any",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "forward": false
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "interior",
+              "forward"
+            ],
+            "ctor": "derived"
+          },
+          "id": "step_exact_no_forward",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "forward": true
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "interior",
+              "any"
+            ],
+            "ctor": "derived"
+          },
+          "id": "step_exact_forward_any",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "forward": false
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "interior",
+              "forward"
+            ],
+            "ctor": "derived"
+          },
+          "id": "step_exact_forward_forward",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "forward": true
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "interior",
+              "any"
+            ],
+            "ctor": "derived"
+          },
+          "id": "step_exact_any_any",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "forward": false
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "interior",
+              "any"
+            ],
+            "ctor": "derived"
+          },
+          "id": "step_exact_any_forward",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "forward": true
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "interior",
+              "any"
+            ],
+            "ctor": "derived"
+          },
+          "id": "step_interior_no_any",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "forward": false
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "interior",
+              "forward"
+            ],
+            "ctor": "derived"
+          },
+          "id": "step_interior_no_forward",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "forward": true
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "interior",
+              "any"
+            ],
+            "ctor": "derived"
+          },
+          "id": "step_interior_forward_any",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "forward": false
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "interior",
+              "forward"
+            ],
+            "ctor": "derived"
+          },
+          "id": "step_interior_forward_forward",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "forward": true
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "interior",
+              "any"
+            ],
+            "ctor": "derived"
+          },
+          "id": "step_interior_any_any",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "forward": false
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "interior",
+              "any"
+            ],
+            "ctor": "derived"
+          },
+          "id": "step_interior_any_forward",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "forward": true
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "borrowed",
+              "any"
+            ],
+            "ctor": "derived"
+          },
+          "id": "step_borrowed_no_any",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "forward": false
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "borrowed",
+              "forward"
+            ],
+            "ctor": "derived"
+          },
+          "id": "step_borrowed_no_forward",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "forward": true
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "borrowed",
+              "any"
+            ],
+            "ctor": "derived"
+          },
+          "id": "step_borrowed_forward_any",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "forward": false
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "borrowed",
+              "forward"
+            ],
+            "ctor": "derived"
+          },
+          "id": "step_borrowed_forward_forward",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "forward": true
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "borrowed",
+              "any"
+            ],
+            "ctor": "derived"
+          },
+          "id": "step_borrowed_any_any",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "forward": false
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "borrowed",
+              "any"
+            ],
+            "ctor": "derived"
+          },
+          "id": "step_borrowed_any_forward",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "forward": true
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 121,
+      "fields": [
+        {
+          "ctor_arities": {
+            "derived": 2,
+            "identity": 0,
+            "mixed": 0
+          },
+          "lean_kind": "ctor",
+          "lean_type": "ExitDerivation",
+          "name": "derivation"
+        },
+        {
+          "ctor_arities": {
+            "derived": 2,
+            "identity": 0,
+            "mixed": 0
+          },
+          "lean_kind": "ctor",
+          "lean_type": "ExitDerivation",
+          "name": "other"
+        }
+      ],
+      "lean_fn": "exitJoin",
+      "lean_output_type": "ExitDerivation",
+      "name": "exit_join",
+      "output_ctor_arities": {
+        "derived": 2,
+        "identity": 0,
+        "mixed": 0
+      },
+      "output_kind": "ctor",
+      "vectors": [
+        {
+          "expected": "identity",
+          "id": "join_identity_with_identity",
+          "input": {
+            "derivation": "identity",
+            "other": "identity"
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_identity_with_mixed",
+          "input": {
+            "derivation": "identity",
+            "other": "mixed"
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_identity_with_exact_no",
+          "input": {
+            "derivation": "identity",
+            "other": {
+              "args": [
+                "exact",
+                "no"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_identity_with_exact_forward",
+          "input": {
+            "derivation": "identity",
+            "other": {
+              "args": [
+                "exact",
+                "forward"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_identity_with_exact_any",
+          "input": {
+            "derivation": "identity",
+            "other": {
+              "args": [
+                "exact",
+                "any"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_identity_with_interior_no",
+          "input": {
+            "derivation": "identity",
+            "other": {
+              "args": [
+                "interior",
+                "no"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "interior",
+              "any"
+            ],
+            "ctor": "derived"
+          },
+          "id": "join_identity_with_interior_forward",
+          "input": {
+            "derivation": "identity",
+            "other": {
+              "args": [
+                "interior",
+                "forward"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "interior",
+              "any"
+            ],
+            "ctor": "derived"
+          },
+          "id": "join_identity_with_interior_any",
+          "input": {
+            "derivation": "identity",
+            "other": {
+              "args": [
+                "interior",
+                "any"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_identity_with_borrowed_no",
+          "input": {
+            "derivation": "identity",
+            "other": {
+              "args": [
+                "borrowed",
+                "no"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_identity_with_borrowed_forward",
+          "input": {
+            "derivation": "identity",
+            "other": {
+              "args": [
+                "borrowed",
+                "forward"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_identity_with_borrowed_any",
+          "input": {
+            "derivation": "identity",
+            "other": {
+              "args": [
+                "borrowed",
+                "any"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_mixed_with_identity",
+          "input": {
+            "derivation": "mixed",
+            "other": "identity"
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_mixed_with_mixed",
+          "input": {
+            "derivation": "mixed",
+            "other": "mixed"
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_mixed_with_exact_no",
+          "input": {
+            "derivation": "mixed",
+            "other": {
+              "args": [
+                "exact",
+                "no"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_mixed_with_exact_forward",
+          "input": {
+            "derivation": "mixed",
+            "other": {
+              "args": [
+                "exact",
+                "forward"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_mixed_with_exact_any",
+          "input": {
+            "derivation": "mixed",
+            "other": {
+              "args": [
+                "exact",
+                "any"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_mixed_with_interior_no",
+          "input": {
+            "derivation": "mixed",
+            "other": {
+              "args": [
+                "interior",
+                "no"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_mixed_with_interior_forward",
+          "input": {
+            "derivation": "mixed",
+            "other": {
+              "args": [
+                "interior",
+                "forward"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_mixed_with_interior_any",
+          "input": {
+            "derivation": "mixed",
+            "other": {
+              "args": [
+                "interior",
+                "any"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_mixed_with_borrowed_no",
+          "input": {
+            "derivation": "mixed",
+            "other": {
+              "args": [
+                "borrowed",
+                "no"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_mixed_with_borrowed_forward",
+          "input": {
+            "derivation": "mixed",
+            "other": {
+              "args": [
+                "borrowed",
+                "forward"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_mixed_with_borrowed_any",
+          "input": {
+            "derivation": "mixed",
+            "other": {
+              "args": [
+                "borrowed",
+                "any"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_exact_no_with_identity",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "other": "identity"
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_exact_no_with_mixed",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "other": "mixed"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "exact",
+              "no"
+            ],
+            "ctor": "derived"
+          },
+          "id": "join_exact_no_with_exact_no",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "exact",
+                "no"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_exact_no_with_exact_forward",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "exact",
+                "forward"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_exact_no_with_exact_any",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "exact",
+                "any"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_exact_no_with_interior_no",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "interior",
+                "no"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_exact_no_with_interior_forward",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "interior",
+                "forward"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_exact_no_with_interior_any",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "interior",
+                "any"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_exact_no_with_borrowed_no",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "borrowed",
+                "no"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_exact_no_with_borrowed_forward",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "borrowed",
+                "forward"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_exact_no_with_borrowed_any",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "borrowed",
+                "any"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_exact_forward_with_identity",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "other": "identity"
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_exact_forward_with_mixed",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "other": "mixed"
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_exact_forward_with_exact_no",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "exact",
+                "no"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "exact",
+              "forward"
+            ],
+            "ctor": "derived"
+          },
+          "id": "join_exact_forward_with_exact_forward",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "exact",
+                "forward"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "exact",
+              "any"
+            ],
+            "ctor": "derived"
+          },
+          "id": "join_exact_forward_with_exact_any",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "exact",
+                "any"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_exact_forward_with_interior_no",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "interior",
+                "no"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_exact_forward_with_interior_forward",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "interior",
+                "forward"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_exact_forward_with_interior_any",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "interior",
+                "any"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_exact_forward_with_borrowed_no",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "borrowed",
+                "no"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_exact_forward_with_borrowed_forward",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "borrowed",
+                "forward"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_exact_forward_with_borrowed_any",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "borrowed",
+                "any"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_exact_any_with_identity",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "other": "identity"
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_exact_any_with_mixed",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "other": "mixed"
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_exact_any_with_exact_no",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "exact",
+                "no"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "exact",
+              "any"
+            ],
+            "ctor": "derived"
+          },
+          "id": "join_exact_any_with_exact_forward",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "exact",
+                "forward"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "exact",
+              "any"
+            ],
+            "ctor": "derived"
+          },
+          "id": "join_exact_any_with_exact_any",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "exact",
+                "any"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_exact_any_with_interior_no",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "interior",
+                "no"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_exact_any_with_interior_forward",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "interior",
+                "forward"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_exact_any_with_interior_any",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "interior",
+                "any"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_exact_any_with_borrowed_no",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "borrowed",
+                "no"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_exact_any_with_borrowed_forward",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "borrowed",
+                "forward"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_exact_any_with_borrowed_any",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "borrowed",
+                "any"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_interior_no_with_identity",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "other": "identity"
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_interior_no_with_mixed",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "other": "mixed"
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_interior_no_with_exact_no",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "exact",
+                "no"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_interior_no_with_exact_forward",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "exact",
+                "forward"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_interior_no_with_exact_any",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "exact",
+                "any"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "interior",
+              "no"
+            ],
+            "ctor": "derived"
+          },
+          "id": "join_interior_no_with_interior_no",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "interior",
+                "no"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_interior_no_with_interior_forward",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "interior",
+                "forward"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_interior_no_with_interior_any",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "interior",
+                "any"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_interior_no_with_borrowed_no",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "borrowed",
+                "no"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_interior_no_with_borrowed_forward",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "borrowed",
+                "forward"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_interior_no_with_borrowed_any",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "borrowed",
+                "any"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "interior",
+              "any"
+            ],
+            "ctor": "derived"
+          },
+          "id": "join_interior_forward_with_identity",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "other": "identity"
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_interior_forward_with_mixed",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "other": "mixed"
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_interior_forward_with_exact_no",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "exact",
+                "no"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_interior_forward_with_exact_forward",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "exact",
+                "forward"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_interior_forward_with_exact_any",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "exact",
+                "any"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_interior_forward_with_interior_no",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "interior",
+                "no"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "interior",
+              "forward"
+            ],
+            "ctor": "derived"
+          },
+          "id": "join_interior_forward_with_interior_forward",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "interior",
+                "forward"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "interior",
+              "any"
+            ],
+            "ctor": "derived"
+          },
+          "id": "join_interior_forward_with_interior_any",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "interior",
+                "any"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_interior_forward_with_borrowed_no",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "borrowed",
+                "no"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_interior_forward_with_borrowed_forward",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "borrowed",
+                "forward"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_interior_forward_with_borrowed_any",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "borrowed",
+                "any"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "interior",
+              "any"
+            ],
+            "ctor": "derived"
+          },
+          "id": "join_interior_any_with_identity",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "other": "identity"
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_interior_any_with_mixed",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "other": "mixed"
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_interior_any_with_exact_no",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "exact",
+                "no"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_interior_any_with_exact_forward",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "exact",
+                "forward"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_interior_any_with_exact_any",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "exact",
+                "any"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_interior_any_with_interior_no",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "interior",
+                "no"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "interior",
+              "any"
+            ],
+            "ctor": "derived"
+          },
+          "id": "join_interior_any_with_interior_forward",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "interior",
+                "forward"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "interior",
+              "any"
+            ],
+            "ctor": "derived"
+          },
+          "id": "join_interior_any_with_interior_any",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "interior",
+                "any"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_interior_any_with_borrowed_no",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "borrowed",
+                "no"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_interior_any_with_borrowed_forward",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "borrowed",
+                "forward"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_interior_any_with_borrowed_any",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "borrowed",
+                "any"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_borrowed_no_with_identity",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "other": "identity"
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_borrowed_no_with_mixed",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "other": "mixed"
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_borrowed_no_with_exact_no",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "exact",
+                "no"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_borrowed_no_with_exact_forward",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "exact",
+                "forward"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_borrowed_no_with_exact_any",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "exact",
+                "any"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_borrowed_no_with_interior_no",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "interior",
+                "no"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_borrowed_no_with_interior_forward",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "interior",
+                "forward"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_borrowed_no_with_interior_any",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "interior",
+                "any"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "borrowed",
+              "no"
+            ],
+            "ctor": "derived"
+          },
+          "id": "join_borrowed_no_with_borrowed_no",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "borrowed",
+                "no"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_borrowed_no_with_borrowed_forward",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "borrowed",
+                "forward"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_borrowed_no_with_borrowed_any",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "borrowed",
+                "any"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_borrowed_forward_with_identity",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "other": "identity"
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_borrowed_forward_with_mixed",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "other": "mixed"
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_borrowed_forward_with_exact_no",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "exact",
+                "no"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_borrowed_forward_with_exact_forward",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "exact",
+                "forward"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_borrowed_forward_with_exact_any",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "exact",
+                "any"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_borrowed_forward_with_interior_no",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "interior",
+                "no"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_borrowed_forward_with_interior_forward",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "interior",
+                "forward"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_borrowed_forward_with_interior_any",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "interior",
+                "any"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_borrowed_forward_with_borrowed_no",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "borrowed",
+                "no"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "borrowed",
+              "forward"
+            ],
+            "ctor": "derived"
+          },
+          "id": "join_borrowed_forward_with_borrowed_forward",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "borrowed",
+                "forward"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "borrowed",
+              "any"
+            ],
+            "ctor": "derived"
+          },
+          "id": "join_borrowed_forward_with_borrowed_any",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "borrowed",
+                "any"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_borrowed_any_with_identity",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "other": "identity"
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_borrowed_any_with_mixed",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "other": "mixed"
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_borrowed_any_with_exact_no",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "exact",
+                "no"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_borrowed_any_with_exact_forward",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "exact",
+                "forward"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_borrowed_any_with_exact_any",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "exact",
+                "any"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_borrowed_any_with_interior_no",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "interior",
+                "no"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_borrowed_any_with_interior_forward",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "interior",
+                "forward"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_borrowed_any_with_interior_any",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "interior",
+                "any"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": "mixed",
+          "id": "join_borrowed_any_with_borrowed_no",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "borrowed",
+                "no"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "borrowed",
+              "any"
+            ],
+            "ctor": "derived"
+          },
+          "id": "join_borrowed_any_with_borrowed_forward",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "borrowed",
+                "forward"
+              ],
+              "ctor": "derived"
+            }
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "borrowed",
+              "any"
+            ],
+            "ctor": "derived"
+          },
+          "id": "join_borrowed_any_with_borrowed_any",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "other": {
+              "args": [
+                "borrowed",
+                "any"
+              ],
+              "ctor": "derived"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

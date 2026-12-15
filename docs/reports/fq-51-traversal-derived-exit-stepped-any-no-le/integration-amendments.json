@@ -1,0 +1,24 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-51",
+ "base": "24d4db098",
+ "measured_tip": "4337d4ba5",
+ "increment_paragraph": "**FQ-51 TRAVERSAL-DERIVED-EXIT-STEPPED-ANY-NO-LEAN** (2026-12-15; base `24d4db098`). The W43-INDEX-TRAVERSAL integration rule that an exit escaping a pointer which may sit at its object's start (`Stepped::Any`) is not reported as `ReturnedValue::Derived` now has Lean parity. `QCore.IndexTraversal` gains an exit section: `ExitDerivation` (the Rust `Derivation` on the fields the rule reads, with rule 12y's borrowed extent), `exitStep`, `exitJoin` and the guard `publish`, with 12 audited theorems: `an_any_stepped_exit_is_never_published_derived`; `a_reachable_stepped_derivation_is_never_exact` (declared results start unstepped, a step makes exact interior, the join keeps the extent); `a_forward_stepped_exit_is_published_interior_or_borrowed`; `a_published_forward_interior_exit_lies_after_its_base` (every admitted offset is positive in the lattice's offset semantics); and agreement of `exitStep`/`exitJoin` with the existing lattice on the exact and interior extents. The guard moved unchanged out of `observe_exit` into `published_derived_exit` (crates/qcore-c-gateway/src/legacy_transfer.rs, a behaviour-preserving extraction) and is bound, with `Derivation::step` and `Derivation::join_derivations`, by the single-source `crates/qcore-c-gateway/tests/vectors/traversal_exit_publication.vectors.json` (44 publish rows, exhaustive 22 step and 121 join rows; generated `QCore.Vectors.IndexTraversalVectors`). Weakening the guard to `stepped: _` turns the Rust binding red at `publish_exact_any_known_one` (temporary mutation, not committed). No verdict, lock or pinned expectation moves. The follow-up is retired; `TRAVERSAL-ACCUSABLE-GUARD-VECTOR-BINDING` is registered for the sibling release guard. ([report](../../reports/fq-51-traversal-derived-exit-stepped-any-no-le/README.md))",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "TRAVERSAL-DERIVED-EXIT-STEPPED-ANY-NO-LEAN",
+   "operation": "retire",
+   "why": "DISCHARGED by FQ-51: QCore.IndexTraversal models the exit rule (ExitDerivation, exitStep, exitJoin, publish) and proves an_any_stepped_exit_is_never_published_derived, a_reachable_stepped_derivation_is_never_exact, a_forward_stepped_exit_is_published_interior_or_borrowed and a_published_forward_interior_exit_lies_after_its_base (12 audited theorems, no project axioms). The Rust guard, extracted unchanged into published_derived_exit (legacy_transfer.rs), Derivation::step and Derivation::join_derivations are bound by crates/qcore-c-gateway/tests/vectors/traversal_exit_publication.vectors.json (187 rows; legacy_c::tests::traversal_exit_publication::traversal_exit_publication_vectors_hold); weakening the guard to `stepped: _` turns it red. A Forward-stepped exit is interior or borrowed (rule 12y keeps a borrow under a step), never exact. No verdict moves.",
+   "source": "docs/reports/fq-51-traversal-derived-exit-stepped-any-no-le/README.md"
+  },
+  {
+   "id": "TRAVERSAL-ACCUSABLE-GUARD-VECTOR-BINDING",
+   "operation": "register",
+   "title": "The release guard `derived_release_is_accusable` repeats the `Stepped::No | Stepped::Forward` pattern with no vector binding",
+   "text": "FQ-51 measured at 24d4db098 that crates/qcore-c-gateway/src/legacy_transfer.rs `derived_release_is_accusable` accuses a release only of an Interior derived pointer with `stepped: Stepped::No | Stepped::Forward`, known and over one site. Its Lean counterpart `QCore.IndexTraversal.accusable` (two extents, no borrowed, no knownness or target count) is proved (`a_pointer_that_may_be_at_the_start_is_never_accused`) but bound to the Rust by review only: no decision-vector row runs the Rust guard, so widening it would turn no test red. The direction of a widening is accusing (a provisional Unsafe), not admitting. DISCHARGE: model the guard on FQ-51's `ExitDerivation` (mode released, known, one target) and add an `accusable` table to `traversal_exit_publication.vectors.json`, exhaustive over the derivation, with a mutation check.",
+   "source": "docs/reports/fq-51-traversal-derived-exit-stepped-any-no-le/README.md",
+   "recorded_by": "FQ-51"
+  }
+ ]
+}

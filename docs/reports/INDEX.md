@@ -846,6 +846,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-50-ct07-f02-premise-pin-is-error-blind](fq-50-ct07-f02-premise-pin-is-error-blind/README.md) | FQ-50 (`CT07-F02-PREMISE-PIN-IS-ERROR-BLIND`): the CT07 leg pins the lease refusal, not `is_err()` |
 
+| [fq-51-traversal-derived-exit-stepped-any-no-le](fq-51-traversal-derived-exit-stepped-any-no-le/README.md) | FQ-51: an `Any`-stepped exit is never published derived |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq10-integration](fq10-integration/README.md) | FQ10-INTEGRATION: FQ-40 to FQ-44 and ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING |

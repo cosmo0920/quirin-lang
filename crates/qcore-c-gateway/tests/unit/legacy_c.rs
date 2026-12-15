@@ -3017,3 +3017,149 @@ fn token_step_adjacency_vectors_hold() {
     assert_eq!(lexed.len(), 4);
     harness.finish();
 }
+
+/// Card FQ-51 (follow-up TRAVERSAL-DERIVED-EXIT-STEPPED-ANY-NO-LEAN): the Rust
+/// binding of `QCore.IndexTraversal`'s exit-publication tables. `exit_publish`
+/// runs `published_derived_exit`, the derived arm of `observe_exit`'s escape;
+/// `exit_step` and `exit_join` run `Derivation::step` and
+/// `Derivation::join_derivations`, exhaustively over the fields the arm reads.
+mod traversal_exit_publication {
+    use super::*;
+    use crate::decision_vectors::{CtorValue, VectorFile, VectorRow};
+
+    fn extent(name: &str) -> DerivedExtent {
+        match name {
+            "exact" => DerivedExtent::Exact,
+            "interior" => DerivedExtent::Interior,
+            "borrowed" => DerivedExtent::Borrowed,
+            other => panic!("unknown ExitExtent `{other}`"),
+        }
+    }
+
+    fn extent_name(extent: DerivedExtent) -> &'static str {
+        match extent {
+            DerivedExtent::Exact => "exact",
+            DerivedExtent::Interior => "interior",
+            DerivedExtent::Borrowed => "borrowed",
+        }
+    }
+
+    fn stepped(name: &str) -> Stepped {
+        match name {
+            "no" => Stepped::No,
+            "forward" => Stepped::Forward,
+            "any" => Stepped::Any,
+            other => panic!("unknown Stepped `{other}`"),
+        }
+    }
+
+    fn stepped_name(stepped: Stepped) -> &'static str {
+        match stepped {
+            Stepped::No => "no",
+            Stepped::Forward => "forward",
+            Stepped::Any => "any",
+        }
+    }
+
+    /// `const_dropped` and the relative `nullable` are copied through and
+    /// never read by the arm; the tables fix them to `false`.
+    fn derivation(value: CtorValue<'_>, id: &str) -> Derivation {
+        match value.ctor {
+            "identity" => Derivation::Identity,
+            "mixed" => Derivation::Mixed,
+            "derived" => {
+                value.expect_arity(2, id);
+                Derivation::Derived {
+                    extent: extent(value.arg_str(0, id)),
+                    const_dropped: false,
+                    nullable: false,
+                    stepped: stepped(value.arg_str(1, id)),
+                }
+            }
+            other => panic!("vector `{id}`: unknown ExitDerivation `{other}`"),
+        }
+    }
+
+    /// The derivation's name in the table, asserting the copied-through
+    /// fields stayed `false`.
+    fn derivation_name(derivation: Derivation) -> String {
+        match derivation {
+            Derivation::Identity => "identity".to_owned(),
+            Derivation::Mixed => "mixed".to_owned(),
+            Derivation::Derived {
+                extent,
+                const_dropped,
+                nullable,
+                stepped,
+            } => {
+                assert!(!const_dropped && !nullable, "{derivation:?}");
+                format!("derived {} {}", extent_name(extent), stepped_name(stepped))
+            }
+        }
+    }
+
+    fn expected_derivation(row: &VectorRow) -> String {
+        derivation_name(derivation(row.expected_ctor(), &row.id))
+    }
+
+    #[test]
+    fn traversal_exit_publication_vectors_hold() {
+        let vf = VectorFile::from_json(include_str!(
+            "../vectors/traversal_exit_publication.vectors.json"
+        ));
+        let mut harness = vf.harness();
+        let published = harness.assert_table(
+            "exit_publish",
+            |row| {
+                let site_count = if row.bool("one_target") { 1 } else { 2 };
+                let pointer = AbstractPointer {
+                    targets: (0..site_count).collect(),
+                    unknown: row.bool("unknown"),
+                    may_be_null: false,
+                    derivation: derivation(row.ctor("derivation"), &row.id),
+                };
+                match published_derived_exit(&pointer) {
+                    None => "notDerived",
+                    Some(ReturnedValue::Derived {
+                        site,
+                        extent,
+                        nullable,
+                        const_dropped,
+                    }) => {
+                        assert_eq!(site, 0, "vector `{}`", row.id);
+                        assert!(!nullable && !const_dropped, "vector `{}`", row.id);
+                        extent_name(extent)
+                    }
+                    Some(other) => panic!("vector `{}`: published {other:?}", row.id),
+                }
+            },
+            |row| match row.expected_str() {
+                "notDerived" => "notDerived",
+                name => extent_name(extent(name)),
+            },
+        );
+        assert_eq!(published.len(), 44);
+        let steps = harness.assert_table(
+            "exit_step",
+            |row| {
+                derivation_name(
+                    derivation(row.ctor("derivation"), &row.id).step(row.bool("forward")),
+                )
+            },
+            expected_derivation,
+        );
+        assert_eq!(steps.len(), 22);
+        let joins = harness.assert_table(
+            "exit_join",
+            |row| {
+                derivation_name(Derivation::join_derivations(
+                    derivation(row.ctor("derivation"), &row.id),
+                    derivation(row.ctor("other"), &row.id),
+                ))
+            },
+            expected_derivation,
+        );
+        assert_eq!(joins.len(), 121);
+        harness.finish();
+    }
+}
