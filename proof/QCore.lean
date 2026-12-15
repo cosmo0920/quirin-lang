@@ -461,6 +461,7 @@ import QCore.OuterContract
 import QCore.OuterListCandidates
 import QCore.OutlivingStoreRefusal
 import QCore.OwnedFieldCopyReach
+import QCore.OwnedNullableNullConstant
 import QCore.OwnedOutFormalDelivery
 import QCore.OwnedOutMemberSlot
 import QCore.OwnedTaskExecution
@@ -745,6 +746,7 @@ import QCore.Vectors.FunctionLinkerParityVectors
 import QCore.Vectors.FunctionTypedefAbiVectors
 import QCore.Vectors.OtelEncodeFailureWitnessVectors
 import QCore.Vectors.OutlivingStoreRefusalVectors
+import QCore.Vectors.OwnedNullableNullConstantVectors
 import QCore.Vectors.PointerTypedefFormalVectors
 import QCore.Vectors.PremiseFlowConsumerVectors
 import QCore.Vectors.ReferenceBodyValidationVectors

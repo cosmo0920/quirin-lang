@@ -1,0 +1,98 @@
+{
+  "lean_audit": "AuditOwnedNullableNullConstant.lean",
+  "lean_module": "QCore.OwnedNullableNullConstant",
+  "module": "owned_null_constant",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "struct",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "PositionMode",
+          "name": "mode"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "named"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "ActualClass",
+          "name": "actual"
+        }
+      ],
+      "lean_fn": "readPosition",
+      "lean_input_type": "PositionInput",
+      "lean_output_type": "Reading",
+      "name": "position",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "noObject",
+          "id": "plain_nullable_null_constant",
+          "input": {
+            "actual": "nullConstant",
+            "mode": "ownedNullable",
+            "named": false
+          }
+        },
+        {
+          "expected": "asBefore",
+          "id": "plain_nullable_other_actual",
+          "input": {
+            "actual": "other",
+            "mode": "ownedNullable",
+            "named": false
+          }
+        },
+        {
+          "expected": "asBefore",
+          "id": "named_nullable_null_constant",
+          "input": {
+            "actual": "nullConstant",
+            "mode": "ownedNullable",
+            "named": true
+          }
+        },
+        {
+          "expected": "asBefore",
+          "id": "nonnull_null_constant",
+          "input": {
+            "actual": "nullConstant",
+            "mode": "ownedNonnull",
+            "named": false
+          }
+        },
+        {
+          "expected": "asBefore",
+          "id": "nonnull_other_actual",
+          "input": {
+            "actual": "other",
+            "mode": "ownedNonnull",
+            "named": false
+          }
+        },
+        {
+          "expected": "asBefore",
+          "id": "other_mode_null_constant",
+          "input": {
+            "actual": "nullConstant",
+            "mode": "otherMode",
+            "named": false
+          }
+        },
+        {
+          "expected": "asBefore",
+          "id": "named_other_mode_null_constant",
+          "input": {
+            "actual": "nullConstant",
+            "mode": "otherMode",
+            "named": true
+          }
+        }
+      ]
+    }
+  ]
+}

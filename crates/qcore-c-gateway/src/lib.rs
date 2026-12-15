@@ -189,6 +189,8 @@ pub mod inout_realloc_slot;
 // bound-untracked roots, scalar-typed member casts, constant-index scalar
 // array element members, and `(void *)&scalar_local` at Borrowed/tail actuals.
 pub mod borrowed_actual_decay_cast;
+// Card FQ-25 (rule 122): a null pointer constant at an owned nullable position.
+pub mod owned_null_constant;
 // Card REFCOUNT-RESOURCE-KIND (gateway rules 13b, 13c): the reference-count
 // kind's pure decisions are here, the G hooks in `legacy_reference_count.rs`.
 pub mod reference_count;

@@ -325,7 +325,6 @@ LEGACY_UNLOCKED_GATEWAY_TESTS = frozenset({
     "o04_constructor_caller",
     "o04_read_bound",
     "o04_trace",
-    "onigmo_user_crate_fixtures",
     "op_constructor_declarations",
     "openssl_callback_slots",
     "openssl_undeclared_handshake_callbacks",

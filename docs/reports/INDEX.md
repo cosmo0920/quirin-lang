@@ -792,6 +792,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-24-k5-builtin-expect-root-closure](fq-24-k5-builtin-expect-root-closure/README.md) | FQ-24: K5-BUILTIN-EXPECT-ROOT-CLOSURE |
 
+| [fq-25-owned-nullable-null-constant-actual](fq-25-owned-nullable-null-constant-actual/README.md) | FQ-25: OWNED-NULLABLE-NULL-CONSTANT-ACTUAL |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |

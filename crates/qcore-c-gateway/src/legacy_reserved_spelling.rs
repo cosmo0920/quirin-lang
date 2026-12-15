@@ -83,8 +83,9 @@ fn reserved_prefixes() -> [&'static str; 17] {
     ]
 }
 
-/// Whether `text` starts with a prefix a rewrite reserves.
-fn is_reserved(text: &str) -> bool {
+/// Whether `text` starts with a prefix a rewrite reserves. Card FQ-25 (rule
+/// 122) reads it to keep a minted callee's positions as they were.
+pub(crate) fn is_reserved(text: &str) -> bool {
     reserved_prefixes()
         .iter()
         .any(|prefix| text.starts_with(prefix))

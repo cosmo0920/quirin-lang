@@ -1,0 +1,172 @@
+{
+  "cases": {
+    "bare_void_cast_actual": {
+      "contracts": "owned_null",
+      "contracts_sha256": "dc6f51eecdc2347c2cc12b50de552040884383e629a1c46e5e53398bd9753ff3",
+      "diagnostics": [],
+      "entry": "bare_void_cast_actual",
+      "rule_citation": null,
+      "source_sha256": "824dbbf5ffd0cceb6ce86d231d9e9db1791efcb04605d95deff6782734d757b3",
+      "verdict": "Safe"
+    },
+    "char_cast_actual": {
+      "contracts": "owned_null",
+      "contracts_sha256": "dc6f51eecdc2347c2cc12b50de552040884383e629a1c46e5e53398bd9753ff3",
+      "diagnostics": [
+        "UnknownAlias { variable: \"obj\" }",
+        "unsupported:arguments do not match resource contract for `n_use`"
+      ],
+      "entry": "char_cast_actual",
+      "rule_citation": null,
+      "source_sha256": "824dbbf5ffd0cceb6ce86d231d9e9db1791efcb04605d95deff6782734d757b3",
+      "verdict": "Unknown"
+    },
+    "freed_actual": {
+      "contracts": "owned_null",
+      "contracts_sha256": "dc6f51eecdc2347c2cc12b50de552040884383e629a1c46e5e53398bd9753ff3",
+      "diagnostics": [
+        "UnknownAlias { variable: \"o\" }",
+        "UnknownAlias { variable: \"obj\" }"
+      ],
+      "entry": "freed_actual",
+      "rule_citation": null,
+      "source_sha256": "824dbbf5ffd0cceb6ce86d231d9e9db1791efcb04605d95deff6782734d757b3",
+      "verdict": "Unknown"
+    },
+    "grow_from_null": {
+      "contracts": "owned_null",
+      "contracts_sha256": "dc6f51eecdc2347c2cc12b50de552040884383e629a1c46e5e53398bd9753ff3",
+      "diagnostics": [
+        "UnknownAlias { variable: \"n_grow\" }"
+      ],
+      "entry": "grow_from_null",
+      "rule_citation": null,
+      "source_sha256": "824dbbf5ffd0cceb6ce86d231d9e9db1791efcb04605d95deff6782734d757b3",
+      "verdict": "Unknown"
+    },
+    "hex_actual": {
+      "contracts": "owned_null",
+      "contracts_sha256": "dc6f51eecdc2347c2cc12b50de552040884383e629a1c46e5e53398bd9753ff3",
+      "diagnostics": [
+        "UnknownAlias { variable: \"obj\" }",
+        "unsupported:arguments do not match resource contract for `n_use`"
+      ],
+      "entry": "hex_actual",
+      "rule_citation": null,
+      "source_sha256": "824dbbf5ffd0cceb6ce86d231d9e9db1791efcb04605d95deff6782734d757b3",
+      "verdict": "Unknown"
+    },
+    "keep_live": {
+      "contracts": "owned_null",
+      "contracts_sha256": "dc6f51eecdc2347c2cc12b50de552040884383e629a1c46e5e53398bd9753ff3",
+      "diagnostics": [],
+      "entry": "keep_live",
+      "rule_citation": null,
+      "source_sha256": "824dbbf5ffd0cceb6ce86d231d9e9db1791efcb04605d95deff6782734d757b3",
+      "verdict": "Safe"
+    },
+    "keep_null": {
+      "contracts": "owned_null",
+      "contracts_sha256": "dc6f51eecdc2347c2cc12b50de552040884383e629a1c46e5e53398bd9753ff3",
+      "diagnostics": [
+        "unsupported:arguments do not match resource contract for `n_keep`"
+      ],
+      "entry": "keep_null",
+      "rule_citation": null,
+      "source_sha256": "824dbbf5ffd0cceb6ce86d231d9e9db1791efcb04605d95deff6782734d757b3",
+      "verdict": "Unknown"
+    },
+    "live_actual": {
+      "contracts": "owned_null",
+      "contracts_sha256": "dc6f51eecdc2347c2cc12b50de552040884383e629a1c46e5e53398bd9753ff3",
+      "diagnostics": [],
+      "entry": "live_actual",
+      "rule_citation": null,
+      "source_sha256": "824dbbf5ffd0cceb6ce86d231d9e9db1791efcb04605d95deff6782734d757b3",
+      "verdict": "Safe"
+    },
+    "nonnull_void_cast": {
+      "contracts": "owned_null",
+      "contracts_sha256": "dc6f51eecdc2347c2cc12b50de552040884383e629a1c46e5e53398bd9753ff3",
+      "diagnostics": [
+        "unsupported:arguments do not match resource contract for `n_use`"
+      ],
+      "entry": "nonnull_void_cast",
+      "rule_citation": null,
+      "source_sha256": "824dbbf5ffd0cceb6ce86d231d9e9db1791efcb04605d95deff6782734d757b3",
+      "verdict": "Unknown"
+    },
+    "nonnull_zero": {
+      "contracts": "owned_null",
+      "contracts_sha256": "dc6f51eecdc2347c2cc12b50de552040884383e629a1c46e5e53398bd9753ff3",
+      "diagnostics": [
+        "unsupported:arguments do not match resource contract for `n_use`"
+      ],
+      "entry": "nonnull_zero",
+      "rule_citation": null,
+      "source_sha256": "824dbbf5ffd0cceb6ce86d231d9e9db1791efcb04605d95deff6782734d757b3",
+      "verdict": "Unknown"
+    },
+    "null_tested_slot": {
+      "contracts": "owned_null",
+      "contracts_sha256": "dc6f51eecdc2347c2cc12b50de552040884383e629a1c46e5e53398bd9753ff3",
+      "diagnostics": [],
+      "entry": "null_tested_slot",
+      "rule_citation": null,
+      "source_sha256": "824dbbf5ffd0cceb6ce86d231d9e9db1791efcb04605d95deff6782734d757b3",
+      "verdict": "Safe"
+    },
+    "one_cast_actual": {
+      "contracts": "owned_null",
+      "contracts_sha256": "dc6f51eecdc2347c2cc12b50de552040884383e629a1c46e5e53398bd9753ff3",
+      "diagnostics": [
+        "UnknownAlias { variable: \"obj\" }",
+        "unsupported:arguments do not match resource contract for `n_use`"
+      ],
+      "entry": "one_cast_actual",
+      "rule_citation": null,
+      "source_sha256": "824dbbf5ffd0cceb6ce86d231d9e9db1791efcb04605d95deff6782734d757b3",
+      "verdict": "Unknown"
+    },
+    "suffixed_actual": {
+      "contracts": "owned_null",
+      "contracts_sha256": "dc6f51eecdc2347c2cc12b50de552040884383e629a1c46e5e53398bd9753ff3",
+      "diagnostics": [],
+      "entry": "suffixed_actual",
+      "rule_citation": null,
+      "source_sha256": "824dbbf5ffd0cceb6ce86d231d9e9db1791efcb04605d95deff6782734d757b3",
+      "verdict": "Safe"
+    },
+    "unguarded_slot": {
+      "contracts": "owned_null",
+      "contracts_sha256": "dc6f51eecdc2347c2cc12b50de552040884383e629a1c46e5e53398bd9753ff3",
+      "diagnostics": [
+        "UnknownAlias { variable: \"o\" }"
+      ],
+      "entry": "unguarded_slot",
+      "rule_citation": null,
+      "source_sha256": "824dbbf5ffd0cceb6ce86d231d9e9db1791efcb04605d95deff6782734d757b3",
+      "verdict": "Unknown"
+    },
+    "void_cast_actual": {
+      "contracts": "owned_null",
+      "contracts_sha256": "dc6f51eecdc2347c2cc12b50de552040884383e629a1c46e5e53398bd9753ff3",
+      "diagnostics": [],
+      "entry": "void_cast_actual",
+      "rule_citation": null,
+      "source_sha256": "824dbbf5ffd0cceb6ce86d231d9e9db1791efcb04605d95deff6782734d757b3",
+      "verdict": "Safe"
+    },
+    "zero_actual": {
+      "contracts": "owned_null",
+      "contracts_sha256": "dc6f51eecdc2347c2cc12b50de552040884383e629a1c46e5e53398bd9753ff3",
+      "diagnostics": [],
+      "entry": "zero_actual",
+      "rule_citation": null,
+      "source_sha256": "824dbbf5ffd0cceb6ce86d231d9e9db1791efcb04605d95deff6782734d757b3",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "owned_nullable_null_constant"
+}
