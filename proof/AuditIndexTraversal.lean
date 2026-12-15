@@ -13,8 +13,10 @@
 -- limitations under the License.
 
 import QCore.IndexTraversal
+import QCore.Vectors.IndexTraversalVectors
 
-/-! Audited Lean companion to card W43-INDEX-TRAVERSAL. -/
+/-! Audited Lean companion to card W43-INDEX-TRAVERSAL, and to card FQ-51's
+exit-publication section and its single-source decision vectors. -/
 
 #print axioms QCore.IndexTraversal.mem_all
 #print axioms QCore.IndexTraversal.join_comm_all
@@ -72,3 +74,21 @@ import QCore.IndexTraversal
 #print axioms QCore.IndexTraversal.a_checked_formal_step_preserves_custody_and_caller_slots
 #print axioms QCore.IndexTraversal.a_read_only_unbound_formal_step_is_admitted
 #print axioms QCore.IndexTraversal.formal_step_vectors_hold
+#print axioms QCore.IndexTraversal.mem_allExit
+#print axioms QCore.IndexTraversal.exit_step_keeps_well_stepped_all
+#print axioms QCore.IndexTraversal.exit_join_keeps_well_stepped_all
+#print axioms QCore.IndexTraversal.reachable_is_well_stepped
+#print axioms QCore.IndexTraversal.a_reachable_stepped_derivation_is_never_exact
+#print axioms QCore.IndexTraversal.an_any_stepped_exit_is_never_published_derived
+#print axioms QCore.IndexTraversal.only_a_derived_binding_is_published
+#print axioms QCore.IndexTraversal.an_unresolved_exit_is_never_published
+#print axioms QCore.IndexTraversal.a_forward_stepped_exit_is_published_interior_or_borrowed
+#print axioms QCore.IndexTraversal.a_published_forward_interior_exit_lies_after_its_base
+#print axioms QCore.IndexTraversal.exit_step_agrees_with_the_lattice
+#print axioms QCore.IndexTraversal.exit_join_agrees_with_the_lattice
+#print axioms QCore.Vectors.IndexTraversalVectors.exit_publish_vectors_hold
+#print axioms QCore.Vectors.IndexTraversalVectors.exit_publish_vectors_count
+#print axioms QCore.Vectors.IndexTraversalVectors.exit_step_vectors_hold
+#print axioms QCore.Vectors.IndexTraversalVectors.exit_step_vectors_count
+#print axioms QCore.Vectors.IndexTraversalVectors.exit_join_vectors_hold
+#print axioms QCore.Vectors.IndexTraversalVectors.exit_join_vectors_count

@@ -1463,26 +1463,9 @@ pub(super) fn observe_exit(
                 // Card W43-RESULT-ALIAS-RETURNED: a derived binding over one
                 // resolved site is reported as such; only the derived-result
                 // check reads it, and everything else treats it as ambiguous.
-                Some(AbstractPointer {
-                    targets,
-                    unknown: false,
-                    derivation:
-                        Derivation::Derived {
-                            extent,
-                            const_dropped,
-                            nullable,
-                            // Card W43-INDEX-TRAVERSAL (integration): a pointer that
-                            // may sit at its object's start (`Any`) is not reported as
-                            // derived, so no caller can be accused of releasing it.
-                            stepped: Stepped::No | Stepped::Forward,
-                        },
-                    ..
-                }) if targets.len() == 1 => ReturnedValue::Derived {
-                    site: *targets.first().expect("one target"),
-                    extent: *extent,
-                    nullable: *nullable,
-                    const_dropped: *const_dropped,
-                },
+                Some(pointer) if published_derived_exit(pointer).is_some() => {
+                    published_derived_exit(pointer).expect("guarded by the arm")
+                }
                 // Card W43-LIBC-RESULT-ALIAS: nor does a returned derived
                 // pointer (whose escape the transfer already refused).
                 Some(pointer)
@@ -6991,6 +6974,42 @@ pub(super) fn derive_pointer(
             base.may_be_null || nullable
         },
         derivation,
+    }
+}
+
+/// The derived arm of an exit's escape in `observe_exit`: a known binding over
+/// exactly one site, derived with a movement of `No` or `Forward`, is reported
+/// as [`ReturnedValue::Derived`]; every other binding is left to the later
+/// arms, which report each non-identity binding as ambiguous.
+///
+/// Card W43-RESULT-ALIAS-RETURNED reports the derived binding; the
+/// W43-INDEX-TRAVERSAL integration excludes `Stepped::Any`: a pointer that may
+/// sit at its object's start is not reported as derived, so no inferred
+/// summary publishes it and no caller can be accused of releasing it. Card
+/// **FQ-51** made this its own function, unchanged, so that
+/// `tests/vectors/traversal_exit_publication.vectors.json` binds it to
+/// `QCore.IndexTraversal.publish` (`an_any_stepped_exit_is_never_published_derived`,
+/// `a_forward_stepped_exit_is_published_interior_or_borrowed`).
+pub(super) fn published_derived_exit(pointer: &AbstractPointer) -> Option<ReturnedValue> {
+    match pointer {
+        AbstractPointer {
+            targets,
+            unknown: false,
+            derivation:
+                Derivation::Derived {
+                    extent,
+                    const_dropped,
+                    nullable,
+                    stepped: Stepped::No | Stepped::Forward,
+                },
+            ..
+        } if targets.len() == 1 => Some(ReturnedValue::Derived {
+            site: *targets.first().expect("one target"),
+            extent: *extent,
+            nullable: *nullable,
+            const_dropped: *const_dropped,
+        }),
+        _ => None,
     }
 }
 

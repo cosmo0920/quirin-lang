@@ -738,6 +738,7 @@ import QCore.Vectors.CustodyFreeCopyVectors
 import QCore.Vectors.DerivedNullPremiseAndLiteralFallbackVectors
 import QCore.Vectors.FunctionLinkerParityVectors
 import QCore.Vectors.FunctionTypedefAbiVectors
+import QCore.Vectors.IndexTraversalVectors
 import QCore.Vectors.OtelEncodeFailureWitnessVectors
 import QCore.Vectors.OutlivingStoreRefusalVectors
 import QCore.Vectors.PremiseFlowConsumerVectors
