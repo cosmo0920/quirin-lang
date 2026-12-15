@@ -24,6 +24,7 @@ import sys
 import tempfile
 import threading
 import time
+import tomllib
 import unittest
 from unittest.mock import patch
 
@@ -527,6 +528,55 @@ class ToolchainGuardTests(unittest.TestCase):
         audits.assert_not_called()
         self.assertEqual(status, 1)
         self.assertIn("is not the pinned Lean", stderr.getvalue())
+
+
+class AuditTripwireControlTests(unittest.TestCase):
+    """AUDITALL-TRIPWIRE-CONTROLS-UNCOMMITTED: the whole-project audit's
+    empty-count tripwires and the warning escalation it relies on carry
+    committed controls. The Lean controls in `proof/AuditAll.lean` run on every
+    audit; these checks keep a refactor from deleting them, or the lakefile
+    option, while the remaining Lean audits stay green."""
+
+    PROOF = Path(__file__).resolve().parents[2] / "proof"
+    TRIPWIRES = ("QCore statement audit checked no theorems",
+                 "QCore axiom audit checked no declarations")
+
+    def audit_text(self):
+        return (self.PROOF / "AuditAll.lean").read_text(encoding="utf-8")
+
+    def test_library_builds_with_warnings_as_errors(self):
+        with (self.PROOF / "lakefile.toml").open("rb") as handle:
+            lakefile = tomllib.load(handle)
+        libraries = {library["name"]: library for library in lakefile["lean_lib"]}
+        self.assertIs(libraries["QCore"]["leanOptions"]["warningAsError"], True)
+        self.assertEqual(lakefile["defaultTargets"], ["QCore"])
+
+    def test_every_audit_runs_with_warnings_as_errors(self):
+        self.assertIn("-DwarningAsError=true", checks.audit_command("AuditAll.lean"))
+
+    def test_each_tripwire_is_raised_and_expected_by_a_control(self):
+        text = self.audit_text()
+        for message in self.TRIPWIRES:
+            with self.subTest(message=message):
+                self.assertIn(f'throwError "{message}"', text)
+                self.assertIn(f'some "{message}")', text)
+        self.assertIn("audit tripwire regression: expected", text)
+        self.assertIn("(one, one, none)]", text)
+
+    def test_reported_counts_come_from_the_guarded_audit(self):
+        text = self.audit_text()
+        report = text.index('logInfo m!"QCore axiom audit:')
+        run = text.rindex("auditDeclarations", 0, report)
+        self.assertIn('startsWith "QCore."', text[run:report])
+        self.assertIn('startsWith "_private.QCore."', text[run:report])
+        self.assertEqual(text.count('logInfo m!"QCore statement audit:'), 1)
+        self.assertEqual(text.count('logInfo m!"QCore axiom audit:'), 1)
+
+    def test_warning_escalation_is_probed(self):
+        text = self.audit_text()
+        self.assertIn("unless warningAsError.get (← getOptions) do", text)
+        self.assertIn('logWarning "warningAsError control probe"', text)
+        self.assertIn("unless probe.hasErrors do", text)
 
 
 if __name__ == "__main__":
