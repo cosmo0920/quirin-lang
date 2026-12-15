@@ -84,11 +84,16 @@ inductive ParameterMode where
   | removed (owner : Nat) (nullable : Bool)
   deriving DecidableEq, BEq, Repr
 
-/-- The result vocabulary. -/
+/-- The result vocabulary. Card FQ-56 adds the `Removed` and `Derived` results
+the production vocabulary carries, because the refinement arm compares the
+fields they carry beside nullability. `extent` indexes the closed
+`DerivedExtent` vocabulary (`Exact`, `Interior`, `Borrowed`). -/
 inductive ResultMode where
   | absent
   | owned (nullable : Bool)
   | reallocated (parameter : Nat) (nullable : Bool)
+  | removed (parameter : Nat) (nullable : Bool)
+  | derived (parameter : Nat) (extent : Nat) (nullable : Bool) (constDropped : Bool)
   deriving DecidableEq, BEq, Repr
 
 /-- A resource function contract: the modes, and nothing else. -/
@@ -125,17 +130,19 @@ def parameterDuty : ParameterMode → ParameterDuty
   | .removed _ _ => .restored
 
 def resultDuty : ResultMode → ResultDuty
-  | .absent => .absent
-  | .owned _ | .reallocated _ _ => .produced
+  | .absent | .derived _ _ _ _ => .absent
+  | .owned _ | .reallocated _ _ | .removed _ _ => .produced
 
 /-- Why one declared contract's application is withdrawn for one unit. The
 vocabulary is closed. -/
 inductive Refusal where
   | parameterCustody
   | resultCustody
+  /-- Card FQ-56: a difference inside one duty other than nullability. -/
+  | refinement
   deriving DecidableEq, BEq, Repr
 
-def allRefusals : List Refusal := [.parameterCustody, .resultCustody]
+def allRefusals : List Refusal := [.parameterCustody, .resultCustody, .refinement]
 
 /-- Whether any position of two equal-length mode vectors carries differing
 duties. -/
@@ -166,6 +173,49 @@ def contradiction (declared derived : Contract) : Option Refusal :=
   else if resultAxis declared derived then some .resultCustody
   else none
 
+/-! ### The refinement arm (card FQ-56, `LOADER-ABI-MODES-CORPUS-PROPERTY`)
+
+`contradiction` is the duty inequality, and a difference inside one duty does
+not reach it. Constraint 8 left every such difference un-withdrawn, which was
+sound only because every derivable comparison in the pinned corpus measured a
+**nullability** refinement. The gate now decides that property instead of
+assuming it: `decision` withdraws on a duty contradiction first, else on any
+difference that survives erasing nullability. -/
+
+/-- A parameter mode with its nullability erased. -/
+def eraseParameter : ParameterMode → ParameterMode
+  | .borrowed => .borrowed
+  | .owned _ => .owned false
+  | .consumed _ => .consumed false
+  | .released _ => .released false
+  | .out _ => .out false
+  | .stored o _ => .stored o false
+  | .removed o _ => .removed o false
+
+/-- A result mode with its nullability erased; every other field is kept. -/
+def eraseResult : ResultMode → ResultMode
+  | .absent => .absent
+  | .owned _ => .owned false
+  | .reallocated p _ => .reallocated p false
+  | .removed p _ => .removed p false
+  | .derived p e _ c => .derived p e false c
+
+/-- Whether two contracts differ in something other than nullability. Like the
+duty relation, the parameter half decides nothing across an arity difference;
+the result half is always decided. -/
+def refinementAxis (declared derived : Contract) : Bool :=
+  (decide (declared.parameters.length = derived.parameters.length)
+    && !decide (declared.parameters.map eraseParameter = derived.parameters.map eraseParameter))
+  || !decide (eraseResult declared.result = eraseResult derived.result)
+
+/-- The mode gate's whole decision: a duty contradiction, reported in
+preference, else a refinement other than nullability, else nothing. This is
+`mode_withdrawal` in `crates/qcore-c-gateway/src/legacy_declared_modes.rs`. -/
+def decision (declared derived : Contract) : Option Refusal :=
+  match contradiction declared derived with
+  | some r => some r
+  | none => if refinementAxis declared derived then some .refinement else none
+
 /-- A function name. Names are opaque, so they are modelled as indices. -/
 abbrev Name := Nat
 
@@ -182,7 +232,7 @@ structure Environment where
 /-- Why `n`'s declaration is withdrawn in this unit, if it is. -/
 def withdrawal (e : Environment) (n : Name) : Option Refusal :=
   match e.contracts n, e.derived n with
-  | some declared, some derived => contradiction declared derived
+  | some declared, some derived => decision declared derived
   | _, _ => none
 
 /-- The contract actually applied at this unit's call sites.
@@ -218,19 +268,34 @@ theorem an_undeclared_callee_is_never_applied {e : Environment} {c : Name → Bo
 /-- **A faithful declaration is never withdrawn.** The relation is irreflexive
 in the sense that matters: a derived summary equal to the declaration
 contradicts nothing, for every contract without exception. -/
+theorem parametersContradict_self (xs : List ParameterMode) :
+    parametersContradict xs xs = false := by
+  induction xs with
+  | nil => rfl
+  | cons a as ih => simp [parametersContradict, ih]
+
 theorem equality_never_contradicts (k : Contract) : contradiction k k = none := by
-  have hp : parametersContradict k.parameters k.parameters = false := by
-    induction k.parameters with
-    | nil => rfl
-    | cons a as ih => simp [parametersContradict, ih]
   unfold contradiction parameterAxis resultAxis
-  simp [hp]
+  simp [parametersContradict_self]
+
+/-- The gate's whole decision never withdraws a faithful declaration either. -/
+theorem equality_never_withdraws (k : Contract) : decision k k = none := by
+  unfold decision
+  rw [equality_never_contradicts]
+  simp [refinementAxis]
 
 theorem an_agreeing_summary_applies_the_declaration {e : Environment} {n : Name} {k : Contract}
     (hc : e.contracts n = some k) (hd : e.derived n = some k) :
     applied e noCarry n = some k := by
   unfold applied withdrawal noCarry
-  simp [hc, hd, equality_never_contradicts]
+  simp [hc, hd, equality_never_withdraws]
+
+/-- **The gate refuses at least what the duty relation refuses**, with the same
+key: the refinement arm only ever adds refusals. -/
+theorem decision_of_contradiction {a b : Contract} {r : Refusal}
+    (h : contradiction a b = some r) : decision a b = some r := by
+  unfold decision
+  rw [h]
 
 /-! ### A contradiction withdraws -/
 
@@ -245,7 +310,7 @@ theorem a_compared_contradiction_withdraws {e : Environment} {c : Name → Bool}
     (hr : contradiction declared derived = some r) : applied e c n = none := by
   refine a_contradiction_withdraws (r := r) ?_
   unfold withdrawal
-  simp [hc, hd, hr]
+  simp [hc, hd, decision_of_contradiction hr]
 
 /-! ### The three reproduced classes, decided -/
 
@@ -300,7 +365,7 @@ theorem the_parameter_refusal_takes_precedence :
       = some .parameterCustody := by decide
 
 /-- The vocabulary is closed and duplicate-free. -/
-theorem the_refusal_vocabulary_has_two_members : allRefusals.length = 2 := by decide
+theorem the_refusal_vocabulary_has_three_members : allRefusals.length = 3 := by decide
 
 theorem the_refusal_vocabulary_has_no_duplicates : allRefusals.Nodup := by decide
 
@@ -311,8 +376,10 @@ theorem every_refusal_is_in_the_vocabulary (r : Refusal) : r ∈ allRefusals := 
 witness, so no class is unreachable. -/
 theorem every_refusal_is_reachable :
     allRefusals.all (fun r =>
-      (contradiction ⟨[.borrowed], .absent⟩ ⟨[.released false], .absent⟩ == some r)
-      || (contradiction ⟨[], .absent⟩ ⟨[], .owned true⟩ == some r)) = true := by decide
+      (decision ⟨[.borrowed], .absent⟩ ⟨[.released false], .absent⟩ == some r)
+      || (decision ⟨[], .absent⟩ ⟨[], .owned true⟩ == some r)
+      || (decision ⟨[.stored 0 false], .absent⟩ ⟨[.stored 1 false], .absent⟩ == some r))
+      = true := by decide
 
 /-! ### A refinement inside one duty is not a contradiction -/
 
@@ -504,5 +571,180 @@ theorem the_result_domain_is_decided :
 `crates/qcore-c-gateway/tests/loader_abi_modes.rs`, computed from the production
 relation over the same domain in the same order. -/
 theorem the_checksum_is_pinned : checksum = 1502 + 1000 * 36 := by decide
+
+/-! ### The refinement arm: the corpus property, decided (card FQ-56) -/
+
+theorem parameterDuty_eraseParameter (m : ParameterMode) :
+    parameterDuty (eraseParameter m) = parameterDuty m := by
+  cases m <;> rfl
+
+theorem resultDuty_eraseResult (m : ResultMode) :
+    resultDuty (eraseResult m) = resultDuty m := by
+  cases m <;> rfl
+
+/-- The duty relation reads a parameter vector only through its duties, so
+erasing nullability changes nothing about it. -/
+theorem parametersContradict_map_erase :
+    ∀ (xs ys : List ParameterMode),
+      parametersContradict (xs.map eraseParameter) (ys.map eraseParameter)
+        = parametersContradict xs ys := by
+  intro xs
+  induction xs with
+  | nil => intro ys; cases ys <;> rfl
+  | cons x xs ih =>
+      intro ys
+      cases ys with
+      | nil => rfl
+      | cons y ys =>
+          simp only [List.map_cons, parametersContradict, parameterDuty_eraseParameter, ih ys]
+
+/-- **A nullability-only difference never withdraws**: when the two contracts
+agree once nullability is erased, the gate admits the declaration. This is the
+`rd_kafka_mem_free` precedent of constraint 8 — a faithful `nullable` release
+against W4's `nonnull` seed — kept as a theorem rather than as a corpus
+measurement. -/
+theorem a_nullability_only_difference_never_withdraws (a b : Contract)
+    (hp : a.parameters.map eraseParameter = b.parameters.map eraseParameter)
+    (hr : eraseResult a.result = eraseResult b.result) : decision a b = none := by
+  have hpc : parametersContradict a.parameters b.parameters = false := by
+    rw [← parametersContradict_map_erase, hp, parametersContradict_self]
+  have hrd : resultDuty a.result = resultDuty b.result := by
+    rw [← resultDuty_eraseResult, hr, resultDuty_eraseResult]
+  have hc : contradiction a b = none := by
+    unfold contradiction parameterAxis resultAxis
+    simp [hpc, hrd]
+  unfold decision
+  rw [hc]
+  simp [refinementAxis, hp, hr]
+
+/-- **The corpus property, enforced.** Every pair of equal arity the gate
+admits differs in nullability at most: once nullability is erased, the
+parameter vectors and the results are equal. Constraint 8's soundness premise —
+"every derivable comparison is a nullability refinement" — therefore holds of
+every comparison the gate lets through, whatever the corpus contains. -/
+theorem an_admitted_pair_differs_in_nullability_only (a b : Contract)
+    (hlen : a.parameters.length = b.parameters.length) (h : decision a b = none) :
+    a.parameters.map eraseParameter = b.parameters.map eraseParameter
+      ∧ eraseResult a.result = eraseResult b.result := by
+  unfold decision at h
+  cases hc : contradiction a b with
+  | some r => rw [hc] at h; exact absurd h (by simp)
+  | none =>
+      rw [hc] at h
+      have hra : refinementAxis a b = false := by
+        cases hx : refinementAxis a b with
+        | false => rfl
+        | true => rw [hx] at h; exact absurd h (by simp)
+      simp [refinementAxis, hlen] at hra
+      exact hra
+
+/-- A non-nullability refinement inside one duty now withdraws: an owner index,
+a different mode of the same duty, a replaced parameter, a derived result
+against an absent one. Each is no duty contradiction, so only the new arm can
+have refused it. -/
+theorem an_owner_index_refinement_withdraws :
+    contradiction ⟨[.stored 0 false], .absent⟩ ⟨[.stored 1 false], .absent⟩ = none
+      ∧ decision ⟨[.stored 0 false], .absent⟩ ⟨[.stored 1 false], .absent⟩
+        = some .refinement := by decide
+
+theorem a_same_duty_mode_change_withdraws :
+    decision ⟨[.borrowed], .absent⟩ ⟨[.owned false], .absent⟩ = some .refinement
+      ∧ decision ⟨[.released true], .absent⟩ ⟨[.consumed true], .absent⟩ = some .refinement
+      ∧ decision ⟨[.released false], .absent⟩ ⟨[.stored 1 false], .absent⟩
+        = some .refinement := by decide
+
+theorem a_result_refinement_withdraws :
+    decision ⟨[], .owned true⟩ ⟨[], .reallocated 0 true⟩ = some .refinement
+      ∧ decision ⟨[], .reallocated 0 false⟩ ⟨[], .reallocated 1 false⟩ = some .refinement
+      ∧ decision ⟨[], .absent⟩ ⟨[], .derived 0 0 false false⟩ = some .refinement := by
+  decide
+
+/-- The precedent: nullability in either direction, at a parameter and at the
+result, never withdraws. -/
+theorem nullability_never_withdraws (a b : Bool) :
+    decision ⟨[.released a], .absent⟩ ⟨[.released b], .absent⟩ = none
+      ∧ decision ⟨[], .owned a⟩ ⟨[], .owned b⟩ = none
+      ∧ decision ⟨[.stored 1 a], .derived 0 1 a false⟩
+          ⟨[.stored 1 b], .derived 0 1 b false⟩ = none := by
+  cases a <;> cases b <;> decide
+
+/-- The refinement arm narrows the parameter axis across an arity difference
+exactly as the duty relation does, and still decides the result axis there. -/
+theorem an_arity_difference_decides_no_parameter_refinement :
+    decision ⟨[.stored 0 false], .absent⟩ ⟨[.stored 1 false, .borrowed], .absent⟩ = none
+      ∧ decision ⟨[.stored 0 false], .owned false⟩
+          ⟨[.stored 1 false, .borrowed], .reallocated 0 false⟩ = some .refinement := by
+  decide
+
+theorem refinementAxis_symm (a b : Contract) : refinementAxis a b = refinementAxis b a := by
+  unfold refinementAxis
+  have h1 : decide (a.parameters.length = b.parameters.length)
+      = decide (b.parameters.length = a.parameters.length) :=
+    decide_eq_decide.mpr ⟨Eq.symm, Eq.symm⟩
+  have h2 : decide (a.parameters.map eraseParameter = b.parameters.map eraseParameter)
+      = decide (b.parameters.map eraseParameter = a.parameters.map eraseParameter) :=
+    decide_eq_decide.mpr ⟨Eq.symm, Eq.symm⟩
+  have h3 : decide (eraseResult a.result = eraseResult b.result)
+      = decide (eraseResult b.result = eraseResult a.result) :=
+    decide_eq_decide.mpr ⟨Eq.symm, Eq.symm⟩
+  rw [h1, h2, h3]
+
+/-- The whole decision is about a pair, not a side, like the duty relation. -/
+theorem the_decision_is_symmetric (a b : Contract) :
+    (decision a b).isSome = (decision b a).isSome := by
+  have hc := the_relation_is_symmetric a b
+  unfold decision
+  cases hab : contradiction a b <;> cases hba : contradiction b a <;>
+    simp_all [refinementAxis_symm a b]
+
+/-- One representative of every parameter mode, each with a nullability
+variant or an owner-index variant, so the checksum would move if the
+refinement arm regrouped a pair. -/
+def refinementParameterDomain : List ParameterMode :=
+  [.borrowed, .owned false, .owned true, .released false, .released true,
+   .consumed false, .stored 0 false, .stored 1 true, .out false, .out true,
+   .removed 0 false, .removed 1 false]
+
+/-- Every result mode, with nullability, replaced-parameter and extent
+variants. -/
+def refinementResultDomain : List ResultMode :=
+  [.absent, .owned false, .owned true, .reallocated 0 false, .reallocated 1 false,
+   .removed 0 true, .derived 0 0 false false, .derived 0 0 true false,
+   .derived 0 1 false false]
+
+/-- A refusal as a digit: 0 admits, then one digit per key, so a flipped key
+moves the checksum as surely as a flipped admission. -/
+def refusalCode : Option Refusal → Nat
+  | none => 0
+  | some .parameterCustody => 1
+  | some .resultCustody => 2
+  | some .refinement => 3
+
+def refinementParameterVerdicts : List Nat :=
+  refinementParameterDomain.flatMap (fun a =>
+    refinementParameterDomain.map (fun b =>
+      refusalCode (decision ⟨[a, .borrowed], .absent⟩ ⟨[b, .borrowed], .absent⟩)))
+
+def refinementResultVerdicts : List Nat :=
+  refinementResultDomain.flatMap (fun a =>
+    refinementResultDomain.map (fun b => refusalCode (decision ⟨[], a⟩ ⟨[], b⟩)))
+
+/-- The gate's positional checksum. -/
+def gateChecksum : Nat :=
+  let weigh := fun (vs : List Nat) =>
+    (vs.zipIdx.map (fun (v, i) => v * (i + 1))).foldl (· + ·) 0
+  weigh refinementParameterVerdicts + 100000 * weigh refinementResultVerdicts
+
+set_option maxRecDepth 100000 in
+theorem the_gate_domain_is_the_size_it_claims :
+    refinementParameterVerdicts.length = 144 ∧ refinementResultVerdicts.length = 81 := by
+  decide
+
+set_option maxRecDepth 100000 in
+/-- The two-sided tie for the whole gate: this number is asserted in
+`crates/qcore-c-gateway/tests/loader_abi_modes.rs`, computed from
+`mode_withdrawal` over the same domain in the same order. -/
+theorem the_gate_checksum_is_pinned : gateChecksum = 12303 + 100000 * 6674 := by
+  decide
 
 end QCore.DeclaredModeAgreement
