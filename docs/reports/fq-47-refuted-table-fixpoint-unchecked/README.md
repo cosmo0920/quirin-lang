@@ -134,3 +134,4 @@ with other tests. The check is the same call on that path.
 | fmt | `cargo fmt --all -- --check` (after `cargo fmt`) | 0 | — |
 | Clippy | `cargo clippy -p qcore-audit --all-targets -- -D warnings` | 0 | `private/fq47/clippy.log` |
 | Clippy, Windows target | same with `--target x86_64-pc-windows-msvc` | 0 | `private/fq47/clippy-windows.log` |
+| Scoped card gate | `env.sh python3 scripts/gate_scope.py --base 24d4db098 --out private/gate` on `4c91d4d3e` | 0 | 10 steps passed: submodules, fmt, clippy (root, qcore-verification, quirin-audit-plugin-measure), Lean (2 modules, 2 audits), Python (933 tests OK), Rust suite (239 units, 242 summaries; 2897 passed, 0 failed, 9 ignored), both reevaluation probes; `private/gate/`, `private/fq47/gate.log` |
