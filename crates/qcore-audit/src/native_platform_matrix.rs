@@ -518,8 +518,9 @@ pub fn run_native_platform_matrix_config(path: &Path) -> Result<(), String> {
     }
     let matrix: NativePlatformMatrix =
         serde_json::from_slice(bytes(&matrix_path)?).map_err(|error| error.to_string())?;
-    let history_digest = historical_validation_digest(bytes(&history_path)?);
-    if history_digest != native_platform_historical_digest()? {
+    let pinned_history = native_platform_historical_digest()?;
+    let history_digest = historical_validation_digest(bytes(&history_path)?, &pinned_history);
+    if history_digest != pinned_history {
         return Err("configured historical validation differs from policy identity".into());
     }
     for row in &matrix.rows {
@@ -596,14 +597,13 @@ pub fn run_native_platform_matrix_config(path: &Path) -> Result<(), String> {
     )
 }
 
-fn historical_validation_digest(bytes: &[u8]) -> String {
-    // Git may check this Markdown record out with CRLF on Windows. Its policy
-    // identity pins the repository's LF bytes, so permit only that translation.
-    let normalized = bytes
-        .split(|byte| *byte == b'\n')
-        .map(|line| line.strip_suffix(b"\r").unwrap_or(line))
-        .collect::<Vec<_>>();
-    sha256_hex(&normalized.join(&b'\n'))
+/// The digest identifying the historical validation record: the shared
+/// checkout-digest rule (card FQ-37). Its raw bytes on every host; on Windows
+/// the policy-pinned digest also when the record is the exact CRLF translation
+/// of the pinned LF bytes. Before FQ-37 the CRLF translation was accepted on
+/// every host.
+fn historical_validation_digest(bytes: &[u8], pinned: &str) -> String {
+    qcore_schemas::checkout_digest(bytes, |digest| digest == pinned)
 }
 
 #[cfg(test)]
@@ -613,14 +613,20 @@ mod tests {
 
     #[test]
     fn historical_digest_accepts_only_checkout_line_ending_translation() {
+        let pinned = sha256_hex(b"first\nsecond\n");
         assert_eq!(
-            historical_validation_digest(b"first\nsecond\n"),
-            historical_validation_digest(b"first\r\nsecond\r\n")
+            historical_validation_digest(b"first\nsecond\n", &pinned),
+            pinned
         );
-        assert_ne!(
-            historical_validation_digest(b"first\nsecond\n"),
-            historical_validation_digest(b"first\rsecond\n")
+        // Card FQ-37: the CRLF translation binds the pinned record on Windows
+        // only; elsewhere it is a different record and fails the policy check.
+        assert_eq!(
+            historical_validation_digest(b"first\r\nsecond\r\n", &pinned) == pinned,
+            cfg!(windows)
         );
+        for altered in [&b"first\rsecond\n"[..], b"first\nsecond\n\r"] {
+            assert_ne!(historical_validation_digest(altered, &pinned), pinned);
+        }
     }
 
     #[test]
@@ -699,7 +705,10 @@ mod tests {
             .output()
             .unwrap();
         assert!(checkout.status.success(), "{checkout:?}");
-        let history_digest = historical_validation_digest(&read(&history).unwrap());
+        let history_digest = historical_validation_digest(
+            &read(&history).unwrap(),
+            &native_platform_historical_digest().unwrap(),
+        );
         let profiles = [
             (
                 "linux_epoll_asan_profile",

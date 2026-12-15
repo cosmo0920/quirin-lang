@@ -1,0 +1,25 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-37",
+ "base": "004c14071",
+ "measured_tip": "80e75e4e3",
+ "increment_paragraph": "**FQ-37 (2026-12-15).** Commit `fa7ab464` let production integrity digests accept a CRLF checkout of pinned LF text, Windows-only in some checks and on every host in others, and named none of them. Five checks now share one rule, `qcore_schemas::checkout_pinned_content`: a file's raw bytes match a pin on every host. Only on Windows, the bytes also match when removing each CR that immediately precedes an LF recovers the pinned content. A lone CR, a CR at the end of the file and any CRLF off Windows are refused. The narrowing is real in three places. The native platform matrix's historical validation record and the outer candidate inventory accepted the CRLF translation on every host, and now do so only on Windows. The three old line-split normalisers also accepted a trailing CR after the last LF, which no check accepts now. The vendored Fluent Bit units analyse exactly the content whose digest is pinned, where before the analysed source was CRLF-normalised on every host. `platform-evidence.md` names each check and its host scope. No tracked text file carries a CR, so no verdict, lock or pinned digest moves. [Report](../../reports/fq-37-checkout-crlf-digest-acceptance-unscoped/README.md).",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "CHECKOUT-CRLF-DIGEST-ACCEPTANCE-UNSCOPED",
+   "operation": "retire",
+   "why": "DISCHARGE (CHECKOUT-CRLF-DIGEST-ACCEPTANCE-UNSCOPED, FQ-37): one rule, qcore_schemas::checkout_pinned_content (crates/qcore-schemas/src/digest.rs, with matches_checkout_digest and checkout_digest): raw bytes match on every host; on cfg!(windows) only, also the content recovered by removing each CR that immediately precedes an LF; a lone CR, a CR at end of file and CRLF off Windows are refused. Applied to all five production integrity checks over checked-out text: bundle.rs (contract inventory, contracts, included parents), load_path_manifest.rs (published modules), pinned_lifecycle.rs (vendored units, which now analyse exactly the verified pinned content instead of an every-host CRLF-normalised re-read), native_platform_matrix.rs historical_validation_digest and outer_candidates.rs repository_text_digest (both previously every host, now Windows only). Record: docs/development/platform-evidence.md 'Checkout line endings and integrity digests' names each check and its host scope. Controls: checkout_digest_relaxes_only_the_windows_crlf_translation (both host arms on every host) plus a per-site control in bundle, native_platform_matrix, outer_candidates and pinned_lifecycle (a CRLF-translated real vendored unit is refused off Windows; a lone CR everywhere). No tracked text file carries a CR, so no verdict, lock or pin moved.",
+   "source": "docs/reports/fq-37-checkout-crlf-digest-acceptance-unscoped/README.md"
+  },
+  {
+   "id": "CHECKOUT-CRLF-DIGEST-PYTHON-ALL-HOST",
+   "operation": "register",
+   "title": "Two Python tooling digests read CRLF as LF on every host, outside the shared checkout-digest rule",
+   "text": "FQ-37 put every Rust production integrity check over checked-out text on one rule (qcore_schemas::checkout_pinned_content: raw bytes everywhere, the CRLF translation of the pinned LF content on Windows only). Two Python digests still replace CRLF with LF on every host: providers/contracts.py canonical_lf_sha256 (the load-path manifest pin check, line 1181) and scripts/call_boundary_acceptance.py fixtures_revision (the fixture tree identity). No tracked text file carries a CR, so neither has a current impact. DISCHARGE: apply the same rule (sys.platform == 'win32' for the translation, a CR only before LF) with a control that a CR-altered file is refused off Windows, or state the all-host scope as intended in docs/development/platform-evidence.md's checkout section.",
+   "source": "docs/reports/fq-37-checkout-crlf-digest-acceptance-unscoped/README.md",
+   "recorded_by": "FQ-37"
+  }
+ ],
+ "profiles": []
+}

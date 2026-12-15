@@ -816,6 +816,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-36-auditall-tripwire-controls-uncommitted](fq-36-auditall-tripwire-controls-uncommitted/README.md) | FQ-36: AuditAll's tripwires carry committed controls |
 
+| [fq-37-checkout-crlf-digest-acceptance-unscoped](fq-37-checkout-crlf-digest-acceptance-unscoped/README.md) | FQ-37: one host scope for checkout CRLF in integrity digests |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |

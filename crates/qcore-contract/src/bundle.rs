@@ -25,7 +25,9 @@ use qcore_frontend::contract_inclusion::{
     contains_contract_inclusion_syntax, scan_contract_inclusion, valid_contract_crate_name,
     valid_contract_module_path,
 };
-use qcore_schemas::{PluginId, sha256_hex};
+// Card FQ-37: the shared checkout-digest rule (raw bytes; on Windows also the
+// exact CRLF translation of the pinned LF content).
+use qcore_schemas::{PluginId, matches_checkout_digest};
 use serde::Deserialize;
 
 const MAX_MANIFEST: u64 = 1_048_576;
@@ -91,22 +93,6 @@ fn digest(value: &str) -> bool {
         && value
             .bytes()
             .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
-}
-
-fn matches_checkout_digest(bytes: &[u8], expected: &str) -> bool {
-    if sha256_hex(bytes) == expected {
-        return true;
-    }
-    if !cfg!(windows) {
-        return false;
-    }
-    // Git's Windows checkout may translate pinned LF text to CRLF. Accept
-    // only bytes that recover the exact pinned content after that translation.
-    let normalized = bytes
-        .split(|byte| *byte == b'\n')
-        .map(|line| line.strip_suffix(b"\r").unwrap_or(line))
-        .collect::<Vec<_>>();
-    sha256_hex(&normalized.join(&b'\n')) == expected
 }
 
 fn asset_path(value: &str) -> bool {
@@ -389,12 +375,14 @@ mod tests {
 
     #[test]
     fn checkout_translation_requires_the_exact_pinned_content() {
-        let pinned = sha256_hex(b"first\nsecond\n");
+        let pinned = qcore_schemas::sha256_hex(b"first\nsecond\n");
         assert!(matches_checkout_digest(b"first\nsecond\n", &pinned));
         assert_eq!(
             matches_checkout_digest(b"first\r\nsecond\r\n", &pinned),
             cfg!(windows)
         );
         assert!(!matches_checkout_digest(b"first\rchanged\n", &pinned));
+        // Card FQ-37: a CR after the last LF is no checkout translation.
+        assert!(!matches_checkout_digest(b"first\nsecond\n\r", &pinned));
     }
 }

@@ -167,9 +167,83 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
     hex
 }
 
+/// The one rule for a production integrity check over a checked-out text file
+/// (card FQ-37, follow-up `CHECKOUT-CRLF-DIGEST-ACCEPTANCE-UNSCOPED`).
+///
+/// The file's raw bytes match a pin on every host. Only on Windows, where Git
+/// may check pinned LF text out with CRLF, the bytes also match when removing
+/// each CR that immediately precedes an LF recovers content whose SHA-256 is
+/// the pin. Nothing else is relaxed: a CRLF off Windows, a lone CR and a CR at
+/// the end of the file are refused. The sites that apply this rule are listed
+/// in `docs/development/platform-evidence.md` ("Checkout line endings and
+/// integrity digests").
+///
+/// Returns the content whose digest is `expected` (the raw bytes, or on
+/// Windows the recovered LF content), so a caller analyses exactly the pinned
+/// bytes; `None` when the bytes do not match.
+#[must_use]
+pub fn checkout_pinned_content<'a>(
+    bytes: &'a [u8],
+    expected: &str,
+) -> Option<std::borrow::Cow<'a, [u8]>> {
+    pinned_content_on_host(bytes, expected, cfg!(windows))
+}
+
+/// Whether checked-out `bytes` match the pinned SHA-256 `expected` under
+/// [`checkout_pinned_content`]'s rule.
+#[must_use]
+pub fn matches_checkout_digest(bytes: &[u8], expected: &str) -> bool {
+    checkout_pinned_content(bytes, expected).is_some()
+}
+
+/// The digest that identifies checked-out `bytes` when the accepted pins are
+/// the digests `pinned` holds: the digest of the raw bytes, except that on
+/// Windows it is the digest of the recovered LF content when only that one is
+/// pinned ([`checkout_pinned_content`]'s rule).
+#[must_use]
+pub fn checkout_digest(bytes: &[u8], pinned: impl Fn(&str) -> bool) -> String {
+    checkout_digest_on_host(bytes, pinned, cfg!(windows))
+}
+
+fn checkout_digest_on_host(bytes: &[u8], pinned: impl Fn(&str) -> bool, windows: bool) -> String {
+    let raw = sha256_hex(bytes);
+    if pinned(&raw) || !windows {
+        return raw;
+    }
+    let recovered = sha256_hex(&strip_cr_before_lf(bytes));
+    if pinned(&recovered) { recovered } else { raw }
+}
+
+fn pinned_content_on_host<'a>(
+    bytes: &'a [u8],
+    expected: &str,
+    windows: bool,
+) -> Option<std::borrow::Cow<'a, [u8]>> {
+    if sha256_hex(bytes) == expected {
+        return Some(std::borrow::Cow::Borrowed(bytes));
+    }
+    if !windows {
+        return None;
+    }
+    let recovered = strip_cr_before_lf(bytes);
+    (sha256_hex(&recovered) == expected).then_some(std::borrow::Cow::Owned(recovered))
+}
+
+/// `bytes` with every CR that immediately precedes an LF removed.
+fn strip_cr_before_lf(bytes: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(bytes.len());
+    for (index, byte) in bytes.iter().enumerate() {
+        if *byte == b'\r' && bytes.get(index + 1) == Some(&b'\n') {
+            continue;
+        }
+        out.push(*byte);
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
-    use super::sha256_hex;
+    use super::*;
 
     #[test]
     fn matches_published_vectors() {
@@ -190,5 +264,60 @@ mod tests {
             sha256_hex(&b"a".repeat(1000)),
             "41edece42d63e8d9bf515a9ba6932e1c20cbc9f5a5d134645adb5db1b9737ea3"
         );
+    }
+
+    /// Card FQ-37's controls, both host arms on every host: a CR-altered file
+    /// is refused off Windows; on Windows only the exact CRLF translation of
+    /// the pinned LF content is accepted, and the recovered bytes are returned.
+    #[test]
+    fn checkout_digest_relaxes_only_the_windows_crlf_translation() {
+        let pinned = sha256_hex(b"first\nsecond\n");
+        for windows in [false, true] {
+            assert_eq!(
+                pinned_content_on_host(b"first\nsecond\n", &pinned, windows).as_deref(),
+                Some(&b"first\nsecond\n"[..])
+            );
+            // A lone CR, a CR at the end of the file, a changed byte and an
+            // added CR without its LF are refused on every host.
+            for altered in [
+                &b"first\rsecond\n"[..],
+                b"first\nsecond\n\r",
+                b"first\r\nsecond\r",
+                b"first\r\nsecond\r\nx",
+                b"first\r\r\nsecond\r\n",
+            ] {
+                assert!(pinned_content_on_host(altered, &pinned, windows).is_none());
+                assert_eq!(
+                    checkout_digest_on_host(altered, |d| d == pinned, windows),
+                    sha256_hex(altered)
+                );
+            }
+        }
+        let translated = b"first\r\nsecond\r\n";
+        assert!(pinned_content_on_host(translated, &pinned, false).is_none());
+        assert_eq!(
+            pinned_content_on_host(translated, &pinned, true).as_deref(),
+            Some(&b"first\nsecond\n"[..])
+        );
+        assert_eq!(
+            checkout_digest_on_host(translated, |d| d == pinned, false),
+            sha256_hex(translated)
+        );
+        assert_eq!(
+            checkout_digest_on_host(translated, |d| d == pinned, true),
+            pinned
+        );
+        // Pinned content that itself carries CRLF matches only as its raw bytes.
+        let crlf_pin = sha256_hex(translated);
+        for windows in [false, true] {
+            assert_eq!(
+                pinned_content_on_host(translated, &crlf_pin, windows).as_deref(),
+                Some(&translated[..])
+            );
+            assert!(pinned_content_on_host(b"first\nsecond\n", &crlf_pin, windows).is_none());
+        }
+        // The public entry points apply the rule of the host they run on.
+        assert_eq!(matches_checkout_digest(translated, &pinned), cfg!(windows));
+        assert!(!matches_checkout_digest(b"first\rsecond\n", &pinned));
     }
 }
