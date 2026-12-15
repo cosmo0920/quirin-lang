@@ -220,19 +220,21 @@ sources, so macros unexpanded) is recorded in §7.
 - Route measurement of the declaration and the widened check (corpus,
   system, opt-in current) is left to the integrator's landing gate. Its
   expected effect, from the census: of the 58 borrowed-result declarations in force, 57
-  bodies are defined in tracked 046accf6 sources. Run per body without the
-  unit's withdrawal fixpoint, 15 validated before and after, 33 fail both
-  times, and 9 that failed now validate: `flb_config_prop_get`,
-  `flb_filter_get_property`, `flb_input_get_property`,
-  `flb_output_get_property`, `flb_processor_instance_get_property` (each
-  `return` of a declared borrowed lookup over the parent or `&parent->m`),
-  `copy_msgpack_array_to_mutable`, `copy_msgpack_map_to_mutable`,
-  `flb_json_mut_strncpy` and `flb_kv_item_create` (over a borrowed
-  constructor the same unit defines). That is an upper bound. In the real
-  unit a body whose callee is withdrawn there still withdraws (the
-  fixpoint), and the refined census with the fixpoint is recorded at
-  integration. Each move keeps a declaration that already stands in every
-  other unit, so it can only make the defining unit agree with the rest.
+  bodies are defined in tracked 046accf6 sources (raw sources, each unit
+  through `settle`, so with the withdrawal fixpoint). 15 kept their
+  declaration before and after and 34 lose it both times. None that kept
+  it now loses it. 8 that lost it now keep it:
+  `flb_config_prop_get`, `flb_filter_get_property`,
+  `flb_input_get_property`, `flb_output_get_property` and
+  `flb_processor_instance_get_property` (each a `return` of a declared
+  borrowed lookup over the parent or `&parent->m`), and
+  `copy_msgpack_array_to_mutable`, `copy_msgpack_map_to_mutable` and
+  `flb_json_mut_strncpy` (over borrowed constructors). Without the fixpoint
+  `flb_kv_item_create` would be a ninth, but its callee
+  `flb_kv_item_create_len` is withdrawn in `flb_kv.c`. Each of the eight
+  declarations already stands in every other unit, so the move only makes
+  the defining unit agree with the rest. Rows of those eight units may move,
+  and the landing route measurement attributes them.
 
 ## 8. Findings
 
@@ -259,4 +261,24 @@ On a conflict in the cmetrics locks, rerun `contracts.py sync` and re-pin.
 
 ## 10. Gates
 
-Recorded after the scoped gate (records-only follow-up commit).
+Scoped card gate at `7e287011d` (`gate_scope.py --base 24d4db098 --out
+private/gate`), 14 steps, exit 0; record `private/gate/gate.json`.
+
+| step / command | exit | counts / log |
+| --- | --- | --- |
+| submodules, fmt, clippy | 0 | `private/gate/{submodules,fmt,clippy}.log` |
+| rust-suite (scoped packages) | 0 | 777 units, 11,260 passed, 0 failed, 25 ignored; `private/gate/rust-suite.log` |
+| lean (all, includes `check_lean_audits.py`) | 0 | 669 audits passed; `private/gate/lean.log` |
+| python (incl. `gateway_verdicts check`) | 0 | 933 tests OK; 25 locks, 322 suites; `private/gate/python.log` |
+| provider build / verify / verify-all / test / fmt / clippy | 0 | `private/gate/provider-*.log` |
+| probes reevaluation_probe, reevaluation_followup | 0 | `private/fq48/gate.log` |
+| targeted: `gate_lean.py --audit AuditBorrowInsertedChild.lean` | 0 | 18 axioms printed, standard only |
+| targeted: lib tests `slot_move_route` | 0 | 9 passed |
+| targeted: `slot_move_interior_borrow` (emission) | 0 | 43 passed; `private/fq48/smib-emit2.log` |
+| `providers/contracts.py sync` / `check` | 0 / 0 | `private/fq48/sync3.log`, `check.log` |
+| `quirin-audit pin` at 046accf6, 1a9b0d532, 66910c10 | 0 each | `private/fq48/pin-*.log` |
+| Clippy, Linux and `x86_64-pc-windows-msvc` (`-p qcore-c-gateway --all-targets`) | 0 / 0 | `private/fq48/clippy*.log` |
+| LLP64 fixture scan (four touched test files) | 0 | 0 counted |
+| `apply_amendments.py --check`, `check_report_hygiene.py` | 0 / 0 | |
+
+Census (temporary test, not committed): `private/fq48/census2.log`.
