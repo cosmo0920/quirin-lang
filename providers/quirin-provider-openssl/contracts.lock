@@ -884,6 +884,12 @@
       "pinned_at": "2026-12-13T10:23:10Z"
     },
     {
+      "function": "X509_NAME_oneline",
+      "module": "openssl/x509.qv",
+      "contract_sha256": "9fec72f463cb3033548d43d7856f20dfa78f78ccb145be8a3117e7c01c19f00f",
+      "pinned_at": "2026-12-14T16:36:40Z"
+    },
+    {
       "function": "X509_STORE_CTX_get_current_cert",
       "module": "openssl/x509_store.qv",
       "contract_sha256": "9a4f64d9e3039d242178cd3bd1a4ee8f98f6bb5a5926b7724246ea0f7e48b740",

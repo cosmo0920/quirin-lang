@@ -411,6 +411,7 @@ import QCore.NeutralFrameRecursion
 import QCore.NeutralInitSummary
 import QCore.NeutralPrefixPreservation
 import QCore.NoBuildScope
+import QCore.NonNullArgumentPremise
 import QCore.NullConditional
 import QCore.NullCountGuard
 import QCore.NullDeref
@@ -752,6 +753,7 @@ import QCore.Vectors.CustodyFreeCopyVectors
 import QCore.Vectors.DerivedNullPremiseAndLiteralFallbackVectors
 import QCore.Vectors.FunctionLinkerParityVectors
 import QCore.Vectors.FunctionTypedefAbiVectors
+import QCore.Vectors.NonNullArgumentPremiseVectors
 import QCore.Vectors.OtelEncodeFailureWitnessVectors
 import QCore.Vectors.OutSlotCallGlobalReachVectors
 import QCore.Vectors.OutlivingStoreRefusalVectors

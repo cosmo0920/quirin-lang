@@ -112,3 +112,37 @@ requirements that are part of the gate.
   observations are Linux-only by scope, not by omission.
 
 <!-- preserved:platform-records:end -->
+
+## Checkout line endings and integrity digests
+
+Card [FQ-37](../reports/fq-37-checkout-crlf-digest-acceptance-unscoped/README.md)
+(2026-12-15). Git may check a pinned LF text file out with CRLF on Windows.
+Every production integrity check over a checked-out text file applies one
+rule, `qcore_schemas::checkout_pinned_content` (with `matches_checkout_digest`
+and `checkout_digest` over it, in `crates/qcore-schemas/src/digest.rs`):
+
+- the file's raw bytes match a pin **on every host**;
+- **on Windows only**, the bytes also match when removing each CR that
+  immediately precedes an LF recovers content whose SHA-256 is the pin;
+- nothing else is relaxed: a CRLF off Windows, a lone CR and a CR at the end of
+  the file are refused, and pinned content that itself carries CRLF matches only
+  as its raw bytes.
+
+The checks that apply it, and their host scope after FQ-37:
+
+| Check | Where | Before FQ-37 | Now |
+|---|---|---|---|
+| Contract package inventory, contract files and pinned included parents | `crates/qcore-contract/src/bundle.rs` (`ContractBundle::load`, `load_includes`) | Windows only | the shared rule |
+| Published provider modules of the load-path manifest | `crates/qcore-contract/src/load_path_manifest.rs` | Windows only | the shared rule |
+| Vendored pinned Fluent Bit units and headers | `compiler/src/verifier_plugins/chunkio/pinned_lifecycle.rs` (`load_vendored_units`) | digest Windows only; the analysed unit source CRLF-normalised on every host | the shared rule; a unit analyses exactly the content whose digest is pinned |
+| Historical validation record of the native platform matrix | `crates/qcore-audit/src/native_platform_matrix.rs` (`historical_validation_digest`) | every host | the shared rule against the policy's pinned digest |
+| Outer candidate inventory identity | `crates/qcore-audit/src/outer_candidates.rs` (`repository_text_digest`) | every host | the shared rule against the registered `CANDIDATES_` constants |
+
+Each check's control is in its own module's tests, and
+`checkout_digest_relaxes_only_the_windows_crlf_translation` runs both host
+arms of the rule on every host. Python tooling that hashes with CRLF read as
+LF on every host (`providers/contracts.py` `canonical_lf_sha256`,
+`scripts/call_boundary_acceptance.py` `fixtures_revision`) is outside this
+rule and is tracked separately (see the card report). A new integrity check
+over checked-out text uses the shared helper; it never normalises line endings
+of its own.

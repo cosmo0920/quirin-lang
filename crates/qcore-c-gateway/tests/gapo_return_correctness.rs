@@ -231,6 +231,93 @@ fn the_statement_hook_path_end_is_unchanged() {
 }
 
 // ---------------------------------------------------------------------------
+// Card FQ-38 (CG21-NORETURN-TYPED-ACTUAL-STATEMENTS): a declared no-return
+// call statement whose actual is a member chain.
+// ---------------------------------------------------------------------------
+
+/// `rd_kafka_assert`'s failure call, with its `rk` actual a parenthesised
+/// member chain of one and two links. Rule 10k(3)'s typed call-actual reader
+/// admits the statement, not rule 11o's statement hook; rule 15y's
+/// settlement still consults rule 11o's decision for it.
+const CRASH_RECORDS: &str = "struct K { int n; };\n\
+                             struct B { struct K *rk; };\n\
+                             struct P { struct B *b; };\n";
+const CRASH_STATEMENTS: [&str; 2] = [
+    "gr_crash(\"f.c\", 1, \"subject\", (b->rk), \"assert: n\");",
+    "gr_crash(\"f.c\", 1, \"subject\", (p->b->rk), \"assert: n\");",
+];
+
+/// The member-chain body: `after_release`'s double release, with `b` and
+/// `p` in scope.
+fn crash_after_release(statement: &str) -> String {
+    format!(
+        "void subject(struct B *b, struct P *p, int n) {{ void *q = q_alloc(); \
+         if (n > 0) {{ q_free(q); {statement} }} q_free(q); }}"
+    )
+}
+
+/// With the callee's Clang declaration `noreturn`, the call ends its path:
+/// its node has no successor and is not an exit, so the release after the
+/// `if` is reached only on the path that did not release (`Safe`). Without
+/// rule 15y's settlement (checked by disabling it in this card's worktree)
+/// the node kept its continuation and the second release was a double
+/// release (`Unsafe`).
+#[test]
+fn a_no_return_call_with_a_member_chain_actual_ends_its_path() {
+    if !clang_available() {
+        return;
+    }
+    let prelude = format!(
+        "{CRASH_RECORDS}__attribute__((noreturn)) void gr_crash(const char *file, int line, \
+         const char *function, struct K *rk, const char *reason);"
+    );
+    for statement in CRASH_STATEMENTS {
+        let summary = run(&prelude, &crash_after_release(statement));
+        assert_eq!(
+            summary.status,
+            AnalysisStatus::Safe,
+            "{statement}: {summary:?}"
+        );
+        let node = call_node(&summary, "gr_crash").expect("the call is lowered");
+        assert!(
+            node.successors.is_empty() && !node.is_exit,
+            "{statement}: {node:?}"
+        );
+    }
+}
+
+/// The same statements with a declaration that is not `noreturn` are
+/// refused, never continued: the contract alone ends no path.
+#[test]
+fn an_unestablished_no_return_call_with_a_member_chain_actual_is_refused() {
+    if !clang_available() {
+        return;
+    }
+    let prelude = format!(
+        "{CRASH_RECORDS}void gr_crash(const char *file, int line, \
+         const char *function, struct K *rk, const char *reason);"
+    );
+    for statement in CRASH_STATEMENTS {
+        let summary = run(&prelude, &crash_after_release(statement));
+        assert_eq!(
+            summary.status,
+            AnalysisStatus::Unknown,
+            "{statement}: {summary:?}"
+        );
+        assert!(
+            call_node(&summary, "gr_crash").is_none(),
+            "{statement}: {summary:?}"
+        );
+        assert!(
+            unsupported(&summary)
+                .iter()
+                .any(|description| description.contains("no-return contract of `gr_crash`")),
+            "{statement}: {summary:?}"
+        );
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Rule 15z: rule 12h's uncast actuals at the return position.
 // ---------------------------------------------------------------------------
 

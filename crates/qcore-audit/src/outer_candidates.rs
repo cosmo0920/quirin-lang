@@ -28,7 +28,8 @@ use std::process::Command;
 
 use qcore_contract::load_path_manifest::LoadPathManifest;
 use qcore_contract::outer_contract::{
-    EnvelopeLine, MemberEnvelope, OuterContracts, candidate_inventories,
+    CANDIDATE_INVENTORIES, EnvelopeLine, MemberEnvelope, OuterContracts, candidate_digest,
+    candidate_inventories,
 };
 use qcore_schemas::sha256_hex;
 use serde::Deserialize;
@@ -172,15 +173,17 @@ fn source_bytes(root: &Path, path: &str) -> Result<Vec<u8>, String> {
     }
 }
 
+/// The digest identifying a candidate inventory: the shared checkout-digest
+/// rule (card FQ-37) against the registered inventory constants. Its raw bytes
+/// on every host; on Windows a registered digest also when the inventory is
+/// the exact CRLF translation of that registered LF content. Before FQ-37 the
+/// CRLF translation was accepted on every host.
 fn repository_text_digest(bytes: &[u8]) -> String {
-    // Git's source identity is the LF blob. A Windows checkout may translate
-    // only those line endings to CRLF; do not let that platform presentation
-    // change an inventory digest cited by a contract.
-    let normalized = bytes
-        .split(|byte| *byte == b'\n')
-        .map(|line| line.strip_suffix(b"\r").unwrap_or(line))
-        .collect::<Vec<_>>();
-    sha256_hex(&normalized.join(&b'\n'))
+    let registered = CANDIDATE_INVENTORIES
+        .iter()
+        .filter_map(|constant| candidate_digest(constant))
+        .collect::<BTreeSet<_>>();
+    qcore_schemas::checkout_digest(bytes, |digest| registered.contains(digest))
 }
 
 fn sources_match(inventory: &Inventory, root: &Path) -> bool {
@@ -420,13 +423,25 @@ contract {{
     }
     #[test]
     fn inventory_digest_accepts_only_checkout_line_ending_translation() {
+        let shipped = INVENTORY.replace("\r\n", "\n");
+        let registered = repository_text_digest(shipped.as_bytes());
+        assert_eq!(registered, sha256_hex(shipped.as_bytes()));
+        // Card FQ-37: the CRLF translation of a registered inventory binds it
+        // on Windows only; a lone CR or a trailing CR never does.
+        let translated = shipped.replace('\n', "\r\n");
         assert_eq!(
-            repository_text_digest(b"first\nsecond\n"),
-            repository_text_digest(b"first\r\nsecond\r\n")
+            repository_text_digest(translated.as_bytes()) == registered,
+            cfg!(windows)
         );
-        assert_ne!(
-            repository_text_digest(b"first\nsecond\n"),
-            repository_text_digest(b"first\rsecond\n")
+        let lone = shipped.replacen('\n', "\r", 1);
+        let trailing = format!("{shipped}\r");
+        for altered in [lone.as_bytes(), trailing.as_bytes()] {
+            assert_ne!(repository_text_digest(altered), registered);
+        }
+        // An unregistered text keeps its raw digest on every host.
+        assert_eq!(
+            repository_text_digest(b"first\r\nsecond\r\n"),
+            sha256_hex(b"first\r\nsecond\r\n")
         );
     }
     #[test]

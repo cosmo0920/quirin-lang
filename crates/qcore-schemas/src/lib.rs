@@ -78,7 +78,10 @@ pub use contract::{
 pub use contract_revision::{
     DeclaredRevision, PinMismatch, PinMismatchReason, RevisionMarker, RevisionMode, RevisionScope,
 };
-pub use digest::{CANONICAL_SERIALIZER, sha256_hex};
+pub use digest::{
+    CANONICAL_SERIALIZER, checkout_digest, checkout_pinned_content, matches_checkout_digest,
+    sha256_hex,
+};
 pub use identity::ExternalSourceBundle;
 pub use mechanism::LibraryMechanismSummary;
 pub use obligation::{

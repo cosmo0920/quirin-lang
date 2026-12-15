@@ -63,3 +63,35 @@ contract {
     ensures normal resource_callback_slot_invoked(a, rsa_meth_st.rsa_meth_finish, _);
     ensures normal resource_return_none();
 };
+
+// Card FQ-35 (OPENSSL-NONNULL-ARGUMENT-PREMISE). X509_NAME_oneline:
+// https://docs.openssl.org/3.5/man3/X509_NAME_print_ex/ (also 1.1.1,
+// 1.0.2; HISTORY names no version, so the bound is the oldest series
+// checked, whose page states the split): "X509_NAME_oneline() prints an
+// ASCII version of a to buf. ... If buf is NULL then a buffer is dynamically
+// allocated and returned, and size is ignored. Otherwise, at most size bytes
+// will be written, including the ending '\0', and buf is returned."; RETURN
+// VALUES (3.5): "X509_NAME_oneline() returns a valid string on success or
+// NULL on error." The two arms differ in custody (the NULL arm returns a
+// fresh buffer the caller frees with OPENSSL_free), so the declaration
+// states the non-null arm only: the result is `buf` or NULL
+// (`resource_return_alias(buf, nullable)`, C04.3.1), and every argument is
+// read, not kept. `requires resource_literal_argument(buf, nonnull)` (C04.5,
+// the non-null arm) bounds it to calls whose `buf` is an array object or the
+// address of a named object; every other call, a NULL or a pointer value
+// that may be NULL included, stays uncontracted. Read at 3.5.5
+// (crypto/x509/x509_obj.c): with a non-NULL `buf` the function returns NULL
+// (`len == 0`, or an error) or `buf`, and allocates nothing it keeps.
+// Pinned prototype: `char *X509_NAME_oneline(const X509_NAME *a, char *buf,
+// int size)` (openssl/x509.h).
+extern fn X509_NAME_oneline(a: ptr<const, u8>, buf: ptr<mut, u8>, size: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.0.2");
+    requires resource_literal_argument(buf, nonnull);
+    ensures normal resource_borrowed(a);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_alias(buf, nullable);
+};

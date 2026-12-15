@@ -66,7 +66,7 @@
 //! deliberately not the empty set: an empty premise set applies every
 //! declaration at every call site, which is the fail-open direction.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use qcore_schemas::contract::ResourceContracts;
 
@@ -151,6 +151,10 @@ pub(super) struct LiteralArgument {
     /// Card CURRENT-CONTEXT-NEW-TRIAGE (D3, §C04.5.1): the premise names a
     /// pointer-typed parameter.
     pub(super) pointer: bool,
+    /// Card **FQ-35** (`OPENSSL-NONNULL-ARGUMENT-PREMISE`, §C04.5): the
+    /// premise is the non-null arm, met only by an actual that structurally
+    /// designates an object ([`classify_nonnull_actual`]).
+    pub(super) nonnull: bool,
 }
 
 /// Every literal-argument premise a contract environment declares.
@@ -238,6 +242,7 @@ impl LiteralPremises {
                             index: clause.parameter,
                             literal: clause.literal,
                             pointer: clause.pointer,
+                            nonnull: clause.nonnull,
                         });
                     }
                 }
@@ -309,17 +314,27 @@ impl LiteralPremises {
     /// The first premise this argument vector does not satisfy.
     ///
     /// A missing argument never satisfies a premise: a call that does not even
-    /// reach the declared parameter is refused rather than assumed.
+    /// reach the declared parameter is refused rather than assumed. `arrays`
+    /// are the caller's array objects ([`array_objects`]), read only by a
+    /// non-null premise.
     pub(super) fn unmet<'a>(
         &'a self,
         function: &str,
         arguments: Option<&[Vec<String>]>,
+        arrays: &BTreeSet<String>,
     ) -> Option<&'a LiteralArgument> {
         self.declared(function).iter().find(|premise| {
             arguments
                 .and_then(|arguments| arguments.get(premise.index))
-                .is_none_or(|actual| !satisfies_premise(actual, premise))
+                .is_none_or(|actual| !meets(actual, premise, arrays))
         })
+    }
+
+    /// Whether any premise of `function` is a non-null arm.
+    fn declares_nonnull(&self, function: &str) -> bool {
+        self.declared(function)
+            .iter()
+            .any(|premise| premise.nonnull)
     }
 }
 
@@ -404,8 +419,105 @@ pub(crate) fn null_pointer_constant_spelling(actual: &[&str]) -> bool {
             index: 0,
             literal: vec!["0".to_owned()],
             pointer: true,
+            nonnull: false,
         },
     )
+}
+
+/// Card **FQ-35**: whether `actual` meets `premise`. A non-null arm is decided
+/// by [`classify_nonnull_actual`] and [`nonnull_arm_admits`] alone, never by
+/// comparing tokens with its marker; every other premise by
+/// [`satisfies_premise`].
+fn meets(actual: &[String], premise: &LiteralArgument, arrays: &BTreeSet<String>) -> bool {
+    if premise.nonnull {
+        return nonnull_arm_admits(premise.pointer, classify_nonnull_actual(actual, arrays));
+    }
+    satisfies_premise(actual, premise)
+}
+
+/// Card **FQ-35** (§C04.5, the non-null arm): what a call-site actual
+/// structurally designates. Lean: `QCore.NonNullArgumentPremise.ActualClass`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum NonNullActual {
+    /// The name of an array object: every reference to the name in the
+    /// caller's body designates a variable of array type
+    /// ([`array_objects`]). It converts to a pointer to the array's first
+    /// element (C11 6.3.2.1p3).
+    ArrayObject,
+    /// `&name`: the address of a named object or function (C11 6.5.3.2p3).
+    AddressOf,
+    /// Anything else: a pointer value, a member, a call's result, a cast, a
+    /// null pointer constant, an expression.
+    Other,
+}
+
+/// Classify an actual for the non-null arm, modulo matched enclosing
+/// parentheses. Structural: nothing is evaluated, and only two shapes are
+/// read as designating an object.
+pub(crate) fn classify_nonnull_actual(
+    actual: &[String],
+    arrays: &BTreeSet<String>,
+) -> NonNullActual {
+    match strip_matched_parentheses(actual) {
+        [name] if is_c_identifier(name) && arrays.contains(name) => NonNullActual::ArrayObject,
+        [ampersand, name] if ampersand == "&" && is_c_identifier(name) => NonNullActual::AddressOf,
+        _ => NonNullActual::Other,
+    }
+}
+
+/// The non-null arm's decision: a pointer premise met by an actual that
+/// designates an object (C11 6.3.2.3p3: a pointer to an object or function
+/// compares unequal to a null pointer). Lean:
+/// `QCore.NonNullArgumentPremise.admits`, bound by
+/// `tests/vectors/nonnull_argument_premise.vectors.json`.
+pub(crate) fn nonnull_arm_admits(pointer: bool, actual: NonNullActual) -> bool {
+    pointer
+        && matches!(
+            actual,
+            NonNullActual::ArrayObject | NonNullActual::AddressOf
+        )
+}
+
+/// Card **FQ-35**: the names every reference in `caller`'s body designates a
+/// variable of array type (`T name[N]`, a VLA, an incomplete `extern T
+/// name[]`; never a parameter, whose array type is adjusted to a pointer).
+///
+/// Read from the unit's Clang AST: a name is kept only when it is referenced
+/// at least once and every `DeclRefExpr` naming it refers to a `VarDecl`
+/// whose type is an array, so a pointer of the same name in any scope of the
+/// body (shadowing) drops it. No AST, or no unique body, reads no array.
+fn array_objects(caller: &str) -> BTreeSet<String> {
+    crate::typed_access_path::with_indirect_call_unit(|unit| {
+        let ast = unit.function(caller)?;
+        let mut names: BTreeMap<String, bool> = BTreeMap::new();
+        let mut stack = vec![ast];
+        while let Some(node) = stack.pop() {
+            if node["kind"].as_str() == Some("DeclRefExpr")
+                && let Some(name) = node["referencedDecl"]["name"].as_str()
+            {
+                let array = node["referencedDecl"]["kind"].as_str() == Some("VarDecl")
+                    && crate::typed_access_path::qual(node).is_some_and(array_type);
+                *names.entry(name.to_owned()).or_insert(true) &= array;
+            }
+            if let Some(inner) = node["inner"].as_array() {
+                stack.extend(inner);
+            }
+        }
+        Some(
+            names
+                .into_iter()
+                .filter_map(|(name, array)| array.then_some(name))
+                .collect(),
+        )
+    })
+    .flatten()
+    .unwrap_or_default()
+}
+
+/// Whether a Clang type spelling is an array type: it ends in a bound and
+/// has no parenthesised declarator (`char (*)[4]` is a pointer to an array).
+fn array_type(spelling: &str) -> bool {
+    spelling.ends_with(']') && spelling.contains('[') && !spelling.contains('(')
 }
 
 /// Whether `actual` is `(void *) 0`, modulo matched enclosing parentheses
@@ -522,6 +634,9 @@ pub(super) fn restrict_to_declared_literals(
     let poisoned = premises.malformed().is_some();
     let sync_facts = crate::sync_run_facts::installed();
     let mut rewritten: Option<Vec<Token>> = None;
+    // Card FQ-35: the caller's array objects, read once and only when a
+    // non-null arm is to be decided.
+    let mut arrays: Option<BTreeSet<String>> = None;
     for index in 0..tokens.len() {
         if tokens.get(index + 1).is_none_or(|token| token.text != "(") {
             continue;
@@ -585,7 +700,16 @@ pub(super) fn restrict_to_declared_literals(
         }
         if !poisoned {
             let arguments = call_arguments(tokens, index + 1);
-            if premises.unmet(callee, arguments.as_deref()).is_none() {
+            let arrays: &BTreeSet<String> = if premises.declares_nonnull(callee) {
+                arrays.get_or_insert_with(|| array_objects(caller))
+            } else {
+                const NONE: &BTreeSet<String> = &BTreeSet::new();
+                NONE
+            };
+            if premises
+                .unmet(callee, arguments.as_deref(), arrays)
+                .is_none()
+            {
                 continue;
             }
         }
@@ -679,6 +803,7 @@ contract {
                 index: 2,
                 literal: vec!["0".to_owned()],
                 pointer: false,
+                nonnull: false,
             }]
         );
     }
@@ -973,6 +1098,7 @@ contract {
             index: 1,
             literal: vec!["0".to_owned()],
             pointer: true,
+            nonnull: false,
         };
         let scalar_zero = LiteralArgument {
             pointer: false,
@@ -1091,14 +1217,167 @@ contract {
     #[test]
     fn an_absent_argument_never_satisfies_a_premise() {
         let premises = LiteralPremises::read(&environment(MODULE));
-        assert!(premises.unmet("publish", None).is_some());
+        let arrays = BTreeSet::new();
+        assert!(premises.unmet("publish", None, &arrays).is_some());
         assert!(
             premises
                 .unmet(
                     "publish",
-                    Some(&[vec!["t".to_owned()], vec!["v".to_owned()]])
+                    Some(&[vec!["t".to_owned()], vec!["v".to_owned()]]),
+                    &arrays
                 )
                 .is_some()
         );
+    }
+
+    /// Card FQ-35: the declaration of the non-null arm the tests read.
+    const NONNULL_MODULE: &str = r"module contract;
+extern fn render(name: ptr<const, u8>, buf: ptr<mut, u8>, size: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_literal_argument(buf, nonnull);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_alias(buf, nullable);
+};
+";
+
+    /// Card FQ-35 (§C04.5): the non-null arm loads as its own premise, and is
+    /// met only by an array object's name or the address of a named object.
+    /// A pointer value, a null pointer constant, a member, a call's result, a
+    /// cast, a subscript or an offset never meets it, and neither does a
+    /// name the caller's body does not read as an array.
+    #[test]
+    fn the_nonnull_arm_is_met_only_by_an_array_or_an_address() {
+        let premises = LiteralPremises::read(&environment(NONNULL_MODULE));
+        assert_eq!(premises.malformed(), None);
+        assert_eq!(
+            premises.declared("render"),
+            [LiteralArgument {
+                index: 1,
+                literal: vec!["nonnull".to_owned()],
+                pointer: true,
+                nonnull: true,
+            }]
+        );
+        let arrays = BTreeSet::from(["subject".to_owned()]);
+        let call = |buf: &str| {
+            premises
+                .unmet(
+                    "render",
+                    Some(&[actual("n"), actual(buf), actual("128")]),
+                    &arrays,
+                )
+                .is_none()
+        };
+        for met in ["subject", "(subject)", "&local", "(&local)", "((& local))"] {
+            assert!(call(met), "`{met}` designates an object");
+        }
+        for unmet in [
+            "pointer",
+            "0",
+            "((void *) 0)",
+            "nonnull",
+            "s.subject",
+            "p->subject",
+            "&p->subject",
+            "&subject[0]",
+            "subject + 1",
+            "*slot",
+            "pick()",
+            "(char *) subject",
+            "&&label",
+            "& & local",
+        ] {
+            assert!(!call(unmet), "`{unmet}` must not meet the non-null arm");
+        }
+        // With no array read for the caller, a bare name never meets it.
+        assert!(
+            premises
+                .unmet(
+                    "render",
+                    Some(&[actual("n"), actual("subject"), actual("128")]),
+                    &BTreeSet::new(),
+                )
+                .is_some()
+        );
+        assert_eq!(
+            classify_nonnull_actual(&actual("subject"), &arrays),
+            NonNullActual::ArrayObject
+        );
+        assert_eq!(
+            classify_nonnull_actual(&actual("&x"), &arrays),
+            NonNullActual::AddressOf
+        );
+        assert_eq!(
+            classify_nonnull_actual(&actual("x"), &arrays),
+            NonNullActual::Other
+        );
+    }
+
+    /// Card FQ-35: a scalar or function-pointer parameter, or any other word,
+    /// rejects the module.
+    #[test]
+    fn the_nonnull_arm_names_an_object_pointer_only() {
+        for (from, to) in [
+            (
+                "resource_literal_argument(buf, nonnull)",
+                "resource_literal_argument(size, nonnull)",
+            ),
+            (
+                "resource_literal_argument(buf, nonnull)",
+                "resource_literal_argument(buf, null)",
+            ),
+            (
+                "resource_literal_argument(buf, nonnull)",
+                "resource_literal_argument(buf, nonnull, 1)",
+            ),
+        ] {
+            let text = NONNULL_MODULE.replace(from, to);
+            let mut sources = BTreeMap::new();
+            sources.insert("premise.qcore".to_owned(), text);
+            assert!(
+                load_resource_contract_sources(&sources).is_err(),
+                "`{to}` must reject the module"
+            );
+        }
+        let callback = r"module contract;
+extern fn hook(cb: fnptr) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_literal_argument(cb, nonnull);
+    ensures normal resource_borrowed(cb);
+    ensures normal resource_return_none();
+};
+";
+        let mut sources = BTreeMap::new();
+        sources.insert("premise.qcore".to_owned(), callback.to_owned());
+        assert!(load_resource_contract_sources(&sources).is_err());
+    }
+
+    /// Card FQ-35: the shared decision vectors bind `nonnull_arm_admits` to
+    /// `QCore.NonNullArgumentPremise.admits`.
+    #[test]
+    fn nonnull_argument_premise_vectors_hold() {
+        let vf = crate::decision_vectors::VectorFile::from_json(include_str!(
+            "../tests/vectors/nonnull_argument_premise.vectors.json"
+        ));
+        let mut harness = vf.harness();
+        let rows = harness.assert_table(
+            "admits",
+            |row| {
+                let actual = match row.str("actual") {
+                    "arrayObject" => NonNullActual::ArrayObject,
+                    "addressOf" => NonNullActual::AddressOf,
+                    "other" => NonNullActual::Other,
+                    other => panic!("unknown ActualClass `{other}`"),
+                };
+                nonnull_arm_admits(row.bool("pointer"), actual)
+            },
+            crate::decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(rows.len(), 6);
+        harness.finish();
     }
 }

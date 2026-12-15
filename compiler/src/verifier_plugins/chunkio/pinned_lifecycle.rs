@@ -214,6 +214,7 @@ pub fn load_vendored_units(root: &Path) -> Result<PinnedChunkUnits, String> {
     if manifest.source_revision != PINNED_FLUENT_BIT_REVISION {
         return Err("vendored units are not at the pinned revision".into());
     }
+    let mut verified = BTreeMap::new();
     for (path, file) in &manifest.files {
         if !matches!(
             file.origin.as_str(),
@@ -231,9 +232,12 @@ pub fn load_vendored_units(root: &Path) -> Result<PinnedChunkUnits, String> {
         }
         let bytes = std::fs::read(root.join(path))
             .map_err(|error| format!("vendored `{path}` unavailable: {error}"))?;
-        if !matches_checkout_digest(&bytes, &file.sha256) {
-            return Err(format!("vendored `{path}` differs from its pinned digest"));
-        }
+        // Card FQ-37: the shared checkout-digest rule. The content kept is the
+        // one whose digest is pinned, so a unit analyses exactly those bytes.
+        let content = qcore_schemas::checkout_pinned_content(&bytes, &file.sha256)
+            .ok_or_else(|| format!("vendored `{path}` differs from its pinned digest"))?
+            .into_owned();
+        verified.insert(path.clone(), content);
     }
     let mut present = Vec::new();
     collect_files(root, root, &mut present)?;
@@ -251,9 +255,10 @@ pub fn load_vendored_units(root: &Path) -> Result<PinnedChunkUnits, String> {
         if !manifest.files.contains_key(&key) {
             return Err(format!("vendored unit `{path}` is not a listed file"));
         }
-        let source = std::fs::read_to_string(root.join(&key))
-            .map_err(|e| e.to_string())?
-            .replace("\r\n", "\n");
+        let verified = verified
+            .get(&key)
+            .ok_or_else(|| format!("vendored unit `{path}` was not digest-checked"))?;
+        let source = String::from_utf8(verified.clone()).map_err(|e| e.to_string())?;
         let mut include_paths = Vec::new();
         for label in &recorded.include_roots {
             if !(label.starts_with("source/") || label.starts_with("build/"))
@@ -284,20 +289,6 @@ pub fn load_vendored_units(root: &Path) -> Result<PinnedChunkUnits, String> {
         })
     };
     PinnedChunkUnits::from_options(unit(CHUNK_UNIT)?, unit(MEMFS_UNIT)?, unit(ERROR_UNIT)?)
-}
-
-fn matches_checkout_digest(bytes: &[u8], expected: &str) -> bool {
-    if qcore_schemas::sha256_hex(bytes) == expected {
-        return true;
-    }
-    if !cfg!(windows) {
-        return false;
-    }
-    let normalized = bytes
-        .split(|byte| *byte == b'\n')
-        .map(|line| line.strip_suffix(b"\r").unwrap_or(line))
-        .collect::<Vec<_>>();
-    qcore_schemas::sha256_hex(&normalized.join(&b'\n')) == expected
 }
 
 fn collect_files(root: &Path, directory: &Path, out: &mut Vec<String>) -> Result<(), String> {

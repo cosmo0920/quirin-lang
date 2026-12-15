@@ -1,0 +1,21 @@
+{
+ "hook_decisions": {
+  "PathEnd/NoReturn": 67
+ },
+ "hook_functions": 44,
+ "hook_rows": 67,
+ "settled_decisions": {
+  "PathEnd/NoReturn/whole=True": 38
+ },
+ "settled_functions": 29,
+ "settled_outside_targets": [
+  "rd_kafka_broker_op_serve",
+  "rd_kafka_msgset_writer_compress",
+  "rd_kafka_send"
+ ],
+ "settled_rows": 38,
+ "target_functions": 26,
+ "targets_settled": 26,
+ "targets_settled_rows": 34,
+ "targets_without_settled_row": []
+}

@@ -1,0 +1,17 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-39",
+ "base": "004c14071",
+ "measured_tip": "bfd6e309a",
+ "profiles": [],
+ "increment_paragraph": "**FQ-39 (BUFFER-UNUSED-BIND-WERROR)** (USER DIRECTION 2026-12-13: \"Launch a card for the remaining named followups\"; [report](../../reports/fq-39-buffer-unused-bind-werror/README.md); base `004c14071`). The follow-up was already discharged when the card started. OWNED-FIELD-ROUTE-REACH (report added 2026-09-19) recorded that an unread `let n = 5;` on plain `source.buffer.v1` emitted an unused C local that `-Wall -Wextra -Werror` refuses. W48-QR-SCALAR-TYPES-R6 (`7b0fff4a2`, 2026-09-30, item 5) then applied the composed route's `(void)` discard to the plain route (`std_buffer_c_emit::emit_events`), under its own name W48-QR-LOOP-BOUND-NAME-UNUSED-C, and the ledger entry was never reconciled. Measured at base: the follow-up's reproduction, an unread copy bind, extent read and byte read each emit their `(void)` discard and build under `-Werror`. An acquisition is always read by its `drop`, and without one the program is refused with `Q054`. The card adds the missing control, `every_unused_binding_form_the_follow_up_names_is_discarded_and_builds` in `compiler/tests/emitted_c_werror.rs`: it asserts the discards, asserts none for the read bindings, and builds and runs the program under the file's three `-Werror` builds. No emitter, verdict, lock or Lean change.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "BUFFER-UNUSED-BIND-WERROR",
+   "operation": "retire",
+   "why": "DISCHARGED before this card by W48-QR-SCALAR-TYPES-R6 (7b0fff4a2, item 5, W48-QR-LOOP-BOUND-NAME-UNUSED-C), which applied the composed route's (void) discard scan to plain source.buffer.v1 (std_buffer_c_emit::emit_events with declared_scalar and names_identifier). That is the follow-up's first named discharge. FQ-39 (base 004c14071) measured it: an unread let, copy bind, extent read and byte read each get their (void) discard and build under -Wall -Wextra -Werror. An acquisition is always read by its drop, and without one the program is refused with Q054. The card pins this with the control compiler/tests/emitted_c_werror.rs::every_unused_binding_form_the_follow_up_names_is_discarded_and_builds, which builds and runs the program under the three -Werror builds (O0 and O2 with UBSan, plus plain O2). The negative control is a_read_binding_gets_no_discard.",
+   "source": "docs/reports/fq-39-buffer-unused-bind-werror/README.md"
+  }
+ ]
+}

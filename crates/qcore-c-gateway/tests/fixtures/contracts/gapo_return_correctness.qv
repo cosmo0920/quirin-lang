@@ -40,3 +40,20 @@ contract {
     ensures normal resource_return_none();
     ensures normal resource_no_return();
 };
+
+// Card FQ-38 (CG21-NORETURN-TYPED-ACTUAL-STATEMENTS): the shape of
+// `rd_kafka_crash`, the target of `rd_kafka_assert`, with an object-pointer
+// actual a member chain fills (`(rkb->rkb_rk)`, `(rktp->rktp_rkt->rkt_rk)`).
+// Rule 10k(3)'s typed call-actual reader admits such a statement, not rule
+// 11o's statement hook.
+extern fn gr_crash(file: ptr<const, u8>, line: i32, function: ptr<const, u8>, rk: ptr<mut, u8>, reason: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(file);
+    ensures normal resource_borrowed(line);
+    ensures normal resource_borrowed(function);
+    ensures normal resource_borrowed(rk);
+    ensures normal resource_borrowed(reason);
+    ensures normal resource_return_none();
+    ensures normal resource_no_return();
+};

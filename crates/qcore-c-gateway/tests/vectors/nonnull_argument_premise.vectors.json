@@ -1,0 +1,77 @@
+{
+  "lean_audit": "AuditNonNullArgumentPremise.lean",
+  "lean_module": "QCore.NonNullArgumentPremise",
+  "module": "nonnull_argument_premise",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "pointer"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "ActualClass",
+          "name": "actual"
+        }
+      ],
+      "lean_fn": "admits",
+      "lean_output_type": "Bool",
+      "name": "admits",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "pointer_array_object",
+          "input": {
+            "actual": "arrayObject",
+            "pointer": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "pointer_address_of",
+          "input": {
+            "actual": "addressOf",
+            "pointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "pointer_other",
+          "input": {
+            "actual": "other",
+            "pointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalar_array_object",
+          "input": {
+            "actual": "arrayObject",
+            "pointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalar_address_of",
+          "input": {
+            "actual": "addressOf",
+            "pointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalar_other",
+          "input": {
+            "actual": "other",
+            "pointer": false
+          }
+        }
+      ]
+    }
+  ]
+}

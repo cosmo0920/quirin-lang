@@ -215,5 +215,30 @@ fn a_tampered_vendored_tree_is_refused() {
     std::fs::write(extra.join("source/lib/chunkio/src/cio_utils.h"), b"").unwrap();
     let error = load_vendored_units(&extra).unwrap_err();
     assert!(error.contains("unlisted file"), "{error}");
+    // Card FQ-37: a unit checked out with CRLF line endings is refused off
+    // Windows. On Windows the exact CRLF translation is accepted, and the unit
+    // analyses the pinned LF bytes, not the checked-out ones.
+    let crlf = base.join("crlf");
+    copy_tree(&vendored_root(), &crlf);
+    let unit = crlf.join("source").join(CHUNK_UNIT);
+    let pinned = std::fs::read(&unit).unwrap();
+    assert!(!pinned.contains(&b'\r'), "the pinned unit carries no CR");
+    let translated = String::from_utf8(pinned.clone())
+        .unwrap()
+        .replace('\n', "\r\n");
+    std::fs::write(&unit, translated).unwrap();
+    let loaded = load_vendored_units(&crlf);
+    assert_eq!(loaded.is_ok(), cfg!(windows), "{:?}", loaded.as_ref().err());
+    match loaded {
+        Ok(units) => assert_eq!(units.chunk.source.as_bytes(), pinned.as_slice()),
+        Err(error) => assert!(error.contains("differs from its pinned digest"), "{error}"),
+    }
+    // A lone CR is refused on every host.
+    let mut lone = pinned.clone();
+    let first_lf = lone.iter().position(|byte| *byte == b'\n').unwrap();
+    lone[first_lf] = b'\r';
+    std::fs::write(&unit, lone).unwrap();
+    let error = load_vendored_units(&crlf).unwrap_err();
+    assert!(error.contains("differs from its pinned digest"), "{error}");
     std::fs::remove_dir_all(&base).unwrap();
 }

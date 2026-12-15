@@ -1,0 +1,24 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-35",
+ "base": "7990ad584",
+ "measured_tip": "7990ad584",
+ "increment_paragraph": "**FQ-35 OPENSSL-NONNULL-ARGUMENT-PREMISE** (2026-12-15; base `7990ad584`). C04.5's literal-argument premise gains a non-null arm: `requires resource_literal_argument(p, nonnull);`, admitted only at a `ptr` parameter (a scalar or `fnptr` parameter, or any other word, rejects the module), loads as `DeclaredLiteralArgument::nonnull`. Route G (gateway rule 57, amended in place) meets it only where the call-site actual is, modulo matched enclosing parentheses, `& name` or the name of an array object of the caller: every `DeclRefExpr` naming it in the caller's unique Clang AST body refers to a `VarDecl` of array type, so a shadowing pointer drops the name and no AST reads no array. Every other actual (a pointer value, a null pointer constant, a member, an element address, an offset, a cast) renames the call as an unmet premise, so it stays uncontracted (`Unknown`); the descriptor binding withdraws the arm. `X509_NAME_oneline` (`openssl/x509.qv`, documented 1.0.2) is declared on that arm: every argument borrowed, `resource_return_alias(buf, nullable)`, and the OpenSSL checker derives the premise from a new documented shape (`AliasOnNonNullArm`) on the snapshot's arm-splitting sentence. `QCore.NonNullArgumentPremise` adds 10 audited theorems (a met arm designates an object and, under C11 6.3.2.1p3, 6.5.3.2p3 and 6.3.2.3p3, is never null; every other actual, a missing one and a scalar parameter withdraw; the two arms are disjoint; literal premises unchanged), bound to `nonnull_arm_admits` by `nonnull_argument_premise.vectors.json`. No existing pin, lock or verdict moves; the new locked suite `openssl_nonnull_argument_premise` records the librdkafka shapes (`rdkafka_ssl.c:432`, `:434`). The follow-up is retired. ([report](../../reports/fq-35-openssl-nonnull-argument-premise/README.md))",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "OPENSSL-NONNULL-ARGUMENT-PREMISE",
+   "operation": "retire",
+   "why": "DISCHARGED by FQ-35: C04.5 admits the non-null arm `resource_literal_argument(p, nonnull)` at a `ptr` parameter; route G (rule 57 amended) meets it only for `&name` or a caller array object read from the Clang AST, every other actual withdrawing the declaration. X509_NAME_oneline is declared on that arm in openssl/x509.qv (resource_return_alias(buf, nullable), every argument borrowed), checked by the OpenSSL checker's AliasOnNonNullArm shape. Lean QCore.NonNullArgumentPremise (10 audited theorems) bound by nonnull_argument_premise.vectors.json; controls in legacy_literal_premise.rs and the locked suite openssl_nonnull_argument_premise.",
+   "source": "docs/reports/fq-35-openssl-nonnull-argument-premise/README.md"
+  },
+  {
+   "id": "OPENSSL-X509-GET-SUBJECT-NAME",
+   "operation": "register",
+   "title": "X509_get_subject_name is undeclared beside its declared issuer twin",
+   "text": "Found by FQ-35: librdkafka's rd_kafka_transport_ssl_cert_verify_cb passes X509_get_subject_name(cert) to X509_NAME_oneline (rdkafka_ssl.c:432) and rd_kafka_ssl_set_certs calls it at :1651, but quirin-provider-openssl declares only X509_get_issuer_name (x509_store.qv, BorrowedResult(0, Nullable) from the X509_get_subject_name page). The subject getter is uncontracted, so line 432's call stays Unknown even with X509_NAME_oneline declared. DISCHARGE: declare X509_get_subject_name from the same page (resource_return_borrowed_from(x, nullable)), with its pinned prototype and checker binding. Size: small.",
+   "source": "docs/reports/fq-35-openssl-nonnull-argument-premise/README.md",
+   "recorded_by": "FQ-35"
+  }
+ ]
+}

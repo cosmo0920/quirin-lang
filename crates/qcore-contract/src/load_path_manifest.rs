@@ -403,24 +403,6 @@ fn is_sha256_hex(value: &str) -> bool {
             .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
 }
 
-/// Whether `bytes` are the pinned content. On Windows a checkout may have
-/// translated the pinned LF text to CRLF; only bytes that recover the exact
-/// pinned content after that translation are accepted there (the rule
-/// `bundle::ContractBundle` applies to package inventories).
-fn matches_pin(bytes: &[u8], pin: &str) -> bool {
-    if sha256_hex(bytes) == pin {
-        return true;
-    }
-    if !cfg!(windows) {
-        return false;
-    }
-    let normalized = bytes
-        .split(|byte| *byte == b'\n')
-        .map(|line| line.strip_suffix(b"\r").unwrap_or(line))
-        .collect::<Vec<_>>();
-    sha256_hex(&normalized.join(&b'\n')) == pin
-}
-
 fn relative_directory(value: &str) -> bool {
     let path = Path::new(value);
     !value.is_empty()
@@ -946,7 +928,7 @@ fn read_manifest(
                 if !is_sha256_hex(pin) {
                     return Err(refuse(&name, format!("invalid SHA-256 pin for `{module}`")));
                 }
-                if !matches_pin(&bytes, pin) {
+                if !qcore_schemas::matches_checkout_digest(&bytes, pin) {
                     return Err(refuse(
                         &name,
                         format!(

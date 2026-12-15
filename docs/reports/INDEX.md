@@ -812,6 +812,16 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-34-openssl-descriptor-retention](fq-34-openssl-descriptor-retention/README.md) | FQ-34: OPENSSL-DESCRIPTOR-RETENTION |
 
+| [fq-35-openssl-nonnull-argument-premise](fq-35-openssl-nonnull-argument-premise/README.md) | FQ-35: OPENSSL-NONNULL-ARGUMENT-PREMISE |
+
+| [fq-36-auditall-tripwire-controls-uncommitted](fq-36-auditall-tripwire-controls-uncommitted/README.md) | FQ-36: AuditAll's tripwires carry committed controls |
+
+| [fq-37-checkout-crlf-digest-acceptance-unscoped](fq-37-checkout-crlf-digest-acceptance-unscoped/README.md) | FQ-37: one host scope for checkout CRLF in integrity digests |
+
+| [fq-38-cg21-noreturn-typed-actual-statements](fq-38-cg21-noreturn-typed-actual-statements/README.md) | FQ-38: CG21-NORETURN-TYPED-ACTUAL-STATEMENTS |
+
+| [fq-39-buffer-unused-bind-werror](fq-39-buffer-unused-bind-werror/README.md) | FQ-39: BUFFER-UNUSED-BIND-WERROR |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |
@@ -827,6 +837,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [fq7-integration](fq7-integration/README.md) | FQ7-INTEGRATION: R12H-NARROW and FQ-26 to FQ-29 |
 
 | [fq8-integration](fq8-integration/README.md) | FQ8-INTEGRATION: FQ-30 to FQ-34 |
+
+| [fq9-integration](fq9-integration/README.md) | FQ9-INTEGRATION: FQ-35 to FQ-39 |
 
 | [frame-holder-shadowed-name](archive/language-and-tooling/frame-holder-shadowed-name/README.md) | FRAME-HOLDER-SHADOWED-NAME |
 

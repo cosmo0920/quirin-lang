@@ -968,6 +968,13 @@
     },
     {
       "functions": [
+        "X509_NAME_oneline"
+      ],
+      "module": "openssl/x509.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
         "X509_LOOKUP_meth_set_new_item"
       ],
       "module": "openssl/x509_lookup_slots.qv",
@@ -2851,6 +2858,18 @@
         "ptr<const, u8>"
       ],
       "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "X509_NAME_oneline",
+      "module": "openssl/x509.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "ptr<mut, u8>",
       "variadic": false
     },
     {

@@ -139,6 +139,7 @@
     { "module": "openssl/teardown_slots.qv", "functions": ["EVP_CIPHER_meth_set_cleanup"], "package": "checkers/openssl-check" },
     { "module": "openssl/teardown_slots.qv", "functions": ["EVP_PKEY_meth_set_cleanup"], "package": "checkers/openssl-check" },
     { "module": "openssl/x509.qv", "functions": ["X509_free"], "package": "checkers/openssl-check" },
+    { "module": "openssl/x509.qv", "functions": ["X509_NAME_oneline"], "package": "checkers/openssl-check" },
     { "module": "openssl/x509_lookup_slots.qv", "functions": ["X509_LOOKUP_meth_set_new_item"], "package": "checkers/openssl-check" },
     { "module": "openssl/x509_lookup_slots.qv", "functions": ["X509_LOOKUP_meth_set_free"], "package": "checkers/openssl-check" },
     { "module": "openssl/x509_lookup_slots.qv", "functions": ["X509_LOOKUP_meth_set_init"], "package": "checkers/openssl-check" },
