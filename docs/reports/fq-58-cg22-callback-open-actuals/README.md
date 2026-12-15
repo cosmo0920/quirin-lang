@@ -222,3 +222,27 @@ sync` and the pin.
 | `gate_slot.py short -- cargo test -p qcore-c-gateway` with 14 targeted suites | 0 | 151 passed; `private/fq58/targeted-gw.log` |
 | `llp64_fixture_scan.py --stdin` (and `--strict`) over the new test files | 0 | 0 counted |
 | `gate_slot.py build -- cargo clippy -p qcore-c-gateway --all-targets --target x86_64-pc-windows-msvc -- -D warnings` | 0 | `private/fq58/clippy-windows.log` |
+| `gate_slot.py short -- cargo test -p qcore-frontend --test premise_formula_librdkafka -p qcore-contract --test production_symbolic_adoption --test contract_views --test bounds_contract --test descriptor_cells --test event_loop_clauses` | 0 | 44 passed; `private/fq58/targeted-contract.log` |
+| `env.sh python3 scripts/gate_scope.py --base 3c96189ec --out private/gate` at `b2db19a6c` (scoped, not `--full`) | stopped (143) | see below; `private/fq58/gate-scope.log`, `private/gate/` |
+
+The scoped gate ran its preflight and build-and-checks phases, and each step
+passed:
+
+- `submodules`: passed;
+- `fmt` and `clippy`: 0;
+- `lean`: 0, with all 674 audits passing (`check_lean_audits.py`, because a
+  proof root changed);
+- `python`: 933 tests, OK, with `gateway_verdicts check` reporting 33 locks
+  and 328 suites;
+- `provider-fmt`, `provider-clippy` and `provider-package-build`: 0;
+- `provider-package-verify-all`: 5 packages verified;
+- `provider-package-verify`: passed.
+
+The `rust-suite` step waited one hour in the shared audit queue without
+starting. At 08:32 UTC it was third, behind a draining rust-suite held by two
+audits that had run for about 1.5 h. As the brief directs, I stopped the gate
+(gate_scope pid 2709964 and its queued gate_slot pid 2745488). So
+`rust-suite`, `provider-test` and the two `reevaluation` probes did not run
+on this card, and the supervisor runs the Rust suite on the merged tip. The
+gateway and contract suites this change touches passed in the targeted runs
+above.
