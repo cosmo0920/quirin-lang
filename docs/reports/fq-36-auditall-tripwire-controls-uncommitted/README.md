@@ -124,10 +124,16 @@ audit body; `proof/QCore.lean` is unaffected), `scripts/tests/test_check_lean_au
 
 ## Gate
 
-See the table below; logs under the worktree's `private/gate/`.
+Logs under the worktree's `private/gate/` and `private/gate-card/`.
 
 | Command | Exit | Result |
 |---|---|---|
 | `gate_slot.py lean -- python3 scripts/check_lean_audits.py` | 0 | build 751 jobs, **663** Lean audits passed |
 | `python3 -m unittest scripts.tests.test_check_lean_audits scripts.tests.test_generated_roots` | 0 | 51 tests |
-| `gate_scope.py --base 004c14071 --out private/gate` | GATE_EXIT | GATE_RESULT |
+| `gate_scope.py --base 004c14071 --out private/gate-card` (scoped, on `0533ebaa1`) | 143 (stopped by the card) | `submodules` ok; `fmt` exit 0; `clippy-qcore-compiler` exit 0; `clippy-quirin-audit-plugin-measure` exit 0; `lean` exit 0, **663** audits; `python` exit 0, **938** tests OK |
+| `rust-suite` (9 test targets: `qcore-compiler` `float_ieee_vectors`, `proof_leg_digests`; 7 `quirin-audit-plugin-measure` targets) | not run | queued about an hour behind another card's pinned corpus audit holding `audit/0`; stopped per the card brief, left to the supervisor's run on the merged tip |
+
+The rust-suite targets are planned only because they walk `proof/**` or
+`scripts/**`; `proof_leg_digests` reads `proof/QCore/` only, which this card
+does not touch. No change under `crates/` or `compiler/`, so Windows-target
+Clippy and the LLP64 scan have nothing to check.
