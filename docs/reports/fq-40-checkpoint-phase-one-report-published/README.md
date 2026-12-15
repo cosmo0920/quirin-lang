@@ -141,4 +141,20 @@ Targeted checks before the gate (logs under the worktree's `private/gate-fq40/`)
 | `cargo clippy -p qcore-audit --all-targets -- -D warnings` | 0 | |
 | `cargo clippy -p qcore-audit --all-targets --target x86_64-pc-windows-msvc -- -D warnings` | 0 | |
 
-Scoped gate: see the table below.
+Scoped gate: `sh private/toolchain/env.sh python3 scripts/gate_scope.py --base
+004c14071 --out <worktree>/private/gate` at `694a3b5a6`, never with `--full`
+or `--landing`. Logs are in the worktree's `private/gate/`.
+
+| Step | Exit | Counts |
+|---|---|---|
+| submodules | 0 | |
+| fmt | 0 | |
+| clippy, clippy-qcore-verification, clippy-quirin-audit-plugin-measure | 0 | |
+| python | 0 | 933 tests OK |
+| lean (whole `check_lean_audits.py`, a proof root changed) | 0 | 664 Lean audits passed |
+| rust-suite | not run | stopped by the card after 1 h 04 min in the shared audit queue without starting, as the brief directs; the supervisor runs it on the merged tip |
+| post-suite probes | not run | follow the rust-suite |
+
+The scoped gate is therefore incomplete. The tests most directly affected
+were run above (the `qcore-audit` lib tests for `checkpoint_run` and seven
+integration targets) and all passed.
