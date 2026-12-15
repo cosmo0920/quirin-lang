@@ -436,6 +436,7 @@ import QCore.OpaqueCallbackSlots
 import QCore.OpensslBioReaders
 import QCore.OpensslBioSlots
 import QCore.OpensslCalleeShapes
+import QCore.OpensslClientCertEngine
 import QCore.OpensslContractPlugin
 import QCore.OpensslExDataPremise
 import QCore.OpensslFreeIndirectCallbacks
@@ -443,6 +444,8 @@ import QCore.OpensslFreeInvocations
 import QCore.OpensslFreeTeardownSlots
 import QCore.OpensslHandshakeSlots
 import QCore.OpensslInnerFreesAudit
+import QCore.OpensslLibraryWrittenSlots
+import QCore.OpensslLookupHandshakeInvocations
 import QCore.OpensslObjectFreesAudit
 import QCore.OpensslReleasedSlots
 import QCore.OpensslRemainingSetters
@@ -453,6 +456,7 @@ import QCore.OtelEncodeFailureWitness
 import QCore.OtelProtoObligations
 import QCore.OutParameterBodySummary
 import QCore.OutParameterScalarFramePremise
+import QCore.OutSlotCallGlobalReach
 import QCore.OutSlotCallWrite
 import QCore.OutSlotCallWriteFresh
 import QCore.OutSlotKeepOrDeliver
@@ -564,6 +568,7 @@ import QCore.ResultHolderRefusal
 import QCore.ResultSet
 import QCore.RetainedBy
 import QCore.RetainingCallMintedName
+import QCore.RetentionDescriptor
 import QCore.RetentionGuard
 import QCore.RetentionNullConstant
 import QCore.RetentionPath
@@ -748,6 +753,7 @@ import QCore.Vectors.DerivedNullPremiseAndLiteralFallbackVectors
 import QCore.Vectors.FunctionLinkerParityVectors
 import QCore.Vectors.FunctionTypedefAbiVectors
 import QCore.Vectors.OtelEncodeFailureWitnessVectors
+import QCore.Vectors.OutSlotCallGlobalReachVectors
 import QCore.Vectors.OutlivingStoreRefusalVectors
 import QCore.Vectors.OwnedNullableNullConstantVectors
 import QCore.Vectors.PassCorrelatedLoopVectors
@@ -755,6 +761,7 @@ import QCore.Vectors.PointerTypedefFormalVectors
 import QCore.Vectors.PremiseFlowConsumerVectors
 import QCore.Vectors.ReferenceBodyValidationVectors
 import QCore.Vectors.RefusedBindingPoisonVectors
+import QCore.Vectors.RetentionDescriptorVectors
 import QCore.Vectors.ReturnCastViewVectors
 import QCore.Vectors.ReturnExpressionEvaluationVectors
 import QCore.Vectors.ScalarGlobalAndMemberAddrVectors

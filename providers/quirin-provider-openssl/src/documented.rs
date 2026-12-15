@@ -141,6 +141,22 @@ pub enum Premise {
     /// engine module the library loads from outside the run changes no
     /// custody the caller holds.
     LoadedTeardown,
+    /// Card **OPENSSL-CLIENT-CERT-ENGINE-SETTER**: `requires
+    /// resource_premise(openssl_builtin_engine_functions, …)`
+    /// ([`BUILTIN_ENGINE_STATEMENT`]), the library-value premise beside the
+    /// stated engine slots a call runs on an ENGINE it is handed (not one it
+    /// frees): a function of a built-in engine, which no setter of the run is
+    /// handed, changes no custody the caller holds.
+    BuiltinEngine,
+    /// Card **OPENSSL-CLIENT-CERT-ENGINE-SETTER**: `requires
+    /// resource_premise(openssl_loaded_module_functions, …)` with the
+    /// statement over the slots of the call's ENGINE argument
+    /// ([`LOADED_ENGINE_STATEMENT`]): a function of an engine module the
+    /// dynamic engine loads (reading R8: `#loaded`) changes no custody the
+    /// caller holds and runs no application callback in turn. The one named
+    /// premise the user decided for out-of-run modules (2026-11-21, "Both
+    /// conjuncts"), stated over the engine's slots instead of a teardown.
+    LoadedEngine,
     /// Card **OPENSSL-FREE-INDIRECT-CALLBACKS**: `requires
     /// resource_premise(openssl_builtin_lookup_methods, FORMULA)`, the
     /// library-value premise beside the stated lookup method slots: a
@@ -149,6 +165,15 @@ pub enum Premise {
     /// which no setter is handed and so is in no run's slot set, changes no
     /// custody the caller holds.
     BuiltinLookupMethods,
+    /// Card **OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS**: `requires
+    /// resource_premise(openssl_builtin_lookup_methods, FORMULA)` with the
+    /// statement of a read ([`BUILTIN_LOOKUP_READS_STATEMENT`]): beside the
+    /// stated get_by_subject slot of a handshake or I/O call, and on the
+    /// calls that add the built-in lookups to the context's store
+    /// ([`LOOKUP_READERS`]), a function of a built-in lookup method, run on a
+    /// lookup of a store the call reads through, changes no custody the
+    /// caller holds.
+    BuiltinLookupReads,
     /// Card **OPENSSL-UNSTATED-CALLBACK-SLOTS**: `requires
     /// resource_premise(openssl_ex_data_callbacks, FORMULA)`: every slot the call
     /// may run is stated, and the call may still run the ex_data callbacks
@@ -166,6 +191,14 @@ pub enum Premise {
     /// setter is handed and so is in no run's slot set, changes no custody
     /// the caller holds.
     BuiltinBioMethods,
+    /// Card **FQ-32** (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): `requires
+    /// resource_premise(openssl_builtin_slot_callbacks, FORMULA)`
+    /// ([`BUILTIN_SLOT_CALLBACKS_STATEMENT`]), the library-value premise
+    /// beside a stated slot the library also writes itself
+    /// ([`LIBRARY_WRITTEN`]): the built-in CT validation callback
+    /// `SSL_CTX_enable_ct` sets, which no setter is handed and so is in no
+    /// run's slot set, changes no custody the caller holds.
+    BuiltinSlotCallbacks,
     /// Card **OPENSSL-BIO-METHODS-AND-CALLBACKS**: `requires
     /// resource_premise(openssl_bio_free_callbacks, FORMULA)`: a drop of a BIO's
     /// last reference runs its callback (`BIO_CB_FREE`), its method's destroy
@@ -215,6 +248,11 @@ pub enum Premise {
         callback: usize,
         arguments: &'static [Option<usize>],
     },
+    /// Card **FQ-34** (`OPENSSL-DESCRIPTOR-RETENTION`, C04.14): `ensures
+    /// normal resource_kind(fd, descriptor)` beside the shape's retention of
+    /// the `i32` at this position: the holder keeps the caller's descriptor
+    /// (`SSL_set_fd`), which stays the caller's (`resource_borrowed`).
+    DescriptorKind(usize),
 }
 
 /// The name of the unstated-slots premise.
@@ -227,12 +265,14 @@ pub const UNSTATED_SLOTS: &str = "openssl_unstated_callback_slots";
 /// callback are stated slots now, so the statement no longer names them.
 /// Card OPENSSL-REMAINING-HANDSHAKE-SETTERS: every documented function
 /// pointer setter of a handshake slot is declared and its slot stated, so the
-/// statement names what is left by name: the ctrl arms, the CT validation
-/// callback (written by the library's own `SSL_CTX_enable_ct`), the
+/// statement names what is left by name: the ctrl arms, the
 /// not-resumable session and session ticket extension callbacks (whose
 /// setters no manual page documents), the functions of a lookup method the
 /// context's certificate store holds (card OPENSSL-FREE-INDIRECT-CALLBACKS
-/// declares their setters), and ex_data. Card
+/// declares their setters), and ex_data. Card **FQ-32**
+/// (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): the CT validation callback is a
+/// stated slot now, its library-written value under
+/// [`BUILTIN_SLOT_CALLBACKS`], so the statement no longer names it. Card
 /// **SP1-SYMBOLIC-OPENSSL-PREMISES** (C04.18.9): a formula, in its canonical
 /// printing. A callback slot of the SSL object or its SSL_CTX (the named
 /// arms and callbacks among them), a function of the method of a lookup the
@@ -247,11 +287,16 @@ pub const UNSTATED_SLOTS: &str = "openssl_unstated_callback_slots";
 /// `ssl/statem/`, `ssl/s3_lib.c`, the record layer), and a declaration names
 /// each premise once (C04.18), so the handshake's own statement names what
 /// those frees run.
+/// Card **OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS**: the lookup methods'
+/// conjunct is dropped. The only function of a lookup method the handshake
+/// runs is get_by_subject (a verification's lookups, `X509_LOOKUP_by_subject_ex`,
+/// `x509_lu.c` 3.5.5), stated now on every declaration naming this statement
+/// ([`LOOKUP_READ`], checked by [`crate::check::lookup_reads_audited`]), the
+/// built-in methods' under [`Premise::BuiltinLookupReads`].
 pub const UNSTATED_SLOTS_STATEMENT: &str = "#slots(#of(SSL, #args) | #ctx(#of(SSL, #args)) | \
-#of(SSL_CTX, #args)) \\ #stated |-> #inert && (quant all #l in #lookups(#store(#ctx(#of(SSL, \
-#args)) | #of(SSL_CTX, #args))): #fns(#l) \\ #stated |-> #inert) && (quant all #o in #created | \
-#copied | #freed: #ex_data(#class(#o)) \\ #stated |-> #inert) && quant all #o in #freed: \
-#teardown(#o) \\ (#stated | #settable) |-> #inert";
+#of(SSL_CTX, #args)) \\ #stated |-> #inert && (quant all #o in #created | #copied | #freed: \
+#ex_data(#class(#o)) \\ #stated |-> #inert) && quant all #o in #freed: #teardown(#o) \\ \
+(#stated | #settable) |-> #inert";
 
 /// Card **OPENSSL-FREE-INDIRECT-CALLBACKS**: the statement of the
 /// unstated-slots premise on a free (`SSL_free`, `SSL_CTX_free`,
@@ -302,6 +347,31 @@ pub const LOADED_TEARDOWN: &str = "openssl_loaded_module_functions";
 pub const LOADED_TEARDOWN_STATEMENT: &str = "quant all #o in #freed: quant all #f in \
 #teardown(#o): #f in #loaded -> #f |-> #inert && quant all #g in #in_turn(#f, #freed | #args | \
 #created): #g in #library | #loaded";
+
+/// Card **OPENSSL-CLIENT-CERT-ENGINE-SETTER**: the name of the
+/// library-value premise of a call that runs the slots of an ENGINE it is
+/// handed (`SSL_CTX_set_client_cert_engine`'s ENGINE_init and ENGINE_finish).
+pub const BUILTIN_ENGINE: &str = "openssl_builtin_engine_functions";
+
+/// Its statement (C04.18.9). Every callback slot function of an ENGINE the
+/// call is handed that the library defines itself (a built-in engine's)
+/// takes, releases or retains nothing the caller holds.
+pub const BUILTIN_ENGINE_STATEMENT: &str =
+    "quant all #f in #slots(#of(ENGINE, #args)): #f in #library -> #f |-> #inert";
+
+/// Card **OPENSSL-CLIENT-CERT-ENGINE-SETTER**: the statement of
+/// [`LOADED_TEARDOWN`] over the slots of the call's ENGINE argument. Every
+/// such function an engine module the dynamic engine loads defines takes,
+/// releases or retains nothing the caller holds, and every callback it runs
+/// in turn on an object of the call is the library's own or a loaded
+/// module's (USER DECISION 2026-11-21, "Both conjuncts").
+pub const LOADED_ENGINE_STATEMENT: &str = "quant all #f in #slots(#of(ENGINE, #args)): #f in \
+#loaded -> #f |-> #inert && quant all #g in #in_turn(#f, #args | #created): #g in #library | \
+#loaded";
+
+/// Card **OPENSSL-CLIENT-CERT-ENGINE-SETTER**: the engine's init function, a
+/// slot run on an ENGINE a call is handed, never by a free.
+pub const ENGINE_INIT: &str = "engine_st.engine_init";
 
 /// Card **OPENSSL-FREE-REMAINING-INDIRECT-CALLBACKS**: every teardown slot
 /// (a [`SLOTS`] or [`SOURCE_SLOTS`] key run when an object is freed in
@@ -715,6 +785,67 @@ pub const BUILTIN_LOOKUP_METHODS: &str = "openssl_builtin_lookup_methods";
 pub const BUILTIN_LOOKUP_METHODS_STATEMENT: &str = "quant all #l in #lookups(#of(X509_STORE, #freed)): #method(#l) in #builtin -> \
 #fns(#l) |-> #inert";
 
+/// Card **OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS**: the statement of the
+/// built-in lookup methods premise on a call that reads through a store's
+/// lookups rather than freeing the store (C04.18.9). For every lookup of a
+/// certificate store an SSL or SSL_CTX argument (or the SSL_CTX of an SSL
+/// argument) holds, its own or its certificate configuration's verify or
+/// chain store (`#store`, C04.18.9 amended), whose method the library defines
+/// itself, each function of the method, as run on that lookup, takes,
+/// releases or retains nothing the caller holds. A handshake's verification
+/// reads the SSL's or its context's verify store, else the context's own,
+/// and a chain build the chain store (`ssl/ssl_cert.c` 3.5.5); the
+/// verify-path calls add and run the context's own store's built-in lookups
+/// (`x509_d2.c`).
+pub const BUILTIN_LOOKUP_READS_STATEMENT: &str = "quant all #l in #lookups(#store(#of(SSL, #args) | \
+#ctx(#of(SSL, #args)) | #of(SSL_CTX, #args))): #method(#l) in #builtin -> #fns(#l) |-> #inert";
+
+/// Card **OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS**: the declarations that
+/// read through the lookups of a store they do not free, each naming
+/// [`Premise::BuiltinLookupReads`], with the reading (OpenSSL 3.5.5). Every
+/// declaration naming the handshake's statement ([`Premise::UnstatedSlots`])
+/// is listed and states the get_by_subject slot ([`LOOKUP_READ`]); a
+/// declaration listed here and no other names the read statement
+/// ([`crate::check::lookup_reads_audited`]).
+pub const LOOKUP_READERS: &[(&str, &str)] = &[
+    (
+        "SSL_connect",
+        "the handshake verifies the peer's chain and builds its own through the store's \
+         lookups (X509_STORE_CTX_get1_issuer, X509_STORE_CTX_get1_certs, \
+         X509_LOOKUP_by_subject_ex)",
+    ),
+    (
+        "SSL_do_handshake",
+        "the handshake verifies the peer's chain and builds its own through the store's \
+         lookups",
+    ),
+    (
+        "SSL_read",
+        "a handshake or post-handshake message run by the read verifies a chain through the \
+         store's lookups",
+    ),
+    (
+        "SSL_write",
+        "a handshake run by the write verifies a chain through the store's lookups",
+    ),
+    (
+        "SSL_shutdown",
+        "a post-handshake message read for the close_notify may verify a chain through the \
+         store's lookups",
+    ),
+    (
+        "SSL_CTX_load_verify_locations",
+        "adds the file and directory lookups to the context's store and runs their new_item \
+         and ctrl functions (X509_STORE_add_lookup reuses a lookup by method identity, so \
+         only the built-in methods run)",
+    ),
+    (
+        "SSL_CTX_set_default_verify_paths",
+        "adds the file, directory and store lookups to the context's store and runs their \
+         new_item and ctrl functions (built-in methods only)",
+    ),
+];
+
 /// Card **OPENSSL-BIO-METHODS-AND-CALLBACKS**: the name of the built-in BIO
 /// methods premise.
 pub const BUILTIN_BIO_METHODS: &str = "openssl_builtin_bio_methods";
@@ -733,6 +864,20 @@ pub const BUILTIN_BIO_METHODS: &str = "openssl_builtin_bio_methods";
 pub const BUILTIN_BIO_METHODS_STATEMENT: &str = "quant all #b in #chain(#of(BIO, #args) | \
 #bios(#of(SSL, #args))): #method(#b) in #builtin -> #fns(#b) |-> #inert && quant all #f in \
 #fns(#b): #in_turn(#f, #ssl_of(#b) \\ #args) |-> #inert";
+
+/// Card **FQ-32** (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): the name of the
+/// library-value premise of the stated slots the library writes itself
+/// ([`LIBRARY_WRITTEN`]).
+pub const BUILTIN_SLOT_CALLBACKS: &str = "openssl_builtin_slot_callbacks";
+
+/// Its statement (C04.18.9). Every callback in a slot of the call's SSL
+/// objects, their SSL_CTXs or its SSL_CTX arguments that the library defines
+/// itself (`#library`: the built-in certificate transparency validation
+/// callbacks SSL_CTX_enable_ct and SSL_enable_ct set among them), which no
+/// setter of the run is handed and so is in no run's slot set, takes,
+/// releases or retains nothing the caller holds.
+pub const BUILTIN_SLOT_CALLBACKS_STATEMENT: &str = "quant all #f in #slots(#of(SSL, #args) | \
+#ctx(#of(SSL, #args)) | #of(SSL_CTX, #args)): #f in #library -> #f |-> #inert";
 
 /// Card **OPENSSL-BIO-METHODS-AND-CALLBACKS**: the name of the BIO free
 /// premise.
@@ -1099,6 +1244,15 @@ pub const EX_DATA_AUDIT: &[(&str, ExData)] = &[
             classes: &["BIO"],
             how: "resets the record layer (RECORD_LAYER_reset, 3.5 sources), freeing and \
                   creating memory BIOs",
+        },
+    ),
+    (
+        "SSL_set_fd",
+        // Card FQ-34.
+        ExData::Runs {
+            classes: &["BIO"],
+            how: "creates a socket (QUIC: datagram) BIO and frees the SSL's previous read and \
+                  write BIO chains (SSL_set_bio, ssl_lib.c 3.5.5)",
         },
     ),
     (
@@ -1664,6 +1818,29 @@ pub const SLOTS: &[Slot] = &[
         writers: &["SSL_CTX_set_new_pending_conn_cb"],
         not_writers: &["SSL_set_new_pending_conn_cb_fn"],
     },
+    // Card FQ-32 (OPENSSL-CT-VALIDATION-LIBRARY-WRITER).
+    // SSL_CTX_set_ct_validation_callback (3.5): the context's and the SSL's
+    // function pointer setters share one key (SSL_new copies the context's
+    // through SSL_set_ct_validation_callback, ssl/ssl_lib.c:952 at 3.5.5).
+    // SSL_CTX_enable_ct and SSL_enable_ct write the library's own callback:
+    // they are the slot's library writers ([`LIBRARY_WRITTEN`]), not listed
+    // here. The callback type, the disable macros ("by setting a NULL
+    // callback") and the two queries are not-writers.
+    Slot {
+        key: "ssl_ctx_st.ct_validation_callback",
+        page: "SSL_CTX_set_ct_validation_callback",
+        writers: &[
+            "SSL_CTX_set_ct_validation_callback",
+            "SSL_set_ct_validation_callback",
+        ],
+        not_writers: &[
+            "ssl_ct_validation_cb",
+            "SSL_disable_ct",
+            "SSL_CTX_disable_ct",
+            "SSL_ct_is_enabled",
+            "SSL_CTX_ct_is_enabled",
+        ],
+    },
     // X509_STORE_set_verify_cb_func (3.5): twelve slots of a certificate
     // store, one `X509_STORE_set_*` writer each. "All the callbacks from a
     // X509_STORE are inherited by the corresponding X509_STORE_CTX structure
@@ -2200,6 +2377,18 @@ pub const SLOTS: &[Slot] = &[
         writers: &["ENGINE_set_destroy_function"],
         not_writers: &[],
     },
+    // Card OPENSSL-CLIENT-CERT-ENGINE-SETTER. ENGINE_add (3.5): an engine's
+    // init function runs on its first functional reference (`e->init(e)`,
+    // crypto/engine/eng_init.c:24-29 at 3.5.5), which
+    // SSL_CTX_set_client_cert_engine takes. Its one writer on the page is
+    // ENGINE_set_init_function (eng_lib.c:229-233); the page's other names
+    // are accounted for by the finish slot's lists.
+    Slot {
+        key: ENGINE_INIT,
+        page: "ENGINE_add",
+        writers: &["ENGINE_set_init_function"],
+        not_writers: &[],
+    },
     // EVP_PKEY_ASN1_METHOD (3.5): "The pkey_free() method helps freeing the
     // internals of pkey", run when a legacy EVP_PKEY whose method this is is
     // freed (evp_pkey_free_legacy, crypto/evp/p_lib.c at 3.5.5).
@@ -2375,6 +2564,33 @@ pub const SLOTS: &[Slot] = &[
     },
 ];
 
+/// Card **FQ-32** (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): a stated slot
+/// (one of [`SLOTS`]) that the library also writes itself, with a value no
+/// setter of the run is handed. `writers` are the functions the slot's page
+/// names that store the library's own callback through no function pointer
+/// formal; the checker counts them as named by the page, requires that no
+/// documented entry registers the slot for them, and requires every
+/// declaration stating the slot's invocation to name the library-value
+/// premise [`BUILTIN_SLOT_CALLBACKS`], since the run's set (what the
+/// declared setters are handed) never holds their value.
+#[derive(Clone, Copy, Debug)]
+pub struct LibraryWritten {
+    pub key: &'static str,
+    pub writers: &'static [&'static str],
+}
+
+/// The slots the library writes itself.
+pub const LIBRARY_WRITTEN: &[LibraryWritten] = &[
+    // SSL_CTX_set_ct_validation_callback (3.5): "SSL_enable_ct() and
+    // SSL_CTX_enable_ct() enable the processing of signed certificate
+    // timestamps ... This is accomplished by setting a built-in CT
+    // validation callback" (ct_permissive or ct_strict, ssl/ssl_lib.c).
+    LibraryWritten {
+        key: "ssl_ctx_st.ct_validation_callback",
+        writers: &["SSL_CTX_enable_ct", "SSL_enable_ct"],
+    },
+];
+
 /// Card **CALLBACK-SUPPLIED-NULL-ACTUAL**: an argument a slot's callback may
 /// receive as NULL, by its page. At every invocation of `slot` whose actual
 /// at `position` is a value the callee supplies (`_`), the declaration
@@ -2539,6 +2755,18 @@ pub const SOURCE_CITATIONS: &[SourceCitation] = &[
         reading: "stores the function into the engine (line 107) and returns 1; the last \
                   structural reference calls it to enumerate the methods to free \
                   (engine_pkey_asn1_meths_free, lines 123 and 125)",
+    },
+    // Card OPENSSL-CLIENT-CERT-ENGINE-SETTER.
+    SourceCitation {
+        function: "SSL_CTX_set_client_cert_engine",
+        file: "ssl/tls_depr.c",
+        line: 81,
+        reading: "calls ENGINE_init(e) (the engine's init function on its first functional \
+                  reference, crypto/engine/eng_init.c:24-29, its finish function if the \
+                  structural count cannot be raised, line 38) and returns 0 on failure; when \
+                  ENGINE_get_ssl_client_cert_function(e) is NULL calls ENGINE_finish(e) (the \
+                  finish function on the last functional reference, lines 64-69) and returns \
+                  0; otherwise stores the engine in the context (line 92) and returns 1",
     },
 ];
 
@@ -2991,6 +3219,18 @@ const BIO_SLOTS: [Premise; 15] = [
     on_bio("bio_method_st.meth_recvmmsg", &[None; 6]),
 ];
 
+/// Card FQ-32 (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): the CT validation
+/// callback, `callback(ctx, scts, arg)`, run by a client's handshake when it
+/// processes the server's certificate (ssl_validate_ct, called from
+/// ssl/statem/statem_clnt.c:2991 at 3.5.5): the policy evaluation context,
+/// the peer's SCT list and the kept `arg`, every actual the library's. The
+/// slot may hold the library's own callback (`SSL_CTX_enable_ct`), so the
+/// library-value premise stands beside it.
+const CT_VALIDATION: [Premise; 2] = [
+    Premise::BuiltinSlotCallbacks,
+    on_ssl("ssl_ctx_st.ct_validation_callback", &[None, None, None]),
+];
+
 /// Card OPENSSL-SSL-CTX-CALLBACK-SLOTS: a handshake or I/O call on `ssl` at
 /// position 0: the certificate slot, `cert_cb(ssl, arg)`, and the premise
 /// for every slot whose setters are not declared. Card
@@ -3001,7 +3241,8 @@ const BIO_SLOTS: [Premise; 15] = [
 /// early data and custom extension slots. Card
 /// OPENSSL-REMAINING-HANDSHAKE-SETTERS: and the session ticket, session id,
 /// DH parameter, cookie, session secret, SRP, async and QUIC pending
-/// connection slots, and the twelve slots of a certificate store.
+/// connection slots, and the twelve slots of a certificate store. Card FQ-32
+/// (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): and the CT validation slot.
 const HANDSHAKE: &[Premise] = &[
     Premise::UnstatedSlots,
     // Card OPENSSL-EX-DATA-REGISTRY.
@@ -3078,6 +3319,12 @@ const HANDSHAKE: &[Premise] = &[
     STORE_SLOTS[9],
     STORE_SLOTS[10],
     STORE_SLOTS[11],
+    // Card OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS.
+    LOOKUP_READ[0],
+    LOOKUP_READ[1],
+    // Card FQ-32 (OPENSSL-CT-VALIDATION-LIBRARY-WRITER).
+    CT_VALIDATION[0],
+    CT_VALIDATION[1],
     // Card OPENSSL-BIO-METHODS-AND-CALLBACKS.
     BIO_SLOTS[0],
     BIO_SLOTS[1],
@@ -3135,6 +3382,10 @@ const SHUTDOWN: &[Premise] = &[
     MESSAGE,
     RECORD_PADDING,
     ASYNC,
+    // Card OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS: a post-handshake
+    // message read for the close_notify may verify a chain.
+    LOOKUP_READ[0],
+    LOOKUP_READ[1],
     BIO_SLOTS[0],
     BIO_SLOTS[1],
     BIO_SLOTS[2],
@@ -3248,6 +3499,22 @@ const LOOKUP_FREED: [Premise; 3] = [
     Premise::BuiltinLookupMethods,
     on_ssl("x509_lookup_method_st.lookup_meth_shutdown", &[None; 1]),
     on_ssl("x509_lookup_method_st.lookup_meth_free", &[None; 1]),
+];
+
+/// Card **OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS**: a verification run by
+/// a handshake or I/O call looks certificates and CRLs up through the
+/// lookups of the store it reads, each run by `X509_LOOKUP_by_subject_ex`,
+/// which calls the method's get_by_subject_ex, else its get_by_subject
+/// (`x509_lu.c` 3.5.5). No 3.5.5 setter writes get_by_subject_ex, so an
+/// application's table runs `get_by_subject(ctx, type, name, ret)`, every
+/// actual the library's (`_`); a built-in method's under
+/// [`Premise::BuiltinLookupReads`].
+const LOOKUP_READ: [Premise; 2] = [
+    Premise::BuiltinLookupReads,
+    on_ssl(
+        "x509_lookup_method_st.lookup_meth_get_by_subject",
+        &[None; 4],
+    ),
 ];
 /// `X509_STORE_free`: the lookups' slots, the unstated premise for what the
 /// store's certificates and CRLs run when freed (their keys' methods,
@@ -3438,6 +3705,26 @@ const EC_KEY_METHOD_INIT: &[Premise] = &[
 /// (async_wait.c:54-56 at 3.5.5).
 const WAIT_FD_KEY: &[Premise] = &[Premise::RetainedBy { item: 1, holder: 0 }];
 
+/// Card **OPENSSL-CLIENT-CERT-ENGINE-SETTER**: `SSL_CTX_set_client_cert_engine`
+/// runs the engine's init function (ENGINE_init) and, on its failure path,
+/// its finish function (ENGINE_finish), each handed the engine; a built-in
+/// engine's under [`Premise::BuiltinEngine`], a loaded engine module's under
+/// [`Premise::LoadedEngine`].
+const CLIENT_CERT_ENGINE: &[Premise] = &[
+    Premise::BuiltinEngine,
+    Premise::LoadedEngine,
+    Premise::SlotInvoked {
+        object: 1,
+        slot: ENGINE_INIT,
+        arguments: &[Some(1)],
+    },
+    Premise::SlotInvoked {
+        object: 1,
+        slot: "engine_st.engine_finish",
+        arguments: &[Some(1)],
+    },
+];
+
 /// The context's password slot, `pem_password_cb(buf, size, rwflag, u)`:
 /// four values the callee supplies.
 const PASSWORD: Premise = Premise::SlotInvoked {
@@ -3512,6 +3799,24 @@ const SESSION_TICKET_CB: &[Premise] = &[Premise::SlotRegistered {
 /// object of an ex_data class ([`EX_DATA_AUDIT`]).
 const EX_DATA_ONLY: &[Premise] = &[Premise::ExDataCallbacks];
 
+/// Card **FQ-34** (`OPENSSL-DESCRIPTOR-RETENTION`): `SSL_set_fd(s, fd)`. The
+/// SSL at 0 keeps the caller's descriptor at 1 (the shape's retention, with
+/// its `descriptor` kind); installing the new BIO frees the SSL's previous
+/// BIO chains, which runs their callbacks, method destroy functions and
+/// ex_data free callbacks as `BIO_free` does ([`BIO_FREED`]), and removing
+/// the output buffering BIO forwards a `BIO_CTRL_POP` to the old write BIO's
+/// method ctrl (`bf_buff.c`, 3.5.5). The new BIO's method is built in.
+const SSL_FD_SET: &[Premise] = &[
+    Premise::BioFreeCallbacks,
+    Premise::ExDataCallbacks,
+    BIO_SLOTS[0],
+    BIO_SLOTS[1],
+    BIO_SLOTS[2],
+    BIO_SLOTS[9],
+    BIO_SLOTS[11],
+    Premise::DescriptorKind(1),
+];
+
 /// Card **OPENSSL-INNER-FREES-SILENT-METHOD-CALLBACKS**: a call that is not a
 /// free but frees a key or certificate inside (a replaced one, or one it read
 /// and does not keep) names the unstated-slots premise in the statement of a
@@ -3522,6 +3827,26 @@ const EX_DATA_ONLY: &[Premise] = &[Premise::ExDataCallbacks];
 const INNER_FREED: &[Premise] = &[
     Premise::UnstatedFreeSlots,
     Premise::ExDataCallbacks,
+    KEY_FREED[0],
+    KEY_FREED[1],
+    KEY_FREED[2],
+    KEY_FREED[3],
+    KEY_FREED[4],
+    KEY_FREED[5],
+    KEY_FREED[6],
+    KEY_FREED[7],
+    KEY_FREED[8],
+    KEY_FREED[9],
+    KEY_FREED[10],
+];
+
+/// Card **OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS**: the verify-path calls
+/// free inside as [`INNER_FREED`] reads, and add and run the built-in lookups
+/// of the context's store ([`LOOKUP_READERS`]).
+const VERIFY_PATHS: &[Premise] = &[
+    Premise::UnstatedFreeSlots,
+    Premise::ExDataCallbacks,
+    Premise::BuiltinLookupReads,
     KEY_FREED[0],
     KEY_FREED[1],
     KEY_FREED[2],
@@ -3911,7 +4236,7 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "1.0.2",
         DOC_1_0_2,
         Plain,
-        INNER_FREED,
+        VERIFY_PATHS,
     ),
     with(
         "SSL_CTX_new",
@@ -4010,6 +4335,21 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         DOC_1_1_1,
         registers(1, "ssl_ctx_st.app_verify_cookie_cb"),
     ),
+    // Card FQ-32 (OPENSSL-CT-VALIDATION-LIBRARY-WRITER).
+    entry(
+        "SSL_CTX_set_ct_validation_callback",
+        "SSL_CTX_set_ct_validation_callback",
+        "1.1.1",
+        DOC_1_1_1,
+        registers_with_arg(1, "ssl_ctx_st.ct_validation_callback", 2),
+    ),
+    entry(
+        "SSL_set_ct_validation_callback",
+        "SSL_CTX_set_ct_validation_callback",
+        "1.1.1",
+        DOC_1_1_1,
+        registers_with_arg(1, "ssl_ctx_st.ct_validation_callback", 2),
+    ),
     entry(
         "SSL_CTX_set_default_passwd_cb",
         "SSL_CTX_set_default_passwd_cb",
@@ -4035,7 +4375,7 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "1.1.1",
         DOC_1_1_1,
         Plain,
-        INNER_FREED,
+        VERIFY_PATHS,
     ),
     entry(
         "SSL_CTX_set_generate_session_id",
@@ -4361,6 +4701,16 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
             slot: "ssl_ctx_st.cert_cb",
             retains: Some(2),
         },
+    ),
+    // Card FQ-34 (OPENSSL-DESCRIPTOR-RETENTION): no HISTORY entry on any
+    // series' page, so the bound is the oldest series checked.
+    with(
+        "SSL_set_fd",
+        "SSL_set_fd",
+        "1.0.2",
+        DOC_1_0_2,
+        Retains { item: 1, holder: 0 },
+        SSL_FD_SET,
     ),
     entry(
         "SSL_set_generate_session_id",
@@ -4721,5 +5071,24 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "1.0.2",
         DOC_1_0_2,
         registers(1, "evp_pkey_method_st.pkey_meth_cleanup"),
+    ),
+    // Card OPENSSL-CLIENT-CERT-ENGINE-SETTER (client_cert_engine.qv): the
+    // engine's init function's setter, documented on the page of its finish
+    // and destroy siblings, and the client certificate engine's setter,
+    // source-derived (user decision 2026-11-21, "Admit pinned source").
+    entry(
+        "ENGINE_set_init_function",
+        "ENGINE_add",
+        "1.1.1",
+        DOC_1_1_1,
+        registers(1, ENGINE_INIT),
+    ),
+    with(
+        "SSL_CTX_set_client_cert_engine",
+        "ssl/tls_depr.c",
+        SOURCE_SERIES,
+        SINCE_3_5_5,
+        Retains { item: 1, holder: 0 },
+        CLIENT_CERT_ENGINE,
     ),
 ];

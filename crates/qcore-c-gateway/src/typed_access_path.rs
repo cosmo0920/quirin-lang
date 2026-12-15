@@ -1013,6 +1013,11 @@ impl IndirectCallUnit<'_> {
         }
     }
 
+    /// Card FQ-30 (rule 11ra): how many bodies Clang read for `name`.
+    pub(crate) fn bodies(&self, name: &str) -> usize {
+        self.ast.functions.get(name).map_or(0, Vec::len)
+    }
+
     pub(crate) fn tables(&self) -> &crate::indirect_calls::TableFacts {
         &self.ast.indirect_tables
     }
@@ -2715,6 +2720,7 @@ mod lifetime_cache_tests {
             retained: 0,
             holder: RetentionHolder::Parameter { index: 1 },
             guard: None,
+            descriptor: false,
         });
         env.insert_retaining("primitive", retained);
         let facts = current_lifetime_source(&env).unwrap();

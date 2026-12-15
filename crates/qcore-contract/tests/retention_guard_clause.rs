@@ -64,6 +64,7 @@ fn a_guarded_retention_loads_with_its_guard_and_range() {
                 low: 0,
                 high: i128::from(u32::MAX),
             }),
+            descriptor: false,
         }]
     );
     check_source_assumptions(&contracts).expect("the retained texts reload to the same tables");

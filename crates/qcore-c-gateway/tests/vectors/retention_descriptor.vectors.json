@@ -1,0 +1,229 @@
+{
+  "lean_audit": "AuditRetentionDescriptor.lean",
+  "lean_module": "QCore.RetentionDescriptor",
+  "module": "retention_descriptor",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "AClass",
+          "name": "actual"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Holding",
+          "name": "holder"
+        }
+      ],
+      "lean_fn": "decideClass",
+      "lean_output_type": "Outcome",
+      "name": "decision",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "outlives",
+          "id": "callerFormal_frame",
+          "input": {
+            "actual": "callerFormal",
+            "holder": "frame"
+          }
+        },
+        {
+          "expected": "record",
+          "id": "callerFormal_tracked",
+          "input": {
+            "actual": "callerFormal",
+            "holder": "tracked"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "callerFormal_global",
+          "input": {
+            "actual": "callerFormal",
+            "holder": "global"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "callerFormal_foreign",
+          "input": {
+            "actual": "callerFormal",
+            "holder": "foreign"
+          }
+        },
+        {
+          "expected": "record",
+          "id": "callerFormal_path",
+          "input": {
+            "actual": "callerFormal",
+            "holder": "path"
+          }
+        },
+        {
+          "expected": "record",
+          "id": "tracked_frame",
+          "input": {
+            "actual": "tracked",
+            "holder": "frame"
+          }
+        },
+        {
+          "expected": "record",
+          "id": "tracked_tracked",
+          "input": {
+            "actual": "tracked",
+            "holder": "tracked"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "tracked_global",
+          "input": {
+            "actual": "tracked",
+            "holder": "global"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "tracked_foreign",
+          "input": {
+            "actual": "tracked",
+            "holder": "foreign"
+          }
+        },
+        {
+          "expected": "record",
+          "id": "tracked_path",
+          "input": {
+            "actual": "tracked",
+            "holder": "path"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "untracked_frame",
+          "input": {
+            "actual": "untracked",
+            "holder": "frame"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "untracked_tracked",
+          "input": {
+            "actual": "untracked",
+            "holder": "tracked"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "untracked_global",
+          "input": {
+            "actual": "untracked",
+            "holder": "global"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "untracked_foreign",
+          "input": {
+            "actual": "untracked",
+            "holder": "foreign"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "untracked_path",
+          "input": {
+            "actual": "untracked",
+            "holder": "path"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "constant_frame",
+          "input": {
+            "actual": "constant",
+            "holder": "frame"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "constant_tracked",
+          "input": {
+            "actual": "constant",
+            "holder": "tracked"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "constant_global",
+          "input": {
+            "actual": "constant",
+            "holder": "global"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "constant_foreign",
+          "input": {
+            "actual": "constant",
+            "holder": "foreign"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "constant_path",
+          "input": {
+            "actual": "constant",
+            "holder": "path"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "other_frame",
+          "input": {
+            "actual": "other",
+            "holder": "frame"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "other_tracked",
+          "input": {
+            "actual": "other",
+            "holder": "tracked"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "other_global",
+          "input": {
+            "actual": "other",
+            "holder": "global"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "other_foreign",
+          "input": {
+            "actual": "other",
+            "holder": "foreign"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "other_path",
+          "input": {
+            "actual": "other",
+            "holder": "path"
+          }
+        }
+      ]
+    }
+  ]
+}

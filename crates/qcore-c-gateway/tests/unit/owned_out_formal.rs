@@ -116,13 +116,23 @@ const DECLARATIONS: &str =
 /// a caller keeps `call to uncontracted function`.
 #[test]
 fn only_an_every_exit_delivery_publishes_an_out_summary() {
-    let delivered = summaries(&format!(
-        "{DECLARATIONS}void fill(void **out) {{ *out = q_alloc(); }}"
-    ));
-    assert_eq!(
-        delivered.get("fill"),
-        Some(&ResourceParameterMode::Out { nullable: false })
-    );
+    // Integration fix (FQ8): rule 11ra (card FQ-30) reads the reach of the
+    // call that fills the slot from the unit's Clang AST; with no AST the call
+    // is unread and the slot is poisoned, so the delivered shape needs the
+    // source entered for Clang.
+    if crate::test_support::clang_available() {
+        let source = format!("{DECLARATIONS}void fill(void **out) {{ *out = q_alloc(); }}");
+        let _source = crate::typed_access_path::enter_source(
+            &source,
+            crate::legacy_c::CCompilerDialect::C11,
+            None,
+        );
+        let delivered = summaries(&source);
+        assert_eq!(
+            delivered.get("fill"),
+            Some(&ResourceParameterMode::Out { nullable: false })
+        );
+    }
     for body in [
         // Partial path.
         "int fill(void **out, int c) { if (c) *out = q_alloc(); return c; }",

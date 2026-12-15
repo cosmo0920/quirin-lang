@@ -183,6 +183,10 @@
    "declaration": "int ENGINE_set_finish_function(ENGINE *e, ENGINE_GEN_INT_FUNC_PTR finish_f)",
    "header": "/usr/include/openssl/engine.h"
   },
+  "ENGINE_set_init_function": {
+   "declaration": "int ENGINE_set_init_function(ENGINE *e, ENGINE_GEN_INT_FUNC_PTR init_f)",
+   "header": "/usr/include/openssl/engine.h"
+  },
   "ENGINE_set_pkey_asn1_meths": {
    "declaration": "int ENGINE_set_pkey_asn1_meths(ENGINE *e, ENGINE_PKEY_ASN1_METHS_PTR f)",
    "header": "/usr/include/openssl/engine.h"
@@ -363,6 +367,10 @@
    "declaration": "void SSL_CTX_set_client_cert_cb(SSL_CTX *ctx, int (*client_cert_cb)(SSL *ssl, X509 **x509, EVP_PKEY **pkey))",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "SSL_CTX_set_client_cert_engine": {
+   "declaration": "int SSL_CTX_set_client_cert_engine(SSL_CTX *ctx, ENGINE *e)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_CTX_set_client_hello_cb": {
    "declaration": "void SSL_CTX_set_client_hello_cb(SSL_CTX *c, SSL_client_hello_cb_fn cb, void *arg)",
    "header": "/usr/include/openssl/ssl.h"
@@ -373,6 +381,10 @@
   },
   "SSL_CTX_set_cookie_verify_cb": {
    "declaration": "void SSL_CTX_set_cookie_verify_cb(SSL_CTX *ctx, int (*app_verify_cookie_cb)(SSL *ssl, const unsigned char *cookie, unsigned int cookie_len))",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_CTX_set_ct_validation_callback": {
+   "declaration": "int SSL_CTX_set_ct_validation_callback(SSL_CTX *ctx, ssl_ct_validation_cb callback, void *arg)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_CTX_set_default_passwd_cb": {
@@ -541,6 +553,14 @@
   },
   "SSL_set_cert_cb": {
    "declaration": "void SSL_set_cert_cb(SSL *s, int (*cb)(SSL *ssl, void *arg), void *arg)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_set_ct_validation_callback": {
+   "declaration": "int SSL_set_ct_validation_callback(SSL *s, ssl_ct_validation_cb callback, void *arg)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_set_fd": {
+   "declaration": "int SSL_set_fd(SSL *s, int fd)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_set_generate_session_id": {

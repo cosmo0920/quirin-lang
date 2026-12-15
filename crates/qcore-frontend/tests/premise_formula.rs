@@ -55,6 +55,13 @@ const OPENSSL_MODULES: &[(&str, &str)] = &[
         "bio_slots.qv",
         include_str!("../../../providers/quirin-provider-openssl/contracts/openssl/bio_slots.qv"),
     ),
+    // Card OPENSSL-CLIENT-CERT-ENGINE-SETTER.
+    (
+        "client_cert_engine.qv",
+        include_str!(
+            "../../../providers/quirin-provider-openssl/contracts/openssl/client_cert_engine.qv"
+        ),
+    ),
     (
         "engine.qv",
         include_str!("../../../providers/quirin-provider-openssl/contracts/openssl/engine.qv"),
@@ -314,9 +321,9 @@ fn the_openssl_formulas_are_the_lean_definitions() {
     let lean_names: &[(&str, &[(&str, usize)])] = &[
         (
             // Card MISSING-CONTRACTS-53: EVP_default_properties_is_fips_enabled
-            // (31).
+            // (31). Card FQ-34: SSL_set_fd (32).
             "openssl_ex_data_callbacks",
-            &[("def exDataFormula : Raw :=", 31)],
+            &[("def exDataFormula : Raw :=", 32)],
         ),
         (
             "openssl_unstated_callback_slots",
@@ -340,16 +347,24 @@ fn the_openssl_formulas_are_the_lean_definitions() {
             ],
         ),
         (
+            // Card FQ-34: SSL_set_fd (11).
             "openssl_builtin_bio_methods",
-            &[("def builtinFormula : Raw :=", 10)],
+            &[("def builtinFormula : Raw :=", 11)],
         ),
         (
             "openssl_builtin_lookup_methods",
-            &[("def builtinLookupFormula : Raw :=", 3)],
+            // Card OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS: the statement
+            // of a read on the four handshake and I/O calls, SSL_shutdown and
+            // the two verify-path calls.
+            &[
+                ("def builtinLookupFormula : Raw :=", 3),
+                ("def builtinLookupReadFormula : Raw :=", 7),
+            ],
         ),
         (
+            // Card FQ-34: SSL_set_fd (3).
             "openssl_bio_free_callbacks",
-            &[("def bioFreeFormula : Raw :=", 2)],
+            &[("def bioFreeFormula : Raw :=", 3)],
         ),
         // Card OPENSSL-FREE-REMAINING-INDIRECT-CALLBACKS: on the eight frees
         // that run teardown functions and the fourteen calls that free inside.
@@ -359,7 +374,22 @@ fn the_openssl_formulas_are_the_lean_definitions() {
         ),
         (
             "openssl_loaded_module_functions",
-            &[("def loadedTeardownFormula : Raw :=", 22)],
+            &[
+                ("def loadedTeardownFormula : Raw :=", 22),
+                // Card OPENSSL-CLIENT-CERT-ENGINE-SETTER: over the slots of
+                // SSL_CTX_set_client_cert_engine's engine.
+                ("def loadedEngineFormula : Raw :=", 1),
+            ],
+        ),
+        (
+            "openssl_builtin_engine_functions",
+            &[("def builtinEngineFormula : Raw :=", 1)],
+        ),
+        // Card FQ-32 (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): on the four
+        // handshake and I/O calls, which state the CT validation slot.
+        (
+            "openssl_builtin_slot_callbacks",
+            &[("def builtinSlotFormula : Raw :=", 4)],
         ),
     ];
     let mut by_name: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -386,7 +416,11 @@ fn the_openssl_formulas_are_the_lean_definitions() {
             "{name}: a statement matches no Lean definition"
         );
     }
-    assert_eq!(total, 108);
+    // Card OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS (115); card FQ-32: the
+    // library-value premise on four calls (119); card
+    // OPENSSL-CLIENT-CERT-ENGINE-SETTER: the two engine premises (121); card
+    // FQ-34: SSL_set_fd's three premises (124 together).
+    assert_eq!(total, 124);
 }
 
 /// Card SP3-SYMBOLIC-FLUENT-BIT-LIBC-PREMISES: the three modules of

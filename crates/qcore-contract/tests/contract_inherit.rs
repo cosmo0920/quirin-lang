@@ -1213,6 +1213,7 @@ fn a_bound_declaration_elaborates_into_its_registration_and_plain_clauses() {
             retained: 2,
             holder: RetentionHolder::Parameter { index: 0 },
             guard: None,
+            descriptor: false,
         }]
     );
     let registration = output.registration.as_ref().unwrap();

@@ -43,6 +43,11 @@
 //! the read census needs no new unit): a certificate store's lookup method
 //! shutdown and free slots (`x509_lookup_slots.qv`), stated at
 //! `X509_STORE_free`, `SSL_CTX_free` and `SSL_free`, with the same arms.
+//!
+//! Card OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS (rule 12n, C04.19.3; this
+//! target, so the read census needs no new unit): the lookup method's
+//! get_by_subject slot a verification's lookups run, stated on the handshake
+//! and I/O calls and `SSL_shutdown`, with the same arms.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -98,6 +103,15 @@ const TEARDOWN_SLOTS: &str =
 /// custom extension free callback that releases the `add_arg` the library
 /// hands it.
 const CANDIDATES: &str = "module contract;
+
+extern fn ct_ok(ctx: ptr<const, u8>, scts: ptr<const, u8>, arg: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(scts);
+    ensures normal resource_borrowed(arg);
+    ensures normal resource_return_none();
+};
 
 extern fn keylog_ok(ssl: ptr<const, u8>, line: ptr<const, u8>) -> unit
 contract {
@@ -200,6 +214,26 @@ extern fn bio_destroy_releasing(b: ptr<mut, u8>) -> i32
 contract {
     requires resource_contract_v1;
     ensures normal resource_released(b, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn by_subject_ok(ctx: ptr<mut, u8>, type_: u32, name: ptr<const, u8>, ret: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(type_);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(ret);
+    ensures normal resource_return_none();
+};
+
+extern fn by_subject_releasing(ctx: ptr<mut, u8>, type_: u32, name: ptr<const, u8>, ret: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx, nonnull);
+    ensures normal resource_borrowed(type_);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(ret);
     ensures normal resource_return_none();
 };
 
@@ -339,6 +373,24 @@ typedef int (*tls_session_secret_cb_fn)(SSL *s, void *secret, int *secret_len, s
 int SSL_set_session_secret_cb(SSL *s, tls_session_secret_cb_fn session_secret_cb, void *arg);
 int secret_ok(SSL *s, void *secret, int *secret_len, struct stack_st_SSL_CIPHER *peer_ciphers, const void **cipher, void *arg);
 int secret_needs_ciphers(SSL *s, void *secret, int *secret_len, struct stack_st_SSL_CIPHER *peer_ciphers, const void **cipher, void *arg);
+typedef struct x509_lookup_method_st X509_LOOKUP_METHOD;
+typedef struct x509_lookup_st X509_LOOKUP;
+typedef struct X509_name_st X509_NAME;
+typedef struct x509_object_st X509_OBJECT;
+typedef unsigned int X509_LOOKUP_TYPE;
+typedef int (*X509_LOOKUP_get_by_subject_fn)(X509_LOOKUP *ctx, X509_LOOKUP_TYPE type, const X509_NAME *name, X509_OBJECT *ret);
+int X509_LOOKUP_meth_set_get_by_subject(X509_LOOKUP_METHOD *method, X509_LOOKUP_get_by_subject_fn fn);
+int by_subject_ok(X509_LOOKUP *ctx, X509_LOOKUP_TYPE type, const X509_NAME *name, X509_OBJECT *ret);
+int by_subject_uncontracted(X509_LOOKUP *ctx, X509_LOOKUP_TYPE type, const X509_NAME *name, X509_OBJECT *ret);
+int by_subject_releasing(X509_LOOKUP *ctx, X509_LOOKUP_TYPE type, const X509_NAME *name, X509_OBJECT *ret);
+typedef struct ct_policy_eval_ctx_st CT_POLICY_EVAL_CTX;
+struct stack_st_SCT;
+typedef int (*ssl_ct_validation_cb)(const CT_POLICY_EVAL_CTX *ctx, const struct stack_st_SCT *scts, void *arg);
+int SSL_CTX_set_ct_validation_callback(SSL_CTX *ctx, ssl_ct_validation_cb callback, void *arg);
+int SSL_set_ct_validation_callback(SSL *s, ssl_ct_validation_cb callback, void *arg);
+int SSL_CTX_enable_ct(SSL_CTX *ctx, int validation_mode);
+int ct_ok(const CT_POLICY_EVAL_CTX *ctx, const struct stack_st_SCT *scts, void *arg);
+int ct_uncontracted(const CT_POLICY_EVAL_CTX *ctx, const struct stack_st_SCT *scts, void *arg);
 ";
 
 const CALLER: &str = "\
@@ -367,6 +419,9 @@ fn crate_contracts() -> ResourceContracts {
         ("x509_store_slots.qv", X509_STORE_SLOTS),
         // Card OPENSSL-FREE-REMAINING-INDIRECT-CALLBACKS.
         ("teardown_slots.qv", TEARDOWN_SLOTS),
+        // Card OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS: the get_by_subject
+        // slot the handshake states is registered here.
+        ("x509_lookup_slots.qv", X509_LOOKUP_SLOTS),
     ])
 }
 
@@ -455,7 +510,10 @@ fn refused(leaves: &[String], word: &str) -> bool {
 /// (three for a custom extension setter), each handshake and I/O call 41
 /// slot invocations, `SSL_shutdown` 17 (since OPENSSL-BIO-METHODS-AND-CALLBACKS,
 /// which adds the 14 BIO slots to each). Since
-/// OPENSSL-REMAINING-HANDSHAKE-SETTERS 67 and 18.
+/// OPENSSL-REMAINING-HANDSHAKE-SETTERS 67 and 18. Card FQ-32
+/// (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): and the CT validation slot's two
+/// setters, invoked by the four handshake and I/O calls (80), not by
+/// `SSL_shutdown`.
 #[test]
 fn the_crate_states_every_handshake_slot() {
     let contracts = crate_contracts();
@@ -553,6 +611,15 @@ fn the_crate_states_every_handshake_slot() {
                 "ssl_ctx_st.custom_ext_parse_cb",
             ],
         ),
+        // Card FQ-32 (OPENSSL-CT-VALIDATION-LIBRARY-WRITER).
+        (
+            "SSL_CTX_set_ct_validation_callback",
+            &["ssl_ctx_st.ct_validation_callback"],
+        ),
+        (
+            "SSL_set_ct_validation_callback",
+            &["ssl_ctx_st.ct_validation_callback"],
+        ),
     ] {
         let declaration = contracts
             .retaining_contract(setter)
@@ -574,7 +641,15 @@ fn the_crate_states_every_handshake_slot() {
         let declaration = contracts.retaining_contract(call).expect("withheld");
         // Card OPENSSL-FREE-REMAINING-INDIRECT-CALLBACKS: and the twelve
         // teardown slots of what the handshake frees inside.
-        assert_eq!(declaration.callbacks.len(), 79, "{call}");
+        // Card OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS: and the lookup
+        // method's get_by_subject slot. Card FQ-32: and the CT validation slot.
+        assert_eq!(declaration.callbacks.len(), 81, "{call}");
+        assert!(
+            declaration.callbacks.iter().any(|clause| matches!(clause,
+                CallbackClause::MemberInvoked { slot: true, member, .. }
+                    if member.spelling() == "ssl_ctx_st.ct_validation_callback")),
+            "{call}"
+        );
         assert!(
             declaration
                 .callbacks
@@ -590,9 +665,97 @@ fn the_crate_states_every_handshake_slot() {
             .callbacks
             .len(),
         // Card OPENSSL-FREE-REMAINING-INDIRECT-CALLBACKS: and twelve teardown
-        // slots.
-        30
+        // slots. Card OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS: and the
+        // lookup method's get_by_subject slot.
+        31
     );
+    // Card FQ-32: SSL_shutdown runs no handshake, so it does not state the
+    // CT validation slot (its unstated-slots premise still covers it).
+    assert!(
+        !contracts
+            .retaining_contract("SSL_shutdown")
+            .expect("withheld")
+            .callbacks
+            .iter()
+            .any(|clause| matches!(clause,
+                CallbackClause::MemberInvoked { member, .. }
+                    if member.spelling() == "ssl_ctx_st.ct_validation_callback"))
+    );
+    // The library writers are not declared: a call to one stays undeclared.
+    for writer in ["SSL_CTX_enable_ct", "SSL_enable_ct"] {
+        assert!(contracts.retaining_contract(writer).is_none(), "{writer}");
+        assert!(contracts.contract(writer).is_none(), "{writer}");
+    }
+}
+
+/// Card FQ-32 (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): the CT validation
+/// slot is decided over what its two setters are handed. An identity
+/// candidate (through either setter, `arg` a null constant) decides the I/O
+/// call; a candidate with no contract in force refuses it, naming the
+/// candidate and the slot. The library's own callback, which
+/// `SSL_CTX_enable_ct` sets, is no candidate: it rests on the published
+/// premise `openssl_builtin_slot_callbacks`, so a run whose only write is
+/// the enable call decides the I/O call over the empty set.
+#[test]
+fn the_ct_validation_slot_is_decided_over_its_setters() {
+    if !clang_available() {
+        return;
+    }
+    let contracts = crate_contracts();
+    for registrar in [
+        "void reg(SSL_CTX *c) { SSL_CTX_set_ct_validation_callback(c, ct_ok, 0); }\n",
+        "void reg(SSL *s) { SSL_set_ct_validation_callback(s, ct_ok, 0); }\n",
+        "void reg(SSL_CTX *c) { SSL_CTX_enable_ct(c, 1); }\n",
+    ] {
+        let run = run_of(registrar, &contracts);
+        let (status, leaves) = row_of("write_some", run, &contracts);
+        assert!(!refused(&leaves, "callback-"), "{registrar}: {leaves:?}");
+        assert_eq!(status, AnalysisStatus::Safe, "{registrar}: {leaves:?}");
+    }
+    for registrar in [
+        "void reg(SSL_CTX *c) { SSL_CTX_set_ct_validation_callback(c, ct_uncontracted, 0); }\n",
+        "void reg(SSL *s) { SSL_set_ct_validation_callback(s, ct_uncontracted, 0); }\n",
+    ] {
+        let run = run_of(registrar, &contracts);
+        let (status, leaves) = row_of("write_some", run, &contracts);
+        assert_ne!(status, AnalysisStatus::Safe, "{registrar}");
+        assert!(
+            leaves.iter().any(|leaf| leaf
+                .contains("`ct_uncontracted` (from `ssl_ctx_st.ct_validation_callback`)")
+                && leaf.contains("callback-uncontracted")),
+            "{registrar}: {leaves:?}"
+        );
+        // SSL_shutdown does not run the slot.
+        let run = run_of(registrar, &contracts);
+        let (_, leaves) = row_of("shut", run, &contracts);
+        assert!(!refused(&leaves, "ct_uncontracted"), "{leaves:?}");
+    }
+}
+
+/// Card FQ-32: without `ssl_handshake_setters.qv` no loaded declaration
+/// registers the CT validation key, so the I/O call never decides it.
+#[test]
+fn the_ct_validation_slot_no_declaration_registers_refuses() {
+    if !clang_available() {
+        return;
+    }
+    let contracts = contracts(&[
+        ("ssl.qv", SSL),
+        ("ssl_ctx.qv", SSL_CTX),
+        ("ssl_io.qv", SSL_IO),
+        ("ssl_handshake.qv", SSL_HANDSHAKE),
+        ("bio_slots.qv", BIO_SLOTS),
+        ("x509_store_slots.qv", X509_STORE_SLOTS),
+        ("teardown_slots.qv", TEARDOWN_SLOTS),
+    ]);
+    let run = run_of("void nothing(void) { }\n", &contracts);
+    assert!(
+        run.decides("ssl_ctx_st.ct_validation_callback", true)
+            .is_err()
+    );
+    let (status, leaves) = row_of("write_some", run, &contracts);
+    assert_ne!(status, AnalysisStatus::Safe);
+    assert!(refused(&leaves, "no declaration registers"), "{leaves:?}");
 }
 
 /// Every new slot closed over identity candidates (or empty), each setter's
@@ -1245,8 +1408,6 @@ BIO *BIO_new_file(const char *filename, const char *mode);
 int BIO_free(BIO *a);
 void remove_ok(SSL_CTX *ctx, SSL_SESSION *sess);
 void remove_uncontracted(SSL_CTX *ctx, SSL_SESSION *sess);
-typedef struct x509_lookup_method_st X509_LOOKUP_METHOD;
-typedef struct x509_lookup_st X509_LOOKUP;
 X509_STORE *store_new(void);
 void X509_STORE_free(X509_STORE *xs);
 int X509_LOOKUP_meth_set_free(X509_LOOKUP_METHOD *method, void (*free_fn)(X509_LOOKUP *ctx));
@@ -2800,4 +2961,150 @@ fn the_released_frees_decide_over_the_run() {
     let (status, leaves) = row("digest_once", None, &contracts);
     assert_ne!(status, AnalysisStatus::Safe);
     assert!(refused(&leaves, "callback-member-open"), "{leaves:?}");
+}
+
+// Card OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS: the lookup method's
+// get_by_subject slot, run by a verification's lookups.
+
+/// The handshake and I/O calls and `SSL_shutdown` state the get_by_subject
+/// slot once, every actual the library's (`_`), and its setter registers it.
+#[test]
+fn the_handshake_states_the_lookup_read() {
+    let contracts = crate_contracts();
+    let key = "x509_lookup_method_st.lookup_meth_get_by_subject";
+    for call in [
+        "SSL_write",
+        "SSL_read",
+        "SSL_connect",
+        "SSL_do_handshake",
+        "SSL_shutdown",
+    ] {
+        let declaration = contracts.retaining_contract(call).expect("withheld");
+        let stated = declaration
+            .callbacks
+            .iter()
+            .filter_map(|clause| match clause {
+                CallbackClause::MemberInvoked {
+                    slot: true,
+                    member,
+                    actuals,
+                    ..
+                } if member.spelling() == key => Some(actuals.clone()),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(stated.len(), 1, "{call}");
+        assert_eq!(stated[0].len(), 4, "{call}");
+        assert!(
+            stated[0]
+                .iter()
+                .all(|actual| matches!(actual, CallbackActual::Supplied)),
+            "{call}: {:?}",
+            stated[0]
+        );
+    }
+    let setter = contracts
+        .retaining_contract("X509_LOOKUP_meth_set_get_by_subject")
+        .expect("withheld");
+    let registered = setter
+        .callbacks
+        .iter()
+        .map(|clause| match clause {
+            CallbackClause::MemberRegistered {
+                slot: true, member, ..
+            } => member.spelling(),
+            other => panic!("{other:?}"),
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(registered, [key]);
+}
+
+/// Nothing registered, or an identity candidate: the I/O call and
+/// `SSL_shutdown` decide, with no callback refusal.
+#[test]
+fn identity_lookup_candidates_decide_the_io_call() {
+    if !clang_available() {
+        return;
+    }
+    let contracts = crate_contracts();
+    for registrar in [
+        "void nothing(void) { }\n",
+        "void reg(X509_LOOKUP_METHOD *m) { X509_LOOKUP_meth_set_get_by_subject(m, by_subject_ok); }\n",
+    ] {
+        let run = run_of(registrar, &contracts);
+        for name in ["write_some", "shut"] {
+            let (status, leaves) = row_of(name, run.clone(), &contracts);
+            assert!(
+                !refused(&leaves, "callback-"),
+                "{name}: no callback refusal: {leaves:?}"
+            );
+            assert_eq!(status, AnalysisStatus::Safe, "{name}: {leaves:?}");
+        }
+    }
+}
+
+/// An uncontracted get_by_subject candidate, or one releasing the lookup the
+/// library hands it, refuses the I/O call and `SSL_shutdown`.
+#[test]
+fn a_lookup_candidate_that_is_not_the_identity_refuses_the_io_call() {
+    if !clang_available() {
+        return;
+    }
+    let contracts = crate_contracts();
+    for (registrar, candidate, word) in [
+        (
+            "void reg(X509_LOOKUP_METHOD *m) { X509_LOOKUP_meth_set_get_by_subject(m, by_subject_uncontracted); }\n",
+            "by_subject_uncontracted",
+            "callback-uncontracted",
+        ),
+        (
+            "void reg(X509_LOOKUP_METHOD *m) { X509_LOOKUP_meth_set_get_by_subject(m, by_subject_releasing); }\n",
+            "by_subject_releasing",
+            "callback-effectful",
+        ),
+    ] {
+        let run = run_of(registrar, &contracts);
+        for name in ["write_some", "shut"] {
+            let (status, leaves) = row_of(name, run.clone(), &contracts);
+            assert_ne!(status, AnalysisStatus::Safe, "{name}: {registrar}");
+            assert!(
+                leaves
+                    .iter()
+                    .any(|leaf| leaf.contains(candidate) && leaf.contains(word)),
+                "{name}: {leaves:?}"
+            );
+        }
+    }
+}
+
+/// Without the lookup method setters no loaded declaration registers the
+/// key: it is never decided, even with nothing registered.
+#[test]
+fn a_lookup_read_no_declaration_registers_refuses() {
+    if !clang_available() {
+        return;
+    }
+    let contracts = contracts(&[
+        ("ssl.qv", SSL),
+        ("ssl_ctx.qv", SSL_CTX),
+        ("ssl_io.qv", SSL_IO),
+        ("ssl_handshake.qv", SSL_HANDSHAKE),
+        ("bio_slots.qv", BIO_SLOTS),
+        ("ssl_handshake_setters.qv", SSL_HANDSHAKE_SETTERS),
+        ("x509_store_slots.qv", X509_STORE_SLOTS),
+        ("teardown_slots.qv", TEARDOWN_SLOTS),
+    ]);
+    let run = run_of("void nothing(void) { }\n", &contracts);
+    assert!(
+        run.decides("x509_lookup_method_st.lookup_meth_get_by_subject", true)
+            .is_err()
+    );
+    for name in ["write_some", "shut"] {
+        let (status, leaves) = row_of(name, run.clone(), &contracts);
+        assert_ne!(status, AnalysisStatus::Safe, "{name}");
+        assert!(
+            refused(&leaves, "no declaration registers"),
+            "{name}: {leaves:?}"
+        );
+    }
 }

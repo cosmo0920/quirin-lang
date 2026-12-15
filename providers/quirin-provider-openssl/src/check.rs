@@ -86,6 +86,11 @@
 //!    ([`INNER_FREE_CLASSES`], [`inner_frees_audited`]): a call freeing one
 //!    inside names the free statement, or the handshake's statement, which
 //!    now conjoins it.
+//!    Card **OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS**: every declaration
+//!    naming the handshake's statement, which no longer names the lookup
+//!    methods, states the get_by_subject slot and names the read statement
+//!    of `openssl_builtin_lookup_methods`, and only the calls
+//!    [`LOOKUP_READERS`] lists name that statement ([`lookup_reads_audited`]).
 //!
 //! Every function passing all four is answered with a `Safe` **claim** and no
 //! certificate, one diagnostic per function naming what was checked; the
@@ -103,14 +108,18 @@ use serde_json::Value;
 
 pub use crate::documented::{
     BIO_FREE, BIO_FREE_STATEMENT, BUILTIN_BIO_METHODS, BUILTIN_BIO_METHODS_STATEMENT,
-    BUILTIN_LOOKUP_METHODS, BUILTIN_LOOKUP_METHODS_STATEMENT, BUILTIN_TEARDOWN,
+    BUILTIN_LOOKUP_METHODS, BUILTIN_LOOKUP_METHODS_STATEMENT, BUILTIN_LOOKUP_READS_STATEMENT,
+    BUILTIN_SLOT_CALLBACKS, BUILTIN_SLOT_CALLBACKS_STATEMENT, BUILTIN_TEARDOWN,
     BUILTIN_TEARDOWN_STATEMENT, DOCUMENTED, Documented, DocumentedFunction, EX_DATA, EX_DATA_AUDIT,
     EX_DATA_CLASSES, EX_DATA_STATEMENT, ExData, FREE_AUDIT, Frees, INNER_FREE_CLASSES,
-    LOADED_TEARDOWN, LOADED_TEARDOWN_STATEMENT, NULLABLE_ARGUMENTS, Null, NullableArgument,
-    Premise, SLOTS, SOURCE_CITATIONS, SOURCE_NULLABLE_ARGUMENTS, SOURCE_SERIES, SOURCE_SLOTS,
-    SOURCE_TARBALL_SHA256, Slot, SourceCitation, SourceNullableArgument, SourceSlot,
-    TEARDOWN_SLOTS, UNSTATED_FREE_STATEMENT, UNSTATED_SLOTS, UNSTATED_SLOTS_STATEMENT,
-    nullable_argument,
+    LIBRARY_WRITTEN, LOADED_TEARDOWN, LOADED_TEARDOWN_STATEMENT, LOOKUP_READERS, LibraryWritten,
+    NULLABLE_ARGUMENTS, Null, NullableArgument, Premise, SLOTS, SOURCE_CITATIONS,
+    SOURCE_NULLABLE_ARGUMENTS, SOURCE_SERIES, SOURCE_SLOTS, SOURCE_TARBALL_SHA256, Slot,
+    SourceCitation, SourceNullableArgument, SourceSlot, TEARDOWN_SLOTS, UNSTATED_FREE_STATEMENT,
+    UNSTATED_SLOTS, UNSTATED_SLOTS_STATEMENT, nullable_argument,
+};
+pub use crate::documented::{
+    BUILTIN_ENGINE, BUILTIN_ENGINE_STATEMENT, ENGINE_INIT, LOADED_ENGINE_STATEMENT,
 };
 
 /// The crate name a request's translation unit carries.
@@ -248,6 +257,10 @@ pub const FUNCTION_POINTER_TYPEDEFS: &[&str] = &[
     "X509_STORE_CTX_lookup_certs_fn",
     "X509_STORE_CTX_lookup_crls_fn",
     "X509_STORE_CTX_cleanup_fn",
+    // Card FQ-32 (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): `typedef int
+    // (*ssl_ct_validation_cb)(const CT_POLICY_EVAL_CTX *ctx, const
+    // STACK_OF(SCT) *scts, void *arg);` (pinned `openssl/ssl.h`).
+    "ssl_ct_validation_cb",
     // Card OPENSSL-FREE-INDIRECT-CALLBACKS: the lookup method function types
     // the get_by and ctrl setters take, each `typedef int (*NAME)(X509_LOOKUP
     // *ctx, …);` in the pinned `openssl/x509_vfy.h`.
@@ -566,6 +579,13 @@ pub fn check_function(module_path: &str, module: &str, function: &str) -> Result
     // frees a key or certificate inside without being a free.
     inner_frees_audited(documented, EX_DATA_AUDIT, FREE_AUDIT)
         .map_err(|failure| format!("{function}: {failure}"))?;
+    // Card OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS: and a call reading
+    // through a store's lookups states what they run.
+    lookup_reads_audited(documented, LOOKUP_READERS)
+        .map_err(|failure| format!("{function}: {failure}"))?;
+    // Card OPENSSL-CLIENT-CERT-ENGINE-SETTER: a call that runs the engine's
+    // init function names what a built-in or loaded engine's functions are.
+    engine_functions_audited(documented).map_err(|failure| format!("{function}: {failure}"))?;
     // Card OPENSSL-SSL-CTX-CALLBACK-SLOTS: every slot the declaration states
     // has every writer its page names declared as its setter.
     for slot in stated_slots(documented) {
@@ -576,6 +596,9 @@ pub fn check_function(module_path: &str, module: &str, function: &str) -> Result
         nullable_arguments_cited(slot, &snapshots)
             .map_err(|failure| format!("{function}: {failure}"))?;
     }
+    // Card FQ-32 (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): a slot the library
+    // also writes itself is stated only beside the library-value premise.
+    library_written_covered(documented).map_err(|failure| format!("{function}: {failure}"))?;
     if let Some(citation) = source {
         return Ok(format!(
             "{function}: prototype `{prototype}` ({header}, sha256 {}) matches the contract; \
@@ -885,6 +908,128 @@ pub fn inner_frees_audited(
     }
 }
 
+/// Card **OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS**: the slot a
+/// verification's lookups run.
+pub const LOOKUP_GET_BY_SUBJECT: &str = "x509_lookup_method_st.lookup_meth_get_by_subject";
+
+/// Card **OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS**: the entry's lookup
+/// reading in `readers` holds.
+///
+/// * An entry naming the handshake's statement ([`Premise::UnstatedSlots`]),
+///   which no longer names the lookup methods, is listed and states
+///   [`LOOKUP_GET_BY_SUBJECT`]: a handshake never reads its lookups silently.
+/// * An entry names [`Premise::BuiltinLookupReads`] exactly when it is
+///   listed, and `readers` lists it at most once.
+/// * An entry stating [`LOOKUP_GET_BY_SUBJECT`] names
+///   [`Premise::BuiltinLookupReads`] (the built-in methods' get_by_subject).
+///
+/// # Errors
+///
+/// The first of these that fails, as the diagnostic text.
+pub fn lookup_reads_audited(
+    documented: &DocumentedFunction,
+    readers: &[(&str, &str)],
+) -> Result<(), String> {
+    let listed = readers
+        .iter()
+        .filter(|(function, _)| *function == documented.function)
+        .count();
+    let reads = documented.premises.contains(&Premise::BuiltinLookupReads);
+    let handshake = documented.premises.contains(&Premise::UnstatedSlots);
+    let states_get_by_subject = documented.premises.iter().any(|premise| {
+        matches!(premise, Premise::SlotInvoked { slot, .. } if *slot == LOOKUP_GET_BY_SUBJECT)
+    });
+    if listed > 1 {
+        return Err(format!("the lookup reading lists it {listed} times"));
+    }
+    if handshake && listed == 0 {
+        return Err(format!(
+            "names `{UNSTATED_SLOTS}` in the handshake's statement, which does not name the \
+             lookup methods, but the lookup reading does not list it"
+        ));
+    }
+    if handshake && !states_get_by_subject {
+        return Err(format!(
+            "names `{UNSTATED_SLOTS}` in the handshake's statement, which does not name the \
+             lookup methods, but does not state `{LOOKUP_GET_BY_SUBJECT}`"
+        ));
+    }
+    if (listed == 1) != reads {
+        return Err(format!(
+            "the lookup reading {} it, but it {} `{BUILTIN_LOOKUP_METHODS}` in the statement \
+             of a read",
+            if listed == 1 {
+                "lists"
+            } else {
+                "does not list"
+            },
+            if reads { "names" } else { "does not name" },
+        ));
+    }
+    if states_get_by_subject && !reads {
+        return Err(format!(
+            "states `{LOOKUP_GET_BY_SUBJECT}` without `{BUILTIN_LOOKUP_METHODS}` in the \
+             statement of a read"
+        ));
+    }
+    Ok(())
+}
+
+/// Card **OPENSSL-CLIENT-CERT-ENGINE-SETTER**: the engine premises stand
+/// exactly where the engine's init function runs.
+///
+/// * An entry invoking [`ENGINE_INIT`] (a call that takes a functional
+///   reference on an ENGINE it is handed) names both
+///   [`Premise::BuiltinEngine`] and [`Premise::LoadedEngine`]: the init
+///   function of a built-in engine or of an engine module the dynamic engine
+///   loads is no setter's value, so the stated slot alone does not cover it.
+/// * An entry naming either engine premise invokes [`ENGINE_INIT`] on the
+///   ENGINE parameter the invocation names, and states the finish slot
+///   there too (the reference it takes may be dropped again inside the call).
+/// * The teardown premises ([`Premise::BuiltinTeardown`],
+///   [`Premise::LoadedTeardown`]) quantify over the call's freed objects, so
+///   they never stand in for the engine premises.
+///
+/// # Errors
+///
+/// The first of these that fails, as the diagnostic text.
+pub fn engine_functions_audited(documented: &DocumentedFunction) -> Result<(), String> {
+    let init = documented
+        .premises
+        .iter()
+        .filter_map(|premise| match premise {
+            Premise::SlotInvoked { object, slot, .. } if *slot == ENGINE_INIT => Some(*object),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    let builtin = documented.premises.contains(&Premise::BuiltinEngine);
+    let loaded = documented.premises.contains(&Premise::LoadedEngine);
+    if !init.is_empty() && !(builtin && loaded) {
+        return Err(format!(
+            "runs the engine's init function `{ENGINE_INIT}` but does not name both \
+             `{BUILTIN_ENGINE}` and `{LOADED_TEARDOWN}` over the engine's slots"
+        ));
+    }
+    if init.is_empty() && (builtin || loaded) {
+        return Err(format!(
+            "names an engine premise but runs no engine's init function `{ENGINE_INIT}`"
+        ));
+    }
+    for object in init {
+        let finish = documented.premises.iter().any(|premise| {
+            matches!(premise, Premise::SlotInvoked { object: o, slot, .. }
+                if *o == object && *slot == "engine_st.engine_finish")
+        });
+        if !finish {
+            return Err(format!(
+                "runs the engine's init function `{ENGINE_INIT}` but not its finish function \
+                 on the same engine"
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// What a shape is, for a diagnostic.
 #[must_use]
 pub fn describe(shape: Documented) -> &'static str {
@@ -1102,10 +1247,18 @@ pub fn slot_writers_declared(slot: &str, snapshots: &Value) -> Result<(), String
     // Card OPENSSL-UNSTATED-CALLBACK-SLOTS: every function the page names is
     // a writer or a not-writer of a slot citing the page, and nothing else is
     // listed, so a writer the page names is never left out unremarked.
+    // Card FQ-32 (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): and a library
+    // writer of a slot citing the page is accounted for too.
     let accounted = SLOTS
         .iter()
         .filter(|known| known.page == stated.page)
-        .flat_map(|known| known.writers.iter().chain(known.not_writers))
+        .flat_map(|known| {
+            known
+                .writers
+                .iter()
+                .chain(known.not_writers)
+                .chain(library_writers(known.key))
+        })
         .copied()
         .collect::<std::collections::BTreeSet<_>>();
     let listed = named
@@ -1155,7 +1308,78 @@ pub fn slot_writers_declared(slot: &str, snapshots: &Value) -> Result<(), String
             ));
         }
     }
+    // Card FQ-32 (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): a library writer
+    // hands the slot no function pointer of the run, so it is never also a
+    // listed writer, and no entry of it registers anything.
+    for writer in library_writers(slot) {
+        if stated.writers.contains(writer) || stated.not_writers.contains(writer) {
+            return Err(format!(
+                "`{slot}`'s library writer {writer} is also listed as a writer or a not-writer"
+            ));
+        }
+        if DOCUMENTED
+            .iter()
+            .any(|entry| entry.function == *writer && !registered_slots(entry).is_empty())
+        {
+            return Err(format!(
+                "`{slot}`'s library writer {writer} is documented as a registration"
+            ));
+        }
+    }
     Ok(())
+}
+
+/// Card **FQ-32** (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): the library writers
+/// of `slot` ([`LIBRARY_WRITTEN`]), none for a slot the library never writes
+/// itself.
+#[must_use]
+pub fn library_writers(slot: &str) -> &'static [&'static str] {
+    LIBRARY_WRITTEN
+        .iter()
+        .find(|known| known.key == slot)
+        .map_or(&[], |known: &LibraryWritten| known.writers)
+}
+
+/// Card **FQ-32** (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): a declaration
+/// stating the invocation of a slot the library also writes itself names
+/// the library-value premise [`BUILTIN_SLOT_CALLBACKS`] (the run's set never
+/// holds the library's value), and a declaration naming the premise states
+/// the invocation of such a slot (a premise no stated slot needs is
+/// refused). Every [`LIBRARY_WRITTEN`] key is one of [`SLOTS`].
+///
+/// # Errors
+///
+/// The first of these that fails, as the diagnostic text.
+pub fn library_written_covered(documented: &DocumentedFunction) -> Result<(), String> {
+    if let Some(unknown) = LIBRARY_WRITTEN
+        .iter()
+        .find(|known| !SLOTS.iter().any(|slot| slot.key == known.key))
+    {
+        return Err(format!(
+            "`{}` is library-written but not a stated slot",
+            unknown.key
+        ));
+    }
+    let invoked = documented
+        .premises
+        .iter()
+        .filter_map(|premise| match premise {
+            Premise::SlotInvoked { slot, .. } => Some(*slot),
+            _ => None,
+        })
+        .filter(|slot| !library_writers(slot).is_empty())
+        .collect::<Vec<_>>();
+    let named = documented.premises.contains(&Premise::BuiltinSlotCallbacks);
+    match (invoked.first(), named) {
+        (Some(slot), false) => Err(format!(
+            "states `{slot}`, which the library also writes itself, without \
+             {BUILTIN_SLOT_CALLBACKS}"
+        )),
+        (None, true) => Err(format!(
+            "names {BUILTIN_SLOT_CALLBACKS} but states no slot the library writes itself"
+        )),
+        _ => Ok(()),
+    }
 }
 
 /// Card **OPENSSL-FREE-REMAINING-INDIRECT-CALLBACKS**: a source-derived slot
@@ -1246,6 +1470,16 @@ pub fn expected_clauses(
             Premise::BuiltinLookupMethods => format!(
                 "requires resource_premise({BUILTIN_LOOKUP_METHODS}, {BUILTIN_LOOKUP_METHODS_STATEMENT})"
             ),
+            Premise::BuiltinLookupReads => format!(
+                "requires resource_premise({BUILTIN_LOOKUP_METHODS}, {BUILTIN_LOOKUP_READS_STATEMENT})"
+            ),
+            // Card OPENSSL-CLIENT-CERT-ENGINE-SETTER.
+            Premise::BuiltinEngine => format!(
+                "requires resource_premise({BUILTIN_ENGINE}, {BUILTIN_ENGINE_STATEMENT})"
+            ),
+            Premise::LoadedEngine => format!(
+                "requires resource_premise({LOADED_TEARDOWN}, {LOADED_ENGINE_STATEMENT})"
+            ),
             Premise::ExDataCallbacks => {
                 format!("requires resource_premise({EX_DATA}, {EX_DATA_STATEMENT})")
             }
@@ -1255,6 +1489,9 @@ pub fn expected_clauses(
             Premise::BioFreeCallbacks => {
                 format!("requires resource_premise({BIO_FREE}, {BIO_FREE_STATEMENT})")
             }
+            Premise::BuiltinSlotCallbacks => format!(
+                "requires resource_premise({BUILTIN_SLOT_CALLBACKS}, {BUILTIN_SLOT_CALLBACKS_STATEMENT})"
+            ),
             Premise::SlotInvoked {
                 object,
                 slot,
@@ -1288,6 +1525,10 @@ pub fn expected_clauses(
                 "ensures normal resource_retained_by({}, {})",
                 name(*item)?,
                 name(*holder)?
+            ),
+            Premise::DescriptorKind(position) => format!(
+                "ensures normal resource_kind({}, descriptor)",
+                name(*position)?
             ),
             Premise::CallbackInvoked {
                 callback,
@@ -1507,8 +1748,13 @@ mod tests {
             (BIO_FREE, BIO_FREE_STATEMENT),
             (UNSTATED_SLOTS, UNSTATED_FREE_STATEMENT),
             (BUILTIN_LOOKUP_METHODS, BUILTIN_LOOKUP_METHODS_STATEMENT),
+            (BUILTIN_LOOKUP_METHODS, BUILTIN_LOOKUP_READS_STATEMENT),
             (BUILTIN_TEARDOWN, BUILTIN_TEARDOWN_STATEMENT),
             (LOADED_TEARDOWN, LOADED_TEARDOWN_STATEMENT),
+            (BUILTIN_SLOT_CALLBACKS, BUILTIN_SLOT_CALLBACKS_STATEMENT),
+            // Card OPENSSL-CLIENT-CERT-ENGINE-SETTER.
+            (BUILTIN_ENGINE, BUILTIN_ENGINE_STATEMENT),
+            (LOADED_TEARDOWN, LOADED_ENGINE_STATEMENT),
         ] {
             let formula = premise_text(name, statement);
             let prose = format!(
@@ -1545,8 +1791,15 @@ mod tests {
         // OPENSSL-RELEASED-PARAMETER-SLOTS: EVP_MD_CTX_free states every item
         // and drops its statement, PKCS12_free names the free statement.
         // Card MISSING-CONTRACTS-53: EVP_default_properties_is_fips_enabled
-        // names the ex_data premise (108).
-        assert_eq!(refused, 108);
+        // names the ex_data premise (108). Card
+        // OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS: the seven lookup
+        // readers name the built-in lookup premise's read statement (115).
+        // Card FQ-32: the library-value premise on the four handshake and
+        // I/O calls (119). Card OPENSSL-CLIENT-CERT-ENGINE-SETTER:
+        // SSL_CTX_set_client_cert_engine names the two engine premises (121).
+        // Card FQ-34: SSL_set_fd names the BIO free, ex_data and built-in BIO
+        // method premises (124 together).
+        assert_eq!(refused, 124);
     }
 
     #[test]
@@ -2035,11 +2288,11 @@ mod tests {
             );
             assert!(check_function(path, &cleanup, call).is_err(), "{call}");
         }
-        // The handshake's statement still names the lookup methods (card
-        // OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS: its `#lookups`
-        // conjunct); the free's names neither the lookup methods nor ex_data,
+        // Card OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS: neither the
+        // handshake's statement nor the free's names the lookup methods now
+        // (`a_drifted_lookup_read_is_refused`); the free's names no ex_data,
         // and no key segment is a bare common word.
-        assert!(UNSTATED_SLOTS_STATEMENT.contains("#lookups("));
+        assert!(!UNSTATED_SLOTS_STATEMENT.contains("#lookups("));
         assert!(!UNSTATED_FREE_STATEMENT.contains("#lookups("));
         assert!(!UNSTATED_FREE_STATEMENT.contains("#ex_data"));
         for slot in &lookup_slots {
@@ -2059,7 +2312,10 @@ mod tests {
         }
         // Card OPENSSL-FREE-REMAINING-INDIRECT-CALLBACKS: ten documented
         // teardown slots (and eight source-derived ones in SOURCE_SLOTS).
-        assert_eq!(SLOTS.len(), 87);
+        // Card FQ-32: the CT validation slot. Card
+        // OPENSSL-CLIENT-CERT-ENGINE-SETTER: the engine's init slot (89
+        // together).
+        assert_eq!(SLOTS.len(), 89);
         assert_eq!(SOURCE_SLOTS.len(), 8);
         // Card OPENSSL-UNSTATED-CALLBACK-SLOTS: a ctrl arm stays unstated.
         assert!(slot_writers_declared("ssl_ctx_st.servername_cb", &snapshots).is_err());
@@ -2404,11 +2660,118 @@ mod tests {
         }
     }
 
+    /// Card FQ-32 (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): the CT validation
+    /// slot's library writers are accounted for by the page and never
+    /// registrations; every declaration stating the slot names the
+    /// library-value premise, and only those do. Each way the reading can
+    /// drift refuses.
+    #[test]
+    fn a_drifted_library_written_slot_reading_is_refused() {
+        const KEY: &str = "ssl_ctx_st.ct_validation_callback";
+        let snapshots: Value = serde_json::from_str(crate::DOC_SNAPSHOTS).unwrap();
+        // As landed.
+        slot_writers_declared(KEY, &snapshots).unwrap();
+        assert_eq!(library_writers(KEY), ["SSL_CTX_enable_ct", "SSL_enable_ct"]);
+        assert!(library_writers("ssl_ctx_st.cert_cb").is_empty());
+        for writer in library_writers(KEY) {
+            assert!(DOCUMENTED.iter().all(|entry| entry.function != *writer));
+            assert!(crate::MODULES.iter().all(|(_, text)| {
+                !strip_comments(text).contains(&format!("extern fn {writer}("))
+            }));
+        }
+        let mut stating = 0;
+        for documented in DOCUMENTED {
+            library_written_covered(documented).unwrap();
+            let states =
+                stated_slots(documented).contains(&KEY) && registered_slots(documented).is_empty();
+            let named = documented.premises.contains(&Premise::BuiltinSlotCallbacks);
+            assert_eq!(states, named, "{}", documented.function);
+            stating += usize::from(states);
+        }
+        // The four handshake and I/O calls; not SSL_shutdown.
+        assert_eq!(stating, 4);
+        let shutdown = DOCUMENTED
+            .iter()
+            .find(|entry| entry.function == "SSL_shutdown")
+            .unwrap();
+        assert!(!stated_slots(shutdown).contains(&KEY));
+        // The premise dropped from a call stating the slot refuses.
+        let write = DOCUMENTED
+            .iter()
+            .find(|entry| entry.function == "SSL_write")
+            .unwrap();
+        let without = write
+            .premises
+            .iter()
+            .copied()
+            .filter(|premise| *premise != Premise::BuiltinSlotCallbacks)
+            .collect::<Vec<_>>();
+        let dropped = DocumentedFunction {
+            premises: Box::leak(without.into_boxed_slice()),
+            ..*write
+        };
+        assert!(
+            library_written_covered(&dropped)
+                .unwrap_err()
+                .contains(BUILTIN_SLOT_CALLBACKS)
+        );
+        // The premise on a call stating no such slot refuses.
+        let get_error = DocumentedFunction {
+            premises: &[Premise::BuiltinSlotCallbacks],
+            ..*DOCUMENTED
+                .iter()
+                .find(|entry| entry.function == "SSL_get_error")
+                .unwrap()
+        };
+        assert!(library_written_covered(&get_error).is_err());
+        // The clause text of the premise is the formula, and SSL_write's
+        // declaration carries it.
+        let (_, text) = module_of("SSL_write");
+        assert!(text.contains(&premise_text(
+            BUILTIN_SLOT_CALLBACKS,
+            BUILTIN_SLOT_CALLBACKS_STATEMENT
+        )));
+        // A page that stops naming a library writer refuses the slot (the
+        // accounted set names a function the page does not).
+        let mut stripped = snapshots.clone();
+        for page in stripped["pages"].as_array_mut().unwrap() {
+            if page["page"] == "SSL_CTX_set_ct_validation_callback" && page["series"] == "3.5" {
+                let name = page["name"]
+                    .as_str()
+                    .unwrap()
+                    .replacen(" SSL_CTX_enable_ct,", "", 1);
+                page["name"] = Value::from(name);
+            }
+        }
+        assert!(
+            slot_writers_declared(KEY, &stripped)
+                .unwrap_err()
+                .contains("SSL_CTX_enable_ct")
+        );
+        // A page naming a further library writer no list accounts for
+        // refuses too.
+        let mut extra = snapshots.clone();
+        for page in extra["pages"].as_array_mut().unwrap() {
+            if page["page"] == "SSL_CTX_set_ct_validation_callback" && page["series"] == "3.5" {
+                let name = page["name"].as_str().unwrap().replacen(
+                    "SSL_CTX_enable_ct,",
+                    "SSL_CTX_enable_ct, SSL_CTX_enable_ct_ex,",
+                    1,
+                );
+                page["name"] = Value::from(name);
+            }
+        }
+        assert!(
+            slot_writers_declared(KEY, &extra)
+                .unwrap_err()
+                .contains("SSL_CTX_enable_ct_ex")
+        );
+    }
+
     /// Card OPENSSL-UNDECLARED-HANDSHAKE-CALLBACKS: a setter registering
     /// several slots is a writer of each; dropping one registration from its
-    /// documented entry leaves that slot's writer undeclared, and a slot no
-    /// page lists (the CT validation callback, written by the library's own
-    /// `SSL_CTX_enable_ct`) is not one this checker documents.
+    /// documented entry leaves that slot's writer undeclared. Card FQ-32: the
+    /// CT validation slot, once undocumented here, is a stated slot now.
     #[test]
     fn a_multi_slot_writer_writes_each_slot() {
         let snapshots: Value = serde_json::from_str(crate::DOC_SNAPSHOTS).unwrap();
@@ -2434,7 +2797,7 @@ mod tests {
         ] {
             slot_writers_declared(key, &snapshots).unwrap();
         }
-        assert!(slot_writers_declared("ssl_ctx_st.ct_validation_callback", &snapshots).is_err());
+        slot_writers_declared("ssl_ctx_st.ct_validation_callback", &snapshots).unwrap();
         // A page naming a writer of the custom extension slots that no slot
         // lists refuses all six.
         let mut extra = snapshots.clone();
@@ -2923,8 +3286,8 @@ mod tests {
         }
         // The audit's count: the 29 declarations this card premised and
         // SSL_CTX_use_certificate_chain_file; card MISSING-CONTRACTS-53 adds
-        // EVP_default_properties_is_fips_enabled.
-        assert_eq!(runs, 31);
+        // EVP_default_properties_is_fips_enabled; card FQ-34 adds SSL_set_fd.
+        assert_eq!(runs, 32);
         for documented in DOCUMENTED {
             let audited = EX_DATA_AUDIT.iter().any(|(f, _)| *f == documented.function);
             if creates_or_frees(documented.shape) {
@@ -3661,9 +4024,15 @@ mod tests {
             .filter(|entry| module_of(entry.function).0 == "openssl/teardown_slots.qv")
             .collect::<Vec<_>>();
         assert_eq!(setters.len(), 13);
+        // Card OPENSSL-CLIENT-CERT-ENGINE-SETTER: the source citations of
+        // this module's setters (SSL_CTX_set_client_cert_engine is cited from
+        // client_cert_engine.qv).
         assert_eq!(
             setters.iter().filter(|e| e.series == SOURCE_SERIES).count(),
-            SOURCE_CITATIONS.len()
+            SOURCE_CITATIONS
+                .iter()
+                .filter(|c| module_of(c.function).0 == "openssl/teardown_slots.qv")
+                .count()
         );
         // A source-derived entry given a page series, a wider range, another
         // file, or no citation, and a documented entry cited from the source.
@@ -3856,17 +4225,21 @@ mod tests {
             "x509_store_st.verify_cb, _, _)",
             "x509_store_st.verify_cb, ssl, _)",
         ));
-        // The statement before this card, which did not name the CT callback,
-        // the undocumented setters' slots or the lookup methods.
-        // In the formula, the lookup methods are the middle conjunct; the
-        // statement before this card had none (the CT callback and the
-        // undocumented setters' slots were always members of `#slots`).
+        // This card's statement named the lookup methods as its middle
+        // conjunct, which the statement before it lacked (the CT callback and
+        // the undocumented setters' slots were always members of `#slots`).
+        // Card OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS dropped it again,
+        // stating the get_by_subject slot instead
+        // (`a_drifted_lookup_read_is_refused`): this card's statement is now
+        // the stale one, and refuses.
         let lookups = "(quant all #l in #lookups(#store(#ctx(#of(SSL, #args)) | \
                        #of(SSL_CTX, #args))): #fns(#l) \\ #stated |-> #inert)";
-        assert!(UNSTATED_SLOTS_STATEMENT.contains(&format!(" && {lookups} && ")));
-        let new = format!("\n        && {lookups}");
+        assert!(!UNSTATED_SLOTS_STATEMENT.contains(lookups));
+        let first = "#of(SSL_CTX, #args)) \\ #stated |-> #inert\n";
+        let new = first.to_owned();
         let new = new.as_str();
-        let old = "";
+        let old = format!("{first}        && {lookups}\n");
+        let old = old.as_str();
         // Card OPENSSL-FREE-INDIRECT-CALLBACKS: the frees carry their own
         // statement now (`a_drifted_free_indirect_reading_is_refused`).
         for call in ["SSL_connect", "SSL_shutdown"] {
@@ -3942,6 +4315,293 @@ mod tests {
             "ssl_st.session_ticket_ext_cb",
         ] {
             assert!(slot_writers_declared(key, &snapshots).is_err(), "{key}");
+        }
+    }
+
+    /// Card **OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS**: the handshake and
+    /// I/O calls and `SSL_shutdown` state the get_by_subject slot of a
+    /// verification's lookups beside the read statement of the built-in
+    /// lookup premise, the verify-path calls name that statement, and each
+    /// way the reading can drift refuses.
+    #[test]
+    fn a_drifted_lookup_read_is_refused() {
+        let reads = premise_text(BUILTIN_LOOKUP_METHODS, BUILTIN_LOOKUP_READS_STATEMENT);
+        let frees = premise_text(BUILTIN_LOOKUP_METHODS, BUILTIN_LOOKUP_METHODS_STATEMENT);
+        assert_eq!(LOOKUP_READERS.len(), 7);
+        for (call, _) in LOOKUP_READERS {
+            let (path, text) = module_of(call);
+            check_function(path, text, call).unwrap_or_else(|failure| panic!("{failure}"));
+            let start = text.find(&format!("extern fn {call}(")).unwrap();
+            let end = start + text[start..].find("};").unwrap();
+            assert!(text[start..end].contains(&reads), "{call}");
+        }
+        // Exactly the listed calls name the read statement.
+        let named = crate::MODULES
+            .iter()
+            .map(|(_, text)| strip_comments(text).matches(reads.trim()).count())
+            .sum::<usize>();
+        assert_eq!(named, LOOKUP_READERS.len());
+        for (call, object) in [
+            ("SSL_write", "ssl"),
+            ("SSL_read", "ssl"),
+            ("SSL_connect", "ssl"),
+            ("SSL_do_handshake", "s"),
+            ("SSL_shutdown", "ssl"),
+        ] {
+            let (path, text) = module_of(call);
+            let start = text.find(&format!("extern fn {call}(")).unwrap();
+            let edited = |from: &str, to: &str| {
+                let edited = format!("{}{}", &text[..start], text[start..].replacen(from, to, 1));
+                assert_ne!(edited, text, "{call}: {from}");
+                check_function(path, &edited, call).is_err()
+            };
+            let line = format!(
+                "    ensures normal resource_callback_slot_invoked({object}, \
+                 {LOOKUP_GET_BY_SUBJECT}, _, _, _, _);\n"
+            );
+            // The invocation dropped.
+            assert!(edited(&line, ""), "{call}");
+            // The connection handed to the lookup function.
+            assert!(
+                edited(
+                    &format!("{LOOKUP_GET_BY_SUBJECT}, _, _, _, _)"),
+                    &format!("{LOOKUP_GET_BY_SUBJECT}, {object}, _, _, _)"),
+                ),
+                "{call}"
+            );
+            // Another lookup slot stated beside it.
+            assert!(
+                edited(
+                    &line,
+                    &format!(
+                        "{line}    ensures normal resource_callback_slot_invoked({object}, \
+                         x509_lookup_method_st.lookup_meth_get_by_issuer_serial, _, _, _, _, \
+                         _);\n"
+                    ),
+                ),
+                "{call}"
+            );
+            // The built-in premise dropped, or read in the statement of a free.
+            assert!(edited(&reads, ""), "{call}");
+            assert!(edited(&reads, &frees), "{call}");
+        }
+        for call in [
+            "SSL_CTX_load_verify_locations",
+            "SSL_CTX_set_default_verify_paths",
+        ] {
+            let (path, text) = module_of(call);
+            let start = text.find(&format!("extern fn {call}(")).unwrap();
+            for to in ["", frees.as_str()] {
+                let edited = format!(
+                    "{}{}",
+                    &text[..start],
+                    text[start..].replacen(&reads, to, 1)
+                );
+                assert_ne!(edited, text, "{call}");
+                assert!(check_function(path, &edited, call).is_err(), "{call}");
+            }
+        }
+        // The frees keep the statement of a free: the read statement in its
+        // place refuses.
+        for call in ["X509_STORE_free", "SSL_CTX_free", "SSL_free"] {
+            let (path, text) = module_of(call);
+            let start = text.find(&format!("extern fn {call}(")).unwrap();
+            let edited = format!(
+                "{}{}",
+                &text[..start],
+                text[start..].replacen(&frees, &reads, 1)
+            );
+            assert_ne!(edited, text, "{call}");
+            assert!(check_function(path, &edited, call).is_err(), "{call}");
+        }
+        // The audit itself.
+        let connect = DOCUMENTED
+            .iter()
+            .find(|entry| entry.function == "SSL_connect")
+            .unwrap();
+        lookup_reads_audited(connect, LOOKUP_READERS).unwrap();
+        // Not listed, or listed twice.
+        let refused = lookup_reads_audited(connect, &[]).unwrap_err();
+        assert!(refused.contains("does not list it"), "{refused}");
+        assert!(
+            lookup_reads_audited(connect, &[("SSL_connect", ""), ("SSL_connect", "")]).is_err()
+        );
+        let with = |premises: Vec<Premise>| DocumentedFunction {
+            premises: Box::leak(premises.into_boxed_slice()),
+            ..*connect
+        };
+        // The handshake's statement without the slot.
+        let silent = with(
+            connect
+                .premises
+                .iter()
+                .copied()
+                .filter(|premise| {
+                    !matches!(premise, Premise::SlotInvoked { slot, .. }
+                        if *slot == LOOKUP_GET_BY_SUBJECT)
+                })
+                .collect(),
+        );
+        let refused = lookup_reads_audited(&silent, LOOKUP_READERS).unwrap_err();
+        assert!(refused.contains("does not state"), "{refused}");
+        // The slot without the read statement.
+        let bare = with(
+            connect
+                .premises
+                .iter()
+                .copied()
+                .filter(|premise| *premise != Premise::BuiltinLookupReads)
+                .collect(),
+        );
+        assert!(lookup_reads_audited(&bare, LOOKUP_READERS).is_err());
+        // The read statement on an unlisted call.
+        let free = DOCUMENTED
+            .iter()
+            .find(|entry| entry.function == "SSL_free")
+            .unwrap();
+        lookup_reads_audited(free, LOOKUP_READERS).unwrap();
+        let mut premises = free.premises.to_vec();
+        premises.push(Premise::BuiltinLookupReads);
+        let reading = DocumentedFunction {
+            premises: Box::leak(premises.into_boxed_slice()),
+            ..*free
+        };
+        assert!(lookup_reads_audited(&reading, LOOKUP_READERS).is_err());
+        // The slot stated without the read statement on an unlisted call.
+        let mut premises = free.premises.to_vec();
+        premises.push(Premise::SlotInvoked {
+            object: 0,
+            slot: LOOKUP_GET_BY_SUBJECT,
+            arguments: &[None; 4],
+        });
+        let stating = DocumentedFunction {
+            premises: Box::leak(premises.into_boxed_slice()),
+            ..*free
+        };
+        assert!(lookup_reads_audited(&stating, LOOKUP_READERS).is_err());
+    }
+
+    /// Card OPENSSL-CLIENT-CERT-ENGINE-SETTER: the engine's init function's
+    /// setter registers its slot, and the client certificate engine's setter
+    /// (source-derived) states the retention, the init and finish
+    /// invocations on the engine it is handed, and both engine premises.
+    /// Every drift of the module, and every entry the engine audit refuses,
+    /// fails.
+    #[test]
+    fn the_client_cert_engine_setter_runs_the_engine_slots() {
+        let (path, text) = module_of("SSL_CTX_set_client_cert_engine");
+        assert_eq!(path, "openssl/client_cert_engine.qv");
+        for function in ["ENGINE_set_init_function", "SSL_CTX_set_client_cert_engine"] {
+            check_function(path, text, function).unwrap_or_else(|failure| panic!("{failure}"));
+        }
+        let setter = *DOCUMENTED
+            .iter()
+            .find(|entry| entry.function == "SSL_CTX_set_client_cert_engine")
+            .unwrap();
+        assert_eq!(setter.series, SOURCE_SERIES);
+        assert_eq!(
+            source_cited(&setter).unwrap().unwrap().file,
+            "ssl/tls_depr.c"
+        );
+        engine_functions_audited(&setter).unwrap();
+        let init = *DOCUMENTED
+            .iter()
+            .find(|entry| entry.function == "ENGINE_set_init_function")
+            .unwrap();
+        assert_eq!(registered_slots(&init), vec![ENGINE_INIT]);
+        assert_eq!(source_cited(&init), Ok(None));
+        let snapshots: Value = serde_json::from_str(crate::DOC_SNAPSHOTS).unwrap();
+        slot_writers_declared(ENGINE_INIT, &snapshots).unwrap();
+        // The engine audit: an init invocation without both engine premises,
+        // an engine premise with no init invocation, an init invocation with
+        // no finish on the same engine, and the teardown premises in place of
+        // the engine ones all refuse.
+        const FINISH: Premise = Premise::SlotInvoked {
+            object: 1,
+            slot: "engine_st.engine_finish",
+            arguments: &[Some(1)],
+        };
+        const START: Premise = Premise::SlotInvoked {
+            object: 1,
+            slot: ENGINE_INIT,
+            arguments: &[Some(1)],
+        };
+        const B: Premise = Premise::BuiltinEngine;
+        const L: Premise = Premise::LoadedEngine;
+        const REFUSED: [&[Premise]; 6] = [
+            &[B, START, FINISH],
+            &[L, START, FINISH],
+            &[
+                Premise::BuiltinTeardown,
+                Premise::LoadedTeardown,
+                START,
+                FINISH,
+            ],
+            &[B, L, FINISH],
+            &[B, L, START],
+            &[L],
+        ];
+        for premises in REFUSED {
+            assert!(
+                engine_functions_audited(&DocumentedFunction { premises, ..setter }).is_err(),
+                "{premises:?}"
+            );
+        }
+        assert!(
+            engine_functions_audited(&DocumentedFunction {
+                premises: &[B, L, START, FINISH],
+                ..setter
+            })
+            .is_ok()
+        );
+        assert!(engine_functions_audited(&init).is_ok());
+        // The module drifted: the init invocation, the finish invocation,
+        // the retention or a premise dropped; the init registered into the
+        // finish slot; the range widened.
+        for (function, from, to) in [
+            (
+                "SSL_CTX_set_client_cert_engine",
+                "    ensures normal resource_callback_slot_invoked(e, engine_st.engine_init, e);\n",
+                "",
+            ),
+            (
+                "SSL_CTX_set_client_cert_engine",
+                "    ensures normal resource_callback_slot_invoked(e, engine_st.engine_finish, e);\n",
+                "",
+            ),
+            (
+                "SSL_CTX_set_client_cert_engine",
+                "    ensures normal resource_retained_by(e, ctx);\n",
+                "",
+            ),
+            (
+                "SSL_CTX_set_client_cert_engine",
+                "openssl_builtin_engine_functions",
+                "openssl_builtin_teardown_functions",
+            ),
+            (
+                "SSL_CTX_set_client_cert_engine",
+                "#f in #library",
+                "#f in #loaded",
+            ),
+            (
+                "SSL_CTX_set_client_cert_engine",
+                "since \"3.5.5\"",
+                "since \"1.0.0\"",
+            ),
+            (
+                "ENGINE_set_init_function",
+                "engine_st.engine_init, init_f",
+                "engine_st.engine_finish, init_f",
+            ),
+        ] {
+            let start = text.find(&format!("extern fn {function}(")).unwrap();
+            let drifted = format!("{}{}", &text[..start], text[start..].replacen(from, to, 1));
+            assert_ne!(drifted, *text, "{function}: {from}");
+            assert!(
+                check_function(path, &drifted, function).is_err(),
+                "{function}: {from}"
+            );
         }
     }
 }

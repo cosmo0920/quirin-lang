@@ -231,6 +231,14 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
         ],
     },
     RuleEntryPoint {
+        rule_id: "11ra",
+        entry_point: "out_slot_call_write::global_reach::keeps",
+        adversarial_case_ids: &[
+            "out-slot-call-file-scope-writer",
+            "out-slot-call-transitive-writer",
+        ],
+    },
+    RuleEntryPoint {
         rule_id: "12x",
         entry_point: "slot_move_co_actual::decide_co_actuals",
         adversarial_case_ids: &["slot-move-co-actual-self"],

@@ -802,6 +802,16 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-29-type-group-nested-declarator](fq-29-type-group-nested-declarator/README.md) | FQ-29: a nested abstract declarator is a type group (TYPE-GROUP-NESTED-DECLARATOR) |
 
+| [fq-30-out-slot-call-global-reach](fq-30-out-slot-call-global-reach/README.md) | FQ-30: OUT-SLOT-CALL-GLOBAL-REACH |
+
+| [fq-31-openssl-lookup-method-handshake-invocati](fq-31-openssl-lookup-method-handshake-invocati/README.md) | FQ-31: OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS |
+
+| [fq-32-openssl-ct-validation-library-writer](fq-32-openssl-ct-validation-library-writer/README.md) | FQ-32: the CT validation slot and its library writer (OPENSSL-CT-VALIDATION-LIBRARY-WRITER) |
+
+| [fq-33-openssl-client-cert-engine-setter](fq-33-openssl-client-cert-engine-setter/README.md) | FQ-33: OPENSSL-CLIENT-CERT-ENGINE-SETTER |
+
+| [fq-34-openssl-descriptor-retention](fq-34-openssl-descriptor-retention/README.md) | FQ-34: OPENSSL-DESCRIPTOR-RETENTION |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |
@@ -815,6 +825,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [fq6-integration](fq6-integration/README.md) | FQ6-INTEGRATION: five named follow-ups (FQ-21 to FQ-25) |
 
 | [fq7-integration](fq7-integration/README.md) | FQ7-INTEGRATION: R12H-NARROW and FQ-26 to FQ-29 |
+
+| [fq8-integration](fq8-integration/README.md) | FQ8-INTEGRATION: FQ-30 to FQ-34 |
 
 | [frame-holder-shadowed-name](archive/language-and-tooling/frame-holder-shadowed-name/README.md) | FRAME-HOLDER-SHADOWED-NAME |
 

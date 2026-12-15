@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/fq8 (FQ-30..FQ-34). USER DECISIONS 2026-12-13/14: \"Use Claude subagents for the remaining cards up to 5 cards\"; \"Land it when the gate passes and clean up\". Merged with --no-ff onto main 7fce426f2; OpenSSL provider sources, ssl_io.qv, summed pinned counts (premises 124, SLOTS 89, ex_data 32, slot invocations 81), spec C04.18, rules/12t.md, PremiseFormula.lean and adversarial_never_safe.json resolved by hand; OpenSSL contracts.lock regenerated; integration fixes 8019954f6 (FQ-30 unit tests enter Clang), b2c1390e7 (retention_descriptor lock contracts digest), b45a1084b (Lean header). Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on 6d871af8b (raw record private/fq8-gates/full/gate.json): Rust 789 units / 835 summaries, 11363 passed, 0 failed, 25 ignored; provider tests 227 passed, 0 failed, 1 ignored; provider fmt, Clippy, package build/verify exit 0; fmt, Clippy and both reevaluation examples exit 0; Lean 681 audits; Python 933 tests with the one expected Lean-count matrix failure, rerun on the records tip with QUIRIN_LANDING_GATE=1 after regenerating the matrix. land.py publish is owed.",
+  "workspace_tests": 11363,
+  "provider_tests": 227,
+  "python_evidence_validator_tests": 933,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate on 6d871af8b (base 56f0bf31b): Rust 789 units, 11363 passed, 0 failed, 25 ignored; providers 227 passed, 1 ignored; Lean 681 audits; Python 933 with the expected Lean-count matrix failure, rerun after regeneration; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 681
+}

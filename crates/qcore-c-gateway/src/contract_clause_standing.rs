@@ -967,6 +967,7 @@ mod tests {
                     retained: 0,
                     holder: RetentionHolder::Global,
                     guard: None,
+                    descriptor: false,
                 }],
                 resets: Vec::new(),
                 slot_moves: Vec::new(),

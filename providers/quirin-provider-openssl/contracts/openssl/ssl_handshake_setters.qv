@@ -323,3 +323,66 @@ contract {
     ensures normal resource_retained_by(arg, c);
     ensures normal resource_return_none();
 };
+
+// Card FQ-32 (OPENSSL-CT-VALIDATION-LIBRARY-WRITER). The certificate
+// transparency validation slot. SSL_CTX_set_ct_validation_callback (3.5)
+// NAME: "ssl_ct_validation_cb, SSL_enable_ct, SSL_CTX_enable_ct,
+// SSL_disable_ct, SSL_CTX_disable_ct, SSL_set_ct_validation_callback,
+// SSL_CTX_set_ct_validation_callback, SSL_ct_is_enabled,
+// SSL_CTX_ct_is_enabled". The two function pointer setters below are the
+// slot's writers; they share one key, since SSL_new copies the context's
+// callback through SSL_set_ct_validation_callback (ssl/ssl_lib.c:952, 3.5.5).
+// SSL_CTX_enable_ct and SSL_enable_ct are the slot's library writers: they
+// set "a built-in CT validation callback" (ct_permissive or ct_strict,
+// static in ssl/ssl_lib.c) through no function pointer formal, so no
+// declaration registers what they write, and the run's set never holds it.
+// That value is the library's own (C04.18.9 `#library`): every declaration
+// stating the slot's invocation names the library-value premise
+// `openssl_builtin_slot_callbacks` (ssl_io.qv). The disable macros "turn
+// off CT processing ... by setting a NULL callback" and the queries read the
+// slot: not-writers.
+
+// SSL_CTX_set_ct_validation_callback: https://docs.openssl.org/1.1.1/man3/SSL_CTX_set_ct_validation_callback/
+// (also 3.5; no page at 1.0.2). No HISTORY section, so the bound is the
+// oldest series that documents it. DESCRIPTION (3.5): it "register[s] a
+// custom callback that may implement a different policy"; "An arbitrary
+// callback data argument, arg, can be passed in when setting the callback.
+// This will be passed to the callback whenever it is invoked. Ownership of
+// this context remains with the caller." A registration into the CT
+// validation slot, keeping `arg`. RETURN VALUES: 1 if the callback is set, 0
+// on error (a custom SCT extension handler); the registration states a value
+// the slot may hold, so a failed call adds a candidate and never removes
+// one. Pinned prototype: `int SSL_CTX_set_ct_validation_callback(SSL_CTX
+// *ctx, ssl_ct_validation_cb callback, void *arg)`, with `typedef int
+// (*ssl_ct_validation_cb)(const CT_POLICY_EVAL_CTX *ctx, const STACK_OF(SCT)
+// *scts, void *arg)`.
+extern fn SSL_CTX_set_ct_validation_callback(ctx: ptr<mut, u8>, callback: fnptr, arg: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(callback);
+    ensures normal resource_borrowed(arg);
+    ensures normal resource_callback_slot_registered(ctx, ssl_ctx_st.ct_validation_callback, callback);
+    ensures normal resource_retained_by(arg, ctx);
+    ensures normal resource_return_none();
+};
+
+// SSL_set_ct_validation_callback: https://docs.openssl.org/1.1.1/man3/SSL_CTX_set_ct_validation_callback/
+// (also 3.5). As SSL_CTX_set_ct_validation_callback, for one connection: a
+// registration into the same key, keeping `arg`. Pinned prototype: `int
+// SSL_set_ct_validation_callback(SSL *s, ssl_ct_validation_cb callback, void
+// *arg)`.
+extern fn SSL_set_ct_validation_callback(s: ptr<mut, u8>, callback: fnptr, arg: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(callback);
+    ensures normal resource_borrowed(arg);
+    ensures normal resource_callback_slot_registered(s, ssl_ctx_st.ct_validation_callback, callback);
+    ensures normal resource_retained_by(arg, s);
+    ensures normal resource_return_none();
+};

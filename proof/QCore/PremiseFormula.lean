@@ -37,7 +37,9 @@ Theorems:
   vectors (`decision_vectors_agree`; bound to the Rust table
   `DECISION_VECTORS` by `crates/qcore-frontend/tests/premise_formula.rs`,
   which also binds `vocab` and the four formulas below to the Rust reader);
-* the six OpenSSL statements are well-formed (`openssl_formulas_wf`);
+* the OpenSSL statements are well-formed (`openssl_formulas_wf`, with the
+  read statement of card OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS and the
+  conjunct it dropped);
 * `#inert` is its definition (`inert_definition`);
 * `openssl_unstated_callback_slots` entails `openssl_ex_data_callbacks` in
   every coherent model (`unstated_entails_ex_data`), in particular for the
@@ -1168,12 +1170,23 @@ set_option maxRecDepth 8192 in
 theorem decision_vectors_agree :
     decisionVectors.all (fun v => wf v.1 == v.2) = true := by decide
 
-/-! ## The OpenSSL premises (`quirin-provider-openssl`'s `documented.rs`): seven names,
-nine statements (the unstated-slots premise has a handshake and a free statement) -/
+/-! ## The OpenSSL premises (`quirin-provider-openssl`'s `documented.rs`): nine names,
+twelve statements (the unstated-slots premise has a handshake and a free statement, the
+built-in lookup premise a free and a read statement, and the loaded-module premise a
+teardown and an engine statement) -/
 
 def exDataFormula : Raw := (.quant "o" (.bin .union (.bin .union (.app0 "created") (.app0 "copied")) (.app0 "freed")) (.bin .mapsTo (.app1 "ex_data" (.app1 "class" (.app0 "o"))) (.app0 "inert")))
 
-def unstatedFormula : Raw := (.bin .conj (.bin .conj (.bin .conj (.bin .mapsTo (.bin .diff (.app1 "slots" (.bin .union (.bin .union (.app2 "of" (.const "SSL") (.app0 "args")) (.app1 "ctx" (.app2 "of" (.const "SSL") (.app0 "args")))) (.app2 "of" (.const "SSL_CTX") (.app0 "args")))) (.app0 "stated")) (.app0 "inert")) (.quant "l" (.app1 "lookups" (.app1 "store" (.bin .union (.app1 "ctx" (.app2 "of" (.const "SSL") (.app0 "args"))) (.app2 "of" (.const "SSL_CTX") (.app0 "args"))))) (.bin .mapsTo (.bin .diff (.app1 "fns" (.app0 "l")) (.app0 "stated")) (.app0 "inert")))) (.quant "o" (.bin .union (.bin .union (.app0 "created") (.app0 "copied")) (.app0 "freed")) (.bin .mapsTo (.bin .diff (.app1 "ex_data" (.app1 "class" (.app0 "o"))) (.app0 "stated")) (.app0 "inert")))) (.quant "o" (.app0 "freed") (.bin .mapsTo (.bin .diff (.app1 "teardown" (.app0 "o")) (.bin .union (.app0 "stated") (.app0 "settable"))) (.app0 "inert"))))
+/-- Card OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS: the lookup methods'
+conjunct is dropped (it is `lookupConjunct` below); the declarations naming
+this statement state the get_by_subject slot instead, beside
+`builtinLookupReadFormula`. -/
+def unstatedFormula : Raw := (.bin .conj (.bin .conj (.bin .mapsTo (.bin .diff (.app1 "slots" (.bin .union (.bin .union (.app2 "of" (.const "SSL") (.app0 "args")) (.app1 "ctx" (.app2 "of" (.const "SSL") (.app0 "args")))) (.app2 "of" (.const "SSL_CTX") (.app0 "args")))) (.app0 "stated")) (.app0 "inert")) (.quant "o" (.bin .union (.bin .union (.app0 "created") (.app0 "copied")) (.app0 "freed")) (.bin .mapsTo (.bin .diff (.app1 "ex_data" (.app1 "class" (.app0 "o"))) (.app0 "stated")) (.app0 "inert")))) (.quant "o" (.app0 "freed") (.bin .mapsTo (.bin .diff (.app1 "teardown" (.app0 "o")) (.bin .union (.app0 "stated") (.app0 "settable"))) (.app0 "inert"))))
+
+/-- The conjunct card OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS dropped from
+`unstatedFormula`: every function of a lookup of the context's store that no
+clause states is inert. -/
+def lookupConjunct : Raw := (.quant "l" (.app1 "lookups" (.app1 "store" (.bin .union (.app1 "ctx" (.app2 "of" (.const "SSL") (.app0 "args"))) (.app2 "of" (.const "SSL_CTX") (.app0 "args"))))) (.bin .mapsTo (.bin .diff (.app1 "fns" (.app0 "l")) (.app0 "stated")) (.app0 "inert")))
 
 def builtinFormula : Raw := (.quant "b" (.app1 "chain" (.bin .union (.app2 "of" (.const "BIO") (.app0 "args")) (.app1 "bios" (.app2 "of" (.const "SSL") (.app0 "args"))))) (.bin .imp (.bin .mem (.app1 "method" (.app0 "b")) (.app0 "builtin")) (.bin .conj (.bin .mapsTo (.app1 "fns" (.app0 "b")) (.app0 "inert")) (.quant "f" (.app1 "fns" (.app0 "b")) (.bin .mapsTo (.app2 "in_turn" (.app0 "f") (.bin .diff (.app1 "ssl_of" (.app0 "b")) (.app0 "args"))) (.app0 "inert"))))))
 
@@ -1182,6 +1195,11 @@ def bioFreeFormula : Raw := (.quant "b" (.bin .union (.app2 "of" (.const "BIO") 
 def unstatedFreeFormula : Raw := (.quant "o" (.app0 "freed") (.bin .mapsTo (.bin .diff (.app1 "teardown" (.app0 "o")) (.bin .union (.app0 "stated") (.app0 "settable"))) (.app0 "inert")))
 
 def builtinLookupFormula : Raw := (.quant "l" (.app1 "lookups" (.app2 "of" (.const "X509_STORE") (.app0 "freed"))) (.bin .imp (.bin .mem (.app1 "method" (.app0 "l")) (.app0 "builtin")) (.bin .mapsTo (.app1 "fns" (.app0 "l")) (.app0 "inert"))))
+
+/-- Card OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS: the statement of
+`openssl_builtin_lookup_methods` on a call reading through the lookups of a
+store it does not free. -/
+def builtinLookupReadFormula : Raw := (.quant "l" (.app1 "lookups" (.app1 "store" (.bin .union (.bin .union (.app2 "of" (.const "SSL") (.app0 "args")) (.app1 "ctx" (.app2 "of" (.const "SSL") (.app0 "args")))) (.app2 "of" (.const "SSL_CTX") (.app0 "args"))))) (.bin .imp (.bin .mem (.app1 "method" (.app0 "l")) (.app0 "builtin")) (.bin .mapsTo (.app1 "fns" (.app0 "l")) (.app0 "inert"))))
 
 /-- Card OPENSSL-FREE-REMAINING-INDIRECT-CALLBACKS: the library-value premise
 of the frees, the one premise for the modules the library loads, and the
@@ -1192,10 +1210,30 @@ def unstatedReleasedFreeFormula : Raw := (.quant "o" (.app0 "freed") (.bin .maps
 
 def loadedTeardownFormula : Raw := (.quant "o" (.app0 "freed") (.quant "f" (.app1 "teardown" (.app0 "o")) (.bin .imp (.bin .mem (.app0 "f") (.app0 "loaded")) (.bin .conj (.bin .mapsTo (.app0 "f") (.app0 "inert")) (.quant "g" (.app2 "in_turn" (.app0 "f") (.bin .union (.bin .union (.app0 "freed") (.app0 "args")) (.app0 "created"))) (.bin .mem (.app0 "g") (.bin .union (.app0 "library") (.app0 "loaded"))))))))
 
+/-- Card FQ-32 (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): the library-value
+premise of a stated slot the library also writes itself
+(`openssl_builtin_slot_callbacks`): every callback in a slot of the call's SSL
+objects and contexts that the library defines itself is inert. -/
+def builtinSlotFormula : Raw := (.quant "f" (.app1 "slots" (.bin .union (.bin .union (.app2 "of" (.const "SSL") (.app0 "args")) (.app1 "ctx" (.app2 "of" (.const "SSL") (.app0 "args")))) (.app2 "of" (.const "SSL_CTX") (.app0 "args")))) (.bin .imp (.bin .mem (.app0 "f") (.app0 "library")) (.bin .mapsTo (.app0 "f") (.app0 "inert"))))
+
+set_option maxRecDepth 8192 in
+theorem builtin_slot_formula_wf : wf builtinSlotFormula = true := by decide
+
 set_option maxRecDepth 8192 in
 theorem teardown_formulas_wf :
     wf builtinTeardownFormula = true ∧ wf loadedTeardownFormula = true ∧
       wf unstatedReleasedFreeFormula = true := by decide
+
+/-- Card OPENSSL-CLIENT-CERT-ENGINE-SETTER: the library-value premise of a
+call that runs the slots of an ENGINE it is handed, and the loaded-module
+premise stated over those slots. -/
+def builtinEngineFormula : Raw := (.quant "f" (.app1 "slots" (.app2 "of" (.const "ENGINE") (.app0 "args"))) (.bin .imp (.bin .mem (.app0 "f") (.app0 "library")) (.bin .mapsTo (.app0 "f") (.app0 "inert"))))
+
+def loadedEngineFormula : Raw := (.quant "f" (.app1 "slots" (.app2 "of" (.const "ENGINE") (.app0 "args"))) (.bin .imp (.bin .mem (.app0 "f") (.app0 "loaded")) (.bin .conj (.bin .mapsTo (.app0 "f") (.app0 "inert")) (.quant "g" (.app2 "in_turn" (.app0 "f") (.bin .union (.app0 "args") (.app0 "created"))) (.bin .mem (.app0 "g") (.bin .union (.app0 "library") (.app0 "loaded")))))))
+
+set_option maxRecDepth 8192 in
+theorem engine_formulas_wf :
+    wf builtinEngineFormula = true ∧ wf loadedEngineFormula = true := by decide
 
 -- Card SP4-SYMBOLIC-LIBEVENT-PREMISES: with the SP4 rows the table's lookup
 -- exceeds the default depth here too; the proof is unchanged.
@@ -1203,7 +1241,8 @@ set_option maxRecDepth 8192 in
 theorem openssl_formulas_wf :
     wf exDataFormula = true ∧ wf unstatedFormula = true ∧ wf unstatedFreeFormula = true ∧
       wf builtinFormula = true ∧ wf builtinLookupFormula = true ∧
-      wf bioFreeFormula = true := by decide
+      wf bioFreeFormula = true ∧ wf builtinLookupReadFormula = true ∧
+      wf lookupConjunct = true := by decide
 
 /-! ## The unstated-slots premise entails the ex_data premise -/
 
@@ -1219,8 +1258,9 @@ theorem eval_exData (M : Model) :
   simp [eval, exDataFormula, lk, prim0, prim1, binVal, Val.holds]
 
 /-- What `openssl_unstated_callback_slots` states of the ex_data callbacks:
-its third conjunct (card OPENSSL-INNER-FREES-SILENT-METHOD-CALLBACKS added a fourth, the
-statement of a free). -/
+its second conjunct since card OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS
+dropped the lookup methods' (card OPENSSL-INNER-FREES-SILENT-METHOD-CALLBACKS
+added the last, the statement of a free). -/
 theorem unstated_ex_data_part (M : Model) (h : (eval M [] unstatedFormula).holds) :
     ∀ o, ((M.created o ∨ M.copied o) ∨ M.freed o) →
       ∀ f, (M.exData (M.cls o) f ∧ ¬ M.stated f) → ∀ r, M.runs f r → inertEff M r := by
@@ -1236,7 +1276,7 @@ theorem unstated_slots_part (M : Model) (h : (eval M [] unstatedFormula).holds) 
             (M.args u ∧ M.cls u = M.const "SSL_CTX")) f ∧ ¬ M.stated f) →
         ∀ r, M.runs f r → inertEff M r := by
   simp only [eval, unstatedFormula, lk, prim0, prim1, prim2, binVal, Val.holds] at h
-  simpa using h.1.1.1
+  simpa using h.1.1
 
 theorem unstated_entails_ex_data (M : Model) (hC : M.Coherent)
     (h : (eval M [] unstatedFormula).holds) : (eval M [] exDataFormula).holds := by

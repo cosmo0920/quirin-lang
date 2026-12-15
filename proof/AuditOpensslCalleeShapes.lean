@@ -34,6 +34,7 @@ The Rust boundary is pinned by `quirin-provider-openssl`'s checker tests and
 -- The documented shapes.
 #print axioms QCore.OpensslCalleeShapes.accepted_declarations_agree
 #print axioms QCore.OpensslCalleeShapes.mem_expected
+#print axioms QCore.OpensslCalleeShapes.descriptor_retention_keeps_the_descriptor_borrowed
 #print axioms QCore.OpensslCalleeShapes.premise_never_custody
 #print axioms QCore.OpensslCalleeShapes.counted_never_released
 #print axioms QCore.OpensslCalleeShapes.returned_reference_is_counted

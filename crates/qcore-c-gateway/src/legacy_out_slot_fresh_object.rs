@@ -64,8 +64,8 @@
 //! Stated, not proved: a callee reaches caller memory only through what its
 //! actuals designate and what is reachable from there (11r(8)'s own frame,
 //! extended to the constructor's result: a constructor handed no address
-//! stores none into its fresh result). File-scope reach stays
-//! OUT-SLOT-CALL-GLOBAL-REACH's. The Lean model is
+//! stores none into its fresh result). File-scope reach is rule 11ra's
+//! (`legacy_out_slot_global_reach.rs`). The Lean model is
 //! `QCore.OutSlotCallWriteFresh`.
 
 use std::collections::{BTreeMap, BTreeSet};

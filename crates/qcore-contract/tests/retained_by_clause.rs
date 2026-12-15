@@ -64,6 +64,7 @@ fn a_retaining_declaration_loads_and_is_withheld_from_the_function_map() {
             retained: 1,
             holder: RetentionHolder::Parameter { index: 0 },
             guard: None,
+            descriptor: false,
         }]
     );
     assert_eq!(keep.resets, [0]);
@@ -183,4 +184,107 @@ fn a_withheld_retaining_declaration_returns_to_its_own_table() {
         resolved.contract("keep").is_none(),
         "a retention is never read as a plain borrow"
     );
+}
+
+/// Card FQ-34 (`OPENSSL-DESCRIPTOR-RETENTION`, §C04.14): a borrowed `i32`
+/// carrying `resource_kind(fd, descriptor)` may be retained; the kind moves
+/// into the retention and the custody contract keeps a plain borrowed `i32`.
+#[test]
+fn a_retained_descriptor_loads_with_its_kind_in_the_retention() {
+    let contracts = load(
+        "extern fn set_fd(s: ptr<mut, u8>, fd: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_kind(fd, descriptor);
+    ensures normal resource_retained_by(fd, s);
+    ensures normal resource_return_none();
+};",
+    )
+    .expect("loads");
+    assert!(contracts.contract("set_fd").is_none());
+    let set_fd = contracts.retaining_contract("set_fd").expect("retaining");
+    assert_eq!(
+        set_fd.retentions,
+        [Retention {
+            retained: 1,
+            holder: RetentionHolder::Parameter { index: 0 },
+            guard: None,
+            descriptor: true,
+        }]
+    );
+    assert!(set_fd.contract.parameter_kinds.is_empty());
+    assert_eq!(
+        set_fd.contract.parameters[1],
+        ResourceParameterMode::Borrowed
+    );
+    check_source_assumptions(&contracts).expect("the retained texts reload to the same tables");
+}
+
+/// Card FQ-34: every other descriptor retention rejects the whole module: a
+/// retained `i32` without its kind, a kind other than `descriptor`, a
+/// descriptor kind on a non-`i32`, a guard, an `i32` holder, a descriptor
+/// that is not borrowed, and a borrowed descriptor kind nobody retains.
+#[test]
+fn every_malformed_descriptor_retention_rejects_the_whole_module() {
+    let cases = [
+        // No kind: an `i32` is not a pointer to retain.
+        (
+            "fd: i32",
+            "ensures normal resource_borrowed(fd);",
+            "resource_retained_by(fd, s)",
+        ),
+        // A pointer kind on an `i32`.
+        (
+            "fd: i32",
+            "ensures normal resource_borrowed(fd); ensures normal resource_kind(fd, stream);",
+            "resource_retained_by(fd, s)",
+        ),
+        // A descriptor kind on a pointer.
+        (
+            "fd: ptr<mut, u8>",
+            "ensures normal resource_borrowed(fd); ensures normal resource_kind(fd, descriptor);",
+            "resource_retained_by(fd, s)",
+        ),
+        // A guard on a retained descriptor.
+        (
+            "fd: i32, k: i32",
+            "ensures normal resource_borrowed(fd); ensures normal resource_borrowed(k); \
+             ensures normal resource_kind(fd, descriptor);",
+            "resource_retained_by(fd, s) when k == 1",
+        ),
+        // A descriptor holds nothing.
+        (
+            "fd: i32",
+            "ensures normal resource_borrowed(fd); ensures normal resource_kind(fd, descriptor);",
+            "resource_retained_by(s, fd)",
+        ),
+        // The retained descriptor stays the caller's: borrowed.
+        (
+            "fd: i32",
+            "ensures normal resource_released(fd, valid); ensures normal resource_kind(fd, descriptor);",
+            "resource_retained_by(fd, s)",
+        ),
+        // A borrowed descriptor kind nobody retains is still refused.
+        (
+            "fd: i32, t: ptr<const, u8>",
+            "ensures normal resource_borrowed(fd); ensures normal resource_borrowed(t); \
+             ensures normal resource_kind(fd, descriptor);",
+            "resource_retained_by(t, s)",
+        ),
+    ];
+    for (parameters, modes, clause) in cases {
+        let text = format!(
+            "extern fn set_fd(s: ptr<mut, u8>, {parameters}) -> i32
+contract {{
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    {modes}
+    ensures normal {clause};
+    ensures normal resource_return_none();
+}};"
+        );
+        assert!(load(&text).is_err(), "{clause} with {modes}");
+    }
 }

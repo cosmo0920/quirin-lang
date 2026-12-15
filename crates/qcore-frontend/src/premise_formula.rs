@@ -337,7 +337,10 @@ pub const VOCABULARY: &[Term] = &[
         name: "store",
         arguments: &[Sort::SetObj],
         result: Sort::SetObj,
-        meaning: "the certificate store (X509_STORE) each SSL_CTX of the set holds",
+        // Card OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS (C04.18.9
+        // amended): every store a verification or chain build of the set
+        // reads through, not only the context's own.
+        meaning: "the certificate stores (X509_STORE) each SSL_CTX or SSL of the set holds: an SSL_CTX's own store, and the verify and chain stores of the certificate configuration of an SSL_CTX or SSL",
     },
     Term {
         name: "lookups",
@@ -357,12 +360,14 @@ pub const VOCABULARY: &[Term] = &[
         result: Sort::SetFn,
         meaning: "the callbacks a setter some declaration of the declaration's crate states can write",
     },
-    // Card OPENSSL-FREE-REMAINING-INDIRECT-CALLBACKS (C04.18.9 amended).
+    // Card OPENSSL-FREE-REMAINING-INDIRECT-CALLBACKS (C04.18.9 amended). Card
+    // FQ-32 (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): and the built-in CT
+    // validation callbacks, which the library writes into a callback slot.
     Term {
         name: "library",
         arguments: &[],
         result: Sort::SetFn,
-        meaning: "the functions the library defines itself and installs without a setter call of the run: those of the method tables it defines (its default RSA, DSA, DH and EC_KEY methods, its EVP_PKEY_ASN1_METHOD, EVP_PKEY_METHOD, EVP_MD and EVP_CIPHER tables, the EC_METHOD of a group), of the engines it builds in, and the dispatch functions of the default, base, legacy and null providers",
+        meaning: "the functions the library defines itself and installs without a setter call of the run: those of the method tables it defines (its default RSA, DSA, DH and EC_KEY methods, its EVP_PKEY_ASN1_METHOD, EVP_PKEY_METHOD, EVP_MD and EVP_CIPHER tables, the EC_METHOD of a group), of the engines it builds in, the dispatch functions of the default, base, legacy and null providers, and the built-in certificate transparency validation callbacks SSL_CTX_enable_ct and SSL_enable_ct set",
     },
     Term {
         name: "loaded",

@@ -99,6 +99,31 @@ fn analyze(source: &str, modules: &[(&str, &str)]) -> LegacyProgramSummary {
     analyze_legacy_c_translation_unit(source, "subject", &fixture_contracts(modules)).unwrap()
 }
 
+/// Integration fix (FQ8): rule 11ra (card FQ-30) reads the reach of every
+/// function a call names from the unit's Clang AST and poisons a bound out
+/// slot across a call the AST does not read, so a caller's out-slot summary
+/// needs the source entered for Clang. The fixture's prototypes come first
+/// (on the same line, so no line moves). `None` when no Clang is available.
+fn analyze_read(source: &str, modules: &[(&str, &str)]) -> Option<LegacyProgramSummary> {
+    read(source, |source| analyze(source, modules))
+}
+
+/// Run `f` over `source` (with the fixture's prototypes) entered for Clang.
+fn read<T>(source: &str, f: impl FnOnce(&str) -> T) -> Option<T> {
+    if !crate::test_support::clang_available() {
+        return None;
+    }
+    let source = format!(
+        "void *q_alloc(void); void q_free(void *p); void q_make(void **destination); {source}"
+    );
+    let _source = crate::typed_access_path::enter_source(
+        &source,
+        crate::legacy_c::CCompilerDialect::C11,
+        None,
+    );
+    Some(f(&source))
+}
+
 fn base(source: &str) -> LegacyProgramSummary {
     analyze(source, &[Q_BASE])
 }
@@ -1538,16 +1563,20 @@ fn forwarded_output_callers_keep_leak_and_slot_alias_obligations() {
         "{prefix} void subject(void) {{ void *p; void *q; fill(&p, &q); q_free(p); q_free(q); }}"
     );
     let modules = &[Q_BASE, Q_RICH_MODES];
-    assert_eq!(analyze(&source, modules).status, AnalysisStatus::Safe);
+    let Some(summary) = analyze_read(&source, modules) else {
+        return;
+    };
+    assert_eq!(summary.status, AnalysisStatus::Safe);
     for body in [
         "void *p; void *q; fill(&p, &q); q_free(p);",
         "void *p; fill(&p, &p); q_free(p);",
         "void *p = q_alloc(); void *q; fill(&p, &q); q_free(p); q_free(q);",
     ] {
-        let result = analyze(
+        let result = analyze_read(
             &format!("{prefix} void subject(void) {{ {body} }}"),
             modules,
-        );
+        )
+        .unwrap();
         assert!(
             has(&result, "subject", |kind| matches!(
                 kind,
@@ -1672,20 +1701,29 @@ fn immutable_out_aliases_and_chains_keep_original_caller_slots() {
         let source = format!(
             "void fill(void **out) {{ {body} }} void subject(void) {{ void *p; fill(&p); q_free(p); }}"
         );
-        assert_eq!(
-            analyze(&source, modules).status,
-            AnalysisStatus::Safe,
-            "{body}"
-        );
-        assert_eq!(
-            summary_in(&source, modules, "fill").parameters,
-            [ResourceParameterMode::Out { nullable: false }]
-        );
+        // Integration fix (FQ8): rule 11ra reads the calls from the AST.
+        let Some((status, parameters)) = read(&source, |source| {
+            (
+                analyze(source, modules).status,
+                summary_in(source, modules, "fill").parameters,
+            )
+        }) else {
+            return;
+        };
+        assert_eq!(status, AnalysisStatus::Safe, "{body}");
+        assert_eq!(parameters, [ResourceParameterMode::Out { nullable: false }]);
     }
     let source = "void fill(void **a,void **b) {void **x=a;void **y=b;q_make(x);q_make(y);} void subject(void){void *p;void *q;fill(&p,&q);q_free(p);q_free(q);}";
-    assert_eq!(analyze(source, modules).status, AnalysisStatus::Safe);
+    let (status, parameters) = read(source, |source| {
+        (
+            analyze(source, modules).status,
+            summary_in(source, modules, "fill").parameters,
+        )
+    })
+    .unwrap();
+    assert_eq!(status, AnalysisStatus::Safe);
     assert_eq!(
-        summary_in(source, modules, "fill").parameters,
+        parameters,
         vec![ResourceParameterMode::Out { nullable: false }; 2]
     );
 }
@@ -1761,7 +1799,10 @@ fn aliased_out_callers_still_discharge_distinct_fresh_outputs() {
         "void *p;fill(&p,&p);q_free(p);",
         "void *p=q_alloc();void *q;fill(&p,&q);q_free(p);q_free(q);",
     ] {
-        let result = analyze(&format!("{prefix}void subject(void){{{body}}}"), modules);
+        let Some(result) = analyze_read(&format!("{prefix}void subject(void){{{body}}}"), modules)
+        else {
+            return;
+        };
         assert!(
             has(&result, "subject", |kind| matches!(
                 kind,

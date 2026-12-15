@@ -1,0 +1,225 @@
+{
+  "cases": {
+    "arithmetic_actual": {
+      "contracts": "retained_descriptor",
+      "contracts_sha256": "a26e68f93567d04da1569421dd4348863f4c845c4c453cc06bc09a5278605990",
+      "diagnostics": [
+        "unsupported:call to `d_keep_fd` retains `fd + 1` in `& s`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "arithmetic_actual",
+      "rule_citation": null,
+      "source_sha256": "e5bd1eac116b476cadcd6f227cdb9293a337c70c861141fd5586ac60acecdb80",
+      "verdict": "Unknown"
+    },
+    "caller_fd_closed_while_held": {
+      "contracts": "retained_descriptor",
+      "contracts_sha256": "a26e68f93567d04da1569421dd4348863f4c845c4c453cc06bc09a5278605990",
+      "diagnostics": [
+        "UnknownAlias { variable: \"fd\" }"
+      ],
+      "entry": "caller_fd_closed_while_held",
+      "rule_citation": null,
+      "source_sha256": "e5bd1eac116b476cadcd6f227cdb9293a337c70c861141fd5586ac60acecdb80",
+      "verdict": "Unknown"
+    },
+    "caller_fd_holder_escapes": {
+      "contracts": "retained_descriptor",
+      "contracts_sha256": "a26e68f93567d04da1569421dd4348863f4c845c4c453cc06bc09a5278605990",
+      "diagnostics": [
+        "unsupported:a holder retaining `fd` may outlive this function's frame (retention-undecided)"
+      ],
+      "entry": "caller_fd_holder_escapes",
+      "rule_citation": null,
+      "source_sha256": "e5bd1eac116b476cadcd6f227cdb9293a337c70c861141fd5586ac60acecdb80",
+      "verdict": "Unknown"
+    },
+    "caller_fd_holder_freed": {
+      "contracts": "retained_descriptor",
+      "contracts_sha256": "a26e68f93567d04da1569421dd4348863f4c845c4c453cc06bc09a5278605990",
+      "diagnostics": [],
+      "entry": "caller_fd_holder_freed",
+      "rule_citation": null,
+      "source_sha256": "e5bd1eac116b476cadcd6f227cdb9293a337c70c861141fd5586ac60acecdb80",
+      "verdict": "Safe"
+    },
+    "caller_fd_in_frame": {
+      "contracts": "retained_descriptor",
+      "contracts_sha256": "a26e68f93567d04da1569421dd4348863f4c845c4c453cc06bc09a5278605990",
+      "diagnostics": [],
+      "entry": "caller_fd_in_frame",
+      "rule_citation": null,
+      "source_sha256": "e5bd1eac116b476cadcd6f227cdb9293a337c70c861141fd5586ac60acecdb80",
+      "verdict": "Safe"
+    },
+    "caller_fd_in_frame_unreset": {
+      "contracts": "retained_descriptor",
+      "contracts_sha256": "a26e68f93567d04da1569421dd4348863f4c845c4c453cc06bc09a5278605990",
+      "diagnostics": [],
+      "entry": "caller_fd_in_frame_unreset",
+      "rule_citation": null,
+      "source_sha256": "e5bd1eac116b476cadcd6f227cdb9293a337c70c861141fd5586ac60acecdb80",
+      "verdict": "Safe"
+    },
+    "caller_holder": {
+      "contracts": "retained_descriptor",
+      "contracts_sha256": "a26e68f93567d04da1569421dd4348863f4c845c4c453cc06bc09a5278605990",
+      "diagnostics": [
+        "unsupported:call to `d_keep_fd` retains `fd` in `state`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "caller_holder",
+      "rule_citation": null,
+      "source_sha256": "e5bd1eac116b476cadcd6f227cdb9293a337c70c861141fd5586ac60acecdb80",
+      "verdict": "Unknown"
+    },
+    "constant_minus_one": {
+      "contracts": "retained_descriptor",
+      "contracts_sha256": "a26e68f93567d04da1569421dd4348863f4c845c4c453cc06bc09a5278605990",
+      "diagnostics": [
+        "unsupported:call to `d_keep_fd` retains `- 1` in `& s`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "constant_minus_one",
+      "rule_citation": null,
+      "source_sha256": "e5bd1eac116b476cadcd6f227cdb9293a337c70c861141fd5586ac60acecdb80",
+      "verdict": "Unknown"
+    },
+    "constant_zero": {
+      "contracts": "retained_descriptor",
+      "contracts_sha256": "a26e68f93567d04da1569421dd4348863f4c845c4c453cc06bc09a5278605990",
+      "diagnostics": [
+        "unsupported:call to `d_keep_fd` retains `0` in `& s`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "constant_zero",
+      "rule_citation": null,
+      "source_sha256": "e5bd1eac116b476cadcd6f227cdb9293a337c70c861141fd5586ac60acecdb80",
+      "verdict": "Unknown"
+    },
+    "global_holder": {
+      "contracts": "retained_descriptor",
+      "contracts_sha256": "a26e68f93567d04da1569421dd4348863f4c845c4c453cc06bc09a5278605990",
+      "diagnostics": [
+        "unsupported:call to `d_global_fd` retains `fd` in `global`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "global_holder",
+      "rule_citation": null,
+      "source_sha256": "e5bd1eac116b476cadcd6f227cdb9293a337c70c861141fd5586ac60acecdb80",
+      "verdict": "Unknown"
+    },
+    "global_holder_constant": {
+      "contracts": "retained_descriptor",
+      "contracts_sha256": "a26e68f93567d04da1569421dd4348863f4c845c4c453cc06bc09a5278605990",
+      "diagnostics": [
+        "unsupported:call to `d_global_fd` retains `0` in `global`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "global_holder_constant",
+      "rule_citation": null,
+      "source_sha256": "e5bd1eac116b476cadcd6f227cdb9293a337c70c861141fd5586ac60acecdb80",
+      "verdict": "Unknown"
+    },
+    "member_actual": {
+      "contracts": "retained_descriptor",
+      "contracts_sha256": "a26e68f93567d04da1569421dd4348863f4c845c4c453cc06bc09a5278605990",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "member_actual",
+      "rule_citation": null,
+      "source_sha256": "e5bd1eac116b476cadcd6f227cdb9293a337c70c861141fd5586ac60acecdb80",
+      "verdict": "Unknown"
+    },
+    "openssl::context_new": {
+      "contracts": "openssl_crate",
+      "contracts_sha256": "d5f29dd5c88aaf3ca1d856e56182501b080ea61c57af8efc24ac070d1a630024",
+      "diagnostics": [
+        "unsupported:call to `SSL_set_fd`: the callbacks stored in `bio_st.bio_callback_ex` are not a closed set of functions (`bio_st.bio_callback_ex` is a slot of a record the library keeps opaque, decided only over the run's member facts, which this route does not read) (callback-member-open)"
+      ],
+      "entry": "context_new",
+      "rule_citation": null,
+      "source_sha256": "3e5adba7f39488c23b18452e277267597357cd142c4abb6a9da16330895f34d7",
+      "verdict": "Unknown"
+    },
+    "openssl::set_fd": {
+      "contracts": "openssl_crate",
+      "contracts_sha256": "d5f29dd5c88aaf3ca1d856e56182501b080ea61c57af8efc24ac070d1a630024",
+      "diagnostics": [
+        "unsupported:call to `SSL_set_fd`: the callbacks stored in `bio_st.bio_callback_ex` are not a closed set of functions (`bio_st.bio_callback_ex` is a slot of a record the library keeps opaque, decided only over the run's member facts, which this route does not read) (callback-member-open)"
+      ],
+      "entry": "set_fd",
+      "rule_citation": null,
+      "source_sha256": "3e5adba7f39488c23b18452e277267597357cd142c4abb6a9da16330895f34d7",
+      "verdict": "Unknown"
+    },
+    "pointer_null_constant_control": {
+      "contracts": "retained_descriptor",
+      "contracts_sha256": "a26e68f93567d04da1569421dd4348863f4c845c4c453cc06bc09a5278605990",
+      "diagnostics": [],
+      "entry": "pointer_null_constant_control",
+      "rule_citation": null,
+      "source_sha256": "e5bd1eac116b476cadcd6f227cdb9293a337c70c861141fd5586ac60acecdb80",
+      "verdict": "Safe"
+    },
+    "rebound_formal": {
+      "contracts": "retained_descriptor",
+      "contracts_sha256": "a26e68f93567d04da1569421dd4348863f4c845c4c453cc06bc09a5278605990",
+      "diagnostics": [
+        "unsupported:call to `d_keep_fd` retains `fd` in `& s`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "rebound_formal",
+      "rule_citation": null,
+      "source_sha256": "e5bd1eac116b476cadcd6f227cdb9293a337c70c861141fd5586ac60acecdb80",
+      "verdict": "Unknown"
+    },
+    "tracked_fd_closed_while_heap_held": {
+      "contracts": "retained_descriptor",
+      "contracts_sha256": "a26e68f93567d04da1569421dd4348863f4c845c4c453cc06bc09a5278605990",
+      "diagnostics": [
+        "unsupported:`fd` is released or transferred while a live holder retains it (retention-released-while-held)"
+      ],
+      "entry": "tracked_fd_closed_while_heap_held",
+      "rule_citation": null,
+      "source_sha256": "e5bd1eac116b476cadcd6f227cdb9293a337c70c861141fd5586ac60acecdb80",
+      "verdict": "Unknown"
+    },
+    "tracked_fd_closed_while_held": {
+      "contracts": "retained_descriptor",
+      "contracts_sha256": "a26e68f93567d04da1569421dd4348863f4c845c4c453cc06bc09a5278605990",
+      "diagnostics": [
+        "unsupported:`fd` is released or transferred while a live holder retains it (retention-released-while-held)"
+      ],
+      "entry": "tracked_fd_closed_while_held",
+      "rule_citation": null,
+      "source_sha256": "e5bd1eac116b476cadcd6f227cdb9293a337c70c861141fd5586ac60acecdb80",
+      "verdict": "Unknown"
+    },
+    "tracked_fd_holder_freed_then_closed": {
+      "contracts": "retained_descriptor",
+      "contracts_sha256": "a26e68f93567d04da1569421dd4348863f4c845c4c453cc06bc09a5278605990",
+      "diagnostics": [],
+      "entry": "tracked_fd_holder_freed_then_closed",
+      "rule_citation": null,
+      "source_sha256": "e5bd1eac116b476cadcd6f227cdb9293a337c70c861141fd5586ac60acecdb80",
+      "verdict": "Safe"
+    },
+    "tracked_fd_reset_then_closed": {
+      "contracts": "retained_descriptor",
+      "contracts_sha256": "a26e68f93567d04da1569421dd4348863f4c845c4c453cc06bc09a5278605990",
+      "diagnostics": [],
+      "entry": "tracked_fd_reset_then_closed",
+      "rule_citation": null,
+      "source_sha256": "e5bd1eac116b476cadcd6f227cdb9293a337c70c861141fd5586ac60acecdb80",
+      "verdict": "Safe"
+    },
+    "untested_sentinel": {
+      "contracts": "retained_descriptor",
+      "contracts_sha256": "a26e68f93567d04da1569421dd4348863f4c845c4c453cc06bc09a5278605990",
+      "diagnostics": [
+        "unsupported:call to `d_keep_fd` retains `fd` in `& s`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "untested_sentinel",
+      "rule_citation": null,
+      "source_sha256": "e5bd1eac116b476cadcd6f227cdb9293a337c70c861141fd5586ac60acecdb80",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "retention_descriptor"
+}

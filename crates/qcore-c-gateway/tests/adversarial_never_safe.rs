@@ -218,6 +218,13 @@ fn contracts_for(profile: &str) -> ResourceContracts {
                 include_str!("fixtures/contracts/slot_move_borrow.qv").to_owned(),
             );
         }
+        // Card FQ-34 (OPENSSL-DESCRIPTOR-RETENTION, rule 12t).
+        "clang_gap_retained_descriptor" => {
+            sources.insert(
+                "retained_descriptor.qcore".to_owned(),
+                include_str!("fixtures/contracts/retained_descriptor.qv").to_owned(),
+            );
+        }
         other => panic!("unknown contracts profile `{other}` in adversarial_never_safe.json"),
     }
     load_resource_contract_sources(&sources)

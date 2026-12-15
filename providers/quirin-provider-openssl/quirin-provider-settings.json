@@ -114,6 +114,20 @@
     },
     {
       "functions": [
+        "ENGINE_set_init_function"
+      ],
+      "module": "openssl/client_cert_engine.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_set_client_cert_engine"
+      ],
+      "module": "openssl/client_cert_engine.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
         "ENGINE_free"
       ],
       "module": "openssl/engine.qv",
@@ -702,6 +716,20 @@
     },
     {
       "functions": [
+        "SSL_CTX_set_ct_validation_callback"
+      ],
+      "module": "openssl/ssl_handshake_setters.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_set_ct_validation_callback"
+      ],
+      "module": "openssl/ssl_handshake_setters.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
         "SSL_connect"
       ],
       "module": "openssl/ssl_io.qv",
@@ -752,6 +780,13 @@
     {
       "functions": [
         "SSL_set_accept_state"
+      ],
+      "module": "openssl/ssl_io.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_set_fd"
       ],
       "module": "openssl/ssl_io.qv",
       "package": "checkers/openssl-check"
@@ -1163,6 +1198,7 @@
       "openssl/bio.qv",
       "openssl/bio_slots.qv",
       "openssl/bn.qv",
+      "openssl/client_cert_engine.qv",
       "openssl/engine.qv",
       "openssl/err.qv",
       "openssl/evp.qv",
@@ -1190,6 +1226,7 @@
       "openssl/bio.qv",
       "openssl/bio_slots.qv",
       "openssl/bn.qv",
+      "openssl/client_cert_engine.qv",
       "openssl/engine.qv",
       "openssl/err.qv",
       "openssl/evp.qv",
@@ -1485,6 +1522,17 @@
       "arity": 2,
       "function": "ENGINE_set_finish_function",
       "module": "openssl/teardown_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ENGINE_set_init_function",
+      "module": "openssl/client_cert_engine.qv",
       "parameters": [
         "ptr<mut, u8>",
         "fnptr"
@@ -1979,6 +2027,17 @@
       "variadic": false
     },
     {
+      "arity": 2,
+      "function": "SSL_CTX_set_client_cert_engine",
+      "module": "openssl/client_cert_engine.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
       "arity": 3,
       "function": "SSL_CTX_set_client_hello_cb",
       "module": "openssl/ssl_handshake.qv",
@@ -2010,6 +2069,18 @@
         "fnptr"
       ],
       "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "SSL_CTX_set_ct_validation_callback",
+      "module": "openssl/ssl_handshake_setters.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {
@@ -2473,6 +2544,29 @@
         "ptr<mut, u8>"
       ],
       "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "SSL_set_ct_validation_callback",
+      "module": "openssl/ssl_handshake_setters.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_set_fd",
+      "module": "openssl/ssl_io.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {

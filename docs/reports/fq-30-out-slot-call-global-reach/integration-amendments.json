@@ -1,0 +1,41 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-30",
+ "base": "7990ad584",
+ "measured_tip": "0271d50b8",
+ "profiles": [],
+ "increment_paragraph": "**FQ-30 (`OUT-SLOT-CALL-GLOBAL-REACH`)** (new gateway rule 11ra amending 11r(8); Lean `QCore.OutSlotCallGlobalReach`; [report](../../reports/fq-30-out-slot-call-global-reach/README.md)). Rule 11r(8) read only a call's actuals, so `*buf = data; reset();` kept its bound out slot (and its row stayed `Safe`) although `reset` writes the file-scope `g` a caller may pass as the slot. Rule 11ra (`legacy_out_slot_global_reach.rs`, read by `Frame::writes`) classifies every function a call names, its callee and every function designator in it: bodiless (excluded under the stated premise P-BORROW-FRAME for out slots), global-free (one body, and every body it reaches mentions only automatic objects and pointer-free reads of non-automatic ones, with no indirect call) or reaching; a bound slot is kept only when no actual reaches and every named function is excluded, and an indirect call, an ambiguous body and a call the AST does not read poison it as 11r(8) does (the row returns to its uncontracted reading, nothing accused). Fourteen audited theorems (`no_kept_call_designates`, `transfer_sound`, `a_reaching_callee_poisons`, `kept_only_when_all_excluded`, `refines_eleven_r_eight`, `the_old_reading_is_unsound`, among others) plus two generated vector theorems are bound by `out_slot_call_global_reach.vectors.json` (16 rows). The new locked suite `tests/out_slot_call_global_reach.rs` has 15 cases: 7 move `Safe` -> `Unknown` against the hook-disabled reading, 7 controls stay `Safe`; two adversarial cases enrol the rule. No existing suite, lock or pin moves. A census of two Fluent Bit 046accf6 `current` reports (1,172 and 1,171 `Safe` rows) finds no `Safe` row with a pointer out slot bound across any call, so no route row is predicted to move. Listing the premise among rows' assumptions (OUT-SLOT-CALL-GLOBAL-REACH-PREMISE-LISTING), a by-name store to a file-scope object in the slot's own body (OUT-SLOT-DIRECT-GLOBAL-STORE) and reach through a pointer loaded from a `const` pointee (OUT-SLOT-CONST-POINTEE-DEEP-REACH) are registered.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "OUT-SLOT-CALL-GLOBAL-REACH",
+   "operation": "retire",
+   "why": "DISCHARGED by card FQ-30 (base 7990ad584, implementation 0271d50b8): the census of two Fluent Bit 046accf6 current reports (main 2c60986b0: 1,172 Safe rows; r12h abf592a93: 1,171) finds 4 pointer-out-slot rows and none bound across any call (docs/reports/fq-30-out-slot-call-global-reach/census/). Gateway rule 11ra (legacy_out_slot_global_reach.rs, read by legacy_out_slot_call_write.rs's Frame::writes) poisons a bound slot at a call naming a bodied function whose reachable bodies may write or reach a non-automatic object (and at an indirect call, an ambiguous body or an unread call); a bodiless callee rests on P-BORROW-FRAME for out slots, stated in rules 11ra and 11r(8). Lean parity: QCore.OutSlotCallGlobalReach (14 audited theorems) and out_slot_call_global_reach.vectors.json; controls: tests/out_slot_call_global_reach.rs (verdict lock, 15 cases) and two adversarial cases. Listing the premise among rows' assumptions is the registered remainder OUT-SLOT-CALL-GLOBAL-REACH-PREMISE-LISTING.",
+   "source": "docs/reports/fq-30-out-slot-call-global-reach/README.md"
+  },
+  {
+   "id": "OUT-SLOT-CALL-GLOBAL-REACH-PREMISE-LISTING",
+   "operation": "register",
+   "title": "P-BORROW-FRAME for out slots is stated in rules 11ra and 11r(8) but not listed among the assumptions of rows that rest on it",
+   "text": "Remainder of OUT-SLOT-CALL-GLOBAL-REACH (card FQ-30, rule 11ra). A bound out slot is kept across a call to a function with no body in the unit under the stated premise P-BORROW-FRAME for out slots (called with no actual that may designate caller memory, it writes no caller object and returns no pointer through which one may be written); a global-free body's reach rests on it for the bodiless functions it calls. The premise is stated in the rule text, not carried in rule_obligations: carrying it needs a scope like 11r(7)'s effective_type::with_premise over every route that sanctions slots (rule 4's W4 Out summaries and probes, 11r(4)/(6)/(7) classes, 12s(2) rows, declared resource_out bodies), noted where a call keeps a bound slot because a named function is bodiless. FQ-30's census found no Safe row with a pointer out slot bound across any call on two Fluent Bit 046accf6 current reports, so no published row rests on it today. DISCHARGE: carry the premise (rule 11ra) on every row whose validated slot survives a call to a bodiless function, with its in-unit readers attributed as 11r(7) does, Lean parity (QCore.OutSlotCallGlobalReach), and measured premise movement; or measure that no route row rests on it and record it.",
+   "source": "docs/reports/fq-30-out-slot-call-global-reach/README.md",
+   "recorded_by": "FQ-30"
+  },
+  {
+   "id": "OUT-SLOT-DIRECT-GLOBAL-STORE",
+   "operation": "register",
+   "title": "A by-name store to a file-scope object after the slot store keeps a bound out slot",
+   "text": "Found by FQ-30 (probe on 0271d50b8): in `static char *g; static int r(char **buf) { char *data = x_alloc(8); if (!data) return -1; *buf = data; g = 0; return 0; }` the slot's own body writes the file-scope `g`, which a caller may pass as the slot (`r(&g)`), after binding it, and `r` is Safe. Rule 11ra reads only calls; rule 11r(6)'s refused-write frame poisons bound slots at a typed scalar store, not at a store to a named non-automatic object. DISCHARGE: census the Safe rows whose body writes, increments or takes the address of a non-automatic object after a slot store, then poison every bound sanctioned slot at such a store (rule 11ra's mention reading applied to the function's own statements), with fixtures, a verdict-locked suite and Lean parity.",
+   "source": "docs/reports/fq-30-out-slot-call-global-reach/README.md",
+   "recorded_by": "FQ-30"
+  },
+  {
+   "id": "OUT-SLOT-CONST-POINTEE-DEEP-REACH",
+   "operation": "register",
+   "title": "Rule 11r(8)'s const exclusion does not cover a pointer loaded from the const pointee",
+   "text": "Found by FQ-30 by reading (not probed): rule 11r(8) excludes an actual whose pointee Clang types const, on the stated premise that the callee does not write through it. A callee handed `const struct s *p` may still load a non-const pointer member (`p->buf`) and write through it, and that member may designate the caller's out slot. Rule 11ra's global-free body reading inherits the exclusion. DISCHARGE: probe the shape (a callee writing through a pointer member read from a const actual after the slot store); then either restrict the exclusion to pointees whose type holds no pointer, or state the deeper premise in rule 11r(8) with the rows' assumptions, with Lean parity in QCore.OutSlotCallWrite.",
+   "source": "docs/reports/fq-30-out-slot-call-global-reach/README.md",
+   "recorded_by": "FQ-30"
+  }
+ ]
+}

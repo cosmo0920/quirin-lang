@@ -4947,7 +4947,10 @@ own anchor here.
     populations (and the parent cards' predicted rows), five validate a
     pointer out slot and one passes it across such a call,
     `cio_file_content_copy` (`cio_chunk_down(ch)`), `Safe` only on the
-    unlanded parent branch and predicted `Unknown` again. **Do not** keep a
+    unlanded parent branch and predicted `Unknown` again. Amended by rule
+    11ra (FQ-30): a call naming a function that may write a non-automatic
+    object, and a call the AST does not read, also poison a bound slot.
+    **Do not** keep a
     bound slot across a call with a reaching actual, read a `Borrowed` mode
     as a read-only frame, spare a call under (7)'s premise, or poison a slot
     the call's own `Out` position writes. Premises stated, not proved:
@@ -4991,7 +4994,7 @@ own anchor here.
     caller memory only through what its actuals designate and what is
     reachable from there, so a constructor handed no address stores none into
     its fresh result, which is distinct from every object live at entry);
-    file-scope reach stays OUT-SLOT-CALL-GLOBAL-REACH's. `rd_kafka_assignment`
+    file-scope reach is rule 11ra's. `rd_kafka_assignment`
     and `rd_kafka_subscription` stay refused: `rko` comes from
     `rd_kafka_op_req2(rkcg->rkcg_ops, …)` and its pointer member is read into
     the slot. **Do not** spare a local the frame cannot prove clean, spare a
@@ -5988,6 +5991,67 @@ own anchor here.
     `run_vectors_hold`, `an_assignment_never_reads`);
     `crates/qcore-c-gateway/tests/correlated_guard.rs` and its verdict lock;
     [report](../reports/cb-2-correlated-member-store/README.md).
+
+<a id="constraint-11ra"></a>
+
+11ra. **A callee that may write a non-automatic object poisons a bound out
+    slot.** Card FQ-30, follow-up OUT-SLOT-CALL-GLOBAL-REACH (registered by
+    OUT-SLOT-CALL-WRITE-ALIASING; USER DIRECTION 2026-12-13 "Launch a card
+    for the remaining named followups"),
+    `legacy_out_slot_global_reach.rs` (`Callee`, `keeps`, `Mention`,
+    `mention_excluded`, `Reader`), read by
+    `legacy_out_slot_call_write.rs`'s `Frame::writes`. Rule 11r(8) read only
+    a call's actuals, so `static char *g; static void reset(void) { g = 0; }
+    int r(char **buf) { … *buf = data; reset(); return 0; }` kept its slot,
+    and `r` was `Safe`, although a caller may pass `&g` (or the address of an
+    object a file-scope pointer leads to) and `reset` then overwrites the
+    slot (`data` leaks, the caller reads null). (1) **The classes.** Every
+    function a call names (the direct callee, and every function designator
+    anywhere in the call's expression, a callback actual included) is
+    *bodiless* when the unit holds no body for it; *global-free* when it
+    holds exactly one and every body reachable from it through direct
+    calls and function designators (each with one body or none) mentions
+    only its own automatic objects (formals and non-`static`, non-`extern`
+    locals) and lvalue-to-rvalue reads of non-automatic objects whose type
+    holds no pointer, record, union, array, function, `volatile` or
+    `_Atomic`, with no indirect call; anything else *reaches*: another
+    mention of a non-automatic object (a write, an address, a member or
+    element, a pointer read, a `static` local), an indirect call, more than
+    one body for a name, and a call the AST does not read. (2) **The
+    decision.** A bound sanctioned slot is kept across a call only when (8)'s
+    reading finds no reaching actual **and** every function the call names is
+    bodiless or global-free (`keeps`); otherwise the slot is poisoned exactly
+    as (8) poisons it (`Ambiguous` at the exits it reaches, the row back to
+    its uncontracted reading `store through `*X` without an out-parameter
+    contract`, nothing accused). With no AST, or no AST call on (or matching)
+    a call node's lines, the call is read as `Unread` and poisons whatever its
+    positions (before, a call with no position but an `Out` one kept the
+    slot). Rule 11r(9)'s spared releases, the confined-write and fresh-slot
+    buffer exclusions keep their own readings of the actuals; the callee's
+    reach is added on top of them. A same-unit body read for
+    `resource_confined_writes` (`body_is_confined`) reads its calls through
+    the same frame, so a body calling a reaching function is not confined.
+    (3) **Premise stated, not proved** (P-BORROW-FRAME for out slots, the
+    out-slot form of rule 12y's premise): a function with no body in the
+    unit, called with no actual that may designate caller memory, writes no
+    caller object and returns no pointer through which one may be written.
+    A global-free body's reach is the body reading of (1), resting on that
+    premise for the bodiless functions it calls. The premise is stated here
+    and in 11r(8), not yet listed among the rows' assumptions
+    (OUT-SLOT-CALL-GLOBAL-REACH-PREMISE-LISTING). A store by name to a
+    non-automatic object in the slot's own function after the slot store is
+    not a call and stays OUT-SLOT-DIRECT-GLOBAL-STORE's. **Do not** keep a
+    bound slot across a call naming a function the unit holds a body for
+    unless every body it reaches is global-free, read an indirect call or an
+    unread call as excluded, or read a pointer-typed non-automatic object's
+    value as pointer-free. [Report](../reports/fq-30-out-slot-call-global-reach/README.md);
+    `QCore.OutSlotCallGlobalReach` (`no_kept_call_designates`,
+    `transfer_sound`, `a_reaching_callee_poisons`, `an_unread_call_poisons`,
+    `kept_only_when_all_excluded`, `agrees_with_eleven_r_eight`,
+    `refines_eleven_r_eight`, `the_old_reading_is_unsound`,
+    `classify_global_free_iff`, `a_static_mention_reaches`), bound to Rust by
+    the single-source vectors `out_slot_call_global_reach.vectors.json`
+    (`keep_vectors_hold`, `mention_vectors_hold`).
 
 <a id="constraint-12c"></a>
 
@@ -7372,7 +7436,24 @@ own anchor here.
     methods and callbacks, and ex_data. No gateway code changed. **Do not**
     state a slot one of whose page's writers takes no function pointer, or
     read a registration of a multi-slot setter as covering only its shape's
-    slot. `QCore.OpensslHandshakeSlots`
+    slot. Card **FQ-32** (OPENSSL-CT-VALIDATION-LIBRARY-WRITER) amends the
+    first clause: a slot whose page also names writers of the library's own
+    value (`SSL_CTX_enable_ct`, `SSL_enable_ct` for
+    `ssl_ctx_st.ct_validation_callback`) is stated when those writers are
+    listed as its *library writers* (`LIBRARY_WRITTEN`: accounted for on the
+    NAME list, never registrations) and every declaration stating its
+    invocation names the library-value premise
+    `openssl_builtin_slot_callbacks` (C04.18.9 `#library`), and only those
+    do (`library_written_covered`). The CT validation slot is so stated now:
+    `SSL_CTX_set_ct_validation_callback` and `SSL_set_ct_validation_callback`
+    register it, keeping `arg`; the four handshake and I/O calls invoke it
+    with every actual the library's; the unstated-slots premise's prose no
+    longer names it. `QCore.OpensslLibraryWrittenSlots`
+    (`a_library_written_invocation_needs_the_premise`,
+    `dropping_the_premise_refuses`,
+    `the_premise_needs_a_library_written_invocation`, `eval_builtinSlot`,
+    `a_slot_value_is_a_candidate_or_inert`);
+    `the_ct_validation_slot_is_decided_over_its_setters`. `QCore.OpensslHandshakeSlots`
     (`a_further_registration_is_a_registration`,
     `an_unlisted_registering_entry_refuses`,
     `a_writer_without_the_registration_refuses`,
@@ -7483,7 +7564,7 @@ own anchor here.
     `SSL_set_not_resumable_session_callback`,
     `SSL_set_session_ticket_ext_cb`) is not declared and its slot stays
     under `openssl_unstated_callback_slots`, whose statement now names what
-    it covers: the ctrl arms, the CT validation callback, those
+    it covers: the ctrl arms, those
     undocumented setters' slots, the functions of the lookup methods the
     context's store holds, and ex_data. No gateway code changed. **Do not**
     declare a writer no page names, list a writer that is a function as a
@@ -7622,6 +7703,31 @@ own anchor here.
     `the_premises_cover_exactly_what_remains`);
     `tests/openssl_undeclared_handshake_callbacks.rs`;
     [report](../reports/archive/contracts-and-premises/openssl-released-parameter-slots/README.md).
+    Card OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS: a verification run by
+    the handshake and I/O calls (and by `SSL_shutdown`, reading a
+    post-handshake message) looks certificates and CRLs up through the
+    lookups of the store it reads, which run the method's get_by_subject
+    (no 3.5.5 setter writes get_by_subject_ex). The four calls and
+    `SSL_shutdown` state `x509_lookup_method_st.lookup_meth_get_by_subject`
+    (every actual `_`) beside the read statement of
+    `openssl_builtin_lookup_methods` (the lookups of a store an SSL or
+    SSL_CTX argument holds, its own or its certificate configuration's
+    verify or chain store, `#store` widened in C04.18.9), and the handshake
+    statement of `openssl_unstated_callback_slots` drops the lookup methods'
+    conjunct. `SSL_CTX_load_verify_locations` and
+    `SSL_CTX_set_default_verify_paths`, which add and run only the built-in
+    lookups, name the read statement too. The checker's `LOOKUP_READERS`
+    (`lookup_reads_audited`) refuses a declaration naming the handshake
+    statement without the slot, and the read statement anywhere it does not
+    list. No gateway code changed. **Do not** drop a kind from a premise's
+    statement on a call that may run a slot of it unstated.
+    `QCore.OpensslLookupHandshakeInvocations`
+    (`the_dropped_conjunct_is_recovered`,
+    `the_handshake_statement_alone_leaves_the_lookups_uncovered`,
+    `dropping_the_lookup_kind_needs_get_by_subject_stated`,
+    `stating_get_by_subject_never_improves_a_verdict`);
+    `tests/openssl_undeclared_handshake_callbacks.rs`;
+    [report](../reports/fq-31-openssl-lookup-method-handshake-invocati/README.md).
 
 <a id="constraint-12o"></a>
 
@@ -8254,6 +8360,49 @@ own anchor here.
     `an_unheld_live_identity_still_leaks`, `exit_leak_vectors_hold` and five
     more); `EXIT_LEAK_VECTORS`; `tests/retention_path_exit_leak.rs` (locked);
     [report](../reports/cb-4-vtable-exit-release/README.md).
+
+    **Amendment (card FQ-34, discharging `OPENSSL-DESCRIPTOR-RETENTION`;
+    amended in place; contract specification C04.14 "Retained
+    descriptors"): a retained descriptor.** `resource_retained_by(fd, H)`
+    may retain an `i32` whose mode is `resource_borrowed` and which carries
+    `resource_kind(fd, descriptor)`; the loader moves the kind into the
+    retention (`Retention::descriptor`, `contract_loader.rs`,
+    `contract_retained_by.rs`), keeps the custody contract a plain borrowed
+    `i32`, and refuses a guard on it, an `i32` retained without its kind,
+    another kind, and a `descriptor` kind on any other borrowed position.
+    Route G reads its actual as a descriptor name only
+    (`retention_descriptor::descriptor_name`,
+    `legacy_retained_by.rs` `descriptor_spelling`): an unrebound formal
+    declared once (`CallerObject`, unless the body holds custody of it) or a
+    plain name bound to one tracked live descriptor identity (`Tracked`);
+    every other spelling is `retention-undecided`. The null-constant and
+    static readings are skipped: `0` is standard input, an open descriptor,
+    not "no object". The decision is the table above, unchanged: the
+    caller's descriptor outlives a frame holder; a tracked descriptor is
+    recorded in a frame or tracked holder, and closing it first refuses
+    (`retention-released-while-held`, never `Unsafe`); a tracked holder still
+    holding at an exit, a caller-supplied holder and `global` refuse. The
+    descriptor guard of `legacy_classify.rs` reads a retaining call whose
+    declaration retains a descriptor under the callee's own name (a
+    declared callee, C04.6 rule 5); every other retaining call keeps its
+    minted name and its refusal (follow-up
+    `RETAINING-CALL-DESCRIPTOR-BORROW`). **Do not** read a descriptor
+    constant as a null pointer constant, a descriptor as static storage, or
+    a member, arithmetic, cast or call as a descriptor name. `SSL_set_fd` is
+    the shipped declaration (`quirin-provider-openssl`, `ssl_io.qv`).
+    `QCore.RetentionDescriptor` (`a_descriptor_is_never_static`,
+    `only_a_name_is_decided`,
+    `a_descriptor_constant_is_undecided_in_every_holder`,
+    `the_global_holder_never_holds_a_descriptor`,
+    `closing_a_held_descriptor_is_refused`,
+    `a_tracked_holder_still_holding_a_descriptor_is_refused` and five more),
+    bound by `tests/vectors/retention_descriptor.vectors.json`
+    (`QCore.Vectors.RetentionDescriptorVectors.decision_vectors_hold`);
+    `tests/retention_descriptor.rs` (verdict lock
+    `locks/retention_descriptor.verdicts.lock`); adversarial cases
+    `retained-descriptor-constant-zero`,
+    `retained-descriptor-closed-while-held`;
+    [report](../reports/fq-34-openssl-descriptor-retention/README.md).
 
 <a id="constraint-12u"></a>
 

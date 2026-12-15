@@ -158,6 +158,12 @@
       "pinned_at": "2026-11-20T18:45:11Z"
     },
     {
+      "function": "ENGINE_set_init_function",
+      "module": "openssl/client_cert_engine.qv",
+      "contract_sha256": "e7c5612a6692d32d6dddc69467fa79fac1d76b63c65f3fe154c250f5106736b1",
+      "pinned_at": "2026-12-15T10:16:53Z"
+    },
+    {
       "function": "ENGINE_set_pkey_asn1_meths",
       "module": "openssl/teardown_slots.qv",
       "contract_sha256": "32e043991801a217a49c32db6aeaab748956a65b9a0e65ad3ecc1b48666a9b5e",
@@ -364,8 +370,8 @@
     {
       "function": "SSL_CTX_load_verify_locations",
       "module": "openssl/ssl_ctx.qv",
-      "contract_sha256": "10c7114a1d05ddcad22a74eeadadcb07de0fbc9cf12ce1739ba5e3411ded993a",
-      "pinned_at": "2026-11-21T03:22:32Z"
+      "contract_sha256": "b7967b2422bf049cc8ec242108c7f76d0ecd31d2749d9223788984dff5de0dca",
+      "pinned_at": "2026-12-15T10:16:53Z"
     },
     {
       "function": "SSL_CTX_new",
@@ -428,6 +434,12 @@
       "pinned_at": "2026-11-18T09:10:28Z"
     },
     {
+      "function": "SSL_CTX_set_client_cert_engine",
+      "module": "openssl/client_cert_engine.qv",
+      "contract_sha256": "229788128a9d94af8e4783aa6680608b25773af3a85c727e5c67fec1c5d5b7af",
+      "pinned_at": "2026-12-15T10:16:53Z"
+    },
+    {
       "function": "SSL_CTX_set_client_hello_cb",
       "module": "openssl/ssl_handshake.qv",
       "contract_sha256": "c9e08e7e35cf7ed42837c0ac54cb0eea1a75179f31776431c2c7ffccfa2dbcdf",
@@ -446,6 +458,12 @@
       "pinned_at": "2026-11-20T01:27:45Z"
     },
     {
+      "function": "SSL_CTX_set_ct_validation_callback",
+      "module": "openssl/ssl_handshake_setters.qv",
+      "contract_sha256": "5966394145641a22e2ee9cc9b64c210823bf09631bdde25e5880d789bee938bd",
+      "pinned_at": "2026-12-15T10:16:53Z"
+    },
+    {
       "function": "SSL_CTX_set_default_passwd_cb",
       "module": "openssl/ssl_ctx.qv",
       "contract_sha256": "0a7d39b808ab25652aa525fbf3f5eb2d7f04b9d07f6ab769d386f23e5f1d072f",
@@ -460,8 +478,8 @@
     {
       "function": "SSL_CTX_set_default_verify_paths",
       "module": "openssl/ssl_ctx.qv",
-      "contract_sha256": "bd98548024db261862c650206caa79b7a954d719dc61b7c89035dfc55535b8c0",
-      "pinned_at": "2026-11-21T03:22:32Z"
+      "contract_sha256": "402bb199fc1edb3397a0203e90a1a930ad94b3e18d2aeadd6d25eacc5e2ab511",
+      "pinned_at": "2026-12-15T10:16:53Z"
     },
     {
       "function": "SSL_CTX_set_generate_session_id",
@@ -622,14 +640,14 @@
     {
       "function": "SSL_connect",
       "module": "openssl/ssl_io.qv",
-      "contract_sha256": "41253046212b75477d982516ce753f59fc68fbae91be0ca71a8af88d5409d309",
-      "pinned_at": "2026-11-21T03:22:32Z"
+      "contract_sha256": "0ce470a5ecfab714d36da1ca756080de2e5075213e3dc035aba38c91e7747bf4",
+      "pinned_at": "2026-12-15T10:16:53Z"
     },
     {
       "function": "SSL_do_handshake",
       "module": "openssl/ssl_io.qv",
-      "contract_sha256": "2df47bfb36005d569a2cc556cb4337eae965401e0c3ca8f7836f4ec3d9e42c84",
-      "pinned_at": "2026-11-21T03:22:32Z"
+      "contract_sha256": "4e5be019dca735587c3888c547d30bce99b29ac12920a809f70e72e85d1397c5",
+      "pinned_at": "2026-12-15T10:16:53Z"
     },
     {
       "function": "SSL_free",
@@ -670,8 +688,8 @@
     {
       "function": "SSL_read",
       "module": "openssl/ssl_io.qv",
-      "contract_sha256": "32308cc87bb13e7b73ab2be9ff8943f4d4853b30910b52180be10c3158430668",
-      "pinned_at": "2026-11-21T03:22:32Z"
+      "contract_sha256": "f71e4ff25319f0feef204f4b03889cc768e80af829b53f0b623fbcf1f8b77814",
+      "pinned_at": "2026-12-15T10:16:53Z"
     },
     {
       "function": "SSL_set_accept_state",
@@ -696,6 +714,18 @@
       "module": "openssl/ssl_io.qv",
       "contract_sha256": "5168bece59f6cccacc42f567d5df0a9eea0178d35ed934abe1a101a8038c1445",
       "pinned_at": "2026-11-18T02:05:44Z"
+    },
+    {
+      "function": "SSL_set_ct_validation_callback",
+      "module": "openssl/ssl_handshake_setters.qv",
+      "contract_sha256": "5a9ebca61971293692d39acacf066029a6e94b0bfb3f8132ed4e086c284179ae",
+      "pinned_at": "2026-12-15T10:16:53Z"
+    },
+    {
+      "function": "SSL_set_fd",
+      "module": "openssl/ssl_io.qv",
+      "contract_sha256": "64eb6929fbecbe02535a9fbad670a25797a84de13458579425c4042395368659",
+      "pinned_at": "2026-12-14T16:07:43Z"
     },
     {
       "function": "SSL_set_generate_session_id",
@@ -772,8 +802,8 @@
     {
       "function": "SSL_shutdown",
       "module": "openssl/ssl.qv",
-      "contract_sha256": "3b3ddd448173ef3000f6cd8caa1287a537c2e41eed89bb0579ea3151b64c1afa",
-      "pinned_at": "2026-11-21T03:22:32Z"
+      "contract_sha256": "7d1ac3311442d7343d7627ba05b8560f7944ddc7178fba5ac96f0d85d1046e99",
+      "pinned_at": "2026-12-15T10:16:53Z"
     },
     {
       "function": "SSL_state_string_long",
@@ -784,8 +814,8 @@
     {
       "function": "SSL_write",
       "module": "openssl/ssl_io.qv",
-      "contract_sha256": "7ee85a54b516ca9ec92461d9cadc67a91995fbd002892ad4cb2f5ed4ad0ac91b",
-      "pinned_at": "2026-11-21T03:22:32Z"
+      "contract_sha256": "2960c67e7a978803e5bb752bc4f575c98f3e0971f9f306e38bceeffef2e57c20",
+      "pinned_at": "2026-12-15T10:16:53Z"
     },
     {
       "function": "TLS_server_method",

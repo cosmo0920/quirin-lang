@@ -70,6 +70,15 @@ pub struct Retention {
     /// the serialized form it keeps) holds at every call.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub guard: Option<RetentionGuard>,
+    /// Card **FQ-34** (`OPENSSL-DESCRIPTOR-RETENTION`, §C04.14, rule 12t):
+    /// the retained position is an `i32` descriptor the caller keeps
+    /// (`resource_borrowed(fd)` with `resource_kind(fd, descriptor)`), not a
+    /// pointer. Its actual is read as a descriptor name only: a constant
+    /// names an open descriptor or none, never static storage or a null
+    /// pointer, so it is undecided. `false` (the only form before the card,
+    /// and the serialized form it keeps) is a pointer.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub descriptor: bool,
 }
 
 /// The comparison of a guard (the QUANT-INDEX-CHECKS operator set, §C09.2,

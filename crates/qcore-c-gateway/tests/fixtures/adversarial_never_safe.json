@@ -797,6 +797,70 @@
         "74ua",
         "QCore.TypeGroupNestedDeclarator"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "static void *g; static void reset(void) { g = 0; } int subject(void **buf) { void *d = q_alloc(); if (!d) return -1; *buf = d; reset(); return 0; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "out-slot-call-file-scope-writer",
+      "origin": "FQ-30 rule 11ra",
+      "reason": "A call with no reaching actual whose same-unit callee writes a file-scope object may overwrite the bound out slot (the caller may pass &g); rule 11ra poisons the slot.",
+      "rule_refs": [
+        "11ra",
+        "QCore.OutSlotCallGlobalReach"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "static void *g; static void reset(void) { g = 0; } static void outer(int k) { if (k) reset(); } int subject(void **buf) { void *d = q_alloc(); if (!d) return -1; *buf = d; outer(1); return 0; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "out-slot-call-transitive-writer",
+      "origin": "FQ-30 rule 11ra",
+      "reason": "A helper with no reaching actual that calls a same-unit file-scope writer reaches it through the closure of its body; rule 11ra poisons the bound out slot.",
+      "rule_refs": [
+        "11ra",
+        "QCore.OutSlotCallGlobalReach"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct st { int fd; }; int d_keep_fd(struct st *state, int fd); void d_reset(struct st *state); void subject(void) { struct st s; d_keep_fd(&s, 0); d_reset(&s); }",
+      "contracts": "clang_gap_retained_descriptor",
+      "entry": "subject",
+      "id": "retained-descriptor-constant-zero",
+      "origin": "rule 12t (card FQ-34)",
+      "reason": "A retained descriptor whose actual is the constant 0 names standard input, an open descriptor, not a null pointer constant: rule 12t's null-constant arm never applies to a descriptor, so the retention stays undecided.",
+      "rule_refs": [
+        "12t",
+        "QCore.RetentionDescriptor"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct st { int fd; }; int d_open(const char *path); int d_close(int fd); int d_keep_fd(struct st *state, int fd); void d_reset(struct st *state); void subject(void) { struct st s; int fd = d_open(\"x\"); if (fd < 0) return; d_keep_fd(&s, fd); d_close(fd); d_reset(&s); }",
+      "contracts": "clang_gap_retained_descriptor",
+      "entry": "subject",
+      "id": "retained-descriptor-closed-while-held",
+      "origin": "rule 12t (card FQ-34)",
+      "reason": "A tracked descriptor a frame holder retains is closed before the holder is reset: the close is refused (retention-released-while-held), never accepted.",
+      "rule_refs": [
+        "12t",
+        "QCore.RetentionDescriptor"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",
