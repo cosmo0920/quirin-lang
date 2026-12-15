@@ -2,7 +2,7 @@
 
 Card FQ-46 of the rolling follow-up queue (Batch K, triaged by
 [FT-1](../ft-1-followup-triage/README.md): effort S, area gateway, no
-dependency). Base `24d4db098`. Gateway rule
+dependency). Base `24d4db098`, implementation commit `d1c88529d`. Gateway rule
 [10b](../../agents/gateway.md#constraint-10b) (its call frame, card
 JOINED-PROVENANCE-CALL-FRAMES); no rule text changes and no new rule id. Source
 of the follow-up:
@@ -117,7 +117,7 @@ assertions read and which a later rule could make verdict-bearing.
 
 No theorem was added. The card changes no analysis behaviour, and the call
 frame's Lean module (`QCore.JoinedProvenanceCallFrames`) already states the
-rule this fixture drives. Audit count: see §5.
+rule this fixture drives. Audit count: 668 Lean audits pass (§5).
 
 ## 4. What stays open
 
@@ -136,7 +136,9 @@ is gone.
 | `mutations.py` (via `gate_slot.py build`) | 0 | 6 of 6 as expected |
 | `llp64_fixture_scan.py --stdin` over the new test | 0 | 0 counted, 0 found |
 | `cargo fmt --all -- --check` | 0 | |
-| scoped gate `scripts/gate_scope.py --base 24d4db098` | pending | recorded at hand-back |
+| scoped gate `scripts/gate_scope.py --base 24d4db098 --out private/gate` at `d1c88529d` | 0 | 9 steps passed: submodules, fmt, 5 clippy targets, python (933 tests OK), rust-suite (12 targets, 65 passed, 0 failed) |
+| `gate_slot.py lean -- python3 scripts/check_lean_audits.py` | 0 | 668 Lean audits passed (unchanged; no proof edit) |
+| `cargo clippy -p qcore-c-gateway --test call_frames_c_source --target x86_64-pc-windows-msvc -- -D warnings` | 0 | Windows-target lint of the new test |
 
 ## 6. Findings
 
