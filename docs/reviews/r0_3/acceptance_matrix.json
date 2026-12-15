@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1115
+  "named_followups": 1122
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -6829,11 +6829,11 @@
   "note": "providers/ is a separate Cargo workspace, excluded from the core workspace; P01 verified empirically that the core workspace builds and passes its full suite with providers/ moved out of the tree."
  },
  "validation": {
-  "note": "Landing integrate/fq4 (FQ batch 4). USER DECISIONS 2026-12-13/14: \"Use Claude subagents for the remaining cards up to 5 cards\"; \"Land it when the gate passes and clean up\". Contents: FQ-16 (RK-OP-ERR-DESTROY-CONTRACT), FQ-17 (K3-SELF-OR-LITERAL-ERRMSG-STORE), FQ-18 (AG3-ERRNO-RETURN), FQ-19 (TOKENIZER-NEGATIVE-OPERAND-DECREMENT), FQ-20 (SCALAR-FORMS-FOR-CLAUSE-COMMA); merged with --no-ff onto main 7990ad584; librdkafka provider main.rs premise count (225), scalar_statement_forms.rs (FQ-19 tests enrolled in FQ-20's lock, 26 cases, 9e5cefa6e) and the bindings.json scalar-reader digest resolved by hand; FQ-17's stale status edit rewritten 660 -> 663. Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on 9e5cefa6e (raw record private/fq4-gates/full/gate.json): Rust 772 units / 818 summaries, 11221 passed, 0 failed, 25 ignored; provider tests 224 passed, 0 failed, 1 ignored; provider fmt, Clippy, package build/verify exit 0; fmt, Clippy and both reevaluation examples exit 0; Lean 663 audits; Python 933 tests with the one expected Lean-count matrix failure, rerun on the records tip with QUIRIN_LANDING_GATE=1 after regenerating the matrix. land.py publish is owed.",
-  "workspace_tests": 11221,
+  "note": "Landing integrate/fq5 (custody-breakage cards). USER DIRECTION 2026-12-14: \"We have some custody breakage paths so we need to fix them\"; USER DECISIONS 2026-12-13/14: \"Use Claude subagents for the remaining cards up to 5 cards\"; \"Land it when the gate passes and clean up\". Contents: CB-1 (rule 74q), CB-2 (rule 11qc), CB-3 (rule 74aa), CB-4 (rule 12t amendment), CB-5 (rule 5h amendment); merged with --no-ff onto main 004c14071; LegacyCfg field literals, 12t.md, adversarial_never_safe.json, rule_entry_points.rs (repaired by 7430e6a4b) and the bindings.json scalar-reader digest resolved by hand. Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on 7430e6a4b (raw record private/fq5-gates/full/gate.json): Rust 777 units / 823 summaries, 11254 passed, 0 failed, 25 ignored; provider tests 224 passed, 0 failed, 1 ignored; provider fmt, Clippy, package build/verify exit 0; fmt, Clippy and both reevaluation examples exit 0; Lean 668 audits; Python 933 tests with the one expected Lean-count matrix failure, rerun on the records tip with QUIRIN_LANDING_GATE=1 after regenerating the matrix. land.py publish is owed.",
+  "workspace_tests": 11254,
   "provider_tests": 224,
   "python_evidence_validator_tests": 933,
-  "lean_audits": 663,
+  "lean_audits": 668,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -6960,6 +6960,7 @@
    "AuditContractTipMode.lean",
    "AuditContractViewProjection.lean",
    "AuditCopyBindSocketShape.lean",
+   "AuditCorrelatedGuard.lean",
    "AuditCountedLoopMeasure.lean",
    "AuditCountedUsers.lean",
    "AuditCountedUsersConditioned.lean",
@@ -7211,6 +7212,7 @@
    "AuditNullableReferenceDrop.lean",
    "AuditO05.lean",
    "AuditObsReordering.lean",
+   "AuditObservationLeakRefusal.lean",
    "AuditObservedWaitComposition.lean",
    "AuditOnigmoContractPlugin.lean",
    "AuditOpCallbacks.lean",
@@ -7339,6 +7341,7 @@
    "AuditRetentionGuard.lean",
    "AuditRetentionNullConstant.lean",
    "AuditRetentionPath.lean",
+   "AuditRetentionPathExitLeak.lean",
    "AuditRetentionStaticObject.lean",
    "AuditReturnCallActuals.lean",
    "AuditReturnCallCustody.lean",
@@ -7479,6 +7482,8 @@
    "AuditUncontractedAccessAttribution.lean",
    "AuditUnionArmLayout.lean",
    "AuditUnionBitfieldPlace.lean",
+   "AuditUnsanctionedStoreSink.lean",
+   "AuditUntrackedMemberStore.lean",
    "AuditUsableRecords.lean",
    "AuditUserContractBodyReplay.lean",
    "AuditUserContractWitnessReplay.lean",
@@ -7503,9 +7508,9 @@
   "reevaluation_followup_exit": 0,
   "cargo_fmt": "clean",
   "cargo_clippy": "clean",
-  "standing_gate": "full landing gate on 9e5cefa6e (base 56f0bf31b): Rust 772 units, 11221 passed, 0 failed, 25 ignored; providers 224 passed, 1 ignored; Lean 663 audits; Python 933 with the expected Lean-count matrix failure, rerun after regeneration; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
+  "standing_gate": "full landing gate on 7430e6a4b (base 56f0bf31b): Rust 777 units, 11254 passed, 0 failed, 25 ignored; providers 224 passed, 1 ignored; Lean 668 audits; Python 933 with the expected Lean-count matrix failure, rerun after regeneration; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
   "full_language_conformance": false,
-  "measurement_provenance": "integrator_supplied (docs/reports/fq4-integration/integration/gate.json)"
+  "measurement_provenance": "integrator_supplied (docs/reports/fq5-integration/integration/gate.json)"
  },
  "named_followups": [
   {
@@ -11595,8 +11600,8 @@
   {
    "id": "CG20-SWITCH-AND-CORRELATION-PRECISION",
    "title": "Switch-value case pruning and branch correlation (C04, C05) stay unimplemented",
-   "why": "Registered by CG20-NUMERIC-DOMAIN, which implemented the C integer domain and the arithmetic property (gateway rule 11q) but not the queue's optional precision work. CG00's controls reproduce unchanged at base b6a3dc42: c04_switch_values_do_not_prune_cases (route G keeps every case edge, a provisional Unsafe Leak for a constant switch value) and c05_branch_correlation_is_not_tracked (if (flag) / if (!flag) reports Leak and DoubleRelease). Conservative non-Safe results, not soundness defects. Size: not measured on the corpus. DISCHARGE: a sound refinement of case edges by a switch value's interval (rule 11q's values) and of correlated conditions by path predicates, with Rust controls turning both CG00 controls into their AFTER and Lean parity; or a decision that the precision is not wanted.",
-   "source": "docs/reports/archive/gateway-and-clang/cg20-numeric-domain/README.md",
+   "why": "Registered by CG20-NUMERIC-DOMAIN, which implemented the C integer domain and the arithmetic property (gateway rule 11q) but not the queue's optional precision work. CG00's controls reproduce unchanged at base b6a3dc42: c04_switch_values_do_not_prune_cases (route G keeps every case edge, a provisional Unsafe Leak for a constant switch value) and c05_branch_correlation_is_not_tracked (if (flag) / if (!flag) reports Leak and DoubleRelease). Conservative non-Safe results, not soundness defects. Size: not measured on the corpus. DISCHARGE: a sound refinement of case edges by a switch value's interval (rule 11q's values) and of correlated conditions by path predicates, with Rust controls turning both CG00 controls into their AFTER and Lean parity; or a decision that the precision is not wanted. AMENDED (CB-2, gateway rule 11qc, base 31a4bc13c): the branch-correlation half is implemented for one sound shape, an acquisition under an outermost `if` whose pure conjuncts (frame-protected operands, integer literals, comparisons, `!`) entail a later outermost test's, with no operand of the later test written between them, no jump, `setjmp`, `volatile`, `__block` or `asm` in the body, neither test on a CFG cycle and every producer reached only through the first test's true edge: the later test's false edge drops the identity (QCore.CorrelatedGuard; tests/correlated_guard.rs, 6 positive and 12 negative controls). It discharges the evaluation's rows 2-5 leak leaves (cumulative_to_delta_core.c). CG00's C05 control (`if (flag) q_free(p); if (!flag) q_free(p);`) is not this shape (the acquisition is unconditional and `!flag` is no conjunct of `flag`) and is unchanged, as is C04's switch half. DISCHARGE unchanged for the switch values, negated and disjunctive correlations, tests inside loops or nested blocks, and correlations through a release rather than an acquisition.",
+   "source": "docs/reports/archive/gateway-and-clang/cg20-numeric-domain/README.md, docs/reports/cb-2-correlated-member-store/README.md",
    "recorded_by": "CG20-NUMERIC-DOMAIN"
   },
   {
@@ -14165,8 +14170,8 @@
   {
    "id": "CG10-RESULT-HOLDER-DESTRUCTOR-MEMBER-EFFECT",
    "title": "A derived result-holder retention needs a premise on each destructor's member effect",
-   "why": "Rule 74a refuses `resource_retained_by(q, result)` derived from a body because rule 13e ends the record at the result's release, and a derived summary's destructor may release the member that keeps q (QCore.ResultHolderRefusal). A reading needs, at each caller, the release of the result by a function whose member effect is known not to release that member (a plain heap release, or a summarised destructor with an empty member effect), a per-identity retention record in the body that a release of the result ends and a returning exit states, and the field link kept from reading q as owned. DISCHARGE: that reading with Lean parity and a measurement, or the refusal kept with a census of the rows' destructors.",
-   "source": "docs/reports/archive/gateway-and-clang/cg10-small-bundle/README.md",
+   "why": "Rule 74a refuses `resource_retained_by(q, result)` derived from a body because rule 13e ends the record at the result's release, and a derived summary's destructor may release the member that keeps q (QCore.ResultHolderRefusal). A reading needs, at each caller, the release of the result by a function whose member effect is known not to release that member (a plain heap release, or a summarised destructor with an empty member effect), a per-identity retention record in the body that a release of the result ends and a returning exit states, and the field link kept from reading q as owned. DISCHARGE: that reading with Lean parity and a measurement, or the refusal kept with a census of the rows' destructors. AMENDED (CB-3, gateway rule 74aa): rule 74a's refusal did not hold on the O04-B08 route. A formal (or any pointer the body never binds) stored into a pointer member of an aggregate the body tracks lowered to an identity-free `AggregateStore`, and W4 published `Borrowed` for it, so a caller releasing the actual while the returned holder keeps it was `Safe`. Rule 74aa withholds every derived summary from such a body; the retention reading this entry asks for, and the custody adoption (CUSTODY-BREAKAGE-HELPER-ADOPTION), both start from that refusal.",
+   "source": "docs/reports/archive/gateway-and-clang/cg10-small-bundle/README.md, docs/reports/cb-3-variant-adoption/README.md",
    "recorded_by": "CG10-SMALL-BUNDLE"
   },
   {
@@ -14433,8 +14438,8 @@
   {
    "id": "MEMBER-EFFECT-STORES-BORROWED-USE-AFTER",
    "title": "A hand-off store whose place is used after the store stays refused (mes_refuse_place_used)",
-   "why": "Rule 38k refuses `exists (#s: mes_site) { (#mes_occurs(#s,#mes_place) && !(#s == #mes_store || #mes_null_test(#s))) }`: the SCRAM pair (`out->ptr = rd_malloc(..)` then `rd_snprintf(out->ptr, ..)` / `dst->ptr[i] = ..`), rd_kafka_topic_partition_set_metadata_from_rktp_stored (`memcpy(rktpar->metadata, ..)`) and Monkey mk_buffer_cat on the 2026-11-24 `current` report. DISCHARGE: borrowed uses of the handed-off place after the store (reads and writes through it at `resource_borrowed` positions) with a stated argument that no call between the store and the return can release or rebind the member; Lean parity; measured.",
-   "source": "docs/reports/archive/gateway-and-clang/member-effect-stores/README.md",
+   "why": "Rule 38k refuses `exists (#s: mes_site) { (#mes_occurs(#s,#mes_place) && !(#s == #mes_store || #mes_null_test(#s))) }`: the SCRAM pair (`out->ptr = rd_malloc(..)` then `rd_snprintf(out->ptr, ..)` / `dst->ptr[i] = ..`), rd_kafka_topic_partition_set_metadata_from_rktp_stored (`memcpy(rktpar->metadata, ..)`) and Monkey mk_buffer_cat on the 2026-11-24 `current` report. DISCHARGE: borrowed uses of the handed-off place after the store (reads and writes through it at `resource_borrowed` positions) with a stated argument that no call between the store and the return can release or rebind the member; Lean parity; measured. AMENDED (CB-2, 2026-12-14): two more instances, measured on the plugin selection's three-unit run at Fluent Bit 1a9b0d532 (sources identical to 26af7778b95): cumulative_to_delta_core.c's series_state_update_histogram (`state->last_hist_buckets = new_buckets;` at :391) and series_state_update_exp_histogram (:461, :470). Each replaces an owned member of the formal `state`: the old value is released through the formal before the store (rule 38i's member-release-through-formal at :388, :458, :467) and the place is read after it (`memcpy(state->last_hist_buckets, ...)`), so rule 38k refuses the store. After rule 11qc withdrew their correlated-guard leak leaves (evaluation rows 2-5) both rows are Unknown on these refusals alone; their custody is in fact released by series_state_destroy (:551-575). DISCHARGE unchanged; the member replacement (release of the old value, store, later borrowed reads) is the shape these rows need.",
+   "source": "docs/reports/archive/gateway-and-clang/member-effect-stores/README.md, docs/reports/cb-2-correlated-member-store/README.md",
    "recorded_by": "MEMBER-EFFECT-STORES"
   },
   {
@@ -15064,8 +15069,8 @@
   {
    "id": "FB-PLUGIN-CB-INIT-EXIT-CUSTODY",
    "title": "Plugin cb_init/cb_exit context custody is not modelled (needs a decision)",
-   "why": "No contract states what a plugin's cb_init stores into ins->context (flb_input/output/filter/custom_set_context) or what cb_exit may release; plugin_ctx_slist_upstream.qv omits the set_context transfer deliberately, and flb_input_instance_init's cb_init dispatch is named only in a comment. Census rows P3 and P7 (census.md). Modelling it needs a user decision on what cb_exit may do to a context the caller still holds (the instance list, flb_*_instance_exit/destroy) before any declaration is written.",
-   "source": "docs/reports/fb-plugin-chunk-lifecycle-audit/census.md"
+   "why": "No contract states what a plugin's cb_init stores into ins->context (flb_input/output/filter/custom_set_context) or what cb_exit may release; plugin_ctx_slist_upstream.qv omits the set_context transfer deliberately, and flb_input_instance_init's cb_init dispatch is named only in a comment. Census rows P3 and P7 (census.md). Modelling it needs a user decision on what cb_exit may do to a context the caller still holds (the instance list, flb_*_instance_exit/destroy) before any declaration is written. CB-4 (2026-12-14): the processor_sampling backend vtable (struct sampling_plugin's cb_init storing into ctx->plugin_context through sampling_set_context, cb_exit releasing it from sampling_config_destroy) is one more instance; its cb_init rows are Unknown (retention-undecided) since CB-4, not Unsafe.",
+   "source": "docs/reports/fb-plugin-chunk-lifecycle-audit/census.md, docs/reports/cb-4-vtable-exit-release/README.md"
   },
   {
    "id": "FB-FILTER-PROCESSOR-CUSTOM-LIFECYCLE",
@@ -15234,6 +15239,55 @@
    "why": "FQ-19 kept the tokenizer's `++`/`--` adjacency (Token.separated_sign, Token::is_step_pair) but moved only classify_simple_base's has_increment and scalar_effect's write reader. Sixteen other text windows and may_write_names still test the text pair `[\"+\", \"+\"] | [\"-\", \"-\"]`: legacy_classify.rs (the scalar-operand OpaqueValue route and variadic_data_call_scalar_increment), legacy_condition_acquisition.rs, legacy_condition_call.rs, legacy_condition_desugar.rs, legacy_condition_leaf_reads.rs, legacy_call_argument_access.rs (three), index_traversal.rs, layout_extents.rs, typed_field_access.rs (two), legacy_typed_residuals.rs, neutral_position.rs, legacy_link_member.rs, and may_write_names itself (rule 10a's refused-write frame, legacy_c.rs). Each is fail-closed (a refusal or a wider poison), so none is a soundness defect; each costs precision on a negative operand after a binary sign. DISCHARGE: move each reader that a measured corpus statement reaches to Token::is_step_pair (or to tokens), with a `x - -1` fixture and a measured re-pin per reader; rule 10a's frame only with its own measurement (AOM-POISON-NOOP-INCREMENT).",
    "source": "docs/reports/fq-19-tokenizer-negative-operand-decrement/README.md",
    "recorded_by": "FQ-19"
+  },
+  {
+   "id": "CUSTODY-BREAKAGE-OUT-PARAMETER-SINK",
+   "title": "An owned value stored through a formal out slot by a body whose binding the join widened is withheld, not delivered",
+   "why": "Source: the external evaluation of 11 Fluent Bit processor leak findings (user, 2026-12-14), row 1, cm_utils_variant_convert (26af7778, plugins/processor_content_modifier/cm_utils.c:159-447). CB-1 (gateway rule 74q) withdrew the false leak: a refused `*X = V` store now withholds every live identity V may be, a widened binding included, so the row is Unknown with the store refusal as its leaf. What remains is the transfer itself: the declared disposition (ne 0 -> resource_out(output_value, nullable)) is read by rule 12s(2)'s class row only when the whole restricted body validates Safe, and on the fluent-bit-plugin route at 26af7778 this body keeps the widening (more than MAX_ALIAS_TARGETS = 8 sites on `tmp`), the errno indirect read, UnknownAlias input_value and tmp, and calls to uncontracted cfl_variant_create_from_string_s, strtoimax, strtoumax and round (route row measured by CB-1: Unsafe -> Unknown, the three leaks at cm_utils.c:446 <- :355, :359, :435 withdrawn; docs/reports/cb-1-out-parameter-sink/narrow-measurement.json). DISCHARGE: a class-row reading that delivers a slot whose value is a join of fresh sites each delivered exactly once (a per-site or per-path out-slot observation instead of the widened binding), with Lean parity, measured on this row; or a record that widened bodies stay Unknown.",
+   "source": "docs/reports/cb-1-out-parameter-sink/README.md",
+   "recorded_by": "CB-1"
+  },
+  {
+   "id": "CUSTODY-BREAKAGE-WIDENED-NULL-GUARD",
+   "title": "A null guard over a binding the join widened accuses every site it may hold",
+   "why": "Source: the external evaluation (user, 2026-12-14), row 1 at Fluent Bit HEAD 11b1abf9c, where dafdf395f added `if (!tmp) return CFL_FALSE;` before `*output_value = tmp;` in cm_utils_variant_convert. Measured by CB-1 on the verbatim preprocessed body with the guard inserted: the guard's null edge is read over the widened `tmp` (unknown, targets cleared), which cannot be refined, so the return on that edge accuses every live site `tmp` may hold (24 leak leaves at the guard, base and tip); rule 74q does not touch it (no refused store on that edge). Not on the live pin set (26af7778 has no guard), so no corpus row moves today. DISCHARGE: a null test of a widened binding that refines per acquisition (the site whose result was just tested) or refuses rather than accuses, with fixtures and Lean parity; re-measure the row when the pins move past dafdf395f.",
+   "source": "docs/reports/cb-1-out-parameter-sink/README.md",
+   "recorded_by": "CB-1"
+  },
+  {
+   "id": "REFUSED-HAND-ON-WIDENED-BINDING",
+   "title": "Rule 5l's refused hand-on withdraws nothing for a widened binding outside rule 74q's store",
+   "why": "Found by CB-1: refused_operands::handed_sites reads only a handed place's targets, and the state join clears the targets of a binding it widens past eight sites (unknown). Rule 74q repairs the refused unsanctioned out-slot store only; a refused call, return, member store or other statement that hands on a widened binding still withdraws nothing, so the exit may accuse live sites the refused statement may have moved. DISCHARGE: census the refused hand-ons whose handed place is an unknown binding over the corpus, system and slice routes, then extend handed_sites to read an unknown binding as every live identity (74q's reading) with the measured withdrawals and Lean parity (QCore.RefusedHandOnCustody), or record that the census found none.",
+   "source": "docs/reports/cb-1-out-parameter-sink/README.md",
+   "recorded_by": "CB-1"
+  },
+  {
+   "id": "CUSTODY-BREAKAGE-HELPER-ADOPTION",
+   "title": "A same-unit helper that adopts its formal into the object it returns, released by a foreign destructor (object_from_variant / cfl_object_destroy)",
+   "why": "Source: the user's evaluation of 11 Fluent Bit processor leak findings (2026-12-14), row 6 (`copy_object`, plugins/processor_fts/fts_logs.c:953/963 at 26af7778b95). Card CB-3 (rule 74aa) made the call fail closed: `object_from_variant` (`obj->variant = v; return obj;`) publishes no summary, so `copy_object`, `result_object` and `empty_object` are Unknown on `call to uncontracted function object_from_variant` instead of a provisional leak. What remains is the positive reading, in two parts. (1) Body and call: a derived adoption summary for a body that stores an unrebound formal `q` into a pointer member `m` of the fresh result `R` it returns (the store on every path to every exit returning `R`, no exit returning NULL reachable from the store), consumed at the call as the inline store reads: the call's result site field-links the actual's identity at `m` (O04-B08), and the result's null edge drops the result's outgoing links so the actual stays with the caller (today `remove_null_site` removes only incoming links). The summary is withheld from the plain function map (rule 74a's hazard otherwise returns). (2) Destructor: `cfl_object_destroy` (lib/cfl/src/cfl_object.c:159-170) is declared `resource_released(o, nullable)` only, so releasing an object with a field-linked variant reports the variant as a residual (P-B08-SHALLOW; fixture `control_06`); its member release needs `quant live #o: cfl_object.variant |-> #released;` (C04.19.6, a declared assumption since the body frees `o`), edited in quirin-provider-cfl with `providers/contracts.py sync`, and a census of its callers before it lands, since a member-path declaration is withheld from the plain function map. DISCHARGE: both parts with Lean parity (the adoption reading equals the inline store reading at both edges of the result) and a measured narrow run at 26af7778b95 where `copy_object` is Safe and the controls metrics_add_kvlist and process_label_modification_kvlist_setting stay provisional Unsafe.",
+   "source": "docs/reports/cb-3-variant-adoption/README.md",
+   "recorded_by": "CB-3"
+  },
+  {
+   "id": "CUSTODY-BREAKAGE-SETTER-HANDOFF",
+   "title": "Read a rule-70 setter call handed the caller's own allocation as rule 38k's hand-off",
+   "why": "Since CB-4, a call set(ctx, p) to a same-unit setter whose derived summary is rule 70's path retention, handed a tracked identity p at a path holder below the caller's unrebound formal, is refused at the exit (retention-undecided) with the leak withheld: Unknown. The direct store ctx->m = p is rule 38k's hand-off (Safe under the stated premise mes_caller_slot) when H1-H3 hold. Fluent Bit processor_sampling's cb_init (sampling_probabilistic.c, sampling_tail.c) would still be Unknown under that reading, because settings is a call actual before the store (H2). DISCHARGE: read such a setter call as the store it performs under rule 38k's conditions and premise (the setter's body exactly the retained stores, every formal Borrowed), with Lean parity and controls; separately decide whether H2 admits a Borrowed call actual before the store.",
+   "source": "docs/reports/cb-4-vtable-exit-release/README.md",
+   "recorded_by": "CB-4"
+  },
+  {
+   "id": "CUSTODY-BREAKAGE-ERRNO-WRITE-SET",
+   "title": "No errno write-set is modelled: a leak between two disagreeing errno observations is refused, never decided",
+   "why": "Card CB-5 (gateway rule 5h, uncorrelated observations) refuses a leak whose acquisition is reached only on a `*F() != K` observation edge and whose exit only on a later `*F() == K` edge with no other reference to F between: the path needs a call between the reads to store K into errno, and no contract states which calls store into errno (libc/errno.qv is custody only; C11 7.5p3 lets library calls set it). Two consequences remain. (1) Fluent Bit's new_integer (plugins/processor_fts/fts_values.c, 26af7778b95, leak 1413 <- 1405/1409; the user's evaluation row 7) is Unknown, not Safe: Safe needs a stated premise that cfl_variant_create_from_uint64/_int64 (-> malloc) do not store ERANGE on success. (2) A genuine leak whose intervening call is documented to store K (strtol's ERANGE between the two reads) is refused the same way, Unknown rather than Unsafe. DISCHARGE: an errno write-set contract vocabulary (per declared callee: may store {values} / stores nothing on the success arm), read by the observation fact so that a call outside the write-set keeps the fact and one inside it opens it; matching audited Lean; the errno_correlation lock re-measured (refused_* to Safe only under a declared no-store premise, a strtol-between control to Unsafe) and new_integer re-measured at 26af7778b95.",
+   "source": "docs/reports/cb-5-errno-correlation/README.md",
+   "recorded_by": "CB-5-ERRNO-CORRELATION"
+  },
+  {
+   "id": "CUSTODY-BREAKAGE-ERRNO-REFUSAL-LINE",
+   "title": "The rule 5h observation-leak refusal names its acquisition by the preprocessed line",
+   "why": "Card CB-5's refusal text (legacy_observation_leak.rs `refusal`) embeds the Leak's acquisition_line, which is the gateway's preprocessed line: at Fluent Bit 26af7778b95 new_integer's two refusals read `leak of the line 25033 acquisition` / `25037`, while the base's leak leaves were presented as `fts_values.c:1405` / `:1409` (diagnostic_presentation maps Leak acquisition lines; an Unsupported description is not mapped). Presentation only: the verdict and the diagnostic's origin (fts_values.c:1413) are correct. DISCHARGE: carry the acquisition coordinate through presentation (a structured refusal field mapped like a Leak's, or the source coordinate in the text), re-sync the errno_correlation lock if its keys change, and re-measure new_integer.",
+   "source": "docs/reports/cb-5-errno-correlation/README.md",
+   "recorded_by": "CB-5-ERRNO-CORRELATION"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."
