@@ -97,5 +97,6 @@ See `gate.json` in this directory and the table below.
 | Step | Command | Exit | Notes |
 |---|---|---|---|
 | targeted | `gate_slot.py build -- cargo test -p qcore-compiler --test emitted_c_werror` (test link config) | 0 | 5 passed, 0 failed, the new test included; log `private/fq39/targeted.log` |
-| scoped card gate | `gate_scope.py --base 004c14071 --out private/gate` | TBD | |
+| scoped card gate | `gate_scope.py --base 004c14071 --out private/gate` at `17b50e8c6` | 0 | 6 steps: submodules 0, fmt 0, clippy-qcore-audit 0, clippy-qcore-compiler 0, python 0 (933 tests), rust-suite 0 (3 units, 12 passed: `rule_switch_entry_points`, `emitted_c_werror`, `proof_leg_digests`); no Lean step selected, no provider gate; log `private/fq39/gate.log` |
+| Windows-target Clippy | not run | n/a | the new test is `#[cfg(unix)]` like its helpers, so the Windows target compiles no new code |
 | LLP64 scan | `docs/development/windows-types.md` scan over `compiler/tests/emitted_c_werror.rs` | 0 | 0 counted, 0 found |
