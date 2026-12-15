@@ -210,6 +210,17 @@ def bodyEntry : Order → ForLoop → (Nat → Bool)
   | .firstPass, l => written (l.init ++ l.cond)
   | .conditionOrder, l => written (l.init ++ l.cond ++ l.inc)
 
+/-- The Rust walk reads the body from the entry state joined with the state
+after reading the increment from it (so a status or guard the increment
+invalidates stays invalidated for the later passes). For the written set
+that join is the entry state: the increment's writes reach no first pass. -/
+theorem body_entry_join_after_increment (l : ForLoop) :
+    (fun y => written (l.init ++ l.cond) y &&
+        (written (l.init ++ l.cond) y || written l.inc y)) = bodyEntry .firstPass l := by
+  funext y
+  simp only [bodyEntry]
+  cases written (l.init ++ l.cond) y <;> rfl
+
 /-- The body uses the walk admits, each paired with what the first pass ran
 before it: the initializer, the condition and the body ahead of it. The
 first pass runs the increment only after the body. -/
@@ -293,9 +304,10 @@ theorem walkEnd_sound (s : List Stmt) :
       · exact Or.inl h.1
       · exact Or.inl h.1
 
-/-- The walk's state where it reads the increment: the body's pass ends
-joined, and joined with the entry state (so it keeps every observation the
-previous order made there). -/
+/-- The walk reads the increment twice: from the entry state (so it keeps
+every observation the previous order made there) and from the body's pass
+ends joined. A use is admitted only if both readings admit it, which for the
+written set is the reading from their meet. -/
 def incrementEntry (l : ForLoop) (y : Nat) : Bool :=
   written (l.init ++ l.cond) y && walkEnd (written (l.init ++ l.cond)) l.body y
 

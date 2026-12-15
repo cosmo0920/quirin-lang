@@ -11,6 +11,7 @@ import QCore.Vectors.SourceReviewForIncrementOrderVectors
 #print axioms QCore.SourceReviewForIncrementOrder.continue_always_rejoins
 #print axioms QCore.SourceReviewForIncrementOrder.writes_append
 #print axioms QCore.SourceReviewForIncrementOrder.admittedUses_sound
+#print axioms QCore.SourceReviewForIncrementOrder.body_entry_join_after_increment
 #print axioms QCore.SourceReviewForIncrementOrder.body_use_dominated
 #print axioms QCore.SourceReviewForIncrementOrder.condition_order_admits_undominated
 #print axioms QCore.SourceReviewForIncrementOrder.first_pass_refuses_probe

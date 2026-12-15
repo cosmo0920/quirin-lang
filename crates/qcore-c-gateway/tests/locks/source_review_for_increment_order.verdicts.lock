@@ -8,7 +8,7 @@
       ],
       "entry": "subject",
       "rule_citation": null,
-      "source_sha256": "447032f843088d0e73c2abd3d5652bf0528b3bdf56fa1488b1279ede9afc67f3",
+      "source_sha256": "3a457ff885a76e638dc53b8b24317fbd735a923b93fc74f5373789d1342a8419",
       "verdict": "Unknown"
     },
     "control_do_continue_skips_write": {
@@ -19,7 +19,7 @@
       ],
       "entry": "subject",
       "rule_citation": null,
-      "source_sha256": "975527eb2ec208d61a419b932e7d705f2b21b3c99cbc821ec3cb678fdb0daa05",
+      "source_sha256": "99f9326b542c483fcba0964d4522ac0c6c1e1c9ece0f6758a8b7f18f7876487c",
       "verdict": "Unknown"
     },
     "control_for_break_skips_increment_write": {
@@ -30,7 +30,7 @@
       ],
       "entry": "subject",
       "rule_citation": null,
-      "source_sha256": "b160a56fb1c4d3e403340ffe3317a263fdb124fcee29663ed55abc6cf81e3e22",
+      "source_sha256": "7afdbb8690773d194436b006c73c7c22fcc3da77fc72a53bfbdba6143c25fa25",
       "verdict": "Unknown"
     },
     "control_for_continue_before_write_increment_use": {
@@ -41,7 +41,7 @@
       ],
       "entry": "subject",
       "rule_citation": null,
-      "source_sha256": "b6af2b19fdbf4a2cc44fa2a15c238d223d2e394c0ee8cd78a990778eab149d95",
+      "source_sha256": "36033e602709b0cc43b716606be8ae0d6b34fb88dcd0dd1a352be6669db72d26",
       "verdict": "Unknown"
     },
     "control_for_exit_after_condition_rewrite": {
@@ -52,7 +52,7 @@
       ],
       "entry": "subject",
       "rule_citation": null,
-      "source_sha256": "14bbb71475ff484c025e035abd79524d76488490971bcb385880d60ccd02a7b3",
+      "source_sha256": "24481e6a2663ac0cb40e1e6be9e716606dfdfbad1278d804746f250908c7b292",
       "verdict": "Unknown"
     },
     "control_for_increment_rewrites_witness": {
@@ -63,7 +63,18 @@
       ],
       "entry": "subject",
       "rule_citation": null,
-      "source_sha256": "891b5c9df8982ea23fc690c227b6bc240bacececab6a510c1cd8d0a84a4d9b85",
+      "source_sha256": "2bad125af1c298b663b1548cd9ec88c87aab1484559102718be919b52462d042",
+      "verdict": "Unknown"
+    },
+    "control_increment_call_invalidates_guard": {
+      "contracts": "relational_post",
+      "contracts_sha256": "f93349499de515f5cd9323c43a9d85de95f7bdd31e44116798ffec00a26e4313",
+      "diagnostics": [
+        "UninitializedCallArgument: argument 1 of use_int: initialization of automatic m is unproved"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "af88491a2eedd8c6189569481f516915e059a278c6f565528487b01eb88cad44",
       "verdict": "Unknown"
     },
     "control_increment_comma_write": {
@@ -74,7 +85,18 @@
       ],
       "entry": "subject",
       "rule_citation": null,
-      "source_sha256": "0ed8fde0bab30a8e3ef83e5f28a3fdcd96b63223ba4455c29df9bad5bfb7e94d",
+      "source_sha256": "1c2a216b31156c0dc5c32d316b4e79c30eb7e5615ea585bc4ec10c302dd90438",
+      "verdict": "Unknown"
+    },
+    "control_increment_records_status": {
+      "contracts": "relational_post",
+      "contracts_sha256": "f93349499de515f5cd9323c43a9d85de95f7bdd31e44116798ffec00a26e4313",
+      "diagnostics": [
+        "UninitializedCallArgument: argument 1 of use_list: initialization of automatic l is unproved"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "422294e815bf0ad7ebd7e207167bf97611361cd8f2c6f6e4b419f0093b2022b4",
       "verdict": "Unknown"
     },
     "control_increment_write_body_use": {
@@ -85,7 +107,7 @@
       ],
       "entry": "subject",
       "rule_citation": null,
-      "source_sha256": "c9bde08537cf8572dded718df8416617552a12ea22a51bd1cd9634fa0934fa6d",
+      "source_sha256": "6c31ec6436f6f55fe346ae720d4507f323d7fdd6b6591b73fd6809b16d091fd8",
       "verdict": "Unknown"
     },
     "control_nested_increment_write": {
@@ -96,7 +118,7 @@
       ],
       "entry": "subject",
       "rule_citation": null,
-      "source_sha256": "b73ce7e60b4a22c774954a65d7bba35b8c6a2a06be0261bff67ae3fdec448c3c",
+      "source_sha256": "5553df188649ca5a1f38dca0202bdbc7892a8df6b6efb0f55220b7e0326200d8",
       "verdict": "Unknown"
     },
     "control_while_continue_rewrites_witness": {
@@ -107,7 +129,7 @@
       ],
       "entry": "subject",
       "rule_citation": null,
-      "source_sha256": "0c9f35556a7931dc3f569a2c572a05d16b1729667eea5476834d4a2b966cc3e4",
+      "source_sha256": "1b53815c34ba4c527ecb52373e17a29b54419cbf937805e2ae6bda554000ae71",
       "verdict": "Unknown"
     },
     "honest_body_write_then_use": {
@@ -116,7 +138,7 @@
       "diagnostics": [],
       "entry": "subject",
       "rule_citation": null,
-      "source_sha256": "ec8280d7ff10a5531acccd5c096be55fc7bc2d5568267a820b41b2e7a1c7119d",
+      "source_sha256": "f9818cd3ed8f52a4d45e264639d2064a6f574aff2b53ec94a695baab57b69bfd",
       "verdict": "Safe"
     },
     "honest_condition_write": {
@@ -125,7 +147,7 @@
       "diagnostics": [],
       "entry": "subject",
       "rule_citation": null,
-      "source_sha256": "f1cbfee20dafb396a6ac498af93decc58274bfb811d4d46542de75bf30143678",
+      "source_sha256": "dbc716202cdc3bf2dc0987ea5226f3c32be2f6c5da9650818c92a004fdb7876b",
       "verdict": "Safe"
     },
     "honest_continue_after_body_write": {
@@ -134,7 +156,7 @@
       "diagnostics": [],
       "entry": "subject",
       "rule_citation": null,
-      "source_sha256": "bb02ea96aed2399563cc56682808cbb962a3835344b84b09601e2e573c3998cd",
+      "source_sha256": "075ad6c4818d306b0a57c29146d01d286625372b934910e5378f1b48f9a94def",
       "verdict": "Safe"
     },
     "honest_do_continue_after_write": {
@@ -143,7 +165,7 @@
       "diagnostics": [],
       "entry": "subject",
       "rule_citation": null,
-      "source_sha256": "921e4d8e9f3a6740c08db804c035a7e69edddfff1ccf780b21647dc3d877f878",
+      "source_sha256": "886000e46019a8adf1ff344306d73405be21ba813ac215a8d0c5ca5fd4c4e682",
       "verdict": "Safe"
     },
     "honest_initializer_write": {
@@ -152,7 +174,7 @@
       "diagnostics": [],
       "entry": "subject",
       "rule_citation": null,
-      "source_sha256": "afa7bba3cbca868d3ef30b592f8ccb8395969e92a1203dc9b2be49b769a8b983",
+      "source_sha256": "291bab3f53459a852534c0fc992a5f923822b5823d1d35afd2f4775a92f473b4",
       "verdict": "Safe"
     },
     "honest_status_inside_for_body": {
@@ -161,7 +183,7 @@
       "diagnostics": [],
       "entry": "subject",
       "rule_citation": null,
-      "source_sha256": "60578581a26108c9e9acf8e9ad81a2d05bf1f5859a750ec02677421bb23f085d",
+      "source_sha256": "b40e9454f475c2ec3a750c2124a2f5e8933f28a66d5cb476c9333d8b382969db",
       "verdict": "Safe"
     },
     "honest_write_before_loop_increment_use": {
@@ -170,7 +192,7 @@
       "diagnostics": [],
       "entry": "subject",
       "rule_citation": null,
-      "source_sha256": "e2fd627af6c0534930002f74d33fb953e71b3ef1590fab1c9265e40d46cd5426",
+      "source_sha256": "28723f2d39b46d3c4ec9b03bc829e77c0ea535ee406b096b292a75b7bfe136e5",
       "verdict": "Safe"
     }
   },

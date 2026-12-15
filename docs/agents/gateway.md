@@ -6113,9 +6113,13 @@ own anchor here.
     rule 11rb's loop-entry drop, the condition variable, `cond`, `body`, then
     `inc`: the increment's writes reach only later passes, whose state the
     first pass's already bounds, so `int x; for (i = 0; i < n; x = 1) {
-    use(x); i++; }` keeps `x` missing. The increment is read from the body's
-    end joined with the state at the condition test, so it keeps every
-    observation the previous order made there. (2) **Pass ends.** A
+    use(x); i++; }` keeps `x` missing. The body is read from the state at
+    the condition test joined with the state after reading the increment from
+    it, so a status or guard the increment may invalidate (`mutate(c)`, `r =
+    f(&x)`) stays invalidated for the later passes while its writes leave the
+    missing set alone; that reading keeps every observation the previous
+    order made in the increment, which is read again from the body's end
+    joined with every `continue`. (2) **Pass ends.** A
     `continue` (`ContinueStmt`, through any `switch`) joins its state into
     the loop's `continue_exit`; a fall-through or `continue` reaches a
     `for`'s increment and a `while`'s or `do`'s condition, a `break` the exit
@@ -6137,7 +6141,7 @@ own anchor here.
     first pass reaching it; a `do` exit without the `continue` join admits an
     unwritten variable), bound by `tests/vectors/loop_walk_order.vectors.json`;
     controls in `tests/source_review_for_increment_order.rs` (7 honest shapes,
-    10 controls, pinned by its verdict lock);
+    12 controls, pinned by its verdict lock);
     [report](../reports/source-review-for-increment-order/README.md).
 
 <a id="constraint-12c"></a>

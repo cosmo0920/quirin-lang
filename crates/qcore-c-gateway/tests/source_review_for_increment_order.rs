@@ -52,6 +52,8 @@ int rp_open_list(const char *name, char **out);
 void use_list(char *l);
 void use_int(int v);
 int other(void);
+struct ctx { const char *limit; };
+void mutate(struct ctx *c);
 "#;
 
 fn honest() -> Vec<(&'static str, &'static str)> {
@@ -149,6 +151,20 @@ fn controls() -> Vec<(&'static str, &'static str)> {
             "for_increment_rewrites_witness",
             "void subject(const char *n, int k) { char *l; int r = rp_open_list(n, &l); \
              for (; k > 0; r = other()) { if (r == 0) { use_list(l); } k--; } }",
+        ),
+        // A later pass runs the increment's call before the body, so the
+        // guard `c->limit` no longer vouches for `m`.
+        (
+            "increment_call_invalidates_guard",
+            "void subject(struct ctx *c, int n) { int i; int m; \
+             if (c->limit) { m = 100; } \
+             for (i = 0; i < n; mutate(c), i++) { if (c->limit) { use_int(m); } } }",
+        ),
+        // The first pass tests `r = 0`, not the increment's call.
+        (
+            "increment_records_status",
+            "void subject(const char *n, int k) { char *l; int r = 0; \
+             for (; k > 0; r = rp_open_list(n, &l)) { if (r == 0) { use_list(l); } k--; } }",
         ),
         (
             "while_continue_rewrites_witness",
@@ -290,7 +306,7 @@ fn verdict_lock_matches() {
             messages,
         );
     }
-    assert_eq!(session.len(), 17);
+    assert_eq!(session.len(), 19);
     session.verify_or_emit(include_str!(
         "locks/source_review_for_increment_order.verdicts.lock"
     ));

@@ -722,13 +722,19 @@ impl Review<'_> {
                 // The state at the first condition test.
                 let entry = state.clone();
                 let saved = self.enter_loop();
+                // A later pass starts after the increment. Reading it from the
+                // entry state keeps every observation the condition-order walk
+                // made there, and joining its result into the body's state
+                // keeps every status and guard it may invalidate invalidated;
+                // its writes reach no first pass, and the join keeps the
+                // entry's missing set.
+                let mut after_increment = entry.clone();
+                self.walk(increment, &mut after_increment);
+                state.join(after_increment);
                 self.walk(body, state);
                 // A fall-through or a `continue` reaches the increment; a
                 // `break` skips it.
                 let break_exit = self.leave_loop(LoopKind::For, saved, state);
-                // The increment is also read from the entry state, so it keeps
-                // every observation the condition-order walk made there.
-                state.join(entry.clone());
                 self.walk(increment, state);
                 // The loop exits at a condition test; `before` keeps the
                 // post-loop state no stronger than the previous walk's.
