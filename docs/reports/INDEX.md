@@ -848,6 +848,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq10-integration](fq10-integration/README.md) | FQ10-INTEGRATION: FQ-40 to FQ-44 and ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING |
 
+| [fq11-integration](fq11-integration/README.md) | FQ11-INTEGRATION: FQ-45 to FQ-49 and the loader_abi LLP64 fixture |
+
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |
 
 | [fq3-integration](fq3-integration/README.md) | FQ3-INTEGRATION: five named follow-ups (FQ batch 3) |

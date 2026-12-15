@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1120
+  "named_followups": 1118
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -6829,11 +6829,11 @@
   "note": "providers/ is a separate Cargo workspace, excluded from the core workspace; P01 verified empirically that the core workspace builds and passes its full suite with providers/ moved out of the tree."
  },
  "validation": {
-  "note": "Landing integrate/fq10 (FQ-40..FQ-44, ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING). USER DECISIONS 2026-12-13/15: \"Use Claude subagents for the remaining cards up to 5 cards\"; \"Land it when the gate passes and clean up\"; \"Next 25 from queue\"; 2026-12-16 \"Fix the unsigned long to __SIZE_TYPE__\" (separate branch). Merged with --no-ff onto main a93db4269; rules/12t.md resolved by hand; qcore-schemas 32.0.0; integration fix 70a4dcb81 (FQ-34 descriptor refusals kept Unknown, outside FQ-41's user decision; RETENTION-DESCRIPTOR-UNDECIDED-PENDING registered). Amendments applied in merge order. Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on 8826a6f92 (raw record private/fq10-gates/full/gate.json): Rust 791 units / 837 summaries, 11407 passed, 0 failed, 25 ignored; provider tests 228 passed, 0 failed, 1 ignored; provider fmt, Clippy, package build/verify exit 0; fmt, Clippy and both reevaluation examples exit 0; Lean 685 audits; Python 933 tests with the one expected Lean-count matrix failure, rerun on the records tip with QUIRIN_LANDING_GATE=1 after regenerating the matrix. land.py publish is owed.",
-  "workspace_tests": 11407,
+  "note": "Landing integrate/fq11 (FQ-45..FQ-49, loader_abi LLP64 fixture). USER DECISIONS 2026-12-13/16: \"Use Claude subagents for the remaining cards up to 5 cards\"; \"Land it when the gate passes and clean up\"; \"Next 25 from queue\"; \"Fix the unsigned long to __SIZE_TYPE__\". Merged with --no-ff onto main 448d9daaf; integration fix in cdb88e888/185aed421 (FQ-47's settled check inside FQ-40's two_phases before the second phase is published, with test an_unsettled_second_phase_publishes_no_report; rule 10g both amendments). Provider files unchanged by integration; pins in force. Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on 185aed421 (raw record private/fq11-gates/full/gate.json): Rust 792 units / 838 summaries, 11428 passed, 0 failed, 25 ignored; provider tests 228 passed, 0 failed, 1 ignored; provider fmt, Clippy, package build/verify exit 0; fmt, Clippy and both reevaluation examples exit 0; Lean 687 audits; Python 933 tests with the one expected Lean-count matrix failure, rerun on the records tip with QUIRIN_LANDING_GATE=1 after regenerating the matrix. land.py publish is owed.",
+  "workspace_tests": 11428,
   "provider_tests": 228,
   "python_evidence_validator_tests": 933,
-  "lean_audits": 685,
+  "lean_audits": 687,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -6858,6 +6858,7 @@
    "AuditBitwise.lean",
    "AuditBodyClauseStanding.lean",
    "AuditBooleanConditionProfile.lean",
+   "AuditBorrowInsertedChild.lean",
    "AuditBorrowLiveness.lean",
    "AuditBorrowedActualArrayDecayAndScalarCast.lean",
    "AuditBorrowedActualNullRoot.lean",
@@ -7122,6 +7123,7 @@
    "AuditLayoutExtents.lean",
    "AuditLedgerLoop.lean",
    "AuditLedgerRoute.lean",
+   "AuditLedgerSignedness.lean",
    "AuditLexicalClosureNestedAssignment.lean",
    "AuditLibcCallbackPremise.lean",
    "AuditLibcReadingPremises.lean",
@@ -7525,9 +7527,9 @@
   "reevaluation_followup_exit": 0,
   "cargo_fmt": "clean",
   "cargo_clippy": "clean",
-  "standing_gate": "full landing gate on 8826a6f92 (base 56f0bf31b): Rust 791 units, 11407 passed, 0 failed, 25 ignored; providers 228 passed, 1 ignored; Lean 685 audits; Python 933 with the expected Lean-count matrix failure, rerun after regeneration; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
+  "standing_gate": "full landing gate on 185aed421 (base 56f0bf31b): Rust 792 units, 11428 passed, 0 failed, 25 ignored; providers 228 passed, 1 ignored; Lean 687 audits; Python 933 with the expected Lean-count matrix failure, rerun after regeneration; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
   "full_language_conformance": false,
-  "measurement_provenance": "integrator_supplied (docs/reports/fq10-integration/integration/gate.json)"
+  "measurement_provenance": "integrator_supplied (docs/reports/fq11-integration/integration/gate.json)"
  },
  "named_followups": [
   {
@@ -8575,13 +8577,6 @@
    "id": "LEGACY-CFG-NODE-FIXTURES-SPELL-EVERY-FIELD",
    "title": "Every LegacyCfgNode test fixture spells every field, so each new field breaks sibling cards at integration",
    "why": "MEASURED by card STABILITY-REEVAL-3 (wave 38), step 3, from the 797661f3 integration failure: three fixtures in crates/qcore-c-gateway/src/legacy_joined_provenance.rs (:553, :598, :973) and one in legacy_recursion.rs (:432) build LegacyCfgNode in a local closure that lists every field, and LegacyCfgNode has neither a constructor nor a Default. SCALAR-ROUTE-EXIT-EDGE added loop_exit_edge; JOINED-PROVENANCE-ROUND-BOUND's new fixture, written against the old struct, compiled green on its own base and red at the merge with no textual conflict, and the integrator added `loop_exit_edge: None,` by hand. The field is unread by the module under test (rg finds only the three fixture literals in legacy_joined_provenance.rs; derive/iterate read successors only), so the value was immaterial and the close's 'no residual' verdict stands for the edit. The mechanism is not discharged: the next field added to LegacyCfgNode reproduces it. DISCHARGE: a LegacyCfgNode::plain(successors) constructor (or Default) in the gateway crate that the fixtures use, so a new field has one home; OR a recorded decision that the integration gate is the intended catch.",
-   "source": "docs/reports/archive/language-and-tooling/stability-reeval-3/README.md",
-   "recorded_by": "STABILITY-REEVAL-3"
-  },
-  {
-   "id": "CALL-FRAMES-NO-SOURCE-FIXTURE",
-   "title": "No C-text fixture ties the call-frame allow-list's construction to the arm it feeds",
-   "why": "MEASURED by card STABILITY-REEVAL-3 (wave 38) through a read-only sub-audit, re-verified: the poisoned arm names.retain(|name| preserved.contains(name)) in Facts::step's ContractCall arm (crates/qcore-c-gateway/src/legacy_joined_provenance.rs:153-155) receives preserved = cfg.conditional_names from outgoing (:226), which re-applies the identical membership at :227-229, so deleting the retain changes no derive result and only the direct step test a_call_forgets_a_name_the_frame_list_does_not_carry (:893) goes red - which is what CALL-FRAMES-ALLOWLIST-LOCAL-ONLY already records accurately. The spared arm is not vacuous (restoring the pre-card clear() fails :870 and :969). What no test does is tie the allow-list's CONSTRUCTION - unique_local_names intersected with frame_protected_locals minus formals at legacy_c.rs:1839-1844, called from :1972-1973, derive at :6411 - to the arm through analyze_unrestricted_c11: no C-source fixture in crates/qcore-c-gateway/tests, compiler/tests or legacy_c.rs drives a local surviving an intervening contracted call end to end. DISCHARGE: one C-text fixture test in which a local p survives an intervening contracted call and an address-taken twin does not, red when legacy_c.rs:1840-1844 is widened.",
    "source": "docs/reports/archive/language-and-tooling/stability-reeval-3/README.md",
    "recorded_by": "STABILITY-REEVAL-3"
   },
@@ -9988,8 +9983,8 @@
   {
    "id": "W45-FB-CROSS-UNIT-USER-PREMISES",
    "title": "Two counted-user declarations are applied in the output unit as cross-unit premises no analysed body checks there",
-   "why": "`flb_output_thread_pool_flush` (`resource_user_neutral`, body in src/flb_output_thread.c, outside the system selection) is never checked in the slice; `flb_task_retry_destroy` (`resource_released(retry, nonnull)`, `resource_user_neutral`) is checked in src/flb_task.c, where its neutral clause is undecided because `flb_sched_request_invalidate` is uncontracted. OR-7's refutation rests on the first, OR-1's on the second (through the derived neutrality of `flb_output_task_queue_enqueue`). Both bodies were read at 046accf6 and change no user count. DISCHARGE: add flb_output_thread.c to a selection and declare or derive the neutrality of flb_sched_request_invalidate and flb_task_clear_route_retry_context, so both clauses hold where their bodies are analysed. RE-SCOPED by W45-REFUTED-CONTRACT-WITHDRAWAL (2026-09-26, contract spec C06.4, gateway constraint 10g): both declarations are now named in every run's `refuted_contracts` terms as unchecked, not refuted — `flb_task_retry_destroy`'s neutral clause is undecided where its body is analysed and `flb_output_thread_pool_flush` has no analysed body — so they stay applied as declared premises. Their only consumers in the slice are the two refutations (OR-1, OR-7), which are provisional Unsafe candidates on the OR functions' own rows; no Safe rests on either, and every caller of the two OR functions is now held Unknown (`contract-refuted-by-body`). Discharge condition unchanged; the general residual (unchecked declarations of analysed bodies applied as trusted premises) is W45-UNCHECKED-DECLARATIONS-TRUSTED.",
-   "source": "docs/reports/archive/waves-40-47/w45-fb-retry-lifetime/README.md",
+   "why": "`flb_output_thread_pool_flush` (`resource_user_neutral`, body in src/flb_output_thread.c, outside the system selection) is never checked in the slice; `flb_task_retry_destroy` (`resource_released(retry, nonnull)`, `resource_user_neutral`) is checked in src/flb_task.c, where its neutral clause is undecided because `flb_sched_request_invalidate` is uncontracted. OR-7's refutation rests on the first, OR-1's on the second (through the derived neutrality of `flb_output_task_queue_enqueue`). Both bodies were read at 046accf6 and change no user count. DISCHARGE: add flb_output_thread.c to a selection and declare or derive the neutrality of flb_sched_request_invalidate and flb_task_clear_route_retry_context, so both clauses hold where their bodies are analysed. RE-SCOPED by W45-REFUTED-CONTRACT-WITHDRAWAL (2026-09-26, contract spec C06.4, gateway constraint 10g): both declarations are now named in every run's `refuted_contracts` terms as unchecked, not refuted — `flb_task_retry_destroy`'s neutral clause is undecided where its body is analysed and `flb_output_thread_pool_flush` has no analysed body — so they stay applied as declared premises. Their only consumers in the slice are the two refutations (OR-1, OR-7), which are provisional Unsafe candidates on the OR functions' own rows; no Safe rests on either, and every caller of the two OR functions is now held Unknown (`contract-refuted-by-body`). Discharge condition unchanged; the general residual (unchecked declarations of analysed bodies applied as trusted premises) is W45-UNCHECKED-DECLARATIONS-TRUSTED. AMENDED (FQ-49): the flb_output_thread_pool_flush half no longer exists as stated. The three-formal resource_user_neutral declaration was removed, because the source has had one struct flb_output_dispatch * formal since Fluent Bit 20116090a, and the current form is a C04.13 disposition in flb_output_thread.qv that is ABI-withdrawn at 046accf6. A fresh run of the 046accf6 slice therefore sees that call uncontracted, so OR-7's refutation loses this premise (movement only towards Unknown). The flb_task_retry_destroy half is unchanged.",
+   "source": "docs/reports/archive/waves-40-47/w45-fb-retry-lifetime/README.md, docs/reports/fq-49-fb-thread-pool-flush-signature-drift/README.md",
    "recorded_by": "W45-FB-RETRY-LIFETIME"
   },
   {
@@ -10299,13 +10294,6 @@
    "id": "CHECKPOINT-TWO-PHASE-RESUME-NEVER-REUSES",
    "title": "Both phases of a checkpointed two-phase run write the same .qo paths, so a resumed run with a non-empty table reuses nothing",
    "why": "MEASURED by card STABILITY-REEVAL-5 (wave-45 close, base 8c1f15eb) by reading crates/qcore-audit/src/checkpoint_run.rs:117 (path = directory/label.qo) and current_route.rs:273-279 (checkpoint_run::run called twice with the same options): phase 2 overwrites phase 1's seals, so on --resume each phase finds the other's table digest and recomputes. docs/development/audit-checkpoints.md:134-136 ('a resumed second phase reuses only groups sealed under the same table') is true only vacuously. Cost, not soundness. DISCHARGE: phase-qualified checkpoint paths with a test showing phase-2 reuse on a no-change resume under a non-empty table, or the document corrected. AMENDED (DOCS-COMPACT-9, wave-45 close): docs/development/audit-checkpoints.md now states the measured behaviour (both phases seal to <dir>/<label>.qo, so a resumed run under a non-empty table reuses no group). Kept open at the integrator's direction: the reuse loss is a code defect, and the phase-qualified paths with their test remain the discharge.",
-   "source": "docs/reports/archive/language-and-tooling/stability-reeval-5/README.md",
-   "recorded_by": "STABILITY-REEVAL-5"
-  },
-  {
-   "id": "REFUTED-TABLE-FIXPOINT-UNCHECKED",
-   "title": "Rule 10g's second phase is not checked to publish no refutation outside the table it applied",
-   "why": "MEASURED by card STABILITY-REEVAL-5 (wave-45 close, base 8c1f15eb): the premise 'a held call can only make a refutation undecided, never create one' is stated unproved (docs/agents/gateway.md:877-879; crates/qcore-audit/src/refuted_contracts.rs:177-183); run_two_phases (:108-125) stops after phase 2, the checkpoint route discards phase 2's own table (current_route.rs:279 `.map(|(failed, _)|`), and the section only publishes published_refutations_sha256 beside table_sha256 (:215-218). The Lean model's `refutes` does not depend on the table (RefutedContractWithdrawal.lean:155-157). If the premise failed, a declaration refuted only in phase 2 would keep serving callers, possibly as Safe. DISCHARGE: after phase 2 the route checks published refutations are a subset of the applied table and otherwise iterates (bounded, Unknown past the bound) or refuses the run, with a fixture or a Lean theorem bound to the rule.",
    "source": "docs/reports/archive/language-and-tooling/stability-reeval-5/README.md",
    "recorded_by": "STABILITY-REEVAL-5"
   },
@@ -11980,13 +11968,6 @@
    "title": "Rule 12y ends a borrow at every call or store outside its family",
    "why": "Registered by SLOT-MOVE-AND-INTERIOR-BORROW (gateway rule 12y; corpus 66910c10 686fca16 846/9/3,979 -> 52d14db1 872/9/3,953, base 6cbcc4e9c; system 87/4/357 no row moves; slice 45/1/354/4 Pending, leaves only). Without a read/write distinction for borrowed positions or a may-alias reading of other pointer actuals, a borrowed result ends at any call or store that names something outside the borrow's family (a declared scalar excepted) and at any actual the reader does not name, so a use after an unrelated call is refused. Size: 35 `interior-borrow-ended` leaves in 4 rdkafka_partition.c functions (rd_kafka_topic_partition_list_update 21, _update, _ensure_toppar, _list_add0), none otherwise decided. DISCHARGE: a declared read-only (non-mutating) position or a frame clause for the callees involved, with the ending rule narrowed and Lean. AMENDED by FB-RETRY-LIFECYCLE-CONTRACTS (fluent-bit-system route at 046accf6, base 56584db0b -> tip 45a17a70c): declaring flb_output_name and flb_input_name with resource_return_borrowed_from(ins, nullable) adds 299 interior-borrow-ended leaves in seven Unknown rows where the name is used after a later call naming the instance (metrics_append_input 96, handle_output_event 96, flb_output_init_all 64, input_chunk_append_raw 22, update_logs_tag_records_metrics 11, record_retry_failure_metrics 8, handle_dlq_if_available 2); every one of those rows has other refusals, none is otherwise decided.",
    "source": "docs/reports/archive/language-and-tooling/slot-move-and-interior-borrow/README.md, docs/reports/fb-retry-lifecycle-contracts/README.md",
-   "recorded_by": "SLOT-MOVE-AND-INTERIOR-BORROW"
-  },
-  {
-   "id": "BORROW-CREATED-INSERTED-CHILD",
-   "title": "A child fetched or created and inserted through other calls is not a validated borrow",
-   "why": "Registered by SLOT-MOVE-AND-INTERIOR-BORROW (rule 13a). get_or_create_external_metadata_kvlist (three definitions: cmt_decode_opentelemetry.c, ctraces tests, flb_opentelemetry_metrics.c static) returns a child fetched with cfl_kvlist_fetch or created with cfl_kvlist_create and inserted with cfl_kvlist_insert_kvlist (a custody-taking insert, rule 12s); rule 13a's structural check reads member chains and a call result stored into a member, not a child reached through another accessor or handed to an insert, so it is not declared. Size: 2 functions alone (20 leaves / 7 functions). DISCHARGE: cfl_kvlist_fetch declared as a borrowed result and the body check extended to a disposition-transferred child, measured. AMENDED (CFL-MPACK-EXTERNAL-DECLARATIONS, 2026-11-05): the first half of the discharge is done. cfl_kvlist_fetch is declared resource_return_borrowed_from(list, nullable) in quirin-provider-cfl cfl/sds_lifetime.qv (body lib/cfl/src/cfl_kvlist.c:681-696, :525-545; pinned at 66910c10, 046accf6 and 34155955). The body-check extension to a disposition-transferred child stays open.",
-   "source": "docs/reports/archive/language-and-tooling/slot-move-and-interior-borrow/README.md, docs/reports/archive/contracts-and-premises/cfl-mpack-external-declarations/README.md",
    "recorded_by": "SLOT-MOVE-AND-INTERIOR-BORROW"
   },
   {
@@ -14567,13 +14548,6 @@
    "recorded_by": "FB-BACKLOG-ACCOUNTING"
   },
   {
-   "id": "FB-LEDGER-SIGNEDNESS-SITES",
-   "title": "Two backlog signedness sites rest on premises: a dead size_t < 0 test and a size_t/ssize_t eviction requirement",
-   "why": "Card FB-BACKLOG-ACCOUNTING: sb.c:317-324 stores cio_chunk_get_real_size's ssize_t in a size_t, so its '< 0' test is always false and the -1 arm (unknown store type, cio_chunk.c:360) would charge SIZE_MAX (premise P-LEDGER-STORE-TYPE); sb_release_output_queue_space (sb.c:549-575) compares size_t released_space with ssize_t *required_space, correct only for a positive requirement, which its caller establishes (flb_input_chunk.c:1127). Recorded readings, not defect claims. DISCHARGE: checked readings of both conversions (store-type premise and caller precondition) against the pinned bodies.",
-   "source": "docs/reports/fb-backlog-accounting/README.md",
-   "recorded_by": "FB-BACKLOG-ACCOUNTING"
-  },
-  {
    "id": "G1-EXCLUDED-CAPABILITIES-WITHOUT-CHECKER",
    "title": "EventTraces, Concurrency and TranslationUnitProjection have no core witness checker, so no certificate exists for them",
    "why": "G1-CLOSURE-FORMULAS: G1's closure covers CoreCertificates only for capabilities with a registered trusted-core WitnessChecker (ResourceContracts, ChunkLifecycle, ObservationHooks). Every v2 request for EventTraces, Concurrency or TranslationUnitProjection is Unknown (QP016, check_evidence_v2), and every v1 request is Unknown (QP009, check_evidence). That is containment, not verification. REEVALUATION_SPEC §6 and §9 G2 require a versioned capability-specific relation check(program, profile, assumptions, witness) with a proof that an accepted witness entails the property. DISCHARGE: a trusted-core checker per capability with its core-derived inventory, a positive and a negative control through verify_v2, and Lean parity; or a recorded decision that the capability stays uncertifiable.",
@@ -14935,12 +14909,6 @@
    "source": "docs/reports/fb-plugin-chunk-lifecycle-audit/census.md"
   },
   {
-   "id": "FB-THREAD-POOL-FLUSH-SIGNATURE-DRIFT",
-   "title": "flb_output_thread_pool_flush's declaration keeps a 1a9b0d532 identity across a signature change",
-   "why": "task_users.qv declares flb_output_thread_pool_flush(task, out_ins, config) borrowed x3, and the provider lock carries a 1a9b0d532 identity for it, but at 1a9b0d532 the function takes one struct flb_output_dispatch * (flb_output_thread.c:669). The module header says the declared-ABI check withdraws a mismatched declaration; confirm it does at 1a9b0d532 and re-pin or re-declare (provider locks were out of this card's scope while PIN-LIVE-ROUTE-REVISIONS ran).",
-   "source": "docs/reports/fb-plugin-chunk-lifecycle-audit/census.md"
-  },
-  {
    "id": "CHUNK-LIFECYCLE-COMPOSITION-ON-ROUTES",
    "title": "The nine-leg chunk lifecycle composition runs on no audit route",
    "why": "pinned_lifecycle.rs, qcore_verification::chunk_lifecycle_coverage and qcore_core::chunk_lifecycle (W42/W43: 0 Safe / 96 Unknown, nine legs outstanding per row) are invoked only from compiler/tests/chunk_lifecycle_coverage.rs and compiler/tests/unit/pinned_lifecycle.rs over vendored 66910c10 units; neither the current, function-linker nor pinned route computes or publishes a lifecycle leg. Related: CHUNK-LIFECYCLE-COMPOSITION-FIXTURE-BOUND.",
@@ -15291,6 +15259,26 @@
    "title": "The verdict movement of rd_kafka_error_new_v's callers after its va_list declaration agrees is unmeasured",
    "why": "FQ-44 made rd_kafka_error_new_v's declaration agree in all 58 librdkafka units (declared-ABI census, Fluent Bit 046accf6), so its contract (borrowed code/fmt/ap, owned nullable result) is now in force at every call site where it was withdrawn before. The card measured the census only: the four callers ABI-DUPLICATE-TYPEDEF-READING named (rd_kafka_error_new, rd_kafka_error_new_fatal, rd_kafka_error_new_retriable, rd_kafka_error_new_txn_requires_abort) and every other caller were not re-run on a route because the shared audit queue was busy. DISCHARGE: an opt-in current route run on the merged tip against its base, reporting every row that moves with its attribution (Unknown -> Safe where the contract discharges the obligation, a leak candidate where a caller drops the owned result), and no Safe -> non-Safe move left unexplained.",
    "source": "docs/reports/fq-44-abi-duplicate-typedef-reading/README.md"
+  },
+  {
+   "id": "BOUNDS-REFUTED-TABLE-FIXPOINT-UNCHECKED",
+   "title": "Rule 14h's second phase is not checked to publish no bounds refutation outside the bounds table it applied",
+   "why": "MEASURED by card FQ-47 (base 24d4db098): refuted_contracts::run_two_phases_with_bounds now refuses a phase two whose custody refutations fall outside the applied custody table (refuted_contracts::settled), but the bounds table (bounds_of, installed by bounds_selection::apply_refutation_table) gets no analogous check: a bounds declaration refuted only in phase two would keep serving its callers. Not checked by FQ-47 because whether phase two may legitimately report bounds refutations outside the applied set is unmeasured. DISCHARGE: measure bounds_of on phase-two results over the corpus, then refuse (or iterate boundedly) when it is not a subset of the applied bounds table, with Lean parity in QCore.BoundsTransport and controls.",
+   "source": "docs/reports/fq-47-refuted-table-fixpoint-unchecked/README.md",
+   "recorded_by": "FQ-47"
+  },
+  {
+   "id": "BORROW-NESTED-CHILD-CALL",
+   "title": "A borrowed-result call whose parent actual is itself a live borrow ends that borrow, and a whole-call return of a borrowed result is unmodelled",
+   "why": "Measured by FQ-48 on route G (verdict lock slot_move_interior_borrow, cases external_metadata_chain_tip and external_metadata_owned_root_released_last) over the production get_or_create_external_metadata_kvlist and cfl_kvlist_fetch declarations: `metrics = get_or_create_external_metadata_kvlist(otlp, \"metrics\")` and `cfl_kvlist_fetch(otlp, \"k\")` end the borrow `otlp` at the call (interior-borrow-ended at its next use), and `return get_or_create_external_metadata_kvlist(metrics, name);` reads as an unmodelled call in the return expression. get_or_create_metric_metadata_context and get_or_create_data_point_metadata_context (cmt_decode_opentelemetry.c) and their flb_opentelemetry_metrics.c twins have this shape. DISCHARGE: rule 12y reads a borrowed-result call on a borrow b as a sub-borrow in b's family (C04.3.4 rule 3: b stays valid, siblings end), and a whole-call return of a borrowed result forwards the Borrowed extent (C04.3.4 rule 5), with Lean parity in QCore.InteriorBorrow and controls; then measure these rows.",
+   "source": "docs/reports/fq-48-borrow-created-inserted-child/README.md",
+   "recorded_by": "FQ-48"
+  },
+  {
+   "id": "PIN-RECORDS-ABI-DISAGREEING-DECLARATION",
+   "title": "quirin-audit pin records an identity for a declaration the declared-ABI check withdraws at the pinned revision",
+   "why": "FQ-49 found flb_output_thread_pool_flush pinned at 26af7778 with a three-formal contract over a one-formal prototype: pin hashes the source sites and the contract text independently and never compares the declared arity or types with the prototype it hashes. This is fail-closed at audit time (the declared-ABI check withdraws the declaration, abi-arity-disagreement), but the lock records a review that could not have passed, and a stale declaration can sit in force-by-pin indefinitely. Whether other lock entries drift the same way was not measured. DISCHARGE: pin (and pin --check) runs the declared-ABI comparison of each pinned declaration against the header/definition prototype at the reviewed revision and refuses or flags a disagreement, with a census of the current locks and a negative control.",
+   "source": "docs/reports/fq-49-fb-thread-pool-flush-signature-drift/README.md"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."

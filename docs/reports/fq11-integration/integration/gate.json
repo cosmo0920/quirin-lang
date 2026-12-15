@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/fq11 (FQ-45..FQ-49, loader_abi LLP64 fixture). USER DECISIONS 2026-12-13/16: \"Use Claude subagents for the remaining cards up to 5 cards\"; \"Land it when the gate passes and clean up\"; \"Next 25 from queue\"; \"Fix the unsigned long to __SIZE_TYPE__\". Merged with --no-ff onto main 448d9daaf; integration fix in cdb88e888/185aed421 (FQ-47's settled check inside FQ-40's two_phases before the second phase is published, with test an_unsettled_second_phase_publishes_no_report; rule 10g both amendments). Provider files unchanged by integration; pins in force. Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on 185aed421 (raw record private/fq11-gates/full/gate.json): Rust 792 units / 838 summaries, 11428 passed, 0 failed, 25 ignored; provider tests 228 passed, 0 failed, 1 ignored; provider fmt, Clippy, package build/verify exit 0; fmt, Clippy and both reevaluation examples exit 0; Lean 687 audits; Python 933 tests with the one expected Lean-count matrix failure, rerun on the records tip with QUIRIN_LANDING_GATE=1 after regenerating the matrix. land.py publish is owed.",
+  "workspace_tests": 11428,
+  "provider_tests": 228,
+  "python_evidence_validator_tests": 933,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate on 185aed421 (base 56f0bf31b): Rust 792 units, 11428 passed, 0 failed, 25 ignored; providers 228 passed, 1 ignored; Lean 687 audits; Python 933 with the expected Lean-count matrix failure, rerun after regeneration; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 687
+}
