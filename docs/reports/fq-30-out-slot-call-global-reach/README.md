@@ -284,3 +284,30 @@ jobs ahead, unchanged for over an hour). The steps that ran:
 The Rust suite is the integrator's to run on the merged tip. The touched
 suites above (21 related binaries, the new suite, the adversarial corpus and
 the lib units) passed.
+
+## Integration fix (FQ8)
+
+The card's lib run was filtered (`-- global_reach out_slot`, 21 tests). The
+whole lib suite on the FQ8 merged tree failed four unit tests, and the card's
+own lib binary fails them too, so this is the card's change, not a
+cross-card one:
+
+- `legacy_summary::tests::forwarded_output_callers_keep_leak_and_slot_alias_obligations`;
+- `legacy_summary::tests::immutable_out_aliases_and_chains_keep_original_caller_slots`;
+- `legacy_summary::tests::aliased_out_callers_still_discharge_distinct_fresh_outputs`;
+- `owned_out_formal::tests::only_an_every_exit_delivery_publishes_an_out_summary`.
+
+These tests analyse a source without entering it for Clang. Rule 11ra(2)
+reads such a call as `Unread`, and it poisons a bound slot whatever the
+call's positions. So `*out = q_alloc();` and `q_make(a); q_make(b);` no
+longer publish an `Out` summary on the token-only path, and the rows go
+`Safe` → `Unknown`. That move is in the sound direction, and it is the
+rule's stated reading (`an_unread_call_poisons`). The rule is unchanged.
+
+The tests now enter the source for Clang (`typed_access_path::enter_source`).
+They prepend the fixture's prototypes on the same line, so no line moves,
+and assert their original expectations through 11ra's AST reading: the
+callees are bodiless or global-free, so the slots are kept. They skip only
+where no Clang is available. The refusal arms are unchanged.
+`cargo test -p qcore-c-gateway --lib` then passes: 1,872 passed, 2 ignored,
+no Clang skip.
