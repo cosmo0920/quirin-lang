@@ -121,6 +121,39 @@ pub(super) fn clause(source: &str) -> Result<Option<(ReturnRelation, String)>, S
     )))
 }
 
+/// Card **OUT-PARAM-ON-RETURN-INIT** (§C04.13.3): the predicate of a
+/// return-correlated write, `resource_written(p)`.
+pub(super) const WRITTEN: &str = "resource_written";
+
+/// Read `resource_on_return(OP, VALUE, resource_written(p))`: the relation and
+/// the parameter name, `None` for every other clause (a custody disposition
+/// included), an error for a malformed one. A `resource_written` predicate
+/// stands only inside `resource_on_return`; the loader rejects it elsewhere.
+pub(super) fn written_clause(source: &str) -> Result<Option<(ReturnRelation, String)>, String> {
+    let Some((relation, inner)) = clause(source)? else {
+        return Ok(None);
+    };
+    let lexed = lex(&inner).map_err(|e| e.to_string())?;
+    let kinds = lexed
+        .iter()
+        .filter(|token| token.kind != TokenKind::Eof)
+        .map(|token| &token.kind)
+        .collect::<Vec<_>>();
+    match kinds.as_slice() {
+        [TokenKind::Word(word), ..] if word != WRITTEN => Ok(None),
+        [
+            TokenKind::Word(_),
+            TokenKind::Symbol(Symbol::LeftParen),
+            TokenKind::Word(parameter),
+            TokenKind::Symbol(Symbol::RightParen),
+        ] => Ok(Some((relation, parameter.clone()))),
+        _ => Err(format!(
+            "malformed return-correlated write `{source}`: write `{CLAUSE}(OP, VALUE, \
+             {WRITTEN}(p))` with one parameter name"
+        )),
+    }
+}
+
 /// The entry requirement a mode places on the caller: custody of a live
 /// resource (with its nullability), or none.
 pub(super) fn entry_requirement(mode: ResourceParameterMode) -> Option<Option<bool>> {
@@ -151,6 +184,29 @@ mod tests {
             .unwrap();
         assert_eq!(relation, ReturnRelation::new(RelationOp::Lt, -1));
         assert_eq!(clause("resource_borrowed(p)").unwrap(), None);
+    }
+
+    #[test]
+    fn reads_the_written_clause() {
+        let (relation, parameter) =
+            written_clause("resource_on_return(eq, 0, resource_written(out))")
+                .unwrap()
+                .unwrap();
+        assert_eq!(relation, ReturnRelation::new(RelationOp::Eq, 0));
+        assert_eq!(parameter, "out");
+        assert_eq!(
+            written_clause("resource_on_return(eq, 0, resource_out(out, nonnull))").unwrap(),
+            None
+        );
+        assert_eq!(written_clause("resource_borrowed(out)").unwrap(), None);
+        for text in [
+            "resource_on_return(eq, 0, resource_written())",
+            "resource_on_return(eq, 0, resource_written(a, b))",
+            "resource_on_return(eq, 0, resource_written(out, nonnull))",
+            "resource_on_return(eq, 0, resource_written)",
+        ] {
+            assert!(written_clause(text).is_err(), "{text}");
+        }
     }
 
     #[test]

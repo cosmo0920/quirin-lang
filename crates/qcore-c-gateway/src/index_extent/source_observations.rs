@@ -64,6 +64,7 @@ pub(crate) fn collect(
                 for name in names {
                     let mut review = Review {
                         contracts,
+                        protected: BTreeSet::new(),
                         arrays: BTreeSet::new(),
                         writes: BTreeMap::new(),
                         observations: BTreeSet::new(),
@@ -86,6 +87,7 @@ pub(crate) fn collect(
                         );
                         continue;
                     };
+                    review.protected = protected_witnesses(body);
                     review.walk(body, &mut State::default());
                     if !review.writes.is_empty() {
                         if target.is_none() {
@@ -143,6 +145,119 @@ pub(crate) fn collect(
     })
 }
 
+/// One call whose result a condition may test: its callee, the slots a
+/// relational disposition may fill (by address), and, card
+/// OUT-PARAM-ON-RETURN-INIT (rule 123), the variables a standing
+/// return-correlated write fills, each exactly `&x`, with its relation.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct CallStatus {
+    callee: String,
+    relational: bool,
+    outputs: Vec<(usize, String)>,
+    written: Vec<(String, ReturnRelation)>,
+}
+
+/// Card OUT-PARAM-ON-RETURN-INIT (rule 123): the automatic, non-`volatile`
+/// locals of a body whose address is never taken. Only such a variable
+/// carries a call's result to a later test for a return-correlated write:
+/// nothing but a direct assignment can change it.
+fn protected_witnesses(body: &Value) -> BTreeSet<String> {
+    fn visit(node: &Value, locals: &mut BTreeSet<String>, taken: &mut BTreeSet<String>) {
+        match kind(node) {
+            "VarDecl" => {
+                if let Some(id) = node["id"].as_str()
+                    && node["storageClass"].as_str().is_none()
+                    && !qual(node).contains("volatile")
+                {
+                    locals.insert(id.to_owned());
+                }
+            }
+            "UnaryOperator" if node["opcode"] == "&" => {
+                if let Some(id) = kids(node).next().and_then(lvalue_base_id) {
+                    taken.insert(id.to_owned());
+                }
+            }
+            _ => {}
+        }
+        for child in crate::typed_c_ast::children(node) {
+            visit(child, locals, taken);
+        }
+    }
+    let (mut locals, mut taken) = (BTreeSet::new(), BTreeSet::new());
+    visit(body, &mut locals, &mut taken);
+    locals.retain(|id| !taken.contains(id));
+    locals
+}
+
+/// Card OUT-PARAM-ON-RETURN-INIT (rule 123): every variable a statement may
+/// write: an assignment's, compound assignment's or increment's variable, a
+/// variable whose address is taken, and a declared variable.
+fn assigned_ids(node: &Value, out: &mut BTreeSet<String>) {
+    match kind(node) {
+        "BinaryOperator" if node["opcode"] == "=" => {
+            if let Some(id) = kids(node).next().and_then(lvalue_base_id) {
+                out.insert(id.to_owned());
+            }
+        }
+        "CompoundAssignOperator" => {
+            if let Some(id) = kids(node).next().and_then(lvalue_base_id) {
+                out.insert(id.to_owned());
+            }
+        }
+        "UnaryOperator"
+            if matches!(
+                node["opcode"].as_str(),
+                Some("++" | "--" | "&")
+            ) =>
+        {
+            if let Some(id) = kids(node).next().and_then(lvalue_base_id) {
+                out.insert(id.to_owned());
+            }
+        }
+        "VarDecl" => {
+            if let Some(id) = node["id"].as_str() {
+                out.insert(id.to_owned());
+            }
+        }
+        _ => {}
+    }
+    for child in crate::typed_c_ast::children(node) {
+        assigned_ids(child, out);
+    }
+}
+
+/// Card OUT-PARAM-ON-RETURN-INIT (rule 123): the walk reads a loop body once,
+/// from the incoming state, so a witness the loop may write is not one on a
+/// later pass: its return-correlated writes are dropped on loop entry.
+fn kill_loop_witnesses(parts: &[Value], state: &mut State) {
+    let mut assigned = BTreeSet::new();
+    for part in parts {
+        assigned_ids(part, &mut assigned);
+    }
+    for (id, status) in &mut state.statuses {
+        if assigned.contains(id) {
+            status.written.clear();
+        }
+    }
+}
+
+/// Card OUT-PARAM-ON-RETURN-INIT (rule 123): the variable `x` of an actual
+/// that is exactly `&x`, allowing only a qualification cast, so the callee's
+/// pointee type is `x`'s own.
+fn exact_address_actual(node: &Value) -> Option<&str> {
+    let mut node = strip(node);
+    while kind(node) == "ImplicitCastExpr" && node["castKind"] == "NoOp" {
+        node = strip(kids(node).next()?);
+    }
+    if kind(node) == "UnaryOperator" && node["opcode"] == "&" {
+        let (id, decl_kind, _) = decl_ref(kids(node).next()?)?;
+        if decl_kind == "VarDecl" {
+            return Some(id);
+        }
+    }
+    None
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct GuardKey {
     base_id: String,
@@ -153,7 +268,7 @@ struct GuardKey {
 struct State {
     missing: BTreeMap<String, String>,
     /// A named call result and the slots that call received directly by address.
-    statuses: BTreeMap<String, (String, Vec<(usize, String)>)>,
+    statuses: BTreeMap<String, CallStatus>,
     /// Automatic variables definitely initialized whenever a pure guard
     /// predicate (`x` or `p->f`) holds with the recorded truth value.
     guarded_init: BTreeMap<(GuardKey, bool), BTreeSet<String>>,
@@ -180,8 +295,9 @@ impl State {
 
     fn forget_status(&mut self, id: &str) {
         self.statuses.remove(id);
-        for (_, outputs) in self.statuses.values_mut() {
-            outputs.retain(|(_, output)| output != id);
+        for status in self.statuses.values_mut() {
+            status.outputs.retain(|(_, output)| output != id);
+            status.written.retain(|(output, _)| output != id);
         }
     }
 
@@ -273,6 +389,8 @@ fn lvalue_base_id(node: &Value) -> Option<&str> {
 
 struct Review<'a> {
     contracts: &'a ResourceContracts,
+    /// Card OUT-PARAM-ON-RETURN-INIT: [`protected_witnesses`] of the body.
+    protected: BTreeSet<String>,
     arrays: BTreeSet<String>,
     writes: BTreeMap<usize, String>,
     observations: BTreeSet<(usize, ObservationKind, String)>,
@@ -558,6 +676,7 @@ impl Review<'_> {
                 }
             }
             ("WhileStmt", [condition, body]) => {
+                kill_loop_witnesses(children, state);
                 self.walk(condition, state);
                 let incoming = state.clone();
                 let saved_break = self.break_exit.take();
@@ -570,6 +689,7 @@ impl Review<'_> {
                 }
             }
             ("DoStmt", [body, condition]) => {
+                kill_loop_witnesses(children, state);
                 let saved_break = self.break_exit.take();
                 self.walk(body, state);
                 let break_exit = std::mem::replace(&mut self.break_exit, saved_break);
@@ -624,7 +744,15 @@ impl Review<'_> {
                 // Preserve the incoming possibility around a possibly skipped assignment.
                 let incoming = state.clone();
                 let saved_break = self.break_exit.take();
-                for child in children {
+                // A `for` initializer runs once, before the first pass.
+                let once = usize::from(node_kind == "ForStmt").min(children.len());
+                for child in &children[..once] {
+                    self.walk(child, state);
+                }
+                if node_kind != "SwitchStmt" {
+                    kill_loop_witnesses(&children[once..], state);
+                }
+                for child in &children[once..] {
                     self.walk(child, state);
                 }
                 let break_exit = std::mem::replace(&mut self.break_exit, saved_break);
@@ -698,29 +826,61 @@ impl Review<'_> {
         }
     }
 
-    fn call_outputs(&self, node: &Value) -> Option<(String, Vec<(usize, String)>)> {
+    fn call_outputs(&self, node: &Value) -> Option<CallStatus> {
         if kind(node) != "CallExpr" {
             return None;
         }
         let name = callee_name(node)?;
-        let relational = self.contracts.relational_contract(&name)?;
         let arguments = &crate::typed_c_ast::children(node)[1..];
-        if relational.withdrawn.is_some()
-            || relational
-                .classes
-                .iter()
-                .any(|class| class.contract.parameters.len() != arguments.len())
+        let relational = self.contracts.relational_contract(&name);
+        if let Some(relational) = relational
+            && (relational.withdrawn.is_some()
+                || relational
+                    .classes
+                    .iter()
+                    .any(|class| class.contract.parameters.len() != arguments.len()))
         {
             return None;
         }
-        Some((
-            name,
-            arguments
-                .iter()
-                .enumerate()
-                .filter_map(|(i, arg)| address_actual(arg).map(|id| (i, id.to_owned())))
-                .collect(),
-        ))
+        // Card OUT-PARAM-ON-RETURN-INIT (rule 123): a return-correlated write
+        // counts only while its declaration stands at this arity, and only
+        // at an actual that is exactly `&x`.
+        let written = match self.contracts.written_on_return(&name) {
+            Some(facts)
+                if relational.is_some()
+                    || self
+                        .contracts
+                        .functions()
+                        .get(&name)
+                        .is_some_and(|contract| contract.parameters.len() == arguments.len()) =>
+            {
+                facts
+                    .iter()
+                    .filter_map(|fact| {
+                        let id = exact_address_actual(arguments.get(fact.parameter)?)?;
+                        Some((id.to_owned(), fact.relation))
+                    })
+                    .collect()
+            }
+            _ => Vec::new(),
+        };
+        if relational.is_none() && written.is_empty() {
+            return None;
+        }
+        Some(CallStatus {
+            callee: name,
+            relational: relational.is_some(),
+            outputs: if relational.is_some() {
+                arguments
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, arg)| address_actual(arg).map(|id| (i, id.to_owned())))
+                    .collect()
+            } else {
+                Vec::new()
+            },
+            written,
+        })
     }
 
     fn save_status(&self, id: &str, value: &Value, state: &mut State) {
@@ -789,18 +949,40 @@ impl Review<'_> {
         } else {
             status
         };
-        let result = self.call_outputs(status_node).or_else(|| {
-            decl_ref(status_node).and_then(|(id, _, _)| state.statuses.get(id).cloned())
-        });
-        if let Some((callee, outputs)) = result
-            && let Some(relational) = self.contracts.relational_contract(&callee)
-            && let Some(contract) =
-                relational.select(if truth { relation } else { relation.negated() })
+        // Card OUT-PARAM-ON-RETURN-INIT (rule 123): a result tested directly
+        // is its own witness; a named one only through a protected local.
+        let (result, witness) = match self.call_outputs(status_node) {
+            Some(direct) => (Some(direct), true),
+            None => match decl_ref(status_node) {
+                Some((id, _, _)) => (
+                    state.statuses.get(id).cloned(),
+                    self.protected.contains(id),
+                ),
+                None => (None, false),
+            },
+        };
+        let Some(status) = result else {
+            return;
+        };
+        let edge = if truth { relation } else { relation.negated() };
+        if status.relational
+            && let Some(relational) = self.contracts.relational_contract(&status.callee)
+            && let Some(contract) = relational.select(edge)
         {
-            for (i, id) in outputs {
-                if out_mode(contract.parameters.get(i)) {
-                    state.missing.remove(&id);
+            for (i, id) in &status.outputs {
+                if out_mode(contract.parameters.get(*i)) {
+                    state.missing.remove(id);
                 }
+            }
+        }
+        for (id, fact) in &status.written {
+            let site = crate::return_correlated_write::WriteSite {
+                stands: true,
+                exact_actual: true,
+                witness,
+            };
+            if !crate::return_correlated_write::missing_after(true, site, Some(edge), *fact) {
+                state.missing.remove(id);
             }
         }
     }

@@ -191,6 +191,9 @@ pub mod inout_realloc_slot;
 pub mod borrowed_actual_decay_cast;
 // Card FQ-25 (rule 122): a null pointer constant at an owned nullable position.
 pub mod owned_null_constant;
+// Card OUT-PARAM-ON-RETURN-INIT (rule 123): a return-correlated write
+// discharges the source review's missing initialization on a proving edge.
+pub mod return_correlated_write;
 // Card REFCOUNT-RESOURCE-KIND (gateway rules 13b, 13c): the reference-count
 // kind's pure decisions are here, the G hooks in `legacy_reference_count.rs`.
 pub mod reference_count;
