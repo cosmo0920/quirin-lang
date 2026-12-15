@@ -42,9 +42,14 @@ precisely the `TransferSound` hypothesis `QCore.JoinedProvenanceCycles`'
 `fixed_point_is_sound` already carries, so the acyclic uniqueness theorem and
 the cyclic soundness theorem are reused unedited rather than reproved.
 
+`a_frame_admitting_a_writable_name_keeps_an_unsound_claim` (card FQ-42) is the
+necessity of the frame reader's slot exclusions: a frame admitting any name a
+call can write keeps an unsound claim.
+
 Premises, not conclusions, and both named in the card's report: that the token
 reader's frame really is address-never-taken and automatic
-(`CALL-FRAMES-FRAME-READER-PREMISE`), and the no-undefined-behaviour C object
+(`CALL-FRAMES-FRAME-READER-PREMISE`, exercised by card FQ-42's mutation suite
+rather than derived), and the no-undefined-behaviour C object
 model standing constraint 10a already rests on (`AOM-POISON-NO-UB`).
 -/
 
@@ -52,6 +57,7 @@ model standing constraint 10a already rests on (`AOM-POISON-NO-UB`).
 #print axioms QCore.JoinedProvenanceCallFrames.a_call_never_adds_a_name
 #print axioms QCore.JoinedProvenanceCallFrames.a_smaller_frame_claims_less
 #print axioms QCore.JoinedProvenanceCallFrames.a_written_name_is_outside_every_frame
+#print axioms QCore.JoinedProvenanceCallFrames.a_frame_admitting_a_writable_name_keeps_an_unsound_claim
 #print axioms QCore.JoinedProvenanceCallFrames.the_empty_frame_is_the_old_blanket_forget
 #print axioms QCore.JoinedProvenanceCallFrames.the_empty_frame_stays_sound
 #print axioms QCore.JoinedProvenanceCallFrames.the_frame_keeps_what_the_blanket_forget_dropped

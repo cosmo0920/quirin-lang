@@ -268,6 +268,105 @@
           }
         }
       ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 8,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "static_spec"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "thread_local_spec"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "extern_spec"
+        }
+      ],
+      "lean_fn": "hasStaticDuration",
+      "lean_output_type": "Bool",
+      "name": "static_duration",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "sd_automatic",
+          "input": {
+            "extern_spec": false,
+            "static_spec": false,
+            "thread_local_spec": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "sd_block_scope_extern",
+          "input": {
+            "extern_spec": true,
+            "static_spec": false,
+            "thread_local_spec": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "sd_thread_local",
+          "input": {
+            "extern_spec": false,
+            "static_spec": false,
+            "thread_local_spec": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "sd_extern_thread_local",
+          "input": {
+            "extern_spec": true,
+            "static_spec": false,
+            "thread_local_spec": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "sd_static",
+          "input": {
+            "extern_spec": false,
+            "static_spec": true,
+            "thread_local_spec": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "sd_static_extern",
+          "input": {
+            "extern_spec": true,
+            "static_spec": true,
+            "thread_local_spec": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "sd_static_thread_local",
+          "input": {
+            "extern_spec": false,
+            "static_spec": true,
+            "thread_local_spec": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "sd_all_three",
+          "input": {
+            "extern_spec": true,
+            "static_spec": true,
+            "thread_local_spec": true
+          }
+        }
+      ]
     }
   ]
 }

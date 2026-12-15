@@ -22,6 +22,9 @@ import QCore.Vectors.RefusedBindingPoisonVectors
 #print axioms QCore.RefusedBindingPoison.static_local_not_protected
 #print axioms QCore.RefusedBindingPoison.file_scope_unconditionally_not_protected
 #print axioms QCore.RefusedBindingPoison.address_taken_not_protected
+#print axioms QCore.RefusedBindingPoison.block_scope_extern_has_static_duration
+#print axioms QCore.RefusedBindingPoison.block_scope_extern_not_protected
+#print axioms QCore.RefusedBindingPoison.automatic_iff_no_storage_class
 #print axioms QCore.RefusedBindingPoison.prefix_inc_dec_is_write
 #print axioms QCore.RefusedBindingPoison.dot_member_is_write
 #print axioms QCore.RefusedBindingPoison.postfix_inc_dec_is_write
@@ -38,3 +41,5 @@ import QCore.Vectors.RefusedBindingPoisonVectors
 #print axioms QCore.Vectors.RefusedBindingPoisonVectors.write_position_vectors_count
 #print axioms QCore.Vectors.RefusedBindingPoisonVectors.poison_decision_vectors_hold
 #print axioms QCore.Vectors.RefusedBindingPoisonVectors.poison_decision_vectors_count
+#print axioms QCore.Vectors.RefusedBindingPoisonVectors.static_duration_vectors_hold
+#print axioms QCore.Vectors.RefusedBindingPoisonVectors.static_duration_vectors_count
