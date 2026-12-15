@@ -129,4 +129,16 @@ it had.
 
 ## Gate
 
-Recorded in the follow-up records commit after the scoped gate on `bad5f033d`.
+Code tip `bad5f033d`, records tip `6a933fcfa`. Logs are under the worktree's
+`private/fq53/` and `private/gate/`.
+
+| Command | Exit | Counts / notes |
+|---|---|---|
+| `gate_slot.py build -- cargo test -p qcore-c-gateway --lib --test contract_dependencies --no-run` | 0 | No warnings. (An earlier attempt in the `short` lane was stopped by gate_slot's 4 GiB memory limit, exit 124; it measured nothing.) |
+| `gate_slot.py short -- <qcore_c_gateway lib test binary>` | 0 | 1824 passed, 0 failed, 2 ignored. |
+| `gate_slot.py short -- <contract_dependencies test binary>` | 0 | 10 passed, including the temporary base-equivalence test (removed before commit). |
+| `python3 scripts/gateway_verdicts.py check` | 0 | 25 locks, 322 top-level gateway tests. No lock moved. |
+| `cargo clippy -p qcore-c-gateway --all-targets --target x86_64-pc-windows-msvc -- -D warnings` | 0 | Run in the `build` lane. |
+| `gate_scope.py --base 24d4db098` (scoped card gate) | 143, stopped | `submodules` ok; `fmt` exit 0; `clippy --all-targets` exit 0; `python`: 933 tests OK; `lean`: not planned (no proof/ change). **`rust-suite` never started**: it waited about 60 minutes at audit-queue position 3 behind a draining job. The card stopped its own gate as its brief directs, so the post-suite probes did not run. The supervisor runs the Rust suite on the merged tip. |
+| `cargo check -p qcore-c-gateway --tests` (dummy-field experiment, three steps) | 101 / 101 / 0 | See "Measured benefit". Not committed. |
+| `apply_amendments.py --check`, `check_report_hygiene.py`, `build_docs_index.py` | 0 / 0 / 0 | |
