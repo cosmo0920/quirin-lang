@@ -1,0 +1,31 @@
+{
+  "cases": {
+    "plain_01_survives_the_call": {
+      "contracts": "call_frames_c_source",
+      "contracts_sha256": "fd8e634280456a5bc60b0693b7de801044a8e70662c20b6bb8f320688b428503",
+      "diagnostics": [
+        "UnknownAlias { variable: \"external\" }",
+        "UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "55b845c6139d87554afea026a1c8dea590be16eb44f082e08b76ea65423bb0ea",
+      "verdict": "Unknown"
+    },
+    "twin_01_address_escapes_to_file_scope": {
+      "contracts": "call_frames_c_source",
+      "contracts_sha256": "fd8e634280456a5bc60b0693b7de801044a8e70662c20b6bb8f320688b428503",
+      "diagnostics": [
+        "UnknownAlias { variable: \"external\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"unsupported assignment expression\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "8c6fe1f4be86c907a01a8fd8e87cb95b42756ed3a97269e1009b1784d5e7f98f",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "call_frames_c_source"
+}

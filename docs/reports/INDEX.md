@@ -836,6 +836,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-45-fb-ledger-signedness-sites](fq-45-fb-ledger-signedness-sites/README.md) | FQ-45: checked readings of the two backlog signedness sites |
 
+| [fq-46-call-frames-no-source-fixture](fq-46-call-frames-no-source-fixture/README.md) | FQ-46: CALL-FRAMES-NO-SOURCE-FIXTURE |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq10-integration](fq10-integration/README.md) | FQ10-INTEGRATION: FQ-40 to FQ-44 and ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING |
