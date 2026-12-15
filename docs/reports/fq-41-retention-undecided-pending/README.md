@@ -174,4 +174,5 @@ See the table in [the gate record](#scoped-card-gate) below.
 | Locks | `gateway_verdicts.py check --base 24d4db098` | 0 | 31 locks |
 | Python | `test_gateway_verdicts`, `test_build_matrix_sections` | 0 | |
 | LLP64 scan | `llp64_fixture_scan.py --stdin` | 0 | 0 counted |
-| Scoped gate | see hand-back | | |
+| Gateway, all suites | `cargo test -p qcore-c-gateway --tests --no-fail-fast` (build slot) at `970488366` | 0 | 345 test binaries' results ok, 0 failed (`private/logs/gw-all.log`) |
+| Scoped gate | `gate_scope.py --base 24d4db098 --out private/gate` at `970488366` | stopped | fmt 0, clippy 0, Lean 0 (669 audits), python OK, submodules OK, provider fmt/clippy/package build/verify 0; rust-suite step never left the queue (pinned corpus audit holding the audit slot about an hour, four rust-suites ahead) and was stopped; the supervisor runs the Rust suite on the merged tip |
