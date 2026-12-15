@@ -438,6 +438,9 @@ mod connective_footprints;
 // Card CG22-INDIRECT-CALLS-AND-CALLBACKS (rule 11p): candidate callee sets
 // and the callback relation; the G pass is `legacy_indirect_calls.rs`.
 mod indirect_calls;
+// Card FQ-58 (CG22-CALLBACK-OPEN-ACTUALS, rule 11p amended): an unprototyped
+// designator's implicit `BitCast` to a compatible no-parameter prototype.
+mod compatible_function_cast;
 // Card CG07-GENERIC-AND-STATEMENT-EXPRESSIONS (rule 11g): Clang's selected
 // `_Generic` association and GNU statement expressions; the G hooks are in
 // `legacy_statement_expression.rs` and `legacy_generic_selection.rs`.

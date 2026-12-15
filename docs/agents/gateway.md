@@ -4642,7 +4642,7 @@ own anchor here.
     abstract `(*)`) as the typedef reader's `fnptr`; a deeper, qualified or
     returning-a-pointer inline declarator stays unread. **Do not** close a
     set from a formal, a member through a pointer, a signature or a
-    configuration; resolve through a cast; drop a callee or condition with
+    configuration; resolve through a cast (but the compatible `BitCast` above); drop a callee or condition with
     an effect; rewrite a site that is not placed uniquely; let the pass
     decide a contract (the rewrite precedes every hold); or rewrite after an
     older route of the stream. Premises stated, not proved: faithful Clang
@@ -4671,6 +4671,33 @@ own anchor here.
     `CALLBACK_VECTORS` by shared-vector tests and to route G by
     `tests/cg22_indirect_calls.rs`;
     [report](../reports/archive/gateway-and-clang/cg22-indirect-calls-and-callbacks/README.md).
+    **A compatible-function-type `BitCast`** (card FQ-58, follow-up
+    CG22-CALLBACK-OPEN-ACTUALS; `compatible_function_cast.rs`, hooked into
+    `Reader::value` and `TableFacts`): a K&R definition `static void f()
+    {…}` has no prototype, so passing `f` where `void (*)(void)` is expected
+    (`pthread_once`'s `init_routine`) puts Clang's implicit `BitCast` from
+    `void (*)()` above the decay. The cast changes the pointer's type, not the
+    function it designates (C11 6.3.2.3p8), and a call through it is defined
+    only for compatible types. It is read as its designator `f` (through the
+    decay or `&`) only when Clang's AST shows that compatibility (6.7.6.3p15):
+    the destination is `R (*)(void)`, the source `R (*)()` with the same
+    return-type spelling, the unit defines `f`, and every file-scope
+    declaration of `f` is `R ()` or `R (void)` (so the definition's
+    identifier list is empty: zero parameters on both sides). A parameter
+    list, an ellipsis, a different return type, a function with no
+    definition in the unit, a declaration with parameters, a qualifier or
+    attribute in a spelling, and every other implicit cast keep `unread form
+    implicit BitCast`; an explicit cast stays `explicit cast`. Both rule 11p's
+    rewrite and rule 13u's callback actuals read it.
+    `QCore.CompatibleFunctionCast` (`an_admitted_cast_is_between_compatible_types`,
+    `admitted_only_from_unprototyped_to_void`,
+    `a_definition_with_a_parameter_is_incompatible`,
+    `a_declaration_with_a_parameter_is_refused`, `a_cast_adds_no_candidate`,
+    `a_refused_cast_stays_open`, `a_refused_cast_is_unknown`,
+    `the_pthread_once_shape_resolves`), bound by
+    `crates/qcore-c-gateway/tests/vectors/compatible_function_cast.vectors.json`
+    and route G by `tests/cg22_callback_open_actuals.rs`;
+    [report](../reports/fq-58-cg22-callback-open-actuals/README.md).
 
 <a id="constraint-11q"></a>
 
