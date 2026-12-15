@@ -78,6 +78,7 @@ pub fn missing_after(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::decision_vectors;
     use qcore_schemas::relational_post::RelationOp;
 
     const SITE: WriteSite = WriteSite {
@@ -88,6 +89,48 @@ mod tests {
 
     fn rel(op: RelationOp, k: i64) -> ReturnRelation {
         ReturnRelation::new(op, k)
+    }
+
+    fn op(text: &str) -> RelationOp {
+        RelationOp::from_spelling(text).unwrap_or_else(|| panic!("unknown Op `{text}`"))
+    }
+
+    fn relation(row: &decision_vectors::VectorRow, prefix: &str) -> ReturnRelation {
+        ReturnRelation::new(
+            op(row.str(&format!("{prefix}_op"))),
+            i64::try_from(row.int(&format!("{prefix}_k"))).expect("constant fits i64"),
+        )
+    }
+
+    /// `QCore.ReturnCorrelatedWrite.dischargesArgs` and `impliesArgs`, bound
+    /// through `tests/vectors/return_correlated_write.vectors.json`.
+    #[test]
+    fn decision_vectors_hold() {
+        let vf = decision_vectors::VectorFile::from_json(include_str!(
+            "../tests/vectors/return_correlated_write.vectors.json"
+        ));
+        let mut harness = vf.harness();
+        let rows = harness.assert_table(
+            "discharges",
+            |row| {
+                let site = WriteSite {
+                    stands: row.bool("stands"),
+                    exact_actual: row.bool("exact_actual"),
+                    witness: row.bool("witness"),
+                };
+                let edge = row.bool("tested").then(|| relation(row, "edge"));
+                discharges(site, edge, relation(row, "fact"))
+            },
+            decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(rows.len(), 15);
+        let rows = harness.assert_table(
+            "implies",
+            |row| relation(row, "edge").implies(relation(row, "fact")),
+            decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(rows.len(), 108);
+        harness.finish();
     }
 
     #[test]

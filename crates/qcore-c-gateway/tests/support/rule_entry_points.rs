@@ -353,6 +353,15 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
             "owned-nonnull-void-null-constant",
         ],
     },
+    // --- Card OUT-PARAM-ON-RETURN-INIT (rule 123) ---
+    RuleEntryPoint {
+        rule_id: "123",
+        entry_point: "return_correlated_write::discharges",
+        adversarial_case_ids: &[
+            "written-on-return-releases-nothing",
+            "written-on-return-over-tracked-slot",
+        ],
+    },
     // --- Card FQ-29 (rule 74ua) ---
     RuleEntryPoint {
         rule_id: "74ua",

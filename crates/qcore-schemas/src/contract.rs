@@ -1440,6 +1440,36 @@ impl ResourceContracts {
         found.map(Vec::as_slice)
     }
 
+    /// Card OUT-PARAM-ON-RETURN-INIT (rule 123): `name`'s return-correlated
+    /// writes while its declaration stands at `arity` arguments: a function
+    /// map entry, an unwithdrawn relational disposition or a retaining
+    /// declaration of that arity. A declaration a pin mismatch, conflict or
+    /// withdrawal removed states nothing here.
+    #[must_use]
+    pub fn standing_written_on_return(
+        &self,
+        name: &str,
+        arity: usize,
+    ) -> Option<&[crate::relational_post::WrittenOnReturn]> {
+        let written = self.written_on_return.get(name);
+        self.lookups.name(name, written.is_some());
+        let written = written?;
+        let stands = if let Some(relational) = self.relational.get(name) {
+            relational.withdrawn.is_none()
+                && relational
+                    .classes
+                    .iter()
+                    .all(|class| class.contract.parameters.len() == arity)
+        } else {
+            self.functions
+                .get(name)
+                .or_else(|| self.retaining.get(name).map(|r| &r.contract))
+                .or_else(|| self.guarded_retaining.get(name).map(|r| &r.contract))
+                .is_some_and(|contract| contract.parameters.len() == arity)
+        };
+        stands.then_some(written.as_slice())
+    }
+
     /// Card OUT-PARAM-ON-RETURN-INIT: every return-correlated write in force.
     #[must_use]
     pub fn written_on_return_table(

@@ -845,25 +845,16 @@ impl Review<'_> {
         // Card OUT-PARAM-ON-RETURN-INIT (rule 123): a return-correlated write
         // counts only while its declaration stands at this arity, and only
         // at an actual that is exactly `&x`.
-        let written = match self.contracts.written_on_return(&name) {
-            Some(facts)
-                if relational.is_some()
-                    || self
-                        .contracts
-                        .functions()
-                        .get(&name)
-                        .is_some_and(|contract| contract.parameters.len() == arguments.len()) =>
-            {
-                facts
-                    .iter()
-                    .filter_map(|fact| {
-                        let id = exact_address_actual(arguments.get(fact.parameter)?)?;
-                        Some((id.to_owned(), fact.relation))
-                    })
-                    .collect()
-            }
-            _ => Vec::new(),
-        };
+        let written = self
+            .contracts
+            .standing_written_on_return(&name, arguments.len())
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|fact| {
+                let id = exact_address_actual(arguments.get(fact.parameter)?)?;
+                Some((id.to_owned(), fact.relation))
+            })
+            .collect::<Vec<_>>();
         if relational.is_none() && written.is_empty() {
             return None;
         }

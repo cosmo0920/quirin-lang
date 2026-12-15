@@ -104,6 +104,36 @@ contract {
 }
 
 #[test]
+fn a_written_clause_stands_beside_a_retaining_declaration() {
+    // The `cio_chunk_get_content` shape: a derived out slot makes the
+    // declaration a retaining one.
+    let contracts = load(
+        "extern fn get(ch: ptr<mut, u8>, buf: ptr<mut, ptr<mut, u8>>, size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_out_derived(buf, ch, nullable);
+    ensures normal resource_on_return(eq, 0, resource_written(buf));
+    ensures normal resource_on_return(eq, 0, resource_written(size));
+    ensures normal resource_return_none();
+};
+",
+    )
+    .unwrap();
+    assert!(contracts.retaining().contains_key("get"));
+    assert_eq!(
+        contracts.standing_written_on_return("get", 3).map(<[_]>::len),
+        Some(2)
+    );
+    assert_eq!(contracts.standing_written_on_return("get", 2), None);
+    let mut withdrawn = contracts.clone();
+    withdrawn.withdraw_declaration("get");
+    assert_eq!(withdrawn.standing_written_on_return("get", 3), None);
+}
+
+#[test]
 fn every_unadmitted_written_clause_rejects() {
     for (result, clauses) in [
         // A custody mode other than an unconditional borrow.

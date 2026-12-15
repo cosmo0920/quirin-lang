@@ -212,6 +212,12 @@ fn contracts_for(profile: &str) -> ResourceContracts {
                 include_str!("fixtures/contracts/relational_post.qv").to_owned(),
             );
         }
+        "clang_gap_written" => {
+            sources.insert(
+                "written_on_return.qcore".to_owned(),
+                include_str!("fixtures/contracts/written_on_return.qv").to_owned(),
+            );
+        }
         "clang_gap_slot_move" => {
             sources.insert(
                 "slot_move_borrow.qcore".to_owned(),

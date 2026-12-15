@@ -1230,6 +1230,8 @@ fn load_resource_contract_sources_strict(
                 // uncontracted callee, so a retained pointer is never read as
                 // borrowed and forgotten.
                 contracts.insert_retaining(&decl.name, retaining);
+                // Card OUT-PARAM-ON-RETURN-INIT: beside its custody entry.
+                contracts.insert_written_on_return(&decl.name, loaded.written);
             } else if loaded.review.is_empty() {
                 contracts.insert_contract(&decl.name, loaded.contract);
                 // Card OUT-PARAM-ON-RETURN-INIT: beside its custody entry.

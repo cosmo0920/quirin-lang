@@ -691,6 +691,38 @@
         "Unknown",
         "Unsafe"
       ],
+      "c_source": "int wr_read_u64(void *reader, unsigned long long *out); void subject(void *rd) { unsigned long long v; void *p = q_alloc(); if (wr_read_u64(rd, &v) == 0) { q_free(p); } }",
+      "contracts": "clang_gap_written",
+      "entry": "subject",
+      "id": "written-on-return-releases-nothing",
+      "origin": "card OUT-PARAM-ON-RETURN-INIT negative control (rule 123)",
+      "reason": "A return-correlated write initializes v on the success branch only and states no custody: the allocation the failure branch keeps is still not released.",
+      "rule_refs": [
+        "123",
+        "QCore.ReturnCorrelatedWrite"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "int wr_get_content(void *ch, char **buf, __SIZE_TYPE__ *size); void subject(void *ch) { char *b = q_alloc(); __SIZE_TYPE__ n; if (wr_get_content(ch, &b, &n) == 0) { q_free(b); } }",
+      "contracts": "clang_gap_written",
+      "entry": "subject",
+      "id": "written-on-return-over-tracked-slot",
+      "origin": "card OUT-PARAM-ON-RETURN-INIT negative control (rule 123)",
+      "reason": "A written slot is resource_borrowed: the callee's success write replaces a tracked allocation without releasing it, and the written clause neither releases the old value nor makes the new one releasable.",
+      "rule_refs": [
+        "123",
+        "QCore.ReturnCorrelatedWrite"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
       "c_source": "struct a12h_s { void *d; struct a12h_s *n; }; void subject(struct a12h_s *s) { q_observe((int *)s->n); }",
       "contracts": "clang_gap",
       "entry": "subject",
