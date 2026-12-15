@@ -5989,6 +5989,32 @@ own anchor here.
     `crates/qcore-c-gateway/tests/correlated_guard.rs` and its verdict lock;
     [report](../reports/cb-2-correlated-member-store/README.md).
 
+    **Amendment (CB2-PLANNED-GUARD-NODES): a test lowered through rule 5h's
+    plan.** FQ-26 ([rule 5h](#constraint-5h)'s bare-connective amendment)
+    lowers a call-free conjunction with a null leaf, such as
+    `flag == 1 && !nb`, into one decision node per leaf, so the `if` had no
+    branch node and was never a guard: the pair's false edge kept the
+    identity and accused a leak (`docs/reports/fq7-integration/`). Such an
+    `if` is a guard when every plan node is a two-way `BranchOnNull` or
+    `NoOp` decision and the plan's true exit is the target of exactly one
+    edge, edge 0 of a node whose edge 1 is the false exit
+    (`correlated_guard::planned_guard`). As the first test, that *decider*
+    node stands for the test in G6 (its edge 0 is cut); as the second test,
+    every plan node whose edge 1 is the false exit is refined on that edge.
+    Any other plan (a negated last group, a disjunction, a call node)
+    declines and keeps the edge unchanged. `QCore.CorrelatedGuard`
+    (`the_decider_true_edge_is_the_true_exit`,
+    `a_false_exit_edge_is_a_false_exit`, `the_decider_true_edge_is_c_true`,
+    `a_false_exit_edge_is_c_false`, `a_planned_pair_keeps_the_path_argument`,
+    `the_probe_conjunction_is_a_planned_guard`,
+    `a_negated_last_group_has_no_decider`, `a_disjunction_has_no_decider`,
+    `planned_vectors_hold`, `a_non_deciding_node_declines`); the Rust
+    selection is bound by `plannedVectors`
+    (`rule_11qc_planned_vectors_hold`); the plan-graph-to-tree
+    correspondence is a review premise (trust boundary 28).
+    `crates/qcore-c-gateway/tests/correlated_guard_planned.rs` and its
+    verdict lock; [report](../reports/cb2-planned-guard-nodes/README.md).
+
 <a id="constraint-12c"></a>
 
 12c. **A `va_arg` in a controlling expression is one protocol event per

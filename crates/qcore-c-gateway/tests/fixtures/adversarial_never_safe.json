@@ -515,6 +515,70 @@
         "Unknown",
         "Unsafe"
       ],
+      "c_source": "int subject(int flag) { void *nb; nb = 0; if (flag == 1 && !nb) { nb = q_maybe_alloc(); if (nb == 0) return -1; } flag = 0; if (flag == 1) { q_nullable_free(nb); } return 0; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "correlated-guard-planned-operand-written-between",
+      "origin": "CB2-PLANNED-GUARD-NODES rule 11qc",
+      "reason": "A first test lowered through rule 5h's plan (FQ-26) is a guard on its deciding node, but an operand of the second test written between the tests still breaks the correlation; the leak is real.",
+      "rule_refs": [
+        "11qc",
+        "QCore.CorrelatedGuard"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "int subject(int flag, int k) { void *nb; nb = 0; if (flag == 1 && !nb) { nb = q_maybe_alloc(); if (nb == 0) return -1; } if (flag == 1 && k > 0) { q_nullable_free(nb); } return 0; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "correlated-guard-planned-second-test-stronger",
+      "origin": "CB2-PLANNED-GUARD-NODES rule 11qc",
+      "reason": "A planned first test does not entail a second test with a conjunct it lacks; the identity is live on the second's false edge when k <= 0.",
+      "rule_refs": [
+        "11qc",
+        "QCore.CorrelatedGuard"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "int subject(int flag) { void *nb; nb = 0; if (flag == 1 && !nb) { nb = q_maybe_alloc(); if (nb == 0) return -1; } if (flag == 1) { return 1; } return 0; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "correlated-guard-planned-true-edge-leak",
+      "origin": "CB2-PLANNED-GUARD-NODES rule 11qc",
+      "reason": "A planned first test refines only the second test's false edges; a leak on its true edge stays.",
+      "rule_refs": [
+        "11qc",
+        "QCore.CorrelatedGuard"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "int subject(int flag) { void *nb; nb = 0; if (flag == 1 && !nb) { nb = q_maybe_alloc(); if (nb == 0) return -1; } if (flag == 1 && !nb) { q_nullable_free(nb); } return 0; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "correlated-guard-planned-null-leaf-operand-written",
+      "origin": "CB2-PLANNED-GUARD-NODES rule 11qc",
+      "reason": "A planned second test whose null leaf's pointer is written between the tests is not correlated; the acquired identity reaches the exit when the second test fails on its null leaf.",
+      "rule_refs": [
+        "11qc",
+        "QCore.CorrelatedGuard"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
       "c_source": "struct um_o { int t; struct um_o *v; }; static struct um_o *adopt(struct um_o *v) { struct um_o *obj; obj = q_alloc(); if (!obj) { return 0; } obj->v = v; return obj; } struct um_o *subject(void) { struct um_o *v; struct um_o *o; v = q_alloc(); if (!v) { return 0; } o = adopt(v); if (!o) { q_free(v); return 0; } q_free(v); return o; }",
       "contracts": "clang_gap",
       "entry": "subject",

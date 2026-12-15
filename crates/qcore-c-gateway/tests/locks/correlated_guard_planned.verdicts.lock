@@ -1,0 +1,129 @@
+{
+  "cases": {
+    "neg_01_operand_written_between": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "leak"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e5b02c7be02be782cf3f008d22bb52357f14fd57473962558ffbe48c30718990",
+      "verdict": "Unsafe"
+    },
+    "neg_02_second_test_stronger_than_first": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "leak"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a5a60d0cf1065ea706bdff344714b6434630004abf51ed86c0df78050dbc7d1f",
+      "verdict": "Unsafe"
+    },
+    "neg_03_genuine_leak_on_the_true_edge": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "leak"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8e555ab86f87ec22e0680a2e5fbc6556fcb2f28a39687fced3b32efc9086d67b",
+      "verdict": "Unsafe"
+    },
+    "neg_04_null_leaf_operand_written_between": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "leak"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8bdc0d34cd7d8c6fc8e8db24b7027c9e5b6957dac176a592446d2ec80b436162",
+      "verdict": "Unsafe"
+    },
+    "neg_05_disjunction_with_a_null_leaf": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "leak"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "27e87369849162eb4c9d51023bedc4b3fd1819d7af0b0a87b91f40b4476971dd",
+      "verdict": "Unsafe"
+    },
+    "neg_06_negated_group_decides_on_its_false_edge": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "leak"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "618cc10e4f1ee57e0bf7f4059dedfa7359b53546850ee4f244f07cf9641ef5cb",
+      "verdict": "Unsafe"
+    },
+    "neg_07_tests_inside_a_loop": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "DoubleRelease",
+        "leak"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "77f739557b063d525e30b2bc6cadd4a749386d33c08ec43a0d18630fbaf5f7f9",
+      "verdict": "Unsafe"
+    },
+    "pos_01_fq7_probe_null_leaf_in_the_first_test": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0e8cd72018654627a5cd62ae974d1df8be223cf5c253a1b4f0b79981a8125cca",
+      "verdict": "Safe"
+    },
+    "pos_02_fq7_converse_nested_second_test": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fd871d48b0df34525a74dbbfb04a30e92c1122cf54128769b776ebdec27d1d93",
+      "verdict": "Safe"
+    },
+    "pos_03_null_comparison_leaf_last": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "309225095d02e15a13b28fa9bf6e4b5d65e9a823e8770d3e25d1d7b9427e6f7e",
+      "verdict": "Safe"
+    },
+    "pos_04_null_leaf_first_neutral_leaf_decides": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f44ff69442bd643025cfb0c7d5d1041a840417a4c5cced2f5644b7d26aa85afa",
+      "verdict": "Safe"
+    },
+    "pos_05_planned_second_test": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d1c0ed87552dffe29091b94f45d4e1f402ca8ef5903f3e0ea388cdd9cec1b13e",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "correlated_guard_planned"
+}
