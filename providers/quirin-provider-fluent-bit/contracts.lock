@@ -5896,8 +5896,8 @@
     {
       "function": "flb_input_chunk_get_tag",
       "module": "fluent_bit/engine_blockers.qv",
-      "contract_sha256": "2c70730d111af778ce9b417e8c1e26cbc596bfeaf6a156176148dfeba40f8af5",
-      "pinned_at": "2026-12-13T03:43:23Z",
+      "contract_sha256": "17e9d2b3d5bcff08c83027158a9979c3deded87211fa60c85819f2286f166acc",
+      "pinned_at": "2026-12-15T11:32:42Z",
       "identities": [
         {
           "reviewed_at": [

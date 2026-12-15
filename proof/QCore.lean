@@ -760,6 +760,7 @@ import QCore.Vectors.ReturnExpressionEvaluationVectors
 import QCore.Vectors.ScalarGlobalAndMemberAddrVectors
 import QCore.Vectors.ScalarNoOpAliasReadVectors
 import QCore.Vectors.ScalarStatementFormsVectors
+import QCore.Vectors.SourceReviewObservationsVectors
 import QCore.Vectors.StatementExpressionsVectors
 import QCore.Vectors.SwitchConditionalVectors
 import QCore.Vectors.TokenStepAdjacencyVectors

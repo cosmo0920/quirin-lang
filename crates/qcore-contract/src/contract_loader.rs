@@ -71,6 +71,11 @@
 //! - `resource_kind_failure_use(p, KIND)` -> the in-place use at `p` is
 //!   defined on an object whose initialiser may have failed (card
 //!   CG25-IN-PLACE-REGEX-REGERROR-FAILURE-EDGE; `contract_in_place.rs`).
+//! - `resource_written(p)` -> on every normal return the callee has stored a
+//!   complete plain value of the pointee type through the borrowed mutable
+//!   pointer `p` when `p` is non-null; no custody moves (card
+//!   OUT-PARAM-UNCONDITIONAL-WRITERS). Read only by the source review's
+//!   initialization check.
 //!
 //! and one further **precondition** beside the marker:
 //!
@@ -2281,6 +2286,8 @@ fn load_function_in(
     // position's own kind and mode once every mode is read.
     let mut failure_uses: Vec<Option<ResourceKind>> = vec![None; decl.parameters.len()];
     let mut confined_writes: BTreeSet<usize> = BTreeSet::new();
+    // Card OUT-PARAM-UNCONDITIONAL-WRITERS (§C04.2): `resource_written(p)`.
+    let mut written_slots: BTreeSet<usize> = BTreeSet::new();
     let mut interior_limited: Vec<qcore_schemas::contract::InteriorLimitedEffect> = Vec::new();
     let mut names = BTreeMap::new();
     for (index, parameter) in decl.parameters.iter().enumerate() {
@@ -2788,6 +2795,16 @@ fn load_function_in(
         // or result mode: it says what the arguments the declaration does not
         // name carry. It takes no argument (a tail has no index to point at)
         // and, like every other clause, may occur at most once.
+        // Card OUT-PARAM-UNCONDITIONAL-WRITERS (§C04.2): the callee stores a
+        // complete plain value through `p` on every normal return. Checked
+        // against the position's mode and type once every mode is read.
+        if let ["resource_written", p] = words.as_slice() {
+            let param_index = index(p)?;
+            if !written_slots.insert(param_index) {
+                return Err(format!("duplicate `resource_written` for parameter `{p}`"));
+            }
+            continue;
+        }
         if let ["resource_confined_writes", p] = words.as_slice() {
             let param_index = index(p)?;
             if !confined_writes.insert(param_index) {
@@ -3383,6 +3400,31 @@ fn load_function_in(
                     .into(),
             );
         }
+        // Card OUT-PARAM-UNCONDITIONAL-WRITERS (§C04.2): an unconditional
+        // plain write stands only on a borrowed, kindless, mutable pointer of
+        // a declaration that returns normally and has one exit class.
+        for &idx in &written_slots {
+            if is_relational || no_return || non_local_exit {
+                return Err(
+                    "`resource_written` states a write on every normal return: it stands only in a plain declaration that returns"
+                        .into(),
+                );
+            }
+            if !matches!(parameters.get(idx), Some(ResourceParameterMode::Borrowed))
+                || !kinds.parameter_kind(idx).is_heap()
+            {
+                return Err(
+                    "`resource_written` requires a `resource_borrowed` parameter without a kind"
+                        .into(),
+                );
+            }
+            if !parameter_types
+                .get(idx)
+                .is_some_and(|ty| ty.starts_with("ptr<mut, "))
+            {
+                return Err("`resource_written` requires a `ptr<mut, ...>` parameter".into());
+            }
+        }
         for &idx in &confined_writes {
             if !matches!(parameters.get(idx), Some(ResourceParameterMode::Borrowed)) {
                 return Err(
@@ -3415,6 +3457,7 @@ fn load_function_in(
         contract.link_members = collected.link_members.clone();
         contract.link_preconditions = collected.link_preconditions.clone();
         contract.confined_writes = confined_writes.clone();
+        contract.written = written_slots.clone();
         contract.interior_limited = interior_limited.clone();
         contract.simd_align_bytes = simd_align_bytes;
         finished.push(qcore_schemas::relational_post::ExitClass { relation, contract });

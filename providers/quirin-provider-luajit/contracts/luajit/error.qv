@@ -45,12 +45,18 @@ contract {
     ensures normal resource_non_local_exit();
 };
 
+// Card OUT-PARAM-UNCONDITIONAL-WRITERS: `resource_written(l)`. Read off
+// `lib/luajit-c6ffc141/src/lj_api.c:512-528` at Fluent Bit 26af7778b: the
+// only arm that does not set `s` raises (`lj_err_argt`, 524) and does not
+// return; every normal return passes `if (len != NULL) *len = s->len;` (526)
+// before `return strdata(s)` (527).
 extern fn luaL_checklstring(L: ptr<mut, u8>, numArg: i32, l: ptr<mut, u8>) -> ptr<const, u8>
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(L);
     ensures normal resource_borrowed(numArg);
     ensures normal resource_borrowed(l);
+    ensures normal resource_written(l);
     ensures normal resource_return_interior(L, nullable);
 };
 

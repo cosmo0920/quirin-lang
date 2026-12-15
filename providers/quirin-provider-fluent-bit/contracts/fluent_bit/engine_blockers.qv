@@ -25,7 +25,12 @@ module contract;
 //   updates `o_ins->fs_chunks_size`; borrows all arguments.
 // - `flb_input_chunk_get_tag` (`src/flb_input_chunk.c:3956-3973`): writes
 //   chunk-owned `view.tag` (or `NULL` on `-1`) into `*tag_buf` and length into
-//   `*tag_len`. `*tag_buf` is derived from `ic`.
+//   `*tag_len`. `*tag_buf` is derived from `ic`. Card
+//   OUT-PARAM-UNCONDITIONAL-WRITERS: `resource_written` on both slots. The body
+//   (`src/flb_input_chunk.c:3893-3910` at 26af7778b, byte-identical to the
+//   046accf6 lines above) has two returns: `return -1` after `*tag_len = -1;
+//   *tag_buf = NULL;` (3901-3903) and `return 0` after `*tag_buf = view.tag;
+//   *tag_len = view.tag_length;` (3906-3909). Neither write is guarded.
 // - `flb_input_chunk_down` (`src/flb_input_chunk.c:3173-3180`): transitions
 //   `ic->chunk` down via `cio_chunk_down`; does not free `ic`.
 // - `flb_input_chunk_update_output_instances` (`src/flb_input_chunk.c:3979-4025`):
@@ -83,6 +88,8 @@ contract {
     ensures normal resource_borrowed(tag_buf);
     ensures normal resource_borrowed(tag_len);
     ensures normal resource_out_derived(tag_buf, ic, nullable);
+    ensures normal resource_written(tag_buf);
+    ensures normal resource_written(tag_len);
     ensures normal resource_return_none();
 };
 

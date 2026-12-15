@@ -97,12 +97,20 @@ contract {
     ensures normal resource_return_none();
 };
 
+// Card OUT-PARAM-UNCONDITIONAL-WRITERS: `resource_written(len)`. Read off
+// `lib/luajit-c6ffc141/src/lj_api.c:493-510` at Fluent Bit 26af7778b: the
+// non-string, non-number arm stores `*len = 0` before `return NULL` (505-506),
+// and both other arms reach `*len = s->len` before `return strdata(s)`
+// (508-509), each guarded only by `len != NULL`. No normal return leaves a
+// non-null `*len` unwritten; a raised error (`lj_gc_check`, `lj_strfmt_number`)
+// does not return.
 extern fn lua_tolstring(L: ptr<mut, u8>, idx: i32, len: ptr<mut, u8>) -> ptr<const, u8>
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(L);
     ensures normal resource_borrowed(idx);
     ensures normal resource_borrowed(len);
+    ensures normal resource_written(len);
     ensures normal resource_return_interior(L, nullable);
 };
 
