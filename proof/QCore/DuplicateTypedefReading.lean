@@ -52,12 +52,21 @@ recording resolves to one exact specifier spelling and pointer depth.
   card refused every pair of distinct recordings, so every answer now given
   was a refusal before and no earlier reading changed.
 
+* **An unrecognised recording refuses** (card
+  ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING, `an_unrecognised_recording_refuses`): a
+  typedef body the reader does not recognise (`typedef int k_t[4];`, a
+  declarator list) is now recorded as unread rather than skipped, so a
+  block-scope one refuses a readable file-scope recording of the same name.
+  `recording_only_withdraws` states the change only removes answers, and
+  `a_recognised_list_reads_as_before` that a unit without such a body reads
+  exactly as before.
+
 ## What this is not
 
 A model of the reader's *decision*, not an extraction of the Rust token scanner
 (trust boundary 28). Single-source decision vectors in
 `crates/qcore-c-gateway/tests/vectors/duplicate_typedef_reading.vectors.json`
-bind `composeTwo` to `declared_abi_census` in
+bind `composeTwo` and `readShadowed` to `declared_abi_census` in
 `crates/qcore-c-gateway/tests/loader_abi.rs`.
 -/
 
@@ -217,5 +226,123 @@ theorem compose_two_refuses_every_shape (a : ReadingKind) :
     composeTwo a .aggregate = .refused ∧ composeTwo .aggregate a = .refused
       ∧ composeTwo a .unread = .refused ∧ composeTwo .unread a = .refused := by
   cases a <;> decide
+
+/-! ### An unrecognised recording refuses (card ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING) -/
+
+/-- One `typedef` body of a name, as `read_typedefs` meets it: a shape
+`read_typedef_declarator` commits to, resolved, or one it does not
+recognise. -/
+inductive Body where
+  | recognised (e : Exact)
+  | unrecognised
+  deriving DecidableEq, Repr
+
+/-- The recordings of a name since the card: an unrecognised body is an
+unread recording (`unread_typedef_names`). -/
+def record : List Body → List Exact
+  | [] => []
+  | .recognised e :: rest => e :: record rest
+  | .unrecognised :: rest => .unread :: record rest
+
+/-- The recordings before the card: an unrecognised body was skipped. -/
+def recordBase : List Body → List Exact
+  | [] => []
+  | .recognised e :: rest => e :: recordBase rest
+  | .unrecognised :: rest => recordBase rest
+
+/-- What the reader reads for a name: one recording is its own reading unless
+it is unread; more go through `compose`. -/
+def readName : List Exact → Option Exact
+  | [] => none
+  | [e] => if e = .unread then none else some e
+  | rs => (compose rs).map fun p => .spelled p.1 p.2
+
+theorem an_unread_reading_refuses (rs : List Exact) (h : Exact.unread ∈ rs) :
+    readName rs = none := by
+  match rs, h with
+  | [e], h =>
+      have : e = .unread := (List.mem_singleton.mp h).symm
+      simp [readName, this]
+  | e₁ :: e₂ :: rest, h =>
+      simp only [readName, an_unread_recording_refuses _ h, Option.map_none]
+
+theorem record_keeps_an_unrecognised_body (bs : List Body)
+    (h : Body.unrecognised ∈ bs) : Exact.unread ∈ record bs := by
+  induction bs with
+  | nil => simp at h
+  | cons b rest ih =>
+      cases b with
+      | recognised e =>
+          rcases List.mem_cons.mp h with h | h
+          · cases h
+          · exact List.mem_cons_of_mem _ (ih h)
+      | unrecognised => exact List.mem_cons_self
+
+/-- The card's statement: a name with any unrecognised body is never read. -/
+theorem an_unrecognised_recording_refuses (bs : List Body)
+    (h : Body.unrecognised ∈ bs) : readName (record bs) = none :=
+  an_unread_reading_refuses _ (record_keeps_an_unrecognised_body bs h)
+
+theorem a_recognised_list_reads_as_before (bs : List Body)
+    (h : Body.unrecognised ∉ bs) : record bs = recordBase bs := by
+  induction bs with
+  | nil => rfl
+  | cons b rest ih =>
+      cases b with
+      | recognised e =>
+          simp only [record, recordBase]
+          rw [ih (fun hr => h (List.mem_cons_of_mem _ hr))]
+      | unrecognised => exact absurd List.mem_cons_self h
+
+/-- The change only withdraws: every reading given now was given before. -/
+theorem recording_only_withdraws (bs : List Body) (e : Exact)
+    (h : readName (record bs) = some e) : readName (recordBase bs) = some e := by
+  by_cases hu : Body.unrecognised ∈ bs
+  · rw [an_unrecognised_recording_refuses bs hu] at h
+    cases h
+  · rwa [← a_recognised_list_reads_as_before bs hu]
+
+/-! ### The decision table the Rust binding replays -/
+
+/-- The file-scope recording of the binding's `k_t`. -/
+inductive FileScope where
+  | vaList
+  | uint
+  | unread
+  deriving DecidableEq, Repr
+
+/-- A block-scope typedef of `k_t` beside it. -/
+inductive Shadow where
+  | absent
+  | arrayTypedef
+  | declaratorList
+  deriving DecidableEq, Repr
+
+def fileExact : FileScope → Exact
+  | .vaList => .spelled 0 0
+  | .uint => .spelled 1 0
+  | .unread => .unread
+
+def shadowBodies : Shadow → List Body
+  | .absent => []
+  | .arrayTypedef => [.unrecognised]
+  | .declaratorList => [.unrecognised]
+
+def readOutcome : Option Exact → Outcome
+  | some (.spelled 0 0) => .vaList
+  | some (.spelled 1 0) => .uint
+  | _ => .refused
+
+/-- The file-scope recording followed by the block-scope one. -/
+def readShadowed (file : FileScope) (shadow : Shadow) : Outcome :=
+  readOutcome (readName (record (.recognised (fileExact file) :: shadowBodies shadow)))
+
+theorem read_shadowed_refuses_every_unrecognised_shadow (file : FileScope)
+    (shadow : Shadow) (h : shadow ≠ .absent) : readShadowed file shadow = .refused := by
+  cases file <;> cases shadow <;> simp_all <;> decide
+
+theorem read_shadowed_keeps_the_plain_reading :
+    readShadowed .vaList .absent = .vaList ∧ readShadowed .uint .absent = .uint := by
+  decide
 
 end QCore.DuplicateTypedefReading

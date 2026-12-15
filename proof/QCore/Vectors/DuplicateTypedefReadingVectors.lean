@@ -46,4 +46,22 @@ theorem compose_two_vectors_hold :
 
 theorem compose_two_vectors_count : composeTwoVectors.length = 16 := by decide
 
+def readShadowedVectors : List (FileScope × Shadow × Outcome) :=
+  [ (.vaList, .absent, .vaList)
+  , (.vaList, .arrayTypedef, .refused)
+  , (.vaList, .declaratorList, .refused)
+  , (.uint, .absent, .uint)
+  , (.uint, .arrayTypedef, .refused)
+  , (.uint, .declaratorList, .refused)
+  , (.unread, .absent, .refused)
+  , (.unread, .arrayTypedef, .refused)
+  , (.unread, .declaratorList, .refused)
+  ]
+
+theorem read_shadowed_vectors_hold :
+    readShadowedVectors.all (fun (a0, a1, expected) => readShadowed a0 a1 == expected) = true := by
+  decide
+
+theorem read_shadowed_vectors_count : readShadowedVectors.length = 9 := by decide
+
 end QCore.Vectors.DuplicateTypedefReadingVectors

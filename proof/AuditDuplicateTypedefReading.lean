@@ -16,7 +16,8 @@ import QCore.DuplicateTypedefReading
 import QCore.Vectors.DuplicateTypedefReadingVectors
 
 /-! Audited companion to card FQ-44, gateway rule 12u amended
-(`QCore.DuplicateTypedefReading`). -/
+(`QCore.DuplicateTypedefReading`), extended by card
+ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING. -/
 
 #print axioms QCore.DuplicateTypedefReading.a_composed_reading_is_every_recordings_reading
 #print axioms QCore.DuplicateTypedefReading.no_recording_refuses
@@ -30,6 +31,15 @@ import QCore.Vectors.DuplicateTypedefReadingVectors
 #print axioms QCore.DuplicateTypedefReading.the_widening_only_adds
 #print axioms QCore.DuplicateTypedefReading.compose_two_composes_only_agreement
 #print axioms QCore.DuplicateTypedefReading.compose_two_refuses_every_shape
+#print axioms QCore.DuplicateTypedefReading.an_unread_reading_refuses
+#print axioms QCore.DuplicateTypedefReading.record_keeps_an_unrecognised_body
+#print axioms QCore.DuplicateTypedefReading.an_unrecognised_recording_refuses
+#print axioms QCore.DuplicateTypedefReading.a_recognised_list_reads_as_before
+#print axioms QCore.DuplicateTypedefReading.recording_only_withdraws
+#print axioms QCore.DuplicateTypedefReading.read_shadowed_refuses_every_unrecognised_shadow
+#print axioms QCore.DuplicateTypedefReading.read_shadowed_keeps_the_plain_reading
 
 #print axioms QCore.Vectors.DuplicateTypedefReadingVectors.compose_two_vectors_hold
 #print axioms QCore.Vectors.DuplicateTypedefReadingVectors.compose_two_vectors_count
+#print axioms QCore.Vectors.DuplicateTypedefReadingVectors.read_shadowed_vectors_hold
+#print axioms QCore.Vectors.DuplicateTypedefReadingVectors.read_shadowed_vectors_count

@@ -13,6 +13,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | Card directory | Original report title |
 |---|---|
 
+| [abi-typedef-unread-shape-shadowing](abi-typedef-unread-shape-shadowing/README.md) | ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING: an unread typedef body poisons its names |
+
 | [access-path-residual-census](access-path-residual-census/README.md) | ACCESS-PATH-RESIDUAL-CENSUS: the access-path residual families, re-measured (INCOMPLETE) |
 
 | [ag1-indirect-member-access](archive/gateway-and-clang/ag1-indirect-member-access/README.md) | AG1-INDIRECT-MEMBER-ACCESS: the access refusal, by sub-shape; rule 61 |

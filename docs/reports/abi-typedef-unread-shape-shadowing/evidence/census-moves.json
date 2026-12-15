@@ -1,0 +1,33 @@
+{
+  "base": {
+    "agreed": 478173,
+    "undeclared": 11545,
+    "withdrawn:abi-ambiguous-declaration": 4,
+    "withdrawn:abi-arity-disagreement": 1625,
+    "withdrawn:abi-parameter-type-disagreement": 958,
+    "withdrawn:abi-return-type-disagreement": 763,
+    "withdrawn:abi-unreadable-declaration": 7355
+  },
+  "base_revision": "9fa66817f",
+  "compile_database": "fluent-bit-clang-production (Linux, LP64)",
+  "contracts": "cycle19-resource-contracts.json at base 9fa66817f",
+  "fluent_bit_revision": "046accf6",
+  "lexical_context": {
+    "array_typedef_bodies": 1484,
+    "declarator_list_bodies": 93,
+    "units_with_an_unrecognised_typedef_body": 994
+  },
+  "method": "all 1,393 C units of private/fb-046accf6/fluent-bit-clang-production/compile_commands.json preprocessed with their own commands (1,388 produce census rows); declared_abi_census example built from the base and from the card source, run over every unit with cycle19-resource-contracts.json",
+  "moves": [],
+  "tip": {
+    "agreed": 478173,
+    "undeclared": 11545,
+    "withdrawn:abi-ambiguous-declaration": 4,
+    "withdrawn:abi-arity-disagreement": 1625,
+    "withdrawn:abi-parameter-type-disagreement": 958,
+    "withdrawn:abi-return-type-disagreement": 763,
+    "withdrawn:abi-unreadable-declaration": 7355
+  },
+  "tip_revision": "f11b0ce39",
+  "units": 1388
+}

@@ -1,0 +1,17 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING",
+ "base": "9fa66817f",
+ "measured_tip": "f11b0ce39",
+ "increment_paragraph": "**ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING** (base `9fa66817f`, the FQ-44 tip; discharges `ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING`; gateway rule 12u amended, contract specification C04.1 item 3; Lean `QCore.DuplicateTypedefReading` extended). The declared-ABI reader (`legacy_declared_abi.rs`, `read_typedefs`) skipped a typedef body `read_typedef_declarator` does not recognise (`typedef int k_t[4];`, `typedef int (*k_t)[4];`, a declarator list ending in punctuation) and every name but the last of a declarator list, so a block-scope typedef of such a shape never refused a readable file-scope recording of the same name. Each name such a body may declare (`unread_typedef_names`: the identifier before each declarator's first suffix, over-approximated where a `(` could group or open a parameter list; attribute, `typeof` and alignment groups and array bounds skipped) is now recorded as `TypedefTarget::Unresolved`, which refuses every composition it joins (`abi-unreadable-declaration`). The change only withdraws. Declared-ABI census over all 1,393 preprocessed Fluent Bit `046accf6` units (1,388 with rows, 500,423 rows, `cycle19-resource-contracts.json`), base `9fa66817f` against the card: no row moves, although 994 units carry such a body (1,484 array typedefs, 93 declarator lists, lexical count); no measured file-scope name is shadowed by one. ([report](../../reports/abi-typedef-unread-shape-shadowing/README.md))",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING",
+   "operation": "retire",
+   "why": "DISCHARGED by card ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING (gateway rule 12u amended, contract specification C04.1 item 3): read_typedefs records every name a typedef body may declare that read_typedef_declarator does not commit to (None, or Unresolved for a declarator list) as TypedefTarget::Unresolved via unread_typedef_names (identifier before each declarator's first suffix; ambiguous parentheses read both ways; attribute/typeof/alignment groups and array bounds skipped), so a block-scope array typedef or declarator list refuses a readable file-scope recording of the same name (abi-unreadable-declaration). Lean QCore.DuplicateTypedefReading extended with 7 audited theorems (an_unrecognised_recording_refuses, recording_only_withdraws, a_recognised_list_reads_as_before, ...) bound by the new read_shadowed table (9 rows) of duplicate_typedef_reading.vectors.json in loader_abi.rs; seven loader_abi control rows (four refusals, three agreements). Measured: declared-ABI census over all 1,393 preprocessed Fluent Bit 046accf6 units (500,423 rows, cycle19-resource-contracts.json), base 9fa66817f vs f11b0ce39: zero rows move.",
+   "source": "docs/reports/abi-typedef-unread-shape-shadowing/README.md"
+  }
+ ],
+ "profiles": []
+}

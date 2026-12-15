@@ -153,6 +153,100 @@
           }
         }
       ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 9,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "FileScope",
+          "name": "file"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Shadow",
+          "name": "shadow"
+        }
+      ],
+      "lean_fn": "readShadowed",
+      "lean_output_type": "Outcome",
+      "name": "read_shadowed",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "vaList",
+          "id": "va_list_beside_absent",
+          "input": {
+            "file": "vaList",
+            "shadow": "absent"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "va_list_beside_array_typedef",
+          "input": {
+            "file": "vaList",
+            "shadow": "arrayTypedef"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "va_list_beside_declarator_list",
+          "input": {
+            "file": "vaList",
+            "shadow": "declaratorList"
+          }
+        },
+        {
+          "expected": "uint",
+          "id": "uint_beside_absent",
+          "input": {
+            "file": "uint",
+            "shadow": "absent"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "uint_beside_array_typedef",
+          "input": {
+            "file": "uint",
+            "shadow": "arrayTypedef"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "uint_beside_declarator_list",
+          "input": {
+            "file": "uint",
+            "shadow": "declaratorList"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "unread_beside_absent",
+          "input": {
+            "file": "unread",
+            "shadow": "absent"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "unread_beside_array_typedef",
+          "input": {
+            "file": "unread",
+            "shadow": "arrayTypedef"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "unread_beside_declarator_list",
+          "input": {
+            "file": "unread",
+            "shadow": "declaratorList"
+          }
+        }
+      ]
     }
   ]
 }
