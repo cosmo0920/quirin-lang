@@ -342,6 +342,10 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
             "correlated-guard-operand-written-between",
             "correlated-guard-second-test-stronger",
             "correlated-guard-true-edge-leak",
+            "correlated-guard-planned-operand-written-between",
+            "correlated-guard-planned-second-test-stronger",
+            "correlated-guard-planned-true-edge-leak",
+            "correlated-guard-planned-null-leaf-operand-written",
         ],
     },
     RuleEntryPoint {

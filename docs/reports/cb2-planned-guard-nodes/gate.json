@@ -1,0 +1,44 @@
+{
+ "card": "CB2-PLANNED-GUARD-NODES",
+ "base": "7fce426f2",
+ "tip": "97e3996a1",
+ "command": "sh private/toolchain/env.sh python3 scripts/gate_scope.py --base 7fce426f2 --out <worktree>/private/gate",
+ "exit": 0,
+ "steps_passed": 8,
+ "rust_suite": {
+  "units": 788,
+  "passed": 11340,
+  "failed": 0,
+  "ignored": 25,
+  "filtered": 152
+ },
+ "python": {
+  "tests": 933,
+  "ok": true
+ },
+ "lean_scoped": {
+  "modules": 1,
+  "audits": 1,
+  "exit": 0
+ },
+ "lean_full_audits": {
+  "command": "python3 scripts/check_lean_audits.py",
+  "exit": 0,
+  "audits": 676
+ },
+ "fmt": 0,
+ "clippy": 0,
+ "probes": {
+  "reevaluation_probe": 0,
+  "reevaluation_followup": 0
+ },
+ "windows_clippy": {
+  "command": "cargo clippy -p qcore-c-gateway --all-targets --target x86_64-pc-windows-msvc --keep-going -- -D warnings",
+  "exit": 0
+ },
+ "llp64_scan": {
+  "exit": 0,
+  "counted": 0
+ },
+ "logs": "private/gate/ (worktree-private)"
+}

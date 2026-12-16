@@ -30,7 +30,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::correlated_guard::{self as rule, Atom};
 
-use super::{AbstractState, LegacyCfg, LegacyNodeId, Statement, Token, may_write_names};
+use super::condition_desugar::ConditionPlan;
+use super::{
+    AbstractState, LegacyCfg, LegacyInstruction, LegacyNodeId, Statement, Token, may_write_names,
+};
 
 /// The parser's reading of one `if` condition that G1 and G2 admit.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -62,6 +65,60 @@ pub(super) fn read(
     }))
 }
 
+/// Where a guarded `if` stands in the CFG (card CB-2; card
+/// CB2-PLANNED-GUARD-NODES for a desugared condition).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct GuardNode {
+    /// As the first test: the node whose edge 0 is taken exactly when the
+    /// condition holds.
+    pub(super) decider: LegacyNodeId,
+    /// As the second test: the nodes whose edge 1 ([`FALSE_EDGE`]) is taken
+    /// only when the condition fails.
+    pub(super) false_edges: Vec<LegacyNodeId>,
+}
+
+impl GuardNode {
+    /// An `if` lowered to one two-way branch node.
+    pub(super) fn branch(node: LegacyNodeId) -> Self {
+        Self {
+            decider: node,
+            false_edges: vec![node],
+        }
+    }
+}
+
+/// Card **CB2-PLANNED-GUARD-NODES** (rule 11qc amended): an `if` whose
+/// condition was lowered through `plan`, its nodes pushed from `first`, as a
+/// guard ([`rule::planned_guard`]); `None` declines the `if` as a guard.
+pub(super) fn planned_guard(plan: &ConditionPlan, first: LegacyNodeId) -> Option<GuardNode> {
+    use super::condition_desugar::Target;
+    let shape = plan
+        .nodes
+        .iter()
+        .map(|node| {
+            let decides = matches!(
+                node.instruction,
+                LegacyInstruction::BranchOnNull { .. } | LegacyInstruction::NoOp
+            );
+            let successors = node
+                .successors
+                .iter()
+                .map(|target| match target {
+                    Target::True => rule::PlanEdge::True,
+                    Target::False => rule::PlanEdge::False,
+                    Target::Node(index) => rule::PlanEdge::Node(*index),
+                })
+                .collect();
+            (decides, successors)
+        })
+        .collect::<Vec<_>>();
+    let guard = rule::planned_guard(&shape)?;
+    Some(GuardNode {
+        decider: first + guard.decider,
+        false_edges: guard.false_edges.iter().map(|node| first + node).collect(),
+    })
+}
+
 /// G3–G5 over the outermost block: record `second -> first` for every
 /// ordered pair of guarded top-level `if`s whose branch node the builder
 /// recorded (`guard_nodes`, keyed by [`GuardSpan::key`]).
@@ -72,7 +129,7 @@ pub(super) fn read(
 pub(super) fn settle(
     cfg: &mut LegacyCfg,
     statements: &[Statement],
-    guard_nodes: &BTreeMap<usize, LegacyNodeId>,
+    guard_nodes: &BTreeMap<usize, GuardNode>,
     tokens: &[Token],
     function: &str,
     body_start: usize,
@@ -103,13 +160,11 @@ pub(super) fn settle(
             Statement::If {
                 correlation: Some(span),
                 ..
-            } => guard_nodes
-                .get(&span.key)
-                .map(|node| (span.as_ref(), *node)),
+            } => guard_nodes.get(&span.key).map(|node| (span.as_ref(), node)),
             _ => None,
         })
         .collect::<Vec<_>>();
-    for (index, (second, second_node)) in guarded.iter().enumerate() {
+    for (index, (second, second_nodes)) in guarded.iter().enumerate() {
         let operands = rule::operands(&second.conjuncts);
         if operands.iter().any(|name| volatile(name)) {
             continue;
@@ -125,8 +180,14 @@ pub(super) fn settle(
                 may_write_names(&range).is_disjoint(&operands)
             }
         });
-        if let Some((_, first_node)) = first {
-            cfg.correlated_guards.insert(*second_node, *first_node);
+        // Card CB2-PLANNED-GUARD-NODES: a desugared second test is refined
+        // on every edge that leaves it false, each paired with the first's
+        // deciding node.
+        if let Some((_, first_nodes)) = first {
+            for &second_node in &second_nodes.false_edges {
+                cfg.correlated_guards
+                    .insert(second_node, first_nodes.decider);
+            }
         }
     }
 }

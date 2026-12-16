@@ -1,0 +1,25 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "CB2-PLANNED-GUARD-NODES",
+ "base": "7fce426f2",
+ "measured_tip": "62e6ecbb3",
+ "profiles": [],
+ "increment_paragraph": "**CB2-PLANNED-GUARD-NODES** (USER DIRECTION 2026-12-14: \"We have some custody breakage paths so we need to fix them\"; [report](../../reports/cb2-planned-guard-nodes/README.md); base `7fce426f2`). Rule 11qc (CB-2) now reads an `if` that FQ-26's bare-connective hook lowered through rule 5h's plan as a guard: when every plan node is a two-way `BranchOnNull`/`NoOp` decision and the true exit is the target of exactly one edge, edge 0 of a node whose edge 1 is the false exit (`correlated_guard::planned_guard`), that decider's edge 0 is G6's cut for the first test, and every node whose edge 1 is the false exit is refined for the second; any other plan declines. The FQ7 probe (`if (flag == 1 && !nb) { alloc } if (flag == 1) { free }`) moves Unsafe [leak] -> Safe and its converse stays Safe; CB-2's and FQ-26's verdict locks are byte-identical. `QCore.CorrelatedGuard` imports FQ-26's model and proves the composition (10 new audited theorems: the decider edge is the true exit and C's value true, a false-exit edge is a false exit and C's value false, the composed path argument, the probe witness, the declines), with the Rust selection bound by `plannedVectors`. New locked suite `correlated_guard_planned` (5 positive, 7 negative); four adversarial cases enrolled under 11qc. Lexical census over Fluent Bit 11b1abf9c: 69 CB-2-shaped pairs, 3 with a planned first test, none of the probe's acquisition shape: no measured row moves. Registered CB2-PLANNED-NEGATED-DECIDER.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "CB2-PLANNED-GUARD-NODES",
+   "operation": "retire",
+   "source": "docs/reports/cb2-planned-guard-nodes/README.md",
+   "why": "CB2-PLANNED-GUARD-NODES (base 7fce426f2, tip 62e6ecbb3): the CFG builder records an `if` lowered through rule 5h's plan as a CB-2 guard (legacy_cfg_builder.rs, legacy_correlated_guard.rs GuardNode, correlated_guard::planned_guard): the plan's unique true-exit node (edge 0, edge 1 the false exit) is the first test's cut, and every node whose edge 1 is the false exit is the second test's refined edge; any other plan declines. Lean parity in QCore.CorrelatedGuard (the_decider_true_edge_is_the_true_exit, a_false_exit_edge_is_a_false_exit, the_decider_true_edge_is_c_true, a_false_exit_edge_is_c_false, a_planned_pair_keeps_the_path_argument, the_probe_conjunction_is_a_planned_guard, a_negated_last_group_has_no_decider, a_disjunction_has_no_decider, planned_vectors_hold, a_non_deciding_node_declines). The FQ7 probe is locked Safe (correlated_guard_planned pos_01), the converse Safe (pos_02); operand written between, stronger second test, true-edge leak, null-leaf operand written, disjunction, negated group and loop controls stay non-Safe. correlated_guard and bare_connective_null_leaf locks unchanged. Census (Fluent Bit 11b1abf9c, lexical): 3 planned-first pairs, none of the probe's acquisition shape. The negated-decider remainder is registered as CB2-PLANNED-NEGATED-DECIDER."
+  },
+  {
+   "id": "CB2-PLANNED-NEGATED-DECIDER",
+   "operation": "register",
+   "source": "docs/reports/cb2-planned-guard-nodes/README.md",
+   "recorded_by": "CB2-PLANNED-GUARD-NODES",
+   "title": "A planned CB-2 first test whose true exit is a leaf's edge 1 (a negated last group) declines",
+   "text": "CB2-PLANNED-GUARD-NODES admits a plan as a rule 11qc guard only when its unique true-exit edge is edge 0 of its node (correlated_guard::planned_guard), because LegacyCfg::correlated_guards and prunable_sites cut the first test's edge 0. A last conjunct spelled as a negated group, `if (flag == 1 && !(nb != 0)) { nb = alloc(); ... } if (flag == 1) { free(nb); }`, lowers to a node whose edge 1 reaches the true exit, so the pair declines and the leak accusation stays (locked control correlated_guard_planned neg_06, Unsafe [leak]). Sound (fail-closed) but imprecise. Census (Fluent Bit 11b1abf9c, lexical, src/ and plugins/): 0 planned-first pairs with a negated-group conjunct. DISCHARGE: carry the first test's true-edge index through correlated_guards (serialised only when non-zero so existing certificates are unchanged) and prunable_sites, with QCore.CorrelatedGuard's guardedBy generalised to either edge, neg_06 moved to a positive control, and CB-2's and this card's locks otherwise unchanged; or a measured statement that the shape does not occur."
+  }
+ ]
+}

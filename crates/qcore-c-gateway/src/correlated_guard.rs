@@ -334,6 +334,72 @@ pub fn prunable_sites(
     )
 }
 
+/// One successor of a desugared condition's node (card
+/// CB2-PLANNED-GUARD-NODES): the condition's true exit, its false exit, or
+/// another node of the same plan.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PlanEdge {
+    True,
+    False,
+    Node(usize),
+}
+
+/// Card **CB2-PLANNED-GUARD-NODES** (rule 11qc amended): how a desugared
+/// `if` condition (rule 5h's plan, one node per leaf) stands for the whole
+/// test in G6 and in the false-edge refinement.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlannedGuard {
+    /// The node whose edge 0 is the plan's only edge to the true exit: an
+    /// execution takes it exactly when the condition holds (G6's cut, as the
+    /// first test).
+    pub decider: usize,
+    /// Every node whose edge 1 is the false exit: an execution takes one only
+    /// when the condition fails (the refined edges, as the second test).
+    pub false_edges: Vec<usize>,
+}
+
+/// The plan's [`PlannedGuard`], or `None` (the `if` is no guard).
+///
+/// `plan` lists each node as `(decides, successors)`, where `decides` says
+/// the node is a leaf decision that writes and produces nothing (a
+/// `BranchOnNull` or a `NoOp`). `Some` exactly when every node decides and
+/// is two-way, the condition's true exit is the target of exactly one edge
+/// of the whole plan, and that edge is edge 0 of a node whose edge 1 is the
+/// false exit. `QCore.CorrelatedGuard` proves the two readings over rule
+/// 5h's desugaring (`the_decider_true_edge_is_the_true_exit`,
+/// `a_false_exit_edge_is_a_false_exit`) and binds this function by
+/// `plannedVectors` (`rule_11qc_planned_vectors_hold`).
+#[must_use]
+pub fn planned_guard(plan: &[(bool, Vec<PlanEdge>)]) -> Option<PlannedGuard> {
+    if plan
+        .iter()
+        .any(|(decides, successors)| !decides || successors.len() != 2)
+    {
+        return None;
+    }
+    let mut true_edges = plan.iter().enumerate().flat_map(|(node, (_, successors))| {
+        successors
+            .iter()
+            .enumerate()
+            .filter(|(_, target)| **target == PlanEdge::True)
+            .map(move |(edge, _)| (node, edge))
+    });
+    let (decider, edge) = true_edges.next()?;
+    if true_edges.next().is_some() || edge != 0 || plan[decider].1[1] != PlanEdge::False {
+        return None;
+    }
+    let false_edges = plan
+        .iter()
+        .enumerate()
+        .filter(|(_, (_, successors))| successors[1] == PlanEdge::False)
+        .map(|(node, _)| node)
+        .collect();
+    Some(PlannedGuard {
+        decider,
+        false_edges,
+    })
+}
+
 /// The nodes reachable from `start`, never taking `cut` (`(node, edge)`).
 fn reachable(
     successors: &[Vec<usize>],
@@ -442,6 +508,135 @@ mod tests {
                 "{spelling}"
             );
         }
+    }
+
+    /// One value of a Lean `plannedVectors` row: a natural or a list.
+    #[derive(Debug)]
+    enum Value {
+        Nat(usize),
+        List(Vec<Value>),
+    }
+
+    /// Parse `[…]` lists of naturals (the only syntax the rows use).
+    fn parse_value(text: &[u8], at: &mut usize) -> Value {
+        while text[*at] == b' ' {
+            *at += 1;
+        }
+        if text[*at] == b'[' {
+            *at += 1;
+            let mut items = Vec::new();
+            loop {
+                while text[*at] == b' ' || text[*at] == b',' {
+                    *at += 1;
+                }
+                if text[*at] == b']' {
+                    *at += 1;
+                    return Value::List(items);
+                }
+                items.push(parse_value(text, at));
+            }
+        }
+        let start = *at;
+        while text[*at].is_ascii_digit() {
+            *at += 1;
+        }
+        Value::Nat(
+            std::str::from_utf8(&text[start..*at])
+                .expect("utf-8")
+                .parse()
+                .expect("a natural"),
+        )
+    }
+
+    fn nats(value: &Value) -> Vec<usize> {
+        match value {
+            Value::List(items) => items
+                .iter()
+                .map(|item| match item {
+                    Value::Nat(n) => *n,
+                    Value::List(_) => panic!("a natural"),
+                })
+                .collect(),
+            Value::Nat(_) => panic!("a list"),
+        }
+    }
+
+    /// `QCore.CorrelatedGuard.plannedVectors`: every pinned plan selects (or
+    /// declines) as the Lean `plannedGuard` decides it. Encoding: a node is
+    /// `[decides, edge, …]` (`1` decides), an edge `0` is the true exit, `1`
+    /// the false exit, `k + 2` node `k`; an expected `[]` declines and
+    /// `d :: false_edges` is the guard.
+    #[test]
+    fn rule_11qc_planned_vectors_hold() {
+        const LEAN: &str = include_str!("../../../proof/QCore/CorrelatedGuard.lean");
+        let body = LEAN
+            .split("def plannedVectors : ")
+            .nth(1)
+            .expect("plannedVectors");
+        let body = &body[..body.find("\n]").expect("end")];
+        let rows = body
+            .split("\n  (")
+            .skip(1)
+            .map(|row| {
+                let bytes = row.as_bytes();
+                let mut at = 0;
+                let plan = parse_value(bytes, &mut at);
+                while bytes[at] == b',' || bytes[at] == b' ' {
+                    at += 1;
+                }
+                let expected = nats(&parse_value(bytes, &mut at));
+                let Value::List(nodes) = plan else {
+                    panic!("a plan")
+                };
+                let plan = nodes
+                    .iter()
+                    .map(|node| {
+                        let node = nats(node);
+                        let edges = node[1..]
+                            .iter()
+                            .map(|&edge| match edge {
+                                0 => PlanEdge::True,
+                                1 => PlanEdge::False,
+                                k => PlanEdge::Node(k - 2),
+                            })
+                            .collect();
+                        (node[0] == 1, edges)
+                    })
+                    .collect::<Vec<_>>();
+                (plan, expected)
+            })
+            .collect::<Vec<_>>();
+        assert!(rows.len() >= 12, "{rows:?}");
+        for (plan, expected) in rows {
+            let measured = planned_guard(&plan).map(|guard| {
+                std::iter::once(guard.decider)
+                    .chain(guard.false_edges)
+                    .collect::<Vec<_>>()
+            });
+            assert_eq!(measured.unwrap_or_default(), expected, "{plan:?}");
+        }
+    }
+
+    #[test]
+    fn the_probe_plan_is_a_guard_and_a_negated_group_is_not() {
+        use PlanEdge::{False, Node, True};
+        // `flag == 1 && !nb`: node 0 is `!nb` (true exit, false exit), node 1
+        // is `flag == 1` (node 0, false exit), as rule 5h assembles it.
+        let probe = [(true, vec![True, False]), (true, vec![Node(0), False])];
+        assert_eq!(
+            planned_guard(&probe),
+            Some(PlannedGuard {
+                decider: 0,
+                false_edges: vec![0, 1],
+            })
+        );
+        // `flag == 1 && !(nb != 0)`: the negated group reaches the true exit
+        // on its edge 1.
+        let negated = [(true, vec![False, True]), (true, vec![Node(0), False])];
+        assert_eq!(planned_guard(&negated), None);
+        // A call node in the plan declines.
+        let call = [(true, vec![True, False]), (false, vec![Node(0), False])];
+        assert_eq!(planned_guard(&call), None);
     }
 
     #[test]
