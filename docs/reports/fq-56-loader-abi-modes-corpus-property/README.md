@@ -16,7 +16,7 @@ where it still holds.
 
 ## Increment paragraph
 
-**FQ-56 LOADER-ABI-MODES-CORPUS-PROPERTY** (2026-12-15; base `24d4db098`). Constraint 8's mode gate admitted every refinement inside one custody duty, sound only because every derivable comparison in the pinned corpus measured a nullability refinement. A re-run census over the current corpus (every provider crate's resource view plus `contract/profiles`, 433 of 981 planned unit/environment pairs, every library but `fluent_bit` complete) finds that premise **broken today**: 8 compared rows in 7 units differ inside one duty in something other than nullability (`cio_chunk_unlock`, `cio_file_native_resize`, `flb_oauth2_invalidate_token` declared `resource_borrowed` where W4 derives `Owned{nonnull}`; `yyjson_doc_get_root`, `ctr_id_get_buf`, `ctr_resource_span_get_resource` declared a `Derived` result where W4 derives none). The gate now decides the property: `mode_withdrawal` withdraws with `mode-refinement-contradiction` on any parameter or result mode difference that survives erasing nullability, and still admits a nullability-only difference. Lean `QCore.DeclaredModeAgreement` gains `decision` and 17 audited theorems, among them `an_admitted_pair_differs_in_nullability_only`, bound to Rust by a gate-domain checksum. Verdict movement is towards `Unknown` only, and measured as none: the census's withdrawn names have no in-unit call site except one in `flb_pack.c`, whose caller is already `Unknown`, and a base/tip reproduction over the four affected unit groups (4,835 functions) moves no status. Follow-ups `REFUTATION-MODE-REFINEMENT`, `LOADER-ABI-MODES-REFINEMENT-ORDERING` and `LOADER-ABI-MODES-CENSUS-REMAINDER` are registered; the follow-up is retired. ([report](../../reports/fq-56-loader-abi-modes-corpus-property/README.md))
+**FQ-56 LOADER-ABI-MODES-CORPUS-PROPERTY** (2026-12-15, narrowed 2026-12-16; base `24d4db098`). Constraint 8's mode gate admitted every refinement inside one custody duty, sound only because every derivable comparison in the pinned corpus measured a nullability refinement. A re-run census (433 of 981 unit/environment pairs) found that premise broken: `cio_chunk_unlock`, `cio_file_native_resize`, `flb_oauth2_invalidate_token` declare `resource_borrowed` where W4 derives `Owned{nonnull}`, and `yyjson_doc_get_root`, `ctr_id_get_buf`, `ctr_resource_span_get_resource` declare a `Derived` result where W4's ordinary summary has none. The gate now decides the property: `mode_withdrawal` withdraws with `mode-refinement-contradiction` on any mode difference surviving nullability erasure. The first version also withdrew the faithful `flb_input_name`/`flb_output_name` declarations and moved two pinned `Safe` callers to `Unknown`; narrowed by user decision, a declared `Derived` result over an ordinary `None` is now compared against the validated W43/rule 119 derived-result route's result for the same body (`compared_summary`, never installed), which admits `flb_input_name`, `flb_output_name` and `ctr_resource_span_get_resource` and keeps `ctr_id_get_buf`, `yyjson_doc_get_root` and the three `Owned` rows withdrawn. Lean `QCore.DeclaredModeAgreement` gains `decision`, `compared` and 36 audited theorems, among them `an_admitted_pair_differs_in_nullability_only`, `an_admitted_derived_declaration_matches_its_alternative` and `the_narrowed_gate_still_refuses_every_duty_contradiction`, bound to Rust by two checksums. Both pinned tests pass unchanged; `quirin-audit current` at Fluent Bit `26af7778b95` over 14 units (493 functions) moves no row from base. `LOADER-ABI-MODES-REFINEMENT-ORDERING` is narrowed to the five remaining withdrawals. ([report](../../reports/fq-56-loader-abi-modes-corpus-property/README.md))
 
 ## 1. Check before building
 
@@ -415,6 +415,49 @@ the scoped gate's Python step reports `gateway_verdicts check: OK (25 lock(s),
 322 top-level gateway test(s))`. The pinned-route histogram is the
 supervisor's full gate's to confirm (the scoped Rust suite did not run, §10).
 
+### 6a. Correction and re-measurement (narrowing, 2026-12-16)
+
+The paragraph above is **withdrawn as a claim about Fluent Bit**. Its
+reproduction used `analyze_legacy_c_translation_unit` (no Clang AST) over four
+unit groups that did not include `flb_input.c`/`flb_output.c`, and the census
+behind its prediction left 548 of 638 `lib-fluent_bit` pairs uncounted. The
+loader_abi_modes suite was the only Rust suite run, so two pinned `Safe`
+expectations elsewhere (`retry_lifetime`, the `slot_move_interior_borrow` lock)
+moved to `Unknown` unseen until integration.
+
+**Measured now.** The standard `quirin-audit current` route (Clang AST) over a
+restricted selection at Fluent Bit `26af7778b95` (a prepared checkout,
+`quirin-audit prepare`, read-only), profile `contract/profiles/fluent-bit`, one
+audit slot, three binaries each with its own tree's checkers: base
+`24d4db098`, the first version `9bedb416c`, this tip `a049abaf1`. Selection
+([`artifacts/narrowed-selection.json`](artifacts/narrowed-selection.json)): the
+defining units `src/flb_input.c` and `src/flb_output.c`; callers
+`src/flb_input_chunk.c`, `src/flb_task.c`, `src/flb_engine_dispatch.c`,
+`plugins/out_kafka/kafka.c`; the census-row units `src/flb_oauth2.c`,
+`src/flb_json.c`, `src/flb_pack.c`, `lib/ctraces/src/ctr_id.c`,
+`lib/ctraces/src/ctr_resource.c`, `lib/chunkio/src/cio_chunk.c`,
+`lib/chunkio/src/cio_file_unix.c`. Rows:
+[`artifacts/narrowed-measurement.txt`](artifacts/narrowed-measurement.txt).
+
+| binary | units | functions | Safe | Pending | Unknown | Unsafe | rows with `mode-refinement-contradiction` |
+|---|---|---|---|---|---|---|---|
+| base `24d4db098` | 14 | 493 | 174 | 7 | 312 | 0 | 0 |
+| first version `9bedb416c` | 14 | 493 | 174 | 7 | 312 | 0 | 0 |
+| tip `a049abaf1` | 14 | 493 | 174 | 7 | 312 | 0 | 0 |
+
+**Moved rows: none**, base to first version and base to tip, in verdict and
+in diagnostics. `flb_input_name` and `flb_output_name` are themselves `Safe`
+on all three. Every in-unit function of `flb_input.c` (15) and `flb_output.c`
+(3) that calls them directly or through `flb_plg_*` is already `Unknown` at
+base for other reasons, so this route could not show the withdrawal; that the
+first version also carries no `mode-refinement-contradiction` row here means
+the route's per-unit derivation did not compare these names (or the
+withdrawal was masked), and the movement it did cause is the one the pinned
+fixtures show (§5). The fixtures, not this route, are therefore the evidence
+for the restored `Safe` expectations, and this measurement is evidence only
+that the narrowing moves nothing on these 14 units. Callers in other units
+are never rewritten by the in-unit gate (`REFUTATION-MODE-REFINEMENT`).
+
 ## 7. What stays open
 
 - `REFUTATION-MODE-REFINEMENT` (registered): the cross-unit refutation table
@@ -423,12 +466,17 @@ supervisor's full gate's to confirm (the scoped Rust suite did not run, §10).
   is still applied at call sites in *other* units. Fail-closed in the
   defining unit; the cross-unit half is the same open shape the refinement
   arm closed in-unit.
-- `LOADER-ABI-MODES-REFINEMENT-ORDERING` (registered): the eight withdrawals
-  above. Three (`Borrowed` declared, `Owned` derived) look like declarations
-  weaker than their bodies and want a contract review; three
-  (`Derived` declared, `None` derived) are declarations stronger than W4 can
-  derive, and recovering them needs an ordering on refinements or a W4
-  `Derived` derivation, with Lean parity.
+- `LOADER-ABI-MODES-REFINEMENT-ORDERING` (registered, narrowed): the
+  `Derived`-declared / `None`-derived shape is now compared against the
+  validated derived-result route (§3a), which admits
+  `ctr_resource_span_get_resource`, `flb_input_name` and `flb_output_name`.
+  What remains: the three `Borrowed`-declared / `Owned`-derived declarations
+  (`cio_chunk_unlock`, `cio_file_native_resize`,
+  `flb_oauth2_invalidate_token`), which want a contract review, and two
+  `Derived` declarations the route does not reproduce: `ctr_id_get_buf` (an
+  implicit `char *` to `void *` return conversion outside rule 119's shapes)
+  and `yyjson_doc_get_root` (declared `Interior`, `const_dropped`; the route
+  publishes neither). Both cost precision only.
 - `LOADER-ABI-MODES-CENSUS-REMAINDER` (registered): 548 of the 638
   `lib-fluent_bit` (environment, unit) pairs and the 27 units that do not
   preprocess were not censused. The enforced check makes the remainder a
@@ -453,6 +501,14 @@ supervisor's full gate's to confirm (the scoped Rust suite did not run, §10).
 `docs/agents/gateway.md` (generated; regenerate), `docs/reports/INDEX.md`
 (generated), `docs/QCORE_CONTRACT_SPEC_r0_3.md` (one C04.1 sentence),
 `proof/QCore/DeclaredModeAgreement.lean`, `crates/qcore-c-gateway/tests/loader_abi_modes.rs`.
+The narrowing adds `crates/qcore-c-gateway/src/legacy_summary.rs` (one new
+function beside `infer_derived_result`, one accessor) and one re-export line in
+`crates/qcore-c-gateway/src/legacy_c.rs`, which main and `integrate/fq13`
+both edit elsewhere. A trial `git apply -3` of `24d4db098..a049abaf1` onto
+`integrate/fq13` (`be1f5f79b`, FQ-55/57/58/59) applied cleanly; there
+`gen_rule_docs.py --check` passes, `loader_abi_modes` 30, `retry_lifetime`
+28 and `slot_move_interior_borrow` 43 tests pass, and `gateway_verdicts.py
+check --base main` reports OK (48 locks, 338 top-level tests).
 
 ## 10. Gates
 
@@ -468,3 +524,18 @@ supervisor's full gate's to confirm (the scoped Rust suite did not run, §10).
 | Lean audits | `gate_slot.py lean -- python3 scripts/check_lean_audits.py` | 0 | **668** audits passed; `private/fq56/lean-audits.log` |
 | amendments | `python3 scripts/apply_amendments.py .../integration-amendments.json --check` | 0 | |
 | report hygiene | `python3 scripts/check_report_hygiene.py` | 0 | |
+
+Narrowing (tip `a049abaf1` for code; logs in `private/fq56b/`):
+
+| step | command | exit | notes |
+|---|---|---|---|
+| pinned binaries | `cargo test -p qcore-c-gateway --test retry_lifetime --test slot_move_interior_borrow --test loader_abi_modes` (build lane) | 0 | 28, 42, 30 passed; neither pinned file edited (`test4.log`, `test5.log`) |
+| targeted Lean | `gate_lean.py --module QCore.DeclaredModeAgreement --module QCore.MetricTraceContractGaps --audit AuditDeclaredModeAgreement.lean` | 0 | 2 targets, 1 audit, `propext` at most (`lean2.log`) |
+| Lean audits | `gate_slot.py lean -- check_lean_audits.py` | 0 | **668** passed (`lean-audits.log`) |
+| fmt, clippy Linux, clippy Windows target | as above | 0, 0, 0 | `clippy.log`, `clippy-win.log` |
+| scoped gate | `gate_scope.py --base 24d4db098 --out private/fq56b/gate` on `b7ce5e142` | 1 | submodules 0; fmt 0; Lean 0 (2 audits); clippy 0; **rust-suite 0** (777 units, 11,264 passed, 0 failed, 25 ignored, 1,505 s); probes 0, 0; Python 1: one failure, `test_gate_slot_lane.Rule.test_a_short_job_overtakes_queued_audits_and_a_draining_suite` (`short/1` != `short/0`, it read the host's live short lane while another job held it) |
+| Python rerun | `python3 -m unittest discover -s scripts/tests` | 0 | 933 OK; the failing module alone 37 OK (`python-rerun.log`) |
+| verdict locks | `gateway_verdicts.py check --base 24d4db098` | 0 | OK (25 locks, 322 tests); `--base main` on the branch reports 20 errors, all in suites main edited after the branch base (`descriptor_cell_protocols`, `libc_gap_declarations`, `retention_null_constant`), none touched here; on the trial merge onto `integrate/fq13`, `--base main` is OK |
+| decision vectors | `gen_decision_vectors.py --check` | 0 | 31 files |
+| LLP64 scan | `git diff --name-only 24d4db098 -- '*tests*' \| llp64_fixture_scan.py --stdin` | 0 | 0 counted (fixtures use the existing `AMBIENT_C` arms and no `size_t`) |
+| production measurement | `quirin-audit current` ×3, one audit slot (§6a) | 0, 0, 0 | no moved row |
