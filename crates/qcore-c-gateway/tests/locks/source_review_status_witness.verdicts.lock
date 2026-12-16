@@ -1,0 +1,148 @@
+{
+  "cases": {
+    "control_address_taken_witness": {
+      "contracts": "relational_post",
+      "contracts_sha256": "f93349499de515f5cd9323c43a9d85de95f7bdd31e44116798ffec00a26e4313",
+      "diagnostics": [
+        "UninitializedCallArgument: argument 1 of use_list: initialization of automatic l is unproved"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3eeffdf0676019a786b47b1033da3f341db83d91a8ca6d46b66a5562c030b328",
+      "verdict": "Unknown"
+    },
+    "control_do_body_rewrites_witness": {
+      "contracts": "relational_post",
+      "contracts_sha256": "f93349499de515f5cd9323c43a9d85de95f7bdd31e44116798ffec00a26e4313",
+      "diagnostics": [
+        "UninitializedCallArgument: argument 1 of use_list: initialization of automatic l is unproved"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1b8674335a2e73add90252e53048e7dbf2cbc40eb798cc5ebbb6e9f50fa76d43",
+      "verdict": "Unknown"
+    },
+    "control_file_scope_witness": {
+      "contracts": "relational_post",
+      "contracts_sha256": "f93349499de515f5cd9323c43a9d85de95f7bdd31e44116798ffec00a26e4313",
+      "diagnostics": [
+        "UninitializedCallArgument: argument 1 of use_list: initialization of automatic l is unproved"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "40db843d84b9d89dd0b479537784a6df8710e3883f1c6efe1774ef49312330f2",
+      "verdict": "Unknown"
+    },
+    "control_for_increment_rewrites_witness": {
+      "contracts": "relational_post",
+      "contracts_sha256": "f93349499de515f5cd9323c43a9d85de95f7bdd31e44116798ffec00a26e4313",
+      "diagnostics": [
+        "UninitializedCallArgument: argument 1 of use_list: initialization of automatic l is unproved"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1e7180115192d187f173ee0236ee05150ae9822050344fcc859ec2d6a1328699",
+      "verdict": "Unknown"
+    },
+    "control_loop_body_rewrites_witness": {
+      "contracts": "relational_post",
+      "contracts_sha256": "f93349499de515f5cd9323c43a9d85de95f7bdd31e44116798ffec00a26e4313",
+      "diagnostics": [
+        "UninitializedCallArgument: argument 1 of use_list: initialization of automatic l is unproved"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a33bcf8f1d434c4024722bc0f24e2d87a2b8d797e7fb609133c6810160701e53",
+      "verdict": "Unknown"
+    },
+    "control_loop_condition_after_rewrite": {
+      "contracts": "relational_post",
+      "contracts_sha256": "f93349499de515f5cd9323c43a9d85de95f7bdd31e44116798ffec00a26e4313",
+      "diagnostics": [
+        "UninitializedCallArgument: argument 1 of use_list: initialization of automatic l is unproved"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "500dec44620e9c4883d398b138c3900ed0244d1f8f2f6d90e0fff219cf39a738",
+      "verdict": "Unknown"
+    },
+    "control_static_witness": {
+      "contracts": "relational_post",
+      "contracts_sha256": "f93349499de515f5cd9323c43a9d85de95f7bdd31e44116798ffec00a26e4313",
+      "diagnostics": [
+        "UninitializedCallArgument: argument 1 of use_list: initialization of automatic l is unproved"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b28eaa63e8ef4dcf306c998c8b3a5f18cc9d2837b78211c74a56b83301eececc",
+      "verdict": "Unknown"
+    },
+    "control_volatile_witness": {
+      "contracts": "relational_post",
+      "contracts_sha256": "f93349499de515f5cd9323c43a9d85de95f7bdd31e44116798ffec00a26e4313",
+      "diagnostics": [
+        "UninitializedCallArgument: argument 1 of use_list: initialization of automatic l is unproved"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b512b982100480340960eef18f2143b628e6debae61ddcacd9ee093466722ebf",
+      "verdict": "Unknown"
+    },
+    "honest_assignment_in_condition": {
+      "contracts": "relational_post",
+      "contracts_sha256": "f93349499de515f5cd9323c43a9d85de95f7bdd31e44116798ffec00a26e4313",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3bd42bc508ef794abbf2feb873aa8a75d8480b9deefdbe4e4c7e622c180f33c6",
+      "verdict": "Safe"
+    },
+    "honest_direct_condition": {
+      "contracts": "relational_post",
+      "contracts_sha256": "f93349499de515f5cd9323c43a9d85de95f7bdd31e44116798ffec00a26e4313",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f09272b30770a1a754dba1b64d4d1ae56ccff6b9724d6d62d218f0aac92b6628",
+      "verdict": "Safe"
+    },
+    "honest_early_return_on_failure": {
+      "contracts": "relational_post",
+      "contracts_sha256": "f93349499de515f5cd9323c43a9d85de95f7bdd31e44116798ffec00a26e4313",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "394ce7b73c9414ce8e178e4126e9a426b62e6a7334740973b5d7eb3c67704cb1",
+      "verdict": "Safe"
+    },
+    "honest_local_tested": {
+      "contracts": "relational_post",
+      "contracts_sha256": "f93349499de515f5cd9323c43a9d85de95f7bdd31e44116798ffec00a26e4313",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c79ecb6bf151549b3807724b747c2997cf5e1575659f69c8ff3ce903998a6456",
+      "verdict": "Safe"
+    },
+    "honest_loop_not_writing_witness": {
+      "contracts": "relational_post",
+      "contracts_sha256": "f93349499de515f5cd9323c43a9d85de95f7bdd31e44116798ffec00a26e4313",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "da490961bfcb0680128ee4926f2d1bd7281523e2cb03e59f1caacee190cac32b",
+      "verdict": "Safe"
+    },
+    "honest_status_inside_loop_body": {
+      "contracts": "relational_post",
+      "contracts_sha256": "f93349499de515f5cd9323c43a9d85de95f7bdd31e44116798ffec00a26e4313",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7acefee03d2fdc746f7653b7a16acb4fd14522e6df22056699512a0f82554f81",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "source_review_status_witness"
+}

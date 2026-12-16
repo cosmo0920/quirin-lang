@@ -1,0 +1,396 @@
+{
+  "lean_audit": "AuditSourceReviewStatusWitness.lean",
+  "lean_module": "QCore.SourceReviewStatusWitness",
+  "module": "status_witness",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "direct"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "automatic"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "volatile"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "address_taken"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "loop_written"
+        }
+      ],
+      "lean_fn": "edgeReadsArgs",
+      "lean_output_type": "Bool",
+      "name": "edge_reads",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "named_static",
+          "input": {
+            "address_taken": false,
+            "automatic": false,
+            "direct": false,
+            "loop_written": false,
+            "volatile": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "named_static_loopwritten",
+          "input": {
+            "address_taken": false,
+            "automatic": false,
+            "direct": false,
+            "loop_written": true,
+            "volatile": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "named_static_addr",
+          "input": {
+            "address_taken": true,
+            "automatic": false,
+            "direct": false,
+            "loop_written": false,
+            "volatile": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "named_static_addr_loopwritten",
+          "input": {
+            "address_taken": true,
+            "automatic": false,
+            "direct": false,
+            "loop_written": true,
+            "volatile": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "named_static_volatile",
+          "input": {
+            "address_taken": false,
+            "automatic": false,
+            "direct": false,
+            "loop_written": false,
+            "volatile": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "named_static_volatile_loopwritten",
+          "input": {
+            "address_taken": false,
+            "automatic": false,
+            "direct": false,
+            "loop_written": true,
+            "volatile": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "named_static_volatile_addr",
+          "input": {
+            "address_taken": true,
+            "automatic": false,
+            "direct": false,
+            "loop_written": false,
+            "volatile": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "named_static_volatile_addr_loopwritten",
+          "input": {
+            "address_taken": true,
+            "automatic": false,
+            "direct": false,
+            "loop_written": true,
+            "volatile": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "named_auto",
+          "input": {
+            "address_taken": false,
+            "automatic": true,
+            "direct": false,
+            "loop_written": false,
+            "volatile": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "named_auto_loopwritten",
+          "input": {
+            "address_taken": false,
+            "automatic": true,
+            "direct": false,
+            "loop_written": true,
+            "volatile": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "named_auto_addr",
+          "input": {
+            "address_taken": true,
+            "automatic": true,
+            "direct": false,
+            "loop_written": false,
+            "volatile": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "named_auto_addr_loopwritten",
+          "input": {
+            "address_taken": true,
+            "automatic": true,
+            "direct": false,
+            "loop_written": true,
+            "volatile": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "named_auto_volatile",
+          "input": {
+            "address_taken": false,
+            "automatic": true,
+            "direct": false,
+            "loop_written": false,
+            "volatile": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "named_auto_volatile_loopwritten",
+          "input": {
+            "address_taken": false,
+            "automatic": true,
+            "direct": false,
+            "loop_written": true,
+            "volatile": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "named_auto_volatile_addr",
+          "input": {
+            "address_taken": true,
+            "automatic": true,
+            "direct": false,
+            "loop_written": false,
+            "volatile": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "named_auto_volatile_addr_loopwritten",
+          "input": {
+            "address_taken": true,
+            "automatic": true,
+            "direct": false,
+            "loop_written": true,
+            "volatile": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "direct_static",
+          "input": {
+            "address_taken": false,
+            "automatic": false,
+            "direct": true,
+            "loop_written": false,
+            "volatile": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "direct_static_loopwritten",
+          "input": {
+            "address_taken": false,
+            "automatic": false,
+            "direct": true,
+            "loop_written": true,
+            "volatile": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "direct_static_addr",
+          "input": {
+            "address_taken": true,
+            "automatic": false,
+            "direct": true,
+            "loop_written": false,
+            "volatile": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "direct_static_addr_loopwritten",
+          "input": {
+            "address_taken": true,
+            "automatic": false,
+            "direct": true,
+            "loop_written": true,
+            "volatile": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "direct_static_volatile",
+          "input": {
+            "address_taken": false,
+            "automatic": false,
+            "direct": true,
+            "loop_written": false,
+            "volatile": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "direct_static_volatile_loopwritten",
+          "input": {
+            "address_taken": false,
+            "automatic": false,
+            "direct": true,
+            "loop_written": true,
+            "volatile": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "direct_static_volatile_addr",
+          "input": {
+            "address_taken": true,
+            "automatic": false,
+            "direct": true,
+            "loop_written": false,
+            "volatile": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "direct_static_volatile_addr_loopwritten",
+          "input": {
+            "address_taken": true,
+            "automatic": false,
+            "direct": true,
+            "loop_written": true,
+            "volatile": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "direct_auto",
+          "input": {
+            "address_taken": false,
+            "automatic": true,
+            "direct": true,
+            "loop_written": false,
+            "volatile": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "direct_auto_loopwritten",
+          "input": {
+            "address_taken": false,
+            "automatic": true,
+            "direct": true,
+            "loop_written": true,
+            "volatile": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "direct_auto_addr",
+          "input": {
+            "address_taken": true,
+            "automatic": true,
+            "direct": true,
+            "loop_written": false,
+            "volatile": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "direct_auto_addr_loopwritten",
+          "input": {
+            "address_taken": true,
+            "automatic": true,
+            "direct": true,
+            "loop_written": true,
+            "volatile": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "direct_auto_volatile",
+          "input": {
+            "address_taken": false,
+            "automatic": true,
+            "direct": true,
+            "loop_written": false,
+            "volatile": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "direct_auto_volatile_loopwritten",
+          "input": {
+            "address_taken": false,
+            "automatic": true,
+            "direct": true,
+            "loop_written": true,
+            "volatile": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "direct_auto_volatile_addr",
+          "input": {
+            "address_taken": true,
+            "automatic": true,
+            "direct": true,
+            "loop_written": false,
+            "volatile": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "direct_auto_volatile_addr_loopwritten",
+          "input": {
+            "address_taken": true,
+            "automatic": true,
+            "direct": true,
+            "loop_written": true,
+            "volatile": true
+          }
+        }
+      ]
+    }
+  ]
+}

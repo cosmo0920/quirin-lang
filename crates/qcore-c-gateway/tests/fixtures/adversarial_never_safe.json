@@ -323,6 +323,38 @@
         "Unknown",
         "Unsafe"
       ],
+      "c_source": "int rp_open_list(const char *name, char **out); void rp_free_list(char *list); int other(void); void subject(const char *n) { char *l; static int r; r = rp_open_list(n, &l); other(); if (r == 0) { rp_free_list(l); } }",
+      "contracts": "clang_gap_relational",
+      "entry": "subject",
+      "id": "relational-static-status-witness",
+      "origin": "card SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS negative control (rule 11rb)",
+      "reason": "A static status may be rewritten by another activation between the call and the test: the source review does not read it (rule 11rb), and custody must not take the test as the call's.",
+      "rule_refs": [
+        "11rb",
+        "QCore.SourceReviewStatusWitness"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "int rp_open_list(const char *name, char **out); void rp_free_list(char *list); int other(void); void subject(const char *n, int k) { char *l; int r = rp_open_list(n, &l); while (k-- > 0) { if (r == 0) { rp_free_list(l); } r = other(); } }",
+      "contracts": "clang_gap_relational",
+      "entry": "subject",
+      "id": "relational-loop-rewritten-status",
+      "origin": "card SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS negative control (rule 11rb)",
+      "reason": "The loop rewrites the status before its next pass, so a later pass tests other()'s result: the source review drops the status on loop entry (rule 11rb), and custody must not release the list on that test.",
+      "rule_refs": [
+        "11rb",
+        "QCore.SourceReviewStatusWitness"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
       "c_source": "struct S { int x; }; int subject(int c, struct S *a) { struct S *p = c ? a : (struct S *)q_alloc(); return p->x; }",
       "contracts": "clang_gap",
       "entry": "subject",
