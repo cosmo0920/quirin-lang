@@ -28,6 +28,9 @@ use qcore_c_gateway::null_deref::{NullUnitReport, analyze_null_c11};
 use qcore_contract::bounds_contract::{BoundsContracts, load_bounds_contract_sources};
 use qcore_schemas::contract::ResourceContracts;
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 const DECLARATIONS: &str = "\
 struct S { int a; struct S *next; char name[8]; };
 typedef struct S S_t;
@@ -257,4 +260,104 @@ contract {
         .map(|w| w.function.as_str())
         .collect::<Vec<_>>();
     assert_eq!(sized, vec!["raw"]);
+}
+
+/// The lock's fixtures: (case, contracts, source). Each defined function's
+/// null row is a case, with its unit's whole-object, member and sized
+/// records as its diagnostics.
+const LOCKED: &[(&str, &str, &str)] = &[
+    (
+        "member_whole_object",
+        "member",
+        "void copy(struct S *s, struct S *t) { if (!t || !t->next) return; *s = *t; }\n\
+         void fill(S_t *s) { memset(s, 0, sizeof *s); }\n\
+         int read(struct S *s) { if (!s) return 0; return s->next->a; }",
+    ),
+    (
+        "member_untyped",
+        "member",
+        "void raw(void *p) { memset(p, 0, 16); }\n\
+         int read(struct S *s) { if (!s) return 0; return s->next->a; }",
+    ),
+    (
+        "stable_cast",
+        "stable",
+        "void cast(void *p) { memset((struct S *)p, 0, sizeof(struct S)); }\n\
+         int read(struct S *s) { if (!s || !s->next) return 0; nd_use(s); return s->next->a; }",
+    ),
+];
+
+const STABLE_LOCK: &str = "module contract;
+extern fn nd_get(k: i32) -> ptr<mut, u8>
+contract {
+    requires bounds_contract_v1;
+    requires nonnull_member(S, next) where quant #scope [[stable]];
+};
+";
+
+/// The suite's null rows and store records, against the lock.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let mut session = verdict_lock::VerdictLockSession::new("null_member_whole_object");
+    let mut count = 0;
+    for (case, contracts, source) in LOCKED {
+        let clauses = if *contracts == "member" {
+            MEMBER
+        } else {
+            STABLE_LOCK
+        };
+        let sha = verdict_lock::canonical_contracts_sha256(&[("nd_bounds.qv", clauses)]);
+        let functions = ["copy", "fill", "raw", "cast", "read"]
+            .into_iter()
+            .filter(|f| source.contains(&format!(" {f}(")))
+            .collect::<Vec<_>>();
+        let unit = report(source, &functions, Some(clauses));
+        let mut records = unit
+            .member_stores
+            .iter()
+            .map(|s| {
+                format!(
+                    "member:{}:{}:{}@{}",
+                    s.member, s.kind, s.outcome, s.function
+                )
+            })
+            .chain(unit.stable_stores.iter().map(|s| {
+                format!(
+                    "stable:{}:{}:{}@{}",
+                    s.member, s.kind, s.outcome, s.function
+                )
+            }))
+            .chain(
+                unit.untyped_whole_object_writes
+                    .iter()
+                    .map(|w| format!("untyped:{}:{}@{}", w.callee, w.destination, w.function)),
+            )
+            .collect::<Vec<_>>();
+        records.sort();
+        for function in functions {
+            let row = unit.row(function).expect("the row");
+            let mut diagnostics = records.clone();
+            diagnostics.extend(row.reasons.iter().cloned());
+            diagnostics.extend(
+                row.contract_dependencies
+                    .iter()
+                    .map(|d| format!("dependency:{d}")),
+            );
+            session.record(
+                format!("{case}:{function}"),
+                function,
+                *contracts,
+                &sha,
+                &format!("{DECLARATIONS}\n{source}\n"),
+                row.verdict,
+                diagnostics,
+            );
+            count += 1;
+        }
+    }
+    assert_eq!(session.len(), count);
+    session.verify_or_emit(include_str!("locks/null_member_whole_object.verdicts.lock"));
 }
