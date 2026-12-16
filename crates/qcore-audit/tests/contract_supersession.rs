@@ -382,6 +382,16 @@ fn the_window_keeps_at_most_five_lock_sets_on_disk() {
     .unwrap();
     let problems = pin_window::check(&root).unwrap();
     assert_eq!(problems.len(), 1, "{problems:?}");
+
+    // `retie_live` replaces the window with a single live set (never adding
+    // `pin-lock-sets/...` entries) and re-ties every live lock in-place.
+    let retied = pin_window::retie_live(&root, &revision(7)).unwrap();
+    assert_eq!(retied.sets.len(), 1);
+    assert_eq!(retied.sets[0].fluent_bit_revision, revision(7));
+    assert_eq!(retied.sets[0].location, pin_window::LIVE);
+    assert!(retied.sets[0].locks.is_empty());
+    assert_eq!(tie_of(&root), revision(7));
+    assert!(pin_window::check(&root).unwrap().is_empty());
 }
 
 #[test]

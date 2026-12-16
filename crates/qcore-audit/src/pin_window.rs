@@ -436,6 +436,22 @@ pub fn add(
     Ok((window, retired))
 }
 
+/// Re-tie the live lock set in-place to `revision`, replacing
+/// `pin-lock-window.json` with a single `live` set (never creating or
+/// recording `pin-lock-sets/` archive entries) and updating every live lock
+/// file's `fluent_bit_revision`.
+///
+/// # Errors
+///
+/// A malformed revision or unreadable provider tree.
+pub fn retie_live(provider_root: &Path, revision: &str) -> Result<PinLockWindow, String> {
+    let window = PinLockWindow::new(revision)?;
+    retie(provider_root, revision)?;
+    let path = manifest_path(provider_root);
+    fs::write(&path, window.to_text()?).map_err(|error| format!("{}: {error}", path.display()))?;
+    Ok(window)
+}
+
 /// Retire the oldest set: drop it from the manifest. Any `pin-lock-sets/`
 /// directory on disk is ignored.
 ///

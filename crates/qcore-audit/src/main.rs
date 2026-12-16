@@ -24,6 +24,7 @@ fn main() -> ExitCode {
         eprintln!("       {}", qcore_audit::prepare::USAGE);
         eprintln!("       {}", qcore_audit::no_build::USAGE);
         eprintln!("       {}", qcore_audit::contract_pin::USAGE);
+        eprintln!("       {}", qcore_audit::contract_pin::REPIN_USAGE);
         eprintln!("       {}", qcore_audit::revision_compare::USAGE);
         eprintln!("       {}", qcore_audit::checkpoint_cli::USAGE);
         eprintln!("       {}", qcore_audit::link_audit::EXTRACT_USAGE);
@@ -105,7 +106,7 @@ fn main() -> ExitCode {
         }
         return qcore_audit::plugin_cli::main(rest);
     }
-    if path == "pin" || path == "compare" {
+    if path == "pin" || path == "repin" || path == "compare" {
         // Card W45-CONTRACT-REVISION-MODE: write or check contract locks after
         // human review, and compare two runs.
         let mut rest = Vec::new();
@@ -120,6 +121,8 @@ fn main() -> ExitCode {
         }
         return if path == "pin" {
             qcore_audit::contract_pin::main(rest)
+        } else if path == "repin" {
+            qcore_audit::contract_pin::main_repin(rest)
         } else {
             qcore_audit::revision_compare::main(rest)
         };

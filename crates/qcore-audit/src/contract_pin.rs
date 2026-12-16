@@ -2499,6 +2499,222 @@ fn run(arguments: Arguments) -> Result<bool, String> {
     Ok(clean)
 }
 
+/// Usage text of `quirin-audit repin`.
+pub const REPIN_USAGE: &str = "usage: quirin-audit repin --source-root DIR [--revision REV] \
+[--load-path FILE] [--user-load-path FILE] [--compile-database FILE] [--pinned-at STAMP] \
+[--crate NAME]...";
+
+struct RepinArguments {
+    source_root: PathBuf,
+    revision: Option<String>,
+    load_path: PathBuf,
+    user_load_path: Option<PathBuf>,
+    compile_database: Option<PathBuf>,
+    pinned_at: Option<String>,
+    crates: Vec<String>,
+}
+
+fn parse_repin(arguments: Vec<String>) -> Result<RepinArguments, String> {
+    let mut source_root = None;
+    let mut revision = None;
+    let mut load_path = None;
+    let mut user_load_path = None;
+    let mut compile_database = None;
+    let mut pinned_at = None;
+    let mut crates = Vec::new();
+    let mut index = 0;
+    while index < arguments.len() {
+        let flag = arguments[index].as_str();
+        let next = |i: usize, what: &str| -> Result<String, String> {
+            arguments
+                .get(i + 1)
+                .cloned()
+                .ok_or_else(|| format!("{flag} requires {what}"))
+        };
+        match flag {
+            "--source-root" => {
+                if source_root
+                    .replace(PathBuf::from(next(index, "a directory")?))
+                    .is_some()
+                {
+                    return Err("--source-root is given twice".into());
+                }
+                index += 2;
+            }
+            "--revision" => {
+                if revision.replace(next(index, "a Git revision")?).is_some() {
+                    return Err("--revision is given twice".into());
+                }
+                index += 2;
+            }
+            "--load-path" => {
+                if load_path
+                    .replace(PathBuf::from(next(index, "a file path")?))
+                    .is_some()
+                {
+                    return Err("--load-path is given twice".into());
+                }
+                index += 2;
+            }
+            "--user-load-path" => {
+                if user_load_path
+                    .replace(PathBuf::from(next(index, "a file path")?))
+                    .is_some()
+                {
+                    return Err("--user-load-path is given twice".into());
+                }
+                index += 2;
+            }
+            "--compile-database" => {
+                if compile_database
+                    .replace(PathBuf::from(next(index, "a file path")?))
+                    .is_some()
+                {
+                    return Err("--compile-database is given twice".into());
+                }
+                index += 2;
+            }
+            "--pinned-at" => {
+                if pinned_at.replace(next(index, "a UTC timestamp")?).is_some() {
+                    return Err("--pinned-at is given twice".into());
+                }
+                index += 2;
+            }
+            "--crate" => {
+                crates.push(next(index, "a provider crate name")?);
+                index += 2;
+            }
+            other => return Err(format!("unknown argument `{other}`")),
+        }
+    }
+    let source_root = source_root.ok_or("--source-root is required")?;
+    let load_path = load_path.unwrap_or_else(|| PathBuf::from(DEFAULT_LOAD_PATH));
+    let user_load_path = user_load_path.or_else(|| {
+        let sibling = load_path
+            .parent()
+            .unwrap_or_else(|| Path::new("."))
+            .join("user-crates-load-path.json");
+        sibling.is_file().then_some(sibling)
+    });
+    Ok(RepinArguments {
+        source_root,
+        revision,
+        load_path,
+        user_load_path,
+        compile_database,
+        pinned_at,
+        crates,
+    })
+}
+
+fn repin_invoke(args: Vec<String>) -> Result<bool, String> {
+    run(parse(args)?)
+}
+
+/// Re-tie the live lock set in-place to `--source-root`'s `HEAD` (matching
+/// `--revision` when supplied), re-pin resource/outer/bounds locks across the
+/// shipped and user-crate load paths, and verify the resulting locks.
+pub fn run_repin(arguments: Vec<String>) -> Result<bool, String> {
+    let args = parse_repin(arguments)?;
+    let source_root = args
+        .source_root
+        .canonicalize()
+        .map_err(|error| format!("{}: {error}", args.source_root.display()))?;
+    let head = crate::checkout_head(&source_root)?;
+    if let Some(expected) = &args.revision
+        && head != *expected
+    {
+        return Err(format!(
+            "source root {} is at {head}, not requested --revision {expected}",
+            source_root.display()
+        ));
+    }
+    let provider_root = args
+        .load_path
+        .parent()
+        .unwrap_or_else(|| Path::new("."))
+        .to_path_buf();
+    crate::pin_window::retie_live(&provider_root, &head)?;
+    println!("repin: live lock set tied to {head} (single live entry; no pin-lock-sets)");
+
+    let base_args = |lp: &Path| -> Vec<String> {
+        let mut argv = vec![
+            "--source-root".into(),
+            source_root.display().to_string(),
+            "--load-path".into(),
+            lp.display().to_string(),
+        ];
+        if let Some(stamp) = &args.pinned_at {
+            argv.extend(["--pinned-at".into(), stamp.clone()]);
+        }
+        for krate in &args.crates {
+            argv.extend(["--crate".into(), krate.clone()]);
+        }
+        argv
+    };
+
+    // 1. Shipped resource locks.
+    let mut res_argv = base_args(&args.load_path);
+    if let Some(db) = &args.compile_database {
+        res_argv.extend(["--compile-database".into(), db.display().to_string()]);
+    }
+    repin_invoke(res_argv)?;
+
+    // 2. Shipped outer locks.
+    let mut outer_argv = base_args(&args.load_path);
+    outer_argv.push("--outer".into());
+    repin_invoke(outer_argv)?;
+
+    // 3. Shipped bounds locks (with --derive-results when --compile-database is given).
+    if let Some(db) = &args.compile_database {
+        let mut bounds_argv = base_args(&args.load_path);
+        bounds_argv.extend([
+            "--bounds".into(),
+            "--derive-results".into(),
+            "--compile-database".into(),
+            db.display().to_string(),
+        ]);
+        repin_invoke(bounds_argv)?;
+    }
+
+    // 4. User-crate resource locks (when user-crates-load-path.json is present).
+    if let Some(user_lp) = &args.user_load_path {
+        let mut user_argv = base_args(user_lp);
+        if let Some(db) = &args.compile_database {
+            user_argv.extend(["--compile-database".into(), db.display().to_string()]);
+        }
+        repin_invoke(user_argv)?;
+    }
+
+    // 5. Verify contracts and lock window.
+    let verify_argv = vec![
+        "--verify-contracts".into(),
+        "--load-path".into(),
+        args.load_path.display().to_string(),
+    ];
+    let verified = repin_invoke(verify_argv)?;
+    let problems = crate::pin_window::check(&provider_root)?;
+    if !problems.is_empty() {
+        return Err(format!(
+            "lock-set window check failed: {}",
+            problems.join("; ")
+        ));
+    }
+    Ok(verified)
+}
+
+/// Entry point of `quirin-audit repin`.
+pub fn main_repin(arguments: Vec<String>) -> ExitCode {
+    match run_repin(arguments) {
+        Ok(true) => ExitCode::SUCCESS,
+        Ok(false) => ExitCode::from(1),
+        Err(error) => {
+            eprintln!("repin refused: {error}\n{REPIN_USAGE}");
+            ExitCode::from(2)
+        }
+    }
+}
+
 /// Entry point of `quirin-audit pin`.
 pub fn main(arguments: Vec<String>) -> ExitCode {
     let parsed = match parse(arguments) {
