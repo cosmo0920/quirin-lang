@@ -1,0 +1,24 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "W45-SR5-PENDING-INVENTORY-ARM-UNDRIVEN",
+  "base": "3c96189ec",
+  "measured_tip": "fdbc2c018",
+  "profiles": [],
+  "increment_paragraph": "**FQ-60 (`W45-SR5-PENDING-INVENTORY-ARM-UNDRIVEN`)** (base `3c96189ec`, measured tip `fdbc2c018`; [report](../../reports/fq-60-w45-sr5-pending-inventory-arm-undriven/README.md)). A test card: the audit's two inventory arms in `crates/qcore-audit/src/projection.rs`, which make a unit `Unknown` when the enumeration inventory does not support a unit `Safe` (the `Safe` arm and W45-SR5-SOUNDNESS's `Pending` arm), move unchanged into `withhold_by_inventory` (a behaviour-preserving extraction) and are driven by four unit tests over an inventory refused for an undecided conditional group (`conditional-arm-depth-disagreement`), with complete-inventory and `Unknown`-result controls. `tests/sr5_pending_gates.rs` gains the route fixtures: the same group beside a held call publishes the unit `Unknown` with the inventory's reason (the row stays `Pending`), and without the hold the unit is `Unknown`, not `Safe`. Measured with a shipped harness: on the audit route the gateway's certificate-scope gate (`legacy_c.rs`) rebuilds the same inventory from the same evidence and withholds first, so the audit arms are its backstop; deleting either arm turns only its unit test red, and the route fixture turns red only with the gateway's `Pending` scope check deleted as well. No verdict moves and no Lean change (no semantic change). Retires `W45-SR5-PENDING-INVENTORY-ARM-UNDRIVEN`; registers `AUDIT-WITHHELD-SAFE-UNITS-SHADOWED`.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "W45-SR5-PENDING-INVENTORY-ARM-UNDRIVEN",
+      "operation": "retire",
+      "why": "Discharged by FQ-60 (`fdbc2c018`). The audit's inventory arms move unchanged into `withhold_by_inventory` (crates/qcore-audit/src/projection.rs) and its `inventory_arm_tests` drive each arm over an inventory refused for an undecided conditional group (`conditional-arm-depth-disagreement`): `the_pending_arm_withholds_a_pending_unit` (a Pending result becomes Unknown with `<held reason>; <inventory reason>`) and `the_safe_arm_withholds_a_safe_unit` (a Safe certificate becomes Unknown with the inventory reason, `withheld_safe_units` 1), with complete-inventory and Unknown-result controls. Route fixtures in crates/qcore-audit/tests/sr5_pending_gates.rs: the group beside a held call publishes the unit Unknown with the inventory's reason; without the hold, Unknown rather than Safe. Shipped mutation harness (docs/reports/fq-60-w45-sr5-pending-inventory-arm-undriven/mutations/): deleting the Pending arm turns only `the_pending_arm_withholds_a_pending_unit` red, deleting the Safe arm only `the_safe_arm_withholds_a_safe_unit`; the route fixture stays green under either deletion because the gateway's certificate-scope gate withholds first from the same evidence, and turns red only with the gateway's Pending scope check also deleted.",
+      "source": "docs/reports/fq-60-w45-sr5-pending-inventory-arm-undriven/README.md"
+    },
+    {
+      "id": "AUDIT-WITHHELD-SAFE-UNITS-SHADOWED",
+      "operation": "register",
+      "title": "The audit's `withheld_safe_units` counter counts an arm the gateway pre-empts on the audit route",
+      "text": "MEASURED by card FQ-60 (route fixture and mutation harness): every audit route analyses under `LegacyFunctionScope::MainSourceDefinitions`, where the gateway's certificate-scope gate (`build_certificate_scope_from_evidence`, crates/qcore-c-gateway/src/legacy_c.rs) rebuilds the enumeration inventory from the same raw and line-marked evidence and returns `Unknown` (reason `certificate target scope could not be established: ...`) before the audit's `withhold_by_inventory` sees a `Safe` result. So `AuditCounts::withheld_safe_units` (published in compose totals and checkpoints) is reached only if the two inventories differ, and a unit withheld for its inventory is counted as an ordinary `unknown_units` row. Fail-closed (the verdict is Unknown either way); a records/precision-of-accounting gap. DISCHARGE: count a gateway scope withholding as withheld (e.g. a typed reason on the gateway's Unknown), or state the counter as the backstop's and measure it 0 over the pinned corpus.",
+      "source": "docs/reports/fq-60-w45-sr5-pending-inventory-arm-undriven/README.md"
+    }
+  ]
+}

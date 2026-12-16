@@ -1,0 +1,56 @@
+[
+  {
+    "mutation": "pending-arm-unit",
+    "command": "cargo test -p qcore-audit --lib inventory_arm_tests",
+    "exit": 101,
+    "red": [
+      "projection::inventory_arm_tests::the_pending_arm_withholds_a_pending_unit"
+    ]
+  },
+  {
+    "mutation": "safe-arm-unit",
+    "command": "cargo test -p qcore-audit --lib inventory_arm_tests",
+    "exit": 101,
+    "red": [
+      "projection::inventory_arm_tests::the_safe_arm_withholds_a_safe_unit"
+    ]
+  },
+  {
+    "mutation": "pending-arm-route",
+    "command": "cargo test -p qcore-audit --test sr5_pending_gates",
+    "exit": 0,
+    "red": []
+  },
+  {
+    "mutation": "safe-arm-route",
+    "command": "cargo test -p qcore-audit --test sr5_pending_gates",
+    "exit": 0,
+    "red": []
+  },
+  {
+    "mutation": "gateway-pending-scope-route",
+    "command": "cargo test -p qcore-audit --test sr5_pending_gates",
+    "exit": 0,
+    "red": []
+  },
+  {
+    "mutation": "gateway-pending-scope-and-pending-arm-route",
+    "command": "cargo test -p qcore-audit --test sr5_pending_gates",
+    "exit": 101,
+    "red": [
+      "a_held_call_beside_an_undecided_group_is_an_unknown_unit"
+    ]
+  },
+  {
+    "mutation": "baseline-unit",
+    "command": "cargo test -p qcore-audit --lib inventory_arm_tests",
+    "exit": 0,
+    "red": []
+  },
+  {
+    "mutation": "baseline-route",
+    "command": "cargo test -p qcore-audit --test sr5_pending_gates",
+    "exit": 0,
+    "red": []
+  }
+]
