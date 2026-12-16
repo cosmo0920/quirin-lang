@@ -1,0 +1,375 @@
+{
+  "visits": 2041,
+  "distinct_triples": 35,
+  "settled_visits": 0,
+  "blocked_by": {
+    "not_named_by_facts": {
+      "visits": 1218,
+      "distinct": 19
+    },
+    "not_live": {
+      "visits": 319,
+      "distinct": 5
+    },
+    "nullable_site": {
+      "visits": 2023,
+      "distinct": 35
+    },
+    "unresolved_effect": {
+      "visits": 1730,
+      "distinct": 33
+    },
+    "contained": {
+      "visits": 0,
+      "distinct": 0
+    },
+    "field_links": {
+      "visits": 0,
+      "distinct": 0
+    },
+    "conditional_replacements": {
+      "visits": 0,
+      "distinct": 0
+    }
+  },
+  "blocker_sets": {
+    "nullable_site+unresolved_effect": 709,
+    "not_named_by_facts+nullable_site+unresolved_effect": 706,
+    "not_named_by_facts+not_live+nullable_site+unresolved_effect": 297,
+    "not_named_by_facts+nullable_site": 175,
+    "nullable_site": 114,
+    "not_named_by_facts+not_live+nullable_site": 22,
+    "not_named_by_facts+unresolved_effect": 18
+  },
+  "named_but_blocked": 823,
+  "triples": [
+    {
+      "function": "abort_multipart_upload",
+      "site": 1,
+      "source": "c",
+      "visits": 30,
+      "blocker_sets": [
+        "nullable_site+unresolved_effect"
+      ]
+    },
+    {
+      "function": "azb_uri_encode",
+      "site": 0,
+      "source": "buf",
+      "visits": 6,
+      "blocker_sets": [
+        "not_named_by_facts+nullable_site+unresolved_effect"
+      ]
+    },
+    {
+      "function": "cb_azure_blob_flush",
+      "site": 0,
+      "source": "tag_name",
+      "visits": 60,
+      "blocker_sets": [
+        "nullable_site+unresolved_effect"
+      ]
+    },
+    {
+      "function": "cb_azure_kusto_flush",
+      "site": 0,
+      "source": "tag_name",
+      "visits": 80,
+      "blocker_sets": [
+        "nullable_site+unresolved_effect"
+      ]
+    },
+    {
+      "function": "cb_azure_kusto_flush",
+      "site": 1,
+      "source": "final_payload",
+      "visits": 20,
+      "blocker_sets": [
+        "not_named_by_facts+nullable_site+unresolved_effect"
+      ]
+    },
+    {
+      "function": "cb_es_flush",
+      "site": 2,
+      "source": "c",
+      "visits": 60,
+      "blocker_sets": [
+        "nullable_site",
+        "nullable_site+unresolved_effect"
+      ]
+    },
+    {
+      "function": "cb_prom_flush",
+      "site": 0,
+      "source": "buf",
+      "visits": 50,
+      "blocker_sets": [
+        "not_named_by_facts+nullable_site",
+        "not_named_by_facts+nullable_site+unresolved_effect"
+      ]
+    },
+    {
+      "function": "complete_multipart_upload",
+      "site": 1,
+      "source": "c",
+      "visits": 25,
+      "blocker_sets": [
+        "nullable_site+unresolved_effect"
+      ]
+    },
+    {
+      "function": "config_parse",
+      "site": 1,
+      "source": "cert_file",
+      "visits": 12,
+      "blocker_sets": [
+        "nullable_site+unresolved_effect"
+      ]
+    },
+    {
+      "function": "config_parse",
+      "site": 2,
+      "source": "cert_chain_file",
+      "visits": 12,
+      "blocker_sets": [
+        "nullable_site+unresolved_effect"
+      ]
+    },
+    {
+      "function": "config_parse",
+      "site": 3,
+      "source": "key_file",
+      "visits": 12,
+      "blocker_sets": [
+        "nullable_site+unresolved_effect"
+      ]
+    },
+    {
+      "function": "config_parse",
+      "site": 4,
+      "source": "dh_param_file",
+      "visits": 12,
+      "blocker_sets": [
+        "nullable_site+unresolved_effect"
+      ]
+    },
+    {
+      "function": "contexts_free",
+      "site": 0,
+      "source": "cur",
+      "visits": 8,
+      "blocker_sets": [
+        "not_named_by_facts+not_live+nullable_site",
+        "not_named_by_facts+not_live+nullable_site+unresolved_effect"
+      ]
+    },
+    {
+      "function": "create_multipart_upload",
+      "site": 1,
+      "source": "c",
+      "visits": 20,
+      "blocker_sets": [
+        "nullable_site+unresolved_effect"
+      ]
+    },
+    {
+      "function": "datadog_format",
+      "site": 0,
+      "source": "remapped_tags",
+      "visits": 78,
+      "blocker_sets": [
+        "not_named_by_facts+nullable_site+unresolved_effect"
+      ]
+    },
+    {
+      "function": "ensure_path_prefix_column",
+      "site": 0,
+      "source": "stmt",
+      "visits": 10,
+      "blocker_sets": [
+        "not_named_by_facts+nullable_site"
+      ]
+    },
+    {
+      "function": "flb_net_free_translated_addrinfo",
+      "site": 0,
+      "source": "current_record",
+      "visits": 16,
+      "blocker_sets": [
+        "not_named_by_facts+not_live+nullable_site",
+        "not_named_by_facts+not_live+nullable_site+unresolved_effect"
+      ]
+    },
+    {
+      "function": "flb_tail_db_stale_file_delete_temp_table",
+      "site": 0,
+      "source": "stmt_insert_inode",
+      "visits": 20,
+      "blocker_sets": [
+        "not_named_by_facts+not_live+nullable_site",
+        "not_named_by_facts+nullable_site"
+      ]
+    },
+    {
+      "function": "get_google_token",
+      "site": 0,
+      "source": "output",
+      "visits": 20,
+      "blocker_sets": [
+        "not_named_by_facts+nullable_site+unresolved_effect"
+      ]
+    },
+    {
+      "function": "mk_http_error_page",
+      "site": 0,
+      "source": "temp",
+      "visits": 2,
+      "blocker_sets": [
+        "nullable_site+unresolved_effect"
+      ]
+    },
+    {
+      "function": "pack_record",
+      "site": 0,
+      "source": "buf",
+      "visits": 44,
+      "blocker_sets": [
+        "not_named_by_facts+nullable_site+unresolved_effect",
+        "not_named_by_facts+unresolved_effect"
+      ]
+    },
+    {
+      "function": "pack_record",
+      "site": 2,
+      "source": "buf",
+      "visits": 18,
+      "blocker_sets": [
+        "not_named_by_facts+nullable_site+unresolved_effect"
+      ]
+    },
+    {
+      "function": "parse_storage_resources",
+      "site": 1,
+      "source": "tokens",
+      "visits": 80,
+      "blocker_sets": [
+        "not_named_by_facts+nullable_site",
+        "not_named_by_facts+nullable_site+unresolved_effect"
+      ]
+    },
+    {
+      "function": "process_metrics",
+      "site": 0,
+      "source": "buf",
+      "visits": 50,
+      "blocker_sets": [
+        "not_named_by_facts+nullable_site+unresolved_effect"
+      ]
+    },
+    {
+      "function": "process_profiles",
+      "site": 0,
+      "source": "buf",
+      "visits": 30,
+      "blocker_sets": [
+        "not_named_by_facts+nullable_site",
+        "not_named_by_facts+nullable_site+unresolved_effect"
+      ]
+    },
+    {
+      "function": "process_traces",
+      "site": 0,
+      "source": "buf",
+      "visits": 60,
+      "blocker_sets": [
+        "not_named_by_facts+nullable_site",
+        "not_named_by_facts+nullable_site+unresolved_effect"
+      ]
+    },
+    {
+      "function": "processor_run",
+      "site": 2,
+      "source": "chunk_cobj",
+      "visits": 450,
+      "blocker_sets": [
+        "not_named_by_facts+not_live+nullable_site+unresolved_effect",
+        "not_named_by_facts+nullable_site",
+        "not_named_by_facts+nullable_site+unresolved_effect"
+      ]
+    },
+    {
+      "function": "processor_run",
+      "site": 7,
+      "source": "cur_buf",
+      "visits": 240,
+      "blocker_sets": [
+        "not_named_by_facts+not_live+nullable_site+unresolved_effect"
+      ]
+    },
+    {
+      "function": "put_blob_object",
+      "site": 2,
+      "source": "c",
+      "visits": 108,
+      "blocker_sets": [
+        "nullable_site",
+        "nullable_site+unresolved_effect"
+      ]
+    },
+    {
+      "function": "save_upload",
+      "site": 0,
+      "source": "data",
+      "visits": 10,
+      "blocker_sets": [
+        "nullable_site+unresolved_effect"
+      ]
+    },
+    {
+      "function": "setup_hec_tokens",
+      "site": 0,
+      "source": "kvs",
+      "visits": 120,
+      "blocker_sets": [
+        "nullable_site+unresolved_effect"
+      ]
+    },
+    {
+      "function": "upload_data",
+      "site": 0,
+      "source": "auth",
+      "visits": 210,
+      "blocker_sets": [
+        "nullable_site",
+        "nullable_site+unresolved_effect"
+      ]
+    },
+    {
+      "function": "upload_part",
+      "site": 2,
+      "source": "c",
+      "visits": 50,
+      "blocker_sets": [
+        "nullable_site+unresolved_effect"
+      ]
+    },
+    {
+      "function": "uri_encode",
+      "site": 0,
+      "source": "buf",
+      "visits": 6,
+      "blocker_sets": [
+        "not_named_by_facts+nullable_site+unresolved_effect"
+      ]
+    },
+    {
+      "function": "uri_encode_params",
+      "site": 0,
+      "source": "buf",
+      "visits": 12,
+      "blocker_sets": [
+        "not_named_by_facts+nullable_site+unresolved_effect"
+      ]
+    }
+  ]
+}
