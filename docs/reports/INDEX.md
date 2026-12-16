@@ -860,6 +860,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-58-cg22-callback-open-actuals](fq-58-cg22-callback-open-actuals/README.md) | FQ-58: CG22-CALLBACK-OPEN-ACTUALS |
 
+| [fq-59-proof-gated-liveness-check-file-scoped](fq-59-proof-gated-liveness-check-file-scoped/README.md) | FQ-59: PROOF-GATED-LIVENESS-CHECK-FILE-SCOPED |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq10-integration](fq10-integration/README.md) | FQ10-INTEGRATION: FQ-40 to FQ-44 and ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING |
