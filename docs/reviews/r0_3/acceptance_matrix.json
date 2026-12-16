@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1114
+  "named_followups": 1115
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -6829,11 +6829,11 @@
   "note": "providers/ is a separate Cargo workspace, excluded from the core workspace; P01 verified empirically that the core workspace builds and passes its full suite with providers/ moved out of the tree."
  },
  "validation": {
-  "note": "Landing integrate/fq13 (FQ-55, FQ-57, FQ-58, FQ-59; FQ-56 held back). USER DECISIONS 2026-12-13/16: \"Use Claude subagents for the remaining cards up to 5 cards\"; \"Land it when the gate passes and clean up\"; \"Next 25 from queue\"; \"Land 4, narrow FQ-56\". Merged with --no-ff onto main 8e7729404; the FQ-55 merge (9bc32c7ae) carries main's FQ-26 (rule 5h) and FQ-28 (rule 11aa) parser hooks into FQ-55's restructured if-chain parser. Provider contracts sync/check exit 0 with no new resource-view exclusion. Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on be1f5f79b (raw record private/fq13-gates/full/gate.json): Rust 11453 passed, 0 failed, 27 ignored; provider tests 228 passed, 0 failed, 1 ignored; provider fmt, Clippy, package build/verify exit 0; fmt, Clippy and both reevaluation examples exit 0; Lean 690 audits; Python 938 tests with the one expected Lean-count matrix failure, rerun on the records tip with QUIRIN_LANDING_GATE=1 after regenerating the matrix. land.py publish is owed.",
-  "workspace_tests": 11453,
+  "note": "Landing integrate/fq14 (FQ-60, CB2-PLANNED-GUARD-NODES, SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS, SOURCE-REVIEW-FOR-INCREMENT-ORDER, SOURCE-REVIEW-GUARD-WITNESS-ALIAS). USER DECISIONS 2026-12-13/16: \"Use Claude subagents for the remaining cards up to 5 cards\"; \"Land it when the gate passes and clean up\"; \"Next 25 from queue\"; \"We have some custody breakage paths so we need to fix them\". Merged with --no-ff onto main 0dbbac43c; the CB2 merge (8ebd3dfef) places its planned-guard insertion and GuardNode::branch in FQ-55's compile_if_node; the two source-review children merge onto their shared parent keeping both narrowings. No integration-fix commit. Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on 2c5cbda41 (raw record private/fq14-gates/full/gate.json): Rust 11481 passed, 0 failed, 27 ignored; provider tests 228 passed, 0 failed, 1 ignored; provider fmt, Clippy, package build/verify exit 0; fmt, Clippy and both reevaluation examples exit 0; Lean 692 audits; Python 938 tests with the one expected Lean-count matrix failure, rerun on the records tip with QUIRIN_LANDING_GATE=1 after regenerating the matrix. land.py publish is owed.",
+  "workspace_tests": 11481,
   "provider_tests": 228,
   "python_evidence_validator_tests": 938,
-  "lean_audits": 690,
+  "lean_audits": 692,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -7431,7 +7431,9 @@
    "AuditSourceExtensions.lean",
    "AuditSourceLoop.lean",
    "AuditSourceRecord.lean",
+   "AuditSourceReviewForIncrementOrder.lean",
    "AuditSourceReviewObservations.lean",
+   "AuditSourceReviewStatusWitness.lean",
    "AuditSourceRootAdmission.lean",
    "AuditSourceValidation.lean",
    "AuditSr5Soundness.lean",
@@ -7530,9 +7532,9 @@
   "reevaluation_followup_exit": 0,
   "cargo_fmt": "clean",
   "cargo_clippy": "clean",
-  "standing_gate": "full landing gate on be1f5f79b (base 56f0bf31b): Rust 11453 passed, 0 failed, 27 ignored; providers 228 passed, 1 ignored; Lean 690 audits; Python 938 with the expected Lean-count matrix failure, rerun after regeneration; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
+  "standing_gate": "full landing gate on 2c5cbda41 (base 56f0bf31b): Rust 11481 passed, 0 failed, 27 ignored; providers 228 passed, 1 ignored; Lean 692 audits; Python 938 with the expected Lean-count matrix failure, rerun after regeneration; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
   "full_language_conformance": false,
-  "measurement_provenance": "integrator_supplied (docs/reports/fq13-integration/integration/gate.json)"
+  "measurement_provenance": "integrator_supplied (docs/reports/fq14-integration/integration/gate.json)"
  },
  "named_followups": [
   {
@@ -10388,13 +10390,6 @@
    "id": "W45-SR5-DECLARED-RELEASE-DOES-NOT-CASCADE",
    "title": "Rule 5k reads a bodiless declared release as releasing no member (P-B08-SHALLOW); a declared destructor that does is invisible",
    "why": "MEASURED by card W45-SR5-SOUNDNESS: rule 5k now reads every R(B) of a member-releasing body for what R does to B->F, but only where the unit defines R's body (crates/qcore-c-gateway/src/legacy_member_release.rs, member_effect). A callee with no body here is governed by its declaration, and a declared release is read as not cascading to members (P-B08-SHALLOW, stated not proved): `free(n->buf); lib_node_destroy(n);` with `lib_node_destroy` declared `resource_released(n)` in a provider and defined in another unit stays Safe (pinned as the control in crates/qcore-c-gateway/tests/sr5_soundness.rs, a_declaration_does_not_hide_the_body_this_unit_defines). Size: at most the 7 corpus functions W45-CALLEE-SUMMARY-CASCADE moved to Safe through rule 1, which release through `free`, `rd_free` and `mk_mem_free` (declared releases of one object). DISCHARGE: a contract clause that states which members a declared release releases (or that it releases none), checked where a unit defines the body, and rule 5k reading it.",
-   "source": "docs/reports/archive/waves-40-47/w45-sr5-soundness/README.md",
-   "recorded_by": "W45-SR5-SOUNDNESS"
-  },
-  {
-   "id": "W45-SR5-PENDING-INVENTORY-ARM-UNDRIVEN",
-   "title": "The audit's inventory arm that withholds a Pending unit is driven by no fixture",
-   "why": "MEASURED by card W45-SR5-SOUNDNESS: crates/qcore-audit/src/projection.rs now makes a Pending unit Unknown when the enumeration inventory does not support a unit Safe, as it already withheld a Safe one. The audit-route fixture (crates/qcore-audit/tests/sr5_pending_gates.rs) reaches the gateway's unread-definition gate first (its reason names `kr_width`), so this arm, like the Safe arm beside it, turns no test red when deleted. Fail-closed by reading. Size: 1 arm. DISCHARGE: a fixture whose enumeration completeness is refused (an undecided conditional group) beside a held call, asserting the unit Unknown with the inventory's reason.",
    "source": "docs/reports/archive/waves-40-47/w45-sr5-soundness/README.md",
    "recorded_by": "W45-SR5-SOUNDNESS"
   },
@@ -15084,13 +15079,6 @@
    "recorded_by": "FQ-29"
   },
   {
-   "id": "CB2-PLANNED-GUARD-NODES",
-   "title": "An `if` lowered by FQ-26's bare-connective plan is never a CB-2 guard node",
-   "why": "Found at integration of FQ7 (tip a43d5c274). Rule 11qc (CB-2) pairs a second test with a first whose conjuncts entail it, through `guard_nodes` recorded by the CFG builder for an `if` read as a pure conjunction. FQ-26's hook (rule 5h amendment, `bare_connective_null_plan`) lowers a call-free connective with a null leaf through rule 5h's desugaring and returns through the plan branch before `guard_nodes.insert`, so the `if` is never a guard. Probe (docs/reports/fq7-integration/integration/cb2-planned-guard-probe.rs): `nb` released and nulled, then `if (flag == 1 && !nb) { nb = q_maybe_alloc(); if (nb == 0) return -1; } if (flag == 1) { q_nullable_free(nb); }` is Unsafe [leak] on the tip and Safe with the FQ-26 hook disabled; the converse shape `if (flag == 1 && !nb) { alloc; if (flag == 1) free }` is Safe on the tip and Unsafe without FQ-26. Precision only: no Unknown -> Safe, no locked or pinned test moved. DISCHARGE: let CB-2 read a planned `if` as a guard (its `prunable_sites` requires a two-way `first` node; the plan's exit edges must carry the conjunction's truth), with Lean parity in CB-2's model, the probe as a locked control, and both FQ-26's and CB-2's locks unchanged.",
-   "source": "docs/reports/fq7-integration/README.md",
-   "recorded_by": "FQ7-INTEGRATION"
-  },
-  {
    "id": "OUT-SLOT-CALL-GLOBAL-REACH-PREMISE-LISTING",
    "title": "P-BORROW-FRAME for out slots is stated in rules 11ra and 11r(8) but not listed among the assumptions of rows that rest on it",
    "why": "Remainder of OUT-SLOT-CALL-GLOBAL-REACH (card FQ-30, rule 11ra). A bound out slot is kept across a call to a function with no body in the unit under the stated premise P-BORROW-FRAME for out slots (called with no actual that may designate caller memory, it writes no caller object and returns no pointer through which one may be written); a global-free body's reach rests on it for the bodiless functions it calls. The premise is stated in the rule text, not carried in rule_obligations: carrying it needs a scope like 11r(7)'s effective_type::with_premise over every route that sanctions slots (rule 4's W4 Out summaries and probes, 11r(4)/(6)/(7) classes, 12s(2) rows, declared resource_out bodies), noted where a call keeps a bound slot because a named function is bodiless. FQ-30's census found no Safe row with a pointer out slot bound across any call on two Fluent Bit 046accf6 current reports, so no published row rests on it today. DISCHARGE: carry the premise (rule 11ra) on every row whose validated slot survives a call to a bodiless function, with its in-unit readers attributed as 11r(7) does, Lean parity (QCore.OutSlotCallGlobalReach), and measured premise movement; or measure that no route row rests on it and record it.",
@@ -15252,6 +15240,26 @@
    "why": "MEASURED by card FQ-59. proof_leg_liveness_refusal (compiler/tests/ct_corpus.rs) refuses a cfg in a proof leg's attribute block, in the test's own body, and on its file. It does not read the bodies of the helpers or module run functions that the body reaches. In the CTP-4 shape (ctp4_proof_legs.rs: the test calls ctNN::run()) all the leg's work is in run, so a #[cfg] statement or an early return under cfg!(...) there would leave the proof numerator counting a stage that does nothing on some host. Reachability is also lexical: a call after an early return, or in dead code, still counts as reaching the fixture. No current leg has this shape. DISCHARGE: decide which cfg uses in reached helpers are host-neutral (for example cfg!(windows) CRLF normalisation of the fixture text) and refuse the rest, with each arm shown red by mutation; or require such a leg to state its host scope in the case's proof host_gate.",
    "source": "docs/reports/fq-59-proof-gated-liveness-check-file-scoped/README.md",
    "recorded_by": "FQ-59"
+  },
+  {
+   "id": "AUDIT-WITHHELD-SAFE-UNITS-SHADOWED",
+   "title": "The audit's `withheld_safe_units` counter counts an arm the gateway pre-empts on the audit route",
+   "why": "MEASURED by card FQ-60 (route fixture and mutation harness): every audit route analyses under `LegacyFunctionScope::MainSourceDefinitions`, where the gateway's certificate-scope gate (`build_certificate_scope_from_evidence`, crates/qcore-c-gateway/src/legacy_c.rs) rebuilds the enumeration inventory from the same raw and line-marked evidence and returns `Unknown` (reason `certificate target scope could not be established: ...`) before the audit's `withhold_by_inventory` sees a `Safe` result. So `AuditCounts::withheld_safe_units` (published in compose totals and checkpoints) is reached only if the two inventories differ, and a unit withheld for its inventory is counted as an ordinary `unknown_units` row. Fail-closed (the verdict is Unknown either way); a records/precision-of-accounting gap. DISCHARGE: count a gateway scope withholding as withheld (e.g. a typed reason on the gateway's Unknown), or state the counter as the backstop's and measure it 0 over the pinned corpus.",
+   "source": "docs/reports/fq-60-w45-sr5-pending-inventory-arm-undriven/README.md"
+  },
+  {
+   "id": "CB2-PLANNED-NEGATED-DECIDER",
+   "title": "A planned CB-2 first test whose true exit is a leaf's edge 1 (a negated last group) declines",
+   "why": "CB2-PLANNED-GUARD-NODES admits a plan as a rule 11qc guard only when its unique true-exit edge is edge 0 of its node (correlated_guard::planned_guard), because LegacyCfg::correlated_guards and prunable_sites cut the first test's edge 0. A last conjunct spelled as a negated group, `if (flag == 1 && !(nb != 0)) { nb = alloc(); ... } if (flag == 1) { free(nb); }`, lowers to a node whose edge 1 reaches the true exit, so the pair declines and the leak accusation stays (locked control correlated_guard_planned neg_06, Unsafe [leak]). Sound (fail-closed) but imprecise. Census (Fluent Bit 11b1abf9c, lexical, src/ and plugins/): 0 planned-first pairs with a negated-group conjunct. DISCHARGE: carry the first test's true-edge index through correlated_guards (serialised only when non-zero so existing certificates are unchanged) and prunable_sites, with QCore.CorrelatedGuard's guardedBy generalised to either edge, neg_06 moved to a positive control, and CB-2's and this card's locks otherwise unchanged; or a measured statement that the shape does not occur.",
+   "source": "docs/reports/cb2-planned-guard-nodes/README.md",
+   "recorded_by": "CB2-PLANNED-GUARD-NODES"
+  },
+  {
+   "id": "SOURCE-REVIEW-FOR-INCREMENT-PRECISION",
+   "title": "The source review keeps two conservative joins around a for statement",
+   "why": "Found by SOURCE-REVIEW-FOR-INCREMENT-ORDER. To stay narrowing-only, rule 11rc reads a for statement's increment once from the condition-test state (so for (;; use(x)) { x = 1; } stays Unknown although every path to the increment writes x) and joins the post-loop state with the state before the initializer (so for (x = 0; c; ) {} use(x); stays Unknown). DISCHARGE: read the increment only from the body's end joined with every continue, and exit from the condition-test states only, with Lean parity (a precision gain, Unknown -> Safe), controls and the measured review rows it moves.",
+   "source": "docs/reports/source-review-for-increment-order/README.md",
+   "recorded_by": "SOURCE-REVIEW-FOR-INCREMENT-ORDER"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."

@@ -876,6 +876,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq13-integration](fq13-integration/README.md) | FQ13-INTEGRATION: FQ-55, FQ-57, FQ-58 and FQ-59 |
 
+| [fq14-integration](fq14-integration/README.md) | FQ14-INTEGRATION: FQ-60, CB2 planned guards and the source-review soundness cards |
+
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |
 
 | [fq3-integration](fq3-integration/README.md) | FQ3-INTEGRATION: five named follow-ups (FQ batch 3) |
