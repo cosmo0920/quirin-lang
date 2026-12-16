@@ -123,4 +123,5 @@ and the body of the one row), and the generated `docs/reports/INDEX.md`.
 | `scripts/mutants.sh` | as tabled | 1 green control, 3 red mutants |
 | `apply_amendments.py integration-amendments.json --check` | 0 | retires `PYTHON-AUDIT-COMMAND-ROW-LOAD-SENSITIVE` |
 | `check_report_hygiene.py` | 0 | |
-| scoped gate `gate_scope.py --base 04699617c` | GATE_EXIT | GATE_NOTES |
+| scoped gate `gate_scope.py --base 04699617c` on `c4b1d23f4` | 0 | 5 steps passed: submodules; `cargo fmt --check`; clippy `quirin-audit-plugin-measure` test targets; Python `unittest discover` **938 tests OK** (246 s); rust-suite 7 units (`quirin-audit-plugin-measure` tests), **34 passed, 0 failed** (700 s including about 11 min waiting for the audit slots). Lean was not planned, because `proof/` is unchanged. Logs: `private/gate/` (worktree-private). |
+| LLP64 fixture scan over the changed paths | 0 | 0 counted, 0 found (no C fixture) |
