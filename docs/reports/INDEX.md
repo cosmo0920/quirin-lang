@@ -1334,6 +1334,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [out-param-on-return-writers-2](out-param-on-return-writers-2/README.md) | OUT-PARAM-ON-RETURN-WRITERS-2: seven more return-correlated writers |
 
+| [out-param-unconditional-writers](out-param-unconditional-writers/README.md) | OUT-PARAM-UNCONDITIONAL-WRITERS: plain unconditional out-parameter writes |
+
 | [out-parameter-body-summary](archive/language-and-tooling/out-parameter-body-summary/README.md) | OUT-PARAMETER-BODY-SUMMARY |
 
 | [out-parameter-scalar-frame-premise](archive/language-and-tooling/out-parameter-scalar-frame-premise/README.md) | OUT-PARAMETER-SCALAR-FRAME-PREMISE |

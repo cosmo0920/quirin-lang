@@ -12,11 +12,17 @@
 
 module contract;
 
+// Card OUT-PARAM-UNCONDITIONAL-WRITERS: `resource_written(v)`. At 26af7778b
+// (`include/fluent-bit/flb_simd.h:166-177`) every configuration stores the
+// whole vector through `v` and returns: `*v = _mm_loadu_si128(...)` (SSE2,
+// 169), `*v = vld1q_u8(s)` (NEON, 171), `*v = __riscv_vle8_v_u8m1(...)`
+// (RVV, 173), else `memset(v, 0, sizeof(flb_vector8))` (175).
 extern fn flb_vector8_load(v: ptr<mut, u8>, s: ptr<const, u8>) -> unit
 contract {
     requires resource_contract_v1;
     quant #align 16 multiple;
     ensures normal resource_borrowed(v);
+    ensures normal resource_written(v);
     ensures normal resource_borrowed(s);
     ensures normal resource_return_none();
 };

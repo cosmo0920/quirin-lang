@@ -1,0 +1,41 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "OUT-PARAM-UNCONDITIONAL-WRITERS",
+ "base": "7fce426f2",
+ "measured_tip": "13fce6404",
+ "profiles": [],
+ "increment_paragraph": "**OUT-PARAM-UNCONDITIONAL-WRITERS** (plain unconditional out-parameter writes for the source review's initialization check; Lean `QCore.SourceReviewObservations`; [report](../../reports/out-param-unconditional-writers/README.md)). `resource_out` establishes fresh custody through a `ptr<mut, ptr<mut, u8>>` slot, so it cannot state that `lua_tolstring` stores a length through a `size_t *`. New clause `ensures normal resource_written(p);` (contract spec C04.2; grammar `written_predicate`): on every normal return the callee stores a complete plain value through the borrowed, unkinded `ptr<mut, ...>` parameter `p` when `p` is non-null. No custody moves (`custody_projection` drops it), and the loader refuses it beside a return-code class, `resource_no_return` or `resource_non_local_exit`, on a non-borrowed, kinded or non-`ptr<mut, ...>` position, and twice. Its only consumer is `index_extent/source_observations.rs`. A direct call whose declaration (function map, or retaining table beside `resource_out_derived`) is plain, matches the arity and marks the position written initializes `NAME` when the actual is the uncast `&NAME`. Declared, with every return path cited at Fluent Bit 26af7778b: `lua_tolstring(len)` (`lj_api.c:493-510`, `host/minilua.c:5481-5493`) and `luaL_checklstring(l)` (`lj_api.c:512-528`, `host/minilua.c:5952-5956`) in quirin-provider-luajit, both slots of `flb_input_chunk_get_tag` (`src/flb_input_chunk.c:3893-3910`) and both out-parameters of `flb_mp_validate_{metric,trace,log}_chunk` (`src/flb_mp.c:1388-1565`) in quirin-provider-fluent-bit, and `flb_vector8_load(v)` (`include/fluent-bit/flb_simd.h:166-177`) in quirin-provider-flb-simd, all re-pinned at 26af7778b. Six audited theorems plus two vector theorems (`writtenDischarges`, 32 `decision-vectors/1` rows bound to Rust's `written_discharges`). New locked suite `out_param_written`: 4 positive rows Safe, 7 controls Unknown (no writer call, borrow-only callee, cast callee, indirect callee, cast address, use before the call, write on one branch). The suite also reads every row with the clause removed, and each positive row is then Unknown. Measured at unit level on the function-linker route over the 18 Fluent Bit 26af7778b units that pass an address to these writers (real git checkout, `quirin-audit prepare`), base `7fce426f2` against the tip: source-review rows 139 -> 62. The 77 removed are all `UninitializedCallArgument` rows on a local these writers initialize, including the 7 `len` rows of `src/flb_lua.c`. Against UNINIT-ARG-CENSUS, 16 of its 97 class-B sites cleared (`lua_tolstring` 7, `flb_input_chunk_get_tag` 4, `flb_vector8_load` 5), and 21 class-A sites cleared (`flb_input_chunk_get_tag` 8, `flb_mp_validate_*` 13 of 14; the 14th, `flb_input_chunk.c:1524`, is genuinely uninitialized when no validator runs). No row was added, and no custody verdict or diagnostic moved. 30 functions are left with no source-review row; each keeps an Unknown (26) or Pending (4) custody leaf, so no function or unit verdict moved: 251 / 28 / 602 / 1 on both sides.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "OUT-PARAM-UNCONDITIONAL-WRITERS",
+   "operation": "register",
+   "title": "Unconditional out-parameter writers leave their callers' locals reported as uninitialized",
+   "text": "Registered by card OUT-PARAM-UNCONDITIONAL-WRITERS (user decision 2026-12-15: launch the census and implementation cards for the UninitializedCallArgument rows). The source review's must-initialize check treated `&x` as writing `x` only at a non-relational `resource_out` position, and `resource_out` (fresh custody through a `ptr<mut, ptr<mut, u8>>` slot) cannot state a plain write such as `lua_tolstring`'s `size_t *len`. So every use of a length or tag a writer stores on every return (`lua_tolstring(L, i, &len)` in src/flb_lua.c at Fluent Bit 26af7778b) stayed an `initialization of automatic X is unproved` row. DISCHARGE: a plain unconditional-write clause, read only by the source review, with Lean parity, locked controls and declarations whose every return path is cited.",
+   "source": "docs/reports/out-param-unconditional-writers/README.md",
+   "recorded_by": "OUT-PARAM-UNCONDITIONAL-WRITERS"
+  },
+  {
+   "id": "OUT-PARAM-UNCONDITIONAL-WRITERS",
+   "operation": "retire",
+   "why": "DISCHARGED by card OUT-PARAM-UNCONDITIONAL-WRITERS (base 7fce426f2): new clause `resource_written(p)` (contract spec C04.2), refused by the loader beside a return-code class or a non-returning exit, on a non-borrowed, kinded or non-`ptr<mut, ...>` position, and twice. The source review reads it only for a direct call with a plain declaration of matching arity and the uncast actual `&NAME` (Lean QCore.SourceReviewObservations.writtenDischarges, 6 audited theorems plus 2 vector theorems over 32 decision-vectors/1 rows). Declared on lua_tolstring(len) and luaL_checklstring(l) (quirin-provider-luajit), flb_input_chunk_get_tag(tag_buf, tag_len) and flb_mp_validate_{metric,trace,log}_chunk (both out-parameters; quirin-provider-fluent-bit), and flb_vector8_load(v) (quirin-provider-flb-simd), every return path cited at 26af7778b. Locked suite out_param_written: 4 Safe positives, 7 Unknown controls. Unit-level measurement over 18 Fluent Bit 26af7778b units: 77 of 139 source-review rows removed (all 7 flb_lua.c len rows; 16 of the census's 97 class-B sites and 21 class-A sites), none added, no custody verdict or diagnostic moved; 30 functions keep only non-Safe custody leaves, so no function verdict moved. Remaining writers are OUT-PARAM-UNCONDITIONAL-WRITERS-REMAINDER.",
+   "source": "docs/reports/out-param-unconditional-writers/README.md"
+  },
+  {
+   "id": "OUT-PARAM-UNCONDITIONAL-WRITERS-REMAINDER",
+   "operation": "register",
+   "title": "Census class-B writers not yet declared resource_written",
+   "text": "Registered by OUT-PARAM-UNCONDITIONAL-WRITERS. Of the 97 class-B sites UNINIT-ARG-CENSUS (1dc0278f3) found on Fluent Bit 26af7778b, the card cleared 16 (lua_tolstring 7, flb_input_chunk_get_tag 4, flb_vector8_load 5). The other 81 come from writers it did not review: librdkafka unit-test writers (setupRackAwareAssignment0 34 sites, rd_kafka_oidc_client_credentials_build_post_fields 9), rd_kafka_curr_msgs_get 6, rd_string_split 4, cio_file_calculate_checksum 4, and others in census.json summary.writers. memcpy's 5 sites are not this clause's: memcpy writes n bytes, not necessarily the whole destination. DISCHARGE: for each production writer whose body or library documentation writes the out-parameter on every return path, declare resource_written (cite each path), re-pin and measure the moved rows; record the rest as not unconditional, or route them to OUT-PARAM-ON-RETURN-INIT.",
+   "source": "docs/reports/out-param-unconditional-writers/README.md",
+   "recorded_by": "OUT-PARAM-UNCONDITIONAL-WRITERS"
+  },
+  {
+   "id": "OUT-PARAM-WRITTEN-BODY-CHECK",
+   "operation": "register",
+   "title": "A resource_written declaration is a reviewed assumption; no defining unit's body is checked against it",
+   "text": "Registered by OUT-PARAM-UNCONDITIONAL-WRITERS. `resource_written(p)` is trusted the way a declared custody contract is: its author cites every return path, and the declaration is pinned against the defining bodies' hashes (quirin-audit pin; the LuaJIT pins now carry 26af7778b identities only, their 1a9b0d532 identities voided by the text change). In a unit that defines the function (src/flb_input_chunk.c defines flb_input_chunk_get_tag), no analysis confirms that every return path stores through `p`, and `custody_projection` drops the clause from the derived-summary comparison. DISCHARGE: in a defining unit, withdraw the clause (fail closed to the observation) unless every return path of the body stores through `p` (directly or through another written position), with Lean parity and controls.",
+   "source": "docs/reports/out-param-unconditional-writers/README.md",
+   "recorded_by": "OUT-PARAM-UNCONDITIONAL-WRITERS"
+  }
+ ]
+}

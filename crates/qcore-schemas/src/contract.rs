@@ -344,6 +344,16 @@ pub struct ResourceFunctionContract {
     /// byte as before.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub confined_writes: BTreeSet<usize>,
+    /// Card **OUT-PARAM-UNCONDITIONAL-WRITERS** (contract specification
+    /// §C04.2, `resource_written(p)`): the `resource_borrowed` pointer
+    /// positions through which the callee stores a complete value of the
+    /// pointee type on **every** normal return whenever the argument is
+    /// non-null. The stored value is plain data: no custody moves, and every
+    /// custody rule keeps reading the position as `Borrowed`. Only the source
+    /// review's initialization check reads it. Omitted when empty, so every
+    /// contract without one serializes byte for byte as before.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub written: BTreeSet<usize>,
     /// Frame-interior custody effects on caller-owned container parameters'
     /// interior pointer members (`QCore.FrameInteriorCustody`).
     /// Omitted when empty, so every contract without one serializes byte for
@@ -532,6 +542,9 @@ impl std::fmt::Debug for ResourceFunctionContract {
         if !self.confined_writes.is_empty() {
             debug.field("confined_writes", &self.confined_writes);
         }
+        if !self.written.is_empty() {
+            debug.field("written", &self.written);
+        }
         if !self.interior_limited.is_empty() {
             debug.field("interior_limited", &self.interior_limited);
         }
@@ -556,6 +569,7 @@ impl ResourceFunctionContract {
             failure_uses: BTreeSet::new(),
             link_preconditions: BTreeMap::new(),
             confined_writes: BTreeSet::new(),
+            written: BTreeSet::new(),
             interior_limited: Vec::new(),
             simd_align_bytes: None,
         }
@@ -587,6 +601,9 @@ impl ResourceFunctionContract {
         // Card LERI-HELD-FORMAL-LINK-OBLIGATION: nor a link precondition.
         projection.link_preconditions.clear();
         projection.confined_writes.clear();
+        // Card OUT-PARAM-UNCONDITIONAL-WRITERS: nor an unconditional plain
+        // write; it states nothing about custody.
+        projection.written.clear();
         projection
     }
 
@@ -606,6 +623,14 @@ impl ResourceFunctionContract {
     pub const fn with_result_kind(mut self, kind: ResourceKind) -> Self {
         self.result_kind = kind;
         self
+    }
+
+    /// Card OUT-PARAM-UNCONDITIONAL-WRITERS: whether the call stores a
+    /// complete value through parameter `index` on every normal return
+    /// (`resource_written`).
+    #[must_use]
+    pub fn writes_on_every_return(&self, index: usize) -> bool {
+        self.written.contains(&index)
     }
 
     /// Card CG25-IN-PLACE-REGEX-REGERROR-FAILURE-EDGE: whether the use at

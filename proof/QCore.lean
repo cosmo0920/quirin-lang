@@ -788,6 +788,7 @@ import QCore.Vectors.ScalarGlobalAndMemberAddrVectors
 import QCore.Vectors.ScalarNoOpAliasReadVectors
 import QCore.Vectors.ScalarStatementFormsVectors
 import QCore.Vectors.SourceReviewForIncrementOrderVectors
+import QCore.Vectors.SourceReviewObservationsVectors
 import QCore.Vectors.SourceReviewStatusWitnessVectors
 import QCore.Vectors.StatementExpressionsVectors
 import QCore.Vectors.SwitchConditionalVectors

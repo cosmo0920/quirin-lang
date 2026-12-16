@@ -1,0 +1,319 @@
+{
+ "rows": 882,
+ "base_source_review_rows": 139,
+ "tip_source_review_rows": 62,
+ "custody_verdict_moves": [],
+ "custody_diagnostic_changes": [],
+ "removed_source_review_rows": [
+  [
+   "written/plugins/in_storage_backlog/sb.c::sb_append_chunk_to_segregated_backlogs",
+   "UninitializedCallArgument|written/plugins/in_storage_backlog/sb.c:335|argument 2 of flb_routes_mask_set_by_tag: initialization of automatic tag_buf is unproved"
+  ],
+  [
+   "written/plugins/in_storage_backlog/sb.c::sb_append_chunk_to_segregated_backlogs",
+   "UninitializedCallArgument|written/plugins/in_storage_backlog/sb.c:335|argument 3 of flb_routes_mask_set_by_tag: initialization of automatic tag_len is unproved"
+  ],
+  [
+   "written/plugins/processor_fts/fts_crypto_api.c::hmac_sha256",
+   "UninitializedCallArgument|written/plugins/processor_fts/fts_crypto_api.c:160|argument 3 of lookup: initialization of automatic reference_length is unproved"
+  ],
+  [
+   "written/plugins/processor_fts/fts_crypto_api.c::hmac_sha256",
+   "UninitializedCallArgument|written/plugins/processor_fts/fts_crypto_api.c:173|argument 5 of flb_hmac_simple: initialization of automatic message_length is unproved"
+  ],
+  [
+   "written/plugins/processor_fts/fts_hash_api.c::digest_value",
+   "UninitializedCallArgument|written/plugins/processor_fts/fts_hash_api.c:39|argument 2 of XXH_INLINE_XXH3_64bits_withSeed: initialization of automatic length is unproved"
+  ],
+  [
+   "written/plugins/processor_fts/fts_metric_window.c::get",
+   "UninitializedCallArgument|written/plugins/processor_fts/fts_metric_window.c:125|argument 3 of fts_snapshot_window_get: initialization of automatic length is unproved"
+  ],
+  [
+   "written/plugins/processor_fts/fts_metric_window.c::request",
+   "UninitializedCallArgument|written/plugins/processor_fts/fts_metric_window.c:197|argument 3 of memcpy: initialization of automatic key_length is unproved"
+  ],
+  [
+   "written/plugins/processor_fts/fts_metric_window.c::request",
+   "UninitializedCallArgument|written/plugins/processor_fts/fts_metric_window.c:198|argument 3 of memcpy: initialization of automatic tag_length is unproved"
+  ],
+  [
+   "written/plugins/processor_fts/fts_recipe.c::package_source",
+   "UninitializedCallArgument|written/plugins/processor_fts/fts_recipe.c:385|argument 2 of package_relative_path: initialization of automatic length is unproved"
+  ],
+  [
+   "written/plugins/processor_fts/fts_recipe.c::recipe_mark",
+   "UninitializedCallArgument|written/plugins/processor_fts/fts_recipe.c:32|argument 3 of memcpy: initialization of automatic length is unproved"
+  ],
+  [
+   "written/plugins/processor_fts/fts_recipe.c::truncate_utf8",
+   "UninitializedCallArgument|written/plugins/processor_fts/fts_recipe.c:276|argument 2 of fts_valid_utf8: initialization of automatic length is unproved"
+  ],
+  [
+   "written/plugins/processor_fts/fts_runtime.c::restricted_require",
+   "UninitializedCallArgument|written/plugins/processor_fts/fts_runtime.c:159|argument 3 of memcmp: initialization of automatic length is unproved"
+  ],
+  [
+   "written/plugins/processor_fts/fts_state.c::decide",
+   "UninitializedCallArgument|written/plugins/processor_fts/fts_state.c:393|argument 3 of fts_state_decide: initialization of automatic length is unproved"
+  ],
+  [
+   "written/plugins/processor_fts/fts_values.c::from_lua",
+   "UninitializedCallArgument|written/plugins/processor_fts/fts_values.c:969|argument 3 of cfl_variant_create_from_string_s_in: initialization of automatic length is unproved"
+  ],
+  [
+   "written/plugins/processor_fts/fts_values.c::fts_resolve_value",
+   "UninitializedCallArgument|written/plugins/processor_fts/fts_values.c:459|argument 3 of fts_find_pair: initialization of automatic length is unproved"
+  ],
+  [
+   "written/plugins/processor_fts/fts_values.c::get_child",
+   "UninitializedCallArgument|written/plugins/processor_fts/fts_values.c:708|argument 3 of fts_find_pair: initialization of automatic length is unproved"
+  ],
+  [
+   "written/plugins/processor_fts/fts_values.c::new_bytes",
+   "UninitializedCallArgument|written/plugins/processor_fts/fts_values.c:1477|argument 2 of cfl_variant_create_from_bytes: initialization of automatic length is unproved"
+  ],
+  [
+   "written/plugins/processor_fts/fts_values.c::parse_json",
+   "UninitializedCallArgument|written/plugins/processor_fts/fts_values.c:1904|argument 2 of yyjson_read: initialization of automatic length is unproved"
+  ],
+  [
+   "written/plugins/processor_fts/fts_values.c::redact",
+   "UninitializedCallArgument|written/plugins/processor_fts/fts_values.c:1632|argument 3 of push_folded_key: initialization of automatic length is unproved"
+  ],
+  [
+   "written/plugins/processor_fts/fts_values.c::value_ensure_map",
+   "UninitializedCallArgument|written/plugins/processor_fts/fts_values.c:1248|argument 3 of fts_find_pair: initialization of automatic length is unproved"
+  ],
+  [
+   "written/plugins/processor_fts/fts_values.c::value_ensure_map",
+   "UninitializedCallArgument|written/plugins/processor_fts/fts_values.c:1270|argument 3 of cfl_kvlist_insert_s: initialization of automatic length is unproved"
+  ],
+  [
+   "written/plugins/processor_fts/fts_values.c::value_remove",
+   "UninitializedCallArgument|written/plugins/processor_fts/fts_values.c:1212|argument 3 of memcmp: initialization of automatic length is unproved"
+  ],
+  [
+   "written/plugins/processor_fts/fts_values.c::value_set",
+   "UninitializedCallArgument|written/plugins/processor_fts/fts_values.c:1114|argument 3 of fts_find_pair: initialization of automatic length is unproved"
+  ],
+  [
+   "written/plugins/processor_fts/fts_values.c::value_set",
+   "UninitializedCallArgument|written/plugins/processor_fts/fts_values.c:1137|argument 3 of memcmp: initialization of automatic length is unproved"
+  ],
+  [
+   "written/plugins/processor_fts/fts_values.c::value_set",
+   "UninitializedCallArgument|written/plugins/processor_fts/fts_values.c:1153|argument 3 of cfl_kvlist_insert_s: initialization of automatic length is unproved"
+  ],
+  [
+   "written/plugins/processor_fts/fts_window_runtime.c::request",
+   "UninitializedCallArgument|written/plugins/processor_fts/fts_window_runtime.c:138|argument 3 of fts_window_classify_work: initialization of automatic length is unproved"
+  ],
+  [
+   "written/plugins/processor_fts/fts_window_runtime.c::request",
+   "UninitializedCallArgument|written/plugins/processor_fts/fts_window_runtime.c:147|argument 3 of memcpy: initialization of automatic length is unproved"
+  ],
+  [
+   "written/src/flb_engine_dispatch.c::flb_engine_dispatch",
+   "UninitializedCallArgument|written/src/flb_engine_dispatch.c:479|argument 6 of flb_task_create: initialization of automatic tag_buf is unproved"
+  ],
+  [
+   "written/src/flb_engine_dispatch.c::flb_engine_dispatch",
+   "UninitializedCallArgument|written/src/flb_engine_dispatch.c:479|argument 7 of flb_task_create: initialization of automatic tag_len is unproved"
+  ],
+  [
+   "written/src/flb_input_chunk.c::flb_input_chunk_destroy",
+   "UninitializedCallArgument|written/src/flb_input_chunk.c:2725|argument 3 of flb_hash_table_del_ptr: initialization of automatic tag_len is unproved"
+  ],
+  [
+   "written/src/flb_input_chunk.c::flb_input_chunk_destroy",
+   "UninitializedCallArgument|written/src/flb_input_chunk.c:2730|argument 3 of flb_hash_table_del_ptr: initialization of automatic tag_len is unproved"
+  ],
+  [
+   "written/src/flb_input_chunk.c::flb_input_chunk_destroy",
+   "UninitializedCallArgument|written/src/flb_input_chunk.c:2735|argument 3 of flb_hash_table_del_ptr: initialization of automatic tag_len is unproved"
+  ],
+  [
+   "written/src/flb_input_chunk.c::flb_input_chunk_destroy",
+   "UninitializedCallArgument|written/src/flb_input_chunk.c:2739|argument 3 of flb_hash_table_del_ptr: initialization of automatic tag_len is unproved"
+  ],
+  [
+   "written/src/flb_input_chunk.c::flb_input_chunk_map",
+   "UninitializedCallArgument|written/src/flb_input_chunk.c:1438|argument 4 of flb_log_suppress_check: initialization of automatic offset is unproved"
+  ],
+  [
+   "written/src/flb_input_chunk.c::flb_input_chunk_map",
+   "UninitializedCallArgument|written/src/flb_input_chunk.c:1438|argument 8 of flb_log_print: initialization of automatic offset is unproved"
+  ],
+  [
+   "written/src/flb_input_chunk.c::flb_input_chunk_map",
+   "UninitializedCallArgument|written/src/flb_input_chunk.c:1445|argument 2 of cio_chunk_write_at: initialization of automatic offset is unproved"
+  ],
+  [
+   "written/src/flb_input_chunk.c::flb_input_chunk_map",
+   "UninitializedCallArgument|written/src/flb_input_chunk.c:1448|argument 4 of flb_log_suppress_check: initialization of automatic offset is unproved"
+  ],
+  [
+   "written/src/flb_input_chunk.c::flb_input_chunk_map",
+   "UninitializedCallArgument|written/src/flb_input_chunk.c:1448|argument 8 of flb_log_print: initialization of automatic offset is unproved"
+  ],
+  [
+   "written/src/flb_input_chunk.c::flb_input_chunk_map",
+   "UninitializedCallArgument|written/src/flb_input_chunk.c:1471|argument 4 of flb_log_suppress_check: initialization of automatic offset is unproved"
+  ],
+  [
+   "written/src/flb_input_chunk.c::flb_input_chunk_map",
+   "UninitializedCallArgument|written/src/flb_input_chunk.c:1471|argument 8 of flb_log_print: initialization of automatic offset is unproved"
+  ],
+  [
+   "written/src/flb_input_chunk.c::flb_input_chunk_map",
+   "UninitializedCallArgument|written/src/flb_input_chunk.c:1478|argument 2 of cio_chunk_write_at: initialization of automatic offset is unproved"
+  ],
+  [
+   "written/src/flb_input_chunk.c::flb_input_chunk_map",
+   "UninitializedCallArgument|written/src/flb_input_chunk.c:1481|argument 4 of flb_log_suppress_check: initialization of automatic offset is unproved"
+  ],
+  [
+   "written/src/flb_input_chunk.c::flb_input_chunk_map",
+   "UninitializedCallArgument|written/src/flb_input_chunk.c:1481|argument 8 of flb_log_print: initialization of automatic offset is unproved"
+  ],
+  [
+   "written/src/flb_input_chunk.c::flb_input_chunk_map",
+   "UninitializedCallArgument|written/src/flb_input_chunk.c:1496|argument 3 of flb_log_suppress_check: initialization of automatic offset is unproved"
+  ],
+  [
+   "written/src/flb_input_chunk.c::flb_input_chunk_map",
+   "UninitializedCallArgument|written/src/flb_input_chunk.c:1496|argument 7 of flb_log_print: initialization of automatic offset is unproved"
+  ],
+  [
+   "written/src/flb_input_chunk.c::flb_input_chunk_map",
+   "UninitializedCallArgument|written/src/flb_input_chunk.c:1529|argument 2 of flb_mp_count_log_records: initialization of automatic offset is unproved"
+  ],
+  [
+   "written/src/flb_input_chunk.c::flb_input_chunk_map",
+   "UninitializedCallArgument|written/src/flb_input_chunk.c:1669|argument 2 of flb_routes_mask_set_by_tag: initialization of automatic tag_buf is unproved"
+  ],
+  [
+   "written/src/flb_input_chunk.c::flb_input_chunk_map",
+   "UninitializedCallArgument|written/src/flb_input_chunk.c:1669|argument 3 of flb_routes_mask_set_by_tag: initialization of automatic tag_len is unproved"
+  ],
+  [
+   "written/src/flb_input_chunk.c::flb_input_chunk_map",
+   "UninitializedCallArgument|written/src/flb_input_chunk.c:1679|argument 2 of flb_routes_mask_set_by_tag: initialization of automatic tag_buf is unproved"
+  ],
+  [
+   "written/src/flb_input_chunk.c::flb_input_chunk_map",
+   "UninitializedCallArgument|written/src/flb_input_chunk.c:1679|argument 3 of flb_routes_mask_set_by_tag: initialization of automatic tag_len is unproved"
+  ],
+  [
+   "written/src/flb_input_log.c::input_chunk_write_direct_route_metadata",
+   "UninitializedCallArgument|written/src/flb_input_log.c:1071|argument 3 of flb_input_chunk_write_header_v2: initialization of automatic tag is unproved"
+  ],
+  [
+   "written/src/flb_input_log.c::input_chunk_write_direct_route_metadata",
+   "UninitializedCallArgument|written/src/flb_input_log.c:1072|argument 4 of flb_input_chunk_write_header_v2: initialization of automatic tag_len is unproved"
+  ],
+  [
+   "written/src/flb_lua.c::flb_lua_tompack",
+   "UninitializedCallArgument|written/src/flb_lua.c:705|argument 3 of mpack_write_str: initialization of automatic len is unproved"
+  ],
+  [
+   "written/src/flb_lua.c::flb_lua_tomsgpack",
+   "UninitializedCallArgument|written/src/flb_lua.c:829|argument 2 of msgpack_pack_str: initialization of automatic len is unproved"
+  ],
+  [
+   "written/src/flb_lua.c::flb_lua_tomsgpack",
+   "UninitializedCallArgument|written/src/flb_lua.c:830|argument 3 of msgpack_pack_str_body: initialization of automatic len is unproved"
+  ],
+  [
+   "written/src/flb_lua.c::try_to_convert_data_type",
+   "UninitializedCallArgument|written/src/flb_lua.c:530|argument 3 of strncmp: initialization of automatic len is unproved"
+  ],
+  [
+   "written/src/flb_lua.c::try_to_convert_data_type",
+   "UninitializedCallArgument|written/src/flb_lua.c:543|argument 3 of strncmp: initialization of automatic len is unproved"
+  ],
+  [
+   "written/src/flb_lua.c::try_to_convert_data_type_mpack",
+   "UninitializedCallArgument|written/src/flb_lua.c:574|argument 3 of strncmp: initialization of automatic len is unproved"
+  ],
+  [
+   "written/src/flb_lua.c::try_to_convert_data_type_mpack",
+   "UninitializedCallArgument|written/src/flb_lua.c:587|argument 3 of strncmp: initialization of automatic len is unproved"
+  ],
+  [
+   "written/src/flb_pack.c::is_float",
+   "UninitializedCallArgument|written/src/flb_pack.c:224|argument 1 of flb_vector8_eq: initialization of automatic v is unproved"
+  ],
+  [
+   "written/src/flb_pack.c::is_float",
+   "UninitializedCallArgument|written/src/flb_pack.c:229|argument 1 of flb_vector8_eq: initialization of automatic v is unproved"
+  ],
+  [
+   "written/src/flb_pack.c::is_float",
+   "UninitializedCallArgument|written/src/flb_pack.c:230|argument 1 of flb_vector8_eq: initialization of automatic v is unproved"
+  ],
+  [
+   "written/src/flb_pack.c::json_find_escapable_simd",
+   "UninitializedCallArgument|written/src/flb_pack.c:97|argument 1 of flb_vector8_eq: initialization of automatic v is unproved"
+  ],
+  [
+   "written/src/flb_pack.c::json_find_escapable_simd",
+   "UninitializedCallArgument|written/src/flb_pack.c:98|argument 1 of flb_vector8_eq: initialization of automatic v is unproved"
+  ],
+  [
+   "written/src/flb_pack.c#1::is_float",
+   "UninitializedCallArgument|written/src/flb_pack.c#1:224|argument 1 of flb_vector8_eq: initialization of automatic v is unproved"
+  ],
+  [
+   "written/src/flb_pack.c#1::is_float",
+   "UninitializedCallArgument|written/src/flb_pack.c#1:229|argument 1 of flb_vector8_eq: initialization of automatic v is unproved"
+  ],
+  [
+   "written/src/flb_pack.c#1::is_float",
+   "UninitializedCallArgument|written/src/flb_pack.c#1:230|argument 1 of flb_vector8_eq: initialization of automatic v is unproved"
+  ],
+  [
+   "written/src/flb_pack.c#1::json_find_escapable_simd",
+   "UninitializedCallArgument|written/src/flb_pack.c#1:97|argument 1 of flb_vector8_eq: initialization of automatic v is unproved"
+  ],
+  [
+   "written/src/flb_pack.c#1::json_find_escapable_simd",
+   "UninitializedCallArgument|written/src/flb_pack.c#1:98|argument 1 of flb_vector8_eq: initialization of automatic v is unproved"
+  ],
+  [
+   "written/src/flb_utils.c::flb_utils_write_str_escaped",
+   "UninitializedCallArgument|written/src/flb_utils.c:994|argument 1 of flb_vector8_has_le: initialization of automatic chunk is unproved"
+  ],
+  [
+   "written/src/flb_utils.c::flb_utils_write_str_escaped",
+   "UninitializedCallArgument|written/src/flb_utils.c:995|argument 1 of flb_vector8_has: initialization of automatic chunk is unproved"
+  ],
+  [
+   "written/src/flb_utils.c::flb_utils_write_str_escaped",
+   "UninitializedCallArgument|written/src/flb_utils.c:996|argument 1 of flb_vector8_has: initialization of automatic chunk is unproved"
+  ],
+  [
+   "written/src/flb_utils.c::flb_utils_write_str_escaped",
+   "UninitializedCallArgument|written/src/flb_utils.c:997|argument 1 of flb_vector8_is_highbit_set: initialization of automatic chunk is unproved"
+  ],
+  [
+   "written/src/flb_utils.c::flb_utils_write_str_raw",
+   "UninitializedCallArgument|written/src/flb_utils.c:1347|argument 1 of flb_vector8_has_le: initialization of automatic chunk is unproved"
+  ],
+  [
+   "written/src/flb_utils.c::flb_utils_write_str_raw",
+   "UninitializedCallArgument|written/src/flb_utils.c:1348|argument 1 of flb_vector8_has: initialization of automatic chunk is unproved"
+  ],
+  [
+   "written/src/flb_utils.c::flb_utils_write_str_raw",
+   "UninitializedCallArgument|written/src/flb_utils.c:1349|argument 1 of flb_vector8_has: initialization of automatic chunk is unproved"
+  ],
+  [
+   "written/src/flb_utils.c::flb_utils_write_str_raw",
+   "UninitializedCallArgument|written/src/flb_utils.c:1350|argument 1 of flb_vector8_is_highbit_set: initialization of automatic chunk is unproved"
+  ]
+ ],
+ "added_source_review_rows": [],
+ "reading_moves": []
+}

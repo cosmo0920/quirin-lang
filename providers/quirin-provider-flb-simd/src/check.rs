@@ -27,6 +27,7 @@ pub const AUDITED: &[AuditedFunction] = &[
         result: "unit",
         ensures: &[
             "ensures normal resource_borrowed(v)",
+            "ensures normal resource_written(v)",
             "ensures normal resource_borrowed(s)",
             "ensures normal resource_return_none()",
         ],

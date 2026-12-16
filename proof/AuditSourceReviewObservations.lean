@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0
 
 import QCore.SourceReviewObservations
+import QCore.Vectors.SourceReviewObservationsVectors
 
 #print axioms QCore.SourceReviewObservations.live_missing_survives_join
 #print axioms QCore.SourceReviewObservations.dead_predecessor_adds_no_obligation
@@ -12,3 +13,11 @@ import QCore.SourceReviewObservations
 #print axioms QCore.SourceReviewObservations.or_true_edge_fail_closed
 #print axioms QCore.SourceReviewObservations.goto_label_join_preserves_missing
 #print axioms QCore.SourceReviewObservations.observations_preserve_custody
+#print axioms QCore.SourceReviewObservations.written_discharge_needs_every_fact
+#print axioms QCore.SourceReviewObservations.indirect_callee_keeps_missing
+#print axioms QCore.SourceReviewObservations.cast_address_keeps_missing
+#print axioms QCore.SourceReviewObservations.undeclared_position_keeps_missing
+#print axioms QCore.SourceReviewObservations.relational_declaration_keeps_missing
+#print axioms QCore.SourceReviewObservations.a_declared_uncast_write_discharges
+#print axioms QCore.Vectors.SourceReviewObservationsVectors.source_review_written_vectors_hold
+#print axioms QCore.Vectors.SourceReviewObservationsVectors.source_review_written_vectors_count

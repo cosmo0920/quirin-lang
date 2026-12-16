@@ -522,6 +522,34 @@ fn out_mode(mode: Option<&ResourceParameterMode>) -> bool {
     matches!(mode, Some(ResourceParameterMode::Out { .. }))
 }
 
+/// Card OUT-PARAM-UNCONDITIONAL-WRITERS (`resource_written(p)`, contract
+/// specification §C04.2): whether a declared unconditional plain write
+/// initializes the local `&NAME` designates. Every fact is needed: the callee
+/// is named directly (a cast or indirect callee has no declaration to read),
+/// the declaration has no return-code classes, its arity matches the call,
+/// the position is declared written, and the actual is the uncast address.
+/// The Lean model is `QCore.SourceReviewObservations.writtenDischarges`, bound
+/// by the `decision-vectors/1` rows of
+/// `tests/vectors/source_review_written.vectors.json`.
+const fn written_discharges(
+    direct_callee: bool,
+    plain_declaration: bool,
+    arity_matches: bool,
+    declared_written: bool,
+    uncast_address: bool,
+) -> bool {
+    direct_callee && plain_declaration && arity_matches && declared_written && uncast_address
+}
+
+/// Card OUT-PARAM-UNCONDITIONAL-WRITERS: a `resource_written` position
+/// initializes `NAME` only when the actual is `&NAME` itself (through
+/// parentheses), with no conversion: the stored value then has `NAME`'s own
+/// type and covers the whole object. A cast address may cover less.
+fn uncast_address(node: &Value) -> bool {
+    let node = strip(node);
+    kind(node) == "UnaryOperator" && node["opcode"] == "&"
+}
+
 // Result classes compare the actual returned integer. A narrowing or sign-changing
 // cast does not identify the same set of values.
 fn status_operand(node: &Value) -> &Value {
@@ -939,11 +967,38 @@ impl Review<'_> {
                     if let Some(id) = address_actual(arg) {
                         state.forget_status(id);
                         state.invalidate_guard_base(id);
-                        if let Some(name) = &callee
-                            && self.contracts.relational_contract(name).is_none()
-                            && let Some(contract) = self.contracts.functions().get(name)
+                        let Some(name) = &callee else {
+                            continue;
+                        };
+                        let plain = self.contracts.relational_contract(name).is_none();
+                        if let Some(contract) = self.contracts.functions().get(name)
+                            && plain
                             && contract.parameters.len() == args.len()
                             && out_mode(contract.parameters.get(i))
+                        {
+                            state.missing.remove(id);
+                            continue;
+                        }
+                        // Card OUT-PARAM-UNCONDITIONAL-WRITERS: a written
+                        // position stands in the function map or, beside a
+                        // retention or slot clause (`resource_out_derived`),
+                        // in the retaining table, whose custody it does not
+                        // change. A retaining declaration its unit's body
+                        // withdrew is not read.
+                        let declared = self.contracts.functions().get(name).or_else(|| {
+                            self.contracts
+                                .retaining_contract(name)
+                                .filter(|retaining| !retaining.references_withdrawn)
+                                .map(|retaining| &retaining.contract)
+                        });
+                        if let Some(contract) = declared
+                            && written_discharges(
+                                true,
+                                plain,
+                                contract.parameters.len() == args.len(),
+                                contract.writes_on_every_return(i),
+                                uncast_address(arg),
+                            )
                         {
                             state.missing.remove(id);
                         }
@@ -1198,6 +1253,31 @@ mod tests {
         };
         let prepared = prepare_translation_unit(&unit);
         collect(&prepared, contracts, "test.c").expect("source observations")
+    }
+
+    /// Card OUT-PARAM-UNCONDITIONAL-WRITERS: the shared `decision-vectors/1`
+    /// rows (`QCore.SourceReviewObservations.writtenDischarges`).
+    #[test]
+    fn written_decision_vectors_hold() {
+        let vf = crate::decision_vectors::VectorFile::from_json(include_str!(
+            "../../tests/vectors/source_review_written.vectors.json"
+        ));
+        let mut harness = vf.harness();
+        let rows = harness.assert_table(
+            "source_review_written",
+            |row| {
+                written_discharges(
+                    row.bool("direct_callee"),
+                    row.bool("plain_declaration"),
+                    row.bool("arity_matches"),
+                    row.bool("declared_written"),
+                    row.bool("uncast_address"),
+                )
+            },
+            crate::decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(rows.len(), 32);
+        harness.finish();
     }
 
     #[test]
