@@ -587,6 +587,7 @@ import QCore.ReturnCallCustody
 import QCore.ReturnCastView
 import QCore.ReturnCodeHandOff
 import QCore.ReturnCorrectness
+import QCore.ReturnCorrelatedWrite
 import QCore.ReturnExpressionEvaluation
 import QCore.ReturnExpressionFamilies
 import QCore.ReturnFamilyArithWalkConditional
@@ -781,11 +782,13 @@ import QCore.Vectors.RefusedBindingPoisonVectors
 import QCore.Vectors.RetentionDescriptorVectors
 import QCore.Vectors.RetentionUndecidedPendingVectors
 import QCore.Vectors.ReturnCastViewVectors
+import QCore.Vectors.ReturnCorrelatedWriteVectors
 import QCore.Vectors.ReturnExpressionEvaluationVectors
 import QCore.Vectors.ScalarGlobalAndMemberAddrVectors
 import QCore.Vectors.ScalarNoOpAliasReadVectors
 import QCore.Vectors.ScalarStatementFormsVectors
 import QCore.Vectors.SourceReviewForIncrementOrderVectors
+import QCore.Vectors.SourceReviewObservationsVectors
 import QCore.Vectors.SourceReviewStatusWitnessVectors
 import QCore.Vectors.StatementExpressionsVectors
 import QCore.Vectors.SwitchConditionalVectors

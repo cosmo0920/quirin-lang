@@ -858,6 +858,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-55-token-route-else-if-recursion-stack](fq-55-token-route-else-if-recursion-stack/README.md) | TOKEN-ROUTE-ELSE-IF-RECURSION-STACK (card FQ-55) |
 
+| [fq-56-loader-abi-modes-corpus-property](fq-56-loader-abi-modes-corpus-property/README.md) | FQ-56: LOADER-ABI-MODES-CORPUS-PROPERTY |
+
 | [fq-57-w44-resource-view-refusal-unclassified](fq-57-w44-resource-view-refusal-unclassified/README.md) | FQ-57: W44-RESOURCE-VIEW-REFUSAL-UNCLASSIFIED |
 
 | [fq-58-cg22-callback-open-actuals](fq-58-cg22-callback-open-actuals/README.md) | FQ-58: CG22-CALLBACK-OPEN-ACTUALS |
@@ -877,6 +879,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [fq13-integration](fq13-integration/README.md) | FQ13-INTEGRATION: FQ-55, FQ-57, FQ-58 and FQ-59 |
 
 | [fq14-integration](fq14-integration/README.md) | FQ14-INTEGRATION: FQ-60, CB2 planned guards and the source-review soundness cards |
+
+| [fq15-integration](fq15-integration/README.md) | FQ15-INTEGRATION: FQ-56, the uninitialised-argument census and the out-parameter writers |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |
 
@@ -1327,6 +1331,12 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [otel-proto-null-conditional-reading](otel-proto-null-conditional-reading/README.md) | OTEL-PROTO-NULL-CONDITIONAL-READING |
 
 | [otel-proto-phase-b1](otel-proto-phase-b1/README.md) | OTEL-PROTO-PHASE-B1 |
+
+| [out-param-on-return-init](out-param-on-return-init/README.md) | OUT-PARAM-ON-RETURN-INIT: return-correlated writes |
+
+| [out-param-on-return-writers-2](out-param-on-return-writers-2/README.md) | OUT-PARAM-ON-RETURN-WRITERS-2: seven more return-correlated writers |
+
+| [out-param-unconditional-writers](out-param-unconditional-writers/README.md) | OUT-PARAM-UNCONDITIONAL-WRITERS: plain unconditional out-parameter writes |
 
 | [out-parameter-body-summary](archive/language-and-tooling/out-parameter-body-summary/README.md) | OUT-PARAMETER-BODY-SUMMARY |
 
@@ -2051,6 +2061,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | Card directory | Original report title |
 |---|---|
+
+| [uninit-arg-census](uninit-arg-census/README.md) | UNINIT-ARG-CENSUS: what the source-review rows are made of |
 
 | [union-opaque-record-writes](archive/language-and-tooling/union-opaque-record-writes/README.md) | UNION-OPAQUE-RECORD-WRITES-BY-TYPE: opaque record writes keyed by target |
 

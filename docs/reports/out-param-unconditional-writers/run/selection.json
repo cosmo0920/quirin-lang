@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "name": "out-param-unconditional-writers-26af7778",
+  "description": "Card OUT-PARAM-UNCONDITIONAL-WRITERS: every Fluent Bit 26af7778b unit that passes an address to lua_tolstring, luaL_checklstring, flb_input_chunk_get_tag, flb_mp_validate_*_chunk or flb_vector8_load.",
+  "groups": [
+    {
+      "library": "fluent_bit",
+      "label": "written",
+      "files": [
+        "plugins/in_storage_backlog/sb.c",
+        "plugins/processor_fts/fts_crypto_api.c",
+        "plugins/processor_fts/fts_hash_api.c",
+        "plugins/processor_fts/fts_logs.c",
+        "plugins/processor_fts/fts_metric_window.c",
+        "plugins/processor_fts/fts_recipe.c",
+        "plugins/processor_fts/fts_runtime.c",
+        "plugins/processor_fts/fts_state.c",
+        "plugins/processor_fts/fts_telemetry.c",
+        "plugins/processor_fts/fts_values.c",
+        "plugins/processor_fts/fts_window_runtime.c",
+        "src/flb_engine.c",
+        "src/flb_engine_dispatch.c",
+        "src/flb_input_chunk.c",
+        "src/flb_input_log.c",
+        "src/flb_lua.c",
+        "src/flb_pack.c",
+        "src/flb_utils.c"
+      ]
+    }
+  ]
+}

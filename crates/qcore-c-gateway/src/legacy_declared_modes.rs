@@ -56,6 +56,19 @@
 //! withdraws the declaration's application for this unit: every call site is
 //! rewritten to a marked uncontracted callee, which refuses with a named key.
 //!
+//! Card **FQ-56** (`LOADER-ABI-MODES-CORPUS-PROPERTY`) adds the second arm. A
+//! difference *inside* one duty used to withdraw nothing, which was sound only
+//! because every derivable comparison in the pinned corpus measured a
+//! nullability refinement. That corpus property is now the gate's decision:
+//! a nullability-only difference still withdraws nothing, and any other
+//! difference in the parameter or result modes withdraws with
+//! `mode-refinement-contradiction` ([`mode_withdrawal`]). The comparison for
+//! a declared `Derived` result over an ordinary `None` result reads the
+//! validated derived-result route's result instead ([`compared_summary`],
+//! `LOADER-ABI-MODES-REFINEMENT-ORDERING`), so a faithful parent-borrowed
+//! accessor (`return ins->alias;`) is not withdrawn for a suppression in the
+//! ordinary routes.
+//!
 //! Three properties are deliberate and load-bearing.
 //!
 //! * **Only contradictions refuse.** A declared mode this pass cannot check —
@@ -143,6 +156,13 @@ pub enum ModeRefusal {
     ParameterCustodyContradiction,
     /// The declared result's custody duty is contradicted likewise.
     ResultCustodyContradiction,
+    /// Card **FQ-56** (`LOADER-ABI-MODES-CORPUS-PROPERTY`): the validated
+    /// summary keeps every custody duty but differs from the declaration inside
+    /// one duty in something other than nullability — a different mode of the
+    /// same duty (`Borrowed`/`Owned`, `Released`/`Consumed`/`Stored`,
+    /// `None`/`Derived`, `Owned`/`Reallocated`/`Removed`), a `Stored`/`Removed`
+    /// owner index, a replaced or derived-from parameter, a derived extent.
+    RefinementContradiction,
 }
 
 impl ModeRefusal {
@@ -151,6 +171,7 @@ impl ModeRefusal {
         match self {
             Self::ParameterCustodyContradiction => "mode-parameter-contradiction",
             Self::ResultCustodyContradiction => "mode-result-contradiction",
+            Self::RefinementContradiction => "mode-refinement-contradiction",
         }
     }
 
@@ -160,6 +181,7 @@ impl ModeRefusal {
         match self {
             Self::ParameterCustodyContradiction => "parameter_custody",
             Self::ResultCustodyContradiction => "result_custody",
+            Self::RefinementContradiction => "refinement",
         }
     }
 
@@ -170,9 +192,10 @@ impl ModeRefusal {
     }
 
     /// Every refusal, in declaration order. The vocabulary is closed.
-    pub const ALL: [Self; 2] = [
+    pub const ALL: [Self; 3] = [
         Self::ParameterCustodyContradiction,
         Self::ResultCustodyContradiction,
+        Self::RefinementContradiction,
     ];
 
     #[must_use]
@@ -185,6 +208,11 @@ impl ModeRefusal {
             Self::ResultCustodyContradiction => {
                 "the declared contract's result custody duty is contradicted by the validated \
                  summary derived from the function's own body in this translation unit"
+            }
+            Self::RefinementContradiction => {
+                "a declared contract's custody mode differs, inside one custody duty and other \
+                 than in nullability, from the validated summary derived from the function's own \
+                 body in this translation unit"
             }
         }
     }
@@ -221,9 +249,12 @@ pub enum ModeOutcome {
     /// A validated summary was derived and reads exactly as the declaration.
     Agreed,
     /// A validated summary was derived and differs from the declaration
-    /// without contradicting any custody duty — a nullability or owner-index
-    /// refinement. Today's `SummaryConflict` still reports it; nothing is
-    /// withdrawn.
+    /// without contradicting any custody duty, and its parameter and result
+    /// modes differ from the declaration's in **nullability only** (or not at
+    /// all, the difference lying outside the mode vectors). Today's
+    /// `SummaryConflict` still reports it; nothing is withdrawn. Every other
+    /// refinement inside one duty is [`ModeRefusal::RefinementContradiction`]
+    /// (card FQ-56).
     Disagreed,
     /// A validated summary was derived and contradicts a declared custody duty.
     Contradicted(ModeRefusal),
@@ -236,6 +267,10 @@ pub struct ModeAgreementRow {
     pub function: String,
     /// The decision.
     pub outcome: ModeOutcome,
+    /// Card FQ-56: the validated summary the decision compared against, when
+    /// one was derived over the stream the gate settled on. Measurement only:
+    /// the census prints it so a `Disagreed` row can be read, never applied.
+    pub derived: Option<ResourceFunctionContract>,
 }
 
 /// Decide mode agreement for every contracted name over one preprocessed
@@ -277,13 +312,22 @@ pub fn declared_mode_census(
             .map(|function| ModeAgreementRow {
                 function: function.clone(),
                 outcome: ModeOutcome::Undefined,
+                derived: None,
             })
             .collect::<Vec<_>>();
         rows.sort();
         return rows;
     }
     let gate = ModeGate::apply(&tokens, &names, contracts);
-    gate.agreement.rows()
+    let mut rows = gate.agreement.rows();
+    for row in &mut rows {
+        row.derived = gate
+            .agreement
+            .refined(&row.function)
+            .or_else(|| gate.derivation.inferred(&row.function))
+            .cloned();
+    }
+    rows
 }
 
 /// The custody duty one declared parameter mode places on the **caller**.
@@ -293,8 +337,10 @@ pub fn declared_mode_census(
 /// the owner index of a `Stored`/`Removed` mode and the replaced parameter of a
 /// `Reallocated` result are refinements within one duty: they change what the
 /// caller must additionally prove, never which side holds the resource after
-/// the call. They are therefore not contradictions here, and the existing
-/// `SummaryConflict` remains their only report (`LOADER-ABI-MODES-REFINEMENT`).
+/// the call. They are therefore not *duty* contradictions here. Card FQ-56
+/// still withdraws every one of them except nullability, through
+/// [`mode_refinement`]; a nullability refinement keeps the existing
+/// `SummaryConflict` as its only report (`LOADER-ABI-MODES-REFINEMENT`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ParameterDuty {
     /// The caller still holds the resource after the call: `Borrowed`, `Owned`.
@@ -380,6 +426,200 @@ pub fn mode_contradiction(
     None
 }
 
+/// A parameter mode with its nullability erased: the projection under which a
+/// difference is a *nullability refinement* exactly when the projections agree.
+const fn without_nullability(mode: ResourceParameterMode) -> ResourceParameterMode {
+    match mode {
+        ResourceParameterMode::Borrowed => ResourceParameterMode::Borrowed,
+        ResourceParameterMode::Owned { .. } => ResourceParameterMode::Owned { nullable: false },
+        ResourceParameterMode::Consumed { .. } => {
+            ResourceParameterMode::Consumed { nullable: false }
+        }
+        ResourceParameterMode::Released { .. } => {
+            ResourceParameterMode::Released { nullable: false }
+        }
+        ResourceParameterMode::Out { .. } => ResourceParameterMode::Out { nullable: false },
+        ResourceParameterMode::Stored {
+            owner_parameter, ..
+        } => ResourceParameterMode::Stored {
+            owner_parameter,
+            nullable: false,
+        },
+        ResourceParameterMode::Removed {
+            owner_parameter, ..
+        } => ResourceParameterMode::Removed {
+            owner_parameter,
+            nullable: false,
+        },
+    }
+}
+
+/// A result mode with its nullability erased. A `Derived` result keeps its
+/// base parameter, extent and `const_dropped` mark: only `nullable` is erased.
+const fn result_without_nullability(mode: ResourceReturnMode) -> ResourceReturnMode {
+    match mode {
+        ResourceReturnMode::None => ResourceReturnMode::None,
+        ResourceReturnMode::Owned { .. } => ResourceReturnMode::Owned { nullable: false },
+        ResourceReturnMode::Removed { parameter, .. } => ResourceReturnMode::Removed {
+            parameter,
+            nullable: false,
+        },
+        ResourceReturnMode::Reallocated { parameter, .. } => ResourceReturnMode::Reallocated {
+            parameter,
+            nullable: false,
+        },
+        ResourceReturnMode::Derived {
+            parameter,
+            extent,
+            const_dropped,
+            ..
+        } => ResourceReturnMode::Derived {
+            parameter,
+            extent,
+            nullable: false,
+            const_dropped,
+        },
+    }
+}
+
+/// Card **FQ-56** (`LOADER-ABI-MODES-CORPUS-PROPERTY`): whether a validated
+/// summary differs from the declaration **inside one duty in something other
+/// than nullability**.
+///
+/// Constraint 8 kept every refinement inside one duty out of the withdrawal,
+/// and that was sound only because every derivable comparison in the pinned
+/// corpus measured a nullability refinement. This predicate turns that corpus
+/// property into a decision: a nullability-only difference still never
+/// withdraws (the `rd_kafka_mem_free` precedent: a faithful `nullable` release
+/// against W4's `nonnull` seed), and every other difference in the mode
+/// vectors does. The parameter half, like [`mode_contradiction`]'s, decides
+/// nothing across an arity difference; the result half is always decided.
+///
+/// Only the parameter and result **modes** are compared. The auxiliary clauses
+/// a contract carries beside them (kinds, container effects, counted users,
+/// confined writes, …) are outside this relation, as they are outside the duty
+/// relation; a difference there stays [`ModeOutcome::Disagreed`].
+#[must_use]
+pub fn mode_refinement(
+    declared: &ResourceFunctionContract,
+    derived: &ResourceFunctionContract,
+) -> bool {
+    let parameters = declared.parameters.len() == derived.parameters.len()
+        && declared
+            .parameters
+            .iter()
+            .zip(&derived.parameters)
+            .any(|(declared, derived)| {
+                without_nullability(*declared) != without_nullability(*derived)
+            });
+    parameters
+        || result_without_nullability(declared.result) != result_without_nullability(derived.result)
+}
+
+/// The mode gate's whole decision: a duty contradiction
+/// ([`mode_contradiction`], reported in preference), else a refinement other
+/// than nullability ([`mode_refinement`]), else nothing.
+///
+/// The Lean namespace `QCore.DeclaredModeAgreement` decides the same relation
+/// (`decision`) over a finite domain tied to the Rust test by a checksum, and
+/// proves that every admitted pair of equal arity differs in nullability only.
+#[must_use]
+pub fn mode_withdrawal(
+    declared: &ResourceFunctionContract,
+    derived: &ResourceFunctionContract,
+) -> Option<ModeRefusal> {
+    mode_contradiction(declared, derived).or_else(|| {
+        mode_refinement(declared, derived).then_some(ModeRefusal::RefinementContradiction)
+    })
+}
+
+/// Card **FQ-56** (`LOADER-ABI-MODES-REFINEMENT-ORDERING`): the summary the
+/// gate compares a declared `Derived` result against when the ordinary W4
+/// summary's result is `None`.
+///
+/// The ordinary routes publish `None` for a body that returns a member read of
+/// a borrowed formal (`return ins->alias;`): the read carries no custody, so
+/// the summary states none, and rule 36's `Derived` refinement of that neutral
+/// result is suppressed for a declared function (card R135-3, so that a
+/// declared `None` is never overridden). Comparing a declared `Derived` result
+/// against that `None` measures the suppression, not the body. Here, and only
+/// for a declared `Derived` result over a derived `None`, the gate asks the
+/// same validated derived-result route for the body's result
+/// ([`crate::legacy_summary::derived_result_refinement`]) and compares against
+/// the ordinary summary with that result in place of `None`. The parameter
+/// modes and every other clause are the ordinary summary's.
+///
+/// Fail-closed boundary: when the route publishes nothing — a body returning a
+/// fresh allocation, another object, a released base, a join of two formals —
+/// the comparison is against `None` and the declaration is withdrawn exactly as
+/// before. A name whose record may have read its own declaration back (U7, a
+/// recursive component a declaration governs) is never refined. The refined
+/// summary is compared, never installed or applied, so it can only *admit* a
+/// declaration the base gate (duty relation only) also admitted: the result
+/// duty of `None` and of `Derived` is the same (`Absent`).
+fn refined_summary(
+    tokens: &[Token],
+    name: &str,
+    derivation: &CustodyDerivation,
+    declared: &ResourceFunctionContract,
+    derived: &ResourceFunctionContract,
+) -> Option<ResourceFunctionContract> {
+    if !alternative_consulted(declared, derived) || derivation.self_dependent(name) {
+        return None;
+    }
+    let alternative = crate::contract_dependencies::unrecorded(|| {
+        crate::legacy_summary::derived_result_refinement(
+            tokens,
+            name,
+            derivation.environment(),
+            derived,
+        )
+    })?
+    .result;
+    let refined = compared_summary(declared, derived, Some(alternative));
+    (refined != *derived).then_some(refined)
+}
+
+/// Whether the gate consults the derived-result route at all: a declared
+/// `Derived` result over an ordinary `None` result, and nothing else.
+fn alternative_consulted(
+    declared: &ResourceFunctionContract,
+    derived: &ResourceFunctionContract,
+) -> bool {
+    matches!(declared.result, ResourceReturnMode::Derived { .. })
+        && derived.result == ResourceReturnMode::None
+}
+
+/// Card **FQ-56** (`LOADER-ABI-MODES-REFINEMENT-ORDERING`): the summary the
+/// mode gate compares `declared` against, given the validated derived-result
+/// route's result `alternative` for the same body (`None` when the route
+/// publishes nothing).
+///
+/// The ordinary summary, except that its `None` result is replaced by a
+/// `Derived` alternative exactly when the declaration's own result is
+/// `Derived`. Any other alternative — `Owned`, `Reallocated`, `Removed`,
+/// `None` — and every other pair leave it unchanged, so the gate's decision
+/// differs from [`mode_withdrawal`] over the ordinary summary on that one arm
+/// only, and never on a duty contradiction (`Derived` and `None` share the
+/// `Absent` result duty) or on a parameter.
+///
+/// Lean `QCore.DeclaredModeAgreement.compared`, tied to the Rust test by the
+/// checksum `the_compared_checksum_is_pinned`.
+#[must_use]
+pub fn compared_summary(
+    declared: &ResourceFunctionContract,
+    derived: &ResourceFunctionContract,
+    alternative: Option<ResourceReturnMode>,
+) -> ResourceFunctionContract {
+    let mut compared = derived.clone();
+    if alternative_consulted(declared, derived)
+        && let Some(result @ ResourceReturnMode::Derived { .. }) = alternative
+    {
+        compared.result = result;
+    }
+    compared
+}
+
 /// The mode agreement decision for one translation unit.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct ModeAgreement {
@@ -393,9 +633,19 @@ pub(crate) struct ModeAgreement {
     no_summary: BTreeSet<String>,
     /// Contracted names this unit does not define.
     undefined: BTreeSet<String>,
+    /// Card FQ-56: the refined summary ([`refined_summary`]) a declared
+    /// `Derived` result was compared against, where one was derived.
+    /// Measurement only: never installed or applied.
+    refined: BTreeMap<String, ResourceFunctionContract>,
 }
 
 impl ModeAgreement {
+    /// Card FQ-56: the refined summary `function` was compared against, if
+    /// the comparison used one.
+    pub(crate) fn refined(&self, function: &str) -> Option<&ResourceFunctionContract> {
+        self.refined.get(function)
+    }
+
     /// Card W45-REFUTED-CONTRACT-WITHDRAWAL: the names this gate withdrew,
     /// which keep this gate's own refusal key in their unit.
     pub(crate) fn withdrawn_names(&self) -> impl Iterator<Item = &String> {
@@ -409,6 +659,7 @@ impl ModeAgreement {
             rows.push(ModeAgreementRow {
                 function: function.clone(),
                 outcome,
+                derived: None,
             });
         };
         for (function, refusal) in &self.withdrawn {
@@ -432,6 +683,7 @@ impl ModeAgreement {
 
     /// Classify every contracted name against one settled derivation.
     fn read(
+        tokens: &[Token],
         derivation: &CustodyDerivation,
         names: &[String],
         contracts: &ResourceContracts,
@@ -454,7 +706,12 @@ impl ModeAgreement {
                 agreement.no_summary.insert(name.clone());
                 continue;
             };
-            match mode_contradiction(declared, derived) {
+            let refined = refined_summary(tokens, name, derivation, declared, derived);
+            if let Some(refined) = &refined {
+                agreement.refined.insert(name.clone(), refined.clone());
+            }
+            let derived = refined.as_ref().unwrap_or(derived);
+            match mode_withdrawal(declared, derived) {
                 Some(refusal) => {
                     agreement.withdrawn.insert(name.clone(), refusal);
                 }
@@ -567,7 +824,8 @@ impl ModeGate {
             let rewritten = staged.withdraw_call_sites(tokens);
             let derivation =
                 derive_custody_summaries(rewritten.as_deref().unwrap_or(tokens), names, contracts);
-            let agreement = ModeAgreement::read(&derivation, names, contracts, carried);
+            let stream = rewritten.as_deref().unwrap_or(tokens);
+            let agreement = ModeAgreement::read(stream, &derivation, names, contracts, carried);
             Self {
                 agreement,
                 tokens: rewritten,

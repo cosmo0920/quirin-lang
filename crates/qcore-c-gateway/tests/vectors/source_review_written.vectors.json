@@ -1,0 +1,397 @@
+{
+  "lean_audit": "AuditSourceReviewObservations.lean",
+  "lean_module": "QCore.SourceReviewObservations",
+  "module": "source_review_written",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 32,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "direct_callee"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "plain_declaration"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "arity_matches"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "declared_written"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "uncast_address"
+        }
+      ],
+      "lean_fn": "writtenDischarges",
+      "lean_output_type": "Bool",
+      "name": "source_review_written",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "direct_true_plain_true_arity_true_declared_true_uncast_true",
+          "input": {
+            "arity_matches": true,
+            "declared_written": true,
+            "direct_callee": true,
+            "plain_declaration": true,
+            "uncast_address": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "direct_true_plain_true_arity_true_declared_true_uncast_false",
+          "input": {
+            "arity_matches": true,
+            "declared_written": true,
+            "direct_callee": true,
+            "plain_declaration": true,
+            "uncast_address": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "direct_true_plain_true_arity_true_declared_false_uncast_true",
+          "input": {
+            "arity_matches": true,
+            "declared_written": false,
+            "direct_callee": true,
+            "plain_declaration": true,
+            "uncast_address": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "direct_true_plain_true_arity_true_declared_false_uncast_false",
+          "input": {
+            "arity_matches": true,
+            "declared_written": false,
+            "direct_callee": true,
+            "plain_declaration": true,
+            "uncast_address": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "direct_true_plain_true_arity_false_declared_true_uncast_true",
+          "input": {
+            "arity_matches": false,
+            "declared_written": true,
+            "direct_callee": true,
+            "plain_declaration": true,
+            "uncast_address": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "direct_true_plain_true_arity_false_declared_true_uncast_false",
+          "input": {
+            "arity_matches": false,
+            "declared_written": true,
+            "direct_callee": true,
+            "plain_declaration": true,
+            "uncast_address": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "direct_true_plain_true_arity_false_declared_false_uncast_true",
+          "input": {
+            "arity_matches": false,
+            "declared_written": false,
+            "direct_callee": true,
+            "plain_declaration": true,
+            "uncast_address": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "direct_true_plain_true_arity_false_declared_false_uncast_false",
+          "input": {
+            "arity_matches": false,
+            "declared_written": false,
+            "direct_callee": true,
+            "plain_declaration": true,
+            "uncast_address": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "direct_true_plain_false_arity_true_declared_true_uncast_true",
+          "input": {
+            "arity_matches": true,
+            "declared_written": true,
+            "direct_callee": true,
+            "plain_declaration": false,
+            "uncast_address": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "direct_true_plain_false_arity_true_declared_true_uncast_false",
+          "input": {
+            "arity_matches": true,
+            "declared_written": true,
+            "direct_callee": true,
+            "plain_declaration": false,
+            "uncast_address": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "direct_true_plain_false_arity_true_declared_false_uncast_true",
+          "input": {
+            "arity_matches": true,
+            "declared_written": false,
+            "direct_callee": true,
+            "plain_declaration": false,
+            "uncast_address": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "direct_true_plain_false_arity_true_declared_false_uncast_false",
+          "input": {
+            "arity_matches": true,
+            "declared_written": false,
+            "direct_callee": true,
+            "plain_declaration": false,
+            "uncast_address": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "direct_true_plain_false_arity_false_declared_true_uncast_true",
+          "input": {
+            "arity_matches": false,
+            "declared_written": true,
+            "direct_callee": true,
+            "plain_declaration": false,
+            "uncast_address": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "direct_true_plain_false_arity_false_declared_true_uncast_false",
+          "input": {
+            "arity_matches": false,
+            "declared_written": true,
+            "direct_callee": true,
+            "plain_declaration": false,
+            "uncast_address": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "direct_true_plain_false_arity_false_declared_false_uncast_true",
+          "input": {
+            "arity_matches": false,
+            "declared_written": false,
+            "direct_callee": true,
+            "plain_declaration": false,
+            "uncast_address": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "direct_true_plain_false_arity_false_declared_false_uncast_false",
+          "input": {
+            "arity_matches": false,
+            "declared_written": false,
+            "direct_callee": true,
+            "plain_declaration": false,
+            "uncast_address": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "direct_false_plain_true_arity_true_declared_true_uncast_true",
+          "input": {
+            "arity_matches": true,
+            "declared_written": true,
+            "direct_callee": false,
+            "plain_declaration": true,
+            "uncast_address": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "direct_false_plain_true_arity_true_declared_true_uncast_false",
+          "input": {
+            "arity_matches": true,
+            "declared_written": true,
+            "direct_callee": false,
+            "plain_declaration": true,
+            "uncast_address": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "direct_false_plain_true_arity_true_declared_false_uncast_true",
+          "input": {
+            "arity_matches": true,
+            "declared_written": false,
+            "direct_callee": false,
+            "plain_declaration": true,
+            "uncast_address": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "direct_false_plain_true_arity_true_declared_false_uncast_false",
+          "input": {
+            "arity_matches": true,
+            "declared_written": false,
+            "direct_callee": false,
+            "plain_declaration": true,
+            "uncast_address": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "direct_false_plain_true_arity_false_declared_true_uncast_true",
+          "input": {
+            "arity_matches": false,
+            "declared_written": true,
+            "direct_callee": false,
+            "plain_declaration": true,
+            "uncast_address": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "direct_false_plain_true_arity_false_declared_true_uncast_false",
+          "input": {
+            "arity_matches": false,
+            "declared_written": true,
+            "direct_callee": false,
+            "plain_declaration": true,
+            "uncast_address": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "direct_false_plain_true_arity_false_declared_false_uncast_true",
+          "input": {
+            "arity_matches": false,
+            "declared_written": false,
+            "direct_callee": false,
+            "plain_declaration": true,
+            "uncast_address": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "direct_false_plain_true_arity_false_declared_false_uncast_false",
+          "input": {
+            "arity_matches": false,
+            "declared_written": false,
+            "direct_callee": false,
+            "plain_declaration": true,
+            "uncast_address": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "direct_false_plain_false_arity_true_declared_true_uncast_true",
+          "input": {
+            "arity_matches": true,
+            "declared_written": true,
+            "direct_callee": false,
+            "plain_declaration": false,
+            "uncast_address": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "direct_false_plain_false_arity_true_declared_true_uncast_false",
+          "input": {
+            "arity_matches": true,
+            "declared_written": true,
+            "direct_callee": false,
+            "plain_declaration": false,
+            "uncast_address": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "direct_false_plain_false_arity_true_declared_false_uncast_true",
+          "input": {
+            "arity_matches": true,
+            "declared_written": false,
+            "direct_callee": false,
+            "plain_declaration": false,
+            "uncast_address": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "direct_false_plain_false_arity_true_declared_false_uncast_false",
+          "input": {
+            "arity_matches": true,
+            "declared_written": false,
+            "direct_callee": false,
+            "plain_declaration": false,
+            "uncast_address": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "direct_false_plain_false_arity_false_declared_true_uncast_true",
+          "input": {
+            "arity_matches": false,
+            "declared_written": true,
+            "direct_callee": false,
+            "plain_declaration": false,
+            "uncast_address": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "direct_false_plain_false_arity_false_declared_true_uncast_false",
+          "input": {
+            "arity_matches": false,
+            "declared_written": true,
+            "direct_callee": false,
+            "plain_declaration": false,
+            "uncast_address": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "direct_false_plain_false_arity_false_declared_false_uncast_true",
+          "input": {
+            "arity_matches": false,
+            "declared_written": false,
+            "direct_callee": false,
+            "plain_declaration": false,
+            "uncast_address": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "direct_false_plain_false_arity_false_declared_false_uncast_false",
+          "input": {
+            "arity_matches": false,
+            "declared_written": false,
+            "direct_callee": false,
+            "plain_declaration": false,
+            "uncast_address": false
+          }
+        }
+      ]
+    }
+  ]
+}

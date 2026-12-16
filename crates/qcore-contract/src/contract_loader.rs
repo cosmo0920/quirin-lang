@@ -71,6 +71,13 @@
 //! - `resource_kind_failure_use(p, KIND)` -> the in-place use at `p` is
 //!   defined on an object whose initialiser may have failed (card
 //!   CG25-IN-PLACE-REGEX-REGERROR-FAILURE-EDGE; `contract_in_place.rs`).
+//! - `resource_written(p)` -> on every normal return the callee has stored a
+//!   complete plain value of the pointee type through the borrowed mutable
+//!   pointer `p` when `p` is non-null; no custody moves (card
+//!   OUT-PARAM-UNCONDITIONAL-WRITERS). Read only by the source review's
+//!   initialization check. A parameter takes it or a §C04.13.3
+//!   return-correlated write (`resource_on_return(OP, K, resource_written(p))`),
+//!   never both.
 //!
 //! and one further **precondition** beside the marker:
 //!
@@ -806,6 +813,10 @@ struct LoadedDeclaration {
     /// result. When set, the declaration is installed only in the
     /// owned-unless table, never in the function map.
     owned_unless: Option<qcore_schemas::owned_unless::OwnedUnlessContract>,
+    /// Card OUT-PARAM-ON-RETURN-INIT (§C04.13.3): the declaration's
+    /// return-correlated writes, in clause order. Installed beside a plain or
+    /// relational custody entry only.
+    written: Vec<qcore_schemas::relational_post::WrittenOnReturn>,
 }
 
 /// The parameter vocabulary: every scalar, every pointer, `fnptr` and
@@ -1241,6 +1252,8 @@ fn load_resource_contract_sources_strict(
                 // function map; a consumer that knows nothing of return-code
                 // dispositions sees an uncontracted callee.
                 contracts.insert_relational(&decl.name, relational);
+                // Card OUT-PARAM-ON-RETURN-INIT: beside its custody entry.
+                contracts.insert_written_on_return(&decl.name, loaded.written);
             } else if let Some(owned_unless) = loaded.owned_unless {
                 // Card R130-CFL-ARENA-EXT (§C04.3.7): never an entry of the
                 // function map; a consumer that knows nothing of the mode
@@ -1252,8 +1265,12 @@ fn load_resource_contract_sources_strict(
                 // uncontracted callee, so a retained pointer is never read as
                 // borrowed and forgotten.
                 contracts.insert_retaining(&decl.name, retaining);
+                // Card OUT-PARAM-ON-RETURN-INIT: beside its custody entry.
+                contracts.insert_written_on_return(&decl.name, loaded.written);
             } else if loaded.review.is_empty() {
                 contracts.insert_contract(&decl.name, loaded.contract);
+                // Card OUT-PARAM-ON-RETURN-INIT: beside its custody entry.
+                contracts.insert_written_on_return(&decl.name, loaded.written);
             } else {
                 pending.insert(
                     decl.name.clone(),
@@ -2309,6 +2326,8 @@ fn load_function_in(
     // position's own kind and mode once every mode is read.
     let mut failure_uses: Vec<Option<ResourceKind>> = vec![None; decl.parameters.len()];
     let mut confined_writes: BTreeSet<usize> = BTreeSet::new();
+    // Card OUT-PARAM-UNCONDITIONAL-WRITERS (§C04.2): `resource_written(p)`.
+    let mut written_slots: BTreeSet<usize> = BTreeSet::new();
     let mut interior_limited: Vec<qcore_schemas::contract::InteriorLimitedEffect> = Vec::new();
     let mut names = BTreeMap::new();
     for (index, parameter) in decl.parameters.iter().enumerate() {
@@ -2330,6 +2349,11 @@ fn load_function_in(
     // Card CG23-RELATIONAL-POSTCONDITIONS: every `resource_on_return` clause,
     // in clause order.
     let mut conditional: Vec<(qcore_schemas::relational_post::ReturnRelation, String)> = Vec::new();
+    // Card OUT-PARAM-ON-RETURN-INIT (§C04.13.3): every return-correlated
+    // write, `resource_on_return(OP, VALUE, resource_written(p))`, in clause
+    // order; validated once every mode is read.
+    let mut written_clauses: Vec<(qcore_schemas::relational_post::ReturnRelation, String)> =
+        Vec::new();
     // Card CALLEE-RETENTION-CLASS1: every `resource_retained_by(p, h)` and
     // `resource_holder_reset(h)`, as written, in clause order.
     let mut retentions: Vec<(String, String, Option<retained_by::WrittenGuard>)> = Vec::new();
@@ -2755,6 +2779,12 @@ fn load_function_in(
                 }
             }
         }
+        // Card OUT-PARAM-ON-RETURN-INIT (§C04.13.3): a return-correlated
+        // write is no custody disposition, so it is read before one.
+        if let Some(written) = relational::written_clause(expression)? {
+            written_clauses.push(written);
+            continue;
+        }
         // Card CG23-RELATIONAL-POSTCONDITIONS: a return-code disposition
         // (§C04.13), read before the identifier-only predicate reader.
         if let Some(disposition) = relational::clause(expression)? {
@@ -2832,6 +2862,16 @@ fn load_function_in(
         // or result mode: it says what the arguments the declaration does not
         // name carry. It takes no argument (a tail has no index to point at)
         // and, like every other clause, may occur at most once.
+        // Card OUT-PARAM-UNCONDITIONAL-WRITERS (§C04.2): the callee stores a
+        // complete plain value through `p` on every normal return. Checked
+        // against the position's mode and type once every mode is read.
+        if let ["resource_written", p] = words.as_slice() {
+            let param_index = index(p)?;
+            if !written_slots.insert(param_index) {
+                return Err(format!("duplicate `resource_written` for parameter `{p}`"));
+            }
+            continue;
+        }
         if let ["resource_confined_writes", p] = words.as_slice() {
             let param_index = index(p)?;
             if !confined_writes.insert(param_index) {
@@ -3156,6 +3196,57 @@ fn load_function_in(
             retained_descriptors.insert(retained.clone());
         }
     }
+    // Card OUT-PARAM-ON-RETURN-INIT (§C04.13.3): a return-correlated write
+    // names a mutable pointer whose one unconditional mode is
+    // `resource_borrowed`, at most once, over a signed integer result read
+    // by `resource_return_none()`. It states initialization, never custody.
+    let mut written = Vec::with_capacity(written_clauses.len());
+    for (relation, name) in &written_clauses {
+        let position = index(name)?;
+        if !parameter_types[position].starts_with("ptr<mut,") {
+            return Err(format!(
+                "a return-correlated write names a mutable pointer, not `{name}`"
+            ));
+        }
+        if parameters[position] != Some(ResourceParameterMode::Borrowed)
+            || parameter_kinds[position].is_some()
+        {
+            return Err(format!(
+                "a return-correlated write stands only on an unconditional, unkinded \
+                 `resource_borrowed({name})`"
+            ));
+        }
+        if result != ResourceReturnMode::None || !relational::SIGNED_RESULTS.contains(&return_type)
+        {
+            return Err(
+                "a return-correlated write requires `resource_return_none()` over a signed \
+                 integer result"
+                    .into(),
+            );
+        }
+        if written
+            .iter()
+            .any(|w: &qcore_schemas::relational_post::WrittenOnReturn| w.parameter == position)
+        {
+            return Err(format!("duplicate return-correlated write of `{name}`"));
+        }
+        // FQ15 integration (OUT-PARAM-ON-RETURN-INIT with
+        // OUT-PARAM-UNCONDITIONAL-WRITERS): an unconditional
+        // `ensures normal resource_written(p)` (§C04.2) already states the
+        // write on every normal return, so a return-correlated write of the
+        // same parameter is either redundant or a contradictory reading of
+        // the callee's body. One parameter takes one of the two forms.
+        if written_slots.contains(&position) {
+            return Err(format!(
+                "`{name}` is written both unconditionally (`resource_written`) and on a \
+                 return class (`resource_on_return(…, resource_written({name}))`): state one"
+            ));
+        }
+        written.push(qcore_schemas::relational_post::WrittenOnReturn {
+            parameter: position,
+            relation: *relation,
+        });
+    }
     // Card CG23-RELATIONAL-POSTCONDITIONS: one parameter vector per exit
     // class, each finished by the same checks as a plain declaration.
     let relational_classes = if conditional.is_empty() {
@@ -3446,6 +3537,31 @@ fn load_function_in(
                     .into(),
             );
         }
+        // Card OUT-PARAM-UNCONDITIONAL-WRITERS (§C04.2): an unconditional
+        // plain write stands only on a borrowed, kindless, mutable pointer of
+        // a declaration that returns normally and has one exit class.
+        for &idx in &written_slots {
+            if is_relational || no_return || non_local_exit {
+                return Err(
+                    "`resource_written` states a write on every normal return: it stands only in a plain declaration that returns"
+                        .into(),
+                );
+            }
+            if !matches!(parameters.get(idx), Some(ResourceParameterMode::Borrowed))
+                || !kinds.parameter_kind(idx).is_heap()
+            {
+                return Err(
+                    "`resource_written` requires a `resource_borrowed` parameter without a kind"
+                        .into(),
+                );
+            }
+            if !parameter_types
+                .get(idx)
+                .is_some_and(|ty| ty.starts_with("ptr<mut, "))
+            {
+                return Err("`resource_written` requires a `ptr<mut, ...>` parameter".into());
+            }
+        }
         for &idx in &confined_writes {
             if !matches!(parameters.get(idx), Some(ResourceParameterMode::Borrowed)) {
                 return Err(
@@ -3478,6 +3594,7 @@ fn load_function_in(
         contract.link_members = collected.link_members.clone();
         contract.link_preconditions = collected.link_preconditions.clone();
         contract.confined_writes = confined_writes.clone();
+        contract.written = written_slots.clone();
         contract.interior_limited = interior_limited.clone();
         contract.simd_align_bytes = simd_align_bytes;
         finished.push(qcore_schemas::relational_post::ExitClass { relation, contract });
@@ -4199,6 +4316,7 @@ fn load_function_in(
         relational,
         retaining,
         owned_unless,
+        written,
         contract,
         variadic_data_tail,
         variadic_borrowed_tail,
@@ -4415,6 +4533,7 @@ fn load_ffi_function(decl: &SourceDeclaration) -> Result<LoadedDeclaration, Stri
         relational: None,
         retaining: None,
         owned_unless: None,
+        written: Vec::new(),
         contract,
         variadic_data_tail: false,
         variadic_borrowed_tail: false,

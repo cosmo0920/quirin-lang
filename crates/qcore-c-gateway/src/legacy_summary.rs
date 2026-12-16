@@ -259,6 +259,13 @@ impl CustodyDerivation {
         self.inferred.get(function)
     }
 
+    /// Card FQ-56 (`LOADER-ABI-MODES-REFINEMENT-ORDERING`): whether
+    /// `function`'s inferred record was derived inside a recursive component a
+    /// declaration governs (U7), so that it may have read that declaration back.
+    pub(crate) fn self_dependent(&self, function: &str) -> bool {
+        self.self_dependent.contains(function)
+    }
+
     /// `(inferred, declared)` when the two disagree for `function`.
     pub(crate) fn conflict(
         &self,
@@ -1230,6 +1237,44 @@ pub(super) fn ordered_removals(
         };
         at = *next;
     }
+}
+
+/// Card **FQ-56** (`LOADER-ABI-MODES-REFINEMENT-ORDERING`): the validated
+/// derived result for a body whose ordinary summary publishes a neutral
+/// result, for the mode gate's comparison against a declared `Derived` result.
+///
+/// This is rule 36's refinement (the `ordinary.result == None` arm of
+/// [`infer_validated_summary`]) without its `environment.contract(function)
+/// .is_none()` guard: that guard (card R135-3) keeps a declared `None`
+/// contract from being overridden, and is kept there. The mode gate consults
+/// this only for a declaration whose own result is `Derived`, and only to
+/// *compare*: the summary is never installed, published or applied.
+///
+/// The same discipline holds as on the rule 36 route: the body must be an
+/// exact-formal or a rule 119 derived-member return candidate, the W43 derived
+/// route must publish a validated `Derived` result (every non-NULL exit traces
+/// to one borrowed formal; a tracked local allocation, a multi-formal join or
+/// a released, consumed or returned base refuse it, and it never publishes
+/// `Owned`), and its custody vector must equal the ordinary summary's exactly.
+/// Anything else is `None`, and the gate keeps the withdrawal.
+pub(crate) fn derived_result_refinement(
+    tokens: &[Token],
+    function: &str,
+    environment: &ResourceContracts,
+    ordinary: &ResourceFunctionContract,
+) -> Option<ResourceFunctionContract> {
+    if ordinary.result != ResourceReturnMode::None {
+        return None;
+    }
+    if !(crate::legacy_c::exact_formal_return::candidate(tokens, function)
+        || crate::legacy_c::derived_member_return::candidate(tokens, function))
+    {
+        return None;
+    }
+    let exact = infer_derived_result(tokens, function, environment)?;
+    (matches!(exact.result, ResourceReturnMode::Derived { .. })
+        && exact.parameters == ordinary.parameters)
+        .then_some(exact)
 }
 
 /// Card **W43-RESULT-ALIAS-RETURNED**: the derived-result route, consulted

@@ -172,6 +172,27 @@ impl ReturnRelation {
             .chain(other.samples())
             .any(|value| self.holds(value) && other.holds(value))
     }
+
+    /// Card OUT-PARAM-ON-RETURN-INIT: whether every value satisfying `self`
+    /// satisfies `other`, i.e. no value satisfies `self` and `other`'s
+    /// negation. Exact because [`Self::meets`] is.
+    #[must_use]
+    pub fn implies(self, other: Self) -> bool {
+        !self.meets(other.negated())
+    }
+}
+
+/// Card **OUT-PARAM-ON-RETURN-INIT** (contract specification §C04.13.3,
+/// gateway rule 123): `resource_on_return(OP, VALUE, resource_written(p))`.
+/// On every normal return whose value satisfies `relation`, the callee has
+/// stored a value into the whole object the pointer at `parameter`
+/// designates. It states initialization only, never custody: the slot's mode
+/// stays the declaration's own (always `resource_borrowed`), and a consumer
+/// that knows nothing of it reads the declaration as before.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct WrittenOnReturn {
+    pub parameter: usize,
+    pub relation: ReturnRelation,
 }
 
 /// One exit class: its returned values and the contract every return in it

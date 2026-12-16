@@ -1079,7 +1079,7 @@
       "sha256": "2682f8a410d566f8330dc436221b3e86bd8dc397a77031848788b7460b10954e"
     },
     "fluent_bit/engine_blockers.qv": {
-      "clause_count": 34,
+      "clause_count": 36,
       "declaration_count": 8,
       "declarations": [
         {
@@ -1101,7 +1101,7 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 6,
+          "clauses": 8,
           "name": "flb_input_chunk_get_tag",
           "resource_mode": null,
           "resource_table": "retaining"
@@ -1178,7 +1178,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "bf6cde6427c5a14690277126adf1ea7173e13b2057991225d6195f514ea5f336"
+      "sha256": "5f2d9ab12bc21f665ae7ae912697b8d8ba3367e07ccbc09596fdc2d4f619f260"
     },
     "fluent_bit/engine_sched_router.qv": {
       "clause_count": 15,
@@ -1708,11 +1708,11 @@
       "sha256": "3276323cf494942d103723de4197e3f259863d3e5feda9e69b1a0b7743d0a1b5"
     },
     "fluent_bit/flb_mp.qv": {
-      "clause_count": 18,
+      "clause_count": 24,
       "declaration_count": 3,
       "declarations": [
         {
-          "clauses": 6,
+          "clauses": 8,
           "name": "flb_mp_validate_metric_chunk",
           "resource_mode": {
             "parameters": [
@@ -1721,12 +1721,16 @@
               "borrowed",
               "borrowed"
             ],
-            "result": "none"
+            "result": "none",
+            "written": [
+              2,
+              3
+            ]
           },
           "resource_table": "functions"
         },
         {
-          "clauses": 6,
+          "clauses": 8,
           "name": "flb_mp_validate_trace_chunk",
           "resource_mode": {
             "parameters": [
@@ -1735,12 +1739,16 @@
               "borrowed",
               "borrowed"
             ],
-            "result": "none"
+            "result": "none",
+            "written": [
+              2,
+              3
+            ]
           },
           "resource_table": "functions"
         },
         {
-          "clauses": 6,
+          "clauses": 8,
           "name": "flb_mp_validate_log_chunk",
           "resource_mode": {
             "parameters": [
@@ -1749,7 +1757,11 @@
               "borrowed",
               "borrowed"
             ],
-            "result": "none"
+            "result": "none",
+            "written": [
+              2,
+              3
+            ]
           },
           "resource_table": "functions"
         }
@@ -1758,7 +1770,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "1504fa32ddd247821529c0cf1a479cc97ef22ce2415ce184f4e41c6901b36002"
+      "sha256": "68de11a66370bb66f7798825b016cb5d3aef43d7faca03c3aaf73d63668f2809"
     },
     "fluent_bit/flb_output.qv": {
       "clause_count": 16,

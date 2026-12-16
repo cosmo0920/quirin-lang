@@ -296,8 +296,8 @@
     {
       "function": "cio_chunk_get_content",
       "module": "chunkio/resource_content.qv",
-      "contract_sha256": "57b7593c9e2a951290ba25c102528514dbae2fcc4f0ac99566122c79c36cfa9a",
-      "pinned_at": "2026-12-11T09:49:32Z",
+      "contract_sha256": "591a36a3c5a4e5e4f03c0c2aebf5736871d25a61bb15034af6a03e612ef62186",
+      "pinned_at": "2026-12-15T11:40:32Z",
       "identities": [
         {
           "reviewed_at": [
@@ -366,6 +366,39 @@
               "kind": "definition",
               "declaration_sha256": "4b95ace5224f8650c0ab726d1c2cb48a520237d418dba1aef61dc80cadf2ea90",
               "body_sha256": "e26f3b8285e3e555f4c774b84d891a09d63f75693dd9af1a3e2927eecffbe426"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cio_chunk_get_projected_size",
+      "module": "chunkio/resource_content.qv",
+      "contract_sha256": "d61d9d0328ccf8612fa9aad8d0e70c73456c1dad22daf0b3eb036aa4f9118510",
+      "pinned_at": "2026-12-15T13:51:12Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            },
+            {
+              "kind": "git",
+              "revision": "26af7778b95dcdd148e4abe7afdddc94a7a2dcd7"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/chunkio/include/chunkio/cio_chunk.h",
+              "kind": "declaration",
+              "declaration_sha256": "8671f2401b85cc09d5178ffe7711ca1a7c4997ba3fb9de0f7ea43e09805aa9d0"
+            },
+            {
+              "path": "lib/chunkio/src/cio_chunk.c",
+              "kind": "definition",
+              "declaration_sha256": "8671f2401b85cc09d5178ffe7711ca1a7c4997ba3fb9de0f7ea43e09805aa9d0",
+              "body_sha256": "c313383e6a387131f5eb0567204ea9741335cb39298401ac510cd67106528c92"
             }
           ]
         }
@@ -1646,8 +1679,8 @@
     {
       "function": "cio_meta_read",
       "module": "chunkio/resource_content.qv",
-      "contract_sha256": "ace4dbfd828d7414285987c6c571a5fa1a55e78e5ca964262611546683a63a04",
-      "pinned_at": "2026-12-11T09:49:32Z",
+      "contract_sha256": "1c29f9fab94feddfc6c8cfd8d76c96736d57772e842f58f4b31216dc0bd2ec54",
+      "pinned_at": "2026-12-15T13:51:12Z",
       "identities": [
         {
           "reviewed_at": [

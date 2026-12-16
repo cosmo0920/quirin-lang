@@ -838,6 +838,39 @@
       ]
     },
     {
+      "function": "cmt_exp_histogram_to_explicit",
+      "module": "cmetrics/resource_metrics.qv",
+      "contract_sha256": "5dacae8ea19b9593c6b1a2ae2e7d1e93330a868b941929bf47f928853ced3930",
+      "pinned_at": "2026-12-15T12:01:58Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            },
+            {
+              "kind": "git",
+              "revision": "26af7778b95dcdd148e4abe7afdddc94a7a2dcd7"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/include/cmetrics/cmt_exp_histogram.h",
+              "kind": "declaration",
+              "declaration_sha256": "2cd933069f172997f50b3be20773fea3f3f8e25d40ff17ffc675ea0296753f07"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_exp_histogram.c",
+              "kind": "definition",
+              "declaration_sha256": "2cd933069f172997f50b3be20773fea3f3f8e25d40ff17ffc675ea0296753f07",
+              "body_sha256": "523ef0824a289bc623ac0349b22c3394b1763156e4bdf7ec902933f2e9060174"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cmt_gauge_add",
       "module": "cmetrics/resource_metrics.qv",
       "contract_sha256": "474f515611751b729e53b454c54e71895c79e87a5d0045ded375bea2e3915e65",
@@ -2286,14 +2319,18 @@
     {
       "function": "cmt_mpack_consume_double_tag",
       "module": "cmetrics/mpack_utils.qv",
-      "contract_sha256": "3af22366b188263f9ff6ca4b5e1cb7402c80abf06c7092aa560e9c45391916f9",
-      "pinned_at": "2026-12-10T07:45:06Z",
+      "contract_sha256": "af433162209fc92236f6b65bd99d8406d5b2a3e24e429cd25add7ae4965a1866",
+      "pinned_at": "2026-12-15T11:43:13Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            },
+            {
+              "kind": "git",
+              "revision": "26af7778b95dcdd148e4abe7afdddc94a7a2dcd7"
             }
           ],
           "sites": [
@@ -2315,14 +2352,18 @@
     {
       "function": "cmt_mpack_consume_int_tag",
       "module": "cmetrics/mpack_utils.qv",
-      "contract_sha256": "fb4579035218166152b578910a73986fb9db2c6871b669e01605b70f8da4e7be",
-      "pinned_at": "2026-12-10T07:45:06Z",
+      "contract_sha256": "b2fff17f58491035f1a537bca9cc43747b6d600cc2de31dfe7969450b1e30853",
+      "pinned_at": "2026-12-15T11:43:13Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            },
+            {
+              "kind": "git",
+              "revision": "26af7778b95dcdd148e4abe7afdddc94a7a2dcd7"
             }
           ],
           "sites": [
@@ -2373,14 +2414,18 @@
     {
       "function": "cmt_mpack_consume_uint_tag",
       "module": "cmetrics/mpack_utils.qv",
-      "contract_sha256": "c8e103f43550166d1d15955cf35847a7c97db1c937990c4aca234e59a18ebbed",
-      "pinned_at": "2026-12-10T07:45:06Z",
+      "contract_sha256": "f93ca7329ec643194cc2ef5f6c209989123675620041248003d1ffdd508fada4",
+      "pinned_at": "2026-12-15T11:43:13Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            },
+            {
+              "kind": "git",
+              "revision": "26af7778b95dcdd148e4abe7afdddc94a7a2dcd7"
             }
           ],
           "sites": [
@@ -2821,6 +2866,96 @@
       ]
     },
     {
+      "function": "kvlist_fetch_uint64",
+      "module": "cmetrics/resource_metrics.qv",
+      "contract_sha256": "10c931565683cf1c78cdab767376d336c9c090431a53986d565774353bd723ed",
+      "pinned_at": "2026-12-15T13:52:51Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            },
+            {
+              "kind": "git",
+              "revision": "26af7778b95dcdd148e4abe7afdddc94a7a2dcd7"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/src/cmt_encode_opentelemetry.c",
+              "kind": "definition",
+              "declaration_sha256": "450a0377bb75ca1daf8ad360a2746ef01687ff0015389e5e422c96238d9fbc0f",
+              "body_sha256": "a413964d287e8bd1c95c7d8551eb9bf326957b72a3544f09c7d596170fae4594"
+            },
+            {
+              "path": "src/opentelemetry/flb_opentelemetry_otlp_json.c",
+              "kind": "definition",
+              "declaration_sha256": "8a0b24f69cab6b1a0e2cc67189a306df3e97e11ecd65c082027fdd58963369b1",
+              "body_sha256": "8ec6d5641fd79b73dd30ad8884a5cc3d147a13f2338870bc652d54cd3e5cb1a0"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "point_fingerprint",
+      "module": "cmetrics/resource_metrics.qv",
+      "contract_sha256": "c0c5773dfb07396527814faf450ad70c5c60fabf71b27c598358f8c9993d1b9a",
+      "pinned_at": "2026-12-15T13:52:51Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            },
+            {
+              "kind": "git",
+              "revision": "26af7778b95dcdd148e4abe7afdddc94a7a2dcd7"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/src/cmt_otlp_metadata.c",
+              "kind": "definition",
+              "declaration_sha256": "970c07ed07f9098a4b94e8021d2d07c0f8e800efc782f1e9892681b113ed5e67",
+              "body_sha256": "250be081d086028f25cb2fcb4adaa4441834067f2eec12ba6261319efce2f2f7"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "prom_label_iter_next",
+      "module": "cmetrics/resource_metrics.qv",
+      "contract_sha256": "205a801060b1c42f44f37e5be1917bc54ae0090d0266967608aec328facccdc2",
+      "pinned_at": "2026-12-15T13:52:51Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            },
+            {
+              "kind": "git",
+              "revision": "26af7778b95dcdd148e4abe7afdddc94a7a2dcd7"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/src/cmt_encode_prometheus.c",
+              "kind": "definition",
+              "declaration_sha256": "030d1b8edd31d4977fad0ad0b0da39c674b60bd2a323b2bdf3b07ad9522b49f9",
+              "body_sha256": "224195779cdcf288666ed12bcb7beadc243c103ea0266c217925617a276fec3f"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "prometheus__label__init",
       "module": "cmetrics/prometheus_remote_write.qv",
       "contract_sha256": "33e75e34c2d5422cdb8179d8cee5591f97a01476453915fe547c4a0d99321196",
@@ -3076,6 +3211,39 @@
               "kind": "definition",
               "declaration_sha256": "eafd045aecc07c52ef865b0e77c57fecf959234f83ecc40660d4dc046f783d6f",
               "body_sha256": "0d27867a78cbef7489dc2f65f715b3d6445f0f4c7af6f285b07ae28367b852ac"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "set_up_time_series_for_label_set",
+      "module": "cmetrics/resource_metrics.qv",
+      "contract_sha256": "51a50adb3bce0105dfd60de497206006fd7ac865f207f7b29cc8d4f46e45e512",
+      "pinned_at": "2026-12-15T13:52:51Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            },
+            {
+              "kind": "git",
+              "revision": "26af7778b95dcdd148e4abe7afdddc94a7a2dcd7"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/src/cmt_encode_prometheus_remote_write.c",
+              "kind": "declaration",
+              "declaration_sha256": "a9a2e64ed6b38acb82b79a0a37c852292e4f7fe96cea7959418e006b60046255"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_encode_prometheus_remote_write.c",
+              "kind": "definition",
+              "declaration_sha256": "a70f2ca9a8b8e6974e019059dbf675e5ba81f3d3e26f9bb30a7590dc570459b8",
+              "body_sha256": "e5e362f42c7e3e0be7422e98f42c379e62b9880af32c9e28383d1687b597d1b4"
             }
           ]
         }

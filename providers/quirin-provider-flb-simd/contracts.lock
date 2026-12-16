@@ -221,14 +221,14 @@
     {
       "function": "flb_vector8_load",
       "module": "flb_simd/simd.qv",
-      "contract_sha256": "f2466b951142e3ec5270b4c0071690fad33eca91e2c39a4fbe2b5f9f4510e28b",
-      "pinned_at": "2026-12-10T08:07:39Z",
+      "contract_sha256": "bb788272f92509a0e8355c35688b128500a8b37115c66a41cc067ceb91e194d7",
+      "pinned_at": "2026-12-15T12:49:46Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
-              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+              "revision": "26af7778b95dcdd148e4abe7afdddc94a7a2dcd7"
             }
           ],
           "sites": [

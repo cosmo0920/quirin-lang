@@ -35,6 +35,51 @@ theorem an_unselected_out_preserves_missing (m : Bool) : afterOut m false = m :=
 
 theorem a_selected_out_discharges : afterOut true true = false := by decide
 
+/-- Card OUT-PARAM-UNCONDITIONAL-WRITERS (`resource_written(p)`, contract
+specification C04.2): a plain declaration that stores a complete value through
+`p` on every normal return initializes the addressed local. Rust's
+`source_observations::written_discharges` decides on the same five facts: the
+callee is named directly (no cast or indirect callee), the declaration has no
+return-code classes, its arity matches the call, the position is declared
+written, and the actual is the uncast address `&NAME`. The Rust decision is
+bound to the `decision-vectors/1` rows of
+`tests/vectors/source_review_written.vectors.json`
+(`QCore.Vectors.SourceReviewObservationsVectors`). Whether the declaration is true
+of the callee's body is the reviewed contract, a premise of this reading. -/
+def writtenDischarges (directCallee plainDeclaration arityMatches declaredWritten
+    uncastAddress : Bool) : Bool :=
+  directCallee && plainDeclaration && arityMatches && declaredWritten && uncastAddress
+
+/-- The written reading fails closed: it discharges only when every fact holds. -/
+theorem written_discharge_needs_every_fact (d p a w u : Bool)
+    (h : writtenDischarges d p a w u = true) :
+    d = true ∧ p = true ∧ a = true ∧ w = true ∧ u = true := by
+  cases d <;> cases p <;> cases a <;> cases w <;> cases u <;> simp [writtenDischarges] at h ⊢
+
+/-- A cast or indirect callee keeps the possibility of a missing initialization. -/
+theorem indirect_callee_keeps_missing (p a w u : Bool) :
+    afterOut true (writtenDischarges false p a w u) = true := by
+  simp [afterOut, writtenDischarges]
+
+/-- A cast address keeps the possibility of a missing initialization. -/
+theorem cast_address_keeps_missing (d p a w : Bool) :
+    afterOut true (writtenDischarges d p a w false) = true := by
+  simp [afterOut, writtenDischarges]
+
+/-- A position not declared written (a plain borrow) keeps the possibility. -/
+theorem undeclared_position_keeps_missing (d p a u : Bool) :
+    afterOut true (writtenDischarges d p a false u) = true := by
+  simp [afterOut, writtenDischarges]
+
+/-- A declaration with return-code classes is not read as an unconditional write. -/
+theorem relational_declaration_keeps_missing (d a w u : Bool) :
+    afterOut true (writtenDischarges d false a w u) = true := by
+  simp [afterOut, writtenDischarges]
+
+/-- With every fact, the declared write discharges the addressed local. -/
+theorem a_declared_uncast_write_discharges :
+    afterOut true (writtenDischarges true true true true true) = false := by decide
+
 /-- On a compound boolean edge, only `&&` on the true edge and `||` on the
 false edge establish both sub-conditions; the opposite edges stay fail-closed. -/
 def compoundDischarge (isAnd truth leftSelected rightSelected : Bool) : Bool :=

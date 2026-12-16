@@ -1,0 +1,1380 @@
+{
+  "lean_audit": "AuditReturnCorrelatedWrite.lean",
+  "lean_module": "QCore.ReturnCorrelatedWrite",
+  "module": "return_correlated_write",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "stands"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "exact_actual"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "witness"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "tested"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Op",
+          "name": "edge_op"
+        },
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "edge_k"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Op",
+          "name": "fact_op"
+        },
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "fact_k"
+        }
+      ],
+      "lean_fn": "dischargesArgs",
+      "lean_output_type": "Bool",
+      "name": "discharges",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "if_success_use",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "eq",
+            "exact_actual": true,
+            "fact_k": 0,
+            "fact_op": "eq",
+            "stands": true,
+            "tested": true,
+            "witness": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "early_return_fallthrough",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "eq",
+            "exact_actual": true,
+            "fact_k": 0,
+            "fact_op": "eq",
+            "stands": true,
+            "tested": true,
+            "witness": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "use_on_failure_branch",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "ne",
+            "exact_actual": true,
+            "fact_k": 0,
+            "fact_op": "eq",
+            "stands": true,
+            "tested": true,
+            "witness": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "implied_full_read",
+          "input": {
+            "edge_k": 8,
+            "edge_op": "eq",
+            "exact_actual": true,
+            "fact_k": -1,
+            "fact_op": "ne",
+            "stands": true,
+            "tested": true,
+            "witness": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "full_read_failure",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "eq",
+            "exact_actual": true,
+            "fact_k": -1,
+            "fact_op": "ne",
+            "stands": true,
+            "tested": true,
+            "witness": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "same_relation",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "ne",
+            "exact_actual": true,
+            "fact_k": -1,
+            "fact_op": "ne",
+            "stands": true,
+            "tested": true,
+            "witness": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "wrong_constant",
+          "input": {
+            "edge_k": 1,
+            "edge_op": "eq",
+            "exact_actual": true,
+            "fact_k": 0,
+            "fact_op": "eq",
+            "stands": true,
+            "tested": true,
+            "witness": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "weaker_relation",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "ge",
+            "exact_actual": true,
+            "fact_k": 0,
+            "fact_op": "eq",
+            "stands": true,
+            "tested": true,
+            "witness": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "negative_edge_nonzero_write",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "lt",
+            "exact_actual": true,
+            "fact_k": 0,
+            "fact_op": "ne",
+            "stands": true,
+            "tested": true,
+            "witness": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "stricter_bound",
+          "input": {
+            "edge_k": -2,
+            "edge_op": "le",
+            "exact_actual": true,
+            "fact_k": 0,
+            "fact_op": "lt",
+            "stands": true,
+            "tested": true,
+            "witness": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "shifted_bound",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "gt",
+            "exact_actual": true,
+            "fact_k": 0,
+            "fact_op": "ge",
+            "stands": true,
+            "tested": true,
+            "witness": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "untested_result",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "eq",
+            "exact_actual": true,
+            "fact_k": 0,
+            "fact_op": "eq",
+            "stands": true,
+            "tested": false,
+            "witness": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "declaration_withdrawn",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "eq",
+            "exact_actual": true,
+            "fact_k": 0,
+            "fact_op": "eq",
+            "stands": false,
+            "tested": true,
+            "witness": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "cast_actual",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "eq",
+            "exact_actual": false,
+            "fact_k": 0,
+            "fact_op": "eq",
+            "stands": true,
+            "tested": true,
+            "witness": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "unprotected_witness",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "eq",
+            "exact_actual": true,
+            "fact_k": 0,
+            "fact_op": "eq",
+            "stands": true,
+            "tested": true,
+            "witness": false
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Op",
+          "name": "edge_op"
+        },
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "edge_k"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Op",
+          "name": "fact_op"
+        },
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "fact_k"
+        }
+      ],
+      "lean_fn": "impliesArgs",
+      "lean_output_type": "Bool",
+      "name": "implies",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "eq_0_eq_0",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "eq",
+            "fact_k": 0,
+            "fact_op": "eq"
+          }
+        },
+        {
+          "expected": false,
+          "id": "eq_0_eq_1",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "eq",
+            "fact_k": 1,
+            "fact_op": "eq"
+          }
+        },
+        {
+          "expected": false,
+          "id": "eq_m1_eq_0",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "eq",
+            "fact_k": 0,
+            "fact_op": "eq"
+          }
+        },
+        {
+          "expected": false,
+          "id": "eq_0_ne_0",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "eq",
+            "fact_k": 0,
+            "fact_op": "ne"
+          }
+        },
+        {
+          "expected": true,
+          "id": "eq_0_ne_1",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "eq",
+            "fact_k": 1,
+            "fact_op": "ne"
+          }
+        },
+        {
+          "expected": true,
+          "id": "eq_m1_ne_0",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "eq",
+            "fact_k": 0,
+            "fact_op": "ne"
+          }
+        },
+        {
+          "expected": false,
+          "id": "eq_0_lt_0",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "eq",
+            "fact_k": 0,
+            "fact_op": "lt"
+          }
+        },
+        {
+          "expected": true,
+          "id": "eq_0_lt_1",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "eq",
+            "fact_k": 1,
+            "fact_op": "lt"
+          }
+        },
+        {
+          "expected": true,
+          "id": "eq_m1_lt_0",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "eq",
+            "fact_k": 0,
+            "fact_op": "lt"
+          }
+        },
+        {
+          "expected": true,
+          "id": "eq_0_le_0",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "eq",
+            "fact_k": 0,
+            "fact_op": "le"
+          }
+        },
+        {
+          "expected": true,
+          "id": "eq_0_le_1",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "eq",
+            "fact_k": 1,
+            "fact_op": "le"
+          }
+        },
+        {
+          "expected": true,
+          "id": "eq_m1_le_0",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "eq",
+            "fact_k": 0,
+            "fact_op": "le"
+          }
+        },
+        {
+          "expected": false,
+          "id": "eq_0_gt_0",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "eq",
+            "fact_k": 0,
+            "fact_op": "gt"
+          }
+        },
+        {
+          "expected": false,
+          "id": "eq_0_gt_1",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "eq",
+            "fact_k": 1,
+            "fact_op": "gt"
+          }
+        },
+        {
+          "expected": false,
+          "id": "eq_m1_gt_0",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "eq",
+            "fact_k": 0,
+            "fact_op": "gt"
+          }
+        },
+        {
+          "expected": true,
+          "id": "eq_0_ge_0",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "eq",
+            "fact_k": 0,
+            "fact_op": "ge"
+          }
+        },
+        {
+          "expected": false,
+          "id": "eq_0_ge_1",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "eq",
+            "fact_k": 1,
+            "fact_op": "ge"
+          }
+        },
+        {
+          "expected": false,
+          "id": "eq_m1_ge_0",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "eq",
+            "fact_k": 0,
+            "fact_op": "ge"
+          }
+        },
+        {
+          "expected": false,
+          "id": "ne_0_eq_0",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "ne",
+            "fact_k": 0,
+            "fact_op": "eq"
+          }
+        },
+        {
+          "expected": false,
+          "id": "ne_0_eq_1",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "ne",
+            "fact_k": 1,
+            "fact_op": "eq"
+          }
+        },
+        {
+          "expected": false,
+          "id": "ne_m1_eq_0",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "ne",
+            "fact_k": 0,
+            "fact_op": "eq"
+          }
+        },
+        {
+          "expected": true,
+          "id": "ne_0_ne_0",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "ne",
+            "fact_k": 0,
+            "fact_op": "ne"
+          }
+        },
+        {
+          "expected": false,
+          "id": "ne_0_ne_1",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "ne",
+            "fact_k": 1,
+            "fact_op": "ne"
+          }
+        },
+        {
+          "expected": false,
+          "id": "ne_m1_ne_0",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "ne",
+            "fact_k": 0,
+            "fact_op": "ne"
+          }
+        },
+        {
+          "expected": false,
+          "id": "ne_0_lt_0",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "ne",
+            "fact_k": 0,
+            "fact_op": "lt"
+          }
+        },
+        {
+          "expected": false,
+          "id": "ne_0_lt_1",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "ne",
+            "fact_k": 1,
+            "fact_op": "lt"
+          }
+        },
+        {
+          "expected": false,
+          "id": "ne_m1_lt_0",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "ne",
+            "fact_k": 0,
+            "fact_op": "lt"
+          }
+        },
+        {
+          "expected": false,
+          "id": "ne_0_le_0",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "ne",
+            "fact_k": 0,
+            "fact_op": "le"
+          }
+        },
+        {
+          "expected": false,
+          "id": "ne_0_le_1",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "ne",
+            "fact_k": 1,
+            "fact_op": "le"
+          }
+        },
+        {
+          "expected": false,
+          "id": "ne_m1_le_0",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "ne",
+            "fact_k": 0,
+            "fact_op": "le"
+          }
+        },
+        {
+          "expected": false,
+          "id": "ne_0_gt_0",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "ne",
+            "fact_k": 0,
+            "fact_op": "gt"
+          }
+        },
+        {
+          "expected": false,
+          "id": "ne_0_gt_1",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "ne",
+            "fact_k": 1,
+            "fact_op": "gt"
+          }
+        },
+        {
+          "expected": false,
+          "id": "ne_m1_gt_0",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "ne",
+            "fact_k": 0,
+            "fact_op": "gt"
+          }
+        },
+        {
+          "expected": false,
+          "id": "ne_0_ge_0",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "ne",
+            "fact_k": 0,
+            "fact_op": "ge"
+          }
+        },
+        {
+          "expected": false,
+          "id": "ne_0_ge_1",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "ne",
+            "fact_k": 1,
+            "fact_op": "ge"
+          }
+        },
+        {
+          "expected": false,
+          "id": "ne_m1_ge_0",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "ne",
+            "fact_k": 0,
+            "fact_op": "ge"
+          }
+        },
+        {
+          "expected": false,
+          "id": "lt_0_eq_0",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "lt",
+            "fact_k": 0,
+            "fact_op": "eq"
+          }
+        },
+        {
+          "expected": false,
+          "id": "lt_0_eq_1",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "lt",
+            "fact_k": 1,
+            "fact_op": "eq"
+          }
+        },
+        {
+          "expected": false,
+          "id": "lt_m1_eq_0",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "lt",
+            "fact_k": 0,
+            "fact_op": "eq"
+          }
+        },
+        {
+          "expected": true,
+          "id": "lt_0_ne_0",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "lt",
+            "fact_k": 0,
+            "fact_op": "ne"
+          }
+        },
+        {
+          "expected": true,
+          "id": "lt_0_ne_1",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "lt",
+            "fact_k": 1,
+            "fact_op": "ne"
+          }
+        },
+        {
+          "expected": true,
+          "id": "lt_m1_ne_0",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "lt",
+            "fact_k": 0,
+            "fact_op": "ne"
+          }
+        },
+        {
+          "expected": true,
+          "id": "lt_0_lt_0",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "lt",
+            "fact_k": 0,
+            "fact_op": "lt"
+          }
+        },
+        {
+          "expected": true,
+          "id": "lt_0_lt_1",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "lt",
+            "fact_k": 1,
+            "fact_op": "lt"
+          }
+        },
+        {
+          "expected": true,
+          "id": "lt_m1_lt_0",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "lt",
+            "fact_k": 0,
+            "fact_op": "lt"
+          }
+        },
+        {
+          "expected": true,
+          "id": "lt_0_le_0",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "lt",
+            "fact_k": 0,
+            "fact_op": "le"
+          }
+        },
+        {
+          "expected": true,
+          "id": "lt_0_le_1",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "lt",
+            "fact_k": 1,
+            "fact_op": "le"
+          }
+        },
+        {
+          "expected": true,
+          "id": "lt_m1_le_0",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "lt",
+            "fact_k": 0,
+            "fact_op": "le"
+          }
+        },
+        {
+          "expected": false,
+          "id": "lt_0_gt_0",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "lt",
+            "fact_k": 0,
+            "fact_op": "gt"
+          }
+        },
+        {
+          "expected": false,
+          "id": "lt_0_gt_1",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "lt",
+            "fact_k": 1,
+            "fact_op": "gt"
+          }
+        },
+        {
+          "expected": false,
+          "id": "lt_m1_gt_0",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "lt",
+            "fact_k": 0,
+            "fact_op": "gt"
+          }
+        },
+        {
+          "expected": false,
+          "id": "lt_0_ge_0",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "lt",
+            "fact_k": 0,
+            "fact_op": "ge"
+          }
+        },
+        {
+          "expected": false,
+          "id": "lt_0_ge_1",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "lt",
+            "fact_k": 1,
+            "fact_op": "ge"
+          }
+        },
+        {
+          "expected": false,
+          "id": "lt_m1_ge_0",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "lt",
+            "fact_k": 0,
+            "fact_op": "ge"
+          }
+        },
+        {
+          "expected": false,
+          "id": "le_0_eq_0",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "le",
+            "fact_k": 0,
+            "fact_op": "eq"
+          }
+        },
+        {
+          "expected": false,
+          "id": "le_0_eq_1",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "le",
+            "fact_k": 1,
+            "fact_op": "eq"
+          }
+        },
+        {
+          "expected": false,
+          "id": "le_m1_eq_0",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "le",
+            "fact_k": 0,
+            "fact_op": "eq"
+          }
+        },
+        {
+          "expected": false,
+          "id": "le_0_ne_0",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "le",
+            "fact_k": 0,
+            "fact_op": "ne"
+          }
+        },
+        {
+          "expected": true,
+          "id": "le_0_ne_1",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "le",
+            "fact_k": 1,
+            "fact_op": "ne"
+          }
+        },
+        {
+          "expected": true,
+          "id": "le_m1_ne_0",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "le",
+            "fact_k": 0,
+            "fact_op": "ne"
+          }
+        },
+        {
+          "expected": false,
+          "id": "le_0_lt_0",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "le",
+            "fact_k": 0,
+            "fact_op": "lt"
+          }
+        },
+        {
+          "expected": true,
+          "id": "le_0_lt_1",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "le",
+            "fact_k": 1,
+            "fact_op": "lt"
+          }
+        },
+        {
+          "expected": true,
+          "id": "le_m1_lt_0",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "le",
+            "fact_k": 0,
+            "fact_op": "lt"
+          }
+        },
+        {
+          "expected": true,
+          "id": "le_0_le_0",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "le",
+            "fact_k": 0,
+            "fact_op": "le"
+          }
+        },
+        {
+          "expected": true,
+          "id": "le_0_le_1",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "le",
+            "fact_k": 1,
+            "fact_op": "le"
+          }
+        },
+        {
+          "expected": true,
+          "id": "le_m1_le_0",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "le",
+            "fact_k": 0,
+            "fact_op": "le"
+          }
+        },
+        {
+          "expected": false,
+          "id": "le_0_gt_0",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "le",
+            "fact_k": 0,
+            "fact_op": "gt"
+          }
+        },
+        {
+          "expected": false,
+          "id": "le_0_gt_1",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "le",
+            "fact_k": 1,
+            "fact_op": "gt"
+          }
+        },
+        {
+          "expected": false,
+          "id": "le_m1_gt_0",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "le",
+            "fact_k": 0,
+            "fact_op": "gt"
+          }
+        },
+        {
+          "expected": false,
+          "id": "le_0_ge_0",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "le",
+            "fact_k": 0,
+            "fact_op": "ge"
+          }
+        },
+        {
+          "expected": false,
+          "id": "le_0_ge_1",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "le",
+            "fact_k": 1,
+            "fact_op": "ge"
+          }
+        },
+        {
+          "expected": false,
+          "id": "le_m1_ge_0",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "le",
+            "fact_k": 0,
+            "fact_op": "ge"
+          }
+        },
+        {
+          "expected": false,
+          "id": "gt_0_eq_0",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "gt",
+            "fact_k": 0,
+            "fact_op": "eq"
+          }
+        },
+        {
+          "expected": false,
+          "id": "gt_0_eq_1",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "gt",
+            "fact_k": 1,
+            "fact_op": "eq"
+          }
+        },
+        {
+          "expected": false,
+          "id": "gt_m1_eq_0",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "gt",
+            "fact_k": 0,
+            "fact_op": "eq"
+          }
+        },
+        {
+          "expected": true,
+          "id": "gt_0_ne_0",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "gt",
+            "fact_k": 0,
+            "fact_op": "ne"
+          }
+        },
+        {
+          "expected": false,
+          "id": "gt_0_ne_1",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "gt",
+            "fact_k": 1,
+            "fact_op": "ne"
+          }
+        },
+        {
+          "expected": false,
+          "id": "gt_m1_ne_0",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "gt",
+            "fact_k": 0,
+            "fact_op": "ne"
+          }
+        },
+        {
+          "expected": false,
+          "id": "gt_0_lt_0",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "gt",
+            "fact_k": 0,
+            "fact_op": "lt"
+          }
+        },
+        {
+          "expected": false,
+          "id": "gt_0_lt_1",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "gt",
+            "fact_k": 1,
+            "fact_op": "lt"
+          }
+        },
+        {
+          "expected": false,
+          "id": "gt_m1_lt_0",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "gt",
+            "fact_k": 0,
+            "fact_op": "lt"
+          }
+        },
+        {
+          "expected": false,
+          "id": "gt_0_le_0",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "gt",
+            "fact_k": 0,
+            "fact_op": "le"
+          }
+        },
+        {
+          "expected": false,
+          "id": "gt_0_le_1",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "gt",
+            "fact_k": 1,
+            "fact_op": "le"
+          }
+        },
+        {
+          "expected": false,
+          "id": "gt_m1_le_0",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "gt",
+            "fact_k": 0,
+            "fact_op": "le"
+          }
+        },
+        {
+          "expected": true,
+          "id": "gt_0_gt_0",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "gt",
+            "fact_k": 0,
+            "fact_op": "gt"
+          }
+        },
+        {
+          "expected": false,
+          "id": "gt_0_gt_1",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "gt",
+            "fact_k": 1,
+            "fact_op": "gt"
+          }
+        },
+        {
+          "expected": false,
+          "id": "gt_m1_gt_0",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "gt",
+            "fact_k": 0,
+            "fact_op": "gt"
+          }
+        },
+        {
+          "expected": true,
+          "id": "gt_0_ge_0",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "gt",
+            "fact_k": 0,
+            "fact_op": "ge"
+          }
+        },
+        {
+          "expected": true,
+          "id": "gt_0_ge_1",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "gt",
+            "fact_k": 1,
+            "fact_op": "ge"
+          }
+        },
+        {
+          "expected": true,
+          "id": "gt_m1_ge_0",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "gt",
+            "fact_k": 0,
+            "fact_op": "ge"
+          }
+        },
+        {
+          "expected": false,
+          "id": "ge_0_eq_0",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "ge",
+            "fact_k": 0,
+            "fact_op": "eq"
+          }
+        },
+        {
+          "expected": false,
+          "id": "ge_0_eq_1",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "ge",
+            "fact_k": 1,
+            "fact_op": "eq"
+          }
+        },
+        {
+          "expected": false,
+          "id": "ge_m1_eq_0",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "ge",
+            "fact_k": 0,
+            "fact_op": "eq"
+          }
+        },
+        {
+          "expected": false,
+          "id": "ge_0_ne_0",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "ge",
+            "fact_k": 0,
+            "fact_op": "ne"
+          }
+        },
+        {
+          "expected": false,
+          "id": "ge_0_ne_1",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "ge",
+            "fact_k": 1,
+            "fact_op": "ne"
+          }
+        },
+        {
+          "expected": false,
+          "id": "ge_m1_ne_0",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "ge",
+            "fact_k": 0,
+            "fact_op": "ne"
+          }
+        },
+        {
+          "expected": false,
+          "id": "ge_0_lt_0",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "ge",
+            "fact_k": 0,
+            "fact_op": "lt"
+          }
+        },
+        {
+          "expected": false,
+          "id": "ge_0_lt_1",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "ge",
+            "fact_k": 1,
+            "fact_op": "lt"
+          }
+        },
+        {
+          "expected": false,
+          "id": "ge_m1_lt_0",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "ge",
+            "fact_k": 0,
+            "fact_op": "lt"
+          }
+        },
+        {
+          "expected": false,
+          "id": "ge_0_le_0",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "ge",
+            "fact_k": 0,
+            "fact_op": "le"
+          }
+        },
+        {
+          "expected": false,
+          "id": "ge_0_le_1",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "ge",
+            "fact_k": 1,
+            "fact_op": "le"
+          }
+        },
+        {
+          "expected": false,
+          "id": "ge_m1_le_0",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "ge",
+            "fact_k": 0,
+            "fact_op": "le"
+          }
+        },
+        {
+          "expected": false,
+          "id": "ge_0_gt_0",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "ge",
+            "fact_k": 0,
+            "fact_op": "gt"
+          }
+        },
+        {
+          "expected": false,
+          "id": "ge_0_gt_1",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "ge",
+            "fact_k": 1,
+            "fact_op": "gt"
+          }
+        },
+        {
+          "expected": false,
+          "id": "ge_m1_gt_0",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "ge",
+            "fact_k": 0,
+            "fact_op": "gt"
+          }
+        },
+        {
+          "expected": true,
+          "id": "ge_0_ge_0",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "ge",
+            "fact_k": 0,
+            "fact_op": "ge"
+          }
+        },
+        {
+          "expected": false,
+          "id": "ge_0_ge_1",
+          "input": {
+            "edge_k": 0,
+            "edge_op": "ge",
+            "fact_k": 1,
+            "fact_op": "ge"
+          }
+        },
+        {
+          "expected": false,
+          "id": "ge_m1_ge_0",
+          "input": {
+            "edge_k": -1,
+            "edge_op": "ge",
+            "fact_k": 0,
+            "fact_op": "ge"
+          }
+        }
+      ]
+    }
+  ]
+}

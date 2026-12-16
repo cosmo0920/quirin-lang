@@ -188,6 +188,7 @@
         "cmt_decode_msgpack_create",
         "cmt_decode_msgpack_destroy",
         "cmt_encode_msgpack_destroy",
+        "cmt_exp_histogram_to_explicit",
         "cmt_gauge_add",
         "cmt_gauge_create",
         "cmt_gauge_dec",
@@ -206,7 +207,11 @@
         "cmt_metric_set",
         "cmt_opts_exit",
         "cmt_opts_init",
-        "cmt_untyped_destroy"
+        "cmt_untyped_destroy",
+        "kvlist_fetch_uint64",
+        "point_fingerprint",
+        "prom_label_iter_next",
+        "set_up_time_series_for_label_set"
       ],
       "module": "cmetrics/resource_metrics.qv",
       "package": "checkers/cmetrics-check"
@@ -554,6 +559,20 @@
         "u64",
         "i32",
         "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "cmt_exp_histogram_to_explicit",
+      "module": "cmetrics/resource_metrics.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, ptr<mut, u8>>",
+        "ptr<mut, u8>",
+        "ptr<mut, ptr<mut, u8>>",
+        "ptr<mut, u8>"
       ],
       "result": "i32",
       "variadic": false
@@ -1345,6 +1364,42 @@
       "variadic": false
     },
     {
+      "arity": 3,
+      "function": "kvlist_fetch_uint64",
+      "module": "cmetrics/resource_metrics.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "point_fingerprint",
+      "module": "cmetrics/resource_metrics.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "prom_label_iter_next",
+      "module": "cmetrics/resource_metrics.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, ptr<mut, u8>>",
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
       "arity": 1,
       "function": "prometheus__label__init",
       "module": "cmetrics/prometheus_remote_write.qv",
@@ -1436,6 +1491,19 @@
         "ptr<const, u8>"
       ],
       "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "set_up_time_series_for_label_set",
+      "module": "cmetrics/resource_metrics.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "i32",
       "variadic": false
     }
   ],

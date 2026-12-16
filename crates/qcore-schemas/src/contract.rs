@@ -344,6 +344,16 @@ pub struct ResourceFunctionContract {
     /// byte as before.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub confined_writes: BTreeSet<usize>,
+    /// Card **OUT-PARAM-UNCONDITIONAL-WRITERS** (contract specification
+    /// §C04.2, `resource_written(p)`): the `resource_borrowed` pointer
+    /// positions through which the callee stores a complete value of the
+    /// pointee type on **every** normal return whenever the argument is
+    /// non-null. The stored value is plain data: no custody moves, and every
+    /// custody rule keeps reading the position as `Borrowed`. Only the source
+    /// review's initialization check reads it. Omitted when empty, so every
+    /// contract without one serializes byte for byte as before.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub written: BTreeSet<usize>,
     /// Frame-interior custody effects on caller-owned container parameters'
     /// interior pointer members (`QCore.FrameInteriorCustody`).
     /// Omitted when empty, so every contract without one serializes byte for
@@ -532,6 +542,9 @@ impl std::fmt::Debug for ResourceFunctionContract {
         if !self.confined_writes.is_empty() {
             debug.field("confined_writes", &self.confined_writes);
         }
+        if !self.written.is_empty() {
+            debug.field("written", &self.written);
+        }
         if !self.interior_limited.is_empty() {
             debug.field("interior_limited", &self.interior_limited);
         }
@@ -556,6 +569,7 @@ impl ResourceFunctionContract {
             failure_uses: BTreeSet::new(),
             link_preconditions: BTreeMap::new(),
             confined_writes: BTreeSet::new(),
+            written: BTreeSet::new(),
             interior_limited: Vec::new(),
             simd_align_bytes: None,
         }
@@ -587,6 +601,9 @@ impl ResourceFunctionContract {
         // Card LERI-HELD-FORMAL-LINK-OBLIGATION: nor a link precondition.
         projection.link_preconditions.clear();
         projection.confined_writes.clear();
+        // Card OUT-PARAM-UNCONDITIONAL-WRITERS: nor an unconditional plain
+        // write; it states nothing about custody.
+        projection.written.clear();
         projection
     }
 
@@ -606,6 +623,14 @@ impl ResourceFunctionContract {
     pub const fn with_result_kind(mut self, kind: ResourceKind) -> Self {
         self.result_kind = kind;
         self
+    }
+
+    /// Card OUT-PARAM-UNCONDITIONAL-WRITERS: whether the call stores a
+    /// complete value through parameter `index` on every normal return
+    /// (`resource_written`).
+    #[must_use]
+    pub fn writes_on_every_return(&self, index: usize) -> bool {
+        self.written.contains(&index)
     }
 
     /// Card CG25-IN-PLACE-REGEX-REGERROR-FAILURE-EDGE: whether the use at
@@ -1093,6 +1118,14 @@ pub struct ResourceContracts {
     /// so every environment without one serializes as before.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     owned_unless: BTreeMap<String, crate::owned_unless::OwnedUnlessContract>,
+    /// Card **OUT-PARAM-ON-RETURN-INIT** (§C04.13.3, gateway rule 123): the
+    /// return-correlated writes a declaration states, keyed by function name.
+    /// Never custody: the name keeps its entry in whichever custody table it
+    /// has, and only the source review's initialization check reads this one.
+    /// Omitted when empty, so every environment without one serializes as
+    /// before.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    written_on_return: BTreeMap<String, Vec<crate::relational_post::WrittenOnReturn>>,
 }
 
 /// Card MEASURE-LOOKUP-RECORD-REUSE: the derived `Debug` output, field for
@@ -1149,6 +1182,10 @@ impl std::fmt::Debug for ResourceContracts {
         // environment formats as before.
         if !self.owned_unless.is_empty() {
             formatter.field("owned_unless", &self.owned_unless);
+        }
+        // Card OUT-PARAM-ON-RETURN-INIT: likewise.
+        if !self.written_on_return.is_empty() {
+            formatter.field("written_on_return", &self.written_on_return);
         }
         formatter.finish()
     }
@@ -1221,6 +1258,12 @@ impl ResourceContracts {
                 tables["owned_unless"] =
                     serde_json::to_value(declaration).map_err(|error| error.to_string())?;
             }
+            // Card OUT-PARAM-ON-RETURN-INIT: likewise a return-correlated
+            // write.
+            if let Some(written) = self.written_on_return.get(name) {
+                tables["written_on_return"] =
+                    serde_json::to_value(written).map_err(|error| error.to_string())?;
+            }
             if let Some(dependencies) = self.contract_dependency.get(name) {
                 tables["contract_dependency"] =
                     serde_json::to_value(dependencies).map_err(|error| error.to_string())?;
@@ -1279,6 +1322,7 @@ impl ResourceContracts {
             || self.member_effects.contains_key(name)
             || self.keep_or_deliver.contains_key(name)
             || self.owned_unless.contains_key(name)
+            || self.written_on_return.contains_key(name)
     }
 
     #[must_use]
@@ -1315,6 +1359,7 @@ impl ResourceContracts {
             member_effects: BTreeMap::new(),
             keep_or_deliver: BTreeMap::new(),
             owned_unless: BTreeMap::new(),
+            written_on_return: BTreeMap::new(),
         }
     }
 
@@ -1406,6 +1451,69 @@ impl ResourceContracts {
     ) -> &BTreeMap<String, crate::owned_unless::OwnedUnlessContract> {
         self.lookups.whole("owned_unless");
         &self.owned_unless
+    }
+
+    /// Card **OUT-PARAM-ON-RETURN-INIT** (§C04.13.3, gateway rule 123): the
+    /// return-correlated writes `name`'s declaration states, if any.
+    #[must_use]
+    pub fn written_on_return(
+        &self,
+        name: &str,
+    ) -> Option<&[crate::relational_post::WrittenOnReturn]> {
+        let found = self.written_on_return.get(name);
+        self.lookups.name(name, found.is_some());
+        found.map(Vec::as_slice)
+    }
+
+    /// Card OUT-PARAM-ON-RETURN-INIT (rule 123): `name`'s return-correlated
+    /// writes while its declaration stands at `arity` arguments: a function
+    /// map entry, an unwithdrawn relational disposition or a retaining
+    /// declaration of that arity. A declaration a pin mismatch, conflict or
+    /// withdrawal removed states nothing here.
+    #[must_use]
+    pub fn standing_written_on_return(
+        &self,
+        name: &str,
+        arity: usize,
+    ) -> Option<&[crate::relational_post::WrittenOnReturn]> {
+        let written = self.written_on_return.get(name);
+        self.lookups.name(name, written.is_some());
+        let written = written?;
+        let stands = if let Some(relational) = self.relational.get(name) {
+            relational.withdrawn.is_none()
+                && relational
+                    .classes
+                    .iter()
+                    .all(|class| class.contract.parameters.len() == arity)
+        } else {
+            self.functions
+                .get(name)
+                .or_else(|| self.retaining.get(name).map(|r| &r.contract))
+                .or_else(|| self.guarded_retaining.get(name).map(|r| &r.contract))
+                .is_some_and(|contract| contract.parameters.len() == arity)
+        };
+        stands.then_some(written.as_slice())
+    }
+
+    /// Card OUT-PARAM-ON-RETURN-INIT: every return-correlated write in force.
+    #[must_use]
+    pub fn written_on_return_table(
+        &self,
+    ) -> &BTreeMap<String, Vec<crate::relational_post::WrittenOnReturn>> {
+        self.lookups.whole("written_on_return");
+        &self.written_on_return
+    }
+
+    /// Card OUT-PARAM-ON-RETURN-INIT: install `name`'s return-correlated
+    /// writes beside its custody entry. Only the loader calls this.
+    pub fn insert_written_on_return(
+        &mut self,
+        name: impl Into<String>,
+        written: Vec<crate::relational_post::WrittenOnReturn>,
+    ) {
+        if !written.is_empty() {
+            self.written_on_return.insert(name.into(), written);
+        }
     }
 
     /// Card R130-CFL-ARENA-EXT: install `name`'s owned-unless declaration.
@@ -2268,6 +2376,13 @@ impl ResourceContracts {
                 self.owned_unless.insert(name.clone(), declaration.clone());
             }
         }
+        // Card OUT-PARAM-ON-RETURN-INIT: a return-correlated write travels
+        // with its declaration, and a withdrawn declaration drops it.
+        for (name, written) in &from.written_on_return {
+            if !withdrawn(name) {
+                self.written_on_return.insert(name.clone(), written.clone());
+            }
+        }
     }
 
     /// Card **SLOT-MOVE-AND-INTERIOR-BORROW** (gateway rule 13a): remove
@@ -2282,6 +2397,7 @@ impl ResourceContracts {
         self.retaining.remove(name);
         self.guarded_retaining.remove(name);
         self.owned_unless.remove(name);
+        self.written_on_return.remove(name);
     }
 
     /// Install a retaining declaration for `name`. The name leaves the

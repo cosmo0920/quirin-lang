@@ -26,6 +26,16 @@ module contract;
 //   chunk-owned content pointer (`mf->buf_data` or `cio_file_st_get_content`)
 //   into `*buf` and its byte length into `*size` on `CIO_OK`. `*buf` is
 //   derived from `ch` (not caller-owned).
+//
+// Card OUT-PARAM-ON-RETURN-INIT (contract spec C04.13.3, gateway rule 123),
+// read again at Fluent Bit 26af7778b95dcdd148e4abe7afdddc94a7a2dcd7
+// (`lib/chunkio/src/cio_chunk.c:343-371`): the memory arm writes `*size` and
+// `*buf` (`:355-356`) and returns `ret`, still `0` (`:345`, `:357`); the file
+// arm returns early unless `cio_file_read_prepare` gave `CIO_OK` (`:361-364`),
+// then writes both (`:365-366`) and returns that `CIO_OK` (`:367`); any other
+// store type returns `CIO_ERROR` (`:370`, `-1`). `CIO_OK` is `0`
+// (`include/chunkio/chunkio.h:54`). So `0` proves both slots written, whole;
+// `buf`'s derived reading and every custody mode are unchanged.
 
 extern fn cio_chunk_write_at(ch: ptr<mut, u8>,
                              offset: i64,
@@ -49,6 +59,8 @@ contract {
     ensures normal resource_borrowed(buf);
     ensures normal resource_borrowed(size);
     ensures normal resource_out_derived(buf, ch, nullable);
+    ensures normal resource_on_return(eq, 0, resource_written(buf));
+    ensures normal resource_on_return(eq, 0, resource_written(size));
     ensures normal resource_return_none();
 };
 
@@ -126,6 +138,19 @@ contract {
     ensures normal resource_return_none();
 };
 
+// Card OUT-PARAM-ON-RETURN-WRITERS-2 (contract spec C04.13.3, gateway rule
+// 123), `cio_meta_read` read again at Fluent Bit
+// 26af7778b95dcdd148e4abe7afdddc94a7a2dcd7 (`lib/chunkio/src/cio_meta.c:96-137`,
+// byte-identical at 1a9b0d532): the body has five returns. The memory arm
+// returns `-1` with no metadata (`:108-110`) or writes `*meta_buf` and
+// `*meta_len` (`:112-113`) and returns `0` (`:115`); the file arm returns `-1`
+// when `cio_file_read_prepare` fails (`:118-120`) or the length is not
+// positive (`:124-126`), else writes both slots (`:129-130`) and returns `0`
+// (`:132`); any other store type returns `-1` (`:135`). Every return is `0`
+// or `-1`, and `0` follows both stores, so every return other than `-1`
+// proves both slots written, whole. The class is `ne -1` because the callers
+// test `ret == -1` (`src/flb_input_chunk.c:306-307`, `:3862-3863`); `eq 0`
+// implies it. Custody and `meta_buf`'s derived reading are unchanged.
 extern fn cio_meta_read(ch: ptr<mut, u8>,
                         meta_buf: ptr<mut, ptr<mut, u8>>,
                         meta_len: ptr<mut, u8>) -> i32
@@ -135,6 +160,34 @@ contract {
     ensures normal resource_borrowed(meta_buf);
     ensures normal resource_borrowed(meta_len);
     ensures normal resource_out_derived(meta_buf, ch, nullable);
+    ensures normal resource_on_return(ne, -1, resource_written(meta_buf));
+    ensures normal resource_on_return(ne, -1, resource_written(meta_len));
+    ensures normal resource_return_none();
+};
+
+// Card OUT-PARAM-ON-RETURN-WRITERS-2 (contract spec C04.13.3, gateway rule
+// 123). `cio_chunk_get_projected_size` read at Fluent Bit
+// 26af7778b95dcdd148e4abe7afdddc94a7a2dcd7 (`lib/chunkio/src/cio_chunk.c:245-308`
+// with the inline helpers `lib/chunkio/src/cio_size.h:28-104`; both files
+// byte-identical at 1a9b0d532). Every early return is `CIO_ERROR` (`-1`,
+// `include/chunkio/chunkio.h:53`) before any store (`:257-260`, `:264-268`,
+// `:273-275`, `:287-289`, `:291-293`, `:295-297`). The last return (`:307`)
+// is `ret` from `cio_size_grow(..., size)` (`:299-300`), which returns
+// `CIO_ERROR` before any store (`cio_size.h:62-64`), or `CIO_OK` (`0`) only
+// after `*out = current` (`:66-68`) or through `cio_size_round`, whose one
+// `CIO_OK` follows `*out = size + padding` (`:48-50`) and whose other
+// returns are `CIO_ERROR` (`:33-35`, `:44-46`). The fix-up at `:303-305`
+// only rewrites a written `*size`. So `0` proves `*size` (a `size_t`)
+// written, whole. `ch` is read through only; `count` is a value.
+extern fn cio_chunk_get_projected_size(ch: ptr<mut, u8>,
+                                       count: usize,
+                                       size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_on_return(eq, 0, resource_written(size));
     ensures normal resource_return_none();
 };
 
