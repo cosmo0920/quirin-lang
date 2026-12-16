@@ -127,8 +127,11 @@ pub(super) const WRITTEN: &str = "resource_written";
 
 /// Read `resource_on_return(OP, VALUE, resource_written(p))`: the relation and
 /// the parameter name, `None` for every other clause (a custody disposition
-/// included), an error for a malformed one. A `resource_written` predicate
-/// stands only inside `resource_on_return`; the loader rejects it elsewhere.
+/// included), an error for a malformed one. Outside `resource_on_return`, a
+/// `resource_written` predicate loads only as the bare unconditional
+/// `ensures normal resource_written(p)` of §C04.2 (card
+/// OUT-PARAM-UNCONDITIONAL-WRITERS), never on the same parameter as a
+/// return-correlated write; the loader rejects every other spelling.
 pub(super) fn written_clause(source: &str) -> Result<Option<(ReturnRelation, String)>, String> {
     let Some((relation, inner)) = clause(source)? else {
         return Ok(None);

@@ -75,7 +75,9 @@
 //!   complete plain value of the pointee type through the borrowed mutable
 //!   pointer `p` when `p` is non-null; no custody moves (card
 //!   OUT-PARAM-UNCONDITIONAL-WRITERS). Read only by the source review's
-//!   initialization check.
+//!   initialization check. A parameter takes it or a §C04.13.3
+//!   return-correlated write (`resource_on_return(OP, K, resource_written(p))`),
+//!   never both.
 //!
 //! and one further **precondition** beside the marker:
 //!
@@ -3227,6 +3229,18 @@ fn load_function_in(
             .any(|w: &qcore_schemas::relational_post::WrittenOnReturn| w.parameter == position)
         {
             return Err(format!("duplicate return-correlated write of `{name}`"));
+        }
+        // FQ15 integration (OUT-PARAM-ON-RETURN-INIT with
+        // OUT-PARAM-UNCONDITIONAL-WRITERS): an unconditional
+        // `ensures normal resource_written(p)` (§C04.2) already states the
+        // write on every normal return, so a return-correlated write of the
+        // same parameter is either redundant or a contradictory reading of
+        // the callee's body. One parameter takes one of the two forms.
+        if written_slots.contains(&position) {
+            return Err(format!(
+                "`{name}` is written both unconditionally (`resource_written`) and on a \
+                 return class (`resource_on_return(…, resource_written({name}))`): state one"
+            ));
         }
         written.push(qcore_schemas::relational_post::WrittenOnReturn {
             parameter: position,

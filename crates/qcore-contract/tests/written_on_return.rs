@@ -182,11 +182,37 @@ fn every_unadmitted_written_clause_rejects() {
     ensures normal resource_on_return(eq, 0, resource_written(q));
     ensures normal resource_return_none();",
         ),
-        // Outside `resource_on_return`.
+        // Outside `resource_on_return`, every spelling but the bare
+        // unconditional `ensures normal resource_written(p)` of §C04.2 (card
+        // OUT-PARAM-UNCONDITIONAL-WRITERS, legal since the FQ15 integration;
+        // `the_unconditional_form_loads_and_never_beside_the_correlated_one`):
+        // as a requirement,
+        (
+            "i32",
+            "    ensures normal resource_borrowed(out);
+    requires resource_written(out);
+    ensures normal resource_return_none();",
+        ),
+        // with a second argument,
+        (
+            "i32",
+            "    ensures normal resource_borrowed(out);
+    ensures normal resource_written(out, nonnull);
+    ensures normal resource_return_none();",
+        ),
+        // with none,
+        (
+            "i32",
+            "    ensures normal resource_borrowed(out);
+    ensures normal resource_written();
+    ensures normal resource_return_none();",
+        ),
+        // and on the same parameter as a return-correlated write.
         (
             "i32",
             "    ensures normal resource_borrowed(out);
     ensures normal resource_written(out);
+    ensures normal resource_on_return(eq, 0, resource_written(out));
     ensures normal resource_return_none();",
         ),
         // A malformed predicate.
@@ -215,4 +241,71 @@ contract {
 };
 ";
     assert!(load(text).is_err());
+}
+
+/// FQ15 integration of OUT-PARAM-ON-RETURN-INIT with
+/// OUT-PARAM-UNCONDITIONAL-WRITERS: the bare `ensures normal
+/// resource_written(p)` (§C04.2) loads into the plain entry's `written` set,
+/// leaves the return-correlated table empty, and stands beside a
+/// return-correlated write of a *different* parameter; on the same parameter,
+/// in either order, the module rejects.
+#[test]
+fn the_unconditional_form_loads_and_never_beside_the_correlated_one() {
+    let loaded = load(&declaration(
+        "i32",
+        "    ensures normal resource_borrowed(out);
+    ensures normal resource_written(out);
+    ensures normal resource_return_none();",
+    ))
+    .expect("the unconditional form loads");
+    let entry = loaded.functions().get("f").expect("plain entry");
+    assert!(entry.writes_on_every_return(1));
+    assert!(
+        loaded
+            .standing_written_on_return("f", 3)
+            .is_none_or(<[_]>::is_empty)
+    );
+
+    let both = "extern fn g(a: ptr<mut, u8>, b: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(a);
+    ensures normal resource_borrowed(b);
+    ensures normal resource_written(a);
+    ensures normal resource_on_return(eq, 0, resource_written(b));
+    ensures normal resource_return_none();
+};
+";
+    let loaded = load(both).expect("distinct parameters load");
+    assert!(
+        loaded
+            .functions()
+            .get("g")
+            .expect("entry")
+            .writes_on_every_return(0)
+    );
+    assert_eq!(
+        loaded.standing_written_on_return("g", 2),
+        Some(
+            &[WrittenOnReturn {
+                parameter: 1,
+                relation: ReturnRelation::new(RelationOp::Eq, 0),
+            }][..]
+        )
+    );
+
+    for order in [
+        "    ensures normal resource_on_return(eq, 0, resource_written(out));
+    ensures normal resource_written(out);",
+        "    ensures normal resource_written(out);
+    ensures normal resource_on_return(ge, 0, resource_written(out));",
+    ] {
+        let clauses = format!(
+            "    ensures normal resource_borrowed(out);
+{order}
+    ensures normal resource_return_none();"
+        );
+        let error = load(&declaration("i32", &clauses)).expect_err("same parameter rejects");
+        assert!(error.contains("written both"), "{error}");
+    }
 }
