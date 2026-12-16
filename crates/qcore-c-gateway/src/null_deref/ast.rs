@@ -229,6 +229,10 @@ pub(super) struct Unit {
     /// Card OTEL-PROTO-NULL-CONDITIONAL-READING: the protobuf-c message
     /// layouts the unit declares.
     pub(super) protocol: super::protocol::Layouts,
+    /// Card NULL-SYSTEM-CONFIGURATION-AMBIGUITY (rule 14v): each function
+    /// definition's byte span in the analysed text (its range's begin offset
+    /// to the end of its last token), when Clang gives both ends.
+    pub(super) spans: BTreeMap<String, (usize, usize)>,
 }
 
 const NO_RETURN_BUILTINS: [&str; 12] = [
@@ -246,6 +250,23 @@ const NO_RETURN_BUILTINS: [&str; 12] = [
     "siglongjmp",
 ];
 
+/// Card NULL-SYSTEM-CONFIGURATION-AMBIGUITY: a declaration's byte span in
+/// the analysed text: its range's begin offset to its end token's offset
+/// plus that token's length. `None` when either end is missing or lies in a
+/// macro expansion (the span would not be the definition's own text).
+fn span(decl: &Value) -> Option<(usize, usize)> {
+    let begin = &decl["range"]["begin"];
+    let end = &decl["range"]["end"];
+    if begin.get("expansionLoc").is_some() || end.get("expansionLoc").is_some() {
+        return None;
+    }
+    let from = usize::try_from(begin["offset"].as_u64()?).ok()?;
+    let to = usize::try_from(end["offset"].as_u64()?).ok()?;
+    let length = usize::try_from(end["tokLen"].as_u64()?).ok()?;
+    let to = to.checked_add(length)?;
+    (from < to).then_some((from, to))
+}
+
 /// Read one top-level declaration into the unit.
 pub(super) fn read_declaration(unit: &mut Unit, decl: &Value) {
     match kind(decl) {
@@ -259,6 +280,14 @@ pub(super) fn read_declaration(unit: &mut Unit, decl: &Value) {
                 unit.no_return.insert(name.clone());
             }
             if kids(decl).any(|c| kind(c) == "CompoundStmt") {
+                match span(decl) {
+                    Some(span) => {
+                        unit.spans.insert(name.clone(), span);
+                    }
+                    None => {
+                        unit.spans.remove(&name);
+                    }
+                }
                 unit.definitions.insert(name, compact(decl));
             }
         }

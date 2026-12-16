@@ -160,6 +160,14 @@ pub struct DefinitionSummary {
     /// not travel), so the run's fold makes its actual a candidate.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub wellformed: Vec<(usize, String)>,
+    /// Card NULL-SYSTEM-CONFIGURATION-AMBIGUITY (rule 14v): SHA-256 of the
+    /// definition's own text in the analysed unit (its span, from the
+    /// declaration's first token to its closing brace). With the unit's
+    /// library and file it is the definition's source identity: a name
+    /// defined in several configurations of one file travels only when this
+    /// is the same in every one. Absent when Clang gives no span.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub body_sha256: Option<String>,
 }
 
 /// One judged check.
@@ -698,6 +706,7 @@ fn analyze_function(
             .iter()
             .map(|(index, (_, text))| (*index, text.clone()))
             .collect(),
+        body_sha256: None,
     };
     let finding_ids = triage
         .iter()
@@ -913,6 +922,20 @@ fn analyze_on_stack(
         .filter(|(_, clauses)| !clauses.is_empty())
         .collect::<BTreeMap<_, _>>();
     let mut fallback = allowed.clone();
+    // Card NULL-SYSTEM-CONFIGURATION-AMBIGUITY (rule 14v): each definition's
+    // source identity, the digest of its own text.
+    let bodies = read
+        .spans
+        .iter()
+        .filter_map(|(name, (from, to))| {
+            preprocessed.get(*from..*to).map(|text| {
+                (
+                    name.clone(),
+                    qcore_schemas::digest::sha256_hex(text.as_bytes()),
+                )
+            })
+        })
+        .collect::<BTreeMap<_, _>>();
     let order = bottom_up(&read);
     let selected = functions.iter().collect::<BTreeSet<_>>();
     let no_clauses = wellformed::Clauses::new();
@@ -948,6 +971,7 @@ fn analyze_on_stack(
             let clauses = allowed.get(name).unwrap_or(&no_clauses);
             let mut analysed = analyze_function(&env, name, definition, clauses);
             analysed.export.result_range = range_evidence.get(name).copied();
+            analysed.export.body_sha256 = bodies.get(name).cloned();
             pass.member_stores.extend(analysed.member_stores);
             pass.stable_stores.extend(analysed.stable_stores);
             if selected.contains(name) {

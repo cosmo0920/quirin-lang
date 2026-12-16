@@ -1,0 +1,140 @@
+{
+  "lean_audit": "AuditNullConfigurationTravel.lean",
+  "lean_module": "QCore.NullConfigurationTravel",
+  "module": "null_configuration_travel",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 10,
+      "fields": [
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "definitions"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "external"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "one_identity"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "summaries_agree"
+        }
+      ],
+      "lean_fn": "travelExport",
+      "lean_output_type": "TravelExport",
+      "name": "travel_export",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "internal",
+          "id": "internal_one",
+          "input": {
+            "definitions": 1,
+            "external": 0,
+            "one_identity": false,
+            "summaries_agree": false
+          }
+        },
+        {
+          "expected": "internal",
+          "id": "internal_two_configurations",
+          "input": {
+            "definitions": 2,
+            "external": 0,
+            "one_identity": true,
+            "summaries_agree": true
+          }
+        },
+        {
+          "expected": "exported",
+          "id": "sole_external",
+          "input": {
+            "definitions": 1,
+            "external": 1,
+            "one_identity": false,
+            "summaries_agree": false
+          }
+        },
+        {
+          "expected": "exported",
+          "id": "sole_external_no_identity",
+          "input": {
+            "definitions": 1,
+            "external": 1,
+            "one_identity": false,
+            "summaries_agree": true
+          }
+        },
+        {
+          "expected": "exported",
+          "id": "two_configurations_agree",
+          "input": {
+            "definitions": 2,
+            "external": 2,
+            "one_identity": true,
+            "summaries_agree": true
+          }
+        },
+        {
+          "expected": "exported",
+          "id": "three_configurations_agree",
+          "input": {
+            "definitions": 3,
+            "external": 3,
+            "one_identity": true,
+            "summaries_agree": true
+          }
+        },
+        {
+          "expected": "ambiguous",
+          "id": "two_configurations_disagree",
+          "input": {
+            "definitions": 2,
+            "external": 2,
+            "one_identity": true,
+            "summaries_agree": false
+          }
+        },
+        {
+          "expected": "ambiguous",
+          "id": "two_identities",
+          "input": {
+            "definitions": 2,
+            "external": 2,
+            "one_identity": false,
+            "summaries_agree": true
+          }
+        },
+        {
+          "expected": "ambiguous",
+          "id": "one_internal_one_external",
+          "input": {
+            "definitions": 2,
+            "external": 1,
+            "one_identity": true,
+            "summaries_agree": true
+          }
+        },
+        {
+          "expected": "ambiguous",
+          "id": "two_files_disagree",
+          "input": {
+            "definitions": 2,
+            "external": 2,
+            "one_identity": false,
+            "summaries_agree": false
+          }
+        }
+      ]
+    }
+  ]
+}
