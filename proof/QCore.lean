@@ -129,6 +129,7 @@ import QCore.CmetricsMetricConditions
 import QCore.CmetricsOptsConditions
 import QCore.CmetricsScalarWrapperConditions
 import QCore.CollectorIdentity
+import QCore.CompatibleFunctionCast
 import QCore.Compiler
 import QCore.ComposeEventLines
 import QCore.ComposedStdIo
@@ -756,6 +757,7 @@ import QCore.Vectors.CNumericRangeTransferVectors
 import QCore.Vectors.CachedMemoryInvalidationVectors
 import QCore.Vectors.CallbackBodyValidationVectors
 import QCore.Vectors.CellProtocolCloseActualVectors
+import QCore.Vectors.CompatibleFunctionCastVectors
 import QCore.Vectors.ConstScalarCursorVectors
 import QCore.Vectors.CustodyFreeCopyVectors
 import QCore.Vectors.DerivedNullPremiseAndLiteralFallbackVectors

@@ -1,0 +1,155 @@
+{
+  "lean_audit": "AuditCompatibleFunctionCast.lean",
+  "lean_module": "QCore.CompatibleFunctionCast",
+  "module": "compatible_function_cast",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 10,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "CastType",
+          "name": "destination"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "CastType",
+          "name": "source"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "same_return"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "defined"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "every_declaration_empty"
+        }
+      ],
+      "lean_fn": "admitCast",
+      "lean_output_type": "Bool",
+      "name": "cast_admission",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "knr_designator_admitted",
+          "input": {
+            "defined": true,
+            "destination": "zeroParamProto",
+            "every_declaration_empty": true,
+            "same_return": true,
+            "source": "noProto"
+          }
+        },
+        {
+          "expected": false,
+          "id": "different_return_refused",
+          "input": {
+            "defined": true,
+            "destination": "zeroParamProto",
+            "every_declaration_empty": true,
+            "same_return": false,
+            "source": "noProto"
+          }
+        },
+        {
+          "expected": false,
+          "id": "no_definition_refused",
+          "input": {
+            "defined": false,
+            "destination": "zeroParamProto",
+            "every_declaration_empty": true,
+            "same_return": true,
+            "source": "noProto"
+          }
+        },
+        {
+          "expected": false,
+          "id": "declaration_with_parameters_refused",
+          "input": {
+            "defined": true,
+            "destination": "zeroParamProto",
+            "every_declaration_empty": false,
+            "same_return": true,
+            "source": "noProto"
+          }
+        },
+        {
+          "expected": false,
+          "id": "destination_with_parameters_refused",
+          "input": {
+            "defined": true,
+            "destination": "protoWithParams",
+            "every_declaration_empty": true,
+            "same_return": true,
+            "source": "noProto"
+          }
+        },
+        {
+          "expected": false,
+          "id": "variadic_destination_refused",
+          "input": {
+            "defined": true,
+            "destination": "variadicProto",
+            "every_declaration_empty": true,
+            "same_return": true,
+            "source": "noProto"
+          }
+        },
+        {
+          "expected": false,
+          "id": "unprototyped_destination_refused",
+          "input": {
+            "defined": true,
+            "destination": "noProto",
+            "every_declaration_empty": true,
+            "same_return": true,
+            "source": "noProto"
+          }
+        },
+        {
+          "expected": false,
+          "id": "other_destination_refused",
+          "input": {
+            "defined": true,
+            "destination": "other",
+            "every_declaration_empty": true,
+            "same_return": true,
+            "source": "noProto"
+          }
+        },
+        {
+          "expected": false,
+          "id": "prototyped_source_refused",
+          "input": {
+            "defined": true,
+            "destination": "zeroParamProto",
+            "every_declaration_empty": true,
+            "same_return": true,
+            "source": "protoWithParams"
+          }
+        },
+        {
+          "expected": false,
+          "id": "other_source_refused",
+          "input": {
+            "defined": true,
+            "destination": "zeroParamProto",
+            "every_declaration_empty": true,
+            "same_return": true,
+            "source": "other"
+          }
+        }
+      ]
+    }
+  ]
+}
