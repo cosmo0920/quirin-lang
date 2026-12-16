@@ -188,4 +188,22 @@ those bytes. They carry `cwd`, timings and job counts, and
 
 ## 8. Gate
 
-Recorded in §8.1 after the scoped gate runs.
+Scoped card gate on tip `0dbd476a9` (code `ca9a57379`):
+`sh private/toolchain/env.sh python3 scripts/gate_scope.py --base 04699617c --out private/gate`,
+exit 0, 10 steps passed (log `private/gate/`, worktree-private).
+
+| step | exit | counts |
+|---|---|---|
+| submodules | 0 | 1 submodule |
+| fmt | 0 | |
+| clippy (qcore-audit, qcore-compiler, qcorec, libcurl and openssl plugins; all targets) | 0 | |
+| clippy qcore-verification / quirin-audit-plugin-measure (read-census targets) | 0 / 0 | |
+| lean (`check_lean_audits.py`, whole: a proof root changed) | 0 | 693 audits |
+| python (`unittest discover -s scripts/tests`) | 0 | 938 tests, 0 skipped |
+| rust-suite (`run_test_binaries.py`, scoped packages and targets) | 0 | 239 units, 2,915 passed, 0 failed, 9 ignored |
+| probe reevaluation_probe / reevaluation_followup | 0 / 0 | |
+
+Before the gate, outside it: `cargo clippy -p qcore-audit --all-targets
+--target x86_64-pc-windows-msvc -- -D warnings` exit 0, and the LLP64 fixture
+scan (`llp64_fixture_scan.py --stdin` over the changed files) exit 0 with 0
+hazards (no C fixture added).
