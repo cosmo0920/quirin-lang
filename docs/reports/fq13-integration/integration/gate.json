@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/fq13 (FQ-55, FQ-57, FQ-58, FQ-59; FQ-56 held back). USER DECISIONS 2026-12-13/16: \"Use Claude subagents for the remaining cards up to 5 cards\"; \"Land it when the gate passes and clean up\"; \"Next 25 from queue\"; \"Land 4, narrow FQ-56\". Merged with --no-ff onto main 8e7729404; the FQ-55 merge (9bc32c7ae) carries main's FQ-26 (rule 5h) and FQ-28 (rule 11aa) parser hooks into FQ-55's restructured if-chain parser. Provider contracts sync/check exit 0 with no new resource-view exclusion. Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on be1f5f79b (raw record private/fq13-gates/full/gate.json): Rust 11453 passed, 0 failed, 27 ignored; provider tests 228 passed, 0 failed, 1 ignored; provider fmt, Clippy, package build/verify exit 0; fmt, Clippy and both reevaluation examples exit 0; Lean 690 audits; Python 938 tests with the one expected Lean-count matrix failure, rerun on the records tip with QUIRIN_LANDING_GATE=1 after regenerating the matrix. land.py publish is owed.",
+  "workspace_tests": 11453,
+  "provider_tests": 228,
+  "python_evidence_validator_tests": 938,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate on be1f5f79b (base 56f0bf31b): Rust 11453 passed, 0 failed, 27 ignored; providers 228 passed, 1 ignored; Lean 690 audits; Python 938 with the expected Lean-count matrix failure, rerun after regeneration; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 690
+}

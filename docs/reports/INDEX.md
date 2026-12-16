@@ -870,6 +870,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq12-integration](fq12-integration/README.md) | FQ12-INTEGRATION: FQ-50 to FQ-54 |
 
+| [fq13-integration](fq13-integration/README.md) | FQ13-INTEGRATION: FQ-55, FQ-57, FQ-58 and FQ-59 |
+
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |
 
 | [fq3-integration](fq3-integration/README.md) | FQ3-INTEGRATION: five named follow-ups (FQ batch 3) |
