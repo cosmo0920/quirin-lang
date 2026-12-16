@@ -39,6 +39,9 @@
 //! call stands (`f(...) == K`, `(r = f(...)) == K`) is its own witness.
 //! [`edge_reads`] composes the three. Model: `QCore.SourceReviewStatusWitness`,
 //! bound by `tests/vectors/status_witness.vectors.json`.
+//!
+//! Card **SOURCE-REVIEW-GUARD-WITNESS-ALIAS** applies the same witness to the
+//! walk's correlated guards: [`guard_admitted`] and [`guard_reads`].
 
 /// How the tested variable is declared.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -73,6 +76,25 @@ pub fn edge_reads(direct: bool, decl: WitnessDecl, recorded_before_writing_loop:
     direct || (admitted(decl) && survives_loop_entry(recorded_before_writing_loop))
 }
 
+/// Card **SOURCE-REVIEW-GUARD-WITNESS-ALIAS** (rule 11rb, clause 3): the
+/// walk's correlated guard (`if (g) x = 1; … if (g) use(x);`) reads the
+/// guard's object twice and is sound only while that object keeps the value
+/// the first test saw. The object of `g` or `g.f` is the variable `g`'s own
+/// storage, protected exactly when `g` is [`admitted`] (a parameter is an
+/// automatic object too); a path through `->` reaches a pointee the function
+/// does not own, which any callee or aliasing store may rewrite.
+#[must_use]
+pub fn guard_admitted(decl: WitnessDecl, through_pointer: bool) -> bool {
+    admitted(decl) && !through_pointer
+}
+
+/// Whether a later edge may read a recorded guard: [`guard_admitted`], and
+/// not dropped on entry to an enclosing loop that may write its base.
+#[must_use]
+pub fn guard_reads(decl: WitnessDecl, through_pointer: bool, written_in_loop: bool) -> bool {
+    guard_admitted(decl, through_pointer) && survives_loop_entry(written_in_loop)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -102,7 +124,52 @@ mod tests {
             decision_vectors::VectorRow::expected_bool,
         );
         assert_eq!(rows.len(), 32);
+        let rows = harness.assert_table(
+            "guard_reads",
+            |row| {
+                guard_reads(
+                    WitnessDecl {
+                        automatic: row.bool("automatic"),
+                        volatile: row.bool("volatile"),
+                        address_taken: row.bool("address_taken"),
+                    },
+                    row.bool("through_pointer"),
+                    row.bool("loop_written"),
+                )
+            },
+            decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(rows.len(), 32);
         harness.finish();
+    }
+
+    #[test]
+    fn only_a_protected_direct_unrewritten_guard_is_read() {
+        let local = WitnessDecl {
+            automatic: true,
+            volatile: false,
+            address_taken: false,
+        };
+        assert!(guard_reads(local, false, false));
+        assert!(!guard_reads(local, true, false));
+        assert!(!guard_reads(local, false, true));
+        for decl in [
+            WitnessDecl {
+                automatic: false,
+                ..local
+            },
+            WitnessDecl {
+                volatile: true,
+                ..local
+            },
+            WitnessDecl {
+                address_taken: true,
+                ..local
+            },
+        ] {
+            assert!(!guard_admitted(decl, false));
+            assert!(!guard_reads(decl, false, false));
+        }
     }
 
     #[test]

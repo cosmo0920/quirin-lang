@@ -1021,6 +1021,38 @@
         "13za",
         "QCore.TokenRouteIfChain"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "int g_flag; void mutate(void); void subject(void) { void *p; if (g_flag) { p = q_alloc(); } mutate(); if (g_flag) { q_free(p); } }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "file-scope-correlated-guard",
+      "origin": "card SOURCE-REVIEW-GUARD-WITNESS-ALIAS negative control (rule 11rb clause 3)",
+      "reason": "mutate() may rewrite the file-scope guard between the tests, so the second test need not agree with the first: the source review does not key the guard (rule 11rb clause 3), and custody must not take the second test as proving p allocated.",
+      "rule_refs": [
+        "11rb",
+        "QCore.SourceReviewStatusWitness"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct cfg { int on; }; void mutate(void); void subject(struct cfg *c) { void *p; if (c->on) { p = q_alloc(); } mutate(); if (c->on) { q_free(p); } }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "pointer-member-correlated-guard",
+      "origin": "card SOURCE-REVIEW-GUARD-WITNESS-ALIAS negative control (rule 11rb clause 3)",
+      "reason": "c->on lives behind a pointer that mutate() may reach, so the second test need not agree with the first: the source review does not key a guard through -> (rule 11rb clause 3), and custody must not take the second test as proving p allocated.",
+      "rule_refs": [
+        "11rb",
+        "QCore.SourceReviewStatusWitness"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",

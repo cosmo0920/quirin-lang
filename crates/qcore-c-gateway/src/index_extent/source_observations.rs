@@ -66,6 +66,7 @@ pub(crate) fn collect(
                     let mut review = Review {
                         contracts,
                         witnesses: BTreeSet::new(),
+                        guard_decls: BTreeMap::new(),
                         arrays: BTreeSet::new(),
                         writes: BTreeMap::new(),
                         observations: BTreeSet::new(),
@@ -73,10 +74,9 @@ pub(crate) fn collect(
                         break_exit: None,
                         continue_exit: None,
                     };
-                    let Some(body) = index
-                        .functions
-                        .get(name)
-                        .and_then(|decl| kids(decl).find(|n| kind(n) == "CompoundStmt"))
+                    let decl = index.functions.get(name);
+                    let Some(body) =
+                        decl.and_then(|decl| kids(decl).find(|n| kind(n) == "CompoundStmt"))
                     else {
                         by_function.insert(
                             name.clone(),
@@ -90,6 +90,12 @@ pub(crate) fn collect(
                         continue;
                     };
                     review.witnesses = protected_witnesses(body);
+                    review.guard_decls = guard_decls(
+                        decl.into_iter()
+                            .flat_map(|decl| kids(decl))
+                            .filter(|n| kind(n) == "ParmVarDecl"),
+                        body,
+                    );
                     review.walk(body, &mut State::default());
                     if !review.writes.is_empty() {
                         if target.is_none() {
@@ -154,6 +160,30 @@ pub(crate) fn collect(
 /// but a statement naming such a variable can change it, and the walk reads
 /// every such statement.
 fn protected_witnesses(body: &Value) -> BTreeSet<String> {
+    local_decls(std::iter::empty(), body)
+        .into_iter()
+        .filter(|(_, decl)| crate::status_witness::admitted(*decl))
+        .map(|(id, _)| id)
+        .collect()
+}
+
+/// Card SOURCE-REVIEW-GUARD-WITNESS-ALIAS (rule 11rb, clause 3): the
+/// declaration facts of every parameter and local a correlated guard may key
+/// on. A parameter is an automatic object of the activation, so it is
+/// admitted on the same terms as a local.
+fn guard_decls<'a>(
+    params: impl Iterator<Item = &'a Value>,
+    body: &Value,
+) -> BTreeMap<String, crate::status_witness::WitnessDecl> {
+    local_decls(params, body)
+}
+
+/// The parameters (`params`, automatic) and local `VarDecl`s of a body, with
+/// storage, qualifier and address-taken facts.
+fn local_decls<'a>(
+    params: impl Iterator<Item = &'a Value>,
+    body: &Value,
+) -> BTreeMap<String, crate::status_witness::WitnessDecl> {
     fn visit<'a>(
         node: &'a Value,
         locals: &mut BTreeMap<&'a str, (bool, bool)>,
@@ -183,17 +213,24 @@ fn protected_witnesses(body: &Value) -> BTreeSet<String> {
         }
     }
     let (mut locals, mut taken) = (BTreeMap::new(), BTreeSet::new());
+    for param in params {
+        if let Some(id) = param["id"].as_str() {
+            locals.insert(id, (true, qual(param).contains("volatile")));
+        }
+    }
     visit(body, &mut locals, &mut taken);
     locals
         .into_iter()
-        .filter(|(id, (automatic, volatile))| {
-            crate::status_witness::admitted(crate::status_witness::WitnessDecl {
-                automatic: *automatic,
-                volatile: *volatile,
-                address_taken: taken.contains(id),
-            })
+        .map(|(id, (automatic, volatile))| {
+            (
+                id.to_owned(),
+                crate::status_witness::WitnessDecl {
+                    automatic,
+                    volatile,
+                    address_taken: taken.contains(id),
+                },
+            )
         })
-        .map(|(id, _)| id.to_owned())
         .collect()
 }
 
@@ -234,7 +271,9 @@ fn assigned_ids(node: &Value, out: &mut BTreeSet<String>) {
 /// loop body once, from the incoming state, so a status recorded before the
 /// loop would reach a later pass although a statement of the loop rewrote its
 /// witness. On loop entry, every status whose witness the loop's statements
-/// (`parts`: condition, increment and body) may write is dropped.
+/// (`parts`: condition, increment and body) may write is dropped. Card
+/// SOURCE-REVIEW-GUARD-WITNESS-ALIAS (rule 11rb, clause 3): so is every
+/// correlated guard whose base the loop may write.
 fn drop_loop_written_statuses(parts: &[Value], state: &mut State) {
     let mut assigned = BTreeSet::new();
     for part in parts {
@@ -243,12 +282,17 @@ fn drop_loop_written_statuses(parts: &[Value], state: &mut State) {
     state
         .statuses
         .retain(|id, _| crate::status_witness::survives_loop_entry(assigned.contains(id)));
+    state.guarded_init.retain(|(key, _), _| {
+        crate::status_witness::survives_loop_entry(assigned.contains(&key.base_id))
+    });
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct GuardKey {
     base_id: String,
     fields: Vec<String>,
+    /// Some member of the path is reached through `->`.
+    through_pointer: bool,
 }
 
 #[derive(Default, Clone)]
@@ -304,6 +348,7 @@ fn guard_path(node: &Value) -> Option<GuardKey> {
         return Some(GuardKey {
             base_id: id.to_owned(),
             fields: Vec::new(),
+            through_pointer: false,
         });
     }
     if kind(node) == "MemberExpr"
@@ -312,6 +357,7 @@ fn guard_path(node: &Value) -> Option<GuardKey> {
         && let Some(mut key) = guard_path(base)
     {
         key.fields.push(field.to_owned());
+        key.through_pointer |= node["isArrow"].as_bool().unwrap_or(true);
         return Some(key);
     }
     None
@@ -378,6 +424,9 @@ struct Review<'a> {
     /// Card SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS: [`protected_witnesses`]
     /// of the body.
     witnesses: BTreeSet<String>,
+    /// Card SOURCE-REVIEW-GUARD-WITNESS-ALIAS: [`guard_decls`] of the
+    /// function.
+    guard_decls: BTreeMap<String, crate::status_witness::WitnessDecl>,
     arrays: BTreeSet<String>,
     writes: BTreeMap<usize, String>,
     observations: BTreeSet<(usize, ObservationKind, String)>,
@@ -541,7 +590,7 @@ impl Review<'_> {
                 self.walk(condition, state);
                 let before_missing: BTreeSet<String> = state.missing.keys().cloned().collect();
                 const SENTINEL: &str = "";
-                let guard = extract_guard(condition);
+                let guard = self.keyed_guard(condition);
                 if let Some((ref key, truth)) = guard {
                     // Sentinel marker: removed if `yes` or `no` mutates `key.base_id`.
                     // Non-empty set ensures nested `IfStmt` joins preserve the sentinel.
@@ -678,6 +727,11 @@ impl Review<'_> {
                 }
                 if let Some((id, _, _)) = decl_ref(left) {
                     state.forget_status(id);
+                }
+                // Card SOURCE-REVIEW-GUARD-WITNESS-ALIAS: a named write to a
+                // guard's base forgets the guard, as an assignment does.
+                if let Some(base_id) = lvalue_base_id(left) {
+                    state.invalidate_guard_base(base_id);
                 }
             }
             ("WhileStmt", [condition, body]) => {
@@ -928,6 +982,23 @@ impl Review<'_> {
         }
     }
 
+    /// Card SOURCE-REVIEW-GUARD-WITNESS-ALIAS (rule 11rb, clause 3): a
+    /// correlated guard is keyed only on a protected witness reached without
+    /// a pointer ([`status_witness::guard_admitted`](crate::status_witness::guard_admitted));
+    /// a file-scope or other undeclared base is not automatic.
+    fn keyed_guard(&self, node: &Value) -> Option<(GuardKey, bool)> {
+        extract_guard(node).filter(|(key, _)| {
+            let decl = self.guard_decls.get(&key.base_id).copied().unwrap_or(
+                crate::status_witness::WitnessDecl {
+                    automatic: false,
+                    volatile: false,
+                    address_taken: false,
+                },
+            );
+            crate::status_witness::guard_admitted(decl, key.through_pointer)
+        })
+    }
+
     fn call_outputs(&self, node: &Value) -> Option<(String, Vec<(usize, String)>)> {
         if kind(node) != "CallExpr" {
             return None;
@@ -985,7 +1056,7 @@ impl Review<'_> {
                 _ => {}
             }
         }
-        if let Some((key, key_truth)) = extract_guard(value) {
+        if let Some((key, key_truth)) = self.keyed_guard(value) {
             let effective = if truth { key_truth } else { !key_truth };
             if let Some(vars) = state.guarded_init.get(&(key, effective)).cloned() {
                 for id in vars {
@@ -1180,6 +1251,30 @@ void mutate(struct ctx *c);
 void correlated_ok(struct ctx *c, int other) {
     int current_size;
     int max_size;
+    const char *limit = c->limit;
+    if (limit) {
+        max_size = 100;
+        if (max_size <= 0) {
+            return;
+        }
+        current_size = 10;
+        if (current_size >= max_size) {
+            return;
+        }
+    }
+    sink(other);
+    if (limit && current_size < max_size) {
+        sink(current_size);
+        sink(max_size);
+    }
+    if (limit) {
+        sink(max_size);
+    }
+}
+
+void correlated_through_pointer(struct ctx *c, int other) {
+    int current_size;
+    int max_size;
     if (c->limit) {
         max_size = 100;
         if (max_size <= 0) {
@@ -1236,6 +1331,12 @@ void correlated_mutated_in_else(int flag) {
             !obs.contains_key("correlated_ok"),
             "expected correlated_ok clean, got {:?}",
             obs.get("correlated_ok")
+        );
+        // Card SOURCE-REVIEW-GUARD-WITNESS-ALIAS: `sink(other)` may rewrite
+        // `c->limit`, so the pointer-member guard is not keyed.
+        assert!(
+            obs.contains_key("correlated_through_pointer"),
+            "a guard through `->` must stay Unknown"
         );
         assert!(
             obs.contains_key("correlated_unguarded_use"),
