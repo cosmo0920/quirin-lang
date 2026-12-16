@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "name": "fq-56-narrowed",
+  "description": "Units defining or calling flb_input_name/flb_output_name, and the units of FQ-56's census rows.",
+  "groups": [
+    {"library": "fluent_bit", "label": "fluent_bit", "files": [
+      "src/flb_input.c", "src/flb_output.c", "src/flb_input_chunk.c", "src/flb_task.c",
+      "src/flb_engine_dispatch.c", "plugins/out_kafka/kafka.c", "src/flb_oauth2.c",
+      "src/flb_json.c", "src/flb_pack.c"
+    ]},
+    {"library": "ctraces", "label": "ctraces", "files": ["lib/ctraces/src/ctr_id.c", "lib/ctraces/src/ctr_resource.c"]},
+    {"library": "chunkio", "label": "chunkio", "files": ["lib/chunkio/src/cio_chunk.c", "lib/chunkio/src/cio_file_unix.c"]}
+  ]
+}

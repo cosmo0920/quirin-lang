@@ -858,6 +858,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-55-token-route-else-if-recursion-stack](fq-55-token-route-else-if-recursion-stack/README.md) | TOKEN-ROUTE-ELSE-IF-RECURSION-STACK (card FQ-55) |
 
+| [fq-56-loader-abi-modes-corpus-property](fq-56-loader-abi-modes-corpus-property/README.md) | FQ-56: LOADER-ABI-MODES-CORPUS-PROPERTY |
+
 | [fq-57-w44-resource-view-refusal-unclassified](fq-57-w44-resource-view-refusal-unclassified/README.md) | FQ-57: W44-RESOURCE-VIEW-REFUSAL-UNCLASSIFIED |
 
 | [fq-58-cg22-callback-open-actuals](fq-58-cg22-callback-open-actuals/README.md) | FQ-58: CG22-CALLBACK-OPEN-ACTUALS |

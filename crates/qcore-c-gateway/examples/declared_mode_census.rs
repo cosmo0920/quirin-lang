@@ -84,7 +84,37 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .or_default() += 1;
                 continue;
             }
-            println!("{unit}\t{}\t{outcome}", row.function);
+            // Card FQ-56: a compared row also prints both mode vectors and,
+            // for `disagreed`, whether the modes differ (in nullability only,
+            // which is all `disagreed` can now mean for them) or agree exactly,
+            // the difference then lying in a clause beside the modes.
+            let detail = match (&row.outcome, &row.derived) {
+                (
+                    ModeOutcome::Disagreed | ModeOutcome::Contradicted(_) | ModeOutcome::Agreed,
+                    Some(derived),
+                ) => {
+                    let declared = contracts.functions().get(&row.function);
+                    let class = match declared {
+                        Some(declared)
+                            if declared.parameters == derived.parameters
+                                && declared.result == derived.result =>
+                        {
+                            "modes-equal"
+                        }
+                        Some(_) => "modes-differ",
+                        None => "undeclared",
+                    };
+                    format!(
+                        "\t{class}\tdeclared={:?}/{:?}\tderived={:?}/{:?}",
+                        declared.map(|c| &c.parameters),
+                        declared.map(|c| c.result),
+                        derived.parameters,
+                        derived.result
+                    )
+                }
+                _ => String::new(),
+            };
+            println!("{unit}\t{}\t{outcome}{detail}", row.function);
             *totals.entry(outcome).or_default() += 1;
         }
     }

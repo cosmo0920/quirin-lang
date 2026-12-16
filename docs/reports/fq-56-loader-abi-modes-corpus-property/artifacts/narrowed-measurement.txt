@@ -1,0 +1,56 @@
+# quirin-audit current, Fluent Bit 26af7778b95, contract/profiles/fluent-bit, one audit slot
+# base 24d4db098 | first version 9bedb416c | tip a049abaf1 (binaries built per revision; checkers per tree)
+base: units=14 functions=493 Safe=174 Pending=7 Unknown=312 Unsafe=0
+    chunkio/lib/chunkio/src/cio_chunk.c ('Unknown', 12, 0, 19, 0)
+    chunkio/lib/chunkio/src/cio_file_unix.c ('Unknown', 7, 0, 8, 0)
+    ctraces/lib/ctraces/src/ctr_id.c ('Unknown', 2, 2, 6, 0)
+    ctraces/lib/ctraces/src/ctr_resource.c ('Unknown', 0, 3, 6, 0)
+    fluent_bit/plugins/out_kafka/kafka.c ('Unknown', 1, 0, 26, 0)
+    fluent_bit/src/flb_engine_dispatch.c ('Unknown', 0, 0, 5, 0)
+    fluent_bit/src/flb_input.c ('Unknown', 24, 0, 56, 0)
+    fluent_bit/src/flb_input_chunk.c ('Unknown', 26, 0, 39, 0)
+    fluent_bit/src/flb_json.c ('Unknown', 24, 0, 37, 0)
+    fluent_bit/src/flb_oauth2.c ('Unknown', 8, 0, 21, 0)
+    fluent_bit/src/flb_output.c ('Unknown', 21, 0, 30, 0)
+    fluent_bit/src/flb_pack.c ('Unknown', 19, 1, 20, 0)
+    fluent_bit/src/flb_pack.c#1 ('Unknown', 19, 1, 20, 0)
+    fluent_bit/src/flb_task.c ('Unknown', 11, 0, 19, 0)
+    rows carrying mode-refinement-contradiction: 0
+card: units=14 functions=493 Safe=174 Pending=7 Unknown=312 Unsafe=0
+    chunkio/lib/chunkio/src/cio_chunk.c ('Unknown', 12, 0, 19, 0)
+    chunkio/lib/chunkio/src/cio_file_unix.c ('Unknown', 7, 0, 8, 0)
+    ctraces/lib/ctraces/src/ctr_id.c ('Unknown', 2, 2, 6, 0)
+    ctraces/lib/ctraces/src/ctr_resource.c ('Unknown', 0, 3, 6, 0)
+    fluent_bit/plugins/out_kafka/kafka.c ('Unknown', 1, 0, 26, 0)
+    fluent_bit/src/flb_engine_dispatch.c ('Unknown', 0, 0, 5, 0)
+    fluent_bit/src/flb_input.c ('Unknown', 24, 0, 56, 0)
+    fluent_bit/src/flb_input_chunk.c ('Unknown', 26, 0, 39, 0)
+    fluent_bit/src/flb_json.c ('Unknown', 24, 0, 37, 0)
+    fluent_bit/src/flb_oauth2.c ('Unknown', 8, 0, 21, 0)
+    fluent_bit/src/flb_output.c ('Unknown', 21, 0, 30, 0)
+    fluent_bit/src/flb_pack.c ('Unknown', 19, 1, 20, 0)
+    fluent_bit/src/flb_pack.c#1 ('Unknown', 19, 1, 20, 0)
+    fluent_bit/src/flb_task.c ('Unknown', 11, 0, 19, 0)
+    rows carrying mode-refinement-contradiction: 0
+tip: units=14 functions=493 Safe=174 Pending=7 Unknown=312 Unsafe=0
+    chunkio/lib/chunkio/src/cio_chunk.c ('Unknown', 12, 0, 19, 0)
+    chunkio/lib/chunkio/src/cio_file_unix.c ('Unknown', 7, 0, 8, 0)
+    ctraces/lib/ctraces/src/ctr_id.c ('Unknown', 2, 2, 6, 0)
+    ctraces/lib/ctraces/src/ctr_resource.c ('Unknown', 0, 3, 6, 0)
+    fluent_bit/plugins/out_kafka/kafka.c ('Unknown', 1, 0, 26, 0)
+    fluent_bit/src/flb_engine_dispatch.c ('Unknown', 0, 0, 5, 0)
+    fluent_bit/src/flb_input.c ('Unknown', 24, 0, 56, 0)
+    fluent_bit/src/flb_input_chunk.c ('Unknown', 26, 0, 39, 0)
+    fluent_bit/src/flb_json.c ('Unknown', 24, 0, 37, 0)
+    fluent_bit/src/flb_oauth2.c ('Unknown', 8, 0, 21, 0)
+    fluent_bit/src/flb_output.c ('Unknown', 21, 0, 30, 0)
+    fluent_bit/src/flb_pack.c ('Unknown', 19, 1, 20, 0)
+    fluent_bit/src/flb_pack.c#1 ('Unknown', 19, 1, 20, 0)
+    fluent_bit/src/flb_task.c ('Unknown', 11, 0, 19, 0)
+    rows carrying mode-refinement-contradiction: 0
+== moved base -> card
+  moved rows: 0
+  same verdict, diagnostics differ: 0
+== moved base -> tip
+  moved rows: 0
+  same verdict, diagnostics differ: 0

@@ -36,9 +36,10 @@ use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, LegacyFunctionSummary,
     LegacyProgramSummary, ModeOutcome, ModeRefusal, ResourceContracts, ResourceFunctionContract,
     ResourceParameterMode, ResourceReturnMode, UnrestrictedLegacyResult, analyze_unrestricted_c11,
-    declared_mode_census, mode_contradiction,
+    compared_summary, declared_mode_census, mode_contradiction, mode_refinement, mode_withdrawal,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
+use qcore_schemas::contract::DerivedExtent;
 use qcore_schemas::reason::{ReasonCategory, ReasonSubject};
 
 fn load(source: &str) -> ResourceContracts {
@@ -127,12 +128,14 @@ void *m_alloc(size_t size);
 void m_free(void *p);
 ";
 
+// The raw-token reader these fixtures use does not expand `__SIZE_TYPE__`, so
+// each target spells its own `size_t`; this arm is LP64-only by its `cfg`.
 #[cfg(all(not(windows), target_pointer_width = "64"))]
-const AMBIENT_C: &str = "\
-typedef unsigned long size_t;
-void *m_alloc(size_t size);
-void m_free(void *p);
-";
+const AMBIENT_C: &str = concat!(
+    "typedef unsigned long size_t;\n", // llp64-scan: allow (LP64-only cfg arm)
+    "void *m_alloc(size_t size);\n",
+    "void m_free(void *p);\n",
+);
 
 #[cfg(target_pointer_width = "32")]
 const AMBIENT_C: &str = "\
@@ -660,6 +663,18 @@ fn a_refinement_inside_one_duty_is_not_a_contradiction() {
         assert_ne!(declared, derived, "the pair is a real disagreement");
         assert_eq!(mode_contradiction(&declared, &derived), None);
     }
+    // Card FQ-56: no *duty* contradiction, but the gate's whole decision
+    // withdraws every one of them except the nullability-only pair.
+    for (index, (declared_mode, derived_mode)) in pairs.into_iter().enumerate() {
+        let declared = ResourceFunctionContract::new([declared_mode], ResourceReturnMode::None);
+        let derived = ResourceFunctionContract::new([derived_mode], ResourceReturnMode::None);
+        let expected = (index != 0).then_some(ModeRefusal::RefinementContradiction);
+        assert_eq!(
+            mode_withdrawal(&declared, &derived),
+            expected,
+            "pair {index}"
+        );
+    }
     assert_eq!(
         mode_contradiction(
             &ResourceFunctionContract::new([], ResourceReturnMode::Owned { nullable: false }),
@@ -672,6 +687,403 @@ fn a_refinement_inside_one_duty_is_not_a_contradiction() {
             ),
         ),
         None
+    );
+}
+
+/// Card **FQ-56** (`LOADER-ABI-MODES-CORPUS-PROPERTY`): the gate's whole
+/// decision, decided pair by pair. A nullability-only difference is admitted at
+/// every mode that carries one; every other difference inside one duty — a
+/// different mode of the same duty, an owner index, a replaced or derived-from
+/// parameter, a derived extent, a `const_dropped` mark — withdraws with
+/// `mode-refinement-contradiction`; and a duty contradiction keeps its own key.
+#[test]
+fn only_a_nullability_refinement_is_admitted() {
+    let nullability_pairs = [
+        (
+            ResourceParameterMode::Owned { nullable: true },
+            ResourceParameterMode::Owned { nullable: false },
+        ),
+        (
+            ResourceParameterMode::Consumed { nullable: false },
+            ResourceParameterMode::Consumed { nullable: true },
+        ),
+        (
+            ResourceParameterMode::Out { nullable: true },
+            ResourceParameterMode::Out { nullable: false },
+        ),
+        (
+            ResourceParameterMode::Stored {
+                owner_parameter: 1,
+                nullable: true,
+            },
+            ResourceParameterMode::Stored {
+                owner_parameter: 1,
+                nullable: false,
+            },
+        ),
+        (
+            ResourceParameterMode::Removed {
+                owner_parameter: 1,
+                nullable: false,
+            },
+            ResourceParameterMode::Removed {
+                owner_parameter: 1,
+                nullable: true,
+            },
+        ),
+    ];
+    for (declared_mode, derived_mode) in nullability_pairs {
+        let declared = ResourceFunctionContract::new([declared_mode], ResourceReturnMode::None);
+        let derived = ResourceFunctionContract::new([derived_mode], ResourceReturnMode::None);
+        assert!(!mode_refinement(&declared, &derived), "{declared_mode:?}");
+        assert_eq!(
+            mode_withdrawal(&declared, &derived),
+            None,
+            "{declared_mode:?}"
+        );
+    }
+    let same_duty_pairs = [
+        (
+            ResourceParameterMode::Borrowed,
+            ResourceParameterMode::Owned { nullable: false },
+        ),
+        (
+            ResourceParameterMode::Released { nullable: false },
+            ResourceParameterMode::Consumed { nullable: false },
+        ),
+        (
+            ResourceParameterMode::Consumed { nullable: true },
+            ResourceParameterMode::Stored {
+                owner_parameter: 1,
+                nullable: true,
+            },
+        ),
+    ];
+    for (declared_mode, derived_mode) in same_duty_pairs {
+        let declared = ResourceFunctionContract::new([declared_mode], ResourceReturnMode::None);
+        let derived = ResourceFunctionContract::new([derived_mode], ResourceReturnMode::None);
+        assert_eq!(mode_contradiction(&declared, &derived), None);
+        assert_eq!(
+            mode_withdrawal(&declared, &derived),
+            Some(ModeRefusal::RefinementContradiction),
+            "{declared_mode:?} against {derived_mode:?}"
+        );
+    }
+    let derived_result = |extent, nullable, const_dropped| ResourceReturnMode::Derived {
+        parameter: 0,
+        extent,
+        nullable,
+        const_dropped,
+    };
+    let result_pairs = [
+        (
+            ResourceReturnMode::Owned { nullable: true },
+            ResourceReturnMode::Owned { nullable: false },
+            None,
+        ),
+        (
+            derived_result(DerivedExtent::Exact, true, false),
+            derived_result(DerivedExtent::Exact, false, false),
+            None,
+        ),
+        (
+            ResourceReturnMode::Owned { nullable: true },
+            ResourceReturnMode::Reallocated {
+                parameter: 0,
+                nullable: true,
+            },
+            Some(ModeRefusal::RefinementContradiction),
+        ),
+        (
+            ResourceReturnMode::Reallocated {
+                parameter: 0,
+                nullable: false,
+            },
+            ResourceReturnMode::Reallocated {
+                parameter: 1,
+                nullable: false,
+            },
+            Some(ModeRefusal::RefinementContradiction),
+        ),
+        (
+            ResourceReturnMode::None,
+            derived_result(DerivedExtent::Exact, false, false),
+            Some(ModeRefusal::RefinementContradiction),
+        ),
+        (
+            derived_result(DerivedExtent::Exact, false, false),
+            derived_result(DerivedExtent::Interior, false, false),
+            Some(ModeRefusal::RefinementContradiction),
+        ),
+        (
+            derived_result(DerivedExtent::Exact, false, false),
+            derived_result(DerivedExtent::Exact, false, true),
+            Some(ModeRefusal::RefinementContradiction),
+        ),
+        (
+            ResourceReturnMode::None,
+            ResourceReturnMode::Owned { nullable: true },
+            Some(ModeRefusal::ResultCustodyContradiction),
+        ),
+    ];
+    for (declared_result, derived_result, expected) in result_pairs {
+        let declared = ResourceFunctionContract::new([], declared_result);
+        let derived = ResourceFunctionContract::new([], derived_result);
+        assert_eq!(
+            mode_withdrawal(&declared, &derived),
+            expected,
+            "{declared_result:?} against {derived_result:?}"
+        );
+    }
+    // The parameter half decides nothing across an arity difference, exactly
+    // as the duty relation's does; the result half is still decided there.
+    let narrow = ResourceFunctionContract::new(
+        [ResourceParameterMode::Stored {
+            owner_parameter: 0,
+            nullable: false,
+        }],
+        ResourceReturnMode::None,
+    );
+    let wide = ResourceFunctionContract::new(
+        [
+            ResourceParameterMode::Stored {
+                owner_parameter: 1,
+                nullable: false,
+            },
+            ResourceParameterMode::Borrowed,
+        ],
+        ResourceReturnMode::None,
+    );
+    assert_eq!(mode_withdrawal(&narrow, &wide), None);
+    // A duty contradiction is reported in preference to a refinement.
+    assert_eq!(
+        mode_withdrawal(
+            &ResourceFunctionContract::new(
+                [ResourceParameterMode::Borrowed],
+                ResourceReturnMode::None
+            ),
+            &ResourceFunctionContract::new(
+                [ResourceParameterMode::Released { nullable: false }],
+                ResourceReturnMode::Owned { nullable: true }
+            ),
+        ),
+        Some(ModeRefusal::ParameterCustodyContradiction)
+    );
+}
+
+/// **The two-sided tie for the whole gate** (card FQ-56). The same finite
+/// domain, in the same order, is decided in Lean
+/// (`QCore.DeclaredModeAgreement.the_gate_checksum_is_pinned`) and here from
+/// `mode_withdrawal`, each pair encoded by its refusal key, so a flipped key
+/// moves the checksum as surely as a flipped admission.
+#[test]
+fn the_gate_domain_checksum_matches_the_lean_decision() {
+    // `refinementParameterDomain`, in the Lean module's order.
+    let parameters = [
+        ResourceParameterMode::Borrowed,
+        ResourceParameterMode::Owned { nullable: false },
+        ResourceParameterMode::Owned { nullable: true },
+        ResourceParameterMode::Released { nullable: false },
+        ResourceParameterMode::Released { nullable: true },
+        ResourceParameterMode::Consumed { nullable: false },
+        ResourceParameterMode::Stored {
+            owner_parameter: 0,
+            nullable: false,
+        },
+        ResourceParameterMode::Stored {
+            owner_parameter: 1,
+            nullable: true,
+        },
+        ResourceParameterMode::Out { nullable: false },
+        ResourceParameterMode::Out { nullable: true },
+        ResourceParameterMode::Removed {
+            owner_parameter: 0,
+            nullable: false,
+        },
+        ResourceParameterMode::Removed {
+            owner_parameter: 1,
+            nullable: false,
+        },
+    ];
+    // `refinementResultDomain`; the Lean extent index 0 is `Exact`, 1 `Interior`.
+    let derived = |extent, nullable| ResourceReturnMode::Derived {
+        parameter: 0,
+        extent,
+        nullable,
+        const_dropped: false,
+    };
+    let results = [
+        ResourceReturnMode::None,
+        ResourceReturnMode::Owned { nullable: false },
+        ResourceReturnMode::Owned { nullable: true },
+        ResourceReturnMode::Reallocated {
+            parameter: 0,
+            nullable: false,
+        },
+        ResourceReturnMode::Reallocated {
+            parameter: 1,
+            nullable: false,
+        },
+        ResourceReturnMode::Removed {
+            parameter: 0,
+            nullable: true,
+        },
+        derived(DerivedExtent::Exact, false),
+        derived(DerivedExtent::Exact, true),
+        derived(DerivedExtent::Interior, false),
+    ];
+    let code = |refusal: Option<ModeRefusal>| -> usize {
+        match refusal {
+            None => 0,
+            Some(ModeRefusal::ParameterCustodyContradiction) => 1,
+            Some(ModeRefusal::ResultCustodyContradiction) => 2,
+            Some(ModeRefusal::RefinementContradiction) => 3,
+        }
+    };
+    let mut parameter_verdicts = Vec::new();
+    for declared_mode in parameters {
+        for derived_mode in parameters {
+            let declared = ResourceFunctionContract::new(
+                [declared_mode, ResourceParameterMode::Borrowed],
+                ResourceReturnMode::None,
+            );
+            let derived = ResourceFunctionContract::new(
+                [derived_mode, ResourceParameterMode::Borrowed],
+                ResourceReturnMode::None,
+            );
+            parameter_verdicts.push(code(mode_withdrawal(&declared, &derived)));
+        }
+    }
+    let mut result_verdicts = Vec::new();
+    for declared_result in results {
+        for derived_result in results {
+            let declared = ResourceFunctionContract::new([], declared_result);
+            let derived = ResourceFunctionContract::new([], derived_result);
+            result_verdicts.push(code(mode_withdrawal(&declared, &derived)));
+        }
+    }
+    assert_eq!(parameter_verdicts.len(), 144);
+    assert_eq!(result_verdicts.len(), 81);
+    let weigh = |verdicts: &[usize]| -> usize {
+        verdicts
+            .iter()
+            .enumerate()
+            .map(|(index, verdict)| verdict * (index + 1))
+            .sum()
+    };
+    assert_eq!(weigh(&parameter_verdicts), 12303);
+    assert_eq!(weigh(&result_verdicts), 6674);
+    assert_eq!(
+        weigh(&parameter_verdicts) + 100_000 * weigh(&result_verdicts),
+        12303 + 100_000 * 6674,
+        "the Lean namespace decides the same domain to the same checksum"
+    );
+}
+
+/// End to end (card FQ-56): a declared release whose body only hands the
+/// resource on keeps its duty — both are `Transferred` — but is no
+/// nullability refinement, so the declaration is withdrawn at the caller's
+/// call site with `mode-refinement-contradiction`, and the caller that the
+/// declaration made `Safe` no longer is.
+#[test]
+fn a_non_nullability_refinement_is_withdrawn() {
+    let contracts = load(&format!(
+        "{AMBIENT}
+extern fn m_keep(p: ptr<mut, u8>) -> unit
+contract {{
+    requires resource_contract_v1;
+    ensures normal resource_consumed(p, nullable);
+    ensures normal resource_return_none();
+}};
+
+extern fn m_sink(p: ptr<mut, u8>) -> unit
+contract {{
+    requires resource_contract_v1;
+    ensures normal resource_released(p, nonnull);
+    ensures normal resource_return_none();
+}};
+"
+    ));
+    let source = format!(
+        "{AMBIENT_C}\
+void m_keep(void *p);
+void m_sink(void *p);
+void m_sink(void *p) {{ m_keep(p); }}
+void caller(void) {{ void *h = m_alloc(8); if (h) m_sink(h); }}
+"
+    );
+    let rows = declared_mode_census(&source, &contracts);
+    let sink = rows
+        .iter()
+        .find(|row| row.function == "m_sink")
+        .expect("m_sink is censused");
+    assert_eq!(
+        sink.outcome,
+        ModeOutcome::Contradicted(ModeRefusal::RefinementContradiction),
+        "derived {:?}",
+        sink.derived
+    );
+    let summary = analyse(&source, &contracts);
+    let caller = function(&summary, "caller");
+    assert_ne!(
+        caller.status,
+        AnalysisStatus::Safe,
+        "{:?}",
+        unsupported(caller)
+    );
+    assert!(
+        unsupported(caller).contains(&withdrawal("m_sink", ModeRefusal::RefinementContradiction)),
+        "{:?}",
+        unsupported(caller)
+    );
+    assert!(
+        has_summary_conflict(function(&summary, "m_sink")),
+        "the defining function keeps its conflict beside the withdrawal"
+    );
+}
+
+/// The negative control of the test above: the same fixture with a faithful
+/// `resource_consumed` declaration is compared, admitted, and leaves the caller
+/// checked against it.
+#[test]
+fn the_faithful_consumed_declaration_is_admitted() {
+    let contracts = load(&format!(
+        "{AMBIENT}
+extern fn m_keep(p: ptr<mut, u8>) -> unit
+contract {{
+    requires resource_contract_v1;
+    ensures normal resource_consumed(p, nullable);
+    ensures normal resource_return_none();
+}};
+
+extern fn m_sink(p: ptr<mut, u8>) -> unit
+contract {{
+    requires resource_contract_v1;
+    ensures normal resource_consumed(p, nonnull);
+    ensures normal resource_return_none();
+}};
+"
+    ));
+    let source = format!(
+        "{AMBIENT_C}\
+void m_keep(void *p);
+void m_sink(void *p);
+void m_sink(void *p) {{ m_keep(p); }}
+void caller(void) {{ void *h = m_alloc(8); if (h) m_sink(h); }}
+"
+    );
+    let outcome = outcomes(&source, &contracts).get("m_sink").copied();
+    assert!(
+        matches!(outcome, Some(ModeOutcome::Agreed | ModeOutcome::Disagreed)),
+        "{outcome:?}"
+    );
+    let summary = analyse(&source, &contracts);
+    assert!(
+        !unsupported(function(&summary, "caller"))
+            .iter()
+            .any(|text| text.contains("withdrawn against the summary")),
+        "{:?}",
+        unsupported(function(&summary, "caller"))
     );
 }
 
@@ -1215,5 +1627,457 @@ contract {{
             UnrestrictedLegacyResult::Safe(_)
         ),
         "the agreeing control must still certify"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// FQ-56 narrowed (`LOADER-ABI-MODES-REFINEMENT-ORDERING`): a declared
+// `Derived` result over an ordinary `None` derivation is compared against the
+// validated derived-result route, and only that
+// ---------------------------------------------------------------------------
+
+/// The accessor family the controls below share: a declared parent-borrowed
+/// result over a borrowed instance, the shape of Fluent Bit's
+/// `flb_input_name`/`flb_output_name` (`providers/quirin-provider-fluent-bit/
+/// contracts/fluent_bit/input_chunk_name.qv`), held out as `m_name`.
+const NAME_CONTRACT: &str = "
+extern fn m_name(ins: ptr<mut, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_borrowed_from(ins, nullable);
+};
+";
+
+const NAME_PRELUDE: &str = "\
+struct m_inst { char *alias; char *name; int id; };
+const char *m_name(struct m_inst *ins);
+";
+
+/// A caller that reads the name and owns nothing.
+const NAME_READER: &str =
+    "int caller(struct m_inst *ins) { const char *n = m_name(ins); return n != 0; }\n";
+
+/// `(caller status, caller unsupported reasons, census outcome of m_name)`
+/// for `body` under [`NAME_CONTRACT`], analysed through Clang (rule 119's
+/// derived-member route reads the Clang AST).
+fn name_row(body: &str, reader: &str) -> (AnalysisStatus, Vec<String>, Option<ModeOutcome>) {
+    let contracts = load(&format!("{AMBIENT}{NAME_CONTRACT}"));
+    let source = format!("{AMBIENT_C}{NAME_PRELUDE}{body}\n{reader}");
+    let outcome = analyze_unrestricted_c11(
+        &C11TranslationUnit {
+            source: &source,
+            ..Default::default()
+        },
+        "caller",
+        &contracts,
+    )
+    .unwrap_or_else(|error| panic!("Clang accepts the fixture: {error:?}\n{source}"));
+    let summary = match &outcome {
+        UnrestrictedLegacyResult::Safe(certificate) => &certificate.summary,
+        UnrestrictedLegacyResult::Unsafe(summary) => summary,
+        UnrestrictedLegacyResult::Unknown { partial, .. } => {
+            partial.as_ref().expect("a partial summary")
+        }
+    };
+    let caller = function(summary, "caller");
+    (
+        caller.status,
+        unsupported(caller),
+        outcomes(&source, &contracts).get("m_name").copied(),
+    )
+}
+
+/// **The honest field-load accessor stays `Safe`.** `if (ins->alias) return
+/// ins->alias; return ins->name;` — the ordinary W4 routes publish a `None`
+/// result for it (a member read carries no custody), which the card's first
+/// version compared against the declared `Derived` result and withdrew. The
+/// validated derived-result route (rule 119, `Derived(Borrowed, nullable)` over
+/// formal 0) agrees with the declaration, so it is admitted and the caller is
+/// checked against it, as before card FQ-56.
+///
+/// Measured: base `24d4db098` `Safe`; card tip `9bedb416c` `Unknown`
+/// (`mode-refinement-contradiction`); this tip `Safe`.
+#[test]
+fn an_honest_field_load_accessor_keeps_its_derived_declaration() {
+    if !clang_available() {
+        return;
+    }
+    let body = "const char *m_name(struct m_inst *ins) \
+                { if (ins->alias) { return ins->alias; } return ins->name; }";
+    let (status, reasons, _) = name_row(body, NAME_READER);
+    assert_eq!(status, AnalysisStatus::Safe, "{reasons:?}");
+    assert!(
+        !reasons
+            .iter()
+            .any(|text| text.contains("withdrawn against the summary")),
+        "{reasons:?}"
+    );
+    // A single member read is the same shape.
+    let single = "const char *m_name(struct m_inst *ins) { return ins->name; }";
+    let (status, reasons, _) = name_row(single, NAME_READER);
+    assert_eq!(status, AnalysisStatus::Safe, "{reasons:?}");
+}
+
+/// **A body returning a fresh allocation under a `Derived` declaration is
+/// withdrawn.** W4 derives an `Owned` result, a duty contradiction, so the
+/// result key decides and the derived-result route is never consulted for it
+/// (it refuses a tracked local allocation and never publishes `Owned` anyway).
+/// The caller, no longer told the result is borrowed, holds an unaccounted
+/// acquisition: a provisional `Unsafe` of this synthetic projection, the same
+/// direction as `chunk_lifecycle_copy_body_withdraws_declaration`. Measured:
+/// base, card tip and this tip all withdraw (`Unsafe`).
+#[test]
+fn a_fresh_allocation_under_a_derived_declaration_is_withdrawn() {
+    if !clang_available() {
+        return;
+    }
+    let body = "const char *m_name(struct m_inst *ins) \
+                { char *copy = m_alloc(8); (void) ins; return copy; }";
+    let reader = "void caller(struct m_inst *ins) { const char *n = m_name(ins); (void) n; }\n";
+    let (status, reasons, census) = name_row(body, reader);
+    assert_eq!(status, AnalysisStatus::Unsafe, "{reasons:?}");
+    assert_eq!(
+        census,
+        Some(ModeOutcome::Contradicted(
+            ModeRefusal::ResultCustodyContradiction
+        ))
+    );
+}
+
+/// **The refinement admits only what it validates.** Bodies whose ordinary
+/// summary is `None` and which the derived-result route does not match to the
+/// declaration stay withdrawn with `mode-refinement-contradiction`: a body
+/// that only returns `NULL` (no member read, so no derived result), a member
+/// and a member read through an offset of the formal, which rule 13a's
+/// structural check accepts but the derived-result route does not publish as
+/// the declared borrowed extent. Measured: base `Safe` (the duty relation alone
+/// admitted both), card tip and this tip `Unknown`, withdrawn. (A member read
+/// of a *different* formal than the declared base never reaches this gate:
+/// rule 13a withdraws that declaration first and the body's own validated
+/// summary governs.)
+#[test]
+fn a_derived_declaration_the_route_does_not_validate_stays_withdrawn() {
+    if !clang_available() {
+        return;
+    }
+    for body in [
+        "const char *m_name(struct m_inst *ins) { (void) ins; return 0; }",
+        "const char *m_name(struct m_inst *ins) { struct m_inst *o = ins + 1; return o->name; }",
+    ] {
+        let (status, reasons, _) = name_row(body, NAME_READER);
+        assert_eq!(status, AnalysisStatus::Unknown, "{body}: {reasons:?}");
+        assert!(
+            reasons.contains(&withdrawal("m_name", ModeRefusal::RefinementContradiction)),
+            "{body}: {reasons:?}"
+        );
+    }
+}
+
+/// **The `Borrowed`-declared, `Owned`-derived withdrawals stay.** The
+/// refinement touches only a `None` result against a declared `Derived` one,
+/// never a parameter, so the three census rows of that shape
+/// (`cio_chunk_unlock`, `cio_file_native_resize`,
+/// `flb_oauth2_invalidate_token`), decided on their census mode vectors, and
+/// an end-to-end body of the same shape, are still withdrawn. Measured: base
+/// `Safe`, card tip and this tip withdrawn.
+#[test]
+fn a_borrowed_declaration_over_an_owned_body_stays_withdrawn() {
+    let owned = ResourceParameterMode::Owned { nullable: false };
+    for (declared, derived) in [
+        (vec![ResourceParameterMode::Borrowed], vec![owned]),
+        (
+            vec![
+                ResourceParameterMode::Borrowed,
+                ResourceParameterMode::Borrowed,
+            ],
+            vec![owned, ResourceParameterMode::Borrowed],
+        ),
+    ] {
+        assert_eq!(
+            mode_withdrawal(
+                &ResourceFunctionContract::new(declared.clone(), ResourceReturnMode::None),
+                &ResourceFunctionContract::new(derived.clone(), ResourceReturnMode::None),
+            ),
+            Some(ModeRefusal::RefinementContradiction),
+            "{declared:?} / {derived:?}"
+        );
+    }
+
+    let contracts = load(&format!(
+        "{AMBIENT}
+extern fn m_use(p: ptr<mut, u8>) -> unit
+contract {{
+    requires resource_contract_v1;
+    ensures normal resource_owned(p, nonnull);
+    ensures normal resource_return_none();
+}};
+
+extern fn m_touch(p: ptr<mut, u8>) -> unit
+contract {{
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(p);
+    ensures normal resource_return_none();
+}};
+"
+    ));
+    let source = format!(
+        "{AMBIENT_C}\
+void m_use(void *p);
+void m_touch(void *p);
+void m_touch(void *p) {{ m_use(p); }}
+void caller(void) {{ void *h = m_alloc(8); if (h) {{ m_touch(h); m_free(h); }} }}
+"
+    );
+    assert_eq!(
+        outcomes(&source, &contracts).get("m_touch"),
+        Some(&ModeOutcome::Contradicted(
+            ModeRefusal::RefinementContradiction
+        ))
+    );
+    let summary = analyse(&source, &contracts);
+    let caller = function(&summary, "caller");
+    assert_ne!(
+        caller.status,
+        AnalysisStatus::Safe,
+        "{:?}",
+        unsupported(caller)
+    );
+    assert!(
+        unsupported(caller).contains(&withdrawal("m_touch", ModeRefusal::RefinementContradiction)),
+        "{:?}",
+        unsupported(caller)
+    );
+}
+
+/// The narrowed decision over every (declared result, ordinary result,
+/// alternative) triple of `refinementResultDomain`, at one borrowed parameter,
+/// computed from [`compared_summary`] and [`mode_withdrawal`] and tied to
+/// Lean's `the_compared_checksum_is_pinned`. Beside it, the decided facts the
+/// checksum stands for: the alternative is read only for a declared `Derived`
+/// result over an ordinary `None`, only a `Derived` alternative is taken, and
+/// a duty contradiction or a parameter refinement is never admitted.
+#[test]
+fn the_compared_domain_checksum_matches_the_lean_decision() {
+    let derived = |extent, nullable| ResourceReturnMode::Derived {
+        parameter: 0,
+        extent,
+        nullable,
+        const_dropped: false,
+    };
+    let results = [
+        ResourceReturnMode::None,
+        ResourceReturnMode::Owned { nullable: false },
+        ResourceReturnMode::Owned { nullable: true },
+        ResourceReturnMode::Reallocated {
+            parameter: 0,
+            nullable: false,
+        },
+        ResourceReturnMode::Reallocated {
+            parameter: 1,
+            nullable: false,
+        },
+        ResourceReturnMode::Removed {
+            parameter: 0,
+            nullable: true,
+        },
+        derived(DerivedExtent::Exact, false),
+        derived(DerivedExtent::Exact, true),
+        derived(DerivedExtent::Interior, false),
+    ];
+    let alternatives = std::iter::once(None)
+        .chain(results.iter().copied().map(Some))
+        .collect::<Vec<_>>();
+    let code = |refusal: Option<ModeRefusal>| -> usize {
+        match refusal {
+            None => 0,
+            Some(ModeRefusal::ParameterCustodyContradiction) => 1,
+            Some(ModeRefusal::ResultCustodyContradiction) => 2,
+            Some(ModeRefusal::RefinementContradiction) => 3,
+        }
+    };
+    let mut verdicts = Vec::new();
+    for declared_result in results {
+        for derived_result in results {
+            for alternative in &alternatives {
+                let declared = ResourceFunctionContract::new(
+                    [ResourceParameterMode::Borrowed],
+                    declared_result,
+                );
+                let ordinary = ResourceFunctionContract::new(
+                    [ResourceParameterMode::Borrowed],
+                    derived_result,
+                );
+                let compared = compared_summary(&declared, &ordinary, *alternative);
+                if compared != ordinary {
+                    assert!(
+                        matches!(declared_result, ResourceReturnMode::Derived { .. })
+                            && derived_result == ResourceReturnMode::None
+                            && matches!(alternative, Some(ResourceReturnMode::Derived { .. })),
+                        "{declared_result:?} / {derived_result:?} / {alternative:?}"
+                    );
+                }
+                if let Some(refusal) = mode_contradiction(&declared, &ordinary) {
+                    assert_eq!(mode_withdrawal(&declared, &compared), Some(refusal));
+                }
+                verdicts.push(code(mode_withdrawal(&declared, &compared)));
+            }
+        }
+    }
+    assert_eq!(verdicts.len(), 810);
+    let checksum: usize = verdicts
+        .iter()
+        .enumerate()
+        .map(|(index, verdict)| verdict * (index + 1))
+        .sum();
+    assert_eq!(
+        checksum, 650_708,
+        "the Lean namespace decides the same domain to the same checksum"
+    );
+    // A parameter refinement is never repaired by an alternative.
+    let declared = ResourceFunctionContract::new(
+        [ResourceParameterMode::Borrowed],
+        derived(DerivedExtent::Borrowed, true),
+    );
+    let ordinary = ResourceFunctionContract::new(
+        [ResourceParameterMode::Owned { nullable: false }],
+        ResourceReturnMode::None,
+    );
+    assert_eq!(
+        mode_withdrawal(
+            &declared,
+            &compared_summary(
+                &declared,
+                &ordinary,
+                Some(derived(DerivedExtent::Borrowed, true))
+            )
+        ),
+        Some(ModeRefusal::RefinementContradiction)
+    );
+}
+
+/// The three census rows of the `Derived`-declared / `None`-derived shape,
+/// re-examined under the narrowed comparison on reproductions of their bodies
+/// (Fluent Bit `26af7778b`) under their production declarations, each with an
+/// in-unit reader so the gate's decision is visible at a call site.
+///
+/// * `ctr_resource_span_get_resource` (`return resource_span->resource;`):
+///   one member read of the borrowed formal under the declared
+///   `resource_return_borrowed_from(_, nullable)`. The derived-result route
+///   publishes the same `Derived(0, Borrowed)` result: **admitted**.
+/// * `ctr_id_get_buf` (`return cid->buf;` from a `void *` function over a
+///   `cfl_sds_t` member): the same declaration, but the returned expression is
+///   an implicit `char *` to `void *` conversion of the member, which rule
+///   119's Clang-confirmed shapes do not include, so the route publishes
+///   nothing and the declaration stays **withdrawn** (precision, not
+///   soundness).
+/// * `yyjson_doc_get_root` (`return doc ? doc->root : NULL;`): declared
+///   `resource_return_interior(doc, nullable)` over a `const` formal and a
+///   non-`const` result. The route's result is not that `Interior`,
+///   `const_dropped` reading, so it stays **withdrawn** with
+///   `mode-refinement-contradiction` — precision lost, not soundness.
+#[test]
+fn the_derived_census_rows_under_the_narrowed_comparison() {
+    if !clang_available() {
+        return;
+    }
+    let reader_status = |module: &str, text: &str, source: &str| {
+        let contracts =
+            load_resource_contract_sources(&BTreeMap::from([(module.to_owned(), text.to_owned())]))
+                .expect("the production module loads");
+        let outcome = analyze_unrestricted_c11(
+            &C11TranslationUnit {
+                source,
+                ..Default::default()
+            },
+            "caller",
+            &contracts,
+        )
+        .unwrap_or_else(|error| panic!("Clang accepts the fixture: {error:?}\n{source}"));
+        let summary = match &outcome {
+            UnrestrictedLegacyResult::Safe(certificate) => certificate.summary.clone(),
+            UnrestrictedLegacyResult::Unsafe(summary) => summary.clone(),
+            UnrestrictedLegacyResult::Unknown { partial, .. } => {
+                partial.clone().expect("a partial summary")
+            }
+        };
+        let caller = function(&summary, "caller");
+        (caller.status, unsupported(caller))
+    };
+
+    let builders = include_str!(
+        "../../../providers/quirin-provider-ctraces/contracts/ctraces/builders_otel.qv"
+    );
+    let (status, reasons) = reader_status(
+        "ctraces/builders_otel.qv",
+        builders,
+        "struct ctrace_resource { int dropped; };
+struct ctrace_resource_span { struct ctrace_resource *resource; };
+struct ctrace_resource *ctr_resource_span_get_resource(struct ctrace_resource_span *resource_span)
+{
+    return resource_span->resource;
+}
+int caller(struct ctrace_resource_span *span)
+{
+    struct ctrace_resource *r = ctr_resource_span_get_resource(span);
+    return r != 0;
+}
+",
+    );
+    assert_eq!(status, AnalysisStatus::Safe, "{reasons:?}");
+
+    let core = include_str!(
+        "../../../providers/quirin-provider-ctraces/contracts/ctraces/resource_mpack_core.qv"
+    );
+    let (status, reasons) = reader_status(
+        "ctraces/resource_mpack_core.qv",
+        core,
+        "typedef char *cfl_sds_t;
+struct ctrace_id { cfl_sds_t buf; };
+void *ctr_id_get_buf(struct ctrace_id *cid)
+{
+    return cid->buf;
+}
+int caller(struct ctrace_id *cid)
+{
+    void *b = ctr_id_get_buf(cid);
+    return b != 0;
+}
+",
+    );
+    assert_eq!(status, AnalysisStatus::Unknown, "{reasons:?}");
+    assert!(
+        reasons.contains(&withdrawal(
+            "ctr_id_get_buf",
+            ModeRefusal::RefinementContradiction
+        )),
+        "{reasons:?}"
+    );
+
+    let inlines =
+        include_str!("../../../providers/quirin-provider-yyjson/contracts/yyjson/inlines.qv");
+    let (status, reasons) = reader_status(
+        "yyjson/inlines.qv",
+        inlines,
+        "typedef struct yyjson_val { int tag; } yyjson_val;
+typedef struct yyjson_doc { yyjson_val *root; } yyjson_doc;
+static inline yyjson_val *yyjson_doc_get_root(const yyjson_doc *doc)
+{
+    return doc ? doc->root : ((void *) 0);
+}
+int caller(const yyjson_doc *doc)
+{
+    yyjson_val *root = yyjson_doc_get_root(doc);
+    return root != 0;
+}
+",
+    );
+    assert_eq!(status, AnalysisStatus::Unknown, "{reasons:?}");
+    assert!(
+        reasons.contains(&withdrawal(
+            "yyjson_doc_get_root",
+            ModeRefusal::RefinementContradiction
+        )),
+        "{reasons:?}"
     );
 }

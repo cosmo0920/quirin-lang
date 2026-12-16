@@ -82,6 +82,9 @@ wrong about the C; it says this analysis will not apply it here. -/
 
 -- A faithful declaration is never withdrawn.
 #print axioms QCore.DeclaredModeAgreement.equality_never_contradicts
+#print axioms QCore.DeclaredModeAgreement.parametersContradict_self
+#print axioms QCore.DeclaredModeAgreement.equality_never_withdraws
+#print axioms QCore.DeclaredModeAgreement.decision_of_contradiction
 #print axioms QCore.DeclaredModeAgreement.an_agreeing_summary_applies_the_declaration
 
 -- A contradiction withdraws, through the relation's own result.
@@ -100,7 +103,8 @@ wrong about the C; it says this analysis will not apply it here. -/
 #print axioms QCore.DeclaredModeAgreement.a_result_contradicts_exactly_when_its_duty_differs
 #print axioms QCore.DeclaredModeAgreement.the_parameter_refusal_takes_precedence
 
--- Where the card deliberately stops: a refinement inside one duty.
+-- Where the duty relation stops: a refinement inside one duty is no duty
+-- contradiction (the refinement arm below withdraws every one but nullability).
 #print axioms QCore.DeclaredModeAgreement.nullability_is_not_a_contradiction
 #print axioms QCore.DeclaredModeAgreement.an_owner_index_is_not_a_contradiction
 #print axioms QCore.DeclaredModeAgreement.reallocation_and_ownership_do_not_contradict
@@ -126,7 +130,7 @@ wrong about the C; it says this analysis will not apply it here. -/
 
 -- Non-vacuity and closure of the vocabulary.
 #print axioms QCore.DeclaredModeAgreement.every_refusal_is_reachable
-#print axioms QCore.DeclaredModeAgreement.the_refusal_vocabulary_has_two_members
+#print axioms QCore.DeclaredModeAgreement.the_refusal_vocabulary_has_three_members
 #print axioms QCore.DeclaredModeAgreement.the_refusal_vocabulary_has_no_duplicates
 #print axioms QCore.DeclaredModeAgreement.every_refusal_is_in_the_vocabulary
 
@@ -135,3 +139,43 @@ wrong about the C; it says this analysis will not apply it here. -/
 #print axioms QCore.DeclaredModeAgreement.the_parameter_domain_is_decided
 #print axioms QCore.DeclaredModeAgreement.the_result_domain_is_decided
 #print axioms QCore.DeclaredModeAgreement.the_checksum_is_pinned
+
+-- Card FQ-56 (`LOADER-ABI-MODES-CORPUS-PROPERTY`): the refinement arm. The
+-- corpus property constraint 8 rested on is now a theorem of the decision.
+#print axioms QCore.DeclaredModeAgreement.parameterDuty_eraseParameter
+#print axioms QCore.DeclaredModeAgreement.resultDuty_eraseResult
+#print axioms QCore.DeclaredModeAgreement.parametersContradict_map_erase
+#print axioms QCore.DeclaredModeAgreement.a_nullability_only_difference_never_withdraws
+#print axioms QCore.DeclaredModeAgreement.an_admitted_pair_differs_in_nullability_only
+#print axioms QCore.DeclaredModeAgreement.an_owner_index_refinement_withdraws
+#print axioms QCore.DeclaredModeAgreement.a_same_duty_mode_change_withdraws
+#print axioms QCore.DeclaredModeAgreement.a_result_refinement_withdraws
+#print axioms QCore.DeclaredModeAgreement.nullability_never_withdraws
+#print axioms QCore.DeclaredModeAgreement.an_arity_difference_decides_no_parameter_refinement
+#print axioms QCore.DeclaredModeAgreement.refinementAxis_symm
+#print axioms QCore.DeclaredModeAgreement.the_decision_is_symmetric
+#print axioms QCore.DeclaredModeAgreement.the_gate_domain_is_the_size_it_claims
+#print axioms QCore.DeclaredModeAgreement.the_gate_checksum_is_pinned
+
+-- Card FQ-56 narrowed (`LOADER-ABI-MODES-REFINEMENT-ORDERING`): a declared
+-- `derived` result over an ordinary `absent` summary is compared against the
+-- validated derived-result route's result, and only that.
+#print axioms QCore.DeclaredModeAgreement.compared_self
+#print axioms QCore.DeclaredModeAgreement.compared_parameters
+#print axioms QCore.DeclaredModeAgreement.resultDuty_compared
+#print axioms QCore.DeclaredModeAgreement.contradiction_compared
+#print axioms QCore.DeclaredModeAgreement.decision_compared_of_contradiction
+#print axioms QCore.DeclaredModeAgreement.compared_without_an_alternative
+#print axioms QCore.DeclaredModeAgreement.compared_changes_only_a_derived_declaration_over_an_absent_result
+#print axioms QCore.DeclaredModeAgreement.a_non_derived_alternative_changes_nothing
+#print axioms QCore.DeclaredModeAgreement.the_narrowed_gate_still_refuses_every_duty_contradiction
+#print axioms QCore.DeclaredModeAgreement.the_narrowed_gate_moves_only_the_derived_over_absent_arm
+#print axioms QCore.DeclaredModeAgreement.a_parameter_refinement_still_withdraws
+#print axioms QCore.DeclaredModeAgreement.an_admitted_derived_declaration_matches_its_alternative
+#print axioms QCore.DeclaredModeAgreement.the_owned_census_rows_stay_withdrawn
+#print axioms QCore.DeclaredModeAgreement.an_honest_field_load_accessor_is_admitted
+#print axioms QCore.DeclaredModeAgreement.an_honest_field_load_accessor_applies_its_declaration
+#print axioms QCore.DeclaredModeAgreement.a_fresh_allocation_under_a_derived_declaration_is_withdrawn
+#print axioms QCore.DeclaredModeAgreement.a_mismatched_alternative_stays_withdrawn
+#print axioms QCore.DeclaredModeAgreement.the_compared_domain_is_the_size_it_claims
+#print axioms QCore.DeclaredModeAgreement.the_compared_checksum_is_pinned
