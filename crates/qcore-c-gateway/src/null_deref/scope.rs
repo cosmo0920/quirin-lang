@@ -255,6 +255,50 @@ pub(super) fn is_object_fill(name: &str) -> bool {
     )
 }
 
+/// Card FQ-64 (NULL-MEMBER-WHOLE-OBJECT-WRITES): whether a fill or copy's
+/// destination pointee, as spelled (typedefs resolved through `typedefs`),
+/// is untyped: `void` or a character type, which may address any object.
+pub(super) fn is_untyped_pointee(
+    pointee: &str,
+    typedefs: &std::collections::BTreeMap<String, String>,
+) -> bool {
+    let words = |text: &str| {
+        text.split_whitespace()
+            .filter(|w| !matches!(*w, "const" | "volatile" | "restrict" | "__restrict"))
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    let mut spelled = words(pointee);
+    for _ in 0..8 {
+        match spelled.as_str() {
+            "void" | "char" | "signed char" | "unsigned char" => return true,
+            name if !name.contains(' ') && !name.contains('*') => match typedefs.get(name) {
+                Some(next) => spelled = words(next),
+                None => return false,
+            },
+            _ => return false,
+        }
+    }
+    false
+}
+
+/// Card FQ-64: whether a destination (casts stripped) names a member or
+/// element sub-object (`p->buf`, `a[i]`, `&p->m`, `&a[i]`): a write there is
+/// not a whole-object write of an enclosing record's other members.
+pub(super) fn is_sub_object(target: &serde_json::Value) -> bool {
+    use super::ast::kids;
+    use super::walk::strip;
+    use crate::typed_c_ast::kind;
+    let target = strip(target);
+    match kind(target) {
+        "MemberExpr" | "ArraySubscriptExpr" => true,
+        "UnaryOperator" if target["opcode"] == "&" => kids(target)
+            .next()
+            .is_some_and(|inner| matches!(kind(strip(inner)), "MemberExpr" | "ArraySubscriptExpr")),
+        _ => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -287,6 +287,13 @@ pub struct MemberStore {
     pub member: String,
     pub function: String,
     pub line: usize,
+    /// Card FQ-64 (NULL-MEMBER-WHOLE-OBJECT-WRITES): `assignment` (an
+    /// assignment or compound update), `initializer` (an initializer list)
+    /// or `whole-object` (a struct assignment of a `struct TAG` lvalue or a
+    /// typed fill or copy of one: examined, never proved). Written only for
+    /// `whole-object`, so the other records keep their bytes.
+    #[serde(skip_serializing_if = "kind_is_implicit")]
+    pub kind: &'static str,
     /// The stored value's check class (`proved`, `moved`, `candidate`,
     /// `violation`, ...): the store keeps the declaration only when it is
     /// discharged.
@@ -297,6 +304,29 @@ pub struct MemberStore {
     /// value's proof rests on (absent when none).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub relies: Vec<String>,
+}
+
+fn kind_is_implicit(kind: &&'static str) -> bool {
+    *kind != WHOLE_OBJECT
+}
+
+/// Card FQ-64: the store kind of a whole-object write (rules 14t and 14x).
+pub(super) const WHOLE_OBJECT: &str = "whole-object";
+
+/// Card FQ-64 (NULL-MEMBER-WHOLE-OBJECT-WRITES): a whole-object write the
+/// walk cannot attribute to a declared or stable member: a fill or copy
+/// (`memset`, `memcpy`, ...) whose destination, casts stripped, is a pointer
+/// to no record (`void *`, `char *`, ...) and not a member or element
+/// sub-object, in a unit that completes a record carrying a declared or
+/// stable member. Sized only: it decides nothing, and the declarations it
+/// may reach stay premised (`construction`, `whole-object`).
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct UntypedWrite {
+    pub function: String,
+    pub line: usize,
+    pub callee: String,
+    /// The destination's type, casts stripped, as Clang spells it.
+    pub destination: String,
 }
 
 /// Card NULL-CANDIDATE-TRIAGE (rule 14v): a pointer actual of a call to a
@@ -409,6 +439,8 @@ pub(super) struct Walked {
     pub(super) external_calls: Vec<ExternalCall>,
     /// Card NULL-MEMBER-INVARIANT-SCOPE: stores to stable members.
     pub(super) stable_stores: Vec<StableStore>,
+    /// Card FQ-64: whole-object writes through an untyped pointer.
+    pub(super) untyped_writes: Vec<UntypedWrite>,
     /// The function's returns, joined (for a declared result's check).
     pub(super) returns_null_on_a_path: bool,
     /// Card OTEL-PROTO-NULL-CONDITIONAL-READING: the formal positions whose
@@ -446,6 +478,8 @@ pub(super) struct Walker<'a> {
     /// pointee struct tag, and the stores to stable members.
     pointee: BTreeMap<String, String>,
     stable_stores: BTreeMap<(usize, String), StableStore>,
+    /// Card FQ-64: whole-object writes through an untyped pointer.
+    untyped_writes: BTreeMap<usize, UntypedWrite>,
     /// Card NULL-COUNT-GUARD (rule 105): the unsigned
     /// integer locals and formals whose address is never taken.
     counts: BTreeSet<String>,
@@ -459,7 +493,7 @@ pub(super) fn node_key(node: &Value) -> String {
         .unwrap_or_else(|| format!("@{}", node["o"]))
 }
 
-fn strip(node: &Value) -> &Value {
+pub(super) fn strip(node: &Value) -> &Value {
     let mut node = node;
     while matches!(
         kind(node),
@@ -619,6 +653,7 @@ impl<'a> Walker<'a> {
             external_calls: BTreeMap::new(),
             pointee,
             stable_stores: BTreeMap::new(),
+            untyped_writes: BTreeMap::new(),
             counts,
         };
         let mut state = State {
@@ -761,6 +796,7 @@ impl<'a> Walker<'a> {
             member_stores: walker.member_stores.into_values().collect(),
             external_calls: walker.external_calls.into_values().collect(),
             stable_stores: walker.stable_stores.into_values().collect(),
+            untyped_writes: walker.untyped_writes.into_values().collect(),
             returns_null_on_a_path,
             wellformed_consulted: walker.cond.consulted,
             wellformed_undischarged: walker.cond.undischarged,
@@ -1305,13 +1341,27 @@ impl<'a> Walker<'a> {
     }
 
     /// Card NULL-CANDIDATE-TRIAGE: record a store of `value` to the declared
-    /// member `member` at `node`.
-    fn member_store(&mut self, node: &Value, member: String, value: &Nullness, state: &State) {
+    /// member `member` at `node`, of kind `store_kind` (card FQ-64: a
+    /// whole-object write is examined and never proved, as for rule 14x).
+    fn member_store(
+        &mut self,
+        node: &Value,
+        member: String,
+        store_kind: &'static str,
+        value: &Nullness,
+        state: &State,
+    ) {
         if !self.recording || !state.live {
             return;
         }
         let id = self.site(node);
-        let outcome = core::check(value, false);
+        let outcome = if store_kind == WHOLE_OBJECT {
+            Outcome::Candidate(BTreeSet::from([Source::Other(
+                "a whole-object write".into(),
+            )]))
+        } else {
+            core::check(value, false)
+        };
         let sources = match &outcome {
             Outcome::Candidate(sources) => sources.iter().map(Source::render).collect(),
             _ => Vec::new(),
@@ -1321,6 +1371,7 @@ impl<'a> Walker<'a> {
             member,
             function: self.function.clone(),
             line: self.line(node),
+            kind: store_kind,
             outcome: outcome.class(),
             sources,
             relies,
@@ -1405,6 +1456,38 @@ impl<'a> Walker<'a> {
             .collect()
     }
 
+    /// Card FQ-64 (NULL-MEMBER-WHOLE-OBJECT-WRITES): rule 14t's declared
+    /// members (in force) of a `struct TAG` type spelling (not a pointer).
+    fn declared_fields_of(&self, spelled: &str) -> Vec<String> {
+        if self.env.members.is_empty() {
+            return Vec::new();
+        }
+        let Some(tag) = record_tag(self.env.unit, spelled, false) else {
+            return Vec::new();
+        };
+        self.env
+            .members
+            .iter()
+            .filter(|((t, _), m)| *t == tag && m.held.is_none())
+            .map(|((t, f), _)| format!("{t}.{f}"))
+            .collect()
+    }
+
+    /// Card FQ-64: whether the unit completes a record carrying a declared
+    /// or stable member in force (only then are untyped writes sized).
+    fn sizes_untyped_writes(&self) -> bool {
+        let completes = |tag: &String| self.env.unit.records.contains_key(tag);
+        self.env
+            .members
+            .iter()
+            .any(|((t, _), m)| m.held.is_none() && completes(t))
+            || self
+                .env
+                .stable
+                .iter()
+                .any(|((t, _), m)| m.held.is_none() && completes(t))
+    }
+
     /// Card NULL-MEMBER-INVARIANT-SCOPE (rule 14x): record a store of
     /// `value` to the stable member `member` at `node`, of kind `kind`.
     fn stable_store(
@@ -1419,7 +1502,7 @@ impl<'a> Walker<'a> {
             return;
         }
         let id = self.site(node);
-        let outcome = if store_kind == "whole-object" {
+        let outcome = if store_kind == WHOLE_OBJECT {
             Outcome::Candidate(BTreeSet::from([Source::Other(
                 "a whole-object write".into(),
             )]))
@@ -1461,7 +1544,15 @@ impl<'a> Walker<'a> {
         self.cond_store(lhs, place.as_ref(), state);
         if let Some(member) = self.declared_member(lhs) {
             let at = strip(lhs);
-            self.member_store(at, member, &value.null, state);
+            self.member_store(at, member, "assignment", &value.null, state);
+        } else if !is_pointer(ty(lhs)) {
+            // Card FQ-64 (NULL-MEMBER-WHOLE-OBJECT-WRITES): a struct
+            // assignment of a record with a declared member is a whole-object
+            // store of each, as for a stable member (rule 14x).
+            for member in self.declared_fields_of(ty(lhs)) {
+                let at = strip(lhs);
+                self.member_store(at, member, WHOLE_OBJECT, &value.null, state);
+            }
         }
         // Card NULL-MEMBER-INVARIANT-SCOPE (rule 14x): a store to a stable
         // member of an existing object; a struct assignment of a record
@@ -1472,7 +1563,7 @@ impl<'a> Walker<'a> {
         } else if !is_pointer(ty(lhs)) {
             for member in self.stable_fields_of(ty(lhs)) {
                 let at = strip(lhs);
-                self.stable_store(at, member, "whole-object", &value.null, state);
+                self.stable_store(at, member, WHOLE_OBJECT, &value.null, state);
             }
         }
         match place {
@@ -1734,7 +1825,7 @@ impl<'a> Walker<'a> {
                 Some((_, value)) => value.null.clone(),
                 None => Nullness::maybe(Source::Other("an initializer list".into())),
             };
-            self.member_store(node, member, &null, state);
+            self.member_store(node, member, "initializer", &null, state);
         }
         // Card NULL-MEMBER-INVARIANT-SCOPE (rule 14x): an initializer list
         // writes a fresh object: each stable member's store is recorded and
@@ -2153,23 +2244,63 @@ impl<'a> Walker<'a> {
             && scope::is_object_fill(callee_name)
             && let Some(destination) = arguments.first()
         {
+            // Card FQ-64: every pointer type along the cast chain names the
+            // object written (`memcpy((struct S *)p, ...)` writes a
+            // `struct S`), so each one's members are attributed.
             let mut target = strip(destination);
-            while matches!(kind(target), "ImplicitCastExpr" | "CStyleCastExpr")
-                && let Some(inner) = kids(target).next()
-            {
-                target = strip(inner);
-            }
-            let spelled = ty(target).trim().to_owned();
-            if let Some(pointee) = spelled.strip_suffix('*') {
-                for member in self.stable_fields_of(pointee.trim()) {
-                    self.stable_store(
-                        node,
-                        member,
-                        "whole-object",
-                        &Nullness::maybe(Source::Other("a whole-object write".into())),
-                        state,
-                    );
+            let mut pointees = Vec::new();
+            loop {
+                if let Some(pointee) = ty(target).trim().strip_suffix('*') {
+                    pointees.push(pointee.trim().to_owned());
                 }
+                match kids(target).next() {
+                    Some(inner)
+                        if matches!(kind(target), "ImplicitCastExpr" | "CStyleCastExpr") =>
+                    {
+                        target = strip(inner);
+                    }
+                    _ => break,
+                }
+            }
+            let whole = Nullness::maybe(Source::Other("a whole-object write".into()));
+            let stable = pointees
+                .iter()
+                .flat_map(|p| self.stable_fields_of(p))
+                .collect::<BTreeSet<_>>();
+            for member in stable {
+                self.stable_store(node, member, WHOLE_OBJECT, &whole, state);
+            }
+            // Card FQ-64 (NULL-MEMBER-WHOLE-OBJECT-WRITES): and of each
+            // declared member (rule 14t).
+            let declared = pointees
+                .iter()
+                .flat_map(|p| self.declared_fields_of(p))
+                .collect::<BTreeSet<_>>();
+            for member in declared {
+                self.member_store(node, member, WHOLE_OBJECT, &whole, state);
+            }
+            // Card FQ-64: a fill or copy whose destination names no record
+            // at any cast and is an untyped pointer (not a member or element
+            // sub-object) is sized.
+            let spelled = ty(target).trim().to_owned();
+            if self.recording
+                && state.live
+                && let Some(pointee) = spelled.strip_suffix('*')
+                && scope::is_untyped_pointee(pointee, &self.env.unit.typedefs)
+                && pointees
+                    .iter()
+                    .all(|p| record_tag(self.env.unit, p, false).is_none())
+                && !scope::is_sub_object(target)
+                && self.sizes_untyped_writes()
+            {
+                let id = self.site(node);
+                let record = UntypedWrite {
+                    function: self.function.clone(),
+                    line: self.line(node),
+                    callee: callee_name.clone(),
+                    destination: spelled.clone(),
+                };
+                self.untyped_writes.entry(id).or_insert(record);
             }
         }
         // Card NULL-CANDIDATE-TRIAGE (rule 14v): the pointer actuals of a

@@ -95,7 +95,8 @@ pub struct Tally {
     pub failed: usize,
     /// A stable member's initializer lists (fresh objects).
     pub fresh: usize,
-    /// A stable member's whole-object writes.
+    /// Whole-object writes (a stable member's; since card FQ-64 a declared
+    /// member's too).
     pub whole_object: usize,
     /// Up to 25 failures, for the reader.
     pub failures: Vec<Value>,
@@ -108,6 +109,25 @@ fn rests_on(store: &Value, withdrawn: &BTreeSet<String>) -> bool {
         .flatten()
         .filter_map(Value::as_str)
         .any(|d| withdrawn.contains(d))
+}
+
+/// Card FQ-64 (NULL-MEMBER-WHOLE-OBJECT-WRITES): how the fold counts one
+/// store of `key` (`member_stores`, rule 14t, or `stable_stores`, rule 14x)
+/// of `kind` with check class `outcome`, `relied` when its proof rests on a
+/// withdrawn declaration: (examined, fails). A stable member's initializer
+/// list writes a fresh object and is not examined; every other store is,
+/// and fails unless discharged and resting on nothing withdrawn. A
+/// whole-object write is never discharged (the walk records it a
+/// candidate), and this check does not depend on that: it fails here
+/// whatever its outcome. `QCore.NullMemberWholeObject.fails`, bound by the
+/// `decision-vectors/1` rows of `tests/vectors/null_member_whole_object.vectors.json`.
+#[must_use]
+pub fn store_counts(key: &str, kind: &str, outcome: &str, relied: bool) -> (bool, bool) {
+    if kind == "initializer" && key == "stable_stores" {
+        return (false, false);
+    }
+    let discharged = matches!(outcome, "proved" | "moved" | "excluded");
+    (true, kind == "whole-object" || !discharged || relied)
 }
 
 /// Count the stores of `key` (`member_stores` or `stable_stores`) under the
@@ -124,7 +144,10 @@ pub fn tally(
             let member = store["member"].as_str().unwrap_or("").to_owned();
             let entry = out.entry(member).or_default();
             let kind = store["kind"].as_str().unwrap_or("assignment");
-            if kind == "initializer" && key == "stable_stores" {
+            let outcome = store["outcome"].as_str().unwrap_or("");
+            let relied = rests_on(store, withdrawn);
+            let (examined, fails) = store_counts(key, kind, outcome, relied);
+            if !examined {
                 entry.fresh += 1;
                 continue;
             }
@@ -132,9 +155,7 @@ pub fn tally(
                 entry.whole_object += 1;
             }
             entry.examined += 1;
-            let outcome = store["outcome"].as_str().unwrap_or("");
-            let relied = rests_on(store, withdrawn);
-            if !matches!(outcome, "proved" | "moved" | "excluded") || relied {
+            if fails {
                 entry.failed += 1;
                 if entry.failures.len() < 25 {
                     let mut failure = json!({
@@ -146,7 +167,10 @@ pub fn tally(
                         "outcome": if relied { "proved-by-a-withdrawn-declaration" } else { outcome },
                         "sources": store["sources"],
                     });
-                    if key == "stable_stores" {
+                    // Card FQ-64: a declared member's failure names its kind
+                    // only for a whole-object write (the others keep their
+                    // bytes).
+                    if key == "stable_stores" || kind == "whole-object" {
                         failure["kind"] = json!(kind);
                     }
                     entry.failures.push(failure);
@@ -209,6 +233,60 @@ pub(crate) fn premise_list(record: &mut Value, premises: Option<&Vec<(String, St
     }
 }
 
+/// Card FQ-64 (NULL-MEMBER-WHOLE-OBJECT-WRITES): the run's fills and copies
+/// through an untyped pointer (`void *`, a character pointer) in the units
+/// that complete a record with a declared or stable member, sized: the
+/// count, the units, the counts by callee and by destination type, and up to
+/// 50 sites. `Value::Null` when there are none. They decide nothing: a
+/// declaration such a write may reach stays premised (`construction` for
+/// rule 14t, `whole-object` for rule 14x).
+#[must_use]
+pub fn untyped_writes(evidence: &[Value]) -> Value {
+    let mut count = 0usize;
+    let mut units = 0usize;
+    let mut by_callee: BTreeMap<String, usize> = BTreeMap::new();
+    let mut by_destination: BTreeMap<String, usize> = BTreeMap::new();
+    let mut sites = Vec::new();
+    for unit in evidence {
+        let writes = unit["untyped_whole_object_writes"]
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or_default();
+        if writes.is_empty() {
+            continue;
+        }
+        units += 1;
+        for write in writes {
+            count += 1;
+            let callee = write["callee"].as_str().unwrap_or("?").to_owned();
+            let destination = write["destination"].as_str().unwrap_or("?").to_owned();
+            *by_callee.entry(callee).or_default() += 1;
+            *by_destination.entry(destination).or_default() += 1;
+            if sites.len() < 50 {
+                sites.push(json!({
+                    "library": unit["library"],
+                    "file": unit["file"],
+                    "function": write["function"],
+                    "line": write["line"],
+                    "callee": write["callee"],
+                    "destination": write["destination"],
+                }));
+            }
+        }
+    }
+    if count == 0 {
+        return Value::Null;
+    }
+    json!({
+        "meaning": "fills and copies whose destination, casts stripped, is an untyped pointer (not a member or element sub-object), in units completing a record with a declared or stable member: they may reach such a record, so its declaration stays premised (rule 14t `construction`, rule 14x `whole-object`); sized only, deciding nothing",
+        "count": count,
+        "units": units,
+        "by_callee": by_callee,
+        "by_destination": by_destination,
+        "sites": sites,
+    })
+}
+
 /// The fold's `stable_declarations` and `scope_declarations` sections.
 #[must_use]
 pub fn sections(
@@ -261,6 +339,135 @@ pub fn sections(
 mod tests {
     use super::*;
     use qcore_contract::bounds_contract::load_bounds_contract_sources;
+
+    /// Card FQ-64: single-source binding of
+    /// `QCore.NullMemberWholeObject.count` to [`store_counts`], and through
+    /// [`tally`] (one store of each row, for the row's clause).
+    #[test]
+    fn null_member_whole_object_decision_vectors_hold() {
+        let vf = crate::linker_parity::decision_vectors::VectorFile::from_json(include_str!(
+            "../tests/vectors/null_member_whole_object.vectors.json"
+        ));
+        let mut harness = vf.harness();
+        harness.assert_table(
+            "store",
+            |row| {
+                let key = match row.str("clause") {
+                    "member" => "member_stores",
+                    "stable" => "stable_stores",
+                    other => panic!("unknown Clause `{other}`"),
+                };
+                let kind = match row.str("kind") {
+                    "assignment" => "assignment",
+                    "initializer" => "initializer",
+                    "wholeObject" => "whole-object",
+                    other => panic!("unknown Kind `{other}`"),
+                };
+                let outcome = row.str("outcome");
+                let relied = row.bool("relied");
+                let label = match store_counts(key, kind, outcome, relied) {
+                    (false, _) => "notExamined",
+                    (true, false) => "kept",
+                    (true, true) => "failed",
+                };
+                // The fold's tally counts the same store the same way.
+                let mut store = json!({"member": "S.next", "function": "g", "line": 1,
+                    "kind": kind, "outcome": outcome});
+                if relied {
+                    store["relies"] = json!(["member:T.owner"]);
+                }
+                let unit = json!({"library": "l", "file": "a.c", key: [store]});
+                let withdrawn = BTreeSet::from(["member:T.owner".to_owned()]);
+                let t = tally(&[unit], key, &withdrawn)
+                    .remove("S.next")
+                    .unwrap_or_default();
+                let counted = match (t.examined, t.failed, t.fresh) {
+                    (0, 0, 1) => "notExamined",
+                    (1, 0, 0) => "kept",
+                    (1, 1, 0) => "failed",
+                    other => panic!("unexpected tally {other:?}"),
+                };
+                assert_eq!(counted, label, "{}", row.id);
+                assert_eq!(
+                    t.whole_object,
+                    usize::from(kind == "whole-object" && label != "notExamined")
+                );
+                label.to_owned()
+            },
+            |row| row.expected_str().to_owned(),
+        );
+        harness.finish();
+    }
+
+    /// Card FQ-64 (NULL-MEMBER-WHOLE-OBJECT-WRITES): a whole-object write of
+    /// a declared member withdraws it (rule 14t), its record names the
+    /// write, and a row resting on the member is demoted; without one the
+    /// record keeps its bytes.
+    #[test]
+    fn a_whole_object_write_withdraws_a_declared_member_and_demotes_its_row() {
+        let unit = json!({"library": "l", "file": "a.c", "external_calls": [], "definitions": [],
+            "stable_stores": [],
+            "member_stores": [{"member": "T.owner", "function": "h", "line": 3, "outcome": "proved"},
+                              {"member": "T.owner", "function": "c", "line": 7, "kind": "whole-object",
+                               "outcome": "candidate", "sources": ["a whole-object write"]}]});
+        let declarations = declarations(&environment());
+        let withdrawn = withdrawals(std::slice::from_ref(&unit), &declarations, &BTreeSet::new());
+        assert!(withdrawn.contains("member:T.owner"), "{withdrawn:?}");
+        let mut rows = vec![row(
+            json!([{"id": 0, "line": 4, "subject": "t->owner", "outcome": "proved", "proofs": ["result:member:T.owner"]}]),
+            json!(["member:T.owner"]),
+        )];
+        let section =
+            crate::null_fold::fold(&mut rows, std::slice::from_ref(&unit), &environment());
+        assert_eq!(rows[0]["null"]["verdict"], "Unknown");
+        let record = &section["member_declarations"]["T.owner"];
+        assert_eq!(record["standing"], "withdrawn");
+        assert_eq!(record["stores_examined"], 2);
+        assert_eq!(record["stores_not_proved"], 1);
+        assert_eq!(record["whole_object_stores"], 1);
+        assert_eq!(record["failures"][0]["kind"], "whole-object");
+        assert!(section.get("untyped_whole_object_writes").is_none());
+        // Without the whole-object write: kept, and no new key.
+        let assignment_only = json!({"library": "l", "file": "a.c", "external_calls": [], "definitions": [],
+            "stable_stores": [],
+            "member_stores": [{"member": "T.owner", "function": "h", "line": 3, "outcome": "proved"}]});
+        let mut rows = vec![row(
+            json!([{"id": 0, "line": 4, "subject": "t->owner", "outcome": "proved", "proofs": ["result:member:T.owner"]}]),
+            json!(["member:T.owner"]),
+        )];
+        let section = crate::null_fold::fold(&mut rows, &[assignment_only], &environment());
+        assert_eq!(rows[0]["null"]["verdict"], "Safe");
+        let record = &section["member_declarations"]["T.owner"];
+        assert_eq!(record["standing"], "partly-validated");
+        assert!(record.get("whole_object_stores").is_none(), "{record}");
+    }
+
+    /// Card FQ-64: untyped writes are sized and move nothing.
+    #[test]
+    fn untyped_writes_are_sized_and_move_nothing() {
+        let unit = json!({"library": "l", "file": "a.c", "external_calls": [], "definitions": [],
+            "stable_stores": [],
+            "member_stores": [{"member": "T.owner", "function": "h", "line": 3, "outcome": "proved"}],
+            "untyped_whole_object_writes": [
+                {"function": "raw", "line": 9, "callee": "memset", "destination": "void *"},
+                {"function": "raw", "line": 10, "callee": "memcpy", "destination": "char *"}]});
+        let mut rows = vec![row(
+            json!([{"id": 0, "line": 4, "subject": "t->owner", "outcome": "proved", "proofs": ["result:member:T.owner"]}]),
+            json!(["member:T.owner"]),
+        )];
+        let section = crate::null_fold::fold(&mut rows, &[unit], &environment());
+        assert_eq!(rows[0]["null"]["verdict"], "Safe");
+        assert_eq!(
+            section["member_declarations"]["T.owner"]["standing"],
+            "partly-validated"
+        );
+        let sized = &section["untyped_whole_object_writes"];
+        assert_eq!(sized["count"], 2);
+        assert_eq!(sized["units"], 1);
+        assert_eq!(sized["by_callee"]["memset"], 1);
+        assert_eq!(sized["by_destination"]["char *"], 1);
+        assert_eq!(sized["sites"][0]["function"], "raw");
+    }
 
     fn environment() -> BoundsContracts {
         load_bounds_contract_sources(&BTreeMap::from([(

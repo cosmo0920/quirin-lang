@@ -1,0 +1,639 @@
+{
+  "lean_audit": "AuditNullMemberWholeObject.lean",
+  "lean_module": "QCore.NullMemberWholeObject",
+  "module": "null_member_whole_object",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Clause",
+          "name": "clause"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Kind",
+          "name": "kind"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Outcome",
+          "name": "outcome"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "relied"
+        }
+      ],
+      "lean_fn": "count",
+      "lean_output_type": "Count",
+      "name": "store",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "kept",
+          "id": "member_assignment_proved_free",
+          "input": {
+            "clause": "member",
+            "kind": "assignment",
+            "outcome": "proved",
+            "relied": false
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "member_assignment_proved_relied",
+          "input": {
+            "clause": "member",
+            "kind": "assignment",
+            "outcome": "proved",
+            "relied": true
+          }
+        },
+        {
+          "expected": "kept",
+          "id": "member_assignment_moved_free",
+          "input": {
+            "clause": "member",
+            "kind": "assignment",
+            "outcome": "moved",
+            "relied": false
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "member_assignment_moved_relied",
+          "input": {
+            "clause": "member",
+            "kind": "assignment",
+            "outcome": "moved",
+            "relied": true
+          }
+        },
+        {
+          "expected": "kept",
+          "id": "member_assignment_excluded_free",
+          "input": {
+            "clause": "member",
+            "kind": "assignment",
+            "outcome": "excluded",
+            "relied": false
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "member_assignment_excluded_relied",
+          "input": {
+            "clause": "member",
+            "kind": "assignment",
+            "outcome": "excluded",
+            "relied": true
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "member_assignment_candidate_free",
+          "input": {
+            "clause": "member",
+            "kind": "assignment",
+            "outcome": "candidate",
+            "relied": false
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "member_assignment_candidate_relied",
+          "input": {
+            "clause": "member",
+            "kind": "assignment",
+            "outcome": "candidate",
+            "relied": true
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "member_assignment_violation_free",
+          "input": {
+            "clause": "member",
+            "kind": "assignment",
+            "outcome": "violation",
+            "relied": false
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "member_assignment_violation_relied",
+          "input": {
+            "clause": "member",
+            "kind": "assignment",
+            "outcome": "violation",
+            "relied": true
+          }
+        },
+        {
+          "expected": "kept",
+          "id": "member_initializer_proved_free",
+          "input": {
+            "clause": "member",
+            "kind": "initializer",
+            "outcome": "proved",
+            "relied": false
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "member_initializer_proved_relied",
+          "input": {
+            "clause": "member",
+            "kind": "initializer",
+            "outcome": "proved",
+            "relied": true
+          }
+        },
+        {
+          "expected": "kept",
+          "id": "member_initializer_moved_free",
+          "input": {
+            "clause": "member",
+            "kind": "initializer",
+            "outcome": "moved",
+            "relied": false
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "member_initializer_moved_relied",
+          "input": {
+            "clause": "member",
+            "kind": "initializer",
+            "outcome": "moved",
+            "relied": true
+          }
+        },
+        {
+          "expected": "kept",
+          "id": "member_initializer_excluded_free",
+          "input": {
+            "clause": "member",
+            "kind": "initializer",
+            "outcome": "excluded",
+            "relied": false
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "member_initializer_excluded_relied",
+          "input": {
+            "clause": "member",
+            "kind": "initializer",
+            "outcome": "excluded",
+            "relied": true
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "member_initializer_candidate_free",
+          "input": {
+            "clause": "member",
+            "kind": "initializer",
+            "outcome": "candidate",
+            "relied": false
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "member_initializer_candidate_relied",
+          "input": {
+            "clause": "member",
+            "kind": "initializer",
+            "outcome": "candidate",
+            "relied": true
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "member_initializer_violation_free",
+          "input": {
+            "clause": "member",
+            "kind": "initializer",
+            "outcome": "violation",
+            "relied": false
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "member_initializer_violation_relied",
+          "input": {
+            "clause": "member",
+            "kind": "initializer",
+            "outcome": "violation",
+            "relied": true
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "member_whole_object_proved_free",
+          "input": {
+            "clause": "member",
+            "kind": "wholeObject",
+            "outcome": "proved",
+            "relied": false
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "member_whole_object_proved_relied",
+          "input": {
+            "clause": "member",
+            "kind": "wholeObject",
+            "outcome": "proved",
+            "relied": true
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "member_whole_object_moved_free",
+          "input": {
+            "clause": "member",
+            "kind": "wholeObject",
+            "outcome": "moved",
+            "relied": false
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "member_whole_object_moved_relied",
+          "input": {
+            "clause": "member",
+            "kind": "wholeObject",
+            "outcome": "moved",
+            "relied": true
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "member_whole_object_excluded_free",
+          "input": {
+            "clause": "member",
+            "kind": "wholeObject",
+            "outcome": "excluded",
+            "relied": false
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "member_whole_object_excluded_relied",
+          "input": {
+            "clause": "member",
+            "kind": "wholeObject",
+            "outcome": "excluded",
+            "relied": true
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "member_whole_object_candidate_free",
+          "input": {
+            "clause": "member",
+            "kind": "wholeObject",
+            "outcome": "candidate",
+            "relied": false
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "member_whole_object_candidate_relied",
+          "input": {
+            "clause": "member",
+            "kind": "wholeObject",
+            "outcome": "candidate",
+            "relied": true
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "member_whole_object_violation_free",
+          "input": {
+            "clause": "member",
+            "kind": "wholeObject",
+            "outcome": "violation",
+            "relied": false
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "member_whole_object_violation_relied",
+          "input": {
+            "clause": "member",
+            "kind": "wholeObject",
+            "outcome": "violation",
+            "relied": true
+          }
+        },
+        {
+          "expected": "kept",
+          "id": "stable_assignment_proved_free",
+          "input": {
+            "clause": "stable",
+            "kind": "assignment",
+            "outcome": "proved",
+            "relied": false
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "stable_assignment_proved_relied",
+          "input": {
+            "clause": "stable",
+            "kind": "assignment",
+            "outcome": "proved",
+            "relied": true
+          }
+        },
+        {
+          "expected": "kept",
+          "id": "stable_assignment_moved_free",
+          "input": {
+            "clause": "stable",
+            "kind": "assignment",
+            "outcome": "moved",
+            "relied": false
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "stable_assignment_moved_relied",
+          "input": {
+            "clause": "stable",
+            "kind": "assignment",
+            "outcome": "moved",
+            "relied": true
+          }
+        },
+        {
+          "expected": "kept",
+          "id": "stable_assignment_excluded_free",
+          "input": {
+            "clause": "stable",
+            "kind": "assignment",
+            "outcome": "excluded",
+            "relied": false
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "stable_assignment_excluded_relied",
+          "input": {
+            "clause": "stable",
+            "kind": "assignment",
+            "outcome": "excluded",
+            "relied": true
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "stable_assignment_candidate_free",
+          "input": {
+            "clause": "stable",
+            "kind": "assignment",
+            "outcome": "candidate",
+            "relied": false
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "stable_assignment_candidate_relied",
+          "input": {
+            "clause": "stable",
+            "kind": "assignment",
+            "outcome": "candidate",
+            "relied": true
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "stable_assignment_violation_free",
+          "input": {
+            "clause": "stable",
+            "kind": "assignment",
+            "outcome": "violation",
+            "relied": false
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "stable_assignment_violation_relied",
+          "input": {
+            "clause": "stable",
+            "kind": "assignment",
+            "outcome": "violation",
+            "relied": true
+          }
+        },
+        {
+          "expected": "notExamined",
+          "id": "stable_initializer_proved_free",
+          "input": {
+            "clause": "stable",
+            "kind": "initializer",
+            "outcome": "proved",
+            "relied": false
+          }
+        },
+        {
+          "expected": "notExamined",
+          "id": "stable_initializer_proved_relied",
+          "input": {
+            "clause": "stable",
+            "kind": "initializer",
+            "outcome": "proved",
+            "relied": true
+          }
+        },
+        {
+          "expected": "notExamined",
+          "id": "stable_initializer_moved_free",
+          "input": {
+            "clause": "stable",
+            "kind": "initializer",
+            "outcome": "moved",
+            "relied": false
+          }
+        },
+        {
+          "expected": "notExamined",
+          "id": "stable_initializer_moved_relied",
+          "input": {
+            "clause": "stable",
+            "kind": "initializer",
+            "outcome": "moved",
+            "relied": true
+          }
+        },
+        {
+          "expected": "notExamined",
+          "id": "stable_initializer_excluded_free",
+          "input": {
+            "clause": "stable",
+            "kind": "initializer",
+            "outcome": "excluded",
+            "relied": false
+          }
+        },
+        {
+          "expected": "notExamined",
+          "id": "stable_initializer_excluded_relied",
+          "input": {
+            "clause": "stable",
+            "kind": "initializer",
+            "outcome": "excluded",
+            "relied": true
+          }
+        },
+        {
+          "expected": "notExamined",
+          "id": "stable_initializer_candidate_free",
+          "input": {
+            "clause": "stable",
+            "kind": "initializer",
+            "outcome": "candidate",
+            "relied": false
+          }
+        },
+        {
+          "expected": "notExamined",
+          "id": "stable_initializer_candidate_relied",
+          "input": {
+            "clause": "stable",
+            "kind": "initializer",
+            "outcome": "candidate",
+            "relied": true
+          }
+        },
+        {
+          "expected": "notExamined",
+          "id": "stable_initializer_violation_free",
+          "input": {
+            "clause": "stable",
+            "kind": "initializer",
+            "outcome": "violation",
+            "relied": false
+          }
+        },
+        {
+          "expected": "notExamined",
+          "id": "stable_initializer_violation_relied",
+          "input": {
+            "clause": "stable",
+            "kind": "initializer",
+            "outcome": "violation",
+            "relied": true
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "stable_whole_object_proved_free",
+          "input": {
+            "clause": "stable",
+            "kind": "wholeObject",
+            "outcome": "proved",
+            "relied": false
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "stable_whole_object_proved_relied",
+          "input": {
+            "clause": "stable",
+            "kind": "wholeObject",
+            "outcome": "proved",
+            "relied": true
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "stable_whole_object_moved_free",
+          "input": {
+            "clause": "stable",
+            "kind": "wholeObject",
+            "outcome": "moved",
+            "relied": false
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "stable_whole_object_moved_relied",
+          "input": {
+            "clause": "stable",
+            "kind": "wholeObject",
+            "outcome": "moved",
+            "relied": true
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "stable_whole_object_excluded_free",
+          "input": {
+            "clause": "stable",
+            "kind": "wholeObject",
+            "outcome": "excluded",
+            "relied": false
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "stable_whole_object_excluded_relied",
+          "input": {
+            "clause": "stable",
+            "kind": "wholeObject",
+            "outcome": "excluded",
+            "relied": true
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "stable_whole_object_candidate_free",
+          "input": {
+            "clause": "stable",
+            "kind": "wholeObject",
+            "outcome": "candidate",
+            "relied": false
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "stable_whole_object_candidate_relied",
+          "input": {
+            "clause": "stable",
+            "kind": "wholeObject",
+            "outcome": "candidate",
+            "relied": true
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "stable_whole_object_violation_free",
+          "input": {
+            "clause": "stable",
+            "kind": "wholeObject",
+            "outcome": "violation",
+            "relied": false
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "stable_whole_object_violation_relied",
+          "input": {
+            "clause": "stable",
+            "kind": "wholeObject",
+            "outcome": "violation",
+            "relied": true
+          }
+        }
+      ]
+    }
+  ]
+}
