@@ -159,7 +159,30 @@ guard), `crates/qcore-c-gateway/Cargo.toml` (`[features]`), and the generated
 
 ## 4. Gate
 
-GATE_TABLE
+Scoped card gate on `f3df92cc9` (the implementation and parity commits plus the
+report skeleton; the later commit adds only the census artifacts and records):
+`sh private/toolchain/env.sh python3 scripts/gate_scope.py --base 04699617c --out private/gate`,
+**exit 0, 9 of 9 steps passed** (worktree-private log directory `private/gate/`).
+
+| step | exit | counts |
+|---|---:|---|
+| submodules, provider-lock | 0 / 0 | 1 submodule |
+| fmt, clippy (`--all-targets -D warnings`) | 0 / 0 | |
+| lean (all; `proof/QCore.lean` changed) | 0 | 694 audits |
+| python (`unittest discover -s scripts/tests`) | 0 | 938 tests |
+| rust-suite | 0 | 11,528 passed, 0 failed, 27 ignored, 847 summaries (6 h 14 min, most of it spent queued behind this card's own census audit) |
+| reevaluation_probe, reevaluation_followup | 0 / 0 | |
+
+Outside the gate, on the same tree:
+
+- `cargo clippy -p qcore-c-gateway --all-targets [--features release-premise-census] -- -D warnings`: exit 0 / 0.
+- `cargo test -p qcore-c-gateway --features indirect-census[,release-premise-census] --lib` (filtered to `census_sink_inventory release_site_premises`): exit 0 / 0, 1 and 10 passed.
+- `cargo clippy --target x86_64-pc-windows-msvc -p qcore-c-gateway --all-targets -- -D warnings`: exit 0.
+- `gate_lean.py` on the new module and its audit: exit 0, 13 `#print axioms`, `propext` only.
+- `gen_decision_vectors.py --check`: exit 0.
+- LLP64 scan over the diff: 0 counted, 0 found (no C fixture text).
+- `apply_amendments.py --check`: exit 0.
+- `check_report_hygiene.py`: exit 0.
 
 ## 5. Reproduction
 
