@@ -1,0 +1,17 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "FQ-65",
+  "base": "04699617c",
+  "measured_tip": "d159ac440",
+  "profiles": [],
+  "increment_paragraph": "**FQ-65 (2026-12-16, base `04699617c`; [report](../../reports/fq-65-release-site-premises-partially-instrume/README.md)).** Census pending.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "RELEASE-SITE-PREMISES-PARTIALLY-INSTRUMENTED",
+      "operation": "retire",
+      "why": "pending",
+      "source": "docs/reports/fq-65-release-site-premises-partially-instrume/README.md"
+    }
+  ]
+}
