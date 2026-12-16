@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1115
+  "named_followups": 1114
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -6829,11 +6829,11 @@
   "note": "providers/ is a separate Cargo workspace, excluded from the core workspace; P01 verified empirically that the core workspace builds and passes its full suite with providers/ moved out of the tree."
  },
  "validation": {
-  "note": "Landing integrate/fq12 (FQ-50..FQ-54). USER DECISIONS 2026-12-13/15: \"Use Claude subagents for the remaining cards up to 5 cards\"; \"Land it when the gate passes and clean up\"; \"Next 25 from queue\". Merged with --no-ff onto main d549f7ea7; no integration fix (FQ-53's shared fixture helper carries FQ-52's pass_guarded_sites default). Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on 2d000f3dd (raw record private/fq12-gates/full/gate.json): 14 steps passed; Rust 792 units / 838 summaries, 11436 passed, 0 failed, 25 ignored; provider tests 228 passed, 0 failed, 1 ignored; provider fmt, Clippy, package build/verify exit 0; fmt, Clippy and both reevaluation examples exit 0; Lean 687 audits (unchanged); Python 938 tests OK, rerun on the records tip with QUIRIN_LANDING_GATE=1. land.py publish is owed.",
-  "workspace_tests": 11436,
+  "note": "Landing integrate/fq13 (FQ-55, FQ-57, FQ-58, FQ-59; FQ-56 held back). USER DECISIONS 2026-12-13/16: \"Use Claude subagents for the remaining cards up to 5 cards\"; \"Land it when the gate passes and clean up\"; \"Next 25 from queue\"; \"Land 4, narrow FQ-56\". Merged with --no-ff onto main 8e7729404; the FQ-55 merge (9bc32c7ae) carries main's FQ-26 (rule 5h) and FQ-28 (rule 11aa) parser hooks into FQ-55's restructured if-chain parser. Provider contracts sync/check exit 0 with no new resource-view exclusion. Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on be1f5f79b (raw record private/fq13-gates/full/gate.json): Rust 11453 passed, 0 failed, 27 ignored; provider tests 228 passed, 0 failed, 1 ignored; provider fmt, Clippy, package build/verify exit 0; fmt, Clippy and both reevaluation examples exit 0; Lean 690 audits; Python 938 tests with the one expected Lean-count matrix failure, rerun on the records tip with QUIRIN_LANDING_GATE=1 after regenerating the matrix. land.py publish is owed.",
+  "workspace_tests": 11453,
   "provider_tests": 228,
   "python_evidence_validator_tests": 938,
-  "lean_audits": 687,
+  "lean_audits": 690,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -6937,6 +6937,7 @@
    "AuditCmetricsOptsConditions.lean",
    "AuditCmetricsScalarWrapperConditions.lean",
    "AuditCollectorIdentity.lean",
+   "AuditCompatibleFunctionCast.lean",
    "AuditComposeEventLines.lean",
    "AuditComposedStdIo.lean",
    "AuditComposedTasks.lean",
@@ -7346,6 +7347,7 @@
    "AuditResidualAccessReadings.lean",
    "AuditResourceCalls.lean",
    "AuditResourceKinds.lean",
+   "AuditResourceViewClassification.lean",
    "AuditResultConstructorSwitch.lean",
    "AuditResultConstructors.lean",
    "AuditResultHolderRefusal.lean",
@@ -7468,6 +7470,7 @@
    "AuditThreadLocalRead.lean",
    "AuditThreadSyncRoleBinding.lean",
    "AuditTimeoutTeardown.lean",
+   "AuditTokenRouteIfChain.lean",
    "AuditTokenStepAdjacency.lean",
    "AuditTrackedSelfInit.lean",
    "AuditTrackedSelfInitDisjointFrame.lean",
@@ -7527,9 +7530,9 @@
   "reevaluation_followup_exit": 0,
   "cargo_fmt": "clean",
   "cargo_clippy": "clean",
-  "standing_gate": "full landing gate on 2d000f3dd (base 56f0bf31b): Rust 792 units, 11436 passed, 0 failed, 25 ignored; providers 228 passed, 1 ignored; Lean 687 audits; Python 938 OK; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
+  "standing_gate": "full landing gate on be1f5f79b (base 56f0bf31b): Rust 11453 passed, 0 failed, 27 ignored; providers 228 passed, 1 ignored; Lean 690 audits; Python 938 with the expected Lean-count matrix failure, rerun after regeneration; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
   "full_language_conformance": false,
-  "measurement_provenance": "integrator_supplied (docs/reports/fq12-integration/integration/gate.json)"
+  "measurement_provenance": "integrator_supplied (docs/reports/fq13-integration/integration/gate.json)"
  },
  "named_followups": [
   {
@@ -8707,13 +8710,6 @@
    "recorded_by": "STABILITY-REEVAL-4"
   },
   {
-   "id": "PROOF-GATED-LIVENESS-CHECK-FILE-SCOPED",
-   "title": "The wave-38 proof-stage liveness check reads the fixture at file scope and rejects only ignore, not cfg",
-   "why": "MEASURED by card STABILITY-REEVAL-4 (wave 40). proof_gated_cases_name_a_live_test_that_reads_the_cases_own_fixture (compiler/tests/ct_corpus.rs:7823) is NON-VACUOUS for CT07: it reads the named file, finds fn ct07_artifact_is_the_lean_proved_disjoint_halves_shape (ct07_proof_leg.rs:492), checks the attribute block carries #[test] (:491) and no ignore, and requires the literal include_str!(\"fixtures/ct/CT07/case.qr\"), present at :71 and used by the named test at :493. Two shape gaps in the CHECK, neither biting CT07 today: (a) it asserts that the FILE contains the include_str!, never that the NAMED test uses it, so a second test in the same file satisfies it; (b) its attribute scan rejects only ignore, so a #[cfg(target_os = ...)] on a proof-leg test would leave the proof numerator green while the stage ran nowhere off that host - which is CT-COMPOSED-NATIVE-NON-LINUX-VACUOUS-PASS's shape reaching the proof count. DISCHARGE: scope the include_str! check to the named function's body, and reject a #[cfg( in the attribute block (or require the case's evidence record to state the host scope), each arm shown red by mutation.",
-   "source": "docs/reports/stability-reeval-4/README.md",
-   "recorded_by": "STABILITY-REEVAL-4"
-  },
-  {
    "id": "CLANG-RECORDING-UNBOUND-TO-ITS-RUN",
    "title": "The required clang gate key is satisfied by any sibling text file, so a borrowed recording is indistinguishable from an own one",
    "why": "MEASURED by card STABILITY-REEVAL-4 (wave 40), sharpening INTEGRATION-GATE-CLANG-CLAIM-BORROWED from 'three files reuse a recording' to 'the check cannot tell'. clang_recording() (docs/reports/remaining-d02/build_matrix.py:182-196) checks only that a file named clang-version.txt sits in the gate file's own directory or a gate/ subdirectory beside it (:187-189), that the claim parses as 'present: <banner>' or 'absent: <banner>' (:288-295), that the banner equals the recording's FIRST LINE (:302-307), and - only IF clang-version.exit happens to exist (:193) - that the recorded exit agrees with the presence (:308-313). There is no re-invocation of clang, no host identity, no timestamp, no tree or commit binding and no QCORE_CLANG cross-check, and the exit arm is OPTIONAL. A clang-version.txt copied from any other report directory passes every arm provided the clang string is copied with it, which is exactly what the three integration gates do (each disclosing it in its own note, so nothing was concealed; loops-on-composed-routes and tsan-rows-2 share a byte-identical recording). DISCHARGE: require the recording to carry a run identity that the gate file also names (the run directory, a timestamp, or the measured tip's sha) and check the pair, shown red by mutation; OR record that the key is a disclosure convention rather than a check, and say so in AGENTS.md's gate section so a green regeneration is not read as evidence Clang was present at that run. SECOND ARM TAKEN at the wave-40 close: AGENTS.md's standing-gate section now records that the key is a disclosure convention rather than a check, in those words, so a green regeneration is not read as evidence Clang was present for the run being recorded. The close's own gate recording was taken by running `clang --version` in its own worktree (exit 0 captured to its own file, both runs' recordings compared), which is the honesty the convention now asks for and which the check still cannot measure. THE FIRST ARM STAYS OPEN and is the real discharge.",
@@ -9704,13 +9700,6 @@
    "id": "W44-CONTRACT-MANIFEST-ORDER-DIGEST",
    "title": "A contract selection's manifest digest depends on module order, and the Cycle 19 manifest's order is not a whole-crate order",
    "why": "Measured by card W44-PROVIDER-RESOURCE-VIEW (docs/reports/archive/waves-40-47/w44-provider-resource-view/README.md, section 3): naming all eleven provider crates whole (or the contracts-only all-loaded default) selects exactly the 47 modules of cycle19-resource-contracts.json, elaborated byte for byte, and every verdict, row and count of `quirin-audit current` on the prepared Clang build is equal; but the report's `resource_contract_manifest` digest (and every compile-task identity derived from it) differs, because the lowered manifest lists the modules in load-path crate order and the committed manifest interleaves them (qcore-provider-libevent's intrusive_list.qcore precedes msgpack and mpack, its memory.qcore and logging.qcore follow them), so no crate-granular selection can reproduce its text. Against a hand-written manifest holding the same 47 entries in load-path order the run is byte-identical apart from the provider_selection sidecar key. The loaded environment does not depend on the order. DISCHARGE: reorder cycle19-resource-contracts.json to load-path order (moving the pinned arbiter's manifest digest deliberately, with the arbiter's before/after archived), or record a decision that the manifest digest is order-sensitive by design and that whole-crate identity is shown against the canonical-order manifest.",
-   "source": "docs/reports/archive/waves-40-47/w44-provider-resource-view/README.md",
-   "recorded_by": "W44-PROVIDER-RESOURCE-VIEW"
-  },
-  {
-   "id": "W44-RESOURCE-VIEW-REFUSAL-UNCLASSIFIED",
-   "title": "A resource view excludes every module the loader refuses, whatever the reason",
-   "why": "Measured by card W44-PROVIDER-RESOURCE-VIEW: `providers/contracts.py sync` puts a module in its crate's resource view exactly when the resource-contract loader accepts it alone, and records the loader's refusal text for the rest. The 64 refused modules today are all written for other checkers (lifecycle, observation, policy, allocator-profile vocabularies). A new module intended as a resource contract but refused for a defect (a typo in a clause) would equally be left out of the view at `sync` time; `check` then keeps the committed view honest, and the Cycle 19 identity tests pin the 47, but nothing distinguishes 'written for another checker' from 'broken resource module'. DISCHARGE: classify refusals (for example a module-level vocabulary marker, or the loader reporting 'not a resource module' separately from a malformed one) and have `contracts.py` refuse a malformed resource module instead of excluding it; or record a decision that the committed-view diff and the pinned corpus tests are the intended guard.",
    "source": "docs/reports/archive/waves-40-47/w44-provider-resource-view/README.md",
    "recorded_by": "W44-PROVIDER-RESOURCE-VIEW"
   },
@@ -12065,13 +12054,6 @@
    "recorded_by": "DEEP-AST-TRANSPORTS-AND-WALL-TIME"
   },
   {
-   "id": "TOKEN-ROUTE-ELSE-IF-RECURSION-STACK",
-   "title": "The token route's else-if recursion overflows a 2 MiB debug thread before the AST bound",
-   "why": "Registered by DEEP-AST-TRANSPORTS-AND-WALL-TIME from RDHTTP-HEADER-SUMMARY-GAP's measurement (its report, section 3): the legacy token parser recurses once per `else if` arm, and a debug test thread (2 MiB) aborts with a stack overflow at 130 and at 200 arms, at the base as after both cards; that card's beyond-bound fixtures run on a 256 MiB thread for that reason. A stack overflow is a crash, not a refusal. Not measured: the release worker (2 MiB) and the deepest chain on the corpus. The typed readers of rules 13o and 13q are not involved (measured within 236 KiB at 255 JSON levels, debug). DISCHARGE: the chain depth at which a release analysis worker overflows measured, and either a bound that refuses before it or an iterative reading of the chain.",
-   "source": "docs/reports/archive/language-and-tooling/deep-ast-transports-and-wall-time/README.md",
-   "recorded_by": "DEEP-AST-TRANSPORTS-AND-WALL-TIME"
-  },
-  {
    "id": "BOUNDS-BODY-EVIDENCE-UNCOVERED-CLAUSES",
    "title": "Bounds declaration clauses no body evidence covers: derived relations' length, return extents, preserves, global extents, and frames the syntactic walk cannot confirm",
    "why": "Registered by CG16-BOUNDS-TRANSPORT-AND-CHUNKIO-NEIGHBOURS (gateway rules 14f-14g). Rule 14f's evidence covers a quant check or a precondition by a Safe, unrefuted body and a frame by rule 14g's positive frame check; nothing covers a `bounds_return_derived` (its LEN units are a fact about the caller's object), a `bounds_return_extent`, `bounds_preserves_extents()` or a `bounds_global_extent`, and the frame walk follows no copy, byte view or derived pointer. Corpus: 2 of the 5 chunkio declarations are partly validated: cio_file_st_get_hash's bounds_return_derived(map, 2, 4, bytes) and cio_file_st_set_content_len's bounds_frame_writes(map) (its writes go through a byte view of &map[10]); no corpus Safe row rests on either. DISCHARGE: a body check that establishes each kind (a returned pointer's extent from a covered base, a preserved-extents check over the body's calls, a frame walk over tracked copies and byte views) with Lean parity, re-measured.",
@@ -12090,13 +12072,6 @@
    "title": "Synchronous invocations refuse because their callbacks have no contract in force",
    "why": "Registered by CG22-CALLBACK-REGISTRY-CONTRACT (corpus 66910c10 7a70c7b7 905/9/3,920 -> 24b59d52 903/9/3,922, rebased onto d03c59c73, binary e2f26641; system 89/4/355 and slice 45/1/354/4 Pending, no status move; scripts/reasons.py and scripts/candidate_status.py over the a5 corpus). 46 `callback-uncontracted` leaves / 44 functions / 17 decided alone (the cmetrics and ctraces unpackers 36, bsearch 6, qsort 3). Of the 44 candidates named: 40 are Unknown in their own unit (the cmetrics and ctraces decoder trees, every table holding at least one Unknown handler, and rd_kafka_assignor_topic_cmp, rd_kafka_group_member_cmp, rd_qsort_r_trampoline, toppar_sort_by_list_cnt), 3 are Safe in another unit (W44-CALLEE-CROSS-UNIT-SUMMARY), 1 is a header static W4 does not summarise (rd_kafka_ApiVersion_key_cmp, rdkafka_proto.h:208; rd_kafka_ApiVersion_check would be Safe with it). DISCHARGE: the candidates' own verdicts (bottom-up, the decoders' leaves first), the cross-unit route, a summary for header statics, each measured. AMENDED (CG22-CALLBACK-CANDIDATE-CONTRACTS, corpus 66910c10 on the card's own preparation, base 32336c33d, binaries 47db0eba -> b1299962, declared match: 1,082/6/3,616 -> 1,083/6/3,615): re-measured on the base, 51 leaves / 49 functions / 18 decided alone over 46 candidates (rd_kafka_coord_rkb_monitor_cb and rd_kafka_toppar_op_serve added by declarations landed since). The header-static part is DISCHARGED: gateway rule 4a's derivation scope now follows the designators a body hands a synchronous invocation or table dispatch (internal-linkage definitions only), so rd_kafka_ApiVersion_key_cmp is summarised and rd_kafka_ApiVersion_check moves Unknown -> Safe. The cross-unit part moves to CG22-CALLBACK-CANDIDATE-LINK-PREMISE (the callback route already reads rule 4c's import; the eight-home link map names none of the four external comparators). NARROWED: what remains here is the 41 candidates Unknown in their own unit (44 leaves / 43 functions / 17 decided alone): the cmetrics and ctraces decoder trees (36 leaves; every table holds at least one Unknown handler), rd_kafka_group_member_cmp, rd_qsort_r_trampoline, toppar_sort_by_list_cnt, rd_kafka_coord_rkb_monitor_cb (through rd_kafka_poll_cb) and rd_kafka_toppar_op_serve (through rd_kafka_q_serve and rd_kafka_op_req0). Many decoder handlers store what they decode into the context, so a body that comes to validate with such a store is still effectful under rule 13u. DISCHARGE: the candidates' own verdicts (bottom-up, the decoders' leaves first), each measured; never by reading a callback benign.",
    "source": "docs/reports/archive/gateway-and-clang/cg22-callback-registry-contract/README.md, docs/reports/archive/gateway-and-clang/cg22-callback-candidate-contracts/README.md",
-   "recorded_by": "CG22-CALLBACK-REGISTRY-CONTRACT"
-  },
-  {
-   "id": "CG22-CALLBACK-OPEN-ACTUALS",
-   "title": "Callback actuals rule 11p's resolution leaves open: a null default, an unprototyped designator, a formal",
-   "why": "Registered by CG22-CALLBACK-REGISTRY-CONTRACT (corpus 66910c10 7a70c7b7 905/9/3,920 -> 24b59d52 903/9/3,922, rebased onto d03c59c73, binary e2f26641; system 89/4/355 and slice 45/1/354/4 Pending, no status move; artifacts/reasons-a5-corpus.json). 10 `callback-undecided` leaves / 9 functions / 1 decided alone: rd_kafka_topic_partition_list_sort(list, NULL, NULL) 6 (the body substitutes rd_kafka_topic_partition_cmp_opaque for a NULL comparator: a clause reading a null actual as a declared default is missing), pthread_once over a K&R-defined routine 2 (mk_http_thread_initialize_tls_once(), mk_set_up_tls_keys(); system flb_engine_evl_init's flb_engine_evl_init_private and slice do_start's flb_init_env, two units each: Clang's implicit BitCast from `void (*)()` to `void (*)(void)` is not read by rule 11p's resolution), a formal 2 (chunkio's qsort_stream compar, rd_list_new's free_cb: correct refusals). DISCHARGE: a declared default for a null callback, and rule 11p reading a compatible-function-type BitCast, each measured.",
-   "source": "docs/reports/archive/gateway-and-clang/cg22-callback-registry-contract/README.md",
    "recorded_by": "CG22-CALLBACK-REGISTRY-CONTRACT"
   },
   {
@@ -15257,6 +15232,26 @@
    "title": "Three vendored Fluent Bit units nest their Clang JSON beyond the admitted depth and would be refused by every transport",
    "why": "FQ-52's depth census of the 046accf6 production build found lib/nghttp2-1.65.0/lib/sfparse.c (345 levels), lib/mpack-amalgamation-1.1.1/src/mpack/mpack.c (277) and lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/interpreter/wasm_loader.c (275) beyond rule 13o's ADMITTED_DEPTH (256). No route selection or census path reads them today; if one is selected, every Clang JSON transport refuses it (no unit index, census failure, bounds Unknown): fail-closed but no reading. DISCHARGE: when a selection adds one of them, either raise the admitted bound for the transports with their readers re-measured at the new bound (rule 13q's stack high-water method, Lean admittedDepth and vectors updated together), or record the unit as a measured boundary in the selection's report.",
    "source": "docs/reports/fq-52-unbounded-depth-ast-readers/README.md"
+  },
+  {
+   "id": "TOKEN-ROUTE-STATEMENT-NESTING-STACK",
+   "title": "The token route still recurses once per nested statement level and overflows a 2 MiB thread on deep nesting",
+   "why": "Registered by FQ-55 (rule 13za), which made the `else if` chain iterative. Nested statements that are not a chain (blocks, `if` inside `if`, loops) still recurse once per level in the legacy parser (`parse_statement` -> `parse_block` / `parse_statement_body`), the CFG builder (`compile` -> `compile_sequence`) and the `Statement` drop. Measured on a 2 MiB thread with nested `if (...) {` levels: token route overflows at 45 (debug) and 1,183 (release), unit route at 44 and 1,176 (base: 43 / 382 and 42 / 379); Clang read 300 nested braces, so no Clang bound applies. A stack overflow is a crash, not a refusal. DISCHARGE: a nesting-depth bound in the parser that refuses by name before the measured debug overflow (with the corpus's deepest nesting measured below it), or an explicit-stack reading of nested statements and an iterative drop.",
+   "source": "docs/reports/fq-55-token-route-else-if-recursion-stack/README.md"
+  },
+  {
+   "id": "RESOURCE-VIEW-EXCLUSION-VOCABULARY-UNCHECKED",
+   "title": "A recorded exclusion's vocabulary is a reviewed claim, not checked by that vocabulary's own reader",
+   "why": "Measured by card FQ-57: providers/resource-view-exclusions.json records, for each of the 70 modules no loader admits, the vocabulary it is written for and a file that reads it. contracts.py checks that the vocabulary is one of seven names, that the module is owned and in no view, and that its text claims no resource vocabulary. It does not run the named reader, and it does not check that the reader file exists or reads the module. So a non-resource module with a defect in its own vocabulary (for example a misspelt observation predicate) is still excluded, and is caught only by its own consumer's tests, if any. That is fail-closed for resource verdicts, because the module contributes no resource declaration. DISCHARGE: give each vocabulary a loader or structural probe that contracts.py runs over its recorded modules (as the bounds and outer views do), or check that each reader is a tracked file that names its module; or record a decision that the consumers' own tests are the intended guard.",
+   "source": "docs/reports/fq-57-w44-resource-view-refusal-unclassified/README.md",
+   "recorded_by": "FQ-57"
+  },
+  {
+   "id": "PROOF-LEG-LIVENESS-HELPER-CFG",
+   "title": "The proof-leg liveness check does not read cfg inside the helpers a leg reaches",
+   "why": "MEASURED by card FQ-59. proof_leg_liveness_refusal (compiler/tests/ct_corpus.rs) refuses a cfg in a proof leg's attribute block, in the test's own body, and on its file. It does not read the bodies of the helpers or module run functions that the body reaches. In the CTP-4 shape (ctp4_proof_legs.rs: the test calls ctNN::run()) all the leg's work is in run, so a #[cfg] statement or an early return under cfg!(...) there would leave the proof numerator counting a stage that does nothing on some host. Reachability is also lexical: a call after an early return, or in dead code, still counts as reaching the fixture. No current leg has this shape. DISCHARGE: decide which cfg uses in reached helpers are host-neutral (for example cfg!(windows) CRLF normalisation of the fixture text) and refuse the rest, with each arm shown red by mutation; or require such a leg to state its host scope in the case's proof host_gate.",
+   "source": "docs/reports/fq-59-proof-gated-liveness-check-file-scoped/README.md",
+   "recorded_by": "FQ-59"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."

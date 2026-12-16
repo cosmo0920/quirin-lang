@@ -1831,6 +1831,9 @@ pub enum LegacyCError {
     MalformedFunction {
         function: String,
         line: usize,
+        /// Card **FQ-55** (rule 13za): the named reason, where the parse was
+        /// refused by a bound rather than by a construct it could not read.
+        reason: Option<&'static str>,
     },
     ProductionParserUnavailable(String),
     ProductionParserRejected(String),
@@ -2740,11 +2743,19 @@ impl fmt::Display for LegacyCError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::FunctionNotFound(function) => write!(f, "C function `{function}` was not found"),
-            Self::MalformedFunction { function, line } => {
+            Self::MalformedFunction {
+                function,
+                line,
+                reason,
+            } => {
                 write!(
                     f,
                     "could not project body for C function `{function}` at input line {line}"
-                )
+                )?;
+                match reason {
+                    Some(reason) => write!(f, ": {reason}"),
+                    None => Ok(()),
+                }
             }
             Self::ProductionParserUnavailable(message) => {
                 write!(f, "production C parser is unavailable: {message}")
@@ -4785,6 +4796,7 @@ fn build_function_cfg_unscoped(
         call_graph_components: std::cell::OnceCell::new(),
         shadow_guard_refused: std::cell::Cell::new(false),
         refused_tests: std::cell::RefCell::default(),
+        if_chain_refused: std::cell::Cell::new(None),
     };
     // Card W47-TYPED-ROOT-DECLARATION-READER: parity runs only.
     parser.record_typed_root_parity();
@@ -4806,6 +4818,9 @@ fn build_function_cfg_unscoped(
             .map_err(|failure_line| LegacyCError::MalformedFunction {
                 function: function.to_owned(),
                 line: failure_line.max(line),
+                // Card FQ-55 (rule 13za): the chain bound names its refusal.
+                reason: (parser.if_chain_refused.get() == Some(failure_line))
+                    .then_some(IF_CHAIN_REFUSAL),
             })?;
     // Card OUT-SLOT-REWRITE-AFTER-OWN-TEST (rule 74l): validation builds only.
     out_slot_rewrite::split_tail(function, &mut statements);
@@ -5691,6 +5706,37 @@ struct PointerDistinctCondition {
     true_is_distinct: bool,
 }
 
+/// Card **FQ-55** (rule 13za): the most arms an `if` / `else if` chain the
+/// token route reads may have. The parser and the CFG builder read a chain
+/// in a loop; the statement tree they build is still nested one level per
+/// arm, and its other readers (its drop among them) recurse over it, so a
+/// longer chain is refused by name. Above the deepest chain the recursive
+/// reading survived on a 2 MiB release worker (386 arms, measured), and
+/// within what every reader fits on a 2 MiB debug thread (measured in the
+/// card's report). Bound to `QCore.TokenRouteIfChain.armBound`.
+pub(crate) const IF_CHAIN_ARM_BOUND: usize = 1024;
+
+/// The refusal a chain beyond [`IF_CHAIN_ARM_BOUND`] arms is named by.
+pub(crate) const IF_CHAIN_REFUSAL: &str =
+    "`if` / `else if` chain of more than 1024 arms (the token route's bound, rule 13za)";
+
+/// Card **FQ-55**: one arm of an `if` chain as [`Parser::read_if_arms`]
+/// read it; [`Parser::if_statement`] completes it with its else-body.
+struct IfArm {
+    line: usize,
+    condition: Vec<Token>,
+    condition_supported: bool,
+    condition_call: Option<Box<LegacyInstruction>>,
+    condition_access: Option<Box<LegacyInstruction>>,
+    null_condition: Option<PointerNullCondition>,
+    distinct_condition: Option<PointerDistinctCondition>,
+    element_condition: Option<(String, crate::indexed_collection::IndexSpelling, bool)>,
+    cell_test: Option<Box<descriptor_cells_route::ProtocolStep>>,
+    condition_plan: Option<Box<condition_desugar::ConditionPlan>>,
+    correlation: Option<Box<correlated_guard_route::GuardSpan>>,
+    then_body: Vec<Statement>,
+}
+
 struct Parser<'a> {
     tokens: &'a [Token],
     /// Lazily parsed Clang AST of the token stream this CFG reads.
@@ -5740,6 +5786,10 @@ struct Parser<'a> {
     /// lines of the `if` statements whose rule 11r or 12m test plan is its
     /// named refusal (`relational_refusal`).
     refused_tests: std::cell::RefCell<BTreeSet<usize>>,
+    /// Card **FQ-55** (rule 13za): the line of an `if` chain refused for
+    /// more than [`IF_CHAIN_ARM_BOUND`] arms. Only ever set; it names the
+    /// refusal of a parse that failed at that line, and nothing else.
+    if_chain_refused: std::cell::Cell<Option<usize>>,
     cursor: usize,
     contracts: &'a ResourceContracts,
     next_site: usize,
@@ -6077,162 +6127,272 @@ impl Parser<'_> {
         Ok(statements)
     }
 
+    /// Card **FQ-55** (TOKEN-ROUTE-ELSE-IF-RECURSION-STACK): an `if`
+    /// statement and every `else if` arm that follows it, read in a loop.
+    ///
+    /// Each arm is read by [`Self::read_if_arms`] in token order, exactly as
+    /// the recursion it replaces read it: the arm's condition and then-body,
+    /// then its `else`. An `else` followed by `if` opens the next arm; any
+    /// other `else` body ends the chain. The arms are then folded from the
+    /// innermost out, each becoming the one statement of its predecessor's
+    /// else-body, so the statement tree is the one the recursion built.
+    #[inline(never)]
+    fn parse_if_chain(&mut self, line: usize) -> Result<Statement, usize> {
+        #[cfg(test)]
+        if if_chain_reference::recursive() {
+            return self.parse_if_recursively(line);
+        }
+        let (arms, else_body) = self.read_if_arms(line)?;
+        Ok(self.fold_if_arms(arms, else_body))
+    }
+
+    /// The arms of a chain in token order, and its final else-body (empty
+    /// when it has none). Every local is a pointer or a vector, so the frame
+    /// a nested statement's reading stands on stays small (card FQ-55: the
+    /// nesting depth a 2 MiB thread reads must not fall below the
+    /// recursion's).
+    /// The arms stay boxed: an unboxed arm moved into the vector would take
+    /// an arm-sized slot in this frame, which nested statements stand on.
+    #[inline(never)]
+    #[allow(clippy::vec_box)]
+    fn read_if_arms(&mut self, line: usize) -> Result<(Vec<Box<IfArm>>, Vec<Statement>), usize> {
+        let mut arms = Vec::new();
+        let mut line = line;
+        loop {
+            let mut arm = self.parse_if_head(line)?;
+            // Card FQ-28 (rule 11aa).
+            let pass_test = self.is_pass_test(&arm.condition).then_some(self.next_site);
+            arm.then_body = self.parse_statement_body()?;
+            if let Some(first) = pass_test {
+                self.note_pass_test(first);
+            }
+            arms.push(arm);
+            if self.text() != Some("else") {
+                return Ok((arms, Vec::new()));
+            }
+            self.cursor += 1;
+            if self.text() != Some("if") {
+                return Ok((arms, self.parse_statement_body()?));
+            }
+            line = self.tokens.get(self.cursor).map_or(1, |token| token.line);
+            // Rule 13za: the statement tree's other readers (its drop
+            // included) still recurse once per arm, so a chain beyond the
+            // bound is refused before its next arm is read.
+            if arms.len() == IF_CHAIN_ARM_BOUND {
+                self.if_chain_refused.set(Some(line));
+                return Err(line);
+            }
+        }
+    }
+
+    /// The arms folded from the innermost out: each arm's statement is the
+    /// one statement of its predecessor's else-body.
+    #[inline(never)]
+    #[allow(clippy::vec_box)]
+    fn fold_if_arms(&self, mut arms: Vec<Box<IfArm>>, mut else_body: Vec<Statement>) -> Statement {
+        let mut statement = None;
+        while let Some(arm) = arms.pop() {
+            if let Some(inner) = statement.take() {
+                else_body = vec![inner];
+            }
+            statement = Some(self.if_statement(*arm, std::mem::take(&mut else_body)));
+        }
+        statement.expect("the chain has its first arm")
+    }
+
+    /// The recursive reading this card replaced: one arm, then its else-body
+    /// read as a statement (for an `else if`, the rest of the chain, by
+    /// recursion). The differential test's reference only.
+    #[cfg(test)]
+    #[inline(never)]
+    fn parse_if_recursively(&mut self, line: usize) -> Result<Statement, usize> {
+        let mut arm = self.parse_if_head(line)?;
+        // Card FQ-28 (rule 11aa).
+        let pass_test = self.is_pass_test(&arm.condition).then_some(self.next_site);
+        arm.then_body = self.parse_statement_body()?;
+        if let Some(first) = pass_test {
+            self.note_pass_test(first);
+        }
+        let else_body = if self.text() == Some("else") {
+            self.cursor += 1;
+            self.parse_statement_body()?
+        } else {
+            Vec::new()
+        };
+        Ok(self.if_statement(*arm, else_body))
+    }
+
+    /// An arm's condition and its readings, in the order the recursive
+    /// reading asked them. Never inlined: its frame (the condition routes'
+    /// locals) is popped before the then-body is read, so a nested statement
+    /// does not carry it (card FQ-55: the nesting depth a 2 MiB thread
+    /// reads must not fall below the recursion's).
+    #[inline(never)]
+    fn parse_if_head(&mut self, line: usize) -> Result<Box<IfArm>, usize> {
+        let if_index = self.cursor;
+        self.cursor += 1;
+        let condition = self.take_parenthesized()?;
+        // Card CB-2 (rule 11qc): the condition's conjuncts, when pure.
+        let correlation = correlated_guard_route::read(
+            &condition,
+            if_index,
+            self.cursor - 1,
+            &self.frame_protected,
+        );
+        let condition_supported = self.supported_expression(&condition, ExpressionRole::Decides);
+        // Card GATEWAY-ANALYSIS-PATH-OPTIMIZATION: the null and
+        // distinct tests read only fields no statement changes, so
+        // each is asked once and its answer used at every place
+        // below that asked it again.
+        let null_condition = self.null_condition(&condition);
+        let distinct_condition = self.distinct_condition(&condition);
+        // Card CG23-RELATIONAL-POSTCONDITIONS (rule 11r): a test of a
+        // call's returned value against a constant, for a callee with
+        // a return-code disposition, asked before every other route.
+        // Card HANDOFF-DIRECT-CALL-READING (rule 12m amended): a test of
+        // a direct call of a hand-off declaration, asked next.
+        let relational_plan = (!condition_supported)
+            .then(|| {
+                self.relational_condition_plan(&condition)
+                    .or_else(|| self.handoff_condition_plan(&condition))
+            })
+            .flatten();
+        self.note_refused_test(line, relational_plan.as_deref());
+        let condition_call = (!condition_supported && relational_plan.is_none())
+            .then(|| self.condition_call_instruction(&condition))
+            .flatten()
+            .map(Box::new);
+        let condition_access =
+            (!condition_supported && condition_call.is_none() && relational_plan.is_none())
+                .then(|| self.condition_access(&condition))
+                .flatten();
+        #[cfg(feature = "indirect-census")]
+        self.census_traversal_condition(
+            line,
+            "if",
+            &condition,
+            !condition_supported && condition_call.is_none() && null_condition.is_none(),
+        );
+        let element_condition = (!condition_supported
+            && relational_plan.is_none()
+            && condition_call.is_none()
+            && condition_access.is_none()
+            && null_condition.is_none())
+        .then(|| self.element_condition(&condition))
+        .flatten();
+        if let Some((_base, _, _)) = &element_condition {
+            self.element_lowerings += 1;
+            #[cfg(feature = "indirect-census")]
+            self.census_element_condition(line, &condition, _base);
+        }
+        // Card W44-BRANCH-CONDITION-CALLS: asked only where every
+        // route above refused the condition.
+        let condition_plan = match relational_plan {
+            Some(plan) => Some(plan),
+            // Card OUT-SLOT-REWRITE-AFTER-OWN-TEST (rule 74l): only
+            // while rule 85 validates this body's slot.
+            None if let Some(plan) = self.slot_connective_plan(
+                line,
+                &condition,
+                condition_desugar::Position::Branch,
+            ) =>
+            {
+                Some(plan)
+            }
+            None => {
+                let refused = !condition_supported
+                    && condition_call.is_none()
+                    && condition_access.is_none()
+                    && element_condition.is_none()
+                    && null_condition.is_none()
+                    && distinct_condition.is_none();
+                self.planned_condition(
+                    line,
+                    &condition,
+                    condition_desugar::Position::Branch,
+                    refused,
+                )
+                // Card AG3-CONDITION-RETURN-CALLS (rule 63).
+                .or_else(|| {
+                    self.condition_leaf_reads(
+                        &condition,
+                        condition_desugar::Position::Branch,
+                        refused,
+                    )
+                })
+            }
+        };
+        // Card W45-FB-CIO-LOG-CALLBACK-MEMBER-PATH-ACTUALS (rule 12k
+        // amended): where every route refused, a member-invocation
+        // call's own refusal names the branch node (same writes).
+        let condition_access = match condition_access {
+            None if !condition_supported
+                && condition_call.is_none()
+                && element_condition.is_none()
+                && null_condition.is_none()
+                && distinct_condition.is_none()
+                && condition_plan.is_none() =>
+            {
+                self.callback_condition_refusal(&condition)
+            }
+            other => other,
+        };
+        // Card MK-EVENT-CELL-CROSS-FUNCTION (rule 38c): a guard test
+        // of a record with a declared cell protocol; a desugared plan
+        // reads it on its one deciding node.
+        let cell_test = self.cell_test_step(&condition, line);
+        // Card FQ-26 (rule 5h amended): a call-free connective the
+        // whole-condition route admitted as neutral, with a null
+        // leaf, decides through rule 5h's edges.
+        let condition_plan = match condition_plan {
+            None if cell_test.is_none() => self.bare_connective_null_plan(
+                &condition,
+                condition_supported,
+                null_condition.is_some() || distinct_condition.is_some(),
+            ),
+            other => other,
+        };
+        Ok(Box::new(IfArm {
+            line,
+            condition,
+            condition_supported,
+            condition_call,
+            condition_access,
+            null_condition,
+            distinct_condition,
+            element_condition,
+            cell_test,
+            condition_plan,
+            correlation,
+            then_body: Vec::new(),
+        }))
+    }
+
+    /// The `if` statement of one arm and its else-body (card FQ-55).
+    fn if_statement(&self, arm: IfArm, else_body: Vec<Statement>) -> Statement {
+        Statement::If {
+            line: arm.line,
+            writes: self.expression_writes(&arm.condition),
+            condition_supported: arm.condition_supported,
+            condition_call: arm.condition_call,
+            condition_access: arm.condition_access,
+            null_condition: arm.null_condition,
+            distinct_condition: arm.distinct_condition,
+            element_condition: arm.element_condition,
+            cell_test: arm.cell_test,
+            condition_plan: arm.condition_plan,
+            correlation: arm.correlation,
+            then_body: arm.then_body,
+            else_body,
+        }
+    }
+
     fn parse_statement(&mut self) -> Result<Statement, usize> {
         let line = self.tokens.get(self.cursor).map_or(1, |token| token.line);
         match self.text() {
-            Some("if") => {
-                let if_index = self.cursor;
-                self.cursor += 1;
-                let condition = self.take_parenthesized()?;
-                // Card CB-2 (rule 11qc): the condition's conjuncts, when pure.
-                let correlation = correlated_guard_route::read(
-                    &condition,
-                    if_index,
-                    self.cursor - 1,
-                    &self.frame_protected,
-                );
-                let condition_supported =
-                    self.supported_expression(&condition, ExpressionRole::Decides);
-                // Card GATEWAY-ANALYSIS-PATH-OPTIMIZATION: the null and
-                // distinct tests read only fields no statement changes, so
-                // each is asked once and its answer used at every place
-                // below that asked it again.
-                let null_condition = self.null_condition(&condition);
-                let distinct_condition = self.distinct_condition(&condition);
-                // Card CG23-RELATIONAL-POSTCONDITIONS (rule 11r): a test of a
-                // call's returned value against a constant, for a callee with
-                // a return-code disposition, asked before every other route.
-                // Card HANDOFF-DIRECT-CALL-READING (rule 12m amended): a test of
-                // a direct call of a hand-off declaration, asked next.
-                let relational_plan = (!condition_supported)
-                    .then(|| {
-                        self.relational_condition_plan(&condition)
-                            .or_else(|| self.handoff_condition_plan(&condition))
-                    })
-                    .flatten();
-                self.note_refused_test(line, relational_plan.as_deref());
-                let condition_call = (!condition_supported && relational_plan.is_none())
-                    .then(|| self.condition_call_instruction(&condition))
-                    .flatten()
-                    .map(Box::new);
-                let condition_access =
-                    (!condition_supported && condition_call.is_none() && relational_plan.is_none())
-                        .then(|| self.condition_access(&condition))
-                        .flatten();
-                #[cfg(feature = "indirect-census")]
-                self.census_traversal_condition(
-                    line,
-                    "if",
-                    &condition,
-                    !condition_supported && condition_call.is_none() && null_condition.is_none(),
-                );
-                let element_condition = (!condition_supported
-                    && relational_plan.is_none()
-                    && condition_call.is_none()
-                    && condition_access.is_none()
-                    && null_condition.is_none())
-                .then(|| self.element_condition(&condition))
-                .flatten();
-                if let Some((_base, _, _)) = &element_condition {
-                    self.element_lowerings += 1;
-                    #[cfg(feature = "indirect-census")]
-                    self.census_element_condition(line, &condition, _base);
-                }
-                // Card W44-BRANCH-CONDITION-CALLS: asked only where every
-                // route above refused the condition.
-                let condition_plan = match relational_plan {
-                    Some(plan) => Some(plan),
-                    // Card OUT-SLOT-REWRITE-AFTER-OWN-TEST (rule 74l): only
-                    // while rule 85 validates this body's slot.
-                    None if let Some(plan) = self.slot_connective_plan(
-                        line,
-                        &condition,
-                        condition_desugar::Position::Branch,
-                    ) =>
-                    {
-                        Some(plan)
-                    }
-                    None => {
-                        let refused = !condition_supported
-                            && condition_call.is_none()
-                            && condition_access.is_none()
-                            && element_condition.is_none()
-                            && null_condition.is_none()
-                            && distinct_condition.is_none();
-                        self.planned_condition(
-                            line,
-                            &condition,
-                            condition_desugar::Position::Branch,
-                            refused,
-                        )
-                        // Card AG3-CONDITION-RETURN-CALLS (rule 63).
-                        .or_else(|| {
-                            self.condition_leaf_reads(
-                                &condition,
-                                condition_desugar::Position::Branch,
-                                refused,
-                            )
-                        })
-                    }
-                };
-                // Card W45-FB-CIO-LOG-CALLBACK-MEMBER-PATH-ACTUALS (rule 12k
-                // amended): where every route refused, a member-invocation
-                // call's own refusal names the branch node (same writes).
-                let condition_access = match condition_access {
-                    None if !condition_supported
-                        && condition_call.is_none()
-                        && element_condition.is_none()
-                        && null_condition.is_none()
-                        && distinct_condition.is_none()
-                        && condition_plan.is_none() =>
-                    {
-                        self.callback_condition_refusal(&condition)
-                    }
-                    other => other,
-                };
-                // Card MK-EVENT-CELL-CROSS-FUNCTION (rule 38c): a guard test
-                // of a record with a declared cell protocol; a desugared plan
-                // reads it on its one deciding node.
-                let cell_test = self.cell_test_step(&condition, line);
-                // Card FQ-26 (rule 5h amended): a call-free connective the
-                // whole-condition route admitted as neutral, with a null
-                // leaf, decides through rule 5h's edges.
-                let condition_plan = match condition_plan {
-                    None if cell_test.is_none() => self.bare_connective_null_plan(
-                        &condition,
-                        condition_supported,
-                        null_condition.is_some() || distinct_condition.is_some(),
-                    ),
-                    other => other,
-                };
-                // Card FQ-28 (rule 11aa).
-                let pass_test = self.is_pass_test(&condition).then_some(self.next_site);
-                let then_body = self.parse_statement_body()?;
-                if let Some(first) = pass_test {
-                    self.note_pass_test(first);
-                }
-                let else_body = if self.text() == Some("else") {
-                    self.cursor += 1;
-                    self.parse_statement_body()?
-                } else {
-                    Vec::new()
-                };
-                Ok(Statement::If {
-                    line,
-                    writes: self.expression_writes(&condition),
-                    condition_supported,
-                    condition_call,
-                    condition_access,
-                    null_condition,
-                    distinct_condition,
-                    element_condition,
-                    cell_test,
-                    condition_plan,
-                    correlation,
-                    then_body,
-                    else_body,
-                })
-            }
+            // Card FQ-55 (TOKEN-ROUTE-ELSE-IF-RECURSION-STACK): an `else if`
+            // chain is read arm by arm in a loop, not by one recursion per arm.
+            Some("if") => self.parse_if_chain(line),
             Some("while") => {
                 self.cursor += 1;
                 let condition = self.take_parenthesized()?;
@@ -7170,6 +7330,9 @@ mod derived_base_reading;
 // Card GATEWAY-ANALYSIS-PATH-OPTIMIZATION: the CFG builder: parsed
 // statements compiled to `LegacyCfg` nodes, with each condition's compile
 // precedence (ROUTE-MAP section 3).
+// Card FQ-55: the recursive `if`-chain reading, kept for the differential test.
+#[cfg(test)]
+use crate::token_route_nesting::if_chain_reference;
 #[path = "legacy_cfg_builder.rs"]
 mod cfg_builder;
 pub(crate) use self::cfg_builder::*;

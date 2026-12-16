@@ -4710,7 +4710,7 @@ own anchor here.
     abstract `(*)`) as the typedef reader's `fnptr`; a deeper, qualified or
     returning-a-pointer inline declarator stays unread. **Do not** close a
     set from a formal, a member through a pointer, a signature or a
-    configuration; resolve through a cast; drop a callee or condition with
+    configuration; resolve through a cast (but the compatible `BitCast` above); drop a callee or condition with
     an effect; rewrite a site that is not placed uniquely; let the pass
     decide a contract (the rewrite precedes every hold); or rewrite after an
     older route of the stream. Premises stated, not proved: faithful Clang
@@ -4739,6 +4739,33 @@ own anchor here.
     `CALLBACK_VECTORS` by shared-vector tests and to route G by
     `tests/cg22_indirect_calls.rs`;
     [report](../reports/archive/gateway-and-clang/cg22-indirect-calls-and-callbacks/README.md).
+    **A compatible-function-type `BitCast`** (card FQ-58, follow-up
+    CG22-CALLBACK-OPEN-ACTUALS; `compatible_function_cast.rs`, hooked into
+    `Reader::value` and `TableFacts`): a K&R definition `static void f()
+    {…}` has no prototype, so passing `f` where `void (*)(void)` is expected
+    (`pthread_once`'s `init_routine`) puts Clang's implicit `BitCast` from
+    `void (*)()` above the decay. The cast changes the pointer's type, not the
+    function it designates (C11 6.3.2.3p8), and a call through it is defined
+    only for compatible types. It is read as its designator `f` (through the
+    decay or `&`) only when Clang's AST shows that compatibility (6.7.6.3p15):
+    the destination is `R (*)(void)`, the source `R (*)()` with the same
+    return-type spelling, the unit defines `f`, and every file-scope
+    declaration of `f` is `R ()` or `R (void)` (so the definition's
+    identifier list is empty: zero parameters on both sides). A parameter
+    list, an ellipsis, a different return type, a function with no
+    definition in the unit, a declaration with parameters, a qualifier or
+    attribute in a spelling, and every other implicit cast keep `unread form
+    implicit BitCast`; an explicit cast stays `explicit cast`. Both rule 11p's
+    rewrite and rule 13u's callback actuals read it.
+    `QCore.CompatibleFunctionCast` (`an_admitted_cast_is_between_compatible_types`,
+    `admitted_only_from_unprototyped_to_void`,
+    `a_definition_with_a_parameter_is_incompatible`,
+    `a_declaration_with_a_parameter_is_refused`, `a_cast_adds_no_candidate`,
+    `a_refused_cast_stays_open`, `a_refused_cast_is_unknown`,
+    `the_pthread_once_shape_resolves`), bound by
+    `crates/qcore-c-gateway/tests/vectors/compatible_function_cast.vectors.json`
+    and route G by `tests/cg22_callback_open_actuals.rs`;
+    [report](../reports/fq-58-cg22-callback-open-actuals/README.md).
 
 <a id="constraint-11q"></a>
 
@@ -10284,6 +10311,41 @@ an undeclared OpenSSL producer). `QCore.NullableReferenceDrop` (12 audited,
     `Unknown → Safe`, no leak, violation or `Unsafe` added; system 89 / 4 /
     355 and slice 45 / 1 / 354 / 4 Pending unchanged in status;
     [report](../reports/archive/gateway-and-clang/cg22-callback-registry-contract/README.md).
+
+<a id="constraint-13za"></a>
+
+13za. **The token route reads an `if` / `else if` chain in a loop, and
+    refuses a chain beyond 1024 arms by name.** Card FQ-55
+    (TOKEN-ROUTE-ELSE-IF-RECURSION-STACK). The legacy parser read each
+    `else if` arm by one more recursion, and the CFG builder compiled it by one
+    more, so a 2 MiB thread overflowed (a crash, not a refusal) at 47 arms in
+    a debug build and 386 to 387 arms in a release worker. `Parser::parse_if_chain`
+    reads the arms in token order (`read_if_arms`: each arm's condition
+    readings, `parse_if_head`, then its then-body, then its `else`) and folds
+    them from the innermost out (`fold_if_arms`), so the statement tree is the
+    recursion's. `CfgBuilder::compile_if_chain` pushes every arm's then-body in
+    chain order, the last else-body, then each arm's own nodes
+    (`compile_if_node`, unchanged) from the last arm back, which is the order
+    the recursion pushed them in, so every node keeps its index and
+    successors. The statement tree is still nested one level per arm and its
+    other readers (its drop among them) recurse over it, so a chain of more
+    than `legacy_c::IF_CHAIN_ARM_BOUND` (1024) arms is refused before its next
+    arm is read: the parse fails at that arm's line as
+    `LegacyCError::MalformedFunction` with the reason
+    `legacy_c::IF_CHAIN_REFUSAL`, the path every route already takes for an
+    unprojected body. The bound is above every chain the recursion read on a
+    release worker, so nothing it read is refused. Nested statements that are
+    not an `else if` chain still recurse; the chain's frames are kept off that
+    path (`parse_if_head`, `fold_if_arms` and `compile_if_node` are never
+    inlined into it), and the nesting a 2 MiB thread reads did not fall.
+    **Do not** reintroduce a per-arm recursion, raise the bound without
+    measuring every reader at it on a 2 MiB debug thread, or let the refusal
+    yield a row. `QCore.TokenRouteIfChain`
+    (`the_loop_builds_the_recursive_tree`,
+    `the_loop_pushes_the_recursive_order`,
+    `beyond_the_bound_the_chain_is_refused`, `a_refused_chain_is_never_safe`);
+    `token_route_nesting::tests` (the differential test over generated chains,
+    `lean_arm_bound_is_the_rust_bound`).
 
 <a id="constraint-14a"></a>
 

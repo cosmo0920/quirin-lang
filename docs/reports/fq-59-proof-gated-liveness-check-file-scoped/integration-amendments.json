@@ -1,0 +1,25 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-59",
+ "base": "3c96189ec",
+ "measured_tip": "4fa785e36",
+ "profiles": [],
+ "increment_paragraph": "**FQ-59 (`PROOF-GATED-LIVENESS-CHECK-FILE-SCOPED`)** ([report](../../reports/fq-59-proof-gated-liveness-check-file-scoped/README.md)). The proof-stage liveness check in `compiler/tests/ct_corpus.rs` had two gaps. It accepted a leg when the case's `include_str!` appeared anywhere in the leg's file, and it refused only `ignore` among the test's attributes. It now calls `proof_leg_liveness_refusal`, which masks comments and literals before reading any structure. The named test must be a single top-level `#[test]` with no `ignore` and no `cfg_attr`. It may carry no `#[cfg(...)]` unless that is a `target_os` scope equal to the case's recorded proof `host_gate`; no case records one, so every such `cfg` is refused. Its own body may contain no `cfg`, and its file may carry no `#![cfg]`. Its own body must reach the fixture literal, either directly, through a `const` it names, or through a function it calls. Calls are resolved by module path, so the `ctNN::run()` shape counts, while imports and methods are never followed. A self-test admits 6 synthetic shapes and refuses 21. Three temporary mutations of CT07's leg each turn the check red: the fixture read moved out of the named test, `#[cfg(any())]`, and `#[cfg(target_os = \"linux\")]`. The harness and the logs are in the report directory. All 50 proof-gated cases still pass. No verdict, lock or stage moves. The change is test code only, so no Lean module is added. A `cfg` inside a helper the test reaches is not read; that remains open as `PROOF-LEG-LIVENESS-HELPER-CFG`.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "PROOF-GATED-LIVENESS-CHECK-FILE-SCOPED",
+   "operation": "retire",
+   "why": "DISCHARGED by card FQ-59 (base 3c96189ec, implementation 4fa785e36). (a) proof_leg_liveness_refusal (compiler/tests/ct_corpus.rs) scopes the fixture read to what the named test's own body reaches. That means the literal itself, a const the body names, or a function it calls, resolved by module path, with no imports or methods followed. Comments and literals are masked first. (b) It refuses any #[cfg(...)] on the test unless it is a target_os scope equal to the case's recorded proof host_gate (no case records one). It also refuses #[cfg_attr], cfg in the test's own body, #![cfg] on the file, and a test that is not top-level. Each arm was shown red by a temporary mutation of CT07's leg: the include_str! moved out of the named test, #[cfg(any())], and #[cfg(target_os = \"linux\")]. The harness and logs are in docs/reports/fq-59-proof-gated-liveness-check-file-scoped/. The synthetic self-test proof_leg_liveness_check_admits_and_refuses_the_named_shapes admits 6 shapes and refuses 21. All 50 PROOF_GATED_CASES pass.",
+   "source": "docs/reports/fq-59-proof-gated-liveness-check-file-scoped/README.md"
+  },
+  {
+   "id": "PROOF-LEG-LIVENESS-HELPER-CFG",
+   "operation": "register",
+   "title": "The proof-leg liveness check does not read cfg inside the helpers a leg reaches",
+   "text": "MEASURED by card FQ-59. proof_leg_liveness_refusal (compiler/tests/ct_corpus.rs) refuses a cfg in a proof leg's attribute block, in the test's own body, and on its file. It does not read the bodies of the helpers or module run functions that the body reaches. In the CTP-4 shape (ctp4_proof_legs.rs: the test calls ctNN::run()) all the leg's work is in run, so a #[cfg] statement or an early return under cfg!(...) there would leave the proof numerator counting a stage that does nothing on some host. Reachability is also lexical: a call after an early return, or in dead code, still counts as reaching the fixture. No current leg has this shape. DISCHARGE: decide which cfg uses in reached helpers are host-neutral (for example cfg!(windows) CRLF normalisation of the fixture text) and refuse the rest, with each arm shown red by mutation; or require such a leg to state its host scope in the case's proof host_gate.",
+   "source": "docs/reports/fq-59-proof-gated-liveness-check-file-scoped/README.md",
+   "recorded_by": "FQ-59"
+  }
+ ]
+}

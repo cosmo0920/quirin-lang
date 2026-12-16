@@ -129,6 +129,7 @@ import QCore.CmetricsMetricConditions
 import QCore.CmetricsOptsConditions
 import QCore.CmetricsScalarWrapperConditions
 import QCore.CollectorIdentity
+import QCore.CompatibleFunctionCast
 import QCore.Compiler
 import QCore.ComposeEventLines
 import QCore.ComposedStdIo
@@ -567,6 +568,7 @@ import QCore.ResidualAccessReadings
 import QCore.Resource
 import QCore.ResourceCalls
 import QCore.ResourceKinds
+import QCore.ResourceViewClassification
 import QCore.ResultConstructorSwitch
 import QCore.ResultConstructors
 import QCore.ResultHolderRefusal
@@ -694,6 +696,7 @@ import QCore.ThreadKeyStatic
 import QCore.ThreadLocalRead
 import QCore.ThreadSyncRoleBinding
 import QCore.TimeoutTeardown
+import QCore.TokenRouteIfChain
 import QCore.TokenStepAdjacency
 import QCore.TrackedSelfInit
 import QCore.TrackedSelfInitDisjointFrame
@@ -754,6 +757,7 @@ import QCore.Vectors.CNumericRangeTransferVectors
 import QCore.Vectors.CachedMemoryInvalidationVectors
 import QCore.Vectors.CallbackBodyValidationVectors
 import QCore.Vectors.CellProtocolCloseActualVectors
+import QCore.Vectors.CompatibleFunctionCastVectors
 import QCore.Vectors.ConstScalarCursorVectors
 import QCore.Vectors.CustodyFreeCopyVectors
 import QCore.Vectors.DerivedNullPremiseAndLiteralFallbackVectors

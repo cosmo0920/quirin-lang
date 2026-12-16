@@ -8345,13 +8345,22 @@ fn ct37_retains_sequential_transferred_payload_control() {
 /// renamed, `#[ignore]`d, or re-pointed at another case's fixture (CT12's is
 /// byte-identical to CT01's) would therefore leave the numerator reading 3
 /// with this harness green. This test reads each named file and asserts the
-/// binding the string credits: the named `fn` exists, its attribute block
-/// carries `#[test]` and no `#[ignore]`, and the file `include_str!`s the
-/// case's own `fixtures/ct/<ID>/case.qr`. Shown red by mutation in
-/// `docs/reports/stability-reeval-3/`; the residual it closes is
-/// `CT-PROOF-LEG-BINDING-BY-NAME`.
+/// binding the string credits through `proof_leg_liveness_refusal`. Shown red
+/// by mutation in `docs/reports/stability-reeval-3/`; the residual it closes
+/// is `CT-PROOF-LEG-BINDING-BY-NAME`.
+///
+/// Card `FQ-59` (follow-up `PROOF-GATED-LIVENESS-CHECK-FILE-SCOPED`) closed
+/// the two shape gaps `STABILITY-REEVAL-4` measured in that check: the fixture
+/// read is now scoped to what the **named test's own body** reaches, not to the
+/// file, and a `#[cfg(...)]` on the test (or a `#![cfg(...)]` on its file) is
+/// refused unless it is a `target_os` scope equal to the case's recorded proof
+/// `host_gate` — the one host-scoping this harness already accepts, and which
+/// the proof plan sets for no case today (`StagePlan::executed(executor, 1,
+/// None)`), so every proof-leg `cfg` is refused. Each arm shown red by mutation
+/// in `docs/reports/fq-59-proof-gated-liveness-check-file-scoped/`.
 #[test]
 fn proof_gated_cases_name_a_live_test_that_reads_the_cases_own_fixture() {
+    let manifest = load_manifest();
     for (id, executor) in PROOF_GATED_CASES {
         let (file, test) = executor
             .split_once("::")
@@ -8359,42 +8368,771 @@ fn proof_gated_cases_name_a_live_test_that_reads_the_cases_own_fixture() {
         let path = repo_root().join(file);
         let text = fs::read_to_string(&path)
             .unwrap_or_else(|error| panic!("{id}: proof-leg file `{file}` is unreadable: {error}"));
-        let signature = format!("fn {test}()");
-        let at = text
-            .find(&signature)
-            .unwrap_or_else(|| panic!("{id}: `{file}` defines no `{signature}`"));
-        // The attribute block is the run of `#[…]` and `///` lines immediately
-        // above the signature; it must carry `#[test]` and nothing ignoring it.
-        let attributes: Vec<&str> = text[..at]
-            .lines()
-            .rev()
-            .take_while(|line| {
-                let line = line.trim_start();
-                line.starts_with("#[") || line.starts_with("///")
-            })
-            .map(str::trim)
-            .collect();
-        assert!(
-            attributes.contains(&"#[test]"),
-            "{id}: `{signature}` in `{file}` is not a `#[test]`: {attributes:?}"
-        );
-        assert!(
-            attributes.iter().all(|line| !line.contains("ignore")),
-            "{id}: `{signature}` in `{file}` is ignored, so the proof stage it is credited \
-             with runs nowhere: {attributes:?}"
-        );
         let fixture_name = if fixture_root().join(id).join("case.c").is_file() {
             "case.c"
         } else {
             "case.qr"
         };
         let fixture = format!("include_str!(\"fixtures/ct/{id}/{fixture_name}\")");
-        assert!(
-            text.contains(&fixture),
-            "{id}: `{file}` does not read `{fixture}`, so the test it names is not lowering \
-             this case's own fixture"
-        );
+        let host_gate: Option<BTreeSet<String>> = manifest
+            .cases
+            .iter()
+            .find(|case| case.id == *id)
+            .and_then(|case| case.stages.get("proof"))
+            .and_then(|record| record.host_gate.as_ref())
+            .map(|gate| gate.iter().cloned().collect());
+        if let Some(refusal) = proof_leg_liveness_refusal(test, &text, &fixture, host_gate.as_ref())
+        {
+            panic!("{id}: `{file}::{test}`: {refusal}");
+        }
     }
+}
+
+/// Card `FQ-59`. The checker's own controls, on synthetic sources: what it
+/// admits (the fixture read through a `const` the body names, through a helper
+/// the body calls, or literally; a `target_os` scope equal to the recorded host
+/// gate) and every shape it refuses, so a regression in the parser is red here
+/// rather than silently admitting a real proof leg.
+#[test]
+fn proof_leg_liveness_check_admits_and_refuses_the_named_shapes() {
+    const FIXTURE: &str = "include_str!(\"fixtures/ct/CT99/case.qr\")";
+    let hosts = |names: &[&str]| -> BTreeSet<String> {
+        names.iter().map(|name| (*name).to_owned()).collect()
+    };
+    let admitted = |source: &str, gate: Option<&BTreeSet<String>>| {
+        proof_leg_liveness_refusal("leg", source, FIXTURE, gate)
+    };
+    let via_const = "const SRC: &str = include_str!(\"fixtures/ct/CT99/case.qr\");\n\
+                     /// doc\n#[test]\nfn leg() {\n    run(SRC);\n}\n";
+    assert_eq!(admitted(via_const, None), None);
+    let via_helper = "const SRC: &str = include_str!(\"fixtures/ct/CT99/case.qr\");\n\
+                      fn artifact() -> u8 { load(SRC) }\n\
+                      fn outer() -> u8 { artifact() }\n\
+                      #[test]\nfn leg() { let _ = outer(); }\n";
+    assert_eq!(admitted(via_helper, None), None);
+    let literal =
+        "#[test]\nfn leg() {\n    let s = include_str!(\"fixtures/ct/CT99/case.qr\");\n}\n";
+    assert_eq!(admitted(literal, None), None);
+    // The `CTP-4` shape: a module per case, each with its own `run`, the
+    // test calling one of them by path.
+    let module_path = "mod ct98 {\n    const SRC: &str = include_str!(\"fixtures/ct/CT98/case.qr\");\n    \
+                       pub fn run() { load(SRC); }\n}\n\
+                       mod ct99 {\n    const SRC: &str = include_str!(\"fixtures/ct/CT99/case.qr\");\n    \
+                       fn derive(s: &str) {}\n    pub fn run() { derive(SRC); }\n}\n\
+                       #[test]\nfn leg() {\n    ct99::run();\n}\n";
+    assert_eq!(admitted(module_path, None), None);
+    let multiline_attrs = "const SRC: &str = include_str!(\"fixtures/ct/CT99/case.qr\");\n\
+                           #[test]\n#[allow(\n    clippy::too_many_lines\n)]\nfn leg() { run(SRC); }\n";
+    assert_eq!(admitted(multiline_attrs, None), None);
+    let host_scoped = "const SRC: &str = include_str!(\"fixtures/ct/CT99/case.qr\");\n\
+                       #[test]\n#[cfg(any(target_os = \"linux\", target_os = \"macos\"))]\n\
+                       fn leg() { run(SRC); }\n";
+    assert_eq!(
+        admitted(host_scoped, Some(&hosts(&["linux", "macos"]))),
+        None
+    );
+
+    // Refusals: each names the gap it closes.
+    let refused = |source: &str, gate: Option<&BTreeSet<String>>, reason: &str| {
+        let refusal = admitted(source, gate)
+            .unwrap_or_else(|| panic!("admitted a source it must refuse ({reason}):\n{source}"));
+        assert!(refusal.contains(reason), "{reason}: {refusal}");
+    };
+    // (a) The file reads the fixture, but only a sibling test uses it.
+    let sibling = "const SRC: &str = include_str!(\"fixtures/ct/CT99/case.qr\");\n\
+                   const OTHER: &str = include_str!(\"fixtures/ct/CT98/case.qr\");\n\
+                   #[test]\nfn sibling() { run(SRC); }\n\
+                   #[test]\nfn leg() { run(OTHER); }\n";
+    refused(sibling, None, "does not reach");
+    // (a) The fixture's name appears in the body only inside a comment or string.
+    let comment_only = "const SRC: &str = include_str!(\"fixtures/ct/CT99/case.qr\");\n\
+                        #[test]\nfn leg() {\n    // run(SRC);\n    let _ = \"SRC\";\n}\n";
+    refused(comment_only, None, "does not reach");
+    // (a) A method of the same name is not a call of the file's helper.
+    let method = "fn artifact() -> u8 { load(include_str!(\"fixtures/ct/CT99/case.qr\")) }\n\
+                  #[test]\nfn leg() { let _ = thing.artifact(); }\n";
+    refused(method, None, "does not reach");
+    // (a) The CTP-4 shape calling another case's module.
+    let wrong_module = module_path.replace("    ct99::run();", "    ct98::run();");
+    refused(&wrong_module, None, "does not reach");
+    // (a) A same-named helper in another module is not the one called.
+    let other_module = "mod a { pub fn artifact() { load(include_str!(\"fixtures/ct/CT99/case.qr\")) } }\n\
+                        mod b { pub fn artifact() {} }\n\
+                        fn artifact() {}\n#[test]\nfn leg() { artifact(); b::artifact(); }\n";
+    refused(other_module, None, "does not reach");
+    // (a) A function named but not called (passed as a value) is not followed.
+    let not_called = "fn artifact() { load(include_str!(\"fixtures/ct/CT99/case.qr\")) }\n\
+                      #[test]\nfn leg() { let _f = artifact; }\n";
+    refused(not_called, None, "does not reach");
+    // (b) A `cfg` inside the test's own body.
+    let body_cfg = "const SRC: &str = include_str!(\"fixtures/ct/CT99/case.qr\");\n\
+                    #[test]\nfn leg() {\n    if cfg!(windows) { return; }\n    run(SRC);\n}\n";
+    refused(body_cfg, None, "uses `cfg`");
+    let statement_cfg = "const SRC: &str = include_str!(\"fixtures/ct/CT99/case.qr\");\n\
+                         #[test]\nfn leg() {\n    #[cfg(unix)]\n    run(SRC);\n}\n";
+    refused(statement_cfg, None, "uses `cfg`");
+    // (b) A cfg on the test, of any shape, with no recorded host gate.
+    let cfg_never = "const SRC: &str = include_str!(\"fixtures/ct/CT99/case.qr\");\n\
+                     #[test]\n#[cfg(any())]\nfn leg() { run(SRC); }\n";
+    refused(cfg_never, None, "cfg");
+    let cfg_host = "const SRC: &str = include_str!(\"fixtures/ct/CT99/case.qr\");\n\
+                    #[cfg(target_os = \"linux\")]\n#[test]\nfn leg() { run(SRC); }\n";
+    refused(cfg_host, None, "cfg");
+    // (b) A host scope wider or other than the recorded gate.
+    refused(cfg_host, Some(&hosts(&["linux", "macos"])), "cfg");
+    // (b) A cfg that is not a pure target_os scope, even with a gate recorded.
+    let cfg_feature = "const SRC: &str = include_str!(\"fixtures/ct/CT99/case.qr\");\n\
+                       #[cfg(feature = \"slow\")]\n#[test]\nfn leg() { run(SRC); }\n";
+    refused(cfg_feature, Some(&hosts(&["linux"])), "cfg");
+    // (b) cfg_attr on the test, and a cfg on the whole file.
+    let cfg_attr = "const SRC: &str = include_str!(\"fixtures/ct/CT99/case.qr\");\n\
+                    #[cfg_attr(windows, ignore)]\n#[test]\nfn leg() { run(SRC); }\n";
+    refused(cfg_attr, None, "ignore");
+    let cfg_attr_test = "const SRC: &str = include_str!(\"fixtures/ct/CT99/case.qr\");\n\
+                         #[cfg_attr(unix, test)]\nfn leg() { run(SRC); }\n";
+    refused(cfg_attr_test, None, "not a `#[test]`");
+    let inner_cfg = "#![cfg(target_os = \"linux\")]\n\
+                     const SRC: &str = include_str!(\"fixtures/ct/CT99/case.qr\");\n\
+                     #[test]\nfn leg() { run(SRC); }\n";
+    refused(inner_cfg, None, "#![cfg");
+    // The test itself: missing, not a test, ignored, nested, or doubly defined.
+    refused("fn other() {}\n", None, "defines no");
+    refused("/// fn leg() {}\nfn other() {}\n", None, "defines no");
+    refused(
+        "const SRC: &str = include_str!(\"fixtures/ct/CT99/case.qr\");\nfn leg() { run(SRC); }\n",
+        None,
+        "not a `#[test]`",
+    );
+    refused(
+        "const SRC: &str = include_str!(\"fixtures/ct/CT99/case.qr\");\n\
+         #[test]\n#[ignore = \"slow\"]\nfn leg() { run(SRC); }\n",
+        None,
+        "ignore",
+    );
+    refused(
+        "#[cfg(any())]\nmod m {\n    #[test]\n    fn leg() { run(include_str!(\"fixtures/ct/CT99/case.qr\")); }\n}\n",
+        None,
+        "top-level",
+    );
+    refused(
+        "#[test]\nfn leg() {}\n#[test]\nfn leg() {}\n",
+        None,
+        "more than once",
+    );
+}
+
+/// Card `FQ-59`: `None` when `test` in the Rust source `text` is a live,
+/// host-unconditional (or recorded-host-scoped) `#[test]` whose own body
+/// reaches the `fixture` literal; otherwise the reason it is refused.
+///
+/// The parse is lexical and deliberately conservative: comments and literal
+/// contents are masked before any structure is read; the test must be a single
+/// top-level `fn test()` whose own body names no `cfg`; "reaches" follows,
+/// from the test's body, the words that resolve to exactly one item of this
+/// file — in the word's own module, or along a `self`/`super`/`crate`/child
+/// module path, never through an import or a method — a `const` or `static`
+/// whose initializer is examined, or a function it calls (`name(`) whose body
+/// is examined in turn; and it is satisfied only by the literal itself in
+/// code. A shape it cannot read is a refusal, never an admission. A `cfg`
+/// inside a helper the body reaches is not read (follow-up
+/// `PROOF-LEG-LIVENESS-HELPER-CFG`).
+fn proof_leg_liveness_refusal(
+    test: &str,
+    text: &str,
+    fixture: &str,
+    host_gate: Option<&BTreeSet<String>>,
+) -> Option<String> {
+    let masked = mask_rust_comments_and_literals(text);
+    let code = masked.as_slice();
+    for at in find_all(code, b"#![") {
+        let Some(end) = attribute_end(code, at + 2) else {
+            return Some("the file carries an unterminated inner attribute".to_owned());
+        };
+        let attribute = compact(&text[at..end]);
+        if attribute.starts_with("#![cfg(") || attribute.starts_with("#![cfg_attr(") {
+            return Some(format!(
+                "the file carries `{attribute}`, which can compile the proof leg out on some host"
+            ));
+        }
+    }
+    let (items, modules) = item_definitions(code);
+    let Some(definitions) = items.get(&(Vec::new(), test.to_owned())) else {
+        return Some(format!(
+            "the file defines no top-level `fn {test}()`, so the test it names cannot be \
+             shown to run unconditionally"
+        ));
+    };
+    let [(kind, start, body)] = definitions.as_slice() else {
+        return Some(format!("`{test}` is defined more than once"));
+    };
+    if *kind != ItemKind::Function || !text[*start..].starts_with(&format!("fn {test}()")) {
+        return Some(format!("the file defines no top-level `fn {test}()`"));
+    }
+    if brace_depth(code, *start) != 0 {
+        return Some(format!(
+            "`fn {test}()` is not at the file's top level, so an enclosing item's attributes \
+             could compile it out"
+        ));
+    }
+    let attributes = attributes_before(text, code, *start);
+    if !attributes.iter().any(|attribute| attribute == "#[test]") {
+        return Some(format!("`fn {test}()` is not a `#[test]`: {attributes:?}"));
+    }
+    if attributes
+        .iter()
+        .any(|attribute| attribute.contains("ignore"))
+    {
+        return Some(format!(
+            "`fn {test}()` is ignored, so the proof stage it is credited with runs nowhere: \
+             {attributes:?}"
+        ));
+    }
+    for attribute in &attributes {
+        if attribute.starts_with("#[cfg_attr(") {
+            return Some(format!(
+                "`fn {test}()` carries `{attribute}`, which makes its test-ness host-conditional"
+            ));
+        }
+        if attribute.starts_with("#[cfg(") {
+            let scope = target_os_scope(attribute);
+            let accepted =
+                matches!((&scope, host_gate), (Some(scope), Some(gate)) if scope == gate);
+            if !accepted {
+                return Some(format!(
+                    "`fn {test}()` carries `{attribute}`, which can compile the proof leg out \
+                     while the proof numerator counts it; only a `target_os` scope equal to the \
+                     case's recorded proof `host_gate` ({host_gate:?}) is accepted"
+                ));
+            }
+        }
+    }
+    // A `cfg` inside the test's own body can compile out or return before
+    // the leg's work on some host while the attribute block reads clean.
+    if let Some(word) = identifiers(code, body.clone())
+        .into_iter()
+        .find(|word| matches!(word.name.as_str(), "cfg" | "cfg_attr"))
+    {
+        let line = text[..word.at].lines().count();
+        return Some(format!(
+            "the body of `fn {test}()` uses `{}` (line {line}), which can disable the leg's \
+             work on some host while the proof numerator counts it",
+            word.name
+        ));
+    }
+    // Reachability from the test's own body.
+    let mut pending = vec![(Vec::<String>::new(), body.clone())];
+    let mut seen: BTreeSet<ItemKey> = BTreeSet::from([(Vec::new(), test.to_owned())]);
+    while let Some((module, span)) = pending.pop() {
+        for at in find_all(&code[span.clone()], b"include_str!") {
+            if text[span.start + at..].starts_with(fixture) {
+                return None;
+            }
+        }
+        for word in identifiers(code, span) {
+            let Some(key) = resolve_word(&word, &module) else {
+                continue;
+            };
+            if seen.contains(&key) {
+                continue;
+            }
+            let Some([(kind, at, body)]) = items.get(&key).map(Vec::as_slice) else {
+                continue;
+            };
+            if *kind == ItemKind::Function && !word.call {
+                continue;
+            }
+            pending.push((enclosing_module(&modules, *at), body.clone()));
+            seen.insert(key);
+        }
+    }
+    Some(format!(
+        "the body of `fn {test}()` does not reach `{fixture}` (directly, through a `const` it \
+         names, or through a helper it calls), so the test it names is not lowering this case's \
+         own fixture"
+    ))
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum ItemKind {
+    Constant,
+    Function,
+}
+
+/// `text` with every comment and the whole of every string, byte-string, raw
+/// string and character literal replaced by spaces (newlines kept), byte for
+/// byte, so offsets into it are offsets into `text`.
+fn mask_rust_comments_and_literals(text: &str) -> Vec<u8> {
+    let bytes = text.as_bytes();
+    let mut out = bytes.to_vec();
+    let blank = |out: &mut [u8], from: usize, to: usize| {
+        for byte in &mut out[from..to] {
+            if *byte != b'\n' {
+                *byte = b' ';
+            }
+        }
+    };
+    let mut i = 0;
+    while i < bytes.len() {
+        let rest = &bytes[i..];
+        if rest.starts_with(b"//") {
+            let end = rest
+                .iter()
+                .position(|&b| b == b'\n')
+                .map_or(bytes.len(), |n| i + n);
+            blank(&mut out, i, end);
+            i = end;
+        } else if rest.starts_with(b"/*") {
+            let mut depth = 0usize;
+            let mut j = i;
+            while j < bytes.len() {
+                if bytes[j..].starts_with(b"/*") {
+                    depth += 1;
+                    j += 2;
+                } else if bytes[j..].starts_with(b"*/") {
+                    depth -= 1;
+                    j += 2;
+                    if depth == 0 {
+                        break;
+                    }
+                } else {
+                    j += 1;
+                }
+            }
+            blank(&mut out, i, j);
+            i = j;
+        } else if let Some(hashes) = raw_string_prefix(bytes, i) {
+            let open = i + rest.iter().position(|&b| b == b'"').unwrap() + 1;
+            let mut close = vec![b'"'];
+            close.extend(std::iter::repeat_n(b'#', hashes));
+            let end = find_all(&bytes[open..], &close)
+                .first()
+                .map_or(bytes.len(), |n| open + n + close.len());
+            blank(&mut out, i, end);
+            i = end;
+        } else if rest[0] == b'"' || (rest.starts_with(b"b\"") && !ident_byte_before(bytes, i)) {
+            let mut j = i + if rest[0] == b'b' { 2 } else { 1 };
+            while j < bytes.len() && bytes[j] != b'"' {
+                j += if bytes[j] == b'\\' { 2 } else { 1 };
+            }
+            let end = (j + 1).min(bytes.len());
+            blank(&mut out, i, end);
+            i = end;
+        } else if rest[0] == b'\'' {
+            // A character literal, or a lifetime/label (left as code).
+            let end = if rest.get(1) == Some(&b'\\') {
+                rest.iter()
+                    .skip(3)
+                    .position(|&b| b == b'\'')
+                    .map(|n| i + 3 + n + 1)
+            } else {
+                text[i + 1..]
+                    .chars()
+                    .next()
+                    .map(|c| i + 1 + c.len_utf8())
+                    .filter(|&after| bytes.get(after) == Some(&b'\''))
+                    .map(|after| after + 1)
+            };
+            match end {
+                Some(end) => {
+                    blank(&mut out, i, end);
+                    i = end;
+                }
+                None => i += 1,
+            }
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
+/// At `i`, `r"`, `r#…#"`, `br"` or `br#…#"` opening a raw string: its `#` count.
+fn raw_string_prefix(bytes: &[u8], i: usize) -> Option<usize> {
+    if ident_byte_before(bytes, i) {
+        return None;
+    }
+    let mut j = i;
+    if bytes.get(j) == Some(&b'b') {
+        j += 1;
+    }
+    if bytes.get(j) != Some(&b'r') {
+        return None;
+    }
+    j += 1;
+    let hashes = bytes[j..].iter().take_while(|&&b| b == b'#').count();
+    (bytes.get(j + hashes) == Some(&b'"')).then_some(hashes)
+}
+
+fn is_ident_byte(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || byte == b'_'
+}
+
+fn ident_byte_before(bytes: &[u8], i: usize) -> bool {
+    i > 0 && is_ident_byte(bytes[i - 1])
+}
+
+fn find_all(haystack: &[u8], needle: &[u8]) -> Vec<usize> {
+    if needle.is_empty() || haystack.len() < needle.len() {
+        return Vec::new();
+    }
+    (0..=haystack.len() - needle.len())
+        .filter(|&at| &haystack[at..at + needle.len()] == needle)
+        .collect()
+}
+
+fn compact(text: &str) -> String {
+    text.chars().filter(|c| !c.is_whitespace()).collect()
+}
+
+/// The index one past the `]` closing the attribute whose `[` is at `open`.
+fn attribute_end(code: &[u8], open: usize) -> Option<usize> {
+    let mut depth = 0usize;
+    for (offset, &byte) in code[open..].iter().enumerate() {
+        match byte {
+            b'[' => depth += 1,
+            b']' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(open + offset + 1);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// The `{}` nesting depth of `code` at `at`.
+fn brace_depth(code: &[u8], at: usize) -> usize {
+    code[..at].iter().fold(0usize, |depth, &byte| match byte {
+        b'{' => depth + 1,
+        b'}' => depth.saturating_sub(1),
+        _ => depth,
+    })
+}
+
+/// The span strictly inside the `{…}` opening at `open`, if it closes.
+fn block_span(code: &[u8], open: usize) -> Option<std::ops::Range<usize>> {
+    let mut depth = 0usize;
+    for (offset, &byte) in code[open..].iter().enumerate() {
+        match byte {
+            b'{' => depth += 1,
+            b'}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(open + 1..open + offset);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+type Span = std::ops::Range<usize>;
+type ItemKey = (Vec<String>, String);
+type Items = BTreeMap<ItemKey, Vec<(ItemKind, usize, Span)>>;
+
+/// One word token of masked code: its text and offset, whether a `(` follows
+/// it, whether it is a method or field (`.name`), and the `seg::` path
+/// segments before it (`None` when a path segment is not a plain word, as in
+/// `Foo::<T>::name`).
+struct Word {
+    name: String,
+    at: usize,
+    call: bool,
+    method: bool,
+    path: Option<Vec<String>>,
+}
+
+/// Every word token of `code[span]`.
+fn identifiers(code: &[u8], span: Span) -> Vec<Word> {
+    let mut out = Vec::new();
+    let mut i = span.start;
+    let last_non_space = |to: usize| (0..to).rev().find(|&j| !code[j].is_ascii_whitespace());
+    while i < span.end {
+        if is_ident_byte(code[i]) && !ident_byte_before(code, i) {
+            let end = (i..span.end)
+                .find(|&j| !is_ident_byte(code[j]))
+                .unwrap_or(span.end);
+            if !code[i].is_ascii_digit() {
+                let method = last_non_space(i).is_some_and(|j| code[j] == b'.');
+                let mut path = Some(Vec::new());
+                let mut cursor = i;
+                while let Some(j) = last_non_space(cursor)
+                    .filter(|&j| j >= 1 && code[j] == b':' && code[j - 1] == b':')
+                {
+                    let Some(segment_end) = last_non_space(j - 1).map(|k| k + 1) else {
+                        path = None;
+                        break;
+                    };
+                    let segment_start = (0..segment_end)
+                        .rev()
+                        .take_while(|&k| is_ident_byte(code[k]))
+                        .last();
+                    match segment_start {
+                        Some(start) => {
+                            if let Some(path) = path.as_mut() {
+                                path.insert(
+                                    0,
+                                    String::from_utf8_lossy(&code[start..segment_end]).into_owned(),
+                                );
+                            }
+                            cursor = start;
+                        }
+                        None => {
+                            path = None;
+                            break;
+                        }
+                    }
+                }
+                let after = code[end..].iter().find(|b| !b.is_ascii_whitespace());
+                out.push(Word {
+                    name: String::from_utf8_lossy(&code[i..end]).into_owned(),
+                    at: i,
+                    call: after == Some(&b'('),
+                    method,
+                    path,
+                });
+            }
+            i = end;
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
+/// Every inline `mod NAME { … }` of the masked file, as its module path and
+/// the span of its block, outermost first.
+fn module_blocks(code: &[u8], words: &[Word]) -> Vec<(Vec<String>, Span)> {
+    let mut modules: Vec<(Vec<String>, Span)> = Vec::new();
+    for (index, word) in words.iter().enumerate() {
+        let Some(name) = words.get(index + 1) else {
+            continue;
+        };
+        if word.name != "mod"
+            || !code[word.at + 3..name.at]
+                .iter()
+                .all(u8::is_ascii_whitespace)
+        {
+            continue;
+        }
+        let after = name.at + name.name.len();
+        let Some(open) = (after..code.len()).find(|&j| !code[j].is_ascii_whitespace()) else {
+            continue;
+        };
+        if code[open] != b'{' {
+            continue;
+        }
+        let Some(span) = block_span(code, open) else {
+            continue;
+        };
+        let mut path = enclosing_module(&modules, word.at);
+        path.push(name.name.clone());
+        modules.push((path, span));
+    }
+    modules
+}
+
+/// The module path of the innermost inline module whose block holds `at`.
+fn enclosing_module(modules: &[(Vec<String>, Span)], at: usize) -> Vec<String> {
+    modules
+        .iter()
+        .filter(|(_, span)| span.contains(&at))
+        .max_by_key(|(_, span)| span.start)
+        .map(|(path, _)| path.clone())
+        .unwrap_or_default()
+}
+
+/// Every `fn NAME` (its body) and `const NAME` / `static NAME` (its
+/// initializer) defined anywhere in the masked file, keyed by its module path
+/// and name; each entry keeps the item keyword's offset so its depth and
+/// attributes can be read.
+fn item_definitions(code: &[u8]) -> (Items, Vec<(Vec<String>, Span)>) {
+    let mut items = Items::new();
+    let words = identifiers(code, 0..code.len());
+    let modules = module_blocks(code, &words);
+    for (index, word) in words.iter().enumerate() {
+        let kind = match word.name.as_str() {
+            "fn" => ItemKind::Function,
+            "const" | "static" => ItemKind::Constant,
+            _ => continue,
+        };
+        let Some(name) = words.get(index + 1) else {
+            continue;
+        };
+        // An item keyword starts an item: the name follows it across
+        // whitespace only (not `fn(u8)` or `*const T`), and it follows a
+        // statement boundary, an attribute, or a qualifier.
+        let adjacent = code[word.at + word.name.len()..name.at]
+            .iter()
+            .all(u8::is_ascii_whitespace);
+        let opens_item = match code[..word.at]
+            .iter()
+            .rev()
+            .find(|b| !b.is_ascii_whitespace())
+        {
+            None | Some(b';' | b'{' | b'}' | b']' | b')') => true,
+            Some(_) => {
+                index > 0
+                    && matches!(
+                        words[index - 1].name.as_str(),
+                        "pub" | "const" | "unsafe" | "async" | "extern"
+                    )
+            }
+        };
+        if !adjacent
+            || !opens_item
+            || matches!(
+                name.name.as_str(),
+                "fn" | "mut" | "unsafe" | "async" | "extern"
+            )
+        {
+            continue;
+        }
+        let after_name = name.at + name.name.len();
+        let body = match kind {
+            ItemKind::Function => {
+                let Some(open) = code[after_name..]
+                    .iter()
+                    .position(|&b| b == b'{' || b == b';')
+                    .map(|n| after_name + n)
+                    .filter(|&open| code[open] == b'{')
+                else {
+                    continue;
+                };
+                match block_span(code, open) {
+                    Some(span) => span,
+                    None => continue,
+                }
+            }
+            ItemKind::Constant => {
+                let Some(equals) = code[after_name..]
+                    .iter()
+                    .position(|&b| b == b'=' || b == b';')
+                    .map(|n| after_name + n)
+                    .filter(|&at| code[at] == b'=')
+                else {
+                    continue;
+                };
+                let mut depth = 0isize;
+                let end = (equals..code.len())
+                    .find(|&j| {
+                        match code[j] {
+                            b'(' | b'[' | b'{' => depth += 1,
+                            b')' | b']' | b'}' => depth -= 1,
+                            _ => {}
+                        }
+                        code[j] == b';' && depth <= 0
+                    })
+                    .unwrap_or(code.len());
+                equals + 1..end
+            }
+        };
+        items
+            .entry((enclosing_module(&modules, word.at), name.name.clone()))
+            .or_default()
+            .push((kind, word.at, body));
+    }
+    (items, modules)
+}
+
+/// The item a word names from inside `module`, when it names exactly one item
+/// of this file: a method or field is never one, a path is resolved through
+/// `self`, `super`, `crate` and child modules only, and an unqualified name
+/// only in `module` itself (an import is not followed).
+fn resolve_word(word: &Word, module: &[String]) -> Option<ItemKey> {
+    if word.method {
+        return None;
+    }
+    let mut base = module.to_vec();
+    for segment in word.path.as_ref()? {
+        match segment.as_str() {
+            "self" => {}
+            "super" => {
+                base.pop()?;
+            }
+            "crate" => base.clear(),
+            _ => base.push(segment.clone()),
+        }
+    }
+    Some((base, word.name.clone()))
+}
+
+/// The outer attributes immediately above the item whose keyword is at
+/// `start`, whitespace removed, read upward over whitespace, masked comments
+/// and a `pub`/`pub(…)` visibility.
+fn attributes_before(text: &str, code: &[u8], start: usize) -> Vec<String> {
+    let mut attributes = Vec::new();
+    let mut at = start;
+    let skip_space = |mut at: usize| {
+        while at > 0 && code[at - 1].is_ascii_whitespace() {
+            at -= 1;
+        }
+        at
+    };
+    at = skip_space(at);
+    if code[..at].ends_with(b")") {
+        if let Some(open) = code[..at].iter().rposition(|&b| b == b'(')
+            && skip_space(open) >= 3
+            && code[..skip_space(open)].ends_with(b"pub")
+        {
+            at = skip_space(open) - 3;
+        }
+    } else if code[..at].ends_with(b"pub") && !ident_byte_before(code, at - 3) {
+        at -= 3;
+    }
+    loop {
+        at = skip_space(at);
+        if at == 0 || code[at - 1] != b']' {
+            break;
+        }
+        let mut depth = 0usize;
+        let mut open = None;
+        for j in (0..at).rev() {
+            match code[j] {
+                b']' => depth += 1,
+                b'[' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        open = Some(j);
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        let Some(open) = open.filter(|&open| open > 0 && code[open - 1] == b'#') else {
+            break;
+        };
+        attributes.push(compact(&text[open - 1..at]));
+        at = open - 1;
+    }
+    attributes.reverse();
+    attributes
+}
+
+/// The `target_os` values a `#[cfg(...)]` attribute scopes to, when it is
+/// exactly `cfg(target_os = "x")` or `cfg(any(target_os = "x", …))`; any other
+/// predicate is `None` (not a host scope this harness can record).
+fn target_os_scope(attribute: &str) -> Option<BTreeSet<String>> {
+    let inner = attribute.strip_prefix("#[cfg(")?.strip_suffix(")]")?;
+    let list = match inner.strip_prefix("any(") {
+        Some(rest) => rest.strip_suffix(')')?,
+        None => inner,
+    };
+    let scope: Option<BTreeSet<String>> = list
+        .split(',')
+        .filter(|term| !term.is_empty())
+        .map(|term| {
+            term.strip_prefix("target_os=\"")?
+                .strip_suffix('"')
+                .filter(|name| name.bytes().all(is_ident_byte))
+                .map(str::to_owned)
+        })
+        .collect();
+    scope.filter(|scope| !scope.is_empty())
 }
 
 /// Every tracked file under `root`, recursively, as `(repository-relative

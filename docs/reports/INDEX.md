@@ -854,6 +854,14 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-54-w44-b02-residual-descriptor-read](fq-54-w44-b02-residual-descriptor-read/README.md) | FQ-54: a B02 residual that reads a descriptor is custody, not data |
 
+| [fq-55-token-route-else-if-recursion-stack](fq-55-token-route-else-if-recursion-stack/README.md) | TOKEN-ROUTE-ELSE-IF-RECURSION-STACK (card FQ-55) |
+
+| [fq-57-w44-resource-view-refusal-unclassified](fq-57-w44-resource-view-refusal-unclassified/README.md) | FQ-57: W44-RESOURCE-VIEW-REFUSAL-UNCLASSIFIED |
+
+| [fq-58-cg22-callback-open-actuals](fq-58-cg22-callback-open-actuals/README.md) | FQ-58: CG22-CALLBACK-OPEN-ACTUALS |
+
+| [fq-59-proof-gated-liveness-check-file-scoped](fq-59-proof-gated-liveness-check-file-scoped/README.md) | FQ-59: PROOF-GATED-LIVENESS-CHECK-FILE-SCOPED |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq10-integration](fq10-integration/README.md) | FQ10-INTEGRATION: FQ-40 to FQ-44 and ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING |
@@ -861,6 +869,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [fq11-integration](fq11-integration/README.md) | FQ11-INTEGRATION: FQ-45 to FQ-49 and the loader_abi LLP64 fixture |
 
 | [fq12-integration](fq12-integration/README.md) | FQ12-INTEGRATION: FQ-50 to FQ-54 |
+
+| [fq13-integration](fq13-integration/README.md) | FQ13-INTEGRATION: FQ-55, FQ-57, FQ-58 and FQ-59 |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |
 

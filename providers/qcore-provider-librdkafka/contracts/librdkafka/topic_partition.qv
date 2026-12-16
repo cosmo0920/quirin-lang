@@ -166,6 +166,31 @@ module contract;
 // `NULL` actual is an open set wherever the declaration stands. The body is
 // byte-identical at `66910c10` and `046accf6`.
 
+// ## The declared null default
+//
+// Card FQ-58 (follow-up CG22-CALLBACK-OPEN-ACTUALS; contract spec C04.19,
+// gateway rule 57's null default). A null comparator is not an open set: the
+// body substitutes its own default before the sort,
+// `lib/librdkafka-2.15.0/src/rdkafka_partition.c:3669-3670` at `66910c10`:
+//
+//     if (!cmp)
+//             cmp = rd_kafka_topic_partition_cmp_opaque;
+//
+// and that default (`:3440-3444`) only calls
+// `rd_kafka_topic_partition_cmp` (`:3396-3404`), which reads `a->topic`,
+// `b->topic` (`strcmp`) and `a->partition`, `b->partition` of two elements of
+// the list's own array and returns an `int`. It ignores `opaque`, allocates,
+// frees and stores nothing: the caller's state is unchanged by any number of
+// its calls, which the remaining clauses (`rktparlist` and `opaque`
+// borrowed, no result) already state. So the invocation is re-stated
+// `resource_callback_invoked_or_default(cmp, _, _, opaque)`: a null pointer
+// constant at `cmp` invokes no caller function, and every other actual is
+// decided exactly as before (rule 13u). The `(list, NULL, NULL)` calls of
+// `rdkafka_assignment.c` (`:844`, `:876`, `:912`, `:991`, `:1027`, `:1104`) and
+// `rdkafka_sticky_assignor.c` (`:1672`, `:1786`) read so. The defining unit
+// still withdraws the declaration (rule 13y: no body check establishes a
+// null default), and rule 15w forwards no formal to it.
+
 // --- the in-place ordering of a topic-partition list ---
 extern fn rd_kafka_topic_partition_list_sort(rktparlist: ptr<mut, u8>, cmp: fnptr, opaque: ptr<mut, u8>) -> unit
 contract {
@@ -173,6 +198,6 @@ contract {
     ensures normal resource_borrowed(rktparlist);
     ensures normal resource_borrowed(cmp);
     ensures normal resource_borrowed(opaque);
-    ensures normal resource_callback_invoked(cmp, _, _, opaque);
+    ensures normal resource_callback_invoked_or_default(cmp, _, _, opaque);
     ensures normal resource_return_none();
 };

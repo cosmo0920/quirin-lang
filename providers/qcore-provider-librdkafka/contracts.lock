@@ -7944,8 +7944,8 @@
     {
       "function": "rd_kafka_topic_partition_list_sort",
       "module": "librdkafka/topic_partition.qv",
-      "contract_sha256": "c80a514bb697235e66da3f937db995dec54e990a855d3a443c77e992d3d87735",
-      "pinned_at": "2026-12-11T09:49:32Z",
+      "contract_sha256": "70545926d5c38c08021a7e4c33e8ae90f348b815ac065d9917192ef30fa27c3c",
+      "pinned_at": "2026-12-15T07:16:08Z",
       "identities": [
         {
           "reviewed_at": [

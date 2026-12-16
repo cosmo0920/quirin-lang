@@ -307,6 +307,8 @@ mod deep_unit_ast;
 // Card DEEP-AST-TRANSPORTS-AND-WALL-TIME (rules 13q, 13r): the Clang JSON
 // transports and the nesting each reads.
 mod deep_ast_transports;
+// Card FQ-55 (TOKEN-ROUTE-ELSE-IF-RECURSION-STACK).
+mod token_route_nesting;
 // Card DEEP-AST-TRANSPORTS-AND-WALL-TIME (rules 13s, 13t): one function's
 // typed readings computed once per unit index.
 mod function_reading_reuse;
@@ -443,6 +445,9 @@ mod connective_footprints;
 // Card CG22-INDIRECT-CALLS-AND-CALLBACKS (rule 11p): candidate callee sets
 // and the callback relation; the G pass is `legacy_indirect_calls.rs`.
 mod indirect_calls;
+// Card FQ-58 (CG22-CALLBACK-OPEN-ACTUALS, rule 11p amended): an unprototyped
+// designator's implicit `BitCast` to a compatible no-parameter prototype.
+mod compatible_function_cast;
 // Card CG07-GENERIC-AND-STATEMENT-EXPRESSIONS (rule 11g): Clang's selected
 // `_Generic` association and GNU statement expressions; the G hooks are in
 // `legacy_statement_expression.rs` and `legacy_generic_selection.rs`.

@@ -1,0 +1,97 @@
+{
+ "record": "FQ-57 scoped card gate (stopped before the rust suite)",
+ "command": "sh /home/cosmo/Documents/GitHub/quirin-lang/private/toolchain/env.sh python3 scripts/gate_scope.py --base 3c96189ec --out <worktree>/private/gate",
+ "base": "3c96189ec",
+ "head": "48947dfb8",
+ "planned": {
+  "mode": "scoped",
+  "lean": "all (proof/QCore.lean changed)",
+  "provider_gate": true,
+  "rust_suite_packages": [
+   "qcore-audit",
+   "qcore-c-gateway",
+   "qcore-compiler",
+   "qcore-contract",
+   "qcore-frontend",
+   "qcore-verification",
+   "qcore-verifier-host",
+   "qcorec",
+   "quirin-audit-plugin-libcurl",
+   "quirin-audit-plugin-openssl",
+   "quirin-source-analysis"
+  ],
+  "rust_suite_reason": "string-literal mentions of providers/contracts.py in qcore-audit and qcore-frontend, and their dependants; no Rust file changed"
+ },
+ "steps": [
+  {
+   "step": "submodules",
+   "exit": 0,
+   "note": "third_party/libevent d82464a277d0f42703702c4dfd9af6af38595a83"
+  },
+  {
+   "step": "fmt",
+   "exit": 0,
+   "source": "slot receipt"
+  },
+  {
+   "step": "clippy",
+   "exit": 0,
+   "source": "slot receipt"
+  },
+  {
+   "step": "provider-fmt",
+   "exit": 0,
+   "source": "slot receipt"
+  },
+  {
+   "step": "provider-clippy",
+   "exit": 0,
+   "source": "slot receipt"
+  },
+  {
+   "step": "provider-package-build",
+   "exit": 0,
+   "source": "slot receipt"
+  },
+  {
+   "step": "provider-package-verify-all",
+   "exit": 0,
+   "source": "log: verified 5 packages"
+  },
+  {
+   "step": "provider-package-verify",
+   "exit": 0,
+   "source": "log: verification record printed"
+  },
+  {
+   "step": "python",
+   "exit": 0,
+   "result": "Ran 933 tests, OK",
+   "source": "log"
+  },
+  {
+   "step": "lean",
+   "exit": 0,
+   "result": "Passed 674 Lean audits (check_lean_audits.py, whole project)",
+   "source": "slot receipt"
+  },
+  {
+   "step": "rust-suite",
+   "exit": null,
+   "result": "not started: queued in the audit queue from about 07:27Z to 08:26Z (queue position 5 to 3; the job ahead was draining behind two long-held audit slots); stopped by the card (SIGTERM, gate_scope exit 143)"
+  },
+  {
+   "step": "provider-test",
+   "exit": null,
+   "result": "not run (after rust-suite)"
+  },
+  {
+   "step": "probes (reevaluation_probe, reevaluation_followup)",
+   "exit": null,
+   "result": "not run (after rust-suite)"
+  }
+ ],
+ "gate_scope_exit": 143,
+ "logs": "private/gate/ in the card worktree (private, not committed)",
+ "note": "Per the brief, the supervisor runs the Rust suite on the merged tip. The change touches no Rust source; the provider workspace tests (cargo test --manifest-path providers/Cargo.toml) were not reached."
+}

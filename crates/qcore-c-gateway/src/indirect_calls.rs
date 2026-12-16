@@ -217,11 +217,15 @@ pub(crate) struct TableFacts {
     objects: BTreeMap<String, TableObject>,
     /// `FieldDecl` id → its position among its `struct`'s fields.
     fields: BTreeMap<String, usize>,
+    /// Card FQ-58 (rule 11p amended): every file-scope declaration of each
+    /// function, for [`crate::compatible_function_cast`].
+    functions: crate::compatible_function_cast::FunctionFacts,
 }
 
 impl TableFacts {
     /// Collect from one top-level declaration.
     pub(crate) fn collect(node: &Value, facts: &mut Self) {
+        crate::compatible_function_cast::collect(node, &mut facts.functions);
         match kind(node) {
             "VarDecl" => {
                 if let (Some(id), Some(init)) = (node["id"].as_str(), initializer(node))
@@ -636,6 +640,16 @@ impl Reader<'_> {
                     }
                     Some("LValueToRValue") => self.object(inner, depth + 1, visited),
                     Some("NullToPointer") => Err(Open::Null),
+                    // Card FQ-58 (rule 11p amended): an unprototyped
+                    // designator converted to a pointer to a function taking
+                    // no parameters, when Clang shows the two types
+                    // compatible (C11 6.7.6.3p15), is its designator.
+                    Some("BitCast") => crate::compatible_function_cast::compatible_designator(
+                        node,
+                        &self.tables.functions,
+                    )
+                    .map(|name| BTreeSet::from([name]))
+                    .ok_or_else(|| Open::Unread("implicit BitCast".into())),
                     Some(other) => Err(Open::Unread(format!("implicit {other}"))),
                     None => Err(Open::Unread("cast".into())),
                 }
