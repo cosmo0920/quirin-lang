@@ -98,6 +98,14 @@ pub fn contract(path: &str) -> Option<&'static str> {
         .map(|(_, text)| *text)
 }
 
+/// Construct a semigroup-composable audit result attributed to this provider.
+#[must_use]
+pub fn audit_result(
+    verdict: quirin_provider_plugin::semigroup::Verdict,
+) -> quirin_provider_plugin::semigroup::ProviderAuditResult {
+    quirin_provider_plugin::semigroup::ProviderAuditResult::new(env!("CARGO_PKG_NAME"), verdict)
+}
+
 #[cfg(test)]
 #[path = "../../../tests/support/tracked_files.rs"]
 mod tracked_files;

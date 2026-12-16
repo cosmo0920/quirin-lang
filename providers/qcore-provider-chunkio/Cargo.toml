@@ -6,6 +6,7 @@ license = "MIT OR Apache-2.0"
 publish = false
 
 [dependencies]
+quirin-provider-plugin.workspace = true
 quirin-provider-shared.workspace = true
 qcore-schemas.workspace = true
 serde.workspace = true

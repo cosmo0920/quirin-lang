@@ -266,6 +266,7 @@ name = "qcore-provider-chunkio"
 version = "0.5.0"
 dependencies = [
  "qcore-schemas",
+ "quirin-provider-plugin",
  "quirin-provider-shared",
  "serde",
  "serde_json",
@@ -293,6 +294,7 @@ version = "0.1.0"
 dependencies = [
  "qcore-schemas",
  "quirin-provider-libc",
+ "quirin-provider-plugin",
  "quirin-provider-shared",
  "serde",
  "serde_json",
@@ -304,6 +306,7 @@ version = "0.1.0"
 dependencies = [
  "qcore-schemas",
  "quirin-provider-libc",
+ "quirin-provider-plugin",
  "quirin-provider-shared",
  "serde",
  "serde_json",
@@ -363,6 +366,9 @@ dependencies = [
 [[package]]
 name = "quirin-provider-cfl"
 version = "0.1.0"
+dependencies = [
+ "quirin-provider-plugin",
+]
 
 [[package]]
 name = "quirin-provider-cmetrics"
@@ -411,15 +417,22 @@ name = "quirin-provider-fluent-bit"
 version = "0.1.0"
 dependencies = [
  "quirin-provider-libc",
+ "quirin-provider-plugin",
 ]
 
 [[package]]
 name = "quirin-provider-fluent-otel-proto"
 version = "0.1.0"
+dependencies = [
+ "quirin-provider-plugin",
+]
 
 [[package]]
 name = "quirin-provider-libc"
 version = "0.1.0"
+dependencies = [
+ "quirin-provider-plugin",
+]
 
 [[package]]
 name = "quirin-provider-libcurl"
@@ -454,10 +467,16 @@ dependencies = [
 [[package]]
 name = "quirin-provider-mpack"
 version = "0.1.0"
+dependencies = [
+ "quirin-provider-plugin",
+]
 
 [[package]]
 name = "quirin-provider-msgpack"
 version = "0.1.0"
+dependencies = [
+ "quirin-provider-plugin",
+]
 
 [[package]]
 name = "quirin-provider-onigmo"
@@ -501,6 +520,7 @@ dependencies = [
  "quirin-provider-libc",
  "quirin-provider-mpack",
  "quirin-provider-msgpack",
+ "quirin-provider-plugin",
  "serde",
  "serde_json",
 ]

@@ -8,3 +8,6 @@ description = "Shared Quirin contract modules: libc"
 
 [lib]
 name = "quirin_provider_libc"
+
+[dependencies]
+quirin-provider-plugin.workspace = true

@@ -10,6 +10,7 @@ description = "Shared first-party provider transport and capability evaluators, 
 name = "quirin_provider_shared"
 
 [dependencies]
+quirin-provider-plugin.workspace = true
 qcore-schemas.workspace = true
 quirin-plugin-runtime.workspace = true
 serde.workspace = true

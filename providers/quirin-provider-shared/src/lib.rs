@@ -102,6 +102,18 @@ pub fn shared_contract(path: &str) -> Option<&'static str> {
         .map(|(_, text)| text)
 }
 
+pub use quirin_provider_plugin::semigroup::{
+    AuditSemigroup, ProviderAuditResult, Verdict, compose_all, compose_or_unknown,
+};
+
+/// Construct a semigroup-composable audit result attributed to this provider.
+#[must_use]
+pub fn audit_result(
+    verdict: quirin_provider_plugin::semigroup::Verdict,
+) -> quirin_provider_plugin::semigroup::ProviderAuditResult {
+    quirin_provider_plugin::semigroup::ProviderAuditResult::new(env!("CARGO_PKG_NAME"), verdict)
+}
+
 #[cfg(test)]
 #[path = "../../../tests/support/tracked_files.rs"]
 mod tracked_files;
@@ -124,6 +136,25 @@ mod tests {
         for module in PUBLISHED {
             assert!(CONTRACTS.iter().any(|(name, _)| name == module), "{module}");
         }
+    }
+
+    #[test]
+    fn shared_providers_compose_audit_results_as_semigroup() {
+        let composed = compose_all([
+            libc::audit_result(Verdict::Safe),
+            cfl::audit_result(Verdict::Safe),
+            mpack::audit_result(Verdict::Pending),
+            msgpack::audit_result(Verdict::Safe),
+            fluent_bit::audit_result(Verdict::Unknown),
+            fluent_otel_proto::audit_result(Verdict::Safe),
+            audit_result(Verdict::Safe),
+        ])
+        .expect("non-empty provider set");
+        assert_eq!(composed.verdict, Verdict::Unknown);
+        assert_eq!(composed.providers.len(), 7);
+        assert!(composed.providers.contains("quirin-provider-fluent-bit"));
+        assert!(composed.providers.contains("quirin-provider-libc"));
+        assert!(composed.providers.contains("quirin-provider-shared"));
     }
     use std::collections::BTreeSet;
 

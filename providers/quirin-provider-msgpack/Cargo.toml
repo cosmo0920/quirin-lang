@@ -8,3 +8,6 @@ description = "Shared Quirin contract modules: msgpack"
 
 [lib]
 name = "quirin_provider_msgpack"
+
+[dependencies]
+quirin-provider-plugin.workspace = true

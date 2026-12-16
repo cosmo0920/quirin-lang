@@ -167,7 +167,7 @@ def user_load_path_packages(metadata):
         plugin = directory / "quirin-plugin.json"
         uses_sdk = any(d["name"] == "quirin-provider-plugin" and d.get("kind") is None
                        for d in package["dependencies"])
-        if (mode is None and not uses_sdk and not plugin.exists() and not plugin.is_symlink()
+        if (mode is None and not plugin.exists() and not plugin.is_symlink()
                 and not (directory / PROVIDER_SETTINGS).exists()):
             continue
         if (mode != "user" or not name.startswith("quirin-provider-")
@@ -274,6 +274,14 @@ def load_path_manifest(root=ROOT, metadata=None):
         missing = [module for module in published if module not in modules]
         if missing:
             raise ValueError(f"{name}: publishes modules it does not own: {missing}")
+        uses_sdk = any(
+            d["name"] == "quirin-provider-plugin" and d.get("kind") is None
+            for d in package["dependencies"]
+        )
+        if not uses_sdk:
+            raise ValueError(
+                f"{name}: every provider crate must depend on quirin-provider-plugin"
+            )
         dependencies = sorted({dependency["name"] for dependency in package["dependencies"]
                                if dependency["name"] in names and dependency.get("kind") is None})
         record = {

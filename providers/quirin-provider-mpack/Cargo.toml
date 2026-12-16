@@ -8,3 +8,6 @@ description = "Shared Quirin contract modules: mpack"
 
 [lib]
 name = "quirin_provider_mpack"
+
+[dependencies]
+quirin-provider-plugin.workspace = true

@@ -47,6 +47,7 @@ pub mod checker;
 pub mod extension;
 pub mod load_path;
 pub mod package;
+pub mod semigroup;
 pub mod template;
 pub mod user_crate;
 

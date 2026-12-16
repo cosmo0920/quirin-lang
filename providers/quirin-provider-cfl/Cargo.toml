@@ -8,3 +8,6 @@ description = "Shared Quirin contract modules: cfl"
 
 [lib]
 name = "quirin_provider_cfl"
+
+[dependencies]
+quirin-provider-plugin.workspace = true

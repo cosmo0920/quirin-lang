@@ -14,4 +14,5 @@ name = "quirin_provider_fluent_bit"
 # modules and inherit their contracts, and the load path admits an include only
 # along a declared dependency. Data only; no code is linked into a provider.
 [dependencies]
+quirin-provider-plugin.workspace = true
 quirin-provider-libc.workspace = true

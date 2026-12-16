@@ -8,3 +8,6 @@ description = "Shared Quirin contract modules: the generated fluent-otel-proto f
 
 [lib]
 name = "quirin_provider_fluent_otel_proto"
+
+[dependencies]
+quirin-provider-plugin.workspace = true

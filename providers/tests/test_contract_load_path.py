@@ -202,7 +202,13 @@ class Tree:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text)
 
-    def metadata(self, app_dependencies=({"name": "quirin-provider-libc", "kind": None},)):
+    def metadata(
+        self,
+        app_dependencies=(
+            {"name": "quirin-provider-libc", "kind": None},
+            {"name": "quirin-provider-plugin", "kind": None},
+        ),
+    ):
         def package(name, dependencies, binary=False, directory=None):
             directory = self.root / (directory or name)
             source = directory / ("src/main.rs" if binary else "src/lib.rs")
@@ -210,9 +216,10 @@ class Tree:
                     "manifest_path": str(directory / "Cargo.toml"),
                     "targets": [{"kind": ["bin" if binary else "lib"], "src_path": str(source)}],
                     "dependencies": list(dependencies)}
-        libc = [{"name": "quirin-provider-libc", "kind": None}]
+        sdk = {"name": "quirin-provider-plugin", "kind": None}
+        libc = [{"name": "quirin-provider-libc", "kind": None}, sdk]
         return {"packages": [
-            package("quirin-provider-libc", []),
+            package("quirin-provider-libc", [sdk]),
             package("quirin-provider-app", app_dependencies),
             package("qcore-provider-exe", libc, binary=True),
             package("other-provider-x", libc),
@@ -287,7 +294,10 @@ class LoadPathManifest(unittest.TestCase):
     def test_dev_and_build_dependencies_are_not_contract_edges(self):
         with tempfile.TemporaryDirectory() as temporary:
             tree = Tree(temporary)
-            metadata = tree.metadata(({"name": "quirin-provider-libc", "kind": "dev"},))
+            metadata = tree.metadata((
+                {"name": "quirin-provider-libc", "kind": "dev"},
+                {"name": "quirin-provider-plugin", "kind": None},
+            ))
             app = contracts.load_path_manifest(tree.root, metadata)["crates"][1]
             self.assertEqual(app["name"], "quirin-provider-app")
             self.assertEqual(app["dependencies"], [])
@@ -313,7 +323,7 @@ class LoadPathManifest(unittest.TestCase):
                 "manifest_path": str(tree.root / "qcore-provider-libc/Cargo.toml"),
                 "targets": [{"kind": ["bin"],
                              "src_path": str(tree.root / "qcore-provider-libc/src/main.rs")}],
-                "dependencies": []})
+                "dependencies": [{"name": "quirin-provider-plugin", "kind": None}]})
             with self.assertRaisesRegex(ValueError, "namespace 'libc' is also derived by"):
                 contracts.load_path_manifest(tree.root, metadata)
         with tempfile.TemporaryDirectory() as temporary:
@@ -772,8 +782,16 @@ class LoadPathManifest(unittest.TestCase):
             tree = Tree(temporary)
             metadata = tree.metadata(app_dependencies=[{"name": "quirin-provider-plugin"}])
             app = metadata["packages"][1]
-            with self.assertRaisesRegex(ValueError, "checker providers need"):
+            # Shipped providers must depend on quirin-provider-plugin without
+            # being treated as user checker providers.
+            shipped_default = contracts.load_path_manifest(tree.root, metadata)
+            self.assertIn(app["name"], [c["name"] for c in shipped_default["crates"]])
+            # A shipped provider missing quirin-provider-plugin is refused.
+            app["dependencies"] = []
+            with self.assertRaisesRegex(ValueError, "must depend on quirin-provider-plugin"):
                 contracts.load_path_manifest(tree.root, metadata)
+            app["dependencies"] = [{"name": "quirin-provider-plugin"}]
+            # Marking load-path = "user" without quirin-plugin.json refuses.
             app["metadata"] = {"quirin": {"load-path": "user"}}
             with self.assertRaisesRegex(ValueError, "checker providers need"):
                 contracts.load_path_manifest(tree.root, metadata)

@@ -11,6 +11,7 @@ publish = false
 # only along a declared dependency. Data only: the executable reads nothing
 # from it.
 [dependencies]
+quirin-provider-plugin.workspace = true
 quirin-provider-libc.workspace = true
 quirin-provider-shared.workspace = true
 qcore-schemas.workspace = true
