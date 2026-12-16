@@ -1171,7 +1171,8 @@ mod tests {
     /// `QCore.Vectors.NullConfigurationTravelVectors`).
     #[test]
     fn null_configuration_travel_decision_vectors_hold() {
-        let vf = decision_vectors::VectorFile::from_json(include_str!(
+        // The crate loads the shared harness once (`linker_parity`).
+        let vf = crate::linker_parity::decision_vectors::VectorFile::from_json(include_str!(
             "../tests/vectors/null_configuration_travel.vectors.json"
         ));
         let mut harness = vf.harness();
@@ -1192,7 +1193,3 @@ mod tests {
         harness.finish();
     }
 }
-
-#[cfg(test)]
-#[path = "../../qcore-c-gateway/tests/support/decision_vectors.rs"]
-mod decision_vectors;

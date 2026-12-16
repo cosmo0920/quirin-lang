@@ -369,7 +369,7 @@ pub(crate) fn gate_from_row(row: &mut Value, contracts: &ResourceContracts) -> U
 
 #[cfg(test)]
 #[path = "../../qcore-c-gateway/tests/support/decision_vectors.rs"]
-mod decision_vectors;
+pub(crate) mod decision_vectors;
 
 #[cfg(test)]
 mod tests {
