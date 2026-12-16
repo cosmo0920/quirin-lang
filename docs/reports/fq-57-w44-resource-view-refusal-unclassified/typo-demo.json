@@ -1,0 +1,33 @@
+{
+  "module": "providers/quirin-provider-msgpack/contracts/msgpack/sbuffer.qv",
+  "sha256": "fc6f69fcd8da22982781320655ce10d42ba8d6161e2b7749e6485d1d7deeac50",
+  "cases": {
+    "clause-typo": {
+      "runs": {
+        "check": {
+          "exit": 1,
+          "stderr": "provider contracts: unclassified resource view refusals: quirin-provider-msgpack:msgpack/sbuffer.qv claims the resource vocabulary but the resource loader refuses it (resource loader: <worktree>/providers/quirin-provider-msgpack/contracts/msgpack/sbuffer.qv: msgpack_sbuffer_free at byte 2550: unsupported predicate `resource_relased(sbuf, nullable)`): a malformed resource module is never left out of the view"
+        },
+        "sync": {
+          "exit": 1,
+          "stderr": "provider contracts: unclassified resource view refusals: quirin-provider-msgpack:msgpack/sbuffer.qv claims the resource vocabulary but the resource loader refuses it (resource loader: <worktree>/providers/quirin-provider-msgpack/contracts/msgpack/sbuffer.qv: msgpack_sbuffer_free at byte 2550: unsupported predicate `resource_relased(sbuf, nullable)`): a malformed resource module is never left out of the view"
+        }
+      },
+      "tree_changes_besides_fixture": []
+    },
+    "selector-typo": {
+      "runs": {
+        "check": {
+          "exit": 1,
+          "stderr": "provider contracts: unclassified resource view refusals: quirin-provider-msgpack:msgpack/sbuffer.qv is in no loader's view and is not recorded in resource-view-exclusions.json (resource loader: <worktree>/providers/quirin-provider-msgpack/contracts/msgpack/sbuffer.qv: msgpack_sbuffer_init at byte 1225: unsupported or duplicate requirement `resource_contrct_v1`): fix it, or record the vocabulary it is written for"
+        },
+        "sync": {
+          "exit": 1,
+          "stderr": "provider contracts: unclassified resource view refusals: quirin-provider-msgpack:msgpack/sbuffer.qv is in no loader's view and is not recorded in resource-view-exclusions.json (resource loader: <worktree>/providers/quirin-provider-msgpack/contracts/msgpack/sbuffer.qv: msgpack_sbuffer_init at byte 1225: unsupported or duplicate requirement `resource_contrct_v1`): fix it, or record the vocabulary it is written for"
+        }
+      },
+      "tree_changes_besides_fixture": []
+    }
+  },
+  "restored_check_exit": 0
+}

@@ -1,0 +1,502 @@
+{
+  "base": "3c96189ec",
+  "probe": "cargo example provider_resource_views over providers/contract-load-path.json",
+  "owned_modules": 248,
+  "resource_view": 166,
+  "bounds_view": 10,
+  "outer_view": 2,
+  "in_no_view": 70,
+  "claiming_resource_vocabulary": 0,
+  "modules": [
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/chunk_destructor.qv",
+      "vocabulary": "lifecycle",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "Chunk at byte 742: resource modules accept only extern functions"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/constructor_failure_observation.qv",
+      "vocabulary": "observation",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "native_constructor_failure_observation at byte 769: unsupported or duplicate requirement `controlled_allocation_failure`"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/context_destructor.qv",
+      "vocabulary": "lifecycle",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "ChunkContext at byte 723: resource modules accept only extern functions"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/counters.qv",
+      "vocabulary": "source-policy",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "cio_chunk_counter_total_add at byte 999: unsupported parameter type or usage annotation"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/error_frame.qv",
+      "vocabulary": "source-policy",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "cio_error_reset at byte 843: unsupported parameter type or usage annotation"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/error_state.qv",
+      "vocabulary": "source-policy",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "cio_error_reset at byte 922: unsupported parameter type or usage annotation"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/file_close.qv",
+      "vocabulary": "source-policy",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "file_close_no_delete at byte 850: unsupported or duplicate requirement `live_exclusive_chunk_with_nullable_owned_file_backend`"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/file_close_delete.qv",
+      "vocabulary": "source-policy",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "file_close_delete at byte 917: unsupported or duplicate requirement `inherited_no_delete_custody_frame_and_abi_premises`"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/filesystem_attempts.qv",
+      "vocabulary": "source-policy",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "file_close_result_use at byte 842: unsupported or duplicate requirement `source_has_cleanup_attempts`"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/filesystem_chunk_close.qv",
+      "vocabulary": "source-policy",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "filesystem_chunk_close at byte 856: unsupported or duplicate requirement `nullable_owned_filesystem_chunk_and_live_name`"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/filesystem_constructor_failure_observation.qv",
+      "vocabulary": "observation",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "native_file_constructor_failure_observation at byte 769: unsupported or duplicate requirement `compiled_source_and_build_recorded`"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/filesystem_delete.qv",
+      "vocabulary": "source-policy",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "native_delete_outcomes at byte 1918: unsupported or duplicate requirement `nonnull_live_exclusive_record`"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/filesystem_delete_attempt.qv",
+      "vocabulary": "source-policy",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "native_delete_result_use at byte 854: unsupported or duplicate requirement `source_has_cleanup_attempts`"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/filesystem_delete_observation.qv",
+      "vocabulary": "observation",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "native_delete_observation at byte 848: unsupported or duplicate requirement `exclusive_nonnull_live_record_and_terminated_path`"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/filesystem_descriptor_failure_observation.qv",
+      "vocabulary": "observation",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "native_file_descriptor_failure_observation at byte 773: unsupported or duplicate requirement `compiled_source_and_build_recorded`"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/filesystem_existing_observation.qv",
+      "vocabulary": "observation",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "native_file_existing_observation at byte 771: unsupported or duplicate requirement `compiled_source_and_build_recorded`"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/filesystem_integrity_observation.qv",
+      "vocabulary": "observation",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "native_file_integrity_observation at byte 1051: unsupported or duplicate requirement `compiled_source_and_build_recorded`"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/filesystem_observation.qv",
+      "vocabulary": "observation",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "native_cleanup_observation at byte 846: unsupported or duplicate requirement `controlled_returning_syscall_hooks`"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/filesystem_os_constructor_observation.qv",
+      "vocabulary": "observation",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "native_file_os_constructor_observation at byte 775: unsupported or duplicate requirement `compiled_source_and_build_recorded`"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/filesystem_os_observation.qv",
+      "vocabulary": "observation",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "native_os_cleanup_observation at byte 772: unsupported or duplicate requirement `exclusive_linux_fixture`"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/filesystem_outcomes.qv",
+      "vocabulary": "source-policy",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "native_close_outcomes at byte 2230: unsupported or duplicate requirement `nullable_live_exclusive_record`"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/filesystem_reopen_failure_observation.qv",
+      "vocabulary": "observation",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "native_file_reopen_failure_observation at byte 890: unsupported or duplicate requirement `compiled_source_and_build_recorded`"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/filesystem_sync_failure_observation.qv",
+      "vocabulary": "observation",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "native_file_sync_failure_observation at byte 770: unsupported or duplicate requirement `compiled_source_and_build_recorded`"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/filesystem_teardown_observation.qv",
+      "vocabulary": "observation",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "native_file_teardown_observation at byte 775: unsupported or duplicate requirement `compiled_source_and_build_recorded`"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/filesystem_transition_observation.qv",
+      "vocabulary": "observation",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "native_file_transition_observation at byte 766: unsupported or duplicate requirement `compiled_source_and_build_recorded`"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/filesystem_unmap_failure_observation.qv",
+      "vocabulary": "observation",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "native_file_unmap_failure_observation at byte 768: unsupported or duplicate requirement `compiled_source_and_build_recorded`"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/import_composition.qv",
+      "vocabulary": "lifecycle",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "ChunkImportError at byte 778: resource modules accept only extern functions"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/list_unlink.qv",
+      "vocabulary": "source-policy",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "__mk_list_del at byte 1009: unsupported parameter type or usage annotation"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/lock_state.qv",
+      "vocabulary": "source-policy",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "cio_chunk_is_locked at byte 836: unsupported parameter type or usage annotation"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/memory_backend.qv",
+      "vocabulary": "source-policy",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "cio_memfs_close at byte 1091: unsupported parameter type or usage annotation"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/memory_close.qv",
+      "vocabulary": "source-policy",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "cio_chunk_close at byte 1006: unsupported parameter type or usage annotation"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/nested_cleanup.qv",
+      "vocabulary": "source-policy",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "nested_cleanup at byte 696: unsupported or duplicate requirement `all_source_component_and_child_case_entry_outcome_premises`"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/nested_memory_teardown.qv",
+      "vocabulary": "source-policy",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "nested_memory_teardown at byte 692: unsupported or duplicate requirement `all_component_source_contract_premises`"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/parent_teardown.qv",
+      "vocabulary": "source-policy",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "parent_teardown at byte 773: unsupported or duplicate requirement `nullable_owned_parent_and_distinct_nullable_owned_fields`"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/stream_destructor.qv",
+      "vocabulary": "lifecycle",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "ChunkStream at byte 728: resource modules accept only extern functions"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/teardown_observation.qv",
+      "vocabulary": "observation",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "native_teardown_observation at byte 854: unsupported or duplicate requirement `observed_memory_profile`"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/teardown_traversal.qv",
+      "vocabulary": "source-policy",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "teardown_traversal at byte 768: unsupported or duplicate requirement `finite_exclusive_reciprocal_ring_with_live_sentinel`"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/unmap_wrapper.qv",
+      "vocabulary": "source-policy",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "unmap_file_outcomes at byte 929: unsupported or duplicate requirement `live_exclusive_chunk_and_nullable_owned_file_backend`"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/unsupported_close.qv",
+      "vocabulary": "source-policy",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "unsupported_chunk_close at byte 698: unsupported or duplicate requirement `nonnull_live_chunk_and_stream_with_unrecognized_int_backend`"
+    },
+    {
+      "crate": "qcore-provider-chunkio",
+      "module": "chunkio/unsupported_constructor_observation.qv",
+      "vocabulary": "observation",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "native_unsupported_constructor at byte 696: unsupported or duplicate requirement `selected_unsupported_int_case`"
+    },
+    {
+      "crate": "qcore-provider-libevent",
+      "module": "monkey/callback_binding.qv",
+      "vocabulary": "source-policy",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "binding_scope at byte 998: unsupported predicate `created < enter`"
+    },
+    {
+      "crate": "qcore-provider-libevent",
+      "module": "monkey/callback_task_handoff.qv",
+      "vocabulary": "source-policy",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "selected_callbacks at byte 1357: unsupported predicate `source_revision == \"66910c10a4d7eafa810b84229cf2dcf7b0f26f97\"`"
+    },
+    {
+      "crate": "qcore-provider-libevent",
+      "module": "monkey/composition.qv",
+      "vocabulary": "lifecycle",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "MonkeyCompositionError at byte 838: resource modules accept only extern functions"
+    },
+    {
+      "crate": "qcore-provider-libevent",
+      "module": "monkey/cycle18_composition.qv",
+      "vocabulary": "source-policy",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "callback_inventory at byte 999: unsupported predicate `callback_names == \"cb_event,cb_timeout,cb_wait_2_timeout\"`"
+    },
+    {
+      "crate": "qcore-provider-libevent",
+      "module": "monkey/descriptor_observation.qv",
+      "vocabulary": "observation",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "observation_socketpair at byte 840: unsupported predicate `result == -1 or result == 0`"
+    },
+    {
+      "crate": "qcore-provider-libevent",
+      "module": "monkey/event_payload.qv",
+      "vocabulary": "source-policy",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "cb_event_source_projection at byte 999: unsupported predicate `function == \"cb_event\"`"
+    },
+    {
+      "crate": "qcore-provider-libevent",
+      "module": "monkey/native_platform_matrix.qv",
+      "vocabulary": "source-policy",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "native_platform_source_identity at byte 616: unsupported predicate `libevent_revision == \"d82464a277d0f42703702c4dfd9af6af38595a83\"`"
+    },
+    {
+      "crate": "qcore-provider-libevent",
+      "module": "monkey/timeout_teardown.qv",
+      "vocabulary": "source-policy",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "cb_timeout_source at byte 1709: unsupported predicate `(signature == \"void (int, short, void *)\") or (signature == \"void (evutil_socket_t, short, void *)\")`"
+    },
+    {
+      "crate": "qcore-provider-libevent",
+      "module": "monkey/wait_failure_policy.qv",
+      "vocabulary": "source-policy",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "loop_init_failure at byte 909: unsupported predicate `source_bound == 1`"
+    },
+    {
+      "crate": "qcore-provider-libevent",
+      "module": "monkey/wait_identity_policy.qv",
+      "vocabulary": "source-policy",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "wait_identity_context at byte 993: unsupported predicate `semantic_profile == \"cycle18.timed_wait.single_dispatcher.v1\"`"
+    },
+    {
+      "crate": "qcore-provider-libevent",
+      "module": "monkey/wait_source_policy.qv",
+      "vocabulary": "source-policy",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "source_identity at byte 1004: unsupported predicate `source_revision == \"66910c10a4d7eafa810b84229cf2dcf7b0f26f97\"`"
+    },
+    {
+      "crate": "qcore-provider-libevent",
+      "module": "monkey/wrapper_paths.qv",
+      "vocabulary": "source-policy",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "mk_event_libevent_socketpair at byte 1072: unsupported parameter type or usage annotation"
+    },
+    {
+      "crate": "qcore-provider-librdkafka",
+      "module": "librdkafka/queue_destructor.qv",
+      "vocabulary": "lifecycle",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "KafkaQueueOwner at byte 284: resource modules accept only extern functions"
+    },
+    {
+      "crate": "qcore-provider-librdkafka",
+      "module": "librdkafka/refcount.qv",
+      "vocabulary": "lifecycle",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "KafkaReference at byte 735: resource modules accept only extern functions"
+    },
+    {
+      "crate": "qcore-provider-librdkafka",
+      "module": "librdkafka/typed_queue.qv",
+      "vocabulary": "lifecycle",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "KafkaQueue at byte 756: resource modules accept only extern functions"
+    },
+    {
+      "crate": "qcore-provider-librdkafka",
+      "module": "librdkafka/zero_filled.qv",
+      "vocabulary": "callee-effect",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "zero_filled_rd_calloc at byte 2353: unsupported predicate `callee == \"rd_calloc\"`"
+    },
+    {
+      "crate": "quirin-provider-cfl",
+      "module": "cfl/atomic.qv",
+      "vocabulary": "declared-model",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "cfl_atomic_initialize at byte 1214: unsupported error, any-exit, or quantitative clause"
+    },
+    {
+      "crate": "quirin-provider-cfl",
+      "module": "cfl/hash_state.qv",
+      "vocabulary": "declared-model",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "CflHashState at byte 1049: resource modules accept only extern functions"
+    },
+    {
+      "crate": "quirin-provider-cfl",
+      "module": "cfl/intrusive_list.qv",
+      "vocabulary": "declared-model",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "CflListEntry at byte 720: resource modules accept only extern functions"
+    },
+    {
+      "crate": "quirin-provider-cfl",
+      "module": "cfl/lifetime/arena_lifetime.qv",
+      "vocabulary": "lifecycle",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "ArenaCreateError at byte 717: resource modules accept only extern functions"
+    },
+    {
+      "crate": "quirin-provider-fluent-bit",
+      "module": "fluent_bit/busy_state.qv",
+      "vocabulary": "source-policy",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "flb_input_chunk_release_lock at byte 977: unsupported parameter type or usage annotation"
+    },
+    {
+      "crate": "quirin-provider-fluent-bit",
+      "module": "fluent_bit/memory.qv",
+      "vocabulary": "allocator-profile",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "flb_malloc at byte 998: unsupported or duplicate requirement `ordinary_allocator_profile == 1`"
+    },
+    {
+      "crate": "quirin-provider-libc",
+      "module": "libc/callee_effects.qv",
+      "vocabulary": "callee-effect",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "effect_errno_location at byte 2117: unsupported predicate `callee == \"__errno_location\"`"
+    },
+    {
+      "crate": "quirin-provider-libc",
+      "module": "libc/descriptor_close.qv",
+      "vocabulary": "callee-effect",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "descriptor_close_close at byte 2364: unsupported predicate `callee == \"close\"`"
+    },
+    {
+      "crate": "quirin-provider-libc",
+      "module": "libc/frame_effects.qv",
+      "vocabulary": "callee-effect",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "frame_effect_memcmp at byte 2569: unsupported predicate `callee == \"memcmp\"`"
+    },
+    {
+      "crate": "quirin-provider-libc",
+      "module": "libc/zero_filled.qv",
+      "vocabulary": "callee-effect",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "zero_filled_calloc at byte 2557: unsupported predicate `callee == \"calloc\"`"
+    },
+    {
+      "crate": "quirin-provider-shared",
+      "module": "language/quantified_indices.qv",
+      "vocabulary": "language-corpus",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "chunks at byte 770: resource modules accept only extern functions"
+    },
+    {
+      "crate": "quirin-provider-shared",
+      "module": "library/custody_evidence.qv",
+      "vocabulary": "lifecycle",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "CustodyEvidenceError at byte 843: resource modules accept only extern functions"
+    },
+    {
+      "crate": "quirin-provider-shared",
+      "module": "library/descriptor_native_observation.qv",
+      "vocabulary": "observation",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "descriptor_generation_fresh at byte 1408: unsupported predicate `not already_live`"
+    },
+    {
+      "crate": "quirin-provider-shared",
+      "module": "library/source_projection.qv",
+      "vocabulary": "source-policy",
+      "claims_resource_vocabulary": false,
+      "resource_loader_refusal": "source_enum_value at byte 854: unsupported predicate `evaluated_constant`"
+    }
+  ]
+}

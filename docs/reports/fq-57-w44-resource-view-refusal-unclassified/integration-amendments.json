@@ -1,0 +1,25 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-57",
+ "base": "3c96189ec",
+ "measured_tip": "200f28fc2",
+ "profiles": [],
+ "increment_paragraph": "**FQ-57 (`W44-RESOURCE-VIEW-REFUSAL-UNCLASSIFIED`)** (Lean `QCore.ResourceViewClassification`; [report](../../reports/fq-57-w44-resource-view-refusal-unclassified/README.md)). Before this card, a module the resource loader refused was left out of its crate's resource view, whatever the reason. `providers/contracts.py sync` and `check` now classify every owned module that no loader admits (resource, bounds or outer view). Both refuse three cases. The first is a module that claims the resource vocabulary yet is refused. A module claims it when, outside comments, it has a `requires resource_contract_v1;` selector or a `contract inherit`. The second is a module not recorded in the new reviewed record `providers/resource-view-exclusions.json` (`quirin-resource-view-exclusions/1`). The third is a stale entry in that record. The record classifies the 70 such modules at base `3c96189ec` (248 owned; 166 resource, 10 bounds, 2 outer). By vocabulary: source-policy 32, observation 18, lifecycle 10, callee-effect 5, declared-model 3, allocator-profile 1, language-corpus 1. Each entry names a file that reads the module. None claims the resource vocabulary, so the census found no malformed module. No view, lock or contract text moves. On the real tree, a temporary typo in a clause of `msgpack/sbuffer.qv` makes `check` and `sync` exit 1 with the loader's refusal text, and so does a misspelt selector; nothing is written. 13 audited theorems (`classify_table`, `resource_claim_never_excluded`, `check_ok_iff`, `check_admits_nothing`, `check_refuses_malformed`, `check_refuses_unclassified`, among others) model the classifier. The Python table `test_classification_matches_the_lean_table` mirrors them row for row. Four new provider tests are the controls.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "W44-RESOURCE-VIEW-REFUSAL-UNCLASSIFIED",
+   "operation": "retire",
+   "why": "DISCHARGED by card FQ-57 (base 3c96189ec, implementation 200f28fc2). providers/contracts.py classify_view_refusals runs in both sync and check over every owned module in no loader view. It refuses a module that claims the resource vocabulary (a requires resource_contract_v1; selector or a contract inherit, outside comments) but is refused (malformed resource module, with the loader's refusal text). It refuses a module not recorded in the reviewed providers/resource-view-exclusions.json, and a stale or unknown-vocabulary entry. All 70 modules in no view at base are classified by vocabulary with a reading file (docs/reports/fq-57-w44-resource-view-refusal-unclassified/census.json); none claims the resource vocabulary, and no view moves. On the real tree, a temporary clause typo and a temporary selector typo in msgpack/sbuffer.qv each fail check and sync with exit 1 and write nothing (typo-demo.json). Lean QCore.ResourceViewClassification: 13 audited theorems. Python controls: 4 new tests in providers/tests/test_contract_load_path.py.",
+   "source": "docs/reports/fq-57-w44-resource-view-refusal-unclassified/README.md"
+  },
+  {
+   "id": "RESOURCE-VIEW-EXCLUSION-VOCABULARY-UNCHECKED",
+   "operation": "register",
+   "title": "A recorded exclusion's vocabulary is a reviewed claim, not checked by that vocabulary's own reader",
+   "text": "Measured by card FQ-57: providers/resource-view-exclusions.json records, for each of the 70 modules no loader admits, the vocabulary it is written for and a file that reads it. contracts.py checks that the vocabulary is one of seven names, that the module is owned and in no view, and that its text claims no resource vocabulary. It does not run the named reader, and it does not check that the reader file exists or reads the module. So a non-resource module with a defect in its own vocabulary (for example a misspelt observation predicate) is still excluded, and is caught only by its own consumer's tests, if any. That is fail-closed for resource verdicts, because the module contributes no resource declaration. DISCHARGE: give each vocabulary a loader or structural probe that contracts.py runs over its recorded modules (as the bounds and outer views do), or check that each reader is a tracked file that names its module; or record a decision that the consumers' own tests are the intended guard.",
+   "source": "docs/reports/fq-57-w44-resource-view-refusal-unclassified/README.md",
+   "recorded_by": "FQ-57"
+  }
+ ]
+}

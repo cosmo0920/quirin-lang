@@ -1,0 +1,300 @@
+{
+  "crates": {
+    "qcore-provider-chunkio": {
+      "chunkio/chunk_destructor.qv": {
+        "reader": "crates/qcore-contract/src/contract_views.rs",
+        "vocabulary": "lifecycle"
+      },
+      "chunkio/constructor_failure_observation.qv": {
+        "reader": "scripts/cycle19_constructor_failure_observations.py",
+        "vocabulary": "observation"
+      },
+      "chunkio/context_destructor.qv": {
+        "reader": "crates/qcore-contract/src/contract_views.rs",
+        "vocabulary": "lifecycle"
+      },
+      "chunkio/counters.qv": {
+        "reader": "crates/quirin-source-analysis/src/chunkio/teardown_source.rs",
+        "vocabulary": "source-policy"
+      },
+      "chunkio/error_frame.qv": {
+        "reader": "crates/qcore-contract/src/contract_views.rs",
+        "vocabulary": "source-policy"
+      },
+      "chunkio/error_state.qv": {
+        "reader": "crates/qcore-audit/src/pinned_route.rs",
+        "vocabulary": "source-policy"
+      },
+      "chunkio/file_close.qv": {
+        "reader": "crates/quirin-source-analysis/src/chunkio/file_close.rs",
+        "vocabulary": "source-policy"
+      },
+      "chunkio/file_close_delete.qv": {
+        "reader": "crates/quirin-source-analysis/src/chunkio/file_close.rs",
+        "vocabulary": "source-policy"
+      },
+      "chunkio/filesystem_attempts.qv": {
+        "reader": "crates/quirin-source-analysis/src/chunkio/file_attempts.rs",
+        "vocabulary": "source-policy"
+      },
+      "chunkio/filesystem_chunk_close.qv": {
+        "reader": "crates/quirin-source-analysis/src/chunkio/filesystem_chunk_close.rs",
+        "vocabulary": "source-policy"
+      },
+      "chunkio/filesystem_constructor_failure_observation.qv": {
+        "reader": "scripts/cycle19_file_constructor_failure_observations.py",
+        "vocabulary": "observation"
+      },
+      "chunkio/filesystem_delete.qv": {
+        "reader": "crates/quirin-source-analysis/src/chunkio/file_delete.rs",
+        "vocabulary": "source-policy"
+      },
+      "chunkio/filesystem_delete_attempt.qv": {
+        "reader": "crates/quirin-source-analysis/src/chunkio/file_attempts.rs",
+        "vocabulary": "source-policy"
+      },
+      "chunkio/filesystem_delete_observation.qv": {
+        "reader": "scripts/cycle19_cleanup_observations.py",
+        "vocabulary": "observation"
+      },
+      "chunkio/filesystem_descriptor_failure_observation.qv": {
+        "reader": "scripts/cycle19_file_descriptor_failure_observations.py",
+        "vocabulary": "observation"
+      },
+      "chunkio/filesystem_existing_observation.qv": {
+        "reader": "scripts/cycle19_file_profile_observations.py",
+        "vocabulary": "observation"
+      },
+      "chunkio/filesystem_integrity_observation.qv": {
+        "reader": "scripts/cycle19_file_integrity_observations.py",
+        "vocabulary": "observation"
+      },
+      "chunkio/filesystem_observation.qv": {
+        "reader": "scripts/cycle19_cleanup_observations.py",
+        "vocabulary": "observation"
+      },
+      "chunkio/filesystem_os_constructor_observation.qv": {
+        "reader": "scripts/cycle19_file_os_constructor_observations.py",
+        "vocabulary": "observation"
+      },
+      "chunkio/filesystem_os_observation.qv": {
+        "reader": "scripts/cycle19_file_os_observations.py",
+        "vocabulary": "observation"
+      },
+      "chunkio/filesystem_outcomes.qv": {
+        "reader": "compiler/tests/composition_route_parity.rs",
+        "vocabulary": "source-policy"
+      },
+      "chunkio/filesystem_reopen_failure_observation.qv": {
+        "reader": "scripts/cycle19_file_reopen_failure_observations.py",
+        "vocabulary": "observation"
+      },
+      "chunkio/filesystem_sync_failure_observation.qv": {
+        "reader": "scripts/cycle19_file_sync_failure_observations.py",
+        "vocabulary": "observation"
+      },
+      "chunkio/filesystem_teardown_observation.qv": {
+        "reader": "scripts/cycle19_file_teardown_observations.py",
+        "vocabulary": "observation"
+      },
+      "chunkio/filesystem_transition_observation.qv": {
+        "reader": "scripts/cycle19_file_transition_observations.py",
+        "vocabulary": "observation"
+      },
+      "chunkio/filesystem_unmap_failure_observation.qv": {
+        "reader": "scripts/cycle19_file_unmap_failure_observations.py",
+        "vocabulary": "observation"
+      },
+      "chunkio/import_composition.qv": {
+        "reader": "compiler/tests/qcore_contract_corpus.rs",
+        "vocabulary": "lifecycle"
+      },
+      "chunkio/list_unlink.qv": {
+        "reader": "crates/qcore-contract/src/contract_views.rs",
+        "vocabulary": "source-policy"
+      },
+      "chunkio/lock_state.qv": {
+        "reader": "crates/qcore-verification/tests/fixtures/boolean_source.rs",
+        "vocabulary": "source-policy"
+      },
+      "chunkio/memory_backend.qv": {
+        "reader": "crates/quirin-source-analysis/src/chunkio/teardown_source.rs",
+        "vocabulary": "source-policy"
+      },
+      "chunkio/memory_close.qv": {
+        "reader": "crates/qcore-contract/src/contract_views.rs",
+        "vocabulary": "source-policy"
+      },
+      "chunkio/nested_cleanup.qv": {
+        "reader": "crates/quirin-source-analysis/src/chunkio/nested_cleanup.rs",
+        "vocabulary": "source-policy"
+      },
+      "chunkio/nested_memory_teardown.qv": {
+        "reader": "crates/quirin-source-analysis/src/chunkio/nested_memory.rs",
+        "vocabulary": "source-policy"
+      },
+      "chunkio/parent_teardown.qv": {
+        "reader": "crates/quirin-source-analysis/src/chunkio/parent_teardown.rs",
+        "vocabulary": "source-policy"
+      },
+      "chunkio/stream_destructor.qv": {
+        "reader": "crates/qcore-contract/src/contract_views.rs",
+        "vocabulary": "lifecycle"
+      },
+      "chunkio/teardown_observation.qv": {
+        "reader": "scripts/cycle19_teardown_observations.py",
+        "vocabulary": "observation"
+      },
+      "chunkio/teardown_traversal.qv": {
+        "reader": "crates/quirin-source-analysis/src/chunkio/traversal.rs",
+        "vocabulary": "source-policy"
+      },
+      "chunkio/unmap_wrapper.qv": {
+        "reader": "crates/qcore-c-gateway/src/composition_source.rs",
+        "vocabulary": "source-policy"
+      },
+      "chunkio/unsupported_close.qv": {
+        "reader": "crates/quirin-source-analysis/src/chunkio/unsupported_close.rs",
+        "vocabulary": "source-policy"
+      },
+      "chunkio/unsupported_constructor_observation.qv": {
+        "reader": "scripts/cycle19_unsupported_constructor_observations.py",
+        "vocabulary": "observation"
+      }
+    },
+    "qcore-provider-libevent": {
+      "monkey/callback_binding.qv": {
+        "reader": "crates/quirin-source-analysis/src/libevent/monkey_binding.rs",
+        "vocabulary": "source-policy"
+      },
+      "monkey/callback_task_handoff.qv": {
+        "reader": "crates/qcore-audit/src/callback_task_handoff.rs",
+        "vocabulary": "source-policy"
+      },
+      "monkey/composition.qv": {
+        "reader": "crates/qcore-audit/src/pinned_route.rs",
+        "vocabulary": "lifecycle"
+      },
+      "monkey/cycle18_composition.qv": {
+        "reader": "crates/qcore-verification/src/cycle18_composition.rs",
+        "vocabulary": "source-policy"
+      },
+      "monkey/descriptor_observation.qv": {
+        "reader": "crates/quirin-source-analysis/src/libevent/monkey_observation.rs",
+        "vocabulary": "observation"
+      },
+      "monkey/event_payload.qv": {
+        "reader": "crates/qcore-verification/src/event_payload.rs",
+        "vocabulary": "source-policy"
+      },
+      "monkey/native_platform_matrix.qv": {
+        "reader": "crates/qcore-audit/src/native_platform_matrix.rs",
+        "vocabulary": "source-policy"
+      },
+      "monkey/timeout_teardown.qv": {
+        "reader": "crates/qcore-verification/src/timeout_teardown.rs",
+        "vocabulary": "source-policy"
+      },
+      "monkey/wait_failure_policy.qv": {
+        "reader": "crates/qcore-verification/src/monkey_wait_projection/wait_failure_paths.rs",
+        "vocabulary": "source-policy"
+      },
+      "monkey/wait_identity_policy.qv": {
+        "reader": "crates/qcore-verification/src/observed_wait_composition.rs",
+        "vocabulary": "source-policy"
+      },
+      "monkey/wait_source_policy.qv": {
+        "reader": "crates/qcore-contract/src/contract_views.rs",
+        "vocabulary": "source-policy"
+      },
+      "monkey/wrapper_paths.qv": {
+        "reader": "crates/qcore-audit/src/pinned_route.rs",
+        "vocabulary": "source-policy"
+      }
+    },
+    "qcore-provider-librdkafka": {
+      "librdkafka/queue_destructor.qv": {
+        "reader": "compiler/tests/qcore_contract_corpus.rs",
+        "vocabulary": "lifecycle"
+      },
+      "librdkafka/refcount.qv": {
+        "reader": "crates/qcore-frontend/tests/premise_formula_librdkafka.rs",
+        "vocabulary": "lifecycle"
+      },
+      "librdkafka/typed_queue.qv": {
+        "reader": "crates/qcore-frontend/tests/premise_formula_librdkafka.rs",
+        "vocabulary": "lifecycle"
+      },
+      "librdkafka/zero_filled.qv": {
+        "reader": "crates/qcore-c-gateway/src/constructed_state.rs",
+        "vocabulary": "callee-effect"
+      }
+    },
+    "quirin-provider-cfl": {
+      "cfl/atomic.qv": {
+        "reader": "crates/qcore-contract/tests/cfl_atomic_effects.rs",
+        "vocabulary": "declared-model"
+      },
+      "cfl/hash_state.qv": {
+        "reader": "crates/qcore-contract/tests/cmetrics_api_models.rs",
+        "vocabulary": "declared-model"
+      },
+      "cfl/intrusive_list.qv": {
+        "reader": "crates/qcore-contract/tests/tracked_self_init_model.rs",
+        "vocabulary": "declared-model"
+      },
+      "cfl/lifetime/arena_lifetime.qv": {
+        "reader": "crates/qcore-audit/src/contract_pin.rs",
+        "vocabulary": "lifecycle"
+      }
+    },
+    "quirin-provider-fluent-bit": {
+      "fluent_bit/busy_state.qv": {
+        "reader": "crates/qcore-contract/src/contract_views.rs",
+        "vocabulary": "source-policy"
+      },
+      "fluent_bit/memory.qv": {
+        "reader": "crates/qcore-contract/src/contract_loader.rs",
+        "vocabulary": "allocator-profile"
+      }
+    },
+    "quirin-provider-libc": {
+      "libc/callee_effects.qv": {
+        "reader": "crates/qcore-audit/src/callback_task_handoff.rs",
+        "vocabulary": "callee-effect"
+      },
+      "libc/descriptor_close.qv": {
+        "reader": "crates/qcore-c-gateway/src/descriptor_closers.rs",
+        "vocabulary": "callee-effect"
+      },
+      "libc/frame_effects.qv": {
+        "reader": "crates/qcore-c-gateway/src/list_length_bound.rs",
+        "vocabulary": "callee-effect"
+      },
+      "libc/zero_filled.qv": {
+        "reader": "crates/qcore-c-gateway/src/constructed_state.rs",
+        "vocabulary": "callee-effect"
+      }
+    },
+    "quirin-provider-shared": {
+      "language/quantified_indices.qv": {
+        "reader": "compiler/tests/quant_index_contracts.rs",
+        "vocabulary": "language-corpus"
+      },
+      "library/custody_evidence.qv": {
+        "reader": "compiler/tests/qcore_contract_corpus.rs",
+        "vocabulary": "lifecycle"
+      },
+      "library/descriptor_native_observation.qv": {
+        "reader": "crates/qcore-contract/src/descriptor_observation.rs",
+        "vocabulary": "observation"
+      },
+      "library/source_projection.qv": {
+        "reader": "crates/qcore-audit/src/contract_only_diff.rs",
+        "vocabulary": "source-policy"
+      }
+    }
+  },
+  "rule": "card FQ-57 (W44-RESOURCE-VIEW-REFUSAL-UNCLASSIFIED): every owned module of a load-path crate that no loader admits (resource, bounds or outer view) is recorded here with the vocabulary it is written for and a repository file that reads it; providers/contracts.py sync and check refuse an unrecorded one, a recorded one a loader accepts or that claims the resource vocabulary (requires resource_contract_v1; or contract inherit), and a recorded one that is not owned. This record admits nothing to any view.",
+  "schema_version": "quirin-resource-view-exclusions/1"
+}

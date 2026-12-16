@@ -31,6 +31,11 @@ running the loader (`qcore-audit`'s example `provider_resource_views`,
 built by `package.py`'s `root_workspace_executable`); `check` recomputes it
 and refuses a view that declares a module the loader refuses or omits one it
 accepts.
+Card FQ-57 (W44-RESOURCE-VIEW-REFUSAL-UNCLASSIFIED): every owned module in no
+view is classified (`classify_view_refusals`), and `sync` and `check` refuse a
+module claiming the resource vocabulary that the loader refuses, a module not
+recorded in `resource-view-exclusions.json` as written for another checker's
+vocabulary, and a stale record entry; no view changes.
 Card CHUNKIO-META-LEN-BOUNDS-CONTRACTS: each record also carries its
 `bounds_view`, the owned modules the bounds contract v1 loader accepts (a
 separate property vocabulary, never in a resource view), computed by the same
@@ -762,6 +767,12 @@ BOUNDS_VIEW = "bounds_view"
 OUTER_VIEW = "outer_view"
 
 
+# Card FQ-57 (W44-RESOURCE-VIEW-REFUSAL-UNCLASSIFIED): the probe's refusal
+# text for each owned module the resource loader refuses, used only to name
+# the defect when `classify_view_refusals` refuses a module.
+REFUSED = "refused"
+
+
 def loader_resource_views(root, load_path_file):
     """The loaders' views of every crate on `load_path_file`: `{crate:
     {"resource_view": [module, ...], "bounds_view": [module, ...],
@@ -779,7 +790,7 @@ def loader_resource_views(root, load_path_file):
                          f"{completed.stderr.strip()}")
     probe = json.loads(completed.stdout)
     return {name: {RESOURCE_VIEW: record[RESOURCE_VIEW], BOUNDS_VIEW: record[BOUNDS_VIEW],
-                   OUTER_VIEW: record[OUTER_VIEW]}
+                   OUTER_VIEW: record[OUTER_VIEW], REFUSED: record[REFUSED]}
             for name, record in probe["crates"].items()}
 
 
@@ -1044,6 +1055,145 @@ def with_resource_views(load_path, views):
     return result
 
 
+# Card FQ-57 (W44-RESOURCE-VIEW-REFUSAL-UNCLASSIFIED): a module the resource
+# loader refuses was silently left out of its crate's resource view, whatever
+# the reason. Every owned module in no view (resource, bounds or outer) is now
+# classified, and `sync` and `check` both refuse:
+# - a malformed resource module: one that claims the resource vocabulary
+#   (outside comments, a `requires resource_contract_v1;` selector, which C04
+#   makes mandatory on every resource declaration, or a `contract inherit`,
+#   which elaborates its parent's resource clauses, C15) yet is refused;
+# - an unclassified module: one that is recorded in no exclusion of
+#   `resource-view-exclusions.json`, the reviewed record naming each module
+#   written for another checker's vocabulary;
+# - a stale exclusion: one naming a module that is not owned, is in a view,
+#   names an unknown vocabulary or is not in canonical form.
+# Classification never adds a module to a view and never removes one: the
+# views stay exactly the loaders' (Lean QCore.ResourceViewClassification).
+EXCLUSIONS = "resource-view-exclusions.json"
+EXCLUSIONS_SCHEMA = "quirin-resource-view-exclusions/1"
+EXCLUSION_VOCABULARIES = {
+    "lifecycle": "lifecycle and composition declarations (resource or error types, "
+                 "destructors, imported-trace boundaries) read by the structural corpus "
+                 "and contract-view consumers",
+    "observation": "native observation predicates read by the contract-observation "
+                   "interpreter and the cycle 18/19 observation scripts",
+    "source-policy": "source-transition, teardown and wait policies read by their own "
+                     "source-analysis and verification consumers",
+    "allocator-profile": "allocator-profile premises read by the contract loader's "
+                         "profile reader",
+    "callee-effect": "callee and frame effect, descriptor-close and zero-fill models "
+                     "read by their gateway consumers",
+    "declared-model": "declared models (atomic events, hash state, tracked self-init) "
+                      "that install no ordinary call summary",
+    "language-corpus": "language-feature modules read only by the contract corpus tests",
+}
+_RESOURCE_CLAIM = re.compile(r"\brequires\s+resource_contract_v1\s*;|\bcontract\s+inherit\b")
+
+
+def claims_resource_vocabulary(text):
+    """Whether a module's text, comments stripped, selects the resource
+    vocabulary: a `requires resource_contract_v1;` selector or a `contract
+    inherit` declaration. A lexical reading, used only to refuse more."""
+    return _RESOURCE_CLAIM.search(_strip_comments(text)) is not None
+
+
+def render_exclusions(document):
+    return json.dumps(document, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+
+
+def read_exclusions(root):
+    """The reviewed exclusion record, `{crate: {module: {"vocabulary": ...,
+    "reader": ...}}}`. A missing record excludes nothing; a malformed one, or
+    one not in canonical form, is refused."""
+    path = Path(root) / EXCLUSIONS
+    if path.is_symlink():
+        raise ValueError(f"symbolic-link resource view exclusions: {path}")
+    if not path.exists():
+        return {}
+    text = path.read_text(encoding="utf-8")
+    document = json.loads(text)
+    if (not isinstance(document, dict) or set(document) != {"schema_version", "rule", "crates"}
+            or document["schema_version"] != EXCLUSIONS_SCHEMA
+            or not isinstance(document["crates"], dict)):
+        raise ValueError(f"{path}: not a {EXCLUSIONS_SCHEMA} record")
+    if text != render_exclusions(document):
+        raise ValueError(f"{path}: not in canonical form (sorted keys, two-space indent)")
+    for crate, modules in document["crates"].items():
+        if not isinstance(modules, dict) or not modules:
+            raise ValueError(f"{path}: {crate} lists no modules")
+        for module, entry in modules.items():
+            if (not isinstance(entry, dict) or set(entry) != {"vocabulary", "reader"}
+                    or entry["vocabulary"] not in EXCLUSION_VOCABULARIES
+                    or not isinstance(entry["reader"], str) or not entry["reader"].strip()):
+                raise ValueError(f"{path}: {crate}:{module} needs a vocabulary of "
+                                 f"{sorted(EXCLUSION_VOCABULARIES)} and a nonempty reader")
+    return document["crates"]
+
+
+def classify_module(in_view, claims_resource, recorded):
+    """One owned module's class: `view` (in a loader's view), `excluded`
+    (recorded as another vocabulary), or a refusal `stale-exclusion`,
+    `malformed-resource` or `unclassified`. Mirrors Lean
+    `QCore.ResourceViewClassification.classify` row for row."""
+    if in_view:
+        return "stale-exclusion" if recorded else "view"
+    if claims_resource:
+        return "malformed-resource"
+    return "excluded" if recorded else "unclassified"
+
+
+def classify_view_refusals(root, load_path, raw_views, exclusions=None):
+    """Classify every owned module of `load_path` (its views already set)
+    that no loader admits. Returns `{"excluded": n, "vocabularies": {v: n}}`;
+    refuses (one ValueError naming every case) a malformed resource module,
+    an unclassified module or a stale exclusion. `raw_views` is the probe's
+    output, whose `refused` text names each loader refusal."""
+    root = Path(root)
+    exclusions = read_exclusions(root) if exclusions is None else exclusions
+    records = {record["name"]: record for record in load_path["crates"]}
+    reasons = []
+    counts = {}
+    for crate in sorted(set(exclusions) - set(records)):
+        reasons.append(f"{EXCLUSIONS} names {crate}, which is not on the load path")
+    for name, record in records.items():
+        recorded = exclusions.get(name, {})
+        raw = raw_views.get(name)
+        refused = raw.get(REFUSED, {}) if isinstance(raw, dict) else {}
+        views = set(record[RESOURCE_VIEW]) | set(record[BOUNDS_VIEW]) | set(record[OUTER_VIEW])
+        for module in sorted(set(recorded) - set(record["modules"])):
+            reasons.append(f"{EXCLUSIONS} names {name}:{module}, which {name} does not own")
+        for module in record["modules"]:
+            text = (root / record["contracts"] / module).read_text(encoding="utf-8")
+            kind = classify_module(module in views, claims_resource_vocabulary(text),
+                                   module in recorded)
+            why = refused.get(module)
+            why = f" (resource loader: {why})" if why else ""
+            if kind == "stale-exclusion":
+                reasons.append(f"{EXCLUSIONS} excludes {name}:{module}, which a loader accepts")
+            elif kind == "malformed-resource":
+                reasons.append(f"{name}:{module} claims the resource vocabulary but the resource "
+                               f"loader refuses it{why}: a malformed resource module is never "
+                               "left out of the view")
+            elif kind == "unclassified":
+                reasons.append(f"{name}:{module} is in no loader's view and is not recorded in "
+                               f"{EXCLUSIONS}{why}: fix it, or record the vocabulary it is "
+                               "written for")
+            elif kind == "excluded":
+                vocabulary = recorded[module]["vocabulary"]
+                counts[vocabulary] = counts.get(vocabulary, 0) + 1
+    if reasons:
+        raise ValueError("unclassified resource view refusals: " + "; ".join(reasons))
+    return {"excluded": sum(counts.values()), "vocabularies": dict(sorted(counts.items()))}
+
+
+def views_with_classification(root, load_path, raw_views):
+    """`with_resource_views`, then `classify_view_refusals` on the result."""
+    result = with_resource_views(load_path, raw_views)
+    classify_view_refusals(root, result, raw_views)
+    return result
+
+
 def view_difference(declared, computed):
     """Why a declared view differs from the loader's: per crate, the declared
     modules the loader refuses and the accepted modules the view omits."""
@@ -1082,7 +1232,8 @@ def maintain_load_path(root=ROOT, sync=False, metadata=None, views=None):
         raise ValueError(f"symbolic-link load-path manifest: {load_path_file}")
     if sync:
         return write_manifest(load_path_file, load_path, complete=lambda candidate:
-                              with_resource_views(load_path, views(root, candidate)))
+                              views_with_classification(root, load_path,
+                                                        views(root, candidate)))
     if not load_path_file.is_file():
         raise ValueError(f"stale contract load-path manifest: {load_path_file}")
     declared = json.loads(load_path_file.read_text())
@@ -1092,7 +1243,7 @@ def maintain_load_path(root=ROOT, sync=False, metadata=None, views=None):
         for record in declared.get("crates", [])]}
     if stripped != load_path:
         raise ValueError(f"stale contract load-path manifest: {load_path_file}")
-    load_path = with_resource_views(load_path, views(root, load_path_file))
+    load_path = views_with_classification(root, load_path, views(root, load_path_file))
     if declared != load_path:
         reasons = "; ".join(view_difference(declared, load_path)) or "resource views differ"
         raise ValueError(f"stale resource view in {load_path_file}: {reasons}; "

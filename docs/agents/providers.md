@@ -486,6 +486,23 @@ lives only in the load path. The union of the resource views must equal
 `cycle19-resource-contracts.json`'s selected modules; current counts are in
 [STATUS](../STATUS.md). [Report](../reports/archive/waves-40-47/w44-provider-resource-view/README.md).
 
+**Refusal classification (FQ-57, `W44-RESOURCE-VIEW-REFUSAL-UNCLASSIFIED`).**
+An owned module in no view (resource, bounds or outer) is never dropped
+silently. `providers/contracts.py sync` and `check` classify each one, and
+both refuse a module that claims the resource vocabulary but is refused, a
+module not in the reviewed record, and a stale record entry. A module claims
+the resource vocabulary when, outside comments, it has a `requires
+resource_contract_v1;` selector or a `contract inherit`. The reviewed record
+is `providers/resource-view-exclusions.json`
+(`quirin-resource-view-exclusions/1`, canonical JSON). It names every module
+written for another checker, with its vocabulary and a reading file. A stale
+entry is one that a loader accepts, that the crate does not own, or that
+names an unknown vocabulary. Classification adds no module to a view and
+removes none. A new non-resource module needs a reviewed entry. A typo'd
+resource module fails `sync`, which then writes nothing, and is never left
+out of the view. Lean: `QCore.ResourceViewClassification`.
+[Report](../reports/fq-57-w44-resource-view-refusal-unclassified/README.md).
+
 **Bounds view (CHUNKIO-META-LEN-BOUNDS-CONTRACTS, gateway rule
 [12r](gateway.md#constraint-12r)).** A bounds contract v1 module (C09.1) lives
 in its library's provider crate like a resource module and is listed in the
