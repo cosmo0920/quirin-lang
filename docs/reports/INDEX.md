@@ -880,6 +880,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq14-integration](fq14-integration/README.md) | FQ14-INTEGRATION: FQ-60, CB2 planned guards and the source-review soundness cards |
 
+| [fq15-integration](fq15-integration/README.md) | FQ15-INTEGRATION: FQ-56, the uninitialised-argument census and the out-parameter writers |
+
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |
 
 | [fq3-integration](fq3-integration/README.md) | FQ3-INTEGRATION: five named follow-ups (FQ batch 3) |
