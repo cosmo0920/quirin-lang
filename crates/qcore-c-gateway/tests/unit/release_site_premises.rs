@@ -313,3 +313,51 @@ fn the_census_agrees_with_the_decision_at_every_gate() {
         assert_eq!(blockers, held, "mask {mask:#09b}");
     }
 }
+
+/// The conjunction exactly as `release_site` spelled it before this card,
+/// short-circuit and `?` included, kept here only as the parity oracle for the
+/// split into [`site_premise_blockers`].
+fn original_conjunction_refuses(state: &AbstractState, facts: &Bindings) -> bool {
+    let site = SITE;
+    let source = SOURCE;
+    let refused = || -> Option<bool> {
+        Some(
+            !facts.get(&site)?.contains(source)
+                || state.resources.get(&site) != Some(&LIVE)
+                || state.nullable_sites.contains(&site)
+                || state.unresolved_effect_sites.contains(&site)
+                || state.contained.contains_key(&site)
+                || state.field_links.contains_key(&site)
+                || state.conditional_replacements.contains_key(&site),
+        )
+    };
+    refused().unwrap_or(true)
+}
+
+/// **Parity before replacement**: at every one of the 2^7 gates, and with the
+/// site absent from the facts, the split decision refuses exactly when the
+/// original conjunction did.
+#[test]
+fn the_split_reproduces_the_original_conjunction() {
+    for mask in 0u8..128 {
+        let bit = |index: u8| mask & (1 << index) != 0;
+        let gate = Conditions {
+            unnamed: bit(0),
+            not_live: bit(1),
+            nullable: bit(2),
+            unresolved: bit(3),
+            contained: bit(4),
+            field_linked: bit(5),
+            replaced: bit(6),
+        };
+        let (state, facts) = gate.build();
+        assert_eq!(
+            !gate.settles(),
+            original_conjunction_refuses(&state, &facts),
+            "mask {mask:#09b}"
+        );
+        let absent = Bindings::new();
+        assert!(original_conjunction_refuses(&state, &absent));
+        assert_eq!(release_site(&release_node(), &state, &absent), None);
+    }
+}
