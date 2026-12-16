@@ -2661,8 +2661,8 @@
       "sha256": "ac4fadc5ffdf844d29450e291185165701b049115b41dc2b23089aec09833627"
     },
     "librdkafka/conf_poll_topic.qv": {
-      "clause_count": 39,
-      "declaration_count": 7,
+      "clause_count": 50,
+      "declaration_count": 8,
       "declarations": [
         {
           "clauses": 3,
@@ -2746,6 +2746,21 @@
           "name": "rd_kafka_poll",
           "resource_mode": null,
           "resource_table": "retaining"
+        },
+        {
+          "clauses": 11,
+          "name": "rd_kafka_broker_name_parse",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
@@ -2765,7 +2780,7 @@
           }
         ]
       },
-      "sha256": "552559ff0e50a98c665a29a4616c3da2f8771ce5b3c5eb951af3ec87efafde78"
+      "sha256": "6be07dcfa66e285d8de3805f1dc657e670e52978597162b0a1bb95833d1aefdf"
     },
     "librdkafka/header_inlines.qv": {
       "clause_count": 253,

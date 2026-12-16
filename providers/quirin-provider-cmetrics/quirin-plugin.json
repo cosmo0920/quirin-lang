@@ -209,7 +209,11 @@
         "cmt_metric_set",
         "cmt_opts_exit",
         "cmt_opts_init",
-        "cmt_untyped_destroy"
+        "cmt_untyped_destroy",
+        "kvlist_fetch_uint64",
+        "point_fingerprint",
+        "prom_label_iter_next",
+        "set_up_time_series_for_label_set"
       ],
       "package": "checkers/cmetrics-check"
     },

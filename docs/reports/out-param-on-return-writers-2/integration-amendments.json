@@ -1,0 +1,49 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "OUT-PARAM-ON-RETURN-WRITERS-2",
+ "base": "eacaf67b4",
+ "measured_tip": "33a130d75",
+ "profiles": [],
+ "increment_paragraph": "**OUT-PARAM-ON-RETURN-WRITERS-2** (USER DECISION 2026-12-15; base `eacaf67b4`, lands with or after OUT-PARAM-ON-RETURN-INIT; contract spec \u00a7C04.13.3, gateway rule 123; contracts only; [report](../../reports/out-param-on-return-writers-2/README.md)). Walking UNINIT-ARG-CENSUS's A-direct writer table, seven more writers whose Fluent Bit `26af7778b` bodies write the slot on every return of a stated class now declare `resource_on_return(OP, K, resource_written(p))`, every return cited: chunkio `cio_meta_read` (`ne -1`) and `cio_chunk_get_projected_size` (`eq 0`); cmetrics `kvlist_fetch_uint64`, `set_up_time_series_for_label_set`, `point_fingerprint` (`eq 0`) and `prom_label_iter_next` (`ne 0`); librdkafka `rd_kafka_broker_name_parse` (`ne -1`). Pinned at `26af7778b` and `1a9b0d532`. Measured over 9 units (before: base trees and base-built checkers): source-review observations 133 -> 99 (34 removed, none added), 11 source-review rows `Unknown` -> `Safe`; 28 of the census's 269 A-direct sites move (63 with the parent's 35); 7 `prom_label_iter_next` sites stay in `for` conditions rule 123's walk does not read. Six callees were uncontracted, so the declarations also state borrowed custody: `flb_input_chunk_get_projected_write_size` `Unknown` -> `Safe` (its only leaf was that call) and both `kvlist_fetch_uint64` definitions `Safe` -> `Pending` (QP016); no unit verdict moved. New locked suite `out_param_on_return_writers_2` (15 cases: 7 admitted, 8 controls) over the shipped declaration text.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "OUT-PARAM-ON-RETURN-WRITERS-2",
+   "operation": "register",
+   "recorded_by": "OUT-PARAM-ON-RETURN-WRITERS-2",
+   "title": "More census A-direct writers lack a return-correlated write declaration",
+   "text": "OUT-PARAM-ON-RETURN-INIT declared five writers (35 of UNINIT-ARG-CENSUS's 269 A-direct sites). DISCHARGE: walk the census's A-direct writer table and declare resource_on_return(OP, K, resource_written(p)) for every writer whose body at Fluent Bit 26af7778b writes p on every return of the class and whose declaration meets the loader's restrictions, citing each return; pin, controls, unit-level measurement against the 269 upper bound; record the rest by writer.",
+   "source": "docs/reports/out-param-on-return-writers-2/README.md"
+  },
+  {
+   "id": "OUT-PARAM-ON-RETURN-WRITERS-2",
+   "operation": "retire",
+   "source": "docs/reports/out-param-on-return-writers-2/README.md",
+   "why": "DISCHARGED by OUT-PARAM-ON-RETURN-WRITERS-2: cio_meta_read (ne -1), cio_chunk_get_projected_size, kvlist_fetch_uint64, set_up_time_series_for_label_set, point_fingerprint (eq 0), prom_label_iter_next (ne 0) and rd_kafka_broker_name_parse (ne -1) declared with every return cited at 26af7778b, pinned at 26af7778b and 1a9b0d532. Measured over 9 units: observations 133 -> 99, 11 review rows Unknown -> Safe, 28 of 269 A-direct sites (63 with the parent); custody: flb_input_chunk_get_projected_write_size Unknown -> Safe (borrowed custody of the newly contracted cio_chunk_get_projected_size), kvlist_fetch_uint64 Safe -> Pending (QP016). Locked suite out_param_on_return_writers_2 (7 admitted, 8 controls). Remainder: OUT-PARAM-ON-RETURN-WRITERS-REMAINDER, RETURN-CORRELATED-WRITE-FOR-CONDITION, RETURN-CORRELATED-WRITE-BODY-CHECK."
+  },
+  {
+   "id": "OUT-PARAM-ON-RETURN-WRITERS-REMAINDER",
+   "operation": "register",
+   "recorded_by": "OUT-PARAM-ON-RETURN-WRITERS-2",
+   "title": "Census A-direct writers still without a return-correlated write, by writer",
+   "text": "Of UNINIT-ARG-CENSUS's 269 A-direct sites (79 writers, Fluent Bit 26af7778b), OUT-PARAM-ON-RETURN-INIT and OUT-PARAM-ON-RETURN-WRITERS-2 move 63. Open by writer: (a) acquisitions needing a C04.13 resource_out disposition and releaser kind, not a written clause: cprof_mpack_consume_binary_tag 12, unpack_basic_type 6, flb_notification_receive 6 (also a possibly partial pipe read), build_profiles_dictionary 3, clone_variant 2 (seven same-named statics), cprof_mpack_consume_string_tag 2, unpack_cfl_kvlist 1, LZ4F_createCompressionContext 4, LZ4F_createDecompressionContext 3, PKCS12_parse 4, rd_kafka_mock_connection_read_request 2, flb_wasm_load_wasm_binary 1; (b) result not a signed integer (pointer, bool, size_t, unsigned long, enum): cmt_double_non_finite_name 3, rd_kafka_txn_curr_api_begin 7, rd_http_get 6, rd_kafka_consumer_group_metadata_write 9, pb_decode_tag 5, pb_decode_varint32 3, pb_get_encoded_size 3, rd_slice_reader 5 and the other rdbuf readers, ERR_get_error_all 3, ERR_peek_last_error_all 3, wasm_runtime_module_malloc 1, rd_kafka_share_find_ack_entry 2 and others in the report's table; (c) cast actual or byte count: flb_ring_buffer_read 1, read 1, sasl_getprop 3, flb_random_bytes 1, rd_kafka_transport_get_socket_error 1; (d) unreviewed librdkafka writers: rd_kafka_cgrp_metadata_refresh 1, rd_kafka_broker_ApiVersion_supported 1, rd_kafka_transport_framed_recv 1, rd_string_split 1, rd_buf_get_write_iov 1, sasl_client_start 2, sasl_client_step 2; (e) already C04.13 dispositions whose rows remain: ctr_mpack_consume_string_or_nil_tag 10, ctr_/cmt_mpack_consume_string_tag 2+2. Unconditional writers (flb_input_chunk_drop_task_route 4, input_metrics_encode 3, request_data_point_count 1) belong to OUT-PARAM-UNCONDITIONAL-WRITERS-REMAINDER. DISCHARGE: per group, the C04.13 dispositions with kinds, a reading for non-int results or counted writes where sound, review of (d), and the audit of (e); each measured against the census.",
+   "source": "docs/reports/out-param-on-return-writers-2/README.md"
+  },
+  {
+   "id": "RETURN-CORRELATED-WRITE-FOR-CONDITION",
+   "operation": "register",
+   "recorded_by": "OUT-PARAM-ON-RETURN-WRITERS-2",
+   "title": "The must-initialize walk reads no for-loop condition edge",
+   "text": "In index_extent/source_observations.rs, ForStmt takes the generic loop arm, which walks the condition without on_edge, so for (i = 0; f(&k, &v); i++) use(k) keeps k missing although rule 123 would discharge the same test in a while. Measured: 7 UNINIT-ARG-CENSUS A-direct sites of prom_label_iter_next in add_labels (lib/cmetrics/src/cmt_encode_prometheus.c:450, :469 at Fluent Bit 26af7778b); locked as control prom_label_iter_for_condition_not_read. DISCHARGE: read a for condition's true edge into the body (the increment and the next test after it), with loop-witness protection, Lean parity for the loop shape, controls (body rewrites the witness, condition with side effects) and the add_labels rows measured.",
+   "source": "docs/reports/out-param-on-return-writers-2/README.md"
+  },
+  {
+   "id": "RETURN-CORRELATED-WRITE-BODY-CHECK",
+   "operation": "register",
+   "recorded_by": "OUT-PARAM-ON-RETURN-WRITERS-2",
+   "title": "A return-correlated write on a file-static helper is not checked against its own body",
+   "text": "OUT-PARAM-ON-RETURN-WRITERS-2 declares resource_on_return(..., resource_written(p)) on five file-static helpers called in their defining units (kvlist_fetch_uint64, prom_label_iter_next, set_up_time_series_for_label_set, point_fingerprint, rd_kafka_broker_name_parse). The clause is a cited, pinned premise (C04.13.3 item 4); in the defining unit no analysis confirms that every return in the class stores through p. DISCHARGE: in a unit that defines the function, withdraw the written facts (fail closed to the observation) unless every return of the body in the class follows a store through p, with Lean parity and controls.",
+   "source": "docs/reports/out-param-on-return-writers-2/README.md"
+  }
+ ]
+}
