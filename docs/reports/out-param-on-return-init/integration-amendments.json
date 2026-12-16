@@ -1,0 +1,47 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "OUT-PARAM-ON-RETURN-INIT",
+ "base": "7fce426f2",
+ "measured_tip": "8725b6411",
+ "profiles": [],
+ "increment_paragraph": "**OUT-PARAM-ON-RETURN-INIT** (USER DECISION 2026-12-15; base `7fce426f2`; gateway rule 123, contract spec \u00a7C04.13.3, `QCore.ReturnCorrelatedWrite`; [report](../../reports/out-param-on-return-init/README.md)). The source review's must-initialize walk treated `&x` as writing `x` only at a non-relational `resource_out` position. Most real writers store a plain value only on success and the caller tests the return, so `int r = cmt_mpack_consume_uint_tag(reader, &timestamp); if (r == 0) use(timestamp);` kept `UninitializedCallArgument` (`Unknown`). The contract language had no way to say so: C04.13's `resource_out` creates custody, and `resource_borrowed` says nothing about the pointee. The new clause `resource_on_return(OP, K, resource_written(p))` states the write alone. It is loaded total-or-reject beside a plain, relational or retaining declaration, into a side table, and changes no custody entry. Rule 123 removes `x` from the missing set only on a branch edge whose relation implies `OP K`, when the declaration stands, the actual is exactly `&x`, and the result is tested directly or through a protected automatic witness that no loop rewrites. Declared for `cmt_mpack_consume_{uint,int,double}_tag` and `cio_chunk_get_content`, and, with a C04.13 custody disposition for its two heap slots, `cmt_exp_histogram_to_explicit`. Measured over 8 Fluent Bit `26af7778b` units: source-review observations 95 \u2192 60, 16 function rows `Unknown` \u2192 `Safe` on the source-review row, no observation added, no custody verdict moved. New suite `tests/out_param_on_return_init.rs` (23-case lock: 9 admitted, 14 controls); 14 theorems plus 2 generated vector theorems.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "OUT-PARAM-ON-RETURN-INIT",
+   "operation": "register",
+   "recorded_by": "OUT-PARAM-ON-RETURN-INIT",
+   "title": "The source review does not read a write a callee makes only on some returns",
+   "text": "source_observations.rs's must-initialize walk treated &x as writing x only at a non-relational resource_out position. Most writers store a plain value only on success and the caller tests the return (cmt_mpack_consume_*_tag, cio_chunk_get_content, cmt_exp_histogram_to_explicit), and no clause could say so without stating custody. DISCHARGE: a return-correlated write clause with loader validation, spec text and Lean parity, read by the walk only on a branch that proves its relation; declare it for the measured writers; controls and unit-level measurement.",
+   "source": "docs/reports/out-param-on-return-init/README.md"
+  },
+  {
+   "id": "OUT-PARAM-ON-RETURN-INIT",
+   "operation": "retire",
+   "why": "DISCHARGED by OUT-PARAM-ON-RETURN-INIT (gateway rule 123, contract spec C04.13.3, QCore.ReturnCorrelatedWrite): resource_on_return(OP, K, resource_written(p)) loads beside a plain, relational or retaining declaration into ResourceContracts::written_on_return and changes no custody entry; the source review removes x only on an edge whose relation implies OP K, the declaration standing, the actual exactly &x and the result tested directly or through a protected automatic witness no loop rewrites. Declared for cmt_mpack_consume_{uint,int,double}_tag, cio_chunk_get_content and cmt_exp_histogram_to_explicit at Fluent Bit 26af7778b. Measured over 8 units: source-review observations 95 -> 60, 16 rows Unknown -> Safe, none added, no custody verdict move; 35 of UNINIT-ARG-CENSUS's 269 A-direct sites (every site of the five declared writers). Locked suite tests/out_param_on_return_init.rs (9 admitted, 14 controls). flb_pipe_read_all moves to RETURN-CORRELATED-WRITE-BYTE-COUNT; getaddrinfo stays with W43-DESCRIPTOR-REFUSED-SHAPES.",
+   "source": "docs/reports/out-param-on-return-init/README.md"
+  },
+  {
+   "id": "RETURN-CORRELATED-WRITE-BYTE-COUNT",
+   "operation": "register",
+   "recorded_by": "OUT-PARAM-ON-RETURN-INIT",
+   "title": "A byte-count writer tested through a narrowed result against sizeof is not read",
+   "text": "flb_pipe_read_all(fd, &dispatch, sizeof(struct flb_output_dispatch *)) writes count bytes through void *buf (possibly partially before returning -1) and returns -1 or count; flb_engine.c:1725-1731 stores the ssize_t result in int ret and tests ret != sizeof(...). Rule 123 reads none of the three parts: a whole-object check of a void * slot against a byte-count actual equal to sizeof x's type, a status read through a narrowing conversion (sound only for a ne relation whose constant the narrowed type represents), and a sizeof comparand; nor a comparison whose int literal Clang widens (ssize_t n; n == 8). DISCHARGE: a counted written form (e.g. resource_written(buf, count)) with the caller-side sizeof check, the narrowing and comparand readings, Lean parity, controls (partial count, other type, eq relation across narrowing) and the flb_engine.c row measured.",
+   "source": "docs/reports/out-param-on-return-init/README.md"
+  },
+  {
+   "id": "SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS",
+   "operation": "register",
+   "recorded_by": "OUT-PARAM-ON-RETURN-INIT",
+   "title": "The source review's C04.13 out-slot discharge reads an unprotected status",
+   "text": "Found by OUT-PARAM-ON-RETURN-INIT. In source_observations.rs, on_edge's C04.13 path discharges a resource_out slot through any named status: a static, volatile or address-taken variable is accepted, and a status recorded before a loop survives into the body although a later statement of the body rewrites it (the walk reads a body once from the incoming state), so the edge may test a value the call did not return. Rule 123 applies protected_witnesses and drops a loop-written witness's facts on loop entry; the C04.13 path was left unchanged. DISCHARGE: apply the same protections to the relational path, re-measure the source-review rows it moves (Safe -> Unknown on the review row), with a control per shape.",
+   "source": "docs/reports/out-param-on-return-init/README.md"
+  },
+  {
+   "id": "W43-DESCRIPTOR-REFUSED-SHAPES",
+   "operation": "append",
+   "text": "OUT-PARAM-ON-RETURN-INIT (2026-12-15): getaddrinfo still needs the C04.13 resource_out reading of res with an addrinfo kind released by freeaddrinfo; the new resource_written clause (C04.13.3) cannot stand in, since a borrowed slot with a written fact would hide the list's acquisition. Once declared that way, rule 123's walk already discharges freeaddrinfo(res)'s uninitialized-argument row on the eq 0 edge (lib/monkey/mk_server/mk_socket.c).",
+   "source": "docs/reports/out-param-on-return-init/README.md"
+  }
+ ]
+}

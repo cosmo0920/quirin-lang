@@ -287,6 +287,35 @@ fn drop_loop_written_statuses(parts: &[Value], state: &mut State) {
     });
 }
 
+/// One call whose result a condition may test: its callee, the slots a
+/// relational disposition may fill (by address), and, card
+/// OUT-PARAM-ON-RETURN-INIT (rule 123), the variables a standing
+/// return-correlated write fills, each exactly `&x`, with its relation.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct CallStatus {
+    callee: String,
+    relational: bool,
+    outputs: Vec<(usize, String)>,
+    written: Vec<(String, ReturnRelation)>,
+}
+
+/// Card OUT-PARAM-ON-RETURN-INIT (rule 123): the variable `x` of an actual
+/// that is exactly `&x`, allowing only a qualification cast, so the callee's
+/// pointee type is `x`'s own.
+fn exact_address_actual(node: &Value) -> Option<&str> {
+    let mut node = strip(node);
+    while kind(node) == "ImplicitCastExpr" && node["castKind"] == "NoOp" {
+        node = strip(kids(node).next()?);
+    }
+    if kind(node) == "UnaryOperator" && node["opcode"] == "&" {
+        let (id, decl_kind, _) = decl_ref(kids(node).next()?)?;
+        if decl_kind == "VarDecl" {
+            return Some(id);
+        }
+    }
+    None
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct GuardKey {
     base_id: String,
@@ -299,7 +328,7 @@ struct GuardKey {
 struct State {
     missing: BTreeMap<String, String>,
     /// A named call result and the slots that call received directly by address.
-    statuses: BTreeMap<String, (String, Vec<(usize, String)>)>,
+    statuses: BTreeMap<String, CallStatus>,
     /// Automatic variables definitely initialized whenever a pure guard
     /// predicate (`x` or `p->f`) holds with the recorded truth value.
     guarded_init: BTreeMap<(GuardKey, bool), BTreeSet<String>>,
@@ -326,8 +355,9 @@ impl State {
 
     fn forget_status(&mut self, id: &str) {
         self.statuses.remove(id);
-        for (_, outputs) in self.statuses.values_mut() {
-            outputs.retain(|(_, output)| output != id);
+        for status in self.statuses.values_mut() {
+            status.outputs.retain(|(_, output)| output != id);
+            status.written.retain(|(output, _)| output != id);
         }
     }
 
@@ -999,29 +1029,52 @@ impl Review<'_> {
         })
     }
 
-    fn call_outputs(&self, node: &Value) -> Option<(String, Vec<(usize, String)>)> {
+    fn call_outputs(&self, node: &Value) -> Option<CallStatus> {
         if kind(node) != "CallExpr" {
             return None;
         }
         let name = callee_name(node)?;
-        let relational = self.contracts.relational_contract(&name)?;
         let arguments = &crate::typed_c_ast::children(node)[1..];
-        if relational.withdrawn.is_some()
-            || relational
-                .classes
-                .iter()
-                .any(|class| class.contract.parameters.len() != arguments.len())
+        let relational = self.contracts.relational_contract(&name);
+        if let Some(relational) = relational
+            && (relational.withdrawn.is_some()
+                || relational
+                    .classes
+                    .iter()
+                    .any(|class| class.contract.parameters.len() != arguments.len()))
         {
             return None;
         }
-        Some((
-            name,
-            arguments
-                .iter()
-                .enumerate()
-                .filter_map(|(i, arg)| address_actual(arg).map(|id| (i, id.to_owned())))
-                .collect(),
-        ))
+        // Card OUT-PARAM-ON-RETURN-INIT (rule 123): a return-correlated write
+        // counts only while its declaration stands at this arity, and only
+        // at an actual that is exactly `&x`.
+        let written = self
+            .contracts
+            .standing_written_on_return(&name, arguments.len())
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|fact| {
+                let id = exact_address_actual(arguments.get(fact.parameter)?)?;
+                Some((id.to_owned(), fact.relation))
+            })
+            .collect::<Vec<_>>();
+        if relational.is_none() && written.is_empty() {
+            return None;
+        }
+        Some(CallStatus {
+            callee: name,
+            relational: relational.is_some(),
+            outputs: if relational.is_some() {
+                arguments
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, arg)| address_actual(arg).map(|id| (i, id.to_owned())))
+                    .collect()
+            } else {
+                Vec::new()
+            },
+            written,
+        })
     }
 
     fn save_status(&self, id: &str, value: &Value, state: &mut State) {
@@ -1094,20 +1147,35 @@ impl Review<'_> {
         // tested where it stands is its own witness; a named status is read
         // only through a protected witness (loop entry already dropped one
         // the loop may rewrite).
+        // Card OUT-PARAM-ON-RETURN-INIT (rule 123) reads the same witness:
+        // every status reaching here is a direct call or a protected local.
         let result = self.call_outputs(status_node).or_else(|| {
             decl_ref(status_node)
                 .filter(|(id, _, _)| self.witnesses.contains(*id))
                 .and_then(|(id, _, _)| state.statuses.get(id).cloned())
         });
-        if let Some((callee, outputs)) = result
-            && let Some(relational) = self.contracts.relational_contract(&callee)
-            && let Some(contract) =
-                relational.select(if truth { relation } else { relation.negated() })
+        let Some(status) = result else {
+            return;
+        };
+        let edge = if truth { relation } else { relation.negated() };
+        if status.relational
+            && let Some(relational) = self.contracts.relational_contract(&status.callee)
+            && let Some(contract) = relational.select(edge)
         {
-            for (i, id) in outputs {
-                if out_mode(contract.parameters.get(i)) {
-                    state.missing.remove(&id);
+            for (i, id) in &status.outputs {
+                if out_mode(contract.parameters.get(*i)) {
+                    state.missing.remove(id);
                 }
+            }
+        }
+        for (id, fact) in &status.written {
+            let site = crate::return_correlated_write::WriteSite {
+                stands: true,
+                exact_actual: true,
+                witness: true,
+            };
+            if !crate::return_correlated_write::missing_after(true, site, Some(edge), *fact) {
+                state.missing.remove(id);
             }
         }
     }

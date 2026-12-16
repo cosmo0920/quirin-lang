@@ -188,6 +188,7 @@
         "cmt_decode_msgpack_create",
         "cmt_decode_msgpack_destroy",
         "cmt_encode_msgpack_destroy",
+        "cmt_exp_histogram_to_explicit",
         "cmt_gauge_add",
         "cmt_gauge_create",
         "cmt_gauge_dec",
@@ -554,6 +555,20 @@
         "u64",
         "i32",
         "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "cmt_exp_histogram_to_explicit",
+      "module": "cmetrics/resource_metrics.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, ptr<mut, u8>>",
+        "ptr<mut, u8>",
+        "ptr<mut, ptr<mut, u8>>",
+        "ptr<mut, u8>"
       ],
       "result": "i32",
       "variadic": false

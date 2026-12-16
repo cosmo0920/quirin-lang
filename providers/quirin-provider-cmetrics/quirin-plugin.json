@@ -190,6 +190,7 @@
         "cmt_decode_msgpack_create",
         "cmt_decode_msgpack_destroy",
         "cmt_encode_msgpack_destroy",
+        "cmt_exp_histogram_to_explicit",
         "cmt_gauge_add",
         "cmt_gauge_create",
         "cmt_gauge_dec",

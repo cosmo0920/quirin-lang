@@ -118,12 +118,26 @@ module contract;
 // `mpack_reader_error`, `mpack_tag_type` and `mpack_tag_uint_value` are named
 // by this body and undeclared for the same reason.
 
+// ## The return-correlated write (card OUT-PARAM-ON-RETURN-INIT)
+//
+// Contract spec C04.13.3, gateway rule 123. Read again at Fluent Bit
+// 26af7778b95dcdd148e4abe7afdddc94a7a2dcd7
+// (`lib/cmetrics/src/cmt_mpack_utils.c:88-113`, unchanged): the only
+// `return CMT_MPACK_SUCCESS;` (`:112`, `CMT_MPACK_SUCCESS` is `0`,
+// `cmt_mpack_utils_defs.h:23`) follows `*output_buffer = ...` (`:110`) on the
+// one path that reaches it; every other return (`:93`, `:97`, `:103`, `:107`)
+// is a nonzero `CMT_MPACK_*` error (`:24-34`) and writes nothing. So `0`
+// proves the whole `uint64_t` written, and nothing else does. The clause
+// states initialization only; `output_buffer` stays `resource_borrowed`, and
+// the NOT CLAIMED note above about the failure paths is unchanged.
+
 // --- one unsigned msgpack tag consumed into a caller-supplied scalar slot ---
 extern fn cmt_mpack_consume_uint_tag(reader: ptr<mut, u8>, output_buffer: ptr<mut, u8>) -> i32
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(reader);
     ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_on_return(eq, 0, resource_written(output_buffer));
     ensures normal resource_return_none();
 };
 
@@ -196,11 +210,25 @@ contract {
 // - `cmt_mpack_consume_int_tag` (`lib/cmetrics/src/cmt_mpack_utils.c:50-86`):
 //   NULL-guards both arguments, reads an int/uint tag from `reader`, writes the
 //   scalar `int64_t` into `*output_buffer`, returns status `int`.
+//
+// Card OUT-PARAM-ON-RETURN-INIT (contract spec C04.13.3, gateway rule 123),
+// read again at Fluent Bit 26af7778b95dcdd148e4abe7afdddc94a7a2dcd7:
+// - `cmt_mpack_consume_double_tag` (`:23-48`): the one `return
+//   CMT_MPACK_SUCCESS;` (`:47`, value `0`) follows `*output_buffer = ...`
+//   (`:45`); the four other returns (`:28`, `:32`, `:38`, `:42`) are nonzero
+//   errors before any write.
+// - `cmt_mpack_consume_int_tag` (`:50-86`): the one `return
+//   CMT_MPACK_SUCCESS;` (`:85`) is reached only through the `int` arm's write
+//   (`:70`) or the `uint` arm's write (`:79`); the `uint` arm's range refusal
+//   (`:76`), the `else` (`:82`) and the guards (`:56`, `:60`, `:66`) return
+//   nonzero errors before any write.
+// So `0` proves the whole `double` / `int64_t` written. Custody is unchanged.
 extern fn cmt_mpack_consume_double_tag(reader: ptr<mut, u8>, output_buffer: ptr<mut, u8>) -> i32
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(reader);
     ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_on_return(eq, 0, resource_written(output_buffer));
     ensures normal resource_return_none();
 };
 
@@ -209,5 +237,6 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(reader);
     ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_on_return(eq, 0, resource_written(output_buffer));
     ensures normal resource_return_none();
 };

@@ -296,8 +296,8 @@
     {
       "function": "cio_chunk_get_content",
       "module": "chunkio/resource_content.qv",
-      "contract_sha256": "57b7593c9e2a951290ba25c102528514dbae2fcc4f0ac99566122c79c36cfa9a",
-      "pinned_at": "2026-12-11T09:49:32Z",
+      "contract_sha256": "591a36a3c5a4e5e4f03c0c2aebf5736871d25a61bb15034af6a03e612ef62186",
+      "pinned_at": "2026-12-15T11:40:32Z",
       "identities": [
         {
           "reviewed_at": [

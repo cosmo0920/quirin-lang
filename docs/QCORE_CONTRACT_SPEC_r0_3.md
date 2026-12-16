@@ -49,7 +49,7 @@ To read or author Quirin contracts accurately, four orthogonal dimensions must a
     - [C04.4. Unsupported semantics and false declarations](#c044-unsupported-semantics-and-false-declarations)
     - [C04.5. The literal-argument premise](#c045-the-literal-argument-premise) (`C04.5.1` Call-site constant spellings)
     - [C04.12. FFI function definitions: `[| quant #c_ffi |]`](#c0412-ffi-function-definitions-quant-c_ffi)
-    - [C04.13. Return-code dispositions](#c0413-return-code-dispositions) (`C04.13.1` Member out slots · [`C04.13.2` Packing a return-code disposition](#c04132-packing-a-return-code-disposition))
+    - [C04.13. Return-code dispositions](#c0413-return-code-dispositions) (`C04.13.1` Member out slots · [`C04.13.2` Packing a return-code disposition](#c04132-packing-a-return-code-disposition) · [`C04.13.3` Return-correlated writes](#c04133-return-correlated-writes))
     - [C04.14. Retained pointers](#c0414-retained-pointers) (`C04.14.1` Guarded retentions · `C04.14.2` Result as holder · `C04.14.3` Holder paths & removal of one registration · `C04.14.4` Derived retention summaries)
     - [C04.15. Slot moves](#c0415-slot-moves)
     - [C04.16. Derived out slots](#c0416-derived-out-slots)
@@ -949,6 +949,31 @@ contract {
 5. **Single-call boundary lowering:** Evaluates arguments and calls the C ABI symbol **exactly once**, classifying its saved `i32` return into the internal tag and optional `code` payload without introducing ABI-visible C structs or altering existing-C `C04.13` immediate-test rules.
 
 > **Implementation & Provenance.** `compiler/tests/quant_variant.rs`, `proof/QCore/QuantVariant.lean`; grammar [G02d.4](QCORE_IMPLEMENTED_GRAMMARS_r0_3.md#g02d4-delayed-custody-results-sourcequant-variantv1).
+
+<a id="c04133-return-correlated-writes"></a>
+##### C04.13.3. Return-correlated writes
+
+Many C functions store a plain value through a caller's pointer only on success (`cmt_mpack_consume_uint_tag(reader, &timestamp)` writes the `uint64_t` exactly when it returns `0`), and the caller reads the value only after testing the return. A custody mode cannot say so: `resource_out` creates custody the caller must release, and `resource_borrowed` says nothing about the pointee. `resource_written` states the write alone:
+
+```qv
+extern fn cmt_mpack_consume_uint_tag(reader: ptr<mut, u8>, output_buffer: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_on_return(eq, 0, resource_written(output_buffer));
+    ensures normal resource_return_none();
+};
+```
+
+`ensures normal resource_on_return(OP, VALUE, resource_written(p));` asserts that on every normal return whose integer value `v` satisfies `v OP VALUE`, the callee has stored a value into the **whole** object `p` designates, of `p`'s C pointee type. It states **initialization only**: nothing the value owns, nothing about the object on any other return, and no custody.
+
+1. **Total-or-reject loading:** `OP` and `VALUE` are read as in `C04.13`. `p` `MUST` name a `ptr<mut, …>` parameter whose one mode is an **unconditional, unkinded `resource_borrowed(p)`**; the result `MUST` be a signed integer read by `resource_return_none()`; a parameter takes at most one such clause. `resource_written` stands only inside `resource_on_return`, with one parameter name. Any other spelling rejects the module.
+2. **Not a disposition:** The clause forms no exit class. It may stand beside a plain declaration, a `C04.13` custody disposition (`cmt_exp_histogram_to_explicit`'s shape: custody of two slots by disposition, a count written on `0`) or a retaining declaration (`cio_chunk_get_content`'s derived out slot). It loads into a separate table keyed by function name (`ResourceContracts::written_on_return`); every custody table, and so every custody verdict, is exactly what the declaration without the clause loads, and a consumer that knows nothing of the clause reads the declaration as before. It travels with its declaration and is dropped with it (withdrawal, pin mismatch, conflict).
+3. **Consumer (gateway rule [123](agents/gateway.md#constraint-123)):** The source review's must-initialize walk is the only reader. After `f(…, &x, …)` it removes `x` from the possibly-missing set only on a branch edge whose condition proves a relation implying `OP VALUE`, when the declaration stands, the actual is exactly `&x`, and the result reaches the condition directly or through a protected automatic witness. Every other edge, and an untested, discarded or overwritten result, keeps `x` missing (`Unknown`).
+4. **A declared premise:** The write is a trusted assumption, cited against the callee's body in its provider module. A writer that may write partially on the stated class (`flb_pipe_read_all` before its full count) is not one; nor is a writer whose relation is not to a constant.
+
+> **Implementation & Provenance.** `crates/qcore-contract/src/contract_relational.rs` (`written_clause`), `contract_loader.rs`; `crates/qcore-schemas/src/relational_post.rs` (`WrittenOnReturn`, `ReturnRelation::implies`); `crates/qcore-c-gateway/src/return_correlated_write.rs`; gateway rule 123. Lean model: `QCore.ReturnCorrelatedWrite`. Card `OUT-PARAM-ON-RETURN-INIT`.
 
 ---
 

@@ -838,6 +838,39 @@
       ]
     },
     {
+      "function": "cmt_exp_histogram_to_explicit",
+      "module": "cmetrics/resource_metrics.qv",
+      "contract_sha256": "5dacae8ea19b9593c6b1a2ae2e7d1e93330a868b941929bf47f928853ced3930",
+      "pinned_at": "2026-12-15T12:01:58Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            },
+            {
+              "kind": "git",
+              "revision": "26af7778b95dcdd148e4abe7afdddc94a7a2dcd7"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/include/cmetrics/cmt_exp_histogram.h",
+              "kind": "declaration",
+              "declaration_sha256": "2cd933069f172997f50b3be20773fea3f3f8e25d40ff17ffc675ea0296753f07"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_exp_histogram.c",
+              "kind": "definition",
+              "declaration_sha256": "2cd933069f172997f50b3be20773fea3f3f8e25d40ff17ffc675ea0296753f07",
+              "body_sha256": "523ef0824a289bc623ac0349b22c3394b1763156e4bdf7ec902933f2e9060174"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cmt_gauge_add",
       "module": "cmetrics/resource_metrics.qv",
       "contract_sha256": "474f515611751b729e53b454c54e71895c79e87a5d0045ded375bea2e3915e65",
@@ -2286,14 +2319,18 @@
     {
       "function": "cmt_mpack_consume_double_tag",
       "module": "cmetrics/mpack_utils.qv",
-      "contract_sha256": "3af22366b188263f9ff6ca4b5e1cb7402c80abf06c7092aa560e9c45391916f9",
-      "pinned_at": "2026-12-10T07:45:06Z",
+      "contract_sha256": "af433162209fc92236f6b65bd99d8406d5b2a3e24e429cd25add7ae4965a1866",
+      "pinned_at": "2026-12-15T11:43:13Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            },
+            {
+              "kind": "git",
+              "revision": "26af7778b95dcdd148e4abe7afdddc94a7a2dcd7"
             }
           ],
           "sites": [
@@ -2315,14 +2352,18 @@
     {
       "function": "cmt_mpack_consume_int_tag",
       "module": "cmetrics/mpack_utils.qv",
-      "contract_sha256": "fb4579035218166152b578910a73986fb9db2c6871b669e01605b70f8da4e7be",
-      "pinned_at": "2026-12-10T07:45:06Z",
+      "contract_sha256": "b2fff17f58491035f1a537bca9cc43747b6d600cc2de31dfe7969450b1e30853",
+      "pinned_at": "2026-12-15T11:43:13Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            },
+            {
+              "kind": "git",
+              "revision": "26af7778b95dcdd148e4abe7afdddc94a7a2dcd7"
             }
           ],
           "sites": [
@@ -2373,14 +2414,18 @@
     {
       "function": "cmt_mpack_consume_uint_tag",
       "module": "cmetrics/mpack_utils.qv",
-      "contract_sha256": "c8e103f43550166d1d15955cf35847a7c97db1c937990c4aca234e59a18ebbed",
-      "pinned_at": "2026-12-10T07:45:06Z",
+      "contract_sha256": "f93ca7329ec643194cc2ef5f6c209989123675620041248003d1ffdd508fada4",
+      "pinned_at": "2026-12-15T11:43:13Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            },
+            {
+              "kind": "git",
+              "revision": "26af7778b95dcdd148e4abe7afdddc94a7a2dcd7"
             }
           ],
           "sites": [

@@ -19599,4 +19599,56 @@ published in both (`tests/cross_unit_elements_released/forget_published.rs`).
      controls in `tests/owned_nullable_null_constant.rs`;
      [report](../reports/fq-25-owned-nullable-null-constant-actual/README.md).
 
+<a id="constraint-123"></a>
+
+123. **A return-correlated write initializes its slot only on the proving
+     branch.** Card **OUT-PARAM-ON-RETURN-INIT** (USER DECISION 2026-12-15;
+     `crates/qcore-c-gateway/src/return_correlated_write.rs`, applied in
+     `index_extent/source_observations.rs`; contract specification
+     [§C04.13.3](../QCORE_CONTRACT_SPEC_r0_3.md#c04133-return-correlated-writes)).
+     The source review keeps an automatic, uninitialised, non-array local
+     `x` possibly missing until a write, and reports a call argument that
+     reads it (`UninitializedCallArgument`, `Unknown`). A declaration's
+     `resource_on_return(OP, K, resource_written(p))` states that on every
+     normal return `v` with `v OP K` the callee stored a value into the whole
+     object `p` designates. After a call `f(…, &x, …)` at such a position
+     the walk removes `x` from the missing set on a branch edge when, and
+     only when: (1) the declaration **stands** at the call's arity (its
+     function-map, unwithdrawn relational or retaining entry is in force: a
+     pin mismatch, conflict or withdrawal removes it); (2) the actual is
+     **exactly `&x`** of a local `VarDecl`, with no conversion but a
+     qualification (`NoOp`) cast, so the callee's pointee type is `x`'s own;
+     (3) the result reaches the condition **directly** (`f(…) == K`,
+     `(r = f(…)) == K`) or through a **protected witness** — an automatic,
+     non-`volatile` local whose address the function never takes, assigned
+     the call's result with no conversion (`status_operand`) and not written
+     since — and no loop the walk is in may write that witness (a loop's
+     possibly-written witnesses lose their writes on entry, since the walk
+     reads a loop body once from the incoming state); and (4) the edge's
+     relation `E` (C04.13's admitted test shapes: `r OP C`, `C OP r`, `r`,
+     `!r`, `&&` on the true edge and `||` on the false edge) **implies** the
+     written relation, `!E.meets(negated)` (`ReturnRelation::implies`, exact).
+     So `if (r == 0) use(x)`, `if (r != 0) return/continue; use(x)`,
+     `if (!r) use(x)` and `if (f(…) == 0) use(x)` discharge an `eq 0` write,
+     and `r == 8` discharges an `ne -1` one. **Do not** discharge on the
+     failing branch, a different constant (`r == 1`), a weaker relation
+     (`r >= 0`), an `||` true edge, an untested, discarded, overwritten
+     (`r = g()`), narrowed (`signed char n = f(…)`) or address-taken result,
+     a `volatile` or `static` witness, a witness a loop rewrites, a cast
+     actual (`(T *)&y`) or a callee without the clause. The rule only
+     removes possibly-missing initializations it was given and changes no
+     custody verdict: the clause states initialization, never custody, and
+     the slot's mode stays the declaration's own `resource_borrowed`.
+     Premises stated, not proved: the declared write (each provider
+     declaration cites its body), and faithful Clang extraction of the
+     actual's conversion and the witness's writes (trust boundary 28).
+     `QCore.ReturnCorrelatedWrite` (`implies` is sound and complete over
+     `QCore.RelationalPost.meets`; a discharging edge admits only written
+     return values; any reaching unwritten value, the failing branch, a
+     different constant, an untested result and each missing premise keep
+     `x` missing; the rule only removes), bound by
+     `tests/vectors/return_correlated_write.vectors.json`; controls in
+     `tests/out_param_on_return_init.rs` (9 admitted, 14 controls, pinned by
+     its verdict lock); [report](../reports/out-param-on-return-init/README.md).
+
 <!-- generated:rules:end -->

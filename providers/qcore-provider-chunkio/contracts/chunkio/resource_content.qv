@@ -26,6 +26,16 @@ module contract;
 //   chunk-owned content pointer (`mf->buf_data` or `cio_file_st_get_content`)
 //   into `*buf` and its byte length into `*size` on `CIO_OK`. `*buf` is
 //   derived from `ch` (not caller-owned).
+//
+// Card OUT-PARAM-ON-RETURN-INIT (contract spec C04.13.3, gateway rule 123),
+// read again at Fluent Bit 26af7778b95dcdd148e4abe7afdddc94a7a2dcd7
+// (`lib/chunkio/src/cio_chunk.c:343-371`): the memory arm writes `*size` and
+// `*buf` (`:355-356`) and returns `ret`, still `0` (`:345`, `:357`); the file
+// arm returns early unless `cio_file_read_prepare` gave `CIO_OK` (`:361-364`),
+// then writes both (`:365-366`) and returns that `CIO_OK` (`:367`); any other
+// store type returns `CIO_ERROR` (`:370`, `-1`). `CIO_OK` is `0`
+// (`include/chunkio/chunkio.h:54`). So `0` proves both slots written, whole;
+// `buf`'s derived reading and every custody mode are unchanged.
 
 extern fn cio_chunk_write_at(ch: ptr<mut, u8>,
                              offset: i64,
@@ -49,6 +59,8 @@ contract {
     ensures normal resource_borrowed(buf);
     ensures normal resource_borrowed(size);
     ensures normal resource_out_derived(buf, ch, nullable);
+    ensures normal resource_on_return(eq, 0, resource_written(buf));
+    ensures normal resource_on_return(eq, 0, resource_written(size));
     ensures normal resource_return_none();
 };
 
