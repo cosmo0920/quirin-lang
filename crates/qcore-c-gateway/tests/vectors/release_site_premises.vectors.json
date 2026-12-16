@@ -1,0 +1,1380 @@
+{
+  "schema_version": 1,
+  "module": "release_site_premises",
+  "lean_module": "QCore.ReleaseSitePremises",
+  "lean_audit": "AuditReleaseSitePremises.lean",
+  "tables": [
+    {
+      "name": "settles",
+      "lean_fn": "settles",
+      "call_style": "struct",
+      "lean_input_type": "Gate",
+      "lean_output_type": "Bool",
+      "output_kind": "bool",
+      "expected_count": 30,
+      "fields": [
+        {
+          "name": "unnamed",
+          "lean_kind": "bool",
+          "lean_type": "Bool"
+        },
+        {
+          "name": "not_live",
+          "lean_kind": "bool",
+          "lean_type": "Bool"
+        },
+        {
+          "name": "nullable",
+          "lean_kind": "bool",
+          "lean_type": "Bool"
+        },
+        {
+          "name": "unresolved",
+          "lean_kind": "bool",
+          "lean_type": "Bool"
+        },
+        {
+          "name": "contained",
+          "lean_kind": "bool",
+          "lean_type": "Bool"
+        },
+        {
+          "name": "field_linked",
+          "lean_kind": "bool",
+          "lean_type": "Bool"
+        },
+        {
+          "name": "replaced",
+          "lean_kind": "bool",
+          "lean_type": "Bool"
+        }
+      ],
+      "vectors": [
+        {
+          "id": "gate_none",
+          "input": {
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": true
+        },
+        {
+          "id": "gate_conditional_replacements",
+          "input": {
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": true
+          },
+          "expected": false
+        },
+        {
+          "id": "gate_field_links",
+          "input": {
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": true,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "gate_field_links_conditional_replacements",
+          "input": {
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": true,
+            "replaced": true
+          },
+          "expected": false
+        },
+        {
+          "id": "gate_contained",
+          "input": {
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": true,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "gate_contained_conditional_replacements",
+          "input": {
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": true,
+            "field_linked": false,
+            "replaced": true
+          },
+          "expected": false
+        },
+        {
+          "id": "gate_contained_field_links",
+          "input": {
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": true,
+            "field_linked": true,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "gate_unresolved_effect",
+          "input": {
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": true,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "gate_unresolved_effect_conditional_replacements",
+          "input": {
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": true,
+            "contained": false,
+            "field_linked": false,
+            "replaced": true
+          },
+          "expected": false
+        },
+        {
+          "id": "gate_unresolved_effect_field_links",
+          "input": {
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": true,
+            "contained": false,
+            "field_linked": true,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "gate_unresolved_effect_contained",
+          "input": {
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": true,
+            "contained": true,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "gate_nullable_site",
+          "input": {
+            "unnamed": false,
+            "not_live": false,
+            "nullable": true,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "gate_nullable_site_conditional_replacements",
+          "input": {
+            "unnamed": false,
+            "not_live": false,
+            "nullable": true,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": true
+          },
+          "expected": false
+        },
+        {
+          "id": "gate_nullable_site_field_links",
+          "input": {
+            "unnamed": false,
+            "not_live": false,
+            "nullable": true,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": true,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "gate_nullable_site_contained",
+          "input": {
+            "unnamed": false,
+            "not_live": false,
+            "nullable": true,
+            "unresolved": false,
+            "contained": true,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "gate_nullable_site_unresolved_effect",
+          "input": {
+            "unnamed": false,
+            "not_live": false,
+            "nullable": true,
+            "unresolved": true,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "gate_not_live",
+          "input": {
+            "unnamed": false,
+            "not_live": true,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "gate_not_live_conditional_replacements",
+          "input": {
+            "unnamed": false,
+            "not_live": true,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": true
+          },
+          "expected": false
+        },
+        {
+          "id": "gate_not_live_field_links",
+          "input": {
+            "unnamed": false,
+            "not_live": true,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": true,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "gate_not_live_contained",
+          "input": {
+            "unnamed": false,
+            "not_live": true,
+            "nullable": false,
+            "unresolved": false,
+            "contained": true,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "gate_not_live_unresolved_effect",
+          "input": {
+            "unnamed": false,
+            "not_live": true,
+            "nullable": false,
+            "unresolved": true,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "gate_not_live_nullable_site",
+          "input": {
+            "unnamed": false,
+            "not_live": true,
+            "nullable": true,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "gate_not_named_by_facts",
+          "input": {
+            "unnamed": true,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "gate_not_named_by_facts_conditional_replacements",
+          "input": {
+            "unnamed": true,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": true
+          },
+          "expected": false
+        },
+        {
+          "id": "gate_not_named_by_facts_field_links",
+          "input": {
+            "unnamed": true,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": true,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "gate_not_named_by_facts_contained",
+          "input": {
+            "unnamed": true,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": true,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "gate_not_named_by_facts_unresolved_effect",
+          "input": {
+            "unnamed": true,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": true,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "gate_not_named_by_facts_nullable_site",
+          "input": {
+            "unnamed": true,
+            "not_live": false,
+            "nullable": true,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "gate_not_named_by_facts_not_live",
+          "input": {
+            "unnamed": true,
+            "not_live": true,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "gate_not_named_by_facts_not_live_nullable_site_unresolved_effect_contained_field_links_conditional_replacements",
+          "input": {
+            "unnamed": true,
+            "not_live": true,
+            "nullable": true,
+            "unresolved": true,
+            "contained": true,
+            "field_linked": true,
+            "replaced": true
+          },
+          "expected": false
+        }
+      ]
+    },
+    {
+      "name": "blocks",
+      "lean_fn": "blocksArgs",
+      "call_style": "args",
+      "lean_output_type": "Bool",
+      "output_kind": "bool",
+      "expected_count": 63,
+      "fields": [
+        {
+          "name": "premise",
+          "lean_kind": "enum",
+          "lean_type": "SitePremise"
+        },
+        {
+          "name": "unnamed",
+          "lean_kind": "bool",
+          "lean_type": "Bool"
+        },
+        {
+          "name": "not_live",
+          "lean_kind": "bool",
+          "lean_type": "Bool"
+        },
+        {
+          "name": "nullable",
+          "lean_kind": "bool",
+          "lean_type": "Bool"
+        },
+        {
+          "name": "unresolved",
+          "lean_kind": "bool",
+          "lean_type": "Bool"
+        },
+        {
+          "name": "contained",
+          "lean_kind": "bool",
+          "lean_type": "Bool"
+        },
+        {
+          "name": "field_linked",
+          "lean_kind": "bool",
+          "lean_type": "Bool"
+        },
+        {
+          "name": "replaced",
+          "lean_kind": "bool",
+          "lean_type": "Bool"
+        }
+      ],
+      "vectors": [
+        {
+          "id": "not_named_by_facts_at_none",
+          "input": {
+            "premise": "notNamedByFacts",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "not_named_by_facts_at_not_named_by_facts",
+          "input": {
+            "premise": "notNamedByFacts",
+            "unnamed": true,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": true
+        },
+        {
+          "id": "not_named_by_facts_at_not_live",
+          "input": {
+            "premise": "notNamedByFacts",
+            "unnamed": false,
+            "not_live": true,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "not_named_by_facts_at_nullable_site",
+          "input": {
+            "premise": "notNamedByFacts",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": true,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "not_named_by_facts_at_unresolved_effect",
+          "input": {
+            "premise": "notNamedByFacts",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": true,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "not_named_by_facts_at_contained",
+          "input": {
+            "premise": "notNamedByFacts",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": true,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "not_named_by_facts_at_field_links",
+          "input": {
+            "premise": "notNamedByFacts",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": true,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "not_named_by_facts_at_conditional_replacements",
+          "input": {
+            "premise": "notNamedByFacts",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": true
+          },
+          "expected": false
+        },
+        {
+          "id": "not_named_by_facts_at_not_named_by_facts_not_live_nullable_site_unresolved_effect_contained_field_links_conditional_replacements",
+          "input": {
+            "premise": "notNamedByFacts",
+            "unnamed": true,
+            "not_live": true,
+            "nullable": true,
+            "unresolved": true,
+            "contained": true,
+            "field_linked": true,
+            "replaced": true
+          },
+          "expected": true
+        },
+        {
+          "id": "not_live_at_none",
+          "input": {
+            "premise": "notLive",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "not_live_at_not_named_by_facts",
+          "input": {
+            "premise": "notLive",
+            "unnamed": true,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "not_live_at_not_live",
+          "input": {
+            "premise": "notLive",
+            "unnamed": false,
+            "not_live": true,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": true
+        },
+        {
+          "id": "not_live_at_nullable_site",
+          "input": {
+            "premise": "notLive",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": true,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "not_live_at_unresolved_effect",
+          "input": {
+            "premise": "notLive",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": true,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "not_live_at_contained",
+          "input": {
+            "premise": "notLive",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": true,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "not_live_at_field_links",
+          "input": {
+            "premise": "notLive",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": true,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "not_live_at_conditional_replacements",
+          "input": {
+            "premise": "notLive",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": true
+          },
+          "expected": false
+        },
+        {
+          "id": "not_live_at_not_named_by_facts_not_live_nullable_site_unresolved_effect_contained_field_links_conditional_replacements",
+          "input": {
+            "premise": "notLive",
+            "unnamed": true,
+            "not_live": true,
+            "nullable": true,
+            "unresolved": true,
+            "contained": true,
+            "field_linked": true,
+            "replaced": true
+          },
+          "expected": true
+        },
+        {
+          "id": "nullable_site_at_none",
+          "input": {
+            "premise": "nullableSite",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "nullable_site_at_not_named_by_facts",
+          "input": {
+            "premise": "nullableSite",
+            "unnamed": true,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "nullable_site_at_not_live",
+          "input": {
+            "premise": "nullableSite",
+            "unnamed": false,
+            "not_live": true,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "nullable_site_at_nullable_site",
+          "input": {
+            "premise": "nullableSite",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": true,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": true
+        },
+        {
+          "id": "nullable_site_at_unresolved_effect",
+          "input": {
+            "premise": "nullableSite",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": true,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "nullable_site_at_contained",
+          "input": {
+            "premise": "nullableSite",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": true,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "nullable_site_at_field_links",
+          "input": {
+            "premise": "nullableSite",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": true,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "nullable_site_at_conditional_replacements",
+          "input": {
+            "premise": "nullableSite",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": true
+          },
+          "expected": false
+        },
+        {
+          "id": "nullable_site_at_not_named_by_facts_not_live_nullable_site_unresolved_effect_contained_field_links_conditional_replacements",
+          "input": {
+            "premise": "nullableSite",
+            "unnamed": true,
+            "not_live": true,
+            "nullable": true,
+            "unresolved": true,
+            "contained": true,
+            "field_linked": true,
+            "replaced": true
+          },
+          "expected": true
+        },
+        {
+          "id": "unresolved_effect_at_none",
+          "input": {
+            "premise": "unresolvedEffect",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "unresolved_effect_at_not_named_by_facts",
+          "input": {
+            "premise": "unresolvedEffect",
+            "unnamed": true,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "unresolved_effect_at_not_live",
+          "input": {
+            "premise": "unresolvedEffect",
+            "unnamed": false,
+            "not_live": true,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "unresolved_effect_at_nullable_site",
+          "input": {
+            "premise": "unresolvedEffect",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": true,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "unresolved_effect_at_unresolved_effect",
+          "input": {
+            "premise": "unresolvedEffect",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": true,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": true
+        },
+        {
+          "id": "unresolved_effect_at_contained",
+          "input": {
+            "premise": "unresolvedEffect",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": true,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "unresolved_effect_at_field_links",
+          "input": {
+            "premise": "unresolvedEffect",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": true,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "unresolved_effect_at_conditional_replacements",
+          "input": {
+            "premise": "unresolvedEffect",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": true
+          },
+          "expected": false
+        },
+        {
+          "id": "unresolved_effect_at_not_named_by_facts_not_live_nullable_site_unresolved_effect_contained_field_links_conditional_replacements",
+          "input": {
+            "premise": "unresolvedEffect",
+            "unnamed": true,
+            "not_live": true,
+            "nullable": true,
+            "unresolved": true,
+            "contained": true,
+            "field_linked": true,
+            "replaced": true
+          },
+          "expected": true
+        },
+        {
+          "id": "contained_at_none",
+          "input": {
+            "premise": "contained",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "contained_at_not_named_by_facts",
+          "input": {
+            "premise": "contained",
+            "unnamed": true,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "contained_at_not_live",
+          "input": {
+            "premise": "contained",
+            "unnamed": false,
+            "not_live": true,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "contained_at_nullable_site",
+          "input": {
+            "premise": "contained",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": true,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "contained_at_unresolved_effect",
+          "input": {
+            "premise": "contained",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": true,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "contained_at_contained",
+          "input": {
+            "premise": "contained",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": true,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": true
+        },
+        {
+          "id": "contained_at_field_links",
+          "input": {
+            "premise": "contained",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": true,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "contained_at_conditional_replacements",
+          "input": {
+            "premise": "contained",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": true
+          },
+          "expected": false
+        },
+        {
+          "id": "contained_at_not_named_by_facts_not_live_nullable_site_unresolved_effect_contained_field_links_conditional_replacements",
+          "input": {
+            "premise": "contained",
+            "unnamed": true,
+            "not_live": true,
+            "nullable": true,
+            "unresolved": true,
+            "contained": true,
+            "field_linked": true,
+            "replaced": true
+          },
+          "expected": true
+        },
+        {
+          "id": "field_links_at_none",
+          "input": {
+            "premise": "fieldLinks",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "field_links_at_not_named_by_facts",
+          "input": {
+            "premise": "fieldLinks",
+            "unnamed": true,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "field_links_at_not_live",
+          "input": {
+            "premise": "fieldLinks",
+            "unnamed": false,
+            "not_live": true,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "field_links_at_nullable_site",
+          "input": {
+            "premise": "fieldLinks",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": true,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "field_links_at_unresolved_effect",
+          "input": {
+            "premise": "fieldLinks",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": true,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "field_links_at_contained",
+          "input": {
+            "premise": "fieldLinks",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": true,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "field_links_at_field_links",
+          "input": {
+            "premise": "fieldLinks",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": true,
+            "replaced": false
+          },
+          "expected": true
+        },
+        {
+          "id": "field_links_at_conditional_replacements",
+          "input": {
+            "premise": "fieldLinks",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": true
+          },
+          "expected": false
+        },
+        {
+          "id": "field_links_at_not_named_by_facts_not_live_nullable_site_unresolved_effect_contained_field_links_conditional_replacements",
+          "input": {
+            "premise": "fieldLinks",
+            "unnamed": true,
+            "not_live": true,
+            "nullable": true,
+            "unresolved": true,
+            "contained": true,
+            "field_linked": true,
+            "replaced": true
+          },
+          "expected": true
+        },
+        {
+          "id": "conditional_replacements_at_none",
+          "input": {
+            "premise": "conditionalReplacements",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "conditional_replacements_at_not_named_by_facts",
+          "input": {
+            "premise": "conditionalReplacements",
+            "unnamed": true,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "conditional_replacements_at_not_live",
+          "input": {
+            "premise": "conditionalReplacements",
+            "unnamed": false,
+            "not_live": true,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "conditional_replacements_at_nullable_site",
+          "input": {
+            "premise": "conditionalReplacements",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": true,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "conditional_replacements_at_unresolved_effect",
+          "input": {
+            "premise": "conditionalReplacements",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": true,
+            "contained": false,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "conditional_replacements_at_contained",
+          "input": {
+            "premise": "conditionalReplacements",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": true,
+            "field_linked": false,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "conditional_replacements_at_field_links",
+          "input": {
+            "premise": "conditionalReplacements",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": true,
+            "replaced": false
+          },
+          "expected": false
+        },
+        {
+          "id": "conditional_replacements_at_conditional_replacements",
+          "input": {
+            "premise": "conditionalReplacements",
+            "unnamed": false,
+            "not_live": false,
+            "nullable": false,
+            "unresolved": false,
+            "contained": false,
+            "field_linked": false,
+            "replaced": true
+          },
+          "expected": true
+        },
+        {
+          "id": "conditional_replacements_at_not_named_by_facts_not_live_nullable_site_unresolved_effect_contained_field_links_conditional_replacements",
+          "input": {
+            "premise": "conditionalReplacements",
+            "unnamed": true,
+            "not_live": true,
+            "nullable": true,
+            "unresolved": true,
+            "contained": true,
+            "field_linked": true,
+            "replaced": true
+          },
+          "expected": true
+        }
+      ]
+    }
+  ]
+}

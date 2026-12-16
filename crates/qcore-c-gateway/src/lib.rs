@@ -534,7 +534,10 @@ pub fn active_census_sinks() -> Vec<&'static str> {
 /// population [`active_census_sinks`] filters. A guard test checks it against
 /// the sinks declared in this crate's sources.
 // With only the `scalar-form-census` feature on, the list is one `push`.
-#[cfg_attr(feature = "scalar-form-census", allow(clippy::vec_init_then_push))]
+#[cfg_attr(
+    any(feature = "scalar-form-census", feature = "release-premise-census"),
+    allow(clippy::vec_init_then_push)
+)]
 pub fn census_sink_variables() -> Vec<&'static str> {
     #[allow(unused_mut)]
     // The W46 parity stream carries stable source/function/line/route keys
@@ -573,6 +576,9 @@ pub fn census_sink_variables() -> Vec<&'static str> {
     ]);
     #[cfg(feature = "provenance-rounds-census")]
     variables.push(legacy_c::joined_provenance::provenance_rounds::CENSUS_PATH_VARIABLE);
+    // Card FQ-65: the seven-way release-site premise census.
+    #[cfg(feature = "release-premise-census")]
+    variables.push(legacy_c::joined_provenance::release_premise_census::CENSUS_PATH_VARIABLE);
     // Card SCALAR-STATEMENT-FORMS: one process-global stream.
     #[cfg(feature = "scalar-form-census")]
     variables.push(scalar_form_census::SCALAR_FORM_CENSUS_PATH);
@@ -611,6 +617,11 @@ mod census_sink_inventory {
                 continue;
             }
             if path.ends_with("provenance_rounds.rs") && !cfg!(feature = "provenance-rounds-census")
+            {
+                continue;
+            }
+            if path.ends_with("release_premise_census.rs")
+                && !cfg!(feature = "release-premise-census")
             {
                 continue;
             }
