@@ -342,6 +342,10 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
             "correlated-guard-operand-written-between",
             "correlated-guard-second-test-stronger",
             "correlated-guard-true-edge-leak",
+            "correlated-guard-planned-operand-written-between",
+            "correlated-guard-planned-second-test-stronger",
+            "correlated-guard-planned-true-edge-leak",
+            "correlated-guard-planned-null-leaf-operand-written",
         ],
     },
     RuleEntryPoint {
@@ -418,6 +422,26 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
         adversarial_case_ids: &[
             "else-if-chain-middle-arm-leak",
             "else-if-chain-then-release-again",
+        ],
+    },
+    // --- Card SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS (rule 11rb) ---
+    RuleEntryPoint {
+        rule_id: "11rb",
+        entry_point: "status_witness::edge_reads",
+        adversarial_case_ids: &[
+            "relational-static-status-witness",
+            "relational-loop-rewritten-status",
+            "file-scope-correlated-guard",
+            "pointer-member-correlated-guard",
+        ],
+    },
+    // --- Card SOURCE-REVIEW-FOR-INCREMENT-ORDER (rule 11rc) ---
+    RuleEntryPoint {
+        rule_id: "11rc",
+        entry_point: "loop_walk_order::rejoins_pass",
+        adversarial_case_ids: &[
+            "relational-for-increment-rewritten-status",
+            "relational-for-exit-condition-rewritten-status",
         ],
     },
 ];

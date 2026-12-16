@@ -163,6 +163,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [cb-5-errno-correlation](cb-5-errno-correlation/README.md) | CB-5: errno as both an assignment guard and a later error test |
 
+| [cb2-planned-guard-nodes](cb2-planned-guard-nodes/README.md) | CB2-PLANNED-GUARD-NODES: a planned `if` as a CB-2 guard |
+
 | [cell-guard-result-range](archive/contracts-and-premises/cell-guard-result-range/README.md) | CELL-GUARD-RESULT-RANGE |
 
 | [cell-guard-result-range-checked](archive/contracts-and-premises/cell-guard-result-range-checked/README.md) | CELL-GUARD-RESULT-RANGE-CHECKED |
@@ -862,6 +864,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-59-proof-gated-liveness-check-file-scoped](fq-59-proof-gated-liveness-check-file-scoped/README.md) | FQ-59: PROOF-GATED-LIVENESS-CHECK-FILE-SCOPED |
 
+| [fq-60-w45-sr5-pending-inventory-arm-undriven](fq-60-w45-sr5-pending-inventory-arm-undriven/README.md) | FQ-60 (`W45-SR5-PENDING-INVENTORY-ARM-UNDRIVEN`): fixtures for the audit's inventory arms |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq10-integration](fq10-integration/README.md) | FQ10-INTEGRATION: FQ-40 to FQ-44 and ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING |
@@ -871,6 +875,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [fq12-integration](fq12-integration/README.md) | FQ12-INTEGRATION: FQ-50 to FQ-54 |
 
 | [fq13-integration](fq13-integration/README.md) | FQ13-INTEGRATION: FQ-55, FQ-57, FQ-58 and FQ-59 |
+
+| [fq14-integration](fq14-integration/README.md) | FQ14-INTEGRATION: FQ-60, CB2 planned guards and the source-review soundness cards |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |
 
@@ -1911,6 +1917,12 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [socket-v1-windows-run](archive/language-and-tooling/socket-v1-windows-run/README.md) | SOCKET-V1-WINDOWS-RUN — native Winsock execution under Visual Studio |
 
 | [source-annotation-enforcement](archive/language-and-tooling/source-annotation-enforcement/README.md) | SOURCE-ANNOTATION-ENFORCEMENT |
+
+| [source-review-for-increment-order](source-review-for-increment-order/README.md) | SOURCE-REVIEW-FOR-INCREMENT-ORDER: the source review reads a loop in first-pass order |
+
+| [source-review-guard-witness-alias](source-review-guard-witness-alias/README.md) | SOURCE-REVIEW-GUARD-WITNESS-ALIAS: correlated guards key on a protected witness |
+
+| [source-review-status-witness](source-review-status-witness/README.md) | SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS: a protected status witness |
 
 | [source-scalar-calls-v1](source-scalar-calls-v1/README.md) | SOURCE-SCALAR-CALLS-V1 |
 

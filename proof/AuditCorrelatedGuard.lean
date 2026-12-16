@@ -26,3 +26,14 @@ trust boundary 28's. The operator-run reader is pinned to Rust by
 
 #print axioms QCore.CorrelatedGuard.run_vectors_hold
 #print axioms QCore.CorrelatedGuard.an_assignment_never_reads
+
+#print axioms QCore.CorrelatedGuard.the_decider_true_edge_is_the_true_exit
+#print axioms QCore.CorrelatedGuard.a_false_exit_edge_is_a_false_exit
+#print axioms QCore.CorrelatedGuard.the_decider_true_edge_is_c_true
+#print axioms QCore.CorrelatedGuard.a_false_exit_edge_is_c_false
+#print axioms QCore.CorrelatedGuard.a_planned_pair_keeps_the_path_argument
+#print axioms QCore.CorrelatedGuard.the_probe_conjunction_is_a_planned_guard
+#print axioms QCore.CorrelatedGuard.a_negated_last_group_has_no_decider
+#print axioms QCore.CorrelatedGuard.a_disjunction_has_no_decider
+#print axioms QCore.CorrelatedGuard.planned_vectors_hold
+#print axioms QCore.CorrelatedGuard.a_non_deciding_node_declines

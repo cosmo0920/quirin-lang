@@ -1375,25 +1375,21 @@ enum ProjectionPublication {
     Error(LegacyCError),
 }
 
-fn record_projection(
-    context: ProjectionContext<'_>,
+/// The audit's inventory arms: a unit the enumeration inventory does not let
+/// be `Safe` is published `Unknown`, whether the analysis said `Safe` or
+/// `Pending`.
+///
+/// Card FQ-60 (`W45-SR5-PENDING-INVENTORY-ARM-UNDRIVEN`): extracted unchanged
+/// from [`record_projection`] so its unit tests drive both arms. On the audit
+/// route the gateway's certificate-scope gate (`legacy_c.rs`) rebuilds the
+/// same inventory from the same raw and line-marked evidence and withholds
+/// first, so these arms are the audit's own fail-closed backstop.
+fn withhold_by_inventory(
     result: Result<UnrestrictedLegacyResult, LegacyCError>,
-    prepared_locations: Option<&SourceLineMap>,
-    report: &mut AuditReport,
+    inventory: &SourceDefinitionInventory,
     counts: &mut AuditCounts,
-    out: &mut String,
-) -> Result<(), String> {
-    let ProjectionContext {
-        library,
-        file,
-        inventory,
-        source_functions,
-        contracts,
-        dependencies,
-        snippets,
-        hypothesis_context,
-    } = context;
-    let result = match result {
+) -> Result<UnrestrictedLegacyResult, LegacyCError> {
+    match result {
         Ok(UnrestrictedLegacyResult::Safe(certificate)) if !inventory.supports_unit_safe() => {
             counts.withheld_safe_units += 1;
             Ok(UnrestrictedLegacyResult::Unknown {
@@ -1425,7 +1421,28 @@ fn record_projection(
             })
         }
         other => other,
-    };
+    }
+}
+
+fn record_projection(
+    context: ProjectionContext<'_>,
+    result: Result<UnrestrictedLegacyResult, LegacyCError>,
+    prepared_locations: Option<&SourceLineMap>,
+    report: &mut AuditReport,
+    counts: &mut AuditCounts,
+    out: &mut String,
+) -> Result<(), String> {
+    let ProjectionContext {
+        library,
+        file,
+        inventory,
+        source_functions,
+        contracts,
+        dependencies,
+        snippets,
+        hypothesis_context,
+    } = context;
+    let result = withhold_by_inventory(result, inventory, counts);
     let locations = prepared_locations.filter(|_| {
         summary_of(&result).is_some_and(|summary| {
             summary
@@ -1658,5 +1675,160 @@ fn hypothesis_context(
             "contract-hypothesis-graph.v1:{}",
             option_env!("QCORE_AUDIT_BUILD_COMMIT").unwrap_or("unrecorded-build")
         ),
+    }
+}
+
+/// Card FQ-60 (`W45-SR5-PENDING-INVENTORY-ARM-UNDRIVEN`): drive both inventory
+/// arms directly. On the audit route the gateway's certificate-scope gate
+/// withholds first from the same evidence
+/// (`tests/sr5_pending_gates.rs` pins the route's published verdict), so a
+/// deleted arm here turns only these tests red.
+#[cfg(test)]
+mod inventory_arm_tests {
+    use super::{AuditCounts, withhold_by_inventory};
+    use qcore_c_gateway::legacy_c::{
+        AnalysisStatus, C11TranslationUnit, LegacyFunctionScope, LegacyProgramSummary,
+        SourceDefinitionInventory, UnrestrictedLegacyResult, analyze_unrestricted_c11,
+        enumerate_source_definitions,
+    };
+    use qcore_schemas::contract::ResourceContracts;
+    use std::collections::BTreeMap;
+
+    /// A conditional group whose arms leave different file-scope brace
+    /// depths, which guard correlation cannot decide.
+    const UNDECIDED_GROUP: &str = "int sr5_guarded(int value)\n{\n#if defined(SR5_OPEN_SCOPE)\n    if (value) {\n#endif\n    return value;\n}\n\nint sr5_after(int value)\n{\n    return value;\n}\n";
+    const INVENTORY_REASON: &str = "enumeration completeness refused: a conditional group's arms";
+
+    fn unit(source: &str) -> C11TranslationUnit<'_> {
+        C11TranslationUnit {
+            source,
+            function_scope: LegacyFunctionScope::MainSourceDefinitions,
+            ..C11TranslationUnit::default()
+        }
+    }
+
+    fn clang_available() -> bool {
+        if qcore_c_gateway::clang_command().is_ok() {
+            return true;
+        }
+        assert!(
+            std::env::var_os("QCORE_CLANG").is_none(),
+            "explicit QCORE_CLANG is invalid"
+        );
+        eprintln!("skipping Clang-dependent FQ-60 inventory-arm test");
+        false
+    }
+
+    /// The refused inventory, measured rather than assumed.
+    fn refused() -> SourceDefinitionInventory {
+        let inventory = enumerate_source_definitions(&unit(UNDECIDED_GROUP));
+        assert!(!inventory.supports_unit_safe());
+        assert_eq!(
+            inventory
+                .refusals()
+                .iter()
+                .map(|refusal| refusal.as_str())
+                .collect::<Vec<_>>(),
+            ["conditional-arm-depth-disagreement"]
+        );
+        inventory
+    }
+
+    /// The control: an inventory that supports a unit `Safe`.
+    fn complete() -> SourceDefinitionInventory {
+        let inventory = SourceDefinitionInventory::default();
+        assert!(inventory.supports_unit_safe());
+        inventory
+    }
+
+    fn held(status: AnalysisStatus) -> UnrestrictedLegacyResult {
+        UnrestrictedLegacyResult::Unknown {
+            preprocessed_source: String::new(),
+            reason: "1 call(s) held for a contract pin mismatch".to_owned(),
+            partial: Some(LegacyProgramSummary {
+                entry: "sr5_guarded".to_owned(),
+                status,
+                functions: BTreeMap::new(),
+            }),
+        }
+    }
+
+    fn unknown_parts(result: &UnrestrictedLegacyResult) -> (&str, AnalysisStatus) {
+        let UnrestrictedLegacyResult::Unknown {
+            reason,
+            partial: Some(summary),
+            ..
+        } = result
+        else {
+            panic!("expected an Unknown result with its partial summary");
+        };
+        (reason, summary.status)
+    }
+
+    #[test]
+    fn the_pending_arm_withholds_a_pending_unit() {
+        if !clang_available() {
+            return;
+        }
+        let mut counts = AuditCounts::default();
+        let result =
+            withhold_by_inventory(Ok(held(AnalysisStatus::Pending)), &refused(), &mut counts)
+                .unwrap();
+        let (reason, status) = unknown_parts(&result);
+        assert_eq!(status, AnalysisStatus::Unknown);
+        assert!(
+            reason.starts_with("1 call(s) held for a contract pin mismatch; "),
+            "{reason}"
+        );
+        assert!(reason.contains(INVENTORY_REASON), "{reason}");
+        // Not a withheld `Safe`: the counter names the `Safe` arm only.
+        assert_eq!(counts.withheld_safe_units, 0);
+    }
+
+    #[test]
+    fn the_pending_arm_keeps_a_pending_unit_over_a_complete_inventory() {
+        let mut counts = AuditCounts::default();
+        let result =
+            withhold_by_inventory(Ok(held(AnalysisStatus::Pending)), &complete(), &mut counts)
+                .unwrap();
+        let (reason, status) = unknown_parts(&result);
+        assert_eq!(status, AnalysisStatus::Pending);
+        assert_eq!(reason, "1 call(s) held for a contract pin mismatch");
+    }
+
+    #[test]
+    fn the_pending_arm_leaves_an_unknown_unit_alone() {
+        if !clang_available() {
+            return;
+        }
+        let mut counts = AuditCounts::default();
+        let result =
+            withhold_by_inventory(Ok(held(AnalysisStatus::Unknown)), &refused(), &mut counts)
+                .unwrap();
+        let (reason, status) = unknown_parts(&result);
+        assert_eq!(status, AnalysisStatus::Unknown);
+        assert_eq!(reason, "1 call(s) held for a contract pin mismatch");
+    }
+
+    #[test]
+    fn the_safe_arm_withholds_a_safe_unit() {
+        if !clang_available() {
+            return;
+        }
+        let source = "int sr5_one(void)\n{\n    return 0;\n}\n";
+        let analyse = || {
+            analyze_unrestricted_c11(&unit(source), "sr5_one", &ResourceContracts::default())
+                .unwrap()
+        };
+        // The control: a complete inventory keeps the certificate.
+        let mut counts = AuditCounts::default();
+        let kept = withhold_by_inventory(Ok(analyse()), &complete(), &mut counts).unwrap();
+        assert!(matches!(kept, UnrestrictedLegacyResult::Safe(_)));
+        assert_eq!(counts.withheld_safe_units, 0);
+        // The refused inventory withholds it, with the inventory's reason.
+        let withheld = withhold_by_inventory(Ok(analyse()), &refused(), &mut counts).unwrap();
+        let (reason, _) = unknown_parts(&withheld);
+        assert!(reason.starts_with(INVENTORY_REASON), "{reason}");
+        assert_eq!(counts.withheld_safe_units, 1);
     }
 }

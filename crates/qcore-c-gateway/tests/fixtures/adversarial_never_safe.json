@@ -323,6 +323,70 @@
         "Unknown",
         "Unsafe"
       ],
+      "c_source": "int rp_open_list(const char *name, char **out); void rp_free_list(char *list); int other(void); void subject(const char *n) { char *l; static int r; r = rp_open_list(n, &l); other(); if (r == 0) { rp_free_list(l); } }",
+      "contracts": "clang_gap_relational",
+      "entry": "subject",
+      "id": "relational-static-status-witness",
+      "origin": "card SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS negative control (rule 11rb)",
+      "reason": "A static status may be rewritten by another activation between the call and the test: the source review does not read it (rule 11rb), and custody must not take the test as the call's.",
+      "rule_refs": [
+        "11rb",
+        "QCore.SourceReviewStatusWitness"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "int rp_open_list(const char *name, char **out); void rp_free_list(char *list); int other(void); void subject(const char *n, int k) { char *l; int r = rp_open_list(n, &l); while (k-- > 0) { if (r == 0) { rp_free_list(l); } r = other(); } }",
+      "contracts": "clang_gap_relational",
+      "entry": "subject",
+      "id": "relational-loop-rewritten-status",
+      "origin": "card SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS negative control (rule 11rb)",
+      "reason": "The loop rewrites the status before its next pass, so a later pass tests other()'s result: the source review drops the status on loop entry (rule 11rb), and custody must not release the list on that test.",
+      "rule_refs": [
+        "11rb",
+        "QCore.SourceReviewStatusWitness"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "int rp_open_list(const char *name, char **out); void rp_free_list(char *list); int other(void); void subject(const char *n, int k) { char *l; int r = rp_open_list(n, &l); for (; k > 0; r = other()) { if (r == 0) { rp_free_list(l); } k--; } }",
+      "contracts": "clang_gap_relational",
+      "entry": "subject",
+      "id": "relational-for-increment-rewritten-status",
+      "origin": "card SOURCE-REVIEW-FOR-INCREMENT-ORDER negative control (rule 11rc)",
+      "reason": "The increment rewrites the status after each pass's body, so a later pass tests other()'s result: the source review reads the increment after the body (rule 11rc) with the status dropped on loop entry (rule 11rb), and custody must not release the list on that test.",
+      "rule_refs": [
+        "11rc",
+        "QCore.SourceReviewForIncrementOrder"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "int rp_open_list(const char *name, char **out); void rp_free_list(char *list); int other(void); void subject(const char *n) { char *l; int r = rp_open_list(n, &l); for (; (r = other()) != 0;) { return; } if (r == 0) { rp_free_list(l); } }",
+      "contracts": "clang_gap_relational",
+      "entry": "subject",
+      "id": "relational-for-exit-condition-rewritten-status",
+      "origin": "card SOURCE-REVIEW-FOR-INCREMENT-ORDER negative control (rule 11rc)",
+      "reason": "The loop exits at a condition test that rewrote the status, so the later test reads other()'s result: the source review exits a for statement from the state at the condition test (rule 11rc), and custody must not release the list on that test.",
+      "rule_refs": [
+        "11rc",
+        "QCore.SourceReviewForIncrementOrder"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
       "c_source": "struct S { int x; }; int subject(int c, struct S *a) { struct S *p = c ? a : (struct S *)q_alloc(); return p->x; }",
       "contracts": "clang_gap",
       "entry": "subject",
@@ -505,6 +569,70 @@
       "id": "correlated-guard-true-edge-leak",
       "origin": "CB-2 rule 11qc",
       "reason": "The refinement drops identities only on the second test's false edge; a leak on its true edge stays.",
+      "rule_refs": [
+        "11qc",
+        "QCore.CorrelatedGuard"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "int subject(int flag) { void *nb; nb = 0; if (flag == 1 && !nb) { nb = q_maybe_alloc(); if (nb == 0) return -1; } flag = 0; if (flag == 1) { q_nullable_free(nb); } return 0; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "correlated-guard-planned-operand-written-between",
+      "origin": "CB2-PLANNED-GUARD-NODES rule 11qc",
+      "reason": "A first test lowered through rule 5h's plan (FQ-26) is a guard on its deciding node, but an operand of the second test written between the tests still breaks the correlation; the leak is real.",
+      "rule_refs": [
+        "11qc",
+        "QCore.CorrelatedGuard"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "int subject(int flag, int k) { void *nb; nb = 0; if (flag == 1 && !nb) { nb = q_maybe_alloc(); if (nb == 0) return -1; } if (flag == 1 && k > 0) { q_nullable_free(nb); } return 0; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "correlated-guard-planned-second-test-stronger",
+      "origin": "CB2-PLANNED-GUARD-NODES rule 11qc",
+      "reason": "A planned first test does not entail a second test with a conjunct it lacks; the identity is live on the second's false edge when k <= 0.",
+      "rule_refs": [
+        "11qc",
+        "QCore.CorrelatedGuard"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "int subject(int flag) { void *nb; nb = 0; if (flag == 1 && !nb) { nb = q_maybe_alloc(); if (nb == 0) return -1; } if (flag == 1) { return 1; } return 0; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "correlated-guard-planned-true-edge-leak",
+      "origin": "CB2-PLANNED-GUARD-NODES rule 11qc",
+      "reason": "A planned first test refines only the second test's false edges; a leak on its true edge stays.",
+      "rule_refs": [
+        "11qc",
+        "QCore.CorrelatedGuard"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "int subject(int flag) { void *nb; nb = 0; if (flag == 1 && !nb) { nb = q_maybe_alloc(); if (nb == 0) return -1; } if (flag == 1 && !nb) { q_nullable_free(nb); } return 0; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "correlated-guard-planned-null-leaf-operand-written",
+      "origin": "CB2-PLANNED-GUARD-NODES rule 11qc",
+      "reason": "A planned second test whose null leaf's pointer is written between the tests is not correlated; the acquired identity reaches the exit when the second test fails on its null leaf.",
       "rule_refs": [
         "11qc",
         "QCore.CorrelatedGuard"
@@ -892,6 +1020,38 @@
       "rule_refs": [
         "13za",
         "QCore.TokenRouteIfChain"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "int g_flag; void mutate(void); void subject(void) { void *p; if (g_flag) { p = q_alloc(); } mutate(); if (g_flag) { q_free(p); } }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "file-scope-correlated-guard",
+      "origin": "card SOURCE-REVIEW-GUARD-WITNESS-ALIAS negative control (rule 11rb clause 3)",
+      "reason": "mutate() may rewrite the file-scope guard between the tests, so the second test need not agree with the first: the source review does not key the guard (rule 11rb clause 3), and custody must not take the second test as proving p allocated.",
+      "rule_refs": [
+        "11rb",
+        "QCore.SourceReviewStatusWitness"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct cfg { int on; }; void mutate(void); void subject(struct cfg *c) { void *p; if (c->on) { p = q_alloc(); } mutate(); if (c->on) { q_free(p); } }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "pointer-member-correlated-guard",
+      "origin": "card SOURCE-REVIEW-GUARD-WITNESS-ALIAS negative control (rule 11rb clause 3)",
+      "reason": "c->on lives behind a pointer that mutate() may reach, so the second test need not agree with the first: the source review does not key a guard through -> (rule 11rb clause 3), and custody must not take the second test as proving p allocated.",
+      "rule_refs": [
+        "11rb",
+        "QCore.SourceReviewStatusWitness"
       ]
     }
   ],

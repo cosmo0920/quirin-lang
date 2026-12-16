@@ -1,0 +1,25 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "SOURCE-REVIEW-GUARD-WITNESS-ALIAS",
+ "base": "06e2c6c07",
+ "measured_tip": "a0f1e883d",
+ "profiles": [],
+ "increment_paragraph": "**SOURCE-REVIEW-GUARD-WITNESS-ALIAS** (gateway rule 11rb clause 3; base `06e2c6c07`; `QCore.SourceReviewStatusWitness`; [report](../../reports/source-review-guard-witness-alias/README.md)). The source review's correlated guard (`if (g) x = 1; … if (g) use(x);`) keyed on any variable or member path and was forgotten only at assignments, so a file-scope, `static`, `volatile` or address-taken guard, a pointee such as `c->on`, a guard rewritten by `++`/`--`/compound assignment, and a guard a loop rewrites before its next pass all left `x` discharged. A guard is now keyed only on a local or parameter that `status_witness::admitted` accepts (automatic, not `volatile`, never address-taken), with no `->` in its path; every named write to the base forgets it, and loop entry drops guards whose base the loop may write. The rule only narrows and moves no custody verdict. Locked suite `tests/source_review_guard_witness.rs`: 8 honest shapes `Safe`, 11 controls `Safe -> Unknown`; 14 theorems plus a 32-row generated vector theorem (`admitted_guard_value_is_stable`: an admitted guard the walk still holds has the first test's value at the second). Measured at Fluent Bit `26af7778b`: a Clang-AST pre-filter over 741 production units flags 106 (2 monkey units outside the profile's provider scope dropped); over those, 1 review row moves Safe -> Unknown (`flb_storage.c::flb_storage_quarantine_chunk`, a `ctx->storage_rejected_limit` guard with calls between the tests) and 0 custody verdicts move.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "SOURCE-REVIEW-GUARD-WITNESS-ALIAS",
+   "operation": "register",
+   "recorded_by": "SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS",
+   "title": "The source review's correlated guard reads a guard a callee or a pointer may rewrite",
+   "text": "Found by SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS. source_observations.rs's correlated-guard path (guarded_init, extract_guard, guard_path) keys on any variable and invalidates a guard only at writes it reads: a file-scope guard rewritten by a callee (if (g) x = 1; mutate(); if (g) use(x);) and an address-taken guard rewritten through a pointer (p = &f; if (f) x = 1; *p = 1; if (f) use(x);) both stay Safe on the review row (probes). DISCHARGE: admit a guard base only when it is a protected witness (status_witness::admitted, rule 11rb) and drop guards whose base a loop may write on loop entry, or invalidate non-automatic guards at every call; controls per shape, Lean parity, measured review rows (Safe -> Unknown).",
+   "source": "docs/reports/source-review-status-witness/README.md"
+  },
+  {
+   "id": "SOURCE-REVIEW-GUARD-WITNESS-ALIAS",
+   "operation": "retire",
+   "why": "DISCHARGED by SOURCE-REVIEW-GUARD-WITNESS-ALIAS (gateway rule 11rb clause 3, status_witness::guard_admitted/guard_reads, QCore.SourceReviewStatusWitness guard section): source_observations.rs keys a correlated guard only on a local or parameter that status_witness::admitted accepts and with no -> in its path (keyed_guard, guard_decls), forgets it at ++/--/compound assignment as well as at assignment, and drops on loop entry every guard whose base the loop may write (drop_loop_written_statuses). Locked suite tests/source_review_guard_witness.rs: 8 honest shapes Safe; file-scope, static, volatile, address-taken (local and parameter), pointer-member, increment, compound-assignment, while-, do- and for-body controls Safe -> Unknown. Measured at Fluent Bit 26af7778b over 106 pre-filtered units: 1 review row Safe -> Unknown (flb_storage_quarantine_chunk), 0 custody verdicts moved.",
+   "source": "docs/reports/source-review-guard-witness-alias/README.md"
+  }
+ ]
+}

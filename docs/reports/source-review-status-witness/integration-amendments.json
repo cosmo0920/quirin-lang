@@ -1,0 +1,41 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS",
+ "base": "a93db4269",
+ "measured_tip": "77da7debb",
+ "profiles": [],
+ "increment_paragraph": "**SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS** (gateway rule 11rb; base `a93db4269`; `QCore.SourceReviewStatusWitness`; [report](../../reports/source-review-status-witness/README.md)). The source review's must-initialize walk discharged a C04.13 `resource_out` slot on a branch edge through any named status: a `static`, file-scope, `volatile` or address-taken variable, and a status recorded before a loop that a later statement of the loop rewrites (the walk reads a loop body once from the incoming state), so `r = f(&x); while (\u2026) { if (r == 0) use(x); r = g(); }` passed although the second pass tests `g()`'s result. A named status is now read only through an automatic, non-`volatile`, never-address-taken local, and on entry to `while`, `do` or `for` the walk drops every status whose witness the loop may write; a call tested where it stands stays its own witness. The rule only narrows and moves no custody verdict. Locked suite `tests/source_review_status_witness.rs`: 6 honest shapes `Safe`, 8 controls `Unknown` (7 were `Safe` under the base walk); 20 theorems plus a 32-row generated vector theorem. Measured at Fluent Bit `26af7778b`: a Clang-AST pre-filter over the 125 units calling a C04.13 out-slot callee found no `static`, `volatile`, address-taken or parameter witness and loop-rewritten statuses in 18 units, whose base and tip reports are byte-identical (0 review rows, 0 custody verdicts moved).",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS",
+   "operation": "register",
+   "recorded_by": "OUT-PARAM-ON-RETURN-INIT",
+   "title": "The source review's C04.13 out-slot discharge reads an unprotected status",
+   "text": "Found by OUT-PARAM-ON-RETURN-INIT. In source_observations.rs, on_edge's C04.13 path discharges a resource_out slot through any named status: a static, volatile or address-taken variable is accepted, and a status recorded before a loop survives into the body although a later statement of the body rewrites it (the walk reads a body once from the incoming state), so the edge may test a value the call did not return. Rule 123 applies protected_witnesses and drops a loop-written witness's facts on loop entry; the C04.13 path was left unchanged. DISCHARGE: apply the same protections to the relational path, re-measure the source-review rows it moves (Safe -> Unknown on the review row), with a control per shape.",
+   "source": "docs/reports/out-param-on-return-init/README.md"
+  },
+  {
+   "id": "SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS",
+   "operation": "retire",
+   "why": "DISCHARGED by SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS (gateway rule 11rb, status_witness.rs, QCore.SourceReviewStatusWitness): on_edge reads a named C04.13 status only through an automatic, non-volatile, never-address-taken local (protected_witnesses via status_witness::admitted), and loop entry (while, do, for after the initializer) drops every status whose witness the loop may write (drop_loop_written_statuses); a call tested where it stands stays its own witness. Locked suite tests/source_review_status_witness.rs: 6 honest shapes Safe; static, file-scope, volatile, address-taken, while-body, while-condition and do-body controls Safe -> Unknown, for-increment control Unknown before and after. Measured at Fluent Bit 26af7778b over the 18 units a Clang-AST pre-filter flags among the 125 callers (no static, volatile, address-taken or parameter witness occurs): reports byte-identical, 0 review rows and 0 custody verdicts moved.",
+   "source": "docs/reports/source-review-status-witness/README.md"
+  },
+  {
+   "id": "SOURCE-REVIEW-FOR-INCREMENT-ORDER",
+   "operation": "register",
+   "recorded_by": "SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS",
+   "title": "The source review walks a for statement's increment before its body",
+   "text": "Found by SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS. source_observations.rs's generic loop arm walks a ForStmt's children in AST order (init, condition variable, condition, increment, body), so a write in the increment counts before the body's first pass: int x; for (i = 0; i < n; x = 1) { use(x); i++; } is Safe on the source-review row although the first pass reads x uninitialised (probe). DISCHARGE: walk init, condition, body, then increment (the increment's effects reach only later passes, which the loop-entry join already covers), with a control per shape and the measured review rows it moves (Safe -> Unknown).",
+   "source": "docs/reports/source-review-status-witness/README.md"
+  },
+  {
+   "id": "SOURCE-REVIEW-GUARD-WITNESS-ALIAS",
+   "operation": "register",
+   "recorded_by": "SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS",
+   "title": "The source review's correlated guard reads a guard a callee or a pointer may rewrite",
+   "text": "Found by SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS. source_observations.rs's correlated-guard path (guarded_init, extract_guard, guard_path) keys on any variable and invalidates a guard only at writes it reads: a file-scope guard rewritten by a callee (if (g) x = 1; mutate(); if (g) use(x);) and an address-taken guard rewritten through a pointer (p = &f; if (f) x = 1; *p = 1; if (f) use(x);) both stay Safe on the review row (probes). DISCHARGE: admit a guard base only when it is a protected witness (status_witness::admitted, rule 11rb) and drop guards whose base a loop may write on loop entry, or invalidate non-automatic guards at every call; controls per shape, Lean parity, measured review rows (Safe -> Unknown).",
+   "source": "docs/reports/source-review-status-witness/README.md"
+  }
+ ]
+}

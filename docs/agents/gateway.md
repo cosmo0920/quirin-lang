@@ -6059,6 +6059,32 @@ own anchor here.
     `crates/qcore-c-gateway/tests/correlated_guard.rs` and its verdict lock;
     [report](../reports/cb-2-correlated-member-store/README.md).
 
+    **Amendment (CB2-PLANNED-GUARD-NODES): a test lowered through rule 5h's
+    plan.** FQ-26 ([rule 5h](#constraint-5h)'s bare-connective amendment)
+    lowers a call-free conjunction with a null leaf, such as
+    `flag == 1 && !nb`, into one decision node per leaf, so the `if` had no
+    branch node and was never a guard: the pair's false edge kept the
+    identity and accused a leak (`docs/reports/fq7-integration/`). Such an
+    `if` is a guard when every plan node is a two-way `BranchOnNull` or
+    `NoOp` decision and the plan's true exit is the target of exactly one
+    edge, edge 0 of a node whose edge 1 is the false exit
+    (`correlated_guard::planned_guard`). As the first test, that *decider*
+    node stands for the test in G6 (its edge 0 is cut); as the second test,
+    every plan node whose edge 1 is the false exit is refined on that edge.
+    Any other plan (a negated last group, a disjunction, a call node)
+    declines and keeps the edge unchanged. `QCore.CorrelatedGuard`
+    (`the_decider_true_edge_is_the_true_exit`,
+    `a_false_exit_edge_is_a_false_exit`, `the_decider_true_edge_is_c_true`,
+    `a_false_exit_edge_is_c_false`, `a_planned_pair_keeps_the_path_argument`,
+    `the_probe_conjunction_is_a_planned_guard`,
+    `a_negated_last_group_has_no_decider`, `a_disjunction_has_no_decider`,
+    `planned_vectors_hold`, `a_non_deciding_node_declines`); the Rust
+    selection is bound by `plannedVectors`
+    (`rule_11qc_planned_vectors_hold`); the plan-graph-to-tree
+    correspondence is a review premise (trust boundary 28).
+    `crates/qcore-c-gateway/tests/correlated_guard_planned.rs` and its
+    verdict lock; [report](../reports/cb2-planned-guard-nodes/README.md).
+
 <a id="constraint-11ra"></a>
 
 11ra. **A callee that may write a non-automatic object poisons a bound out
@@ -6119,6 +6145,115 @@ own anchor here.
     `classify_global_free_iff`, `a_static_mention_reaches`), bound to Rust by
     the single-source vectors `out_slot_call_global_reach.vectors.json`
     (`keep_vectors_hold`, `mention_vectors_hold`).
+
+<a id="constraint-11rb"></a>
+
+11rb. **The source review reads a C04.13 status only through a protected
+    witness.** Card **SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS** (registered
+    by OUT-PARAM-ON-RETURN-INIT), `status_witness.rs` (`admitted`,
+    `survives_loop_entry`, `edge_reads`), applied in
+    `index_extent/source_observations.rs` (`protected_witnesses`,
+    `drop_loop_written_statuses`, `on_edge`). The source review keeps an
+    automatic, uninitialised, non-array local `x` possibly missing until a
+    write, and reports a call argument that reads it
+    (`UninitializedCallArgument`, `Unknown`). After `r = f(…, &x, …)` with a
+    standing C04.13 return-code disposition for `f`
+    ([§C04.13](../QCORE_CONTRACT_SPEC_r0_3.md)), a branch edge testing `r`
+    removes `x` when the class the edge selects gives `x` a `resource_out`
+    mode. The walk forgets `r`'s status at every write it reads (an
+    assignment, compound assignment or increment naming `r`, `&r` handed to a
+    call, a label). (1) **Witness.** A named status is read only when `r` is
+    a local `VarDecl` of the function with no storage class, not
+    `volatile`-qualified, and never the base of a `&` anywhere in the body
+    (`&r`, `&r.f`); a call tested where it stands (`f(…) == K`,
+    `(r = f(…)) == K`) is its own witness. A `static` or file-scope status
+    (another activation or callee may store into it), a `volatile` one (the
+    environment may), an address-taken one (a store through a pointer may)
+    and a parameter are not read, so `x` stays missing. (2) **Loops.** The
+    walk reads a loop body once, from the incoming state; on entry to a
+    `while`, `do` or `for` (after a `for`'s initializer) it drops every
+    recorded status whose witness the loop's condition, increment or body
+    may write (an assignment, compound assignment, increment, `&` or
+    declaration of it), so `r = f(&x); while (…) { if (r == 0) use(x);
+    r = g(); }` keeps `x` missing; a status recorded inside the body after
+    entry is read as before. (3) **Correlated guards** (card
+    **SOURCE-REVIEW-GUARD-WITNESS-ALIAS**, `status_witness::guard_admitted`,
+    `guard_reads`; `keyed_guard`, `guard_decls`). After `if (g) { x = 1; }`
+    the walk records that `x` is initialised whenever a later edge tests `g`
+    (a variable or member path `g.f`, `p->f`) with the same truth value. It
+    keys the guard only when its base is a local or parameter that is
+    automatic, not `volatile` and never the base of a `&`, and no member of
+    the path is reached through `->`: a file-scope, `static`, `volatile` or
+    address-taken guard, and a pointee such as `c->on`, may be rewritten by a
+    callee or a store through another pointer between the tests, so `x`
+    stays missing. The walk forgets the guard at every write naming its base
+    (assignment, compound assignment, increment, `&` handed to a call), and
+    on loop entry drops every guard whose base the loop may write, as in (2).
+    The rule only narrows: it never removes a
+    missing initialization the unrestricted walk kept, and changes no custody
+    verdict (the review is never an input to one). Rule 11r's own custody
+    reading of a status keeps its own discipline. Premises stated, not
+    proved: faithful Clang extraction of the declaration (storage class,
+    qualifiers, every `&`) and of every statement naming the witness (trust
+    boundary 28). `QCore.SourceReviewStatusWitness` (an admitted witness
+    whose status the walk still holds after any writes C allows holds the
+    call's return; a status surviving loop entry is the witness's value on
+    every pass; a `static`, `volatile`, address-taken or loop-rewritten
+    witness can hold another value and is refused; an admitted guard the walk
+    still holds has the first test's value at the second test and on every
+    pass of a loop it survived; a guard through `->`, or on a `static`,
+    `volatile` or address-taken base, can change unseen and is refused),
+    bound by `tests/vectors/status_witness.vectors.json` (tables `edge_reads`
+    and `guard_reads`); controls in `tests/source_review_status_witness.rs`
+    (6 honest shapes, 8 controls) and `tests/source_review_guard_witness.rs`
+    (8 honest shapes, 11 controls), each pinned by its verdict lock;
+    [report](../reports/source-review-status-witness/README.md),
+    [guard report](../reports/source-review-guard-witness-alias/README.md).
+
+<a id="constraint-11rc"></a>
+
+11rc. **The source review reads a loop in first-pass order.** Card
+    **SOURCE-REVIEW-FOR-INCREMENT-ORDER** (registered by
+    SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS), `loop_walk_order.rs`
+    (`next_part`, `rejoins_pass`), applied in
+    `index_extent/source_observations.rs` (the `ForStmt`, `WhileStmt` and
+    `DoStmt` arms, `enter_loop`, `leave_loop`, `continue_exit`). The walk reads
+    a loop body once, from the state at the first condition test, and admits a
+    use of an automatic `x` when every path to it wrote `x` (rule 11rb's
+    walk). (1) **Order.** A `for (init; cond; inc) body` is read as `init`,
+    rule 11rb's loop-entry drop, the condition variable, `cond`, `body`, then
+    `inc`: the increment's writes reach only later passes, whose state the
+    first pass's already bounds, so `int x; for (i = 0; i < n; x = 1) {
+    use(x); i++; }` keeps `x` missing. The body is read from the state at
+    the condition test joined with the state after reading the increment from
+    it, so a status or guard the increment may invalidate (`mutate(c)`, `r =
+    f(&x)`) stays invalidated for the later passes while its writes leave the
+    missing set alone; that reading keeps every observation the previous
+    order made in the increment, which is read again from the body's end
+    joined with every `continue`. (2) **Pass ends.** A
+    `continue` (`ContinueStmt`, through any `switch`) joins its state into
+    the loop's `continue_exit`; a fall-through or `continue` reaches a
+    `for`'s increment and a `while`'s or `do`'s condition, a `break` the exit
+    (skipping the increment), a `return` or `goto` neither (`next_part`). So
+    `do { if (c) continue; x = 1; } while (…); use(x);` keeps `x` missing.
+    (3) **Exit.** A `for` exits from its body's and increment's end joined
+    with the state at the condition test and the state before the
+    initializer, so a status the condition rewrote is not read after the loop
+    even when the body never falls through. (4) **Shape.** A `ForStmt`
+    without Clang's five children gets a `SourceReviewUnavailable`
+    observation. The rule only narrows: every join adds a state, never
+    removes one, and no custody verdict moves (the review is never an input to
+    one). Premises stated, not proved: faithful Clang extraction of the five
+    parts and of each `continue`'s target loop (trust boundary 28).
+    `QCore.SourceReviewForIncrementOrder` (in first-pass order a body use is
+    admitted only if a write the first pass ran before it dominates it, and
+    the condition order admits an undominated one; the joined pass end is
+    written on every way a pass ends; an increment use is dominated on every
+    first pass reaching it; a `do` exit without the `continue` join admits an
+    unwritten variable), bound by `tests/vectors/loop_walk_order.vectors.json`;
+    controls in `tests/source_review_for_increment_order.rs` (7 honest shapes,
+    12 controls, pinned by its verdict lock);
+    [report](../reports/source-review-for-increment-order/README.md).
 
 <a id="constraint-12c"></a>
 

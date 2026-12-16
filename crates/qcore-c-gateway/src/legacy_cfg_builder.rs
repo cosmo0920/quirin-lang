@@ -33,7 +33,7 @@ pub(super) struct CfgBuilder {
     pub(super) cell_tests: BTreeMap<LegacyNodeId, descriptor_cells_route::ProtocolStep>,
     /// Card CB-2 (rule 11qc): the branch node of each `if` whose condition
     /// the parser read as a pure conjunction, keyed by its `if` token.
-    pub(super) guard_nodes: BTreeMap<usize, LegacyNodeId>,
+    pub(super) guard_nodes: BTreeMap<usize, correlated_guard_route::GuardNode>,
     /// Card CB-5 (rule 5h): the scalar observations' decision nodes.
     pub(super) scalar_observations:
         BTreeMap<LegacyNodeId, crate::scalar_accessor_condition::Observation>,
@@ -52,7 +52,10 @@ impl CfgBuilder {
         function: &str,
         statements: &[Statement],
         publications: PublicationFacts,
-    ) -> (LegacyCfg, BTreeMap<usize, LegacyNodeId>) {
+    ) -> (
+        LegacyCfg,
+        BTreeMap<usize, correlated_guard_route::GuardNode>,
+    ) {
         let mut builder = Self {
             nodes: Vec::new(),
             labels: BTreeMap::new(),
@@ -212,6 +215,16 @@ impl CfgBuilder {
             // The plan's nodes are pushed in order from here.
             let first = self.nodes.len();
             let entry = self.compile_planned_if(plan, *line, then_entry, else_entry);
+            // Card CB2-PLANNED-GUARD-NODES (rule 11qc amended): a
+            // pure conjunction lowered through a plan is a guard on
+            // the node whose edge 0 is the plan's only true exit and
+            // whose edge 1 a false exit; any other plan declines.
+            if let Some(span) = correlation
+                && condition_call.is_none()
+                && let Some(guard) = correlated_guard_route::planned_guard(plan, first)
+            {
+                self.guard_nodes.insert(span.key, guard);
+            }
             // Card MK-EVENT-CELL-CROSS-FUNCTION (rule 38c): a guard
             // test is read on the plan's one node that branches to
             // both exits (none when there is not exactly one).
@@ -286,7 +299,8 @@ impl CfgBuilder {
         if let Some(span) = correlation
             && condition_call.is_none()
         {
-            self.guard_nodes.insert(span.key, branch);
+            self.guard_nodes
+                .insert(span.key, correlated_guard_route::GuardNode::branch(branch));
         }
         // Card MK-EVENT-CELL-CROSS-FUNCTION (rule 38c): the branch's
         // edges read the protocol test; its instruction is unchanged.

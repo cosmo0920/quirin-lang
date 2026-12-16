@@ -27,6 +27,21 @@
 //! row `Pending`. The `dropped-release` mutation this test used before would
 //! leave the re-pinned declaration refuted by its body, and `user_drop` is
 //! `Unknown` there since that card.
+//!
+//! Card FQ-60 (`W45-SR5-PENDING-INVENTORY-ARM-UNDRIVEN`): the K&R fixture
+//! stops at the gateway's unread-definition gate, so it never reaches the
+//! audit's own inventory arms in `projection.rs`. The second pair of tests
+//! appends a conditional group whose arms leave different file-scope brace
+//! depths and which guard correlation cannot decide: the enumeration refuses
+//! its completeness claim while every definition is still analysed, so the
+//! unread-definition gate passes. Beside a held call the unit is `Unknown`
+//! with the inventory's reason; with no held call it is `Unknown` rather than
+//! `Safe`. Measured: the gateway's certificate-scope gate (`legacy_c.rs`)
+//! rebuilds the same inventory and withholds first, and the audit's arms are
+//! its backstop (with the gateway's `Pending` scope check deleted, the first
+//! test stays green; with the audit's `Pending` arm deleted too, it turns
+//! red). The arms themselves are driven alone by `projection.rs`'s
+//! `inventory_arm_tests`.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -100,16 +115,19 @@ impl Tree {
 
     /// Pin, then change `box_drop`'s body (keeping its release), then audit.
     fn held_report(&self, report: &str) -> Value {
+        self.report(report, true)
+    }
+
+    /// Pin, then audit with no source change: no call is held.
+    fn unheld_report(&self, report: &str) -> Value {
+        self.report(report, false)
+    }
+
+    fn report(&self, report: &str, hold: bool) -> Value {
         succeeded(&self.quirin(&["pin", "--source-root", "src", "--modules", "contracts"]));
-        let (old, new) = (
-            "    item_touch(item);\n    item_free(item);",
-            "    item_touch(item);\n    item_touch(item);\n    item_free(item);",
-        );
-        let path = self.0.join("src/queue.c");
-        let mut text = fs::read_to_string(&path).unwrap();
-        assert_eq!(text.matches(old).count(), 1, "{old}");
-        text = text.replacen(old, new, 1);
-        fs::write(path, text).unwrap();
+        if hold {
+            self.change_box_drop();
+        }
         succeeded(&self.quirin(&[
             "contracts",
             "--source-root",
@@ -120,6 +138,18 @@ impl Tree {
             report,
         ]));
         serde_json::from_slice(&fs::read(self.0.join(report)).unwrap()).unwrap()
+    }
+
+    fn change_box_drop(&self) {
+        let (old, new) = (
+            "    item_touch(item);\n    item_free(item);",
+            "    item_touch(item);\n    item_touch(item);\n    item_free(item);",
+        );
+        let path = self.0.join("src/queue.c");
+        let mut text = fs::read_to_string(&path).unwrap();
+        assert_eq!(text.matches(old).count(), 1, "{old}");
+        text = text.replacen(old, new, 1);
+        fs::write(path, text).unwrap();
     }
 }
 
@@ -179,5 +209,96 @@ fn a_held_call_beside_an_unread_definition_is_an_unknown_unit() {
             .contains("carry no analysed row"),
         "{}",
         report["units"][0]["reason"]
+    );
+}
+
+/// Card FQ-60: a conditional group with one arm that opens a brace and no
+/// `#else`, under a guard the unit's compile command does not define. It is
+/// valid C as compiled, every definition in it is analysed, and the raw scan
+/// refuses it (`conditional-arm-depth-disagreement`), which guard correlation
+/// cannot decide: the enumeration refuses its completeness claim.
+const UNDECIDED_GROUP: &str = "
+int sr5_guarded(int value)
+{
+#if defined(SR5_OPEN_SCOPE)
+    if (value) {
+#endif
+    return value;
+}
+
+int sr5_after(int value)
+{
+    return value;
+}
+";
+
+/// The inventory's reason for this refusal (`legacy_enumeration.rs`).
+const INVENTORY_REASON: &str = "enumeration completeness refused: a conditional group's arms";
+
+fn unit_reason(report: &Value) -> &str {
+    report["units"][0]["reason"].as_str().unwrap_or_default()
+}
+
+#[test]
+fn a_held_call_beside_an_undecided_group_is_an_unknown_unit() {
+    if !clang_available() {
+        return;
+    }
+    // The control: the held call alone is a Pending unit.
+    let control = Tree::new("");
+    let report = control.held_report("control/r.json");
+    assert_eq!(function_status(&report, "user_drop"), "Pending");
+    assert_eq!(
+        report["units"][0]["status"], "Pending",
+        "{}",
+        report["units"][0]
+    );
+    // Every definition is read, so the unread-definition gate passes; the
+    // refused inventory withholds the Pending unit (gateway scope gate first,
+    // the audit's inventory arm behind it).
+    let gated = Tree::new(UNDECIDED_GROUP);
+    let report = gated.held_report("gated/r.json");
+    assert_eq!(function_status(&report, "user_drop"), "Pending");
+    assert_eq!(function_status(&report, "sr5_guarded"), "Safe");
+    assert_eq!(function_status(&report, "sr5_after"), "Safe");
+    assert_eq!(
+        report["units"][0]["status"], "Unknown",
+        "{}",
+        report["units"][0]
+    );
+    let reason = unit_reason(&report);
+    assert!(reason.contains(INVENTORY_REASON), "{reason}");
+    assert!(!reason.contains("carry no analysed row"), "{reason}");
+}
+
+#[test]
+fn an_undecided_group_withholds_a_safe_unit() {
+    if !clang_available() {
+        return;
+    }
+    // The control: with no held call every row is Safe, and so is the unit.
+    let control = Tree::new("");
+    let report = control.unheld_report("control/r.json");
+    assert_eq!(function_status(&report, "user_drop"), "Safe");
+    assert_eq!(
+        report["units"][0]["status"], "Safe",
+        "{}",
+        report["units"][0]
+    );
+    // The same undecided group: the rows stay Safe, the unit does not.
+    let gated = Tree::new(UNDECIDED_GROUP);
+    let report = gated.unheld_report("gated/r.json");
+    assert_eq!(function_status(&report, "user_drop"), "Safe");
+    assert_eq!(function_status(&report, "sr5_guarded"), "Safe");
+    assert_eq!(function_status(&report, "sr5_after"), "Safe");
+    assert_eq!(
+        report["units"][0]["status"], "Unknown",
+        "{}",
+        report["units"][0]
+    );
+    assert!(
+        unit_reason(&report).contains(INVENTORY_REASON),
+        "{}",
+        unit_reason(&report)
     );
 }

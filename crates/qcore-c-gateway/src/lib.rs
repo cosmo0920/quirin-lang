@@ -357,6 +357,12 @@ pub mod member_handoff;
 // Card CB-2 (rule 11qc): an acquisition under a test a later test of the same
 // unchanged operands repeats; the premises and the CFG decision.
 pub mod correlated_guard;
+// Card SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS (rule 11rb): which named
+// status the source review's C04.13 out-slot discharge may read.
+pub mod status_witness;
+// Card SOURCE-REVIEW-FOR-INCREMENT-ORDER (rule 11rc): where a pass of a loop
+// body goes next, for the source review's walk order.
+pub mod loop_walk_order;
 // Card OWNED-CONSTRUCTOR-OUT-PARAMETER-DELIVERY (rule 74l): the refusal of an
 // owned result stored through an unsanctioned `*NAME` slot.
 mod owned_out_formal;

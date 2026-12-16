@@ -9,6 +9,7 @@ use super::{
     target_facts,
 };
 use crate::legacy_c::{PreparedTranslationUnit, ResourceContracts};
+use crate::loop_walk_order::{LoopKind, PassEnd, rejoins_pass};
 use qcore_schemas::contract::ResourceParameterMode;
 use qcore_schemas::relational_post::{RelationOp, ReturnRelation};
 use serde::{Deserialize, Serialize};
@@ -64,16 +65,18 @@ pub(crate) fn collect(
                 for name in names {
                     let mut review = Review {
                         contracts,
+                        witnesses: BTreeSet::new(),
+                        guard_decls: BTreeMap::new(),
                         arrays: BTreeSet::new(),
                         writes: BTreeMap::new(),
                         observations: BTreeSet::new(),
                         goto_targets: BTreeMap::new(),
                         break_exit: None,
+                        continue_exit: None,
                     };
-                    let Some(body) = index
-                        .functions
-                        .get(name)
-                        .and_then(|decl| kids(decl).find(|n| kind(n) == "CompoundStmt"))
+                    let decl = index.functions.get(name);
+                    let Some(body) =
+                        decl.and_then(|decl| kids(decl).find(|n| kind(n) == "CompoundStmt"))
                     else {
                         by_function.insert(
                             name.clone(),
@@ -86,6 +89,13 @@ pub(crate) fn collect(
                         );
                         continue;
                     };
+                    review.witnesses = protected_witnesses(body);
+                    review.guard_decls = guard_decls(
+                        decl.into_iter()
+                            .flat_map(|decl| kids(decl))
+                            .filter(|n| kind(n) == "ParmVarDecl"),
+                        body,
+                    );
                     review.walk(body, &mut State::default());
                     if !review.writes.is_empty() {
                         if target.is_none() {
@@ -143,10 +153,146 @@ pub(crate) fn collect(
     })
 }
 
+/// Card SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS (rule 11rb): the locals of a
+/// body that [`status_witness::admitted`](crate::status_witness::admitted)
+/// keeps as status witnesses: automatic (a `VarDecl` with no storage class),
+/// not `volatile`, and never the base of a `&` anywhere in the body. Nothing
+/// but a statement naming such a variable can change it, and the walk reads
+/// every such statement.
+fn protected_witnesses(body: &Value) -> BTreeSet<String> {
+    local_decls(std::iter::empty(), body)
+        .into_iter()
+        .filter(|(_, decl)| crate::status_witness::admitted(*decl))
+        .map(|(id, _)| id)
+        .collect()
+}
+
+/// Card SOURCE-REVIEW-GUARD-WITNESS-ALIAS (rule 11rb, clause 3): the
+/// declaration facts of every parameter and local a correlated guard may key
+/// on. A parameter is an automatic object of the activation, so it is
+/// admitted on the same terms as a local.
+fn guard_decls<'a>(
+    params: impl Iterator<Item = &'a Value>,
+    body: &Value,
+) -> BTreeMap<String, crate::status_witness::WitnessDecl> {
+    local_decls(params, body)
+}
+
+/// The parameters (`params`, automatic) and local `VarDecl`s of a body, with
+/// storage, qualifier and address-taken facts.
+fn local_decls<'a>(
+    params: impl Iterator<Item = &'a Value>,
+    body: &Value,
+) -> BTreeMap<String, crate::status_witness::WitnessDecl> {
+    fn visit<'a>(
+        node: &'a Value,
+        locals: &mut BTreeMap<&'a str, (bool, bool)>,
+        taken: &mut BTreeSet<&'a str>,
+    ) {
+        match kind(node) {
+            "VarDecl" => {
+                if let Some(id) = node["id"].as_str() {
+                    locals.insert(
+                        id,
+                        (
+                            node["storageClass"].as_str().is_none(),
+                            qual(node).contains("volatile"),
+                        ),
+                    );
+                }
+            }
+            "UnaryOperator" if node["opcode"] == "&" => {
+                if let Some(id) = kids(node).next().and_then(lvalue_base_id) {
+                    taken.insert(id);
+                }
+            }
+            _ => {}
+        }
+        for child in crate::typed_c_ast::children(node) {
+            visit(child, locals, taken);
+        }
+    }
+    let (mut locals, mut taken) = (BTreeMap::new(), BTreeSet::new());
+    for param in params {
+        if let Some(id) = param["id"].as_str() {
+            locals.insert(id, (true, qual(param).contains("volatile")));
+        }
+    }
+    visit(body, &mut locals, &mut taken);
+    locals
+        .into_iter()
+        .map(|(id, (automatic, volatile))| {
+            (
+                id.to_owned(),
+                crate::status_witness::WitnessDecl {
+                    automatic,
+                    volatile,
+                    address_taken: taken.contains(id),
+                },
+            )
+        })
+        .collect()
+}
+
+/// Card SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS (rule 11rb): every variable a
+/// statement may write: an assignment's, compound assignment's or
+/// increment's variable, a variable whose address is taken, and a declared
+/// variable.
+fn assigned_ids(node: &Value, out: &mut BTreeSet<String>) {
+    match kind(node) {
+        "BinaryOperator" if node["opcode"] == "=" => {
+            if let Some(id) = kids(node).next().and_then(lvalue_base_id) {
+                out.insert(id.to_owned());
+            }
+        }
+        "CompoundAssignOperator" => {
+            if let Some(id) = kids(node).next().and_then(lvalue_base_id) {
+                out.insert(id.to_owned());
+            }
+        }
+        "UnaryOperator" if matches!(node["opcode"].as_str(), Some("++" | "--" | "&")) => {
+            if let Some(id) = kids(node).next().and_then(lvalue_base_id) {
+                out.insert(id.to_owned());
+            }
+        }
+        "VarDecl" => {
+            if let Some(id) = node["id"].as_str() {
+                out.insert(id.to_owned());
+            }
+        }
+        _ => {}
+    }
+    for child in crate::typed_c_ast::children(node) {
+        assigned_ids(child, out);
+    }
+}
+
+/// Card SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS (rule 11rb): the walk reads a
+/// loop body once, from the incoming state, so a status recorded before the
+/// loop would reach a later pass although a statement of the loop rewrote its
+/// witness. On loop entry, every status whose witness the loop's statements
+/// (`parts`: condition, increment and body) may write is dropped. Card
+/// SOURCE-REVIEW-GUARD-WITNESS-ALIAS (rule 11rb, clause 3): so is every
+/// correlated guard whose base the loop may write.
+fn drop_loop_written_statuses(parts: &[Value], state: &mut State) {
+    let mut assigned = BTreeSet::new();
+    for part in parts {
+        assigned_ids(part, &mut assigned);
+    }
+    state
+        .statuses
+        .retain(|id, _| crate::status_witness::survives_loop_entry(assigned.contains(id)));
+    state.guarded_init.retain(|(key, _), _| {
+        crate::status_witness::survives_loop_entry(assigned.contains(&key.base_id))
+    });
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct GuardKey {
     base_id: String,
     fields: Vec<String>,
+    /// Some member of the path is reached through `->`.
+    through_pointer: bool,
 }
 
 #[derive(Default, Clone)]
@@ -202,6 +348,7 @@ fn guard_path(node: &Value) -> Option<GuardKey> {
         return Some(GuardKey {
             base_id: id.to_owned(),
             fields: Vec::new(),
+            through_pointer: false,
         });
     }
     if kind(node) == "MemberExpr"
@@ -210,6 +357,7 @@ fn guard_path(node: &Value) -> Option<GuardKey> {
         && let Some(mut key) = guard_path(base)
     {
         key.fields.push(field.to_owned());
+        key.through_pointer |= node["isArrow"].as_bool().unwrap_or(true);
         return Some(key);
     }
     None
@@ -273,11 +421,28 @@ fn lvalue_base_id(node: &Value) -> Option<&str> {
 
 struct Review<'a> {
     contracts: &'a ResourceContracts,
+    /// Card SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS: [`protected_witnesses`]
+    /// of the body.
+    witnesses: BTreeSet<String>,
+    /// Card SOURCE-REVIEW-GUARD-WITNESS-ALIAS: [`guard_decls`] of the
+    /// function.
+    guard_decls: BTreeMap<String, crate::status_witness::WitnessDecl>,
     arrays: BTreeSet<String>,
     writes: BTreeMap<usize, String>,
     observations: BTreeSet<(usize, ObservationKind, String)>,
     goto_targets: BTreeMap<String, State>,
     break_exit: Option<State>,
+    /// Card SOURCE-REVIEW-FOR-INCREMENT-ORDER (rule 11rc): the joined states
+    /// of the `continue` statements of the innermost enclosing loop; they
+    /// reach a `for`'s increment and a `while`'s or `do`'s condition.
+    continue_exit: Option<State>,
+}
+
+/// The `break` and `continue` states of the enclosing loop, saved while an
+/// inner loop collects its own.
+struct SavedExits {
+    break_exit: Option<State>,
+    continue_exit: Option<State>,
 }
 
 fn signed_int_literal(node: &Value) -> Option<i64> {
@@ -425,7 +590,7 @@ impl Review<'_> {
                 self.walk(condition, state);
                 let before_missing: BTreeSet<String> = state.missing.keys().cloned().collect();
                 const SENTINEL: &str = "";
-                let guard = extract_guard(condition);
+                let guard = self.keyed_guard(condition);
                 if let Some((ref key, truth)) = guard {
                     // Sentinel marker: removed if `yes` or `no` mutates `key.base_id`.
                     // Non-empty set ensures nested `IfStmt` joins preserve the sentinel.
@@ -516,6 +681,13 @@ impl Review<'_> {
                 state.returned = true;
             }
             ("ContinueStmt", _) => {
+                // Card SOURCE-REVIEW-FOR-INCREMENT-ORDER (rule 11rc): the
+                // state reaches the loop's next part (`rejoins_pass`).
+                if let Some(exit) = &mut self.continue_exit {
+                    exit.join(state.clone());
+                } else {
+                    self.continue_exit = Some(state.clone());
+                }
                 state.returned = true;
             }
             ("GotoStmt", _) => {
@@ -556,27 +728,92 @@ impl Review<'_> {
                 if let Some((id, _, _)) = decl_ref(left) {
                     state.forget_status(id);
                 }
+                // Card SOURCE-REVIEW-GUARD-WITNESS-ALIAS: a named write to a
+                // guard's base forgets the guard, as an assignment does.
+                if let Some(base_id) = lvalue_base_id(left) {
+                    state.invalidate_guard_base(base_id);
+                }
             }
             ("WhileStmt", [condition, body]) => {
+                drop_loop_written_statuses(children, state);
                 self.walk(condition, state);
                 let incoming = state.clone();
-                let saved_break = self.break_exit.take();
+                let saved = self.enter_loop();
                 self.on_edge(condition, true, state);
                 self.walk(body, state);
-                let break_exit = std::mem::replace(&mut self.break_exit, saved_break);
+                let break_exit = self.leave_loop(LoopKind::While, saved, state);
                 state.join(incoming);
                 if let Some(exit) = break_exit {
                     state.join(exit);
                 }
             }
             ("DoStmt", [body, condition]) => {
-                let saved_break = self.break_exit.take();
+                drop_loop_written_statuses(children, state);
+                let saved = self.enter_loop();
                 self.walk(body, state);
-                let break_exit = std::mem::replace(&mut self.break_exit, saved_break);
+                // Card SOURCE-REVIEW-FOR-INCREMENT-ORDER (rule 11rc): a
+                // `continue` reaches the condition, and so the exit.
+                let break_exit = self.leave_loop(LoopKind::Do, saved, state);
                 if !state.returned {
                     self.walk(condition, state);
                     self.on_edge(condition, false, state);
                 }
+                if let Some(exit) = break_exit {
+                    state.join(exit);
+                }
+            }
+            // Card SOURCE-REVIEW-FOR-INCREMENT-ORDER (rule 11rc): a first pass
+            // runs the initializer, the condition, the body and only then the
+            // increment, so the walk reads them in that order. Clang keeps
+            // every part, an absent one as an empty child.
+            ("ForStmt", [init, condition_variable, condition, increment, body]) => {
+                let before = state.clone();
+                self.walk(init, state);
+                // Rule 11rb: after the initializer, before the condition.
+                drop_loop_written_statuses(&children[1..], state);
+                self.walk(condition_variable, state);
+                self.walk(condition, state);
+                // The state at the first condition test.
+                let entry = state.clone();
+                let saved = self.enter_loop();
+                // A later pass starts after the increment. Reading it from the
+                // entry state keeps every observation the condition-order walk
+                // made there, and joining its result into the body's state
+                // keeps every status and guard it may invalidate invalidated;
+                // its writes reach no first pass, and the join keeps the
+                // entry's missing set.
+                let mut after_increment = entry.clone();
+                self.walk(increment, &mut after_increment);
+                state.join(after_increment);
+                self.walk(body, state);
+                // A fall-through or a `continue` reaches the increment; a
+                // `break` skips it.
+                let break_exit = self.leave_loop(LoopKind::For, saved, state);
+                self.walk(increment, state);
+                // The loop exits at a condition test; `before` keeps the
+                // post-loop state no stronger than the previous walk's.
+                state.join(entry);
+                state.join(before);
+                if let Some(exit) = break_exit {
+                    state.join(exit);
+                }
+            }
+            ("ForStmt", _) => {
+                // Fail closed on a `for` whose parts cannot be told apart: the
+                // function's row is `Unknown` whatever the walk reads after.
+                self.observations.insert((
+                    offset_of(node).unwrap_or(0),
+                    ObservationKind::SourceReviewUnavailable,
+                    "for statement without its five parts".to_owned(),
+                ));
+                let incoming = state.clone();
+                state.statuses.clear();
+                let saved = self.enter_loop();
+                for child in children {
+                    self.walk(child, state);
+                }
+                let break_exit = self.leave_loop(LoopKind::For, saved, state);
+                state.join(incoming);
                 if let Some(exit) = break_exit {
                     state.join(exit);
                 }
@@ -620,8 +857,27 @@ impl Review<'_> {
                     *state = out;
                 }
             }
-            ("ForStmt" | "WhileStmt" | "DoStmt" | "SwitchStmt", _) => {
+            ("WhileStmt" | "DoStmt", _) => {
                 // Preserve the incoming possibility around a possibly skipped assignment.
+                let incoming = state.clone();
+                drop_loop_written_statuses(children, state);
+                let saved = self.enter_loop();
+                for child in children {
+                    self.walk(child, state);
+                }
+                let kind = if node_kind == "DoStmt" {
+                    LoopKind::Do
+                } else {
+                    LoopKind::While
+                };
+                let break_exit = self.leave_loop(kind, saved, state);
+                state.join(incoming);
+                if let Some(exit) = break_exit {
+                    state.join(exit);
+                }
+            }
+            ("SwitchStmt", _) => {
+                // A `continue` in a `switch` targets the enclosing loop.
                 let incoming = state.clone();
                 let saved_break = self.break_exit.take();
                 for child in children {
@@ -672,6 +928,34 @@ impl Review<'_> {
         }
     }
 
+    /// Card SOURCE-REVIEW-FOR-INCREMENT-ORDER (rule 11rc): start collecting
+    /// a loop's own `break` and `continue` states.
+    fn enter_loop(&mut self) -> SavedExits {
+        SavedExits {
+            break_exit: self.break_exit.take(),
+            continue_exit: self.continue_exit.take(),
+        }
+    }
+
+    /// Restore the enclosing loop's exits, join the `continue` states into
+    /// `state` (the state the loop's next part is read from, per
+    /// [`rejoins_pass`]) and return the `break` states, which skip it.
+    fn leave_loop(
+        &mut self,
+        kind: LoopKind,
+        saved: SavedExits,
+        state: &mut State,
+    ) -> Option<State> {
+        let continue_exit = std::mem::replace(&mut self.continue_exit, saved.continue_exit);
+        let break_exit = std::mem::replace(&mut self.break_exit, saved.break_exit);
+        if let Some(exit) = continue_exit
+            && rejoins_pass(kind, PassEnd::Continue)
+        {
+            state.join(exit);
+        }
+        break_exit
+    }
+
     fn walk_switch_stmt(
         &mut self,
         node: &Value,
@@ -696,6 +980,23 @@ impl Review<'_> {
             }
             _ => self.walk(node, branch),
         }
+    }
+
+    /// Card SOURCE-REVIEW-GUARD-WITNESS-ALIAS (rule 11rb, clause 3): a
+    /// correlated guard is keyed only on a protected witness reached without
+    /// a pointer ([`status_witness::guard_admitted`](crate::status_witness::guard_admitted));
+    /// a file-scope or other undeclared base is not automatic.
+    fn keyed_guard(&self, node: &Value) -> Option<(GuardKey, bool)> {
+        extract_guard(node).filter(|(key, _)| {
+            let decl = self.guard_decls.get(&key.base_id).copied().unwrap_or(
+                crate::status_witness::WitnessDecl {
+                    automatic: false,
+                    volatile: false,
+                    address_taken: false,
+                },
+            );
+            crate::status_witness::guard_admitted(decl, key.through_pointer)
+        })
     }
 
     fn call_outputs(&self, node: &Value) -> Option<(String, Vec<(usize, String)>)> {
@@ -755,7 +1056,7 @@ impl Review<'_> {
                 _ => {}
             }
         }
-        if let Some((key, key_truth)) = extract_guard(value) {
+        if let Some((key, key_truth)) = self.keyed_guard(value) {
             let effective = if truth { key_truth } else { !key_truth };
             if let Some(vars) = state.guarded_init.get(&(key, effective)).cloned() {
                 for id in vars {
@@ -789,8 +1090,14 @@ impl Review<'_> {
         } else {
             status
         };
+        // Card SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS (rule 11rb): a call
+        // tested where it stands is its own witness; a named status is read
+        // only through a protected witness (loop entry already dropped one
+        // the loop may rewrite).
         let result = self.call_outputs(status_node).or_else(|| {
-            decl_ref(status_node).and_then(|(id, _, _)| state.statuses.get(id).cloned())
+            decl_ref(status_node)
+                .filter(|(id, _, _)| self.witnesses.contains(*id))
+                .and_then(|(id, _, _)| state.statuses.get(id).cloned())
         });
         if let Some((callee, outputs)) = result
             && let Some(relational) = self.contracts.relational_contract(&callee)
@@ -944,6 +1251,30 @@ void mutate(struct ctx *c);
 void correlated_ok(struct ctx *c, int other) {
     int current_size;
     int max_size;
+    const char *limit = c->limit;
+    if (limit) {
+        max_size = 100;
+        if (max_size <= 0) {
+            return;
+        }
+        current_size = 10;
+        if (current_size >= max_size) {
+            return;
+        }
+    }
+    sink(other);
+    if (limit && current_size < max_size) {
+        sink(current_size);
+        sink(max_size);
+    }
+    if (limit) {
+        sink(max_size);
+    }
+}
+
+void correlated_through_pointer(struct ctx *c, int other) {
+    int current_size;
+    int max_size;
     if (c->limit) {
         max_size = 100;
         if (max_size <= 0) {
@@ -1000,6 +1331,12 @@ void correlated_mutated_in_else(int flag) {
             !obs.contains_key("correlated_ok"),
             "expected correlated_ok clean, got {:?}",
             obs.get("correlated_ok")
+        );
+        // Card SOURCE-REVIEW-GUARD-WITNESS-ALIAS: `sink(other)` may rewrite
+        // `c->limit`, so the pointer-member guard is not keyed.
+        assert!(
+            obs.contains_key("correlated_through_pointer"),
+            "a guard through `->` must stay Unknown"
         );
         assert!(
             obs.contains_key("correlated_unguarded_use"),
