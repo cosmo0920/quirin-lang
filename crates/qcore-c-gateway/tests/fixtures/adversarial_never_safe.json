@@ -355,6 +355,38 @@
         "Unknown",
         "Unsafe"
       ],
+      "c_source": "int rp_open_list(const char *name, char **out); void rp_free_list(char *list); int other(void); void subject(const char *n, int k) { char *l; int r = rp_open_list(n, &l); for (; k > 0; r = other()) { if (r == 0) { rp_free_list(l); } k--; } }",
+      "contracts": "clang_gap_relational",
+      "entry": "subject",
+      "id": "relational-for-increment-rewritten-status",
+      "origin": "card SOURCE-REVIEW-FOR-INCREMENT-ORDER negative control (rule 11rc)",
+      "reason": "The increment rewrites the status after each pass's body, so a later pass tests other()'s result: the source review reads the increment after the body (rule 11rc) with the status dropped on loop entry (rule 11rb), and custody must not release the list on that test.",
+      "rule_refs": [
+        "11rc",
+        "QCore.SourceReviewForIncrementOrder"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "int rp_open_list(const char *name, char **out); void rp_free_list(char *list); int other(void); void subject(const char *n) { char *l; int r = rp_open_list(n, &l); for (; (r = other()) != 0;) { return; } if (r == 0) { rp_free_list(l); } }",
+      "contracts": "clang_gap_relational",
+      "entry": "subject",
+      "id": "relational-for-exit-condition-rewritten-status",
+      "origin": "card SOURCE-REVIEW-FOR-INCREMENT-ORDER negative control (rule 11rc)",
+      "reason": "The loop exits at a condition test that rewrote the status, so the later test reads other()'s result: the source review exits a for statement from the state at the condition test (rule 11rc), and custody must not release the list on that test.",
+      "rule_refs": [
+        "11rc",
+        "QCore.SourceReviewForIncrementOrder"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
       "c_source": "struct S { int x; }; int subject(int c, struct S *a) { struct S *p = c ? a : (struct S *)q_alloc(); return p->x; }",
       "contracts": "clang_gap",
       "entry": "subject",

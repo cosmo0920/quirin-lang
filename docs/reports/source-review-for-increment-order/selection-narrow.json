@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "name": "source-review-for-increment-order-narrow",
+  "description": "Units with a function holding an uninitialised automatic local passed as a call argument and a for increment write (an uninitialised local or a call result to a variable the initializer does not assign, or a call, &, ?:, &&, ||), a do-loop continue, or a for body ending in return or goto (Clang AST pre-filter); card SOURCE-REVIEW-FOR-INCREMENT-ORDER.",
+  "groups": [
+    {
+      "library": "fluent_bit",
+      "label": "fluent_bit",
+      "files": [
+        "plugins/custom_calyptia/calyptia.c",
+        "plugins/filter_checklist/checklist.c",
+        "plugins/filter_geoip2/geoip2.c",
+        "plugins/filter_multiline/ml.c",
+        "plugins/filter_record_modifier/filter_modifier.c",
+        "plugins/in_calyptia_fleet/in_calyptia_fleet.c",
+        "plugins/in_node_exporter_metrics/ne_systemd.c",
+        "plugins/in_splunk/splunk_config.c",
+        "plugins/in_systemd/systemd_config.c",
+        "plugins/out_datadog/datadog.c",
+        "plugins/out_http/http.c",
+        "plugins/out_influxdb/influxdb.c",
+        "plugins/out_loki/loki.c",
+        "plugins/out_opentelemetry/opentelemetry.c",
+        "plugins/out_oracle_log_analytics/oci_logan_conf.c",
+        "plugins/out_prometheus_remote_write/remote_write.c",
+        "plugins/out_s3/s3.c",
+        "plugins/out_splunk/splunk_conf.c",
+        "plugins/out_websocket/websocket.c",
+        "plugins/processor_fts/fts_values.c",
+        "plugins/processor_labels/labels.c",
+        "src/flb_downstream_worker.c",
+        "src/flb_engine.c",
+        "src/flb_http_client.c",
+        "src/flb_input_thread.c",
+        "src/flb_json.c",
+        "src/flb_lib.c",
+        "src/flb_log.c",
+        "src/flb_output_thread.c",
+        "src/flb_pack.c",
+        "src/flb_search_bulk.c",
+        "src/opentelemetry/flb_opentelemetry_logs_json.c",
+        "src/stream_processor/flb_sp_key.c"
+      ]
+    },
+    {
+      "library": "librdkafka",
+      "label": "librdkafka",
+      "files": [
+        "lib/librdkafka-2.15.0/src/lz4.c",
+        "lib/librdkafka-2.15.0/src/rdbuf.c",
+        "lib/librdkafka-2.15.0/src/rdkafka_conf.c",
+        "lib/librdkafka-2.15.0/src/rdkafka_interceptor.c",
+        "lib/librdkafka-2.15.0/src/rdkafka_msgset_reader.c",
+        "lib/librdkafka-2.15.0/src/rdkafka_offset.c",
+        "lib/librdkafka-2.15.0/src/rdkafka_sticky_assignor.c",
+        "lib/librdkafka-2.15.0/src/rdmap.c"
+      ]
+    },
+    {
+      "library": "monkey-libevent",
+      "label": "monkey-libevent",
+      "files": [
+        "lib/monkey/mk_server/mk_http.c",
+        "lib/monkey/mk_server/mk_lib.c",
+        "lib/monkey/mk_server/mk_server.c"
+      ]
+    }
+  ]
+}

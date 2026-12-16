@@ -1,0 +1,26 @@
+import QCore.SourceReviewForIncrementOrder
+import QCore.Vectors.SourceReviewForIncrementOrderVectors
+
+/-! Audited companion to SOURCE-REVIEW-FOR-INCREMENT-ORDER (the source review's loop walk order, gateway rule 11rc). -/
+
+#print axioms QCore.SourceReviewForIncrementOrder.continue_reaches_increment
+#print axioms QCore.SourceReviewForIncrementOrder.break_skips_increment
+#print axioms QCore.SourceReviewForIncrementOrder.continue_reaches_do_condition
+#print axioms QCore.SourceReviewForIncrementOrder.break_never_rejoins
+#print axioms QCore.SourceReviewForIncrementOrder.leave_never_rejoins
+#print axioms QCore.SourceReviewForIncrementOrder.continue_always_rejoins
+#print axioms QCore.SourceReviewForIncrementOrder.writes_append
+#print axioms QCore.SourceReviewForIncrementOrder.admittedUses_sound
+#print axioms QCore.SourceReviewForIncrementOrder.body_entry_join_after_increment
+#print axioms QCore.SourceReviewForIncrementOrder.body_use_dominated
+#print axioms QCore.SourceReviewForIncrementOrder.condition_order_admits_undominated
+#print axioms QCore.SourceReviewForIncrementOrder.first_pass_refuses_probe
+#print axioms QCore.SourceReviewForIncrementOrder.walkEnd_sound
+#print axioms QCore.SourceReviewForIncrementOrder.increment_use_dominated
+#print axioms QCore.SourceReviewForIncrementOrder.do_exit_sound
+#print axioms QCore.SourceReviewForIncrementOrder.do_without_continue_join_misreads
+#print axioms QCore.SourceReviewForIncrementOrder.do_with_continue_join_refuses
+#print axioms QCore.SourceReviewForIncrementOrder.honest_body_write_is_admitted
+
+#print axioms QCore.Vectors.SourceReviewForIncrementOrderVectors.next_part_vectors_hold
+#print axioms QCore.Vectors.SourceReviewForIncrementOrderVectors.rejoins_pass_vectors_hold

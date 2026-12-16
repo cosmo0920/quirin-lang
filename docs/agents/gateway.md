@@ -6192,6 +6192,51 @@ own anchor here.
     pinned by its verdict lock);
     [report](../reports/source-review-status-witness/README.md).
 
+<a id="constraint-11rc"></a>
+
+11rc. **The source review reads a loop in first-pass order.** Card
+    **SOURCE-REVIEW-FOR-INCREMENT-ORDER** (registered by
+    SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS), `loop_walk_order.rs`
+    (`next_part`, `rejoins_pass`), applied in
+    `index_extent/source_observations.rs` (the `ForStmt`, `WhileStmt` and
+    `DoStmt` arms, `enter_loop`, `leave_loop`, `continue_exit`). The walk reads
+    a loop body once, from the state at the first condition test, and admits a
+    use of an automatic `x` when every path to it wrote `x` (rule 11rb's
+    walk). (1) **Order.** A `for (init; cond; inc) body` is read as `init`,
+    rule 11rb's loop-entry drop, the condition variable, `cond`, `body`, then
+    `inc`: the increment's writes reach only later passes, whose state the
+    first pass's already bounds, so `int x; for (i = 0; i < n; x = 1) {
+    use(x); i++; }` keeps `x` missing. The body is read from the state at
+    the condition test joined with the state after reading the increment from
+    it, so a status or guard the increment may invalidate (`mutate(c)`, `r =
+    f(&x)`) stays invalidated for the later passes while its writes leave the
+    missing set alone; that reading keeps every observation the previous
+    order made in the increment, which is read again from the body's end
+    joined with every `continue`. (2) **Pass ends.** A
+    `continue` (`ContinueStmt`, through any `switch`) joins its state into
+    the loop's `continue_exit`; a fall-through or `continue` reaches a
+    `for`'s increment and a `while`'s or `do`'s condition, a `break` the exit
+    (skipping the increment), a `return` or `goto` neither (`next_part`). So
+    `do { if (c) continue; x = 1; } while (…); use(x);` keeps `x` missing.
+    (3) **Exit.** A `for` exits from its body's and increment's end joined
+    with the state at the condition test and the state before the
+    initializer, so a status the condition rewrote is not read after the loop
+    even when the body never falls through. (4) **Shape.** A `ForStmt`
+    without Clang's five children gets a `SourceReviewUnavailable`
+    observation. The rule only narrows: every join adds a state, never
+    removes one, and no custody verdict moves (the review is never an input to
+    one). Premises stated, not proved: faithful Clang extraction of the five
+    parts and of each `continue`'s target loop (trust boundary 28).
+    `QCore.SourceReviewForIncrementOrder` (in first-pass order a body use is
+    admitted only if a write the first pass ran before it dominates it, and
+    the condition order admits an undominated one; the joined pass end is
+    written on every way a pass ends; an increment use is dominated on every
+    first pass reaching it; a `do` exit without the `continue` join admits an
+    unwritten variable), bound by `tests/vectors/loop_walk_order.vectors.json`;
+    controls in `tests/source_review_for_increment_order.rs` (7 honest shapes,
+    12 controls, pinned by its verdict lock);
+    [report](../reports/source-review-for-increment-order/README.md).
+
 <a id="constraint-12c"></a>
 
 12c. **A `va_arg` in a controlling expression is one protocol event per
