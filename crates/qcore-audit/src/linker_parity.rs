@@ -367,9 +367,11 @@ pub(crate) fn gate_from_row(row: &mut Value, contracts: &ResourceContracts) -> U
     UnitGate { unit, functions }
 }
 
+// Card FQ-63: shared with `subcommand_plugins`'s vector binding (a second
+// `#[path]` module of the same file is `clippy::duplicate_mod`).
 #[cfg(test)]
 #[path = "../../qcore-c-gateway/tests/support/decision_vectors.rs"]
-mod decision_vectors;
+pub(crate) mod decision_vectors;
 
 #[cfg(test)]
 mod tests {

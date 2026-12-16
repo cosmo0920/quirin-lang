@@ -870,6 +870,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-62-python-audit-command-row-load-sensitive](fq-62-python-audit-command-row-load-sensitive/README.md) | FQ-62 (`PYTHON-AUDIT-COMMAND-ROW-LOAD-SENSITIVE`): the parallel audit row records its calls under its own lock |
 
+| [fq-63-w45-subcommand-host-report-trust](fq-63-w45-subcommand-host-report-trust/README.md) | FQ-63: W45-SUBCOMMAND-HOST-REPORT-TRUST |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq10-integration](fq10-integration/README.md) | FQ10-INTEGRATION: FQ-40 to FQ-44 and ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING |

@@ -1,0 +1,32 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-63",
+ "base": "04699617c",
+ "measured_tip": "ca9a57379",
+ "increment_paragraph": "**FQ-63 W45-SUBCOMMAND-HOST-REPORT-TRUST** (2026-12-16; base `04699617c`). A `quirin-audit` subcommand joins host verdicts from `--audit-report` as given only when the report is bound to what the audit wrote. Every route that writes a report now writes `report_sha256` (the report's SHA-256) into the `<report>.invocation.json` it writes after it (`current_route::write_invocation`), so the invocation binding exists for real reports. Before, no route wrote it, so no real report was ever bound that way. The `.qo` binding now requires every unit row of the report to equal, member for member, a row the verified `--qo` checkpoints record. Before, it compared only the report's `source_revision` with the checkpoint's, so a hand-edited row kept its forged `Safe`. The decision is `classify_host_report_trust`. Any contradicting record makes the report tampered: an unusable sibling record, another digest, or a checkpoint that records a row's file only by other rows. A matching digest or full row coverage binds the report, and anything else leaves it unbound. A tampered or unbound report joins every host row with `Unknown`, with a named reason (`host-report-tampered:` / `host-report-unbound:`). `QCore.SubcommandCertificateRoute` gains `InvocationEvidence`, `CheckpointEvidence` and `classifyHostTrust`, with five audited theorems. The main one is `safe_host_row_requires_binding`: a host row stays `safe` only if the host said `safe`, no record contradicts the report, and a matching digest or full checkpoint coverage binds it. A 20-row `decision-vectors/1` table binds the Lean decision to Rust. No pinned verdict, lock or vector moves; the change only lowers host rows of unbound reports. The follow-up is retired, and two residuals are registered: `HOST-REPORT-AUTHENTICATION` and `SUBCOMMAND-HOST-REPORT-SCOPE`. ([report](../../reports/fq-63-w45-subcommand-host-report-trust/README.md))",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "W45-SUBCOMMAND-HOST-REPORT-TRUST",
+   "operation": "retire",
+   "source": "docs/reports/fq-63-w45-subcommand-host-report-trust/README.md",
+   "why": "DISCHARGED by FQ-63: host verdicts from --audit-report are accepted only from a report bound to a verified audit identity. Every quirin-audit route now writes report_sha256 into the <report>.invocation.json it writes after the report (current_route::write_invocation), and a matching digest binds (BoundByInvocation). Verified --qo checkpoints bind (BoundByCheckpoint) only when every unit row of the report equals a row they record; the base check compared source_revision only, so an edited row with a forged Safe bound. classify_host_report_trust: an unusable or disagreeing sibling record, or a checkpoint recording a row's file only by other rows, is Tampered; no binding record is Unbound; both join every host row with Unknown (host-report-tampered / host-report-unbound, with the reason). Lean QCore.SubcommandCertificateRoute classifyHostTrust with 5 audited theorems (safe_host_row_requires_binding, bound_requires_binding_record, contradiction_is_tampered, no_record_is_unbound, bindings_reachable), bound by the 20-row decision-vectors/1 table subcommand_host_report_trust.vectors.json (host_report_trust_decision_vectors_hold); controls host_report_trust_binds_by_invocation_digest_or_checkpoint_rows (bound, tampered, unbound by checkpoint and by record), host_report_trust_distinguishes_bound_unbound_and_tampered, written_invocation_records_bind_their_report, and the current_cli / no_build_cli report_sha256 assertions. No pinned verdict moves. Residuals: HOST-REPORT-AUTHENTICATION, SUBCOMMAND-HOST-REPORT-SCOPE."
+  },
+  {
+   "id": "HOST-REPORT-AUTHENTICATION",
+   "operation": "register",
+   "source": "docs/reports/fq-63-w45-subcommand-host-report-trust/README.md",
+   "recorded_by": "FQ-63",
+   "title": "Host-report bindings are integrity records, not authentication",
+   "text": "FQ-63 binds a subcommand's --audit-report to the report_sha256 of its sibling <report>.invocation.json or to verified --qo checkpoint rows (qcore_audit::subcommand_plugins::verify_host_report_trust). Both are digests their writer computes, not signatures: a report edited without its record is Tampered or Unbound, but a report rewritten together with a recomputed invocation record, or with a re-sealed .qo, binds and its host Safe is joined. The gate-time plan's R10 (CORPUS-ROUTES-OUT-OF-HOST) reads the trust requirement as authenticated host report bindings. DISCHARGE: a host verdict is accepted only from a report whose binding is authenticated (a signing key or trusted store the subcommand checks, design decision), with controls for a re-sealed forged report and a genuine one; or a measured statement that the threat model excludes a forger who rewrites both records, recorded in docs/development/audit-subcommand-plugins.md."
+  },
+  {
+   "id": "SUBCOMMAND-HOST-REPORT-SCOPE",
+   "operation": "register",
+   "source": "docs/reports/fq-63-w45-subcommand-host-report-trust/README.md",
+   "recorded_by": "FQ-63",
+   "title": "A subcommand join over a bound host report keeps none of its scope",
+   "text": "STABILITY-REEVAL-5 section 3.2 proposed widening W45-SUBCOMMAND-HOST-REPORT-TRUST (never applied): a host report that covers a subset of units still yields an aggregate subcommand verdict over that subset, and the joined rows carry none of the host's semantic profile, scope or assumptions (the AGENTS.md verdict tuple). FQ-63 binds the report's provenance only and does not address either. DISCHARGE: the subcommand record carries the host report's verdict tuple (profile, scope, bounds, assumptions, evidence version) and its unit coverage, and an aggregate over a partial host report names its scope or is Unknown, with controls for a subset report and a whole one."
+  }
+ ]
+}
