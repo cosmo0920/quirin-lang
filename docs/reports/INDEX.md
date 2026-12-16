@@ -868,6 +868,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-60-w45-sr5-pending-inventory-arm-undriven](fq-60-w45-sr5-pending-inventory-arm-undriven/README.md) | FQ-60 (`W45-SR5-PENDING-INVENTORY-ARM-UNDRIVEN`): fixtures for the audit's inventory arms |
 
+| [fq-61-null-system-configuration-ambiguity](fq-61-null-system-configuration-ambiguity/README.md) | FQ-61: NULL-SYSTEM-CONFIGURATION-AMBIGUITY |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq10-integration](fq10-integration/README.md) | FQ10-INTEGRATION: FQ-40 to FQ-44 and ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING |

@@ -1,0 +1,17 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "FQ-61",
+  "base": "04699617c",
+  "measured_tip": "04699617c",
+  "profiles": [],
+  "increment_paragraph": "PENDING",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "NULL-SYSTEM-CONFIGURATION-AMBIGUITY",
+      "operation": "retire",
+      "source": "docs/reports/fq-61-null-system-configuration-ambiguity/README.md",
+      "why": "PENDING"
+    }
+  ]
+}
