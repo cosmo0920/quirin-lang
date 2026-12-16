@@ -521,6 +521,11 @@ fn selections_that_name_nothing_or_leave_the_root_refuse() {
         "default/report.json",
     ]));
     let invocation = fixture.read("default/report.invocation.json");
+    // Card FQ-63: the record binds the report beside it by digest.
+    assert_eq!(
+        invocation["report_sha256"],
+        qcore_schemas::sha256_hex(&fs::read(fixture.0.join("default/report.json")).unwrap())
+    );
     assert_eq!(invocation["contracts"]["load_path_source"], "default");
     assert_eq!(invocation["contracts"]["selection"], "all-loaded");
 }

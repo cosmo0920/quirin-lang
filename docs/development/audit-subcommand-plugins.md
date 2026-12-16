@@ -109,6 +109,22 @@ nothing publishes no verdict). The join never lowers a host verdict: an
 `Unsafe` row stays `Unsafe`, and a failed plugin makes a `Safe` row `Unknown`.
 `QCore.SubcommandPlugins` proves these properties of the model.
 
+**Which host verdicts are trusted** (`W45-SUBCOMMAND-HOST-REPORT-TRUST`, card
+FQ-63). Every `quirin-audit` route that writes a report writes
+`<report>.invocation.json` after it, with the report's SHA-256 as
+`report_sha256`. The host's verdicts are joined as given only when the report
+is bound: that sibling record's `report_sha256` matches the report's bytes, or
+the `--qo` checkpoints (each verified whole) record every unit row of the
+report, member for member. A record that disagrees (another digest, a
+malformed sibling record, or a checkpoint recording a row's file by other rows)
+makes the report `tampered`; with no binding record it is `unbound`. Either
+way every host row is joined with `Unknown` (`host-report-tampered:` or
+`host-report-unbound:` with the reason), and the record's `host_report_trust`
+names the class. `QCore.SubcommandCertificateRoute.classifyHostTrust` models
+the decision. These are integrity records, not signatures: a report edited
+without its record is refused, but one rewritten together with its record is
+not detected.
+
 **Who said what** (card W48-PLUGIN-VERDICT-PRESERVATION, contract spec C11.3).
 Each row also keeps its `contributions`: the host's record (source
 `{"kind": "host", "label": "audit-report"}`), the run's (`run`, the plugin's

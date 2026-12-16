@@ -1,0 +1,190 @@
+{
+  "lean_audit": "AuditSubcommandCertificateRoute.lean",
+  "lean_module": "QCore.SubcommandCertificateRoute",
+  "module": "subcommand_host_report_trust",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 20,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "InvocationEvidence",
+          "name": "invocation"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "CheckpointEvidence",
+          "name": "checkpoints"
+        }
+      ],
+      "lean_fn": "classifyHostTrust",
+      "lean_output_type": "HostTrust",
+      "name": "classify_host_trust",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "unbound",
+          "id": "ht_absent_no_qo",
+          "input": {
+            "checkpoints": "noCheckpoints",
+            "invocation": "absent"
+          }
+        },
+        {
+          "expected": "boundByCheckpoint",
+          "id": "ht_absent_all_rows",
+          "input": {
+            "checkpoints": "allRowsRecorded",
+            "invocation": "absent"
+          }
+        },
+        {
+          "expected": "unbound",
+          "id": "ht_absent_unrecorded",
+          "input": {
+            "checkpoints": "someRowUnrecorded",
+            "invocation": "absent"
+          }
+        },
+        {
+          "expected": "tampered",
+          "id": "ht_absent_contradicted",
+          "input": {
+            "checkpoints": "someRowContradicted",
+            "invocation": "absent"
+          }
+        },
+        {
+          "expected": "tampered",
+          "id": "ht_unusable_no_qo",
+          "input": {
+            "checkpoints": "noCheckpoints",
+            "invocation": "unusable"
+          }
+        },
+        {
+          "expected": "tampered",
+          "id": "ht_unusable_all_rows",
+          "input": {
+            "checkpoints": "allRowsRecorded",
+            "invocation": "unusable"
+          }
+        },
+        {
+          "expected": "tampered",
+          "id": "ht_unusable_unrecorded",
+          "input": {
+            "checkpoints": "someRowUnrecorded",
+            "invocation": "unusable"
+          }
+        },
+        {
+          "expected": "tampered",
+          "id": "ht_unusable_contradicted",
+          "input": {
+            "checkpoints": "someRowContradicted",
+            "invocation": "unusable"
+          }
+        },
+        {
+          "expected": "unbound",
+          "id": "ht_no_digest_no_qo",
+          "input": {
+            "checkpoints": "noCheckpoints",
+            "invocation": "noDigest"
+          }
+        },
+        {
+          "expected": "boundByCheckpoint",
+          "id": "ht_no_digest_all_rows",
+          "input": {
+            "checkpoints": "allRowsRecorded",
+            "invocation": "noDigest"
+          }
+        },
+        {
+          "expected": "unbound",
+          "id": "ht_no_digest_unrecorded",
+          "input": {
+            "checkpoints": "someRowUnrecorded",
+            "invocation": "noDigest"
+          }
+        },
+        {
+          "expected": "tampered",
+          "id": "ht_no_digest_contradicted",
+          "input": {
+            "checkpoints": "someRowContradicted",
+            "invocation": "noDigest"
+          }
+        },
+        {
+          "expected": "boundByInvocation",
+          "id": "ht_digest_matches_no_qo",
+          "input": {
+            "checkpoints": "noCheckpoints",
+            "invocation": "digestMatches"
+          }
+        },
+        {
+          "expected": "boundByInvocation",
+          "id": "ht_digest_matches_all_rows",
+          "input": {
+            "checkpoints": "allRowsRecorded",
+            "invocation": "digestMatches"
+          }
+        },
+        {
+          "expected": "boundByInvocation",
+          "id": "ht_digest_matches_unrecorded",
+          "input": {
+            "checkpoints": "someRowUnrecorded",
+            "invocation": "digestMatches"
+          }
+        },
+        {
+          "expected": "tampered",
+          "id": "ht_digest_matches_contradicted",
+          "input": {
+            "checkpoints": "someRowContradicted",
+            "invocation": "digestMatches"
+          }
+        },
+        {
+          "expected": "tampered",
+          "id": "ht_digest_differs_no_qo",
+          "input": {
+            "checkpoints": "noCheckpoints",
+            "invocation": "digestDiffers"
+          }
+        },
+        {
+          "expected": "tampered",
+          "id": "ht_digest_differs_all_rows",
+          "input": {
+            "checkpoints": "allRowsRecorded",
+            "invocation": "digestDiffers"
+          }
+        },
+        {
+          "expected": "tampered",
+          "id": "ht_digest_differs_unrecorded",
+          "input": {
+            "checkpoints": "someRowUnrecorded",
+            "invocation": "digestDiffers"
+          }
+        },
+        {
+          "expected": "tampered",
+          "id": "ht_digest_differs_contradicted",
+          "input": {
+            "checkpoints": "someRowContradicted",
+            "invocation": "digestDiffers"
+          }
+        }
+      ]
+    }
+  ]
+}
