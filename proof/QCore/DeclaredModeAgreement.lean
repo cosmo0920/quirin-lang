@@ -58,6 +58,12 @@ contradiction does.
   accidentally one-sided.
 * **The whole finite duty domain is decided**, and reduced to one checksum the
   Rust test computes independently.
+* **The narrowed comparison (card FQ-56, `LOADER-ABI-MODES-REFINEMENT-ORDERING`)**:
+  a declared `derived` result over an ordinary `absent` summary is compared
+  against the validated derived-result route's result, and only there. It
+  never admits a duty contradiction or a parameter refinement, differs from
+  the plain decision on that one arm only, and admits only when the route's
+  result equals the declaration up to nullability.
 
 ## What this is not
 
@@ -216,6 +222,34 @@ def decision (declared derived : Contract) : Option Refusal :=
   | some r => some r
   | none => if refinementAxis declared derived then some .refinement else none
 
+/-! ### The compared summary (card FQ-56 narrowed, `LOADER-ABI-MODES-REFINEMENT-ORDERING`)
+
+The ordinary W4 routes publish an `absent` result for a body that returns a
+member read of a borrowed formal (`return ins->alias;`): the read carries no
+custody. Rule 36's `derived` refinement of that neutral result is suppressed
+for a declared function (card R135-3, so a declared `absent` result is never
+overridden), so comparing a declared `derived` result against the ordinary
+summary measures the suppression rather than the body.
+
+`alternative` is the validated derived-result route's result for the same body
+(W43 / rule 119: every non-NULL exit traces to one borrowed formal; it refuses
+a tracked allocation and never publishes `owned`), or `none` when that route
+publishes nothing, the body is no candidate, its custody vector differs from
+the ordinary summary's, or the name's record may have read its own declaration
+back (U7). It is consulted **only** for a declared `derived` result over an
+ordinary `absent` one, and only a `derived` alternative replaces the result.
+That the alternative describes the body is the same premise every W4 summary
+sits behind; this model is the decision over it. -/
+
+/-- The summary the gate compares a declaration against: the ordinary one,
+with an `absent` result replaced by the route's `derived` result exactly when
+the declaration's own result is `derived`. -/
+def compared (declared derived : Contract) (alternative : Option ResultMode) : Contract :=
+  match declared.result, derived.result, alternative with
+  | .derived _ _ _ _, .absent, some (.derived p e n c) =>
+      { parameters := derived.parameters, result := .derived p e n c }
+  | _, _, _ => derived
+
 /-- A function name. Names are opaque, so they are modelled as indices. -/
 abbrev Name := Nat
 
@@ -228,11 +262,14 @@ because the decision is the same for both, and it is "compare nothing". -/
 structure Environment where
   contracts : Name → Option Contract
   derived : Name → Option Contract
+  /-- Card FQ-56 narrowed: the validated derived-result route's result for the
+  body, where it publishes one (see `compared`). Defaults to none. -/
+  alternative : Name → Option ResultMode := fun _ => none
 
 /-- Why `n`'s declaration is withdrawn in this unit, if it is. -/
 def withdrawal (e : Environment) (n : Name) : Option Refusal :=
   match e.contracts n, e.derived n with
-  | some declared, some derived => decision declared derived
+  | some declared, some derived => decision declared (compared declared derived (e.alternative n))
   | _, _ => none
 
 /-- The contract actually applied at this unit's call sites.
@@ -284,11 +321,17 @@ theorem equality_never_withdraws (k : Contract) : decision k k = none := by
   rw [equality_never_contradicts]
   simp [refinementAxis]
 
+/-- Card FQ-56 narrowed: a summary equal to the declaration is compared as it
+is, whatever the alternative. -/
+theorem compared_self (k : Contract) (a : Option ResultMode) : compared k k a = k := by
+  rcases k with ⟨ps, r⟩
+  cases r <;> rcases a with _ | x <;> (try cases x) <;> simp [compared]
+
 theorem an_agreeing_summary_applies_the_declaration {e : Environment} {n : Name} {k : Contract}
     (hc : e.contracts n = some k) (hd : e.derived n = some k) :
     applied e noCarry n = some k := by
   unfold applied withdrawal noCarry
-  simp [hc, hd, equality_never_withdraws]
+  simp [hc, hd, compared_self, equality_never_withdraws]
 
 /-- **The gate refuses at least what the duty relation refuses**, with the same
 key: the refinement arm only ever adds refusals. -/
@@ -296,6 +339,32 @@ theorem decision_of_contradiction {a b : Contract} {r : Refusal}
     (h : contradiction a b = some r) : decision a b = some r := by
   unfold decision
   rw [h]
+
+/-- Card FQ-56 narrowed: the compared summary keeps the ordinary summary's
+parameters. -/
+theorem compared_parameters (d s : Contract) (a : Option ResultMode) :
+    (compared d s a).parameters = s.parameters := by
+  rcases d with ⟨dp, dr⟩
+  rcases s with ⟨sp, sr⟩
+  cases dr <;> cases sr <;> rcases a with _ | x <;> (try cases x) <;> simp [compared]
+
+/-- …and its result duty: `absent` and `derived` are both `absent`. -/
+theorem resultDuty_compared (d s : Contract) (a : Option ResultMode) :
+    resultDuty (compared d s a).result = resultDuty s.result := by
+  rcases d with ⟨dp, dr⟩
+  rcases s with ⟨sp, sr⟩
+  cases dr <;> cases sr <;> rcases a with _ | x <;> (try cases x) <;> simp [compared, resultDuty]
+
+/-- So the duty relation reads the compared summary exactly as the ordinary
+one: the narrowing cannot admit anything the duty relation refuses. -/
+theorem contradiction_compared (d s : Contract) (a : Option ResultMode) :
+    contradiction d (compared d s a) = contradiction d s := by
+  unfold contradiction parameterAxis resultAxis
+  rw [compared_parameters, resultDuty_compared]
+
+theorem decision_compared_of_contradiction {d s : Contract} {a : Option ResultMode} {r : Refusal}
+    (h : contradiction d s = some r) : decision d (compared d s a) = some r :=
+  decision_of_contradiction (by rw [contradiction_compared]; exact h)
 
 /-! ### A contradiction withdraws -/
 
@@ -310,7 +379,7 @@ theorem a_compared_contradiction_withdraws {e : Environment} {c : Name → Bool}
     (hr : contradiction declared derived = some r) : applied e c n = none := by
   refine a_contradiction_withdraws (r := r) ?_
   unfold withdrawal
-  simp [hc, hd, decision_of_contradiction hr]
+  simp [hc, hd, decision_compared_of_contradiction hr]
 
 /-! ### The three reproduced classes, decided -/
 
@@ -745,6 +814,172 @@ set_option maxRecDepth 100000 in
 `crates/qcore-c-gateway/tests/loader_abi_modes.rs`, computed from
 `mode_withdrawal` over the same domain in the same order. -/
 theorem the_gate_checksum_is_pinned : gateChecksum = 12303 + 100000 * 6674 := by
+  decide
+
+/-! ### The narrowed refinement (card FQ-56, `LOADER-ABI-MODES-REFINEMENT-ORDERING`)
+
+The card's first version withdrew a declared `derived` result whenever the
+ordinary summary's result was `absent`, which withdrew the faithful
+`flb_input_name`/`flb_output_name` declarations and moved two pinned `Safe`
+callers. The gate now compares against `compared`. These theorems state what
+that may and may not admit. -/
+
+/-- With no alternative, nothing changes: the card's first decision. -/
+theorem compared_without_an_alternative (d s : Contract) : compared d s none = s := by
+  rcases d with ⟨dp, dr⟩
+  rcases s with ⟨sp, sr⟩
+  cases dr <;> cases sr <;> simp [compared]
+
+/-- **The alternative is read in one place only**: a declared `derived` result,
+an ordinary `absent` result, and a `derived` alternative. -/
+theorem compared_changes_only_a_derived_declaration_over_an_absent_result
+    (d s : Contract) (a : Option ResultMode) (h : compared d s a ≠ s) :
+    (∃ p e n c, d.result = .derived p e n c) ∧ s.result = .absent
+      ∧ ∃ p e n c, a = some (.derived p e n c) := by
+  rcases d with ⟨dp, dr⟩
+  rcases s with ⟨sp, sr⟩
+  cases dr <;> cases sr <;> rcases a with _ | x <;> (try cases x) <;> simp_all [compared]
+
+/-- An alternative that is not `derived` — an `owned` fresh allocation, a
+`reallocated`, `removed` or `absent` result — is never compared against. The
+route never publishes `owned` (rule 119), and if it did it would change
+nothing here. -/
+theorem a_non_derived_alternative_changes_nothing (d s : Contract) (r : ResultMode)
+    (hr : ∀ p e n c, r ≠ .derived p e n c) : compared d s (some r) = s := by
+  cases r <;> first
+    | exact absurd rfl (hr _ _ _ _)
+    | (rcases d with ⟨dp, dr⟩
+       rcases s with ⟨sp, sr⟩
+       cases dr <;> cases sr <;> simp [compared])
+
+/-- **The narrowed gate still refuses every duty contradiction**, with the same
+key: it can never admit what the base gate (the duty relation alone) refused. -/
+theorem the_narrowed_gate_still_refuses_every_duty_contradiction {d s : Contract}
+    (a : Option ResultMode) {r : Refusal} (h : contradiction d s = some r) :
+    decision d (compared d s a) = some r :=
+  decision_compared_of_contradiction h
+
+/-- **It differs from the card's first decision on one arm only**: a declared
+`derived` result over an ordinary `absent` one. -/
+theorem the_narrowed_gate_moves_only_the_derived_over_absent_arm
+    (d s : Contract) (a : Option ResultMode)
+    (h : decision d (compared d s a) ≠ decision d s) :
+    (∃ p e n c, d.result = .derived p e n c) ∧ s.result = .absent := by
+  have hc : compared d s a ≠ s := fun he => h (by rw [he])
+  obtain ⟨h1, h2, _⟩ := compared_changes_only_a_derived_declaration_over_an_absent_result d s a hc
+  exact ⟨h1, h2⟩
+
+/-- **A parameter refinement still withdraws**: the narrowing never touches a
+parameter, so the `Borrowed`-declared / `Owned`-derived withdrawals stand. -/
+theorem a_parameter_refinement_still_withdraws (d s : Contract) (a : Option ResultMode)
+    (hlen : d.parameters.length = s.parameters.length)
+    (hp : d.parameters.map eraseParameter ≠ s.parameters.map eraseParameter) :
+    decision d (compared d s a) ≠ none := by
+  intro h
+  have hlen' : d.parameters.length = (compared d s a).parameters.length := by
+    rw [compared_parameters]; exact hlen
+  have hpar := (an_admitted_pair_differs_in_nullability_only d (compared d s a) hlen' h).1
+  rw [compared_parameters] at hpar
+  exact hp hpar
+
+/-- **The fail-closed boundary.** A declared `derived` result over an ordinary
+`absent` summary is admitted only when the route published a result, and that
+result equals the declaration once nullability is erased: the same base
+formal, the same extent, the same `const_dropped` mark. Absence of the route's
+result is never read as agreement. -/
+theorem an_admitted_derived_declaration_matches_its_alternative
+    (d s : Contract) (a : Option ResultMode)
+    (hd : ∃ p e n c, d.result = .derived p e n c) (hs : s.result = .absent)
+    (hlen : d.parameters.length = s.parameters.length)
+    (h : decision d (compared d s a) = none) :
+    ∃ r, a = some r ∧ eraseResult d.result = eraseResult r := by
+  have hlen' : d.parameters.length = (compared d s a).parameters.length := by
+    rw [compared_parameters]; exact hlen
+  have hadm := (an_admitted_pair_differs_in_nullability_only d (compared d s a) hlen' h).2
+  obtain ⟨p, e, n, c, hdr⟩ := hd
+  rcases d with ⟨dp, dr⟩
+  rcases s with ⟨sp, sr⟩
+  simp only at hdr hs
+  subst hdr
+  subst hs
+  rcases a with _ | x
+  · simp [compared, eraseResult] at hadm
+  · cases x <;> simp_all [compared, eraseResult]
+
+/-- The census rows of the first shape (`cio_chunk_unlock`,
+`cio_file_native_resize`, `flb_oauth2_invalidate_token`) stay withdrawn
+whatever the route says. -/
+theorem the_owned_census_rows_stay_withdrawn (a : Option ResultMode) :
+    decision ⟨[.borrowed], .absent⟩
+        (compared ⟨[.borrowed], .absent⟩ ⟨[.owned false], .absent⟩ a) = some .refinement
+      ∧ decision ⟨[.borrowed, .borrowed], .absent⟩
+        (compared ⟨[.borrowed, .borrowed], .absent⟩ ⟨[.owned false, .borrowed], .absent⟩ a)
+          = some .refinement := by
+  constructor <;> rfl
+
+/-- Non-vacuity, `flb_input_name`/`flb_output_name` (extent index 2 is
+`Borrowed`): admitted with the route's result, withdrawn without it. -/
+theorem an_honest_field_load_accessor_is_admitted :
+    decision ⟨[.borrowed], .derived 0 2 true false⟩
+        (compared ⟨[.borrowed], .derived 0 2 true false⟩ ⟨[.borrowed], .absent⟩
+          (some (.derived 0 2 true false))) = none
+      ∧ decision ⟨[.borrowed], .derived 0 2 true false⟩
+        (compared ⟨[.borrowed], .derived 0 2 true false⟩ ⟨[.borrowed], .absent⟩ none)
+          = some .refinement := by decide
+
+/-- …and the same accessor, as a unit's environment, applies its declaration. -/
+theorem an_honest_field_load_accessor_applies_its_declaration :
+    applied { contracts := fun _ => some ⟨[.borrowed], .derived 0 2 true false⟩,
+              derived := fun _ => some ⟨[.borrowed], .absent⟩,
+              alternative := fun _ => some (.derived 0 2 true false) } noCarry 0
+      = some ⟨[.borrowed], .derived 0 2 true false⟩ := by decide
+
+/-- A fresh allocation under a `derived` declaration: W4 derives an `owned`
+result, a duty contradiction, refused whatever the alternative. -/
+theorem a_fresh_allocation_under_a_derived_declaration_is_withdrawn (a : Option ResultMode) :
+    decision ⟨[.borrowed], .derived 0 2 true false⟩
+        (compared ⟨[.borrowed], .derived 0 2 true false⟩ ⟨[.borrowed], .owned true⟩ a)
+      = some .resultCustody :=
+  decision_compared_of_contradiction (by decide)
+
+/-- A route result that does not match the declaration — another base formal,
+another extent, a dropped `const`, or not `derived` at all — stays withdrawn. -/
+theorem a_mismatched_alternative_stays_withdrawn :
+    decision ⟨[.borrowed, .borrowed], .derived 0 2 true false⟩
+        (compared ⟨[.borrowed, .borrowed], .derived 0 2 true false⟩
+          ⟨[.borrowed, .borrowed], .absent⟩ (some (.derived 1 2 true false))) = some .refinement
+      ∧ decision ⟨[.borrowed], .derived 0 1 true true⟩
+        (compared ⟨[.borrowed], .derived 0 1 true true⟩ ⟨[.borrowed], .absent⟩
+          (some (.derived 0 2 true false))) = some .refinement
+      ∧ decision ⟨[.borrowed], .derived 0 2 true false⟩
+        (compared ⟨[.borrowed], .derived 0 2 true false⟩ ⟨[.borrowed], .absent⟩
+          (some (.owned true))) = some .refinement := by decide
+
+/-- Every alternative of the domain, `none` first. -/
+def alternativeDomain : List (Option ResultMode) := none :: refinementResultDomain.map some
+
+/-- The narrowed decision over every (declared result, ordinary result,
+alternative) triple of the result domain, at one borrowed parameter. -/
+def comparedVerdicts : List Nat :=
+  refinementResultDomain.flatMap (fun d =>
+    refinementResultDomain.flatMap (fun s =>
+      alternativeDomain.map (fun a =>
+        refusalCode (decision ⟨[.borrowed], d⟩ (compared ⟨[.borrowed], d⟩ ⟨[.borrowed], s⟩ a)))))
+
+/-- The narrowed decision's positional checksum. -/
+def comparedChecksum : Nat :=
+  (comparedVerdicts.zipIdx.map (fun (v, i) => v * (i + 1))).foldl (· + ·) 0
+
+set_option maxRecDepth 100000 in
+theorem the_compared_domain_is_the_size_it_claims : comparedVerdicts.length = 810 := by
+  decide
+
+set_option maxRecDepth 100000 in
+/-- The two-sided tie for the narrowed decision: this number is asserted in
+`crates/qcore-c-gateway/tests/loader_abi_modes.rs`, computed from
+`compared_summary` and `mode_withdrawal` over the same domain in the same
+order. -/
+theorem the_compared_checksum_is_pinned : comparedChecksum = 650708 := by
   decide
 
 end QCore.DeclaredModeAgreement

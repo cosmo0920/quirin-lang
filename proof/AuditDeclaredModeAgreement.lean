@@ -156,3 +156,26 @@ wrong about the C; it says this analysis will not apply it here. -/
 #print axioms QCore.DeclaredModeAgreement.the_decision_is_symmetric
 #print axioms QCore.DeclaredModeAgreement.the_gate_domain_is_the_size_it_claims
 #print axioms QCore.DeclaredModeAgreement.the_gate_checksum_is_pinned
+
+-- Card FQ-56 narrowed (`LOADER-ABI-MODES-REFINEMENT-ORDERING`): a declared
+-- `derived` result over an ordinary `absent` summary is compared against the
+-- validated derived-result route's result, and only that.
+#print axioms QCore.DeclaredModeAgreement.compared_self
+#print axioms QCore.DeclaredModeAgreement.compared_parameters
+#print axioms QCore.DeclaredModeAgreement.resultDuty_compared
+#print axioms QCore.DeclaredModeAgreement.contradiction_compared
+#print axioms QCore.DeclaredModeAgreement.decision_compared_of_contradiction
+#print axioms QCore.DeclaredModeAgreement.compared_without_an_alternative
+#print axioms QCore.DeclaredModeAgreement.compared_changes_only_a_derived_declaration_over_an_absent_result
+#print axioms QCore.DeclaredModeAgreement.a_non_derived_alternative_changes_nothing
+#print axioms QCore.DeclaredModeAgreement.the_narrowed_gate_still_refuses_every_duty_contradiction
+#print axioms QCore.DeclaredModeAgreement.the_narrowed_gate_moves_only_the_derived_over_absent_arm
+#print axioms QCore.DeclaredModeAgreement.a_parameter_refinement_still_withdraws
+#print axioms QCore.DeclaredModeAgreement.an_admitted_derived_declaration_matches_its_alternative
+#print axioms QCore.DeclaredModeAgreement.the_owned_census_rows_stay_withdrawn
+#print axioms QCore.DeclaredModeAgreement.an_honest_field_load_accessor_is_admitted
+#print axioms QCore.DeclaredModeAgreement.an_honest_field_load_accessor_applies_its_declaration
+#print axioms QCore.DeclaredModeAgreement.a_fresh_allocation_under_a_derived_declaration_is_withdrawn
+#print axioms QCore.DeclaredModeAgreement.a_mismatched_alternative_stays_withdrawn
+#print axioms QCore.DeclaredModeAgreement.the_compared_domain_is_the_size_it_claims
+#print axioms QCore.DeclaredModeAgreement.the_compared_checksum_is_pinned
