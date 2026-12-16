@@ -1,0 +1,76 @@
+{
+  "schema": "quirin-log-vsnprintf-overrun-witness/1",
+  "card": "LOG-VSNPRINTF-OVERRUN-WITNESS",
+  "pinned_checkout": "26af7778b95dcdd148e4abe7afdddc94a7a2dcd7",
+  "compiler": "Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "sanitize": ["-fsanitize=address", "-fno-omit-frame-pointer", "-O0", "-g"],
+  "defines": ["-D__CMT_FILENAME__=__FILE__", "-D__CTR_FILENAME__=__FILE__"],
+  "asan_options": "abort_on_error=0:exitcode=99:detect_leaks=0",
+  "sources": {
+    "lib/cmetrics/src/cmt_log.c": "24b5598382a05902561d47fd52ad6875858933ebff16734398bb622a754ead7b",
+    "lib/ctraces/src/ctr_log.c": "80fd12cbbf09b5df971b14946114d21b7607da6148ea4e7ae2d73b31c7fe45a5",
+    "lib/cmetrics/include/cmetrics/cmt_log.h": "e5f1de9ab47b170a52f64dd8dbfe07aa3e1851f482f7ca856a734fcba90b33e9",
+    "lib/ctraces/include/ctraces/ctr_log.h": "e49d5d7fae538ad5bc933f3a7b6ca4bf82862de1ce8e6b885966dd386c7990e1"
+  },
+  "harness": {
+    "cmt_log_overrun_witness.c": "d0c1604ddfd014febe10810974aba5f740acb453ef3151312c740a07a96a986c",
+    "ctr_log_overrun_witness.c": "c791f358347544323cefa1a586541353ef31bfd065290401e9020b5951416c03"
+  },
+  "buf_size": 256,
+  "runs": [
+    {
+      "scenario": "cmt_overrun",
+      "library": "cmetrics",
+      "function": "cmt_log_print",
+      "payload_len": 300,
+      "log_cb_set": true,
+      "exit": 99,
+      "asan": "stack-buffer-overflow",
+      "access": "WRITE of size 1",
+      "write_site": "lib/cmetrics/src/cmt_log.c:52",
+      "frame_object": "'buf' [32, 288) (line 36), 256 bytes",
+      "access_offset": 332,
+      "note": "buf[ret] with ret=300 writes one byte past the 256-byte buffer (offset 288 end), landing in the stack red zone before 'args'."
+    },
+    {
+      "scenario": "cmt_control",
+      "library": "cmetrics",
+      "function": "cmt_log_print",
+      "payload_len": 100,
+      "log_cb_set": true,
+      "exit": 0,
+      "asan": "none",
+      "access": "none",
+      "note": "ret=100 < 255; buf[100] is in bounds; clean exit, no report."
+    },
+    {
+      "scenario": "ctr_overrun",
+      "library": "ctraces",
+      "function": "ctr_log_print",
+      "payload_len": 300,
+      "log_cb_set": true,
+      "exit": 99,
+      "asan": "stack-buffer-overflow",
+      "access": "WRITE of size 1",
+      "write_site": "lib/ctraces/src/ctr_log.c:49",
+      "frame_object": "'buf' [32, 288) (line 33), 256 bytes",
+      "access_offset": 332,
+      "note": "Identical shape to cmt. buf[ret] with ret=300 writes one byte past the 256-byte buffer."
+    },
+    {
+      "scenario": "ctr_control",
+      "library": "ctraces",
+      "function": "ctr_log_print",
+      "payload_len": 100,
+      "log_cb_set": true,
+      "exit": 0,
+      "asan": "none",
+      "access": "none",
+      "note": "ret=100 < 255; buf[100] is in bounds; clean exit, no report."
+    }
+  ],
+  "reachability": {
+    "production_log_cb": "NULL",
+    "finding": "cmt->log_cb and ctr->log_cb are calloc-zeroed by cmt_create/ctr_create and are never assigned anywhere in the vendored cmetrics/ctraces or in Fluent Bit core. The early-return guard `if (!ctx->log_cb) return;` therefore fires on every production call, before vsnprintf. The overrun is NOT reachable in Fluent Bit as shipped; the witness establishes the defect at function level only, under the harness-supplied non-NULL log_cb."
+  }
+}
