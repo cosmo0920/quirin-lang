@@ -558,6 +558,7 @@ import QCore.RelationalInitDeclarator
 import QCore.RelationalPost
 import QCore.RelationalRefusalLeak
 import QCore.RelationalStoredReturnObjectType
+import QCore.ReleaseSitePremises
 import QCore.ReleasedBindingCorrelation
 import QCore.RemovedSelection
 import QCore.RemovedSelectionSwitch
@@ -779,6 +780,7 @@ import QCore.Vectors.PointerTypedefFormalVectors
 import QCore.Vectors.PremiseFlowConsumerVectors
 import QCore.Vectors.ReferenceBodyValidationVectors
 import QCore.Vectors.RefusedBindingPoisonVectors
+import QCore.Vectors.ReleaseSitePremisesVectors
 import QCore.Vectors.RetentionDescriptorVectors
 import QCore.Vectors.RetentionUndecidedPendingVectors
 import QCore.Vectors.ReturnCastViewVectors

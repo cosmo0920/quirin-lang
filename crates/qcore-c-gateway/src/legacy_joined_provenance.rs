@@ -43,6 +43,19 @@ use super::*;
 #[path = "provenance_rounds.rs"]
 pub(crate) mod provenance_rounds;
 
+/// Card **FQ-65** (`RELEASE-SITE-PREMISES-PARTIALLY-INSTRUMENTED`): the
+/// seven-way census of [`release_site`]'s site premises. Off by default.
+#[cfg(feature = "release-premise-census")]
+#[path = "release_premise_census.rs"]
+pub(crate) mod release_premise_census;
+
+/// Card **FQ-65**: a direct [`release_site`] test on a hand-built
+/// [`AbstractState`] for each of the seven site premises, and the
+/// `QCore.ReleaseSitePremises` decision-vector binding. Test-only.
+#[cfg(test)]
+#[path = "../tests/unit/release_site_premises.rs"]
+mod release_site_premises;
+
 /// Card **FQ-42** (`CALL-FRAMES-FRAME-READER-PREMISE`): the frame reader's
 /// exclusions, driven from this rule's call arm. Test-only.
 #[cfg(test)]
@@ -239,6 +252,8 @@ impl Facts {
 }
 
 pub(super) fn derive(cfg: &LegacyCfg) -> Vec<Bindings> {
+    #[cfg(feature = "release-premise-census")]
+    release_premise_census::enter(&cfg.function);
     let mut reachable = BTreeSet::new();
     let mut pending = vec![cfg.entry];
     while let Some(node) = pending.pop() {
@@ -597,17 +612,99 @@ pub(super) fn release_site(
         return None;
     }
     let site = *pointer.targets.first()?;
-    if !facts.get(&site)?.contains(source)
-        || state.resources.get(&site) != Some(&LIVE)
-        || state.nullable_sites.contains(&site)
-        || state.unresolved_effect_sites.contains(&site)
-        || state.contained.contains_key(&site)
-        || state.field_links.contains_key(&site)
-        || state.conditional_replacements.contains_key(&site)
-    {
+    let blockers = site_premise_blockers(state, facts, site, source);
+    #[cfg(feature = "release-premise-census")]
+    release_premise_census::record(site, source, &blockers);
+    if !blockers.is_empty() {
         return None;
     }
     Some((site, source.to_owned()))
+}
+
+/// One of [`release_site`]'s seven **site premises**, named by the refusing
+/// condition (card **FQ-65**, follow-up
+/// `RELEASE-SITE-PREMISES-PARTIALLY-INSTRUMENTED`).
+///
+/// The variants are in the order the conjunction has always stated them. Each
+/// one, holding alone, refuses the conditional release
+/// (`QCore.ReleaseSitePremises.each_premise_alone_refuses`), and the release
+/// settles exactly when none holds (`settles_iff_no_blocker`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum SitePremise {
+    /// The derived facts do not name the released pointer at `site`: either
+    /// no entry for `site` at all, or an entry without `source`.
+    NotNamedByFacts,
+    /// `site`'s status is not `LIVE`.
+    NotLive,
+    /// `site` is in `nullable_sites`.
+    NullableSite,
+    /// `site` is in `unresolved_effect_sites`.
+    UnresolvedEffect,
+    /// `site` is a container with contained children (`contained`).
+    Contained,
+    /// `site` owns admitted field links (`field_links`).
+    FieldLinks,
+    /// `site` carries a pending conditional replacement.
+    ConditionalReplacements,
+}
+
+impl SitePremise {
+    /// Every premise, in the conjunction's order.
+    pub(super) const ALL: [Self; 7] = [
+        Self::NotNamedByFacts,
+        Self::NotLive,
+        Self::NullableSite,
+        Self::UnresolvedEffect,
+        Self::Contained,
+        Self::FieldLinks,
+        Self::ConditionalReplacements,
+    ];
+
+    /// The census spelling, the same names the wave-35 census used for the
+    /// three it counted.
+    #[cfg(any(test, feature = "release-premise-census"))]
+    pub(super) const fn name(self) -> &'static str {
+        match self {
+            Self::NotNamedByFacts => "not_named_by_facts",
+            Self::NotLive => "not_live",
+            Self::NullableSite => "nullable_site",
+            Self::UnresolvedEffect => "unresolved_effect",
+            Self::Contained => "contained",
+            Self::FieldLinks => "field_links",
+            Self::ConditionalReplacements => "conditional_replacements",
+        }
+    }
+}
+
+/// Every site premise that refuses releasing `site` through `source`, in
+/// [`SitePremise::ALL`]'s order. Empty exactly when every premise passes.
+///
+/// This is the seven-way disjunction [`release_site`] has always tested,
+/// evaluated in full rather than short-circuited so that a census can say
+/// *which* premises refuse, not only that one does. Each test reads the state
+/// and nothing else, so evaluating all seven changes no answer.
+pub(super) fn site_premise_blockers(
+    state: &AbstractState,
+    facts: &Bindings,
+    site: usize,
+    source: &str,
+) -> Vec<SitePremise> {
+    SitePremise::ALL
+        .into_iter()
+        .filter(|premise| match premise {
+            SitePremise::NotNamedByFacts => {
+                !facts.get(&site).is_some_and(|names| names.contains(source))
+            }
+            SitePremise::NotLive => state.resources.get(&site) != Some(&LIVE),
+            SitePremise::NullableSite => state.nullable_sites.contains(&site),
+            SitePremise::UnresolvedEffect => state.unresolved_effect_sites.contains(&site),
+            SitePremise::Contained => state.contained.contains_key(&site),
+            SitePremise::FieldLinks => state.field_links.contains_key(&site),
+            SitePremise::ConditionalReplacements => {
+                state.conditional_replacements.contains_key(&site)
+            }
+        })
+        .collect()
 }
 
 pub(super) fn finish_release(
