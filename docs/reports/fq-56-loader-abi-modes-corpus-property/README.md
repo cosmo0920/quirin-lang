@@ -6,6 +6,14 @@ Follow-up `LOADER-ABI-MODES-CORPUS-PROPERTY` (source
 [stability-reeval-2](../archive/language-and-tooling/stability-reeval-2/README.md);
 triage FT-1 Batch M, effort S, area gateway, no `depends_on`).
 
+**Narrowed 2026-12-16** (user decision "Land 4, narrow FQ-56"): at integration
+the first version moved two pinned `Safe` callers (of `flb_output_name` in
+`retry_lifetime`, of `flb_input_name` in the `slot_move_interior_borrow`
+lock) to `Unknown`. §3a states the narrowing, §6 replaces the first
+version's "no movement" claim with a measurement that covers the units it
+missed, and §§4, 5, 7 and 10 are updated. The first version's text is kept
+where it still holds.
+
 ## Increment paragraph
 
 **FQ-56 LOADER-ABI-MODES-CORPUS-PROPERTY** (2026-12-15; base `24d4db098`). Constraint 8's mode gate admitted every refinement inside one custody duty, sound only because every derivable comparison in the pinned corpus measured a nullability refinement. A re-run census over the current corpus (every provider crate's resource view plus `contract/profiles`, 433 of 981 planned unit/environment pairs, every library but `fluent_bit` complete) finds that premise **broken today**: 8 compared rows in 7 units differ inside one duty in something other than nullability (`cio_chunk_unlock`, `cio_file_native_resize`, `flb_oauth2_invalidate_token` declared `resource_borrowed` where W4 derives `Owned{nonnull}`; `yyjson_doc_get_root`, `ctr_id_get_buf`, `ctr_resource_span_get_resource` declared a `Derived` result where W4 derives none). The gate now decides the property: `mode_withdrawal` withdraws with `mode-refinement-contradiction` on any parameter or result mode difference that survives erasing nullability, and still admits a nullability-only difference. Lean `QCore.DeclaredModeAgreement` gains `decision` and 17 audited theorems, among them `an_admitted_pair_differs_in_nullability_only`, bound to Rust by a gate-domain checksum. Verdict movement is towards `Unknown` only, and measured as none: the census's withdrawn names have no in-unit call site except one in `flb_pack.c`, whose caller is already `Unknown`, and a base/tip reproduction over the four affected unit groups (4,835 functions) moves no status. Follow-ups `REFUTATION-MODE-REFINEMENT`, `LOADER-ABI-MODES-REFINEMENT-ORDERING` and `LOADER-ABI-MODES-CENSUS-REMAINDER` are registered; the follow-up is retired. ([report](../../reports/fq-56-loader-abi-modes-corpus-property/README.md))
@@ -152,6 +160,104 @@ admitted.
 `docs/agents/gateway.md`) and the contract specification's C04.1 mode-gate
 paragraph state the new arm.
 
+## 3a. The narrowing: a declared `Derived` result over an ordinary `None`
+
+**Why the first version was wrong for this shape.** W4's ordinary routes
+publish a `None` result for a body that returns a member read of a borrowed
+formal (`if (ins->alias) return ins->alias; return ins->name;`): the read
+carries no custody. Rule 36 refines that neutral result with the W43 / rule
+119 derived-result route (`infer_derived_result`, `derived_member_return`),
+but card R135-3 (`302745e28`) guards the refinement with
+`environment.contract(function).is_none()`, so a declared `None` contract is
+never overridden. For a *declared* parent-borrowed accessor the ordinary
+summary's `None` therefore measures that guard, not the body, and the first
+version's refinement arm withdrew `flb_input_name` and `flb_output_name`,
+whose declarations are faithful (`resource_return_borrowed_from(ins,
+nullable)`; rule 13a already validates them structurally in the defining
+unit).
+
+**Route taken: (a), a W4 derivation, consulted by the gate only.** The task
+offered (a) teaching W4 to derive `Derived` for a load through a parameter, or
+(b) an ordering that admits a `Derived` declaration over a `None` derivation.
+W4 already derives it (rule 119); what was missing is the gate reading it. The
+gate now compares a declared `Derived` result over an ordinary `None` result
+against the validated derived-result route's result for the same body:
+
+- `legacy_summary::derived_result_refinement` is rule 36's refinement without
+  R135-3's declared-function guard: the body must be an exact-formal or rule
+  119 derived-member return candidate, the W43 route must publish a validated
+  `Derived` result (every non-NULL exit traces to one borrowed formal; a
+  tracked local allocation, a multi-formal join, a released, consumed or
+  returned base refuse it; it never publishes `Owned`), and its parameter
+  vector must equal the ordinary summary's exactly.
+- `legacy_declared_modes::compared_summary(declared, derived, alternative)`
+  replaces the ordinary `None` result by the route's result only when the
+  declaration's result is `Derived` and the route's result is `Derived`;
+  every other pair, and every other alternative, is left unchanged.
+  `mode_withdrawal` then decides as before. `refined_summary` consults the
+  route only on that arm, never for a self-dependent record (U7: a recursive
+  component a declaration governs, whose record may have read the declaration
+  back), under `contract_dependencies::unrecorded` (no consultation is added
+  to any row).
+- Nothing is installed or applied: the R135-3 guard in
+  `infer_validated_summary` is unchanged, so the defining function keeps its
+  `SummaryConflict`, `CustodyDerivation::records` publishes nothing new, and a
+  declared `None` is still never overridden.
+
+**Why (b) was not taken.** An ordering "a `Derived` declaration is no weaker
+than a `None` derivation" is not sound on its own: W4's `None` is also what a
+body that returns a pointer to another object, or a NULL-only body, derives,
+and a declaration claiming the result borrows from `ins` then tells callers
+something no derivation established. Admitting over the bare `None` would rest
+the caller's verdict on an unvalidated claim. Route (a) admits only where a
+validated derivation of the body states the declared relation.
+
+**What `None` means here, and why admitting cannot hide a defect.** An
+ordinary `None` result means the validated ordinary summary hands the caller
+no custody at the result on any exit. The narrowed gate admits a `Derived`
+declaration over it only when, in addition, the W43 route validates that
+every non-NULL exit returns a pointer derived from the declared formal with
+the declared extent and `const` mark. So:
+
+- *Leak*: a body returning a fresh allocation derives `Owned` (a duty
+  contradiction, refused before this arm; `the_narrowed_gate_still_refuses_every_duty_contradiction`),
+  and the route never publishes `Owned` (`a_non_derived_alternative_changes_nothing`).
+- *Double free*: the admitted result is `Derived`, which callers may not
+  release (rule 119's `caller_free_of_derived_member_refused`); a body that
+  releases or consumes the formal derives a different parameter mode, and a
+  parameter difference is never repaired (`a_parameter_refinement_still_withdraws`).
+- *Use after free*: the admitted result is borrowed from the declared formal,
+  so its lifetime ends with that formal exactly as the declaration says; a
+  result from another formal or another extent stays withdrawn
+  (`an_admitted_derived_declaration_matches_its_alternative`).
+
+Relative to the base gate (duty relation only), the narrowed gate refuses a
+superset (`the_narrowed_gate_still_refuses_every_duty_contradiction`);
+relative to the card's first version it differs on the `Derived`-over-`None`
+arm only (`the_narrowed_gate_moves_only_the_derived_over_absent_arm`). A
+caller can therefore never be more `Safe` than on main.
+
+**The census rows of this shape, re-examined** (reproductions of the bodies at
+Fluent Bit `26af7778b` under their production declarations, test
+`the_derived_census_rows_under_the_narrowed_comparison`):
+
+| name | body | declared | route result | decision |
+|---|---|---|---|---|
+| `ctr_resource_span_get_resource` | `return resource_span->resource;` | `Derived{0, Borrowed, nullable}` | `Derived{0, Borrowed, nullable}` | **admitted** |
+| `ctr_id_get_buf` | `return cid->buf;` (`void *` function, `cfl_sds_t` member) | `Derived{0, Borrowed, nullable}` | none: the implicit `char *` to `void *` conversion is not one of rule 119's Clang-confirmed shapes | **withdrawn** |
+| `yyjson_doc_get_root` | `return doc ? doc->root : NULL;` | `Derived{0, Interior, nullable, const_dropped}` | not that `Interior`, `const_dropped` reading | **withdrawn** |
+
+The two withdrawals cost precision, not soundness, and stay under
+`LOADER-ABI-MODES-REFINEMENT-ORDERING` (§7).
+
+**Measurement caveat.** `declared_mode_census` reads raw tokens without the
+Clang AST that rule 119 confirms its shapes against, so the census reports
+`Contradicted` for every row of this shape, admitted or not; the analysis
+entry points with a Clang AST (`analyze_unrestricted_c11`, the `quirin-audit
+current` route) decide as above. §2's census rows are unchanged as a
+measurement of the comparison; the census example now prints the compared
+(refined) summary where one was derived.
+
 ## 4. Lean parity (`QCore.DeclaredModeAgreement`)
 
 The model gains `ResultMode.removed` and `ResultMode.derived` (the production
@@ -192,6 +298,40 @@ checksum from `mode_withdrawal` over the same domain in the same order; the
 existing `the_duty_domain_checksum_matches_the_lean_decision` still pins the
 duty relation.
 
+**The narrowing (§3a).** `Environment` gains `alternative : Name → Option
+ResultMode` (default `none`, so `QCore.MetricTraceContractGaps` builds
+unchanged), `compared declared derived alternative` models
+`compared_summary`, and `withdrawal` reads `decision declared (compared …)`.
+`decision`, its checksum and every theorem above are unchanged;
+`an_agreeing_summary_applies_the_declaration` and
+`a_compared_contradiction_withdraws` now go through `compared_self` and
+`decision_compared_of_contradiction`. Nineteen theorems added, all audited
+(`propext` at most, no `sorry`, no project axiom):
+
+| theorem | states |
+|---|---|
+| `compared_self` | a summary equal to the declaration is compared as it is, whatever the alternative |
+| `compared_parameters`, `resultDuty_compared`, `contradiction_compared` | the compared summary keeps the parameters and the result duty, so the duty relation reads it exactly as the ordinary summary |
+| `decision_compared_of_contradiction` | a duty contradiction of the ordinary summary refuses the compared one with the same key |
+| `compared_without_an_alternative` | no route result, no change: the first version's decision |
+| `compared_changes_only_a_derived_declaration_over_an_absent_result` | the alternative is read only for a declared `derived` result, an ordinary `absent` result and a `derived` alternative |
+| `a_non_derived_alternative_changes_nothing` | an `owned`, `reallocated`, `removed` or `absent` alternative is never compared against |
+| **`the_narrowed_gate_still_refuses_every_duty_contradiction`** | the narrowed gate never admits what the base gate refused |
+| `the_narrowed_gate_moves_only_the_derived_over_absent_arm` | it differs from the first version on that arm only |
+| `a_parameter_refinement_still_withdraws` | a non-nullability parameter difference is withdrawn whatever the alternative |
+| **`an_admitted_derived_declaration_matches_its_alternative`** | the fail-closed boundary: a `derived` declaration over an `absent` summary is admitted only with a route result equal to it up to nullability |
+| `the_owned_census_rows_stay_withdrawn` | the `cio_chunk_unlock`/`flb_oauth2_invalidate_token` and `cio_file_native_resize` vectors withdraw for every alternative |
+| `an_honest_field_load_accessor_is_admitted`, `an_honest_field_load_accessor_applies_its_declaration` | non-vacuity: `flb_input_name`'s vectors are admitted with the route's result and withdrawn without it, and its environment applies the declaration |
+| `a_fresh_allocation_under_a_derived_declaration_is_withdrawn` | an `owned` ordinary result refuses with `resultCustody` for every alternative |
+| `a_mismatched_alternative_stays_withdrawn` | another base formal, another extent and `const` mark, an `owned` alternative all withdraw |
+| `the_compared_domain_is_the_size_it_claims`, `the_compared_checksum_is_pinned` | 9 × 9 × 10 (declared result, ordinary result, alternative) triples, coded by refusal key, reduce to `650708` |
+
+**Binding.** `the_compared_domain_checksum_matches_the_lean_decision`
+computes `650708` from `compared_summary` and `mode_withdrawal` over the same
+triples in the same order, and checks beside it that the alternative changes
+the summary only on the one arm and that every duty contradiction keeps its
+key.
+
 ## 5. Controls (`crates/qcore-c-gateway/tests/loader_abi_modes.rs`)
 
 - `only_a_nullability_refinement_is_admitted`: nullability pairs at `Owned`,
@@ -215,6 +355,32 @@ duty relation.
   caller carries no withdrawal.
 - `a_nullability_refinement_is_reported_and_not_withdrawn` (existing) still
   passes: the nullability arm is unchanged.
+
+Added by the narrowing (Clang-path end-to-end fixtures, the `m_*` family;
+base `24d4db098`, first version `9bedb416c`, this tip; measured with one
+scratch probe built at each revision, `private/fq56b/probe-*.log`):
+
+| control | base | first version | tip |
+|---|---|---|---|
+| `an_honest_field_load_accessor_keeps_its_derived_declaration` (`if (ins->alias) return ins->alias; return ins->name;`, and `return ins->name;`) | Safe | **Unknown** (`mode-refinement-contradiction`) | **Safe** |
+| `a_fresh_allocation_under_a_derived_declaration_is_withdrawn` | Unsafe (withdrawn, `mode-result-contradiction`) | same | same |
+| `a_derived_declaration_the_route_does_not_validate_stays_withdrawn` (`return 0;`; `o = ins + 1; return o->name;`) | Safe | Unknown (`mode-refinement-contradiction`) | Unknown (same) |
+| `a_borrowed_declaration_over_an_owned_body_stays_withdrawn` (census vectors, and `m_touch(p) { m_use(p); }` under `resource_borrowed`) | Safe | Unknown (`mode-refinement-contradiction`) | Unknown (same) |
+| `the_derived_census_rows_under_the_narrowed_comparison` | — | — | `ctr_resource_span_get_resource` admitted; `ctr_id_get_buf`, `yyjson_doc_get_root` withdrawn (§3a) |
+| `the_compared_domain_checksum_matches_the_lean_decision` | — | — | `650708` |
+
+The fresh-allocation caller's `Unsafe` is the provisional leak a withdrawn
+result exposes in this synthetic projection (the same direction as the
+pinned `chunk_lifecycle_copy_body_withdraws_declaration`), not an upstream
+defect. A member read of a *different* formal than the declared base never
+reaches the mode gate: rule 13a withdraws such a `Borrowed`-extent
+declaration first and the body's own validated summary governs.
+
+The two pinned tests that the first version broke pass unchanged from main:
+`retry_lifetime::retry_lifecycle_contracts::the_task_helpers_and_the_name_accessor_hold_and_their_caller_resolves`
+and the `slot_move_interior_borrow` verdict lock
+(`chunk_lifecycle_pinned_body_keeps_declaration`, `Safe`); neither file is
+edited by this card.
 
 The fixture constant `AMBIENT_C`'s LP64 arm is now a `concat!` whose
 `unsigned long` line carries a reviewed `llp64-scan: allow` (the arm is
