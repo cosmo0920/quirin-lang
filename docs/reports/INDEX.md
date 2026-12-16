@@ -868,6 +868,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-60-w45-sr5-pending-inventory-arm-undriven](fq-60-w45-sr5-pending-inventory-arm-undriven/README.md) | FQ-60 (`W45-SR5-PENDING-INVENTORY-ARM-UNDRIVEN`): fixtures for the audit's inventory arms |
 
+| [fq-61-null-system-configuration-ambiguity](fq-61-null-system-configuration-ambiguity/README.md) | FQ-61: NULL-SYSTEM-CONFIGURATION-AMBIGUITY |
+
 | [fq-62-python-audit-command-row-load-sensitive](fq-62-python-audit-command-row-load-sensitive/README.md) | FQ-62 (`PYTHON-AUDIT-COMMAND-ROW-LOAD-SENSITIVE`): the parallel audit row records its calls under its own lock |
 
 | [fq-63-w45-subcommand-host-report-trust](fq-63-w45-subcommand-host-report-trust/README.md) | FQ-63: W45-SUBCOMMAND-HOST-REPORT-TRUST |

@@ -34,7 +34,11 @@
 //!   result of such callees is proved. A clause or result never travels from
 //!   an ambiguous definition (two units define the name), across a
 //!   parameter-count mismatch, or from a summary resting on a withdrawn
-//!   declaration.
+//!   declaration. Card NULL-SYSTEM-CONFIGURATION-AMBIGUITY: one definition
+//!   analysed in several configurations (one source identity, library, file
+//!   and body digest, and one summary) is not ambiguous: it travels, and
+//!   each configuration's unit owns its own rows
+//!   ([`qcore_c_gateway::null_deref::null_triage::travel_export`]).
 //!
 //! The custody report never reads any of this.
 
@@ -45,7 +49,8 @@ use qcore_c_gateway::null_deref::core_model::{
     null_verdict,
 };
 use qcore_c_gateway::null_deref::null_triage::{
-    FINDING, ResultEvidence, WITHDRAWN, demote, member_standing, result_standing, triaged_verdict,
+    FINDING, ResultEvidence, TravelExport, WITHDRAWN, demote, member_standing, result_standing,
+    travel_export, triaged_verdict,
 };
 use qcore_contract::bounds_contract::{BoundsClause, BoundsContracts};
 use serde_json::{Value, json};
@@ -374,21 +379,39 @@ pub fn fold(rows: &mut [Value], evidence: &[Value], environment: &BoundsContract
     }
     let (stable_section, scope_section) =
         crate::null_member_scope_fold::sections(evidence, &declarations, &withdrawn);
-    // ---- exports: external definitions analysed in exactly one unit
-    let mut exports: BTreeMap<String, (usize, &Value)> = BTreeMap::new();
+    // ---- exports: an external definition analysed in exactly one unit, or
+    // (card NULL-SYSTEM-CONFIGURATION-AMBIGUITY) one definition analysed in
+    // several configurations (one source identity: library, file and body
+    // digest) whose summaries all agree. Each export names every unit that
+    // defines it (its homes).
+    let mut exports: BTreeMap<String, (BTreeSet<usize>, &Value)> = BTreeMap::new();
     let mut ambiguous = 0usize;
+    let mut configured_exports = 0usize;
     for (name, defined) in &definitions {
+        let Some((_, first)) = defined.first() else {
+            continue;
+        };
         let external = defined
             .iter()
             .filter(|(_, d)| d["external"] == true)
+            .count();
+        let identities = defined
+            .iter()
+            .map(|(unit, d)| source_identity(&evidence[*unit], d))
             .collect::<Vec<_>>();
-        let units = defined.iter().map(|(u, _)| *u).collect::<BTreeSet<_>>();
-        match (external.as_slice(), units.len()) {
-            ([single], 1) => {
-                exports.insert(name.clone(), (single.0, single.1));
+        let one_identity = identities.iter().all(Option::is_some)
+            && identities.iter().collect::<BTreeSet<_>>().len() == 1;
+        let summaries_agree = defined.iter().all(|(_, d)| d == first);
+        match travel_export(defined.len(), external, one_identity, summaries_agree) {
+            TravelExport::Exported => {
+                let homes = defined.iter().map(|(u, _)| *u).collect::<BTreeSet<_>>();
+                if homes.len() > 1 {
+                    configured_exports += 1;
+                }
+                exports.insert(name.clone(), (homes, *first));
             }
-            ([], _) => {}
-            _ => ambiguous += 1,
+            TravelExport::Ambiguous => ambiguous += 1,
+            TravelExport::Internal => {}
         }
     }
     let rests_on_withdrawn = |definition: &Value| {
@@ -399,35 +422,21 @@ pub fn fold(rows: &mut [Value], evidence: &[Value], environment: &BoundsContract
             .filter_map(Value::as_str)
             .any(|d| withdrawn.contains(d))
     };
-    // Rows by (file, function) for each unit (the evidence and the rows share
-    // library and file).
-    let mut row_index: BTreeMap<(String, String, String), usize> = BTreeMap::new();
-    for (index, row) in rows.iter().enumerate() {
-        row_index.insert(
-            (
-                row["library"].as_str().unwrap_or("").to_owned(),
-                row["file"].as_str().unwrap_or("").to_owned(),
-                row["function"].as_str().unwrap_or("").to_owned(),
-            ),
-            index,
-        );
-    }
+    // Rows by (library, file, function) and units by (library, file), each
+    // in run order (the evidence and the rows share library and file). Card
+    // NULL-SYSTEM-CONFIGURATION-AMBIGUITY: a file analysed in several
+    // configurations has one unit and one row per function in each, so the
+    // k-th unit of a file owns the k-th row of each of its functions.
+    let configurations = Configurations::new(rows, evidence);
     let mut changed = BTreeSet::new();
     let mut travelled_checks: BTreeMap<String, usize> = BTreeMap::new();
     let mut travelled_rows = BTreeSet::new();
     let mut results_proved = 0usize;
     let mut result_rows = BTreeSet::new();
-    let unit_of = |library: &str, file: &str| {
-        evidence
-            .iter()
-            .position(|u| u["library"] == library && u["file"] == file)
-    };
     // ---- result travel: a candidate whose every source is the untested
     // result of exported callees whose every return is non-null.
     for (index, row) in rows.iter_mut().enumerate() {
-        let library = row["library"].as_str().unwrap_or("").to_owned();
-        let file = row["file"].as_str().unwrap_or("").to_owned();
-        let Some(unit) = unit_of(&library, &file) else {
+        let Some(unit) = configurations.unit_of_row(index) else {
             continue;
         };
         let mut added_dependencies = BTreeSet::new();
@@ -455,8 +464,10 @@ pub fn fold(rows: &mut [Value], evidence: &[Value], environment: &BoundsContract
             }
             let proved = callees.iter().all(|callee| {
                 !unit_defines[unit].contains(*callee)
-                    && exports.get(*callee).is_some_and(|(home, d)| {
-                        *home != unit && d["returns_non_null"] == true && !rests_on_withdrawn(d)
+                    && exports.get(*callee).is_some_and(|(homes, d)| {
+                        !homes.contains(&unit)
+                            && d["returns_non_null"] == true
+                            && !rests_on_withdrawn(d)
                     })
             });
             if !proved {
@@ -497,10 +508,10 @@ pub fn fold(rows: &mut [Value], evidence: &[Value], environment: &BoundsContract
         let file = unit["file"].as_str().unwrap_or("");
         for call in unit["external_calls"].as_array().into_iter().flatten() {
             let callee = call["callee"].as_str().unwrap_or("");
-            let Some((home, definition)) = exports.get(callee) else {
+            let Some((homes, definition)) = exports.get(callee) else {
                 continue;
             };
-            if *home == unit_index
+            if homes.contains(&unit_index)
                 || definition["parameters"].as_u64() != call["arguments"].as_u64()
             {
                 continue;
@@ -515,49 +526,47 @@ pub fn fold(rows: &mut [Value], evidence: &[Value], environment: &BoundsContract
             else {
                 continue;
             };
-            let function = call["function"].as_str().unwrap_or("").to_owned();
-            let Some(&row_at) =
-                row_index.get(&(library.to_owned(), file.to_owned(), function.clone()))
-            else {
-                continue;
-            };
-            let home_file = evidence[*home]["file"].as_str().unwrap_or("?");
-            let row = &mut rows[row_at];
-            let next = row["null"]["checks"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|c| c["id"].as_u64())
-                .max()
-                .map_or(0, |m| m + 1);
+            let function = call["function"].as_str().unwrap_or("");
+            let home = homes.first().copied().unwrap_or(unit_index);
+            let home_file = evidence[home]["file"].as_str().unwrap_or("?");
             let outcome = call["outcome"].as_str().unwrap_or("candidate").to_owned();
-            let mut check = json!({
-                "id": next,
-                "kind": "call-precondition",
-                "line": call["line"],
-                "subject": format!(
-                    "{} at cross-unit inferred `{callee}` quant null-deref #{formal} ({home_file})",
-                    call["subject"].as_str().unwrap_or("?")
-                ),
-                "outcome": outcome,
-                "origin": call["origin"],
-            });
-            for key in ["sources", "proofs"] {
-                if call[key].as_array().is_some_and(|a| !a.is_empty()) {
-                    check[key] = call[key].clone();
+            for row_at in configurations.rows_of(unit_index, library, file, function) {
+                let row = &mut rows[row_at];
+                let next = row["null"]["checks"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|c| c["id"].as_u64())
+                    .max()
+                    .map_or(0, |m| m + 1);
+                let mut check = json!({
+                    "id": next,
+                    "kind": "call-precondition",
+                    "line": call["line"],
+                    "subject": format!(
+                        "{} at cross-unit inferred `{callee}` quant null-deref #{formal} ({home_file})",
+                        call["subject"].as_str().unwrap_or("?")
+                    ),
+                    "outcome": outcome,
+                    "origin": call["origin"],
+                });
+                for key in ["sources", "proofs"] {
+                    if call[key].as_array().is_some_and(|a| !a.is_empty()) {
+                        check[key] = call[key].clone();
+                    }
                 }
+                if let Some(checks) = row["null"]["checks"].as_array_mut() {
+                    checks.push(check);
+                }
+                add_dependencies(
+                    row,
+                    &BTreeSet::from([format!("cross-unit-inferred:{callee}")]),
+                    &premises,
+                );
+                *travelled_checks.entry(outcome.clone()).or_default() += 1;
+                travelled_rows.insert(row_at);
+                changed.insert(row_at);
             }
-            if let Some(checks) = row["null"]["checks"].as_array_mut() {
-                checks.push(check);
-            }
-            add_dependencies(
-                row,
-                &BTreeSet::from([format!("cross-unit-inferred:{callee}")]),
-                &premises,
-            );
-            *travelled_checks.entry(outcome).or_default() += 1;
-            travelled_rows.insert(row_at);
-            changed.insert(row_at);
         }
     }
     // ---- Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 93): an external
@@ -598,43 +607,40 @@ pub fn fold(rows: &mut [Value], evidence: &[Value], environment: &BoundsContract
             if homes.contains(&unit_index) {
                 continue;
             }
-            let function = call["function"].as_str().unwrap_or("").to_owned();
-            let Some(&row_at) =
-                row_index.get(&(library.to_owned(), file.to_owned(), function.clone()))
-            else {
-                continue;
-            };
-            let row = &mut rows[row_at];
-            let next = row["null"]["checks"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|c| c["id"].as_u64())
-                .max()
-                .map_or(0, |m| m + 1);
-            let check = json!({
-                "id": next,
-                "kind": "call-precondition",
-                "line": call["line"],
-                "subject": format!(
-                    "{} at cross-unit inferred `{callee}` {text} (marks do not travel)",
-                    call["subject"].as_str().unwrap_or("?")
-                ),
-                "outcome": "candidate",
-                "sources": [format!("other:cross-unit wellformed `{callee}`")],
-                "origin": call["origin"],
-            });
-            if let Some(checks) = row["null"]["checks"].as_array_mut() {
-                checks.push(check);
+            let function = call["function"].as_str().unwrap_or("");
+            for row_at in configurations.rows_of(unit_index, library, file, function) {
+                let row = &mut rows[row_at];
+                let next = row["null"]["checks"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|c| c["id"].as_u64())
+                    .max()
+                    .map_or(0, |m| m + 1);
+                let check = json!({
+                    "id": next,
+                    "kind": "call-precondition",
+                    "line": call["line"],
+                    "subject": format!(
+                        "{} at cross-unit inferred `{callee}` {text} (marks do not travel)",
+                        call["subject"].as_str().unwrap_or("?")
+                    ),
+                    "outcome": "candidate",
+                    "sources": [format!("other:cross-unit wellformed `{callee}`")],
+                    "origin": call["origin"],
+                });
+                if let Some(checks) = row["null"]["checks"].as_array_mut() {
+                    checks.push(check);
+                }
+                add_dependencies(
+                    row,
+                    &BTreeSet::from([format!("cross-unit-wellformed:{callee}")]),
+                    &premises,
+                );
+                wellformed_checks += 1;
+                travelled_rows.insert(row_at);
+                changed.insert(row_at);
             }
-            add_dependencies(
-                row,
-                &BTreeSet::from([format!("cross-unit-wellformed:{callee}")]),
-                &premises,
-            );
-            wellformed_checks += 1;
-            travelled_rows.insert(row_at);
-            changed.insert(row_at);
         }
     }
     // ---- withdrawal: checks a withdrawn member or result proved.
@@ -744,6 +750,11 @@ pub fn fold(rows: &mut [Value], evidence: &[Value], environment: &BoundsContract
     if wellformed_checks > 0 {
         section["travel"]["wellformed_checks_added"] = json!(wellformed_checks);
     }
+    // Card NULL-SYSTEM-CONFIGURATION-AMBIGUITY: present only when a name
+    // defined in several configurations travelled, likewise.
+    if configured_exports > 0 {
+        section["travel"]["exported_from_several_configurations"] = json!(configured_exports);
+    }
     // Card NULL-MEMBER-INVARIANT-SCOPE: present only when declared, so an
     // environment without them writes the section it wrote before.
     if stable_section.as_object().is_some_and(|o| !o.is_empty()) {
@@ -753,6 +764,106 @@ pub fn fold(rows: &mut [Value], evidence: &[Value], environment: &BoundsContract
         section["scope_declarations"] = scope_section;
     }
     section
+}
+
+/// Card NULL-SYSTEM-CONFIGURATION-AMBIGUITY (rule 14v): a definition's
+/// source identity, its unit's library and file and the digest of its own
+/// text. `None` when any part is missing: such a definition is never one
+/// definition with another.
+fn source_identity<'a>(
+    unit: &'a Value,
+    definition: &'a Value,
+) -> Option<(&'a str, &'a str, &'a str)> {
+    Some((
+        unit["library"].as_str()?,
+        unit["file"].as_str()?,
+        definition["body_sha256"].as_str()?,
+    ))
+}
+
+/// The run's units and rows by configuration: a file analysed in `k`
+/// configurations has `k` units and, for each selected function, `k` rows,
+/// both in run order, so the `i`-th unit owns the `i`-th row.
+struct Configurations {
+    /// Units by (library, file), in run order.
+    units: BTreeMap<(String, String), Vec<usize>>,
+    /// Rows by (library, file, function), in run order.
+    rows: BTreeMap<(String, String, String), Vec<usize>>,
+    /// Each unit's position among its file's units.
+    unit_ordinal: Vec<usize>,
+    /// Each row's key and position among its key's rows.
+    row_key: Vec<((String, String, String), usize)>,
+}
+
+impl Configurations {
+    fn new(rows: &[Value], evidence: &[Value]) -> Self {
+        let text = |value: &Value, key: &str| value[key].as_str().unwrap_or("").to_owned();
+        let mut units: BTreeMap<(String, String), Vec<usize>> = BTreeMap::new();
+        let mut unit_ordinal = Vec::with_capacity(evidence.len());
+        for (index, unit) in evidence.iter().enumerate() {
+            let entry = units
+                .entry((text(unit, "library"), text(unit, "file")))
+                .or_default();
+            unit_ordinal.push(entry.len());
+            entry.push(index);
+        }
+        let mut by_key: BTreeMap<(String, String, String), Vec<usize>> = BTreeMap::new();
+        let mut row_key = Vec::with_capacity(rows.len());
+        for (index, row) in rows.iter().enumerate() {
+            let key = (
+                text(row, "library"),
+                text(row, "file"),
+                text(row, "function"),
+            );
+            let entry = by_key.entry(key.clone()).or_default();
+            row_key.push((key, entry.len()));
+            entry.push(index);
+        }
+        Self {
+            units,
+            rows: by_key,
+            unit_ordinal,
+            row_key,
+        }
+    }
+
+    /// The unit that analysed row `index`: its configuration's unit when the
+    /// file's units and the function's rows correspond one to one; the only
+    /// unit when there is one; otherwise none (a cross-unit result proves
+    /// nothing in the row).
+    fn unit_of_row(&self, index: usize) -> Option<usize> {
+        let ((library, file, _), ordinal) = self.row_key.get(index)?;
+        let units = self.units.get(&(library.clone(), file.clone()))?;
+        let rows = self.rows.get(&self.row_key[index].0)?;
+        if rows.len() == units.len() {
+            units.get(*ordinal).copied()
+        } else if units.len() == 1 {
+            units.first().copied()
+        } else {
+            None
+        }
+    }
+
+    /// The rows of `function` that unit `unit` analysed: its configuration's
+    /// row when the file's units and the function's rows correspond one to
+    /// one; otherwise every row of the function (an added check never
+    /// improves a row).
+    fn rows_of(&self, unit: usize, library: &str, file: &str, function: &str) -> Vec<usize> {
+        let key = (library.to_owned(), file.to_owned(), function.to_owned());
+        let Some(rows) = self.rows.get(&key) else {
+            return Vec::new();
+        };
+        let units = self
+            .units
+            .get(&(library.to_owned(), file.to_owned()))
+            .map_or(0, Vec::len);
+        match self.unit_ordinal.get(unit) {
+            Some(ordinal) if rows.len() == units => {
+                rows.get(*ordinal).into_iter().copied().collect()
+            }
+            _ => rows.clone(),
+        }
+    }
 }
 
 fn add_dependencies(
@@ -922,5 +1033,163 @@ mod tests {
         let section = fold(&mut rows, &evidence, &BoundsContracts::default());
         assert_eq!(rows[0]["null"]["verdict"], "Unknown");
         assert_eq!(section["travel"]["ambiguous_external_definitions"], 1);
+    }
+
+    /// Card NULL-SYSTEM-CONFIGURATION-AMBIGUITY: a file analysed in two
+    /// configurations, with a caller in another file, itself analysed in
+    /// two configurations. `g`'s two definitions are given `digest_b` and
+    /// `digest_c` and its two summaries `summary_b` and `summary_c`.
+    fn configured(g_b: Value, g_c: Value, file_c: &str) -> (Vec<Value>, Vec<Value>) {
+        let candidate = json!([
+            {"id": 0, "line": 3, "subject": "p", "outcome": "candidate", "sources": ["uncontracted-result:g"]},
+        ]);
+        let rows = vec![
+            row("a.c", "f", candidate.clone(), json!([]), "Unknown"),
+            row("a.c", "f", candidate, json!([]), "Unknown"),
+        ];
+        let f = json!({"function": "f", "external": true, "parameters": 0, "inferred": [], "returns_non_null": false, "returns_null_on_a_path": false, "dependencies": [], "body_sha256": "fa"});
+        let call = |line: u64| json!([{"function": "f", "callee": "g", "position": 0, "arguments": 1, "line": line, "subject": "p", "outcome": "candidate", "sources": ["formal:p"]}]);
+        let evidence = vec![
+            json!({"library": "l", "file": "a.c", "member_stores": [], "definitions": [f.clone()], "external_calls": call(5)}),
+            json!({"library": "l", "file": "b.c", "member_stores": [], "external_calls": [], "definitions": [g_b]}),
+            json!({"library": "l", "file": "a.c", "member_stores": [], "definitions": [f], "external_calls": call(7)}),
+            json!({"library": "l", "file": file_c, "member_stores": [], "external_calls": [], "definitions": [g_c]}),
+        ];
+        (rows, evidence)
+    }
+
+    fn g(digest: Option<&str>, inferred: Value) -> Value {
+        let mut g = json!({"function": "g", "external": true, "parameters": 1, "inferred": inferred, "returns_non_null": true, "returns_null_on_a_path": false, "dependencies": []});
+        if let Some(digest) = digest {
+            g["body_sha256"] = json!(digest);
+        }
+        g
+    }
+
+    /// One definition analysed in two configurations whose summaries agree
+    /// travels: each caller configuration gains its own clause check (its own
+    /// line) and its result candidate is proved.
+    #[test]
+    fn one_definition_in_two_configurations_travels() {
+        let g = g(Some("gg"), json!([[0, "q"]]));
+        let (mut rows, evidence) = configured(g.clone(), g, "b.c");
+        let section = fold(&mut rows, &evidence, &BoundsContracts::default());
+        // `f` (a.c) and `g` (b.c), each in two configurations.
+        assert_eq!(section["travel"]["exported_definitions"], 2);
+        assert_eq!(section["travel"]["exported_from_several_configurations"], 2);
+        assert_eq!(section["travel"]["ambiguous_external_definitions"], 0);
+        assert_eq!(
+            section["travel"]["candidates_proved_by_a_cross_unit_result"],
+            2
+        );
+        for (row, line) in rows.iter().zip([5, 7]) {
+            let checks = row["null"]["checks"].as_array().unwrap();
+            assert_eq!(checks.len(), 2, "{row}");
+            assert_eq!(checks[0]["proofs"][0], "result:cross-unit:g");
+            assert_eq!(checks[1]["kind"], "call-precondition");
+            assert_eq!(checks[1]["line"], line);
+            // The travelled clause is a candidate: travel never improves.
+            assert_eq!(row["null"]["verdict"], "Unknown");
+        }
+    }
+
+    /// Two configurations whose summaries differ export nothing.
+    #[test]
+    fn two_configurations_that_disagree_export_nothing() {
+        let (mut rows, evidence) = configured(
+            g(Some("gg"), json!([[0, "q"]])),
+            g(Some("gg"), json!([])),
+            "b.c",
+        );
+        let section = fold(&mut rows, &evidence, &BoundsContracts::default());
+        assert_eq!(section["travel"]["ambiguous_external_definitions"], 1);
+        // Only `f`, the callers' own definition.
+        assert_eq!(section["travel"]["exported_from_several_configurations"], 1);
+        for row in &rows {
+            assert_eq!(row["null"]["checks"].as_array().unwrap().len(), 1);
+            assert_eq!(row["null"]["checks"][0]["outcome"], "candidate");
+        }
+    }
+
+    /// Two identities (another file, another body, or no digest) export
+    /// nothing even when the summaries agree.
+    #[test]
+    fn two_identities_export_nothing() {
+        for (left, right, file) in [
+            (Some("gg"), Some("gg"), "c.c"),
+            (Some("gg"), Some("hh"), "b.c"),
+            (None, None, "b.c"),
+            (Some("gg"), None, "b.c"),
+        ] {
+            let (mut rows, evidence) = configured(
+                g(left, json!([[0, "q"]])),
+                g(right, json!([[0, "q"]])),
+                file,
+            );
+            let section = fold(&mut rows, &evidence, &BoundsContracts::default());
+            assert_eq!(section["travel"]["ambiguous_external_definitions"], 1);
+            for row in &rows {
+                assert_eq!(row["null"]["checks"].as_array().unwrap().len(), 1);
+                assert_eq!(row["null"]["checks"][0]["outcome"], "candidate");
+            }
+        }
+    }
+
+    /// A caller file whose configurations and rows do not correspond one to
+    /// one: a clause check goes to every row of the function (never
+    /// improving one) and no cross-unit result proves anything.
+    #[test]
+    fn unaligned_configurations_fail_closed() {
+        let g = g(None, json!([[0, "q"]]));
+        let (mut rows, mut evidence) = configured(
+            g,
+            json!({"function": "k", "external": false, "parameters": 0, "inferred": [], "returns_non_null": false, "returns_null_on_a_path": false, "dependencies": []}),
+            "c.c",
+        );
+        rows.truncate(1);
+        let section = fold(&mut rows, &evidence, &BoundsContracts::default());
+        assert_eq!(
+            section["travel"]["candidates_proved_by_a_cross_unit_result"],
+            0
+        );
+        assert_eq!(rows[0]["null"]["checks"].as_array().unwrap().len(), 3);
+        // One caller configuration only: the row is its own.
+        evidence.remove(2);
+        let (mut rows, _) = configured(json!({}), json!({}), "c.c");
+        rows.truncate(1);
+        let section = fold(&mut rows, &evidence, &BoundsContracts::default());
+        assert_eq!(
+            section["travel"]["candidates_proved_by_a_cross_unit_result"],
+            1
+        );
+        assert_eq!(rows[0]["null"]["checks"].as_array().unwrap().len(), 2);
+    }
+
+    /// Card NULL-SYSTEM-CONFIGURATION-AMBIGUITY (rule 14v): the export
+    /// decision's shared vectors
+    /// (`tests/vectors/null_configuration_travel.vectors.json`, Lean
+    /// `QCore.Vectors.NullConfigurationTravelVectors`).
+    #[test]
+    fn null_configuration_travel_decision_vectors_hold() {
+        // The crate loads the shared harness once (`linker_parity`).
+        let vf = crate::linker_parity::decision_vectors::VectorFile::from_json(include_str!(
+            "../tests/vectors/null_configuration_travel.vectors.json"
+        ));
+        let mut harness = vf.harness();
+        harness.assert_table(
+            "travel_export",
+            |row| {
+                travel_export(
+                    row.nat("definitions") as usize,
+                    row.nat("external") as usize,
+                    row.bool("one_identity"),
+                    row.bool("summaries_agree"),
+                )
+                .as_str()
+                .to_owned()
+            },
+            |row| row.expected_str().to_owned(),
+        );
+        harness.finish();
     }
 }
