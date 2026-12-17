@@ -105,16 +105,40 @@ and the module notes) are corrected. No new follow-up.
 
 ## Files likely to conflict
 
-`docs/agents/rules/7.md` (the leak pin's history is edited by any card that
+`scripts/tests/test_gateway_lean_parity.py` (`EXEMPT_GATEWAY_RULES`), `docs/agents/rules/7.md` (the leak pin's history is edited by any card that
 moves the pin), `docs/agents/gateway.md` (generated), `docs/agents/rules/5b.md`,
 `crates/qcore-c-gateway/tests/return_refused_call_lowering.rs`.
 
+## Findings
+
+- The Python parity meta-test (`scripts/tests/test_gateway_lean_parity.py`)
+  reported rule 7's exemption from `EXEMPT_GATEWAY_RULES` as stale once the
+  rule cited `QCore.ReturnPositionEscape`. The exemption is removed (`22dd01686`):
+  rule 7 now has Lean parity for the sentence this card corrected.
+
 ## Gate
 
-Scoped card gate, `scripts/gate_scope.py --base 892c0d37b`; results in the
-hand-back (they are measured after this report is committed).
+Scoped card gate, `scripts/gate_scope.py --base 892c0d37b --out private/gate`
+on `67291a81c` (log `private/gate.log`, `private/gate/gate.json`). Its only red
+step was the Python suite's stale-exemption finding above. The fix
+(`22dd01686`) is a Python-only change, so the suite was rerun alone rather
+than rerunning the whole gate.
 
 | Command | Exit | Counts | Log |
 |---|---|---|---|
-| `gate_slot.py lean -- gate_lean.py --module QCore.ReturnPositionEscape --audit AuditReturnPositionEscape.lean` | 0 | 1 module, 1 audit, 18 theorems | `private/gate-slot/20261217T075945Z-1498136-lean.json` |
-| `gate_slot.py build -- cargo test -p qcore-c-gateway --test return_refused_call_lowering --test return_position_modeled_call` | 0 | 15 + 19 passed | `private/gate-slot/20261217T080036Z-1502415-build.json` |
+| gate: submodules | 0 | 1 submodule | `private/gate/submodules.log` |
+| gate: `cargo fmt --all -- --check` | 0 | | `private/gate/fmt.log` |
+| gate: `cargo clippy --all-targets -- -D warnings` | 0 | | `private/gate/clippy.log` |
+| gate: Lean (`gate_lean.py`, 5 modules) | 0 | 5 audits | `private/gate/lean.log` |
+| gate: `python3 -m unittest discover -s scripts/tests` | 1 | 938 run, 1 failure (rule 7 stale exemption) | `private/gate/python.log` |
+| gate: rust-suite (`run_test_binaries.py`) | 0 | 801 units, 11,538 passed, 0 failed, 27 ignored, 847 summaries | `private/gate/rust-suite/summary.json` |
+| gate: `reevaluation_probe`, `reevaluation_followup` | 0, 0 | | `private/gate/probe-*.log` |
+| gate overall | 1 | (Python step only) | `private/gate.log` |
+| rerun at `22dd01686`: `gate_slot.py short -- python3 -m unittest discover -s scripts/tests` | 0 | 938 OK | `private/python3.log` |
+| `gate_slot.py lean -- python3 scripts/check_lean_audits.py` | 0 | 695 audits | `private/lean-audits.log` |
+| Windows-target clippy (`-p qcore-c-gateway --lib`, two touched tests, `x86_64-pc-windows-msvc`) | 0 | | `private/winclippy.log` |
+| `gate_lean.py --module QCore.ReturnPositionEscape --audit AuditReturnPositionEscape.lean` | 0 | 18 theorems | `private/gate-slot/20261217T075945Z-1498136-lean.json` |
+| `cargo test -p qcore-c-gateway --test return_refused_call_lowering --test return_position_modeled_call` | 0 | 15 + 19 passed | `private/gate-slot/20261217T080036Z-1502415-build.json` |
+| LLP64 fixture scan over changed paths | 0 | 0 counted | |
+| `apply_amendments.py … --check` | 0 | | |
+| `check_report_hygiene.py` | 0 | | |
