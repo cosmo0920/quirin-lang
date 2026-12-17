@@ -8,7 +8,7 @@ triage FT-3 Batch O, effort S, area gateway, no `depends_on`).
 
 ## Increment paragraph
 
-**FQ-67 BORROWED-RESULT-SUMMARY-CONFLICT** (2026-12-17; base `f1d65b9b5`). A declared parent-borrowed result over a body whose ordinary W4 summary is neutral (a member read carries no custody) turned the body's own row `Unknown` with a `SummaryConflict`: W4 compared the declaration with the R135-3 suppression of rule 36, not with the body, while card FQ-56 had already made the mode gate read the validated derived-result route for the same pair. The defining row's conflict is now decided against that same compared summary (`summary_conflicts`), still an equality with nullability included, so it clears exactly when the route states the declared `Derived` result itself; and rule 119 gains a fourth Clang-confirmed shape, `base->field + K` for a decimal literal `K` (`MemberOffset`, classified as `Member1`), so the route publishes the borrowed result rule 13a admits for ChunkIO's `cio_file_hash` (`return (cf->map + 2);`), now declared `resource_return_borrowed_from(cf, nullable)` in `chunkio/chunk_residency.qv` and pinned at five revisions. Lean `QCore.DeclaredModeAgreement.summaryConflict` with `a_cleared_conflict_is_the_matching_derived_arm`, `a_duty_contradiction_always_conflicts` and `no_conflict_means_no_withdrawal`, tied to Rust by `the_conflict_checksum_is_pinned` (290043), and `QCore.DerivedMemberReturn.member_offset_classifies_as_member1` with three offset refusals; 693 Lean audits pass. One pinned expectation moves, as intended: `flb_output_name`'s own row in `retry_lifetime` `Unknown` (`SummaryConflict`) → `Safe`. Production rows were measured by `quirin-audit current` at Fluent Bit `da48bebb` over the defining and calling units (§5). ([report](../../reports/fq-67-borrowed-result-summary-conflict/README.md))
+**FQ-67 BORROWED-RESULT-SUMMARY-CONFLICT** (2026-12-17; base `f1d65b9b5`). A declared parent-borrowed result over a body whose ordinary W4 summary is neutral (a member read carries no custody) turned the body's own row `Unknown` with a `SummaryConflict`: W4 compared the declaration with the R135-3 suppression of rule 36, not with the body, while card FQ-56 had already made the mode gate read the validated derived-result route for the same pair. The defining row's conflict is now decided against that same compared summary (`summary_conflicts`), still an equality with nullability included, so it clears exactly when the route states the declared `Derived` result itself; and rule 119 gains a fourth Clang-confirmed shape, `base->field + K` for a decimal literal `K` (`MemberOffset`, classified as `Member1`), so the route publishes the borrowed result rule 13a admits for ChunkIO's `cio_file_hash` (`return (cf->map + 2);`), now declared `resource_return_borrowed_from(cf, nullable)` in `chunkio/chunk_residency.qv` and pinned at five revisions. Lean `QCore.DeclaredModeAgreement.summaryConflict` with `a_cleared_conflict_is_the_matching_derived_arm`, `a_duty_contradiction_always_conflicts` and `no_conflict_means_no_withdrawal`, tied to Rust by `the_conflict_checksum_is_pinned` (290043), and `QCore.DerivedMemberReturn.member_offset_classifies_as_member1` with three offset refusals; 693 Lean audits pass. One pinned expectation moves, as intended: `flb_output_name`'s own row in `retry_lifetime` `Unknown` (`SummaryConflict`) → `Safe`. On `quirin-audit current` at Fluent Bit `da48bebb` over the five defining and calling units (221 rows) one row moves: `cio_chunk_hash` Unknown → Safe, now resolving the declared `cio_file_hash`; nothing moves towards non-Safe. ([report](../../reports/fq-67-borrowed-result-summary-conflict/README.md))
 
 ## 1. The follow-up, re-verified at base
 
@@ -182,7 +182,37 @@ declared `Derived(ins, Borrowed, nullable)` exactly). Its caller stays `Safe`.
 Every other `qcore-c-gateway` test passed unchanged before the re-pin (368
 test binaries, one failure: this one).
 
-**Production.** Measurement in progress at the time of this commit: `quirin-audit current --selection` at Fluent Bit `da48bebb` over `cio_file.c`, `cio_chunk.c`, `flb_input.c`, `flb_output.c`, `flb_filter.c` ([selection](evidence/selection.json), [run.sh](scripts/run.sh), [rows.py](scripts/rows.py)), base and tip release binaries each on its own `git archive` tree. The result is recorded in a later records-only commit.
+**Production.** `quirin-audit current --selection` at Fluent Bit `da48bebb`
+(a checkout prepared under this worktree's `private/fb-da48bebb`, read only)
+over the five units that define `cio_file_hash` and `flb_input_name`/
+`flb_output_name`/`flb_filter_name` and call `cio_file_hash`
+([selection](evidence/selection.json)), with the opt-in provider selection of
+each side's own `git archive` tree and its checkers
+(`providers/package.py checkers`, exit 0 on both), one audit slot, release
+binaries built at base (`f1d65b9b5`, sha256 `4f3afda6…`) and at the
+implementation commit (`80c982b71`, sha256 `c1c446b0…`)
+([run.sh](scripts/run.sh), [rows.py](scripts/rows.py), [rows](evidence/rows.txt)):
+
+| run | started / finished (UTC) | exit | Safe / Unknown (221 rows) |
+|---|---|---:|---|
+| base | 06:06:57 / 06:40:17 | 0 | 74 / 147 |
+| tip | 06:43:40 / 08:10:05 (queued ~75 min) | 0 | 75 / 146 |
+
+**One row moved: `cio_chunk_hash` (`cio_chunk.c`) Unknown → Safe.** Its one
+base diagnostic was "call to uncontracted function `cio_file_hash`"
+(`return cio_file_hash(ch->backend);`); it now resolves through the new
+declaration. Attribution: the declaration this card adds, which the card that
+registered the follow-up withdrew because the defining row regressed. The
+`Safe` rests on that declared assumption across units (the declaration is
+validated in its own unit only); within `cio_file.c` the defining row of
+`cio_file_hash` is `Safe` at base (undeclared, inferred) and stays `Safe`
+under the declaration with no `SummaryConflict`, which is exactly the
+regression the follow-up recorded, now absent. `flb_input_name`,
+`flb_output_name` and `flb_filter_name` are `Safe` on both sides in this
+route (FQ-56 measured the same for the first two at `26af7778`); the
+fixture-level conflict this card removes did not surface on these production
+rows, so their production movement is none. No row moved towards
+non-`Safe`, and no row moved that the card does not explain.
 
 ## 6. What stays open
 
@@ -206,6 +236,14 @@ No new follow-up is registered.
   `SummaryConflict` as its only report, constraint 8). The defining row stays
   `Unknown`. This is FQ-56's stated design, not a change of it; no production
   declaration has this shape (`cio_file_hash` is declared `nullable`).
+- **Two base failures in the rust suite, outside this card.** Base
+  `f1d65b9b5` ("admit CCompilerDialect::C99") admits `-std=c99` but left two
+  tests expecting its refusal: `qcore-audit::test::clang_gap_flags::
+  i01_dialects_outside_the_seven_are_refused` (`-std=c99` in the refused
+  list) and `qcore-audit` lib `no_build::tests::
+  unknown_flags_repeats_and_bad_settings_refuse` (`AssumedConfiguration::new`
+  with `c99` expected to be an error). This card touches no `qcore-audit`
+  file. Not fixed here (scope); the integrator should land the base fix.
 - **Incident, cleaned up.** Running `quirin-audit prepare` without arguments
   to read its usage started a default prepare that cloned Fluent Bit
   `11b1abf9` into the primary checkout's `build/cycle19/` (created by that
@@ -234,4 +272,23 @@ No new follow-up is registered.
 
 Logs are under this worktree's `private/`.
 
-Recorded after the scoped gate finishes.
+| Command | Exit | Counts / log |
+|---|---|---|
+| `env.sh python3 scripts/gate_scope.py --base f1d65b9b5 --out private/gate3` at `d5035b8dd` (scoped) | stopped | fmt, clippy, provider fmt/clippy/package build, Lean (changed modules) 0; Python 938 tests OK; **rust suite 802 units, 11,528 passed, 2 failed, 27 ignored** (exit 101; the two failures are base defects, §7); provider test queued about an hour behind the audit lane and **did not run**, so the gate was stopped there; `private/gate3/` |
+| same, `private/gate` at `5510f43fc`, then `private/gate2` at `40fc83058` | stopped | Python: the new suite had no verdict lock (fixed in `40fc83058`), then `retry_lifetime` needed migration (fixed in `d5035b8dd`); each stopped before its rust suite ran |
+| `env.sh python3 scripts/gate_slot.py lean -- python3 scripts/check_lean_audits.py` | 0 | 693 Lean audits passed; `private/fq67/lean-audits.log` |
+| `gate_lean.py` for `QCore.DeclaredModeAgreement`, `QCore.DerivedMemberReturn` and their audits | 0 | 2 built, 2 audits; `private/fq67/lean1.log` |
+| `cargo clippy -p qcore-c-gateway --all-targets --target x86_64-pc-windows-msvc -- -D warnings` | 0 | `private/fq67/clippy-win.log` |
+| `cargo test -p qcore-c-gateway --no-fail-fast` (before the re-pin) | 101 | 368 targets ok, 1 failure: the re-pinned `retry_lifetime` row (§5); `/tmp/…/gw-suite.log` |
+| `cargo test -p qcore-c-gateway --test adversarial_never_safe --test retry_lifetime --test borrowed_result_summary_conflict --test loader_abi_modes` | 0 | 6 + 30 + 9 + 28 passed (after migration); `private/fq67/targeted2.log` |
+| `python3 scripts/gateway_verdicts.py sync --suite borrowed_result_summary_conflict --rule 119`, `--suite retry_lifetime --rule 8`; `check --base f1d65b9b5` | 0 / 0 / 0 | 16 and 51 cases; 57 locks, 346 gateway tests |
+| `providers/contracts.py sync` (before the pin / after) and `check` | 1 / 0 / 0 | `cio_file_hash` not pinned (expected), then clean; `private/fq67/sync2.log`, `contracts-check.log` |
+| `quirin-audit pin --crate qcore-provider-chunkio --function cio_file_hash` at 046accf6, 1a9b0d532, 26af7778, 66910c10, da48bebb | 0 each | 54 pinned; `private/fq67/pin-*.log` |
+| `cargo test --manifest-path providers/qcore-provider-chunkio/Cargo.toml` | 0 | `private/fq67/provider-chunkio.log` |
+| `quirin-audit current --selection` base / tip (§5) | 0 / 0 | `private/fq67/run-{base,tip}/` |
+| LLP64 fixture scan over the changed fixtures | 0 | 0 counted; `private/fq67/llp64.log` |
+| `apply_amendments.py --check`; `check_report_hygiene.py`; `build_docs_index.py` | 0 / 0 / 0 | |
+
+**The card is not gate-complete**: the scoped gate's rust suite ran and
+failed only on the two base defects below, and its provider-test step never
+started.
