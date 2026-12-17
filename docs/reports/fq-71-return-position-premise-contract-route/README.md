@@ -188,4 +188,21 @@ premises, as `TrackedBasesAreBound` does (constraint 28).
 
 ## 9. Gate
 
-Recorded after the scoped gate, in §9 of the records commit below.
+Measured on `f56abdc52` (implementation commit), base `ab2109b6f`, through
+`private/toolchain/env.sh`. Logs under the worktree's `private/gate/` and
+`private/fq71/`.
+
+| Command | Exit | Counts |
+|---|---|---|
+| `scripts/gate_scope.py --base ab2109b6f --out private/gate` (scoped, not `--full`) | 0 | 10 steps passed |
+| ・ submodules | 0 | 1 submodule |
+| ・ fmt | 0 | |
+| ・ clippy (5 package steps, scoped targets, `-D warnings`) | 0 | |
+| ・ lean (`check_lean_audits.py`, a proof root changed so all) | 0 | 694 audits |
+| ・ python (`unittest discover -s scripts/tests`) | 0 | 938 tests, 0 skipped |
+| ・ rust-suite (18 scoped targets incl. `adversarial_never_safe`, `return_position_contract_route`) | 0 | 18 units, 116 passed, 0 failed, 2 ignored |
+| `gate_lean.py --module QCore.ReturnPositionContractRoute --audit AuditReturnPositionContractRoute.lean` | 0 | 1 module, 1 audit, 7 theorems |
+| `cargo clippy --target x86_64-pc-windows-msvc -p qcore-c-gateway --test return_position_contract_route --test adversarial_never_safe -- -D warnings` | 0 | |
+| `llp64_fixture_scan.py --stdin` (changed files) | 0 | 0 counted, 0 found |
+| `apply_amendments.py ... --check` | 0 | retire 1, register 1 |
+| `check_report_hygiene.py` | 0 | |
