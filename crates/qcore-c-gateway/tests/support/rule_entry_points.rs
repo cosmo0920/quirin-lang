@@ -300,6 +300,8 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
         adversarial_case_ids: &[
             "stack-local-interior-return",
             "multi-formal-join-derived-return",
+            "member-offset-result-released",
+            "member-offset-multi-formal-join-released",
         ],
     },
     RuleEntryPoint {

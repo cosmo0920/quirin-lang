@@ -620,6 +620,54 @@ pub fn compared_summary(
     compared
 }
 
+/// Card **FQ-67** (`BORROWED-RESULT-SUMMARY-CONFLICT`): whether the defining
+/// function's own row records a `SummaryConflict` between `declared` and the
+/// validated ordinary summary `derived`, given the validated derived-result
+/// route's result `alternative` for the same body.
+///
+/// The comparison is the one W4 always made — the custody projections must be
+/// **equal**, nullability included — except that it is taken against
+/// [`compared_summary`], so a declared `Derived` result over an ordinary `None`
+/// result agrees exactly when the route publishes that same `Derived` result.
+/// It differs from the unrefined comparison on that one arm only: every other
+/// pair, every duty contradiction, every parameter difference and every route
+/// result that is not equal to the declaration keeps the conflict, and the
+/// absence of a route result is never read as agreement.
+///
+/// Lean `QCore.DeclaredModeAgreement.summaryConflict`, tied to the Rust test by
+/// the checksum `the_conflict_checksum_is_pinned`.
+#[must_use]
+pub fn summary_conflicts(
+    declared: &ResourceFunctionContract,
+    derived: &ResourceFunctionContract,
+    alternative: Option<ResourceReturnMode>,
+) -> bool {
+    declared.custody_projection()
+        != compared_summary(declared, derived, alternative).custody_projection()
+}
+
+/// Card **FQ-67**: the validated derived-result route's result for `name`'s
+/// body, consulted only where [`summary_conflicts`] can read it (a declared
+/// `Derived` result over an ordinary `None`) and never for a record that may
+/// have read its own declaration back (`self_dependent`, U7). Consultation is
+/// not recorded as a dependency of any row, exactly as for the mode gate.
+pub(crate) fn conflict_alternative(
+    tokens: &[Token],
+    name: &str,
+    environment: &ResourceContracts,
+    declared: &ResourceFunctionContract,
+    derived: &ResourceFunctionContract,
+    self_dependent: bool,
+) -> Option<ResourceReturnMode> {
+    if self_dependent || !alternative_consulted(declared, derived) {
+        return None;
+    }
+    crate::contract_dependencies::unrecorded(|| {
+        crate::legacy_summary::derived_result_refinement(tokens, name, environment, derived)
+    })
+    .map(|refined| refined.result)
+}
+
 /// The mode agreement decision for one translation unit.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct ModeAgreement {

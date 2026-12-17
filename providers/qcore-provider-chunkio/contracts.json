@@ -3,7 +3,7 @@
   "plugin_id": "qcore.chunkio",
   "contracts": {
     "contracts/chunkio/chunk_destructor.qv": "4dd2ba9f99a10d06892d452bc656d76dba593d264170608f59be4639715709f2",
-    "contracts/chunkio/chunk_residency.qv": "c9a3df70733667d1a2d35f9031f0097285e6e5e84eb15b913bf2034cb2033c16",
+    "contracts/chunkio/chunk_residency.qv": "356391f2e1921eee92394192735315e055f5f0b186d29deaf627c5c5ad6daf99",
     "contracts/chunkio/chunk_sizes.qv": "90bc50c332cf53b7a138e88c9dfc2c4aa30f6cf9a20640c91b0f12ba8f522dc9",
     "contracts/chunkio/constructor_failure_observation.qv": "e574334782df2ecbb35de110a7cfb464885f77ee92858097d293a9a7329ab84c",
     "contracts/chunkio/context_destructor.qv": "b70492e35d52a51c094b5cf2447b4bb62413b0c4236a26f0f8ed55a6830a18f5",

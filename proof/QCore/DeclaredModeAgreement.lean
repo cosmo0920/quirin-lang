@@ -982,4 +982,117 @@ order. -/
 theorem the_compared_checksum_is_pinned : comparedChecksum = 650708 := by
   decide
 
+/-! ### The defining row's conflict (card FQ-67, `BORROWED-RESULT-SUMMARY-CONFLICT`)
+
+W4 records a `SummaryConflict` on the defining function's own row when its
+validated summary is not the declaration's custody projection, and that makes
+the row `Unknown`. Before this card the comparison read the ordinary summary,
+so a faithful parent-borrowed accessor (`return (cf->map + 2);` under
+`resource_return_borrowed_from(cf, nullable)`) conflicted with the R135-3
+suppression of rule 36 rather than with its body, while the mode gate already
+read the compared summary. The row now reads the same compared summary, and
+the comparison stays **equality**: nullability is not erased here. -/
+
+/-- Whether the defining row records a `SummaryConflict`
+(`legacy_declared_modes::summary_conflicts`). -/
+def summaryConflict (declared derived : Contract) (alternative : Option ResultMode) : Bool :=
+  !decide (compared declared derived alternative = declared)
+
+theorem compared_none (d s : Contract) : compared d s none = s := by
+  rcases d with ⟨dp, dr⟩
+  rcases s with ⟨sp, sr⟩
+  cases dr <;> cases sr <;> simp [compared]
+
+/-- Without a route result the decision is W4's unrefined comparison. -/
+theorem summaryConflict_without_alternative (d s : Contract) :
+    summaryConflict d s none = !decide (s = d) := by
+  simp [summaryConflict, compared_none]
+
+/-- A summary equal to the declaration never conflicts. -/
+theorem an_equal_summary_never_conflicts (d : Contract) (a : Option ResultMode) :
+    summaryConflict d d a = false := by
+  simp [summaryConflict, compared_self]
+
+/-- **A cleared conflict is exactly the `derived`-over-`absent` arm with the
+route's result equal to the declaration's**: the same base formal, extent,
+nullability and `const` mark, and the ordinary summary's own parameters. Every
+other disagreement keeps its conflict; the absence of a route result is never
+read as agreement. -/
+theorem a_cleared_conflict_is_the_matching_derived_arm (d s : Contract) (a : Option ResultMode)
+    (hne : s ≠ d) (h : summaryConflict d s a = false) :
+    s.result = .absent ∧ s.parameters = d.parameters ∧
+      ∃ p e n c, d.result = .derived p e n c ∧ a = some (.derived p e n c) := by
+  have heq : compared d s a = d := by
+    simpa [summaryConflict] using h
+  have hc : compared d s a ≠ s := by
+    rw [heq]; exact fun h' => hne h'.symm
+  obtain ⟨⟨p, e, n, c, hd⟩, hs, ⟨p', e', n', c', ha⟩⟩ :=
+    compared_changes_only_a_derived_declaration_over_an_absent_result d s a hc
+  have hpar : s.parameters = d.parameters := by
+    rw [← compared_parameters d s a, heq]
+  refine ⟨hs, hpar, p, e, n, c, hd, ?_⟩
+  rcases d with ⟨dp, dr⟩
+  rcases s with ⟨sp, sr⟩
+  simp only at hd hs
+  subst hd hs ha
+  simp [compared] at heq
+  obtain ⟨_, rfl, rfl, rfl, rfl⟩ := heq
+  rfl
+
+/-- **A duty contradiction always conflicts**, whatever the route says: the
+compared summary has the ordinary summary's duties, and the declaration
+contradicts nothing of its own. -/
+theorem a_duty_contradiction_always_conflicts {d s : Contract} {r : Refusal}
+    (a : Option ResultMode) (h : contradiction d s = some r) :
+    summaryConflict d s a = true := by
+  unfold summaryConflict
+  by_cases heq : compared d s a = d
+  · have h' := contradiction_compared d s a
+    rw [heq, equality_never_contradicts, h] at h'
+    cases h'
+  · simp [heq]
+
+/-- **The row and the mode gate agree**: a row without a conflict is a row
+whose declaration the gate keeps. -/
+theorem no_conflict_means_no_withdrawal (d s : Contract) (a : Option ResultMode)
+    (h : summaryConflict d s a = false) : decision d (compared d s a) = none := by
+  have heq : compared d s a = d := by
+    simpa [summaryConflict] using h
+  rw [heq]
+  exact equality_never_withdraws d
+
+/-- Non-vacuity, `cio_file_hash` (extent index 2 is `Borrowed`): no conflict
+with the route's result, the old conflict without it, and a `nonnull`
+declaration over the route's nullable result keeps its conflict. -/
+theorem the_borrowed_offset_accessor_row_is_cleared :
+    summaryConflict ⟨[.borrowed], .derived 0 2 true false⟩ ⟨[.borrowed], .absent⟩
+        (some (.derived 0 2 true false)) = false
+      ∧ summaryConflict ⟨[.borrowed], .derived 0 2 true false⟩ ⟨[.borrowed], .absent⟩ none
+        = true
+      ∧ summaryConflict ⟨[.borrowed], .derived 0 2 false false⟩ ⟨[.borrowed], .absent⟩
+        (some (.derived 0 2 true false)) = true := by decide
+
+/-- The conflict decision over every (declared result, ordinary result,
+alternative) triple of the result domain, at one borrowed parameter. -/
+def conflictVerdicts : List Nat :=
+  refinementResultDomain.flatMap (fun d =>
+    refinementResultDomain.flatMap (fun s =>
+      alternativeDomain.map (fun a =>
+        if summaryConflict ⟨[.borrowed], d⟩ ⟨[.borrowed], s⟩ a then 1 else 0)))
+
+/-- The conflict decision's positional checksum. -/
+def conflictChecksum : Nat :=
+  (conflictVerdicts.zipIdx.map (fun (v, i) => v * (i + 1))).foldl (· + ·) 0
+
+set_option maxRecDepth 100000 in
+theorem the_conflict_domain_is_the_size_it_claims : conflictVerdicts.length = 810 := by
+  decide
+
+set_option maxRecDepth 100000 in
+/-- The two-sided tie: this number is asserted in
+`crates/qcore-c-gateway/tests/borrowed_result_summary_conflict.rs`, computed
+from `summary_conflicts` over the same domain in the same order. -/
+theorem the_conflict_checksum_is_pinned : conflictChecksum = 290043 := by
+  decide
+
 end QCore.DeclaredModeAgreement

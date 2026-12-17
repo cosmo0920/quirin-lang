@@ -1147,15 +1147,21 @@ void helper_caller(struct flb_config *config, struct flb_task *task,
             assert!(body.diagnostics.is_empty(), "{name}: {:?}", kinds(body));
         }
         // Rule 13a keeps the borrowed result (every return is a member read
-        // of `ins`); the W4 summary cannot state a derived result, so the
-        // defining row records exactly that disagreement and nothing else.
+        // of `ins`). Card FQ-67 (`BORROWED-RESULT-SUMMARY-CONFLICT`): the
+        // defining row's conflict is now taken against the validated
+        // derived-result route (rule 119), which states the declared
+        // `Derived(ins, Borrowed, nullable)` result exactly, so the row
+        // records no `SummaryConflict` and is decided `Safe`
+        // (`QCore.DeclaredModeAgreement.a_cleared_conflict_is_the_matching_derived_arm`).
+        // Before FQ-67 this row was `Unknown` with that one `SummaryConflict`.
         let accessor = function(&summary, "flb_output_name");
-        assert_eq!(accessor.status, AnalysisStatus::Unknown);
-        assert!(
-            kinds(accessor).len() == 1 && kinds(accessor)[0].starts_with("SummaryConflict"),
+        assert_eq!(
+            accessor.status,
+            AnalysisStatus::Safe,
             "{:?}",
             kinds(accessor)
         );
+        assert!(accessor.diagnostics.is_empty(), "{:?}", kinds(accessor));
         let caller = function(&summary, "helper_caller");
         assert_eq!(caller.status, AnalysisStatus::Safe, "{:?}", kinds(caller));
     }

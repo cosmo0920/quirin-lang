@@ -1279,6 +1279,21 @@ settled-leak and monotone-forget decisions amending it are audited in
    `abi-unreadable-declaration` (`LOADER-ABI-INLINE-FNPTR-DECLARATOR`,
    `LOADER-ABI-UNDECLARED`'s neighbour).
 
+**Amendment (FQ-67, `BORROWED-RESULT-SUMMARY-CONFLICT`):** the defining
+function's own `SummaryConflict` (W4, `derive_custody_summaries`) is decided
+against the same compared summary (`summary_conflicts`), so a faithful
+parent-borrowed accessor is no longer reported `Unknown` on its own row while
+its callers keep its declaration. The comparison stays an equality,
+nullability included (a `nonnull` declaration over the route's nullable result
+still conflicts); without a route result it is the unrefined comparison; a
+duty contradiction always conflicts; a cleared conflict records the compared
+summary, equal to the declaration's custody projection, as the unit's W4
+summary (rule 13g `W4` evidence), and implies the mode gate withdraws nothing.
+`QCore.DeclaredModeAgreement.a_cleared_conflict_is_the_matching_derived_arm`,
+`a_duty_contradiction_always_conflicts`, `no_conflict_means_no_withdrawal`,
+tied by `the_conflict_checksum_is_pinned`;
+[report](../reports/fq-67-borrowed-result-summary-conflict/README.md).
+
 <a id="constraint-9"></a>
 
 <!-- preserved:constraint-9:start -->
@@ -19443,6 +19458,21 @@ published in both (`tests/cross_unit_elements_released/forget_published.rs`).
     `caller_free_of_derived_member_refused`. Tests live in
     `crates/qcore-c-gateway/tests/derived_result_returned.rs`
     ([report](../reports/r135-3-derived-member-return/README.md)).
+
+**Amendment (FQ-67, `BORROWED-RESULT-SUMMARY-CONFLICT`):** a fourth shape,
+`base->field + K` (`MemberOffset`), where `K` is a bare decimal integer
+literal: the Clang AST must confirm a `BinaryOperator("+")` whose left operand
+is exactly the `Member1` shape (non-union `->` member of the base, pointer or
+decayed fixed-size scalar array) and whose right operand is an
+`IntegerLiteral`, with a pointer-typed whole. Pointer arithmetic within the
+object `base->field` names takes no custody, so it classifies and publishes
+exactly as `Member1`; a variable, suffixed, negative or subtracted offset, an
+offset of a two-hop chain or of an address, and a tracked allocation plus an
+offset stay refused. `QCore.DerivedMemberReturn.member_offset_classifies_as_member1`,
+`non_literal_offset_refused`, `non_addition_offset_refused`,
+`ordinary_cfg_refuses_member_offset`; controls in
+`crates/qcore-c-gateway/tests/borrowed_result_summary_conflict.rs`;
+[report](../reports/fq-67-borrowed-result-summary-conflict/README.md).
 
 <a id="constraint-120"></a>
 

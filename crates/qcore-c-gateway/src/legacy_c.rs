@@ -666,7 +666,7 @@ pub(crate) mod leak_witness;
 
 pub use declared_modes::{
     ModeAgreementRow, ModeOutcome, ModeRefusal, compared_summary, declared_mode_census,
-    mode_contradiction, mode_refinement, mode_withdrawal,
+    mode_contradiction, mode_refinement, mode_withdrawal, summary_conflicts,
 };
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};

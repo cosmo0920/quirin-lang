@@ -179,3 +179,12 @@ wrong about the C; it says this analysis will not apply it here. -/
 #print axioms QCore.DeclaredModeAgreement.a_mismatched_alternative_stays_withdrawn
 #print axioms QCore.DeclaredModeAgreement.the_compared_domain_is_the_size_it_claims
 #print axioms QCore.DeclaredModeAgreement.the_compared_checksum_is_pinned
+#print axioms QCore.DeclaredModeAgreement.compared_none
+#print axioms QCore.DeclaredModeAgreement.summaryConflict_without_alternative
+#print axioms QCore.DeclaredModeAgreement.an_equal_summary_never_conflicts
+#print axioms QCore.DeclaredModeAgreement.a_cleared_conflict_is_the_matching_derived_arm
+#print axioms QCore.DeclaredModeAgreement.a_duty_contradiction_always_conflicts
+#print axioms QCore.DeclaredModeAgreement.no_conflict_means_no_withdrawal
+#print axioms QCore.DeclaredModeAgreement.the_borrowed_offset_accessor_row_is_cleared
+#print axioms QCore.DeclaredModeAgreement.the_conflict_domain_is_the_size_it_claims
+#print axioms QCore.DeclaredModeAgreement.the_conflict_checksum_is_pinned
