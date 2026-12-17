@@ -2,7 +2,7 @@
 
 Card FQ-70, base `ab2109b6f`, branch
 `card/fq-70-gapo-uncast-actuals-after-later-lowering`, implementation
-`1e6bb638c`. The follow-up came from
+`1e6bb638c` (lock `31fb550e2`, format `902898d05`). The follow-up came from
 [GAPO-RETURN-CORRECTNESS](../archive/language-and-tooling/gapo-return-correctness/README.md).
 Triage: [FT-3](../ft-3-followup-triage/README.md).
 
@@ -49,7 +49,7 @@ For a chain over a still-bound `t`, rule 10u admitted
 | `crates/qcore-c-gateway/src/legacy_route_table.rs` | The statement fallback table's `ask` declines (probe state restored) an admission by every row but `uncast_value_statement` when the statement hides an unread place. |
 | `crates/qcore-c-gateway/src/legacy_c.rs` | The same guard on the statement hooks after the table (14a/14b, 41, 72, 38k, 38j, 85, 111); the new parser field `uncast_lowering`. |
 | `crates/qcore-c-gateway/src/legacy_probe_state.rs`, `tests/unit/legacy_probe_state.rs` | `uncast_lowering` classified (balanced around H-U's lowering, like `list_frames`); the pinned class list extended. |
-| `crates/qcore-c-gateway/tests/fq70_uncast_later_lowerings.rs` | Route-G controls (below). |
+| `crates/qcore-c-gateway/tests/fq70_uncast_later_lowerings.rs`, `tests/locks/fq70_uncast_later_lowerings.verdicts.lock` | Route-G controls (below), pinned by a verdict lock (15 cases, synced with `--rule 12h`). |
 | `crates/qcore-c-gateway/tests/vectors/uncast_later_lowerings.vectors.json` | Single-source decision vectors: `hides_a_place` (80), `later_keeps` (8), `read_later` (24). |
 | `crates/qcore-c-gateway/tests/fixtures/adversarial_never_safe.json`, `tests/support/rule_entry_points.rs` | Three never-Safe cases enrolled under rule 12h. |
 | `proof/QCore/UncastLaterLowerings.lean`, `proof/AuditUncastLaterLowerings.lean`, `proof/QCore/Vectors/UncastLaterLoweringsVectors.lean` (generated), `proof/QCore.lean` (generated) | Lean parity. |
@@ -137,7 +137,42 @@ narrowed to the read/unread split above.
 
 ## 5. Production measurement
 
-MEASUREMENT_PENDING
+The production route is `quirin-audit prepare --revision
+da48bebbd878116853252914d9766491449e770f --run --fb-plugin`, main's pin.
+
+Both runs used a fresh worktree-private preparation, with `providers/package.py
+checkers` run first, `--clang`/`--clangxx` set to LLVM 21, and one audit slot.
+They used two release binaries:
+
+- base: built from a `git archive` of `ab2109b6f`, sha256 `509e112c06b62958…`,
+  run 06:17Z to 07:49Z;
+- tip: built from `1e6bb638c`, sha256 `9a4b5db3ae03408e…`, run 07:51Z to
+  10:28Z, sharing the host with other cards.
+
+| | Functions | Safe | Pending | Unknown | Unsafe |
+|---|---:|---:|---:|---:|---:|
+| base | 4,634 | 920 | 52 | 3,625 | 37 |
+| tip | 4,634 | 920 | 52 | 3,625 | 37 |
+
+**No row moved.** All 4,634 functions keep the same verdict and the same
+diagnostic multiset, compared function by function
+(`resource-diagnostics.json`, sha256 `11cc23a3…` base and `52ba08f5…` tip).
+
+A lexical census of the measured tree's `src/` and `plugins/` sources agrees.
+It finds no chain of object-pointer casts at all. It finds one
+trailing-qualifier pointer view at a call actual:
+`plugins/filter_geoip2/geoip2.c:253`,
+`MMDB_aget_value(…, (const char *const *const)path)`. Its function is
+non-Safe at base and tip.
+
+The `QCORE_TYPED_PATH_PARITY` stream does not count the guard's
+declines on this route. It was requested, but the multi-process `--fb-plugin`
+route wrote only 2.3k partial rows, and none of them is a `cast-semantics-value`
+row on either binary. The pinned `eight-home` corpus route was not run: its
+inputs are not on this host.
+
+So the repair is a soundness fix that does not bind in the measured production
+code. The controls of section 4 show where it binds.
 
 ## 6. What stays open
 
@@ -174,4 +209,40 @@ the parser struct), `legacy_cast_semantics.rs`, `legacy_route_table.rs`,
 
 ## 9. Gate
 
-GATE_PENDING
+`sh private/toolchain/env.sh python3 scripts/gate_scope.py --base ab2109b6f
+--out private/gate2` at `31fb550e2` (scoped; never `--full`). Overall exit 1,
+from `fmt` only: the reformatted control tables were whitespace inside a test.
+They were fixed by `902898d05`, and `cargo fmt --all -- --check` then exited 0.
+Record: [gate.json](gate.json).
+
+| Step | Exit | Counts |
+|---|---|---|
+| submodules | 0 | 1 submodule |
+| fmt | 1, then 0 at `902898d05` | — |
+| clippy (`--all-targets -D warnings`) | 0 | — |
+| lean (`check_lean_audits.py`, whole project) | 0 | 694 audits |
+| python (`unittest discover -s scripts/tests`) | 0 | 938 tests |
+| rust-suite (`run_test_binaries.py`) | 0 | 802 units, 11,524 passed, 0 failed, 27 ignored (4,059 s) |
+| probe reevaluation_probe / reevaluation_followup | 0 / 0 | — |
+
+An earlier attempt at `1d997cc2e` (`private/gate`) found the missing verdict
+lock for the new suite (python: 3 failures in `test_gateway_verdicts`), and
+was stopped. The lock was added in `31fb550e2`.
+
+Also run:
+
+- `gate_lean.py --module QCore.UncastLaterLowerings --module
+  QCore.Vectors.UncastLaterLoweringsVectors --audit
+  AuditUncastLaterLowerings.lean`: exit 0, 1 audit, 19 theorems, `[propext]`
+  or no axioms.
+- `cargo test -p qcore-c-gateway` at `1e6bb638c`: exit 0, 371 binaries,
+  5,275 passed.
+- Windows-target `cargo clippy -p qcore-c-gateway --all-targets --target
+  x86_64-pc-windows-msvc -- -D warnings`: exit 0.
+- `gateway_verdicts.py check --base ab2109b6f`: exit 0.
+- The LLP64 fixture scan over the new test and the adversarial fixture: 0
+  counted, 0 found.
+- `apply_amendments.py --check`: exit 0.
+- `check_report_hygiene.py`: exit 0.
+
+Logs are under `private/fq70/` and `private/gate2/` in the worktree.
