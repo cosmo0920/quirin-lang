@@ -1,0 +1,5 @@
+gate_slot: build slot (builds open); stall timeout none, deadline none
+   Compiling qcore-verifier-host v0.4.0 (/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/fq-84/crates/qcore-verifier-host)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.39s
+  Executable tests/standalone_host.rs (target/debug/deps/standalone_host-358f4790223ffff5)
+gate_slot: exit 0; receipt /home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/fq-84/private/gate-slot/20261217T145558Z-734892-build.json

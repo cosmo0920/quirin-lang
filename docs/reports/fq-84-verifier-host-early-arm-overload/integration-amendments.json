@@ -1,0 +1,31 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "FQ-84",
+  "base": "482b74789",
+  "measured_tip": "2269bf4c8",
+  "profiles": [],
+  "increment_paragraph": "**FQ-84** (base `482b74789`, discharges `VERIFIER-HOST-EARLY-ARM-OVERLOAD`; [report](../../reports/fq-84-verifier-host-early-arm-overload/README.md)). The first arm of `closed_input_does_not_mask_descendant_timeout_or_accept_a_partial_request` no longer asserts a fixed `start.elapsed() < 1 s`. The overrun was the host's encoding of the 8 MiB request, outside the declared budget: on an instrumented base binary at load 52–93 on 32 CPUs the caller saw 429–1,221 ms (4 of 10 over the second) while the execution record stayed at 40 ms against the 40 ms budget. The arm now asserts the descendant's marker absent at return (causal), a `WallClockTimeout` record, and `budget ≤ wall_time_ms ≤ observed` with `wall_time_ms` below the descendant's declared 300 ms lifetime. Tip 12 of 12 at load 104–137; both mutation controls (a host 500 ms late at its deadline, a deadline at a quarter of the budget) killed. Test file only; no verdict, lock or Lean change. Registers `VERIFIER-HOST-EARLY-ARM-VACUOUS-UNDER-LOAD`.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "VERIFIER-HOST-EARLY-ARM-OVERLOAD",
+      "operation": "retire",
+      "source": "docs/reports/fq-84-verifier-host-early-arm-overload/README.md",
+      "why": "DISCHARGED by FQ-84 as the entry's DISCHARGE states (the guard derived from the declared budget; nothing raised or deleted). Measured cause: the retired `start.elapsed() < 1 s` included the host's encoding of the 8 MiB request, which precedes the execution record and the deadline; on an instrumented base binary at load1 52-93 (32 CPUs, 96 added spinners) the caller saw 429-1,221 ms, 4 of 10 over the second, while record.wall_time_ms was 40 ms in every rep. The arm now asserts: descendant marker absent when verify returns (causal); record outcome WallClockTimeout; budget_ms <= record.wall_time_ms <= the caller's observed elapsed; record.wall_time_ms < the descendant's declared 300 ms lifetime. Tip 12 of 12 at load1 104-137; mutation controls late-at-deadline (500 ms) and early-deadline (budget/4) both killed, harness and logs in the report."
+    },
+    {
+      "id": "STANDALONE-HOST-CLOSED-INPUT-LOAD",
+      "operation": "amend",
+      "source": "docs/reports/fq-84-verifier-host-early-arm-overload/README.md",
+      "text": "AMENDED (FQ-84, base 482b74789): the one-second wall-clock bound this entry names no longer exists. FQ-84 replaced it with bounds over the host's execution record (budget <= wall_time_ms <= observed, wall_time_ms < the descendant's 300 ms) plus a causal marker-at-return check, after measuring that the caller-side overrun was request encoding outside the budget (record 40 ms at every rep, load1 52-93). Tip 12 of 12 at load1 104-137. The recorded full-gate red at load ~40 did not name its failing assertion, so this entry is not retired here. DISCHARGE: retire on a full gate under sibling load in which this row is green, or name the failing assertion if it recurs."
+    },
+    {
+      "id": "VERIFIER-HOST-EARLY-ARM-VACUOUS-UNDER-LOAD",
+      "operation": "register",
+      "source": "docs/reports/fq-84-verifier-host-early-arm-overload/README.md",
+      "recorded_by": "FQ-84",
+      "title": "Under load the early arm's provider can be killed before it starts its descendant, so the arm asserts nothing about descendants",
+      "text": "Card FQ-84, instrumented base binary (the provider script wrote started.marker as its first command): at load1 ~93 on 32 CPUs, 1 of 10 reps had no started.marker when verify returned Timeout, so the 40 ms deadline killed the shell before it closed its input or forked the descendant. The test passes such a run (the outcome is a timeout either way), so a load-dependent fraction of runs of closed_input_does_not_mask_descendant_timeout_or_accept_a_partial_request's first arm does not exercise its subject. DISCHARGE: make the arm's exercise observable and load-independent (for example, the provider signals readiness through a pipe the host does not read and the test asserts the descendant existed, or the arm retries only on a demonstrably vacuous run with the retry count recorded), without adding a load-sensitive refusal; or a recorded decision that vacuous runs are acceptable with the measured rate."
+    }
+  ]
+}
