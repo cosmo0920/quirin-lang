@@ -1,0 +1,17 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "W47-CONFIGURED-READING-MULTI-COMMAND-OWNED",
+  "base": "ab2109b6f",
+  "measured_tip": "6eb1db430",
+  "profiles": [],
+  "increment_paragraph": "**FQ-72 (`W47-CONFIGURED-READING-MULTI-COMMAND-OWNED`)** (base `ab2109b6f`, measured tip `6eb1db430`; [report](../../reports/fq-72-w47-configured-reading-multi-command-own/README.md)). Rule 10p's configured census reading keeps one `-D` set per compile command of a file (`BuildConfiguration::units` is now a list per path; `loop_owner_census`'s `compile_defines` no longer intersects): a name is decided defined only when every command of the file defines it, and an owned `FLB_` name undefined only when none does, where the earlier reading used the intersection both ways and dropped an arm one command compiles. `QCore.LoopOwner` gains `decideOwned` and five audited theorems (agreement with every command, a name one command defines never decided undefined, every-command precision kept, one command reads as before, the intersection reading's `FLB_SAMPLING_BENCH` counterexample); two control tests in `loop_owner_coroutine.rs`, whose negative control fails under the intersection rule. On the configured census at the prepared Fluent Bit `1a9b0d532` export, the tip reads one more function (`sampling_tail_bench_reconcile`, `plugins/processor_sampling/sampling_tail.c:749`, under `#ifdef FLB_SAMPLING_BENCH`) and its 2 edges, no site moves, and a control database of per-file intersections reproduces the base reading byte for byte. The census is on no audit route; no verdict, lock or pin moves. Retires `W47-CONFIGURED-READING-MULTI-COMMAND-OWNED`.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "W47-CONFIGURED-READING-MULTI-COMMAND-OWNED",
+      "operation": "retire",
+      "why": "Discharged by FQ-72 (`6eb1db430`). BuildConfiguration::units (crates/qcore-c-gateway/src/thread_entry_census.rs) carries one -D set per compile command and the configured reading's MacroView takes `defined` from their intersection and `defined_by_some_unit` from their union, so an owned FLB_ name is decided undefined only when no command of the file defines it; the loop_owner_census example's compile_defines keeps every command's set. Lean: QCore.LoopOwner decideOwned with an_owned_decision_agrees_with_every_command, a_name_one_command_defines_is_never_decided_undefined, a_name_every_command_defines_is_decided_defined, one_command_reads_as_before and the_intersection_reading_drops_an_arm_a_command_compiles (AuditLoopOwner.lean). Controls: loop_owner_coroutine.rs nc_an_owned_macro_one_command_of_the_file_defines_keeps_its_arm (fails with the intersection restored) and nc_a_file_without_a_command_reads_over_every_command. Measured on the configured census at the prepared 1a9b0d532 export: +1 function (sampling_tail_bench_reconcile, sampling_tail.c:749, #ifdef FLB_SAMPLING_BENCH) and +2 edges, 0 sites, all attributed; a per-file-intersection control database reproduces the base reading byte for byte (docs/reports/fq-72-w47-configured-reading-multi-command-own/artifacts/).",
+      "source": "docs/reports/fq-72-w47-configured-reading-multi-command-own/README.md"
+    }
+  ]
+}

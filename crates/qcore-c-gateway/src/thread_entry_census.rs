@@ -448,11 +448,17 @@ pub struct InstanceFlag {
 /// owns.
 #[derive(Clone, Debug, Default)]
 pub struct BuildConfiguration {
-    /// A read `.c` file's path → the macros its compile command defines.
-    pub units: BTreeMap<String, BTreeSet<String>>,
-    /// A macro with one of these prefixes that no compile command defines
-    /// and no read file `#define`s is undefined; any other macro not defined
-    /// by the unit's command is undecided.
+    /// A read `.c` file's path → the macros each of its compile commands
+    /// defines, one set per command (a file compiled into several targets
+    /// has several). A name is defined in the file only when every command
+    /// defines it; an owned name is undefined only when none does (card
+    /// W47-CONFIGURED-READING-MULTI-COMMAND-OWNED). A path with no command
+    /// (or an empty list) is read as a file without a command.
+    pub units: BTreeMap<String, Vec<BTreeSet<String>>>,
+    /// A macro with one of these prefixes that no compile command of the
+    /// file (of any file, for a file without a command) defines and no read
+    /// file `#define`s is undefined; any other macro not defined by every
+    /// command of the unit is undecided.
     pub owned_prefixes: Vec<String>,
     /// Macros `#define`d in files the census does not read (the build's
     /// generated headers): never decided undefined.
@@ -543,6 +549,23 @@ impl MacroView<'_> {
             truth
         }
     }
+}
+
+/// The macros every one of `commands` defines, and those some one of them
+/// defines; both empty when there is no command.
+fn every_and_some<'a>(
+    mut commands: impl Iterator<Item = &'a BTreeSet<String>>,
+) -> (BTreeSet<String>, BTreeSet<String>) {
+    let Some(first) = commands.next() else {
+        return (BTreeSet::new(), BTreeSet::new());
+    };
+    commands.fold(
+        (first.clone(), first.clone()),
+        |(every, mut some), command| {
+            some.extend(command.iter().cloned());
+            (every.intersection(command).cloned().collect(), some)
+        },
+    )
 }
 
 /// The value of one conditional directive's condition, `#else` being true.
@@ -1386,22 +1409,23 @@ pub fn read_program_premised(
         .iter()
         .flat_map(|(_, undefs)| undefs.iter().cloned())
         .collect::<BTreeSet<_>>();
+    // Card W47-CONFIGURED-READING-MULTI-COMMAND-OWNED: per file, what every
+    // command defines (decides *defined*) and what some command defines
+    // (an owned name outside it is decided *undefined*); over every command,
+    // the same pair for a file without a command.
+    let per_file = configuration
+        .map(|configuration| {
+            configuration
+                .units
+                .iter()
+                .filter(|(_, commands)| !commands.is_empty())
+                .map(|(path, commands)| (path.clone(), every_and_some(commands.iter())))
+                .collect::<BTreeMap<_, _>>()
+        })
+        .unwrap_or_default();
     let (common, any_unit) = configuration.map_or_else(
         || (BTreeSet::new(), BTreeSet::new()),
-        |configuration| {
-            let mut units = configuration.units.values();
-            let common = units.next().map_or_else(BTreeSet::new, |first| {
-                units.fold(first.clone(), |acc, unit| {
-                    acc.intersection(unit).cloned().collect()
-                })
-            });
-            let any = configuration
-                .units
-                .values()
-                .flat_map(|unit| unit.iter().cloned())
-                .collect::<BTreeSet<_>>();
-            (common, any)
-        },
+        |configuration| every_and_some(configuration.units.values().flatten()),
     );
     let mut definitions = Vec::new();
     let scans = files
@@ -1409,10 +1433,10 @@ pub fn read_program_premised(
         .enumerate()
         .map(|(file, source)| {
             let view = configuration.map(|configuration| {
-                let unit = configuration.units.get(&source.path);
+                let unit = per_file.get(&source.path);
                 MacroView {
-                    defined: unit.unwrap_or(&common),
-                    defined_by_some_unit: unit.unwrap_or(&any_unit),
+                    defined: unit.map_or(&common, |(every, _)| every),
+                    defined_by_some_unit: unit.map_or(&any_unit, |(_, some)| some),
                     written: &written,
                     undefined_somewhere: &undefined_somewhere,
                     owned_prefixes: &configuration.owned_prefixes,

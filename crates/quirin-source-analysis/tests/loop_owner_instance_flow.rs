@@ -934,7 +934,7 @@ fn run_configured(fixture: &Fixture, predefined: Option<PredefinedMacros>) -> Ce
             .files
             .iter()
             .filter(|file| file.path.ends_with(".c"))
-            .map(|file| (file.path.clone(), BTreeSet::new()))
+            .map(|file| (file.path.clone(), vec![BTreeSet::new()]))
             .collect(),
         owned_prefixes: vec!["FLB_".to_owned()],
         defined_elsewhere: BTreeSet::new(),

@@ -882,6 +882,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-69-w47-condvar-join-respawn-collapse](fq-69-w47-condvar-join-respawn-collapse/README.md) | FQ-69 (`W47-CONDVAR-JOIN-RESPAWN-COLLAPSE`): a respawn of a possibly running entry is unresolved |
 
+| [fq-72-w47-configured-reading-multi-command-own](fq-72-w47-configured-reading-multi-command-own/README.md) | FQ-72: an owned macro is undefined only where no command of the file defines it |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq10-integration](fq10-integration/README.md) | FQ10-INTEGRATION: FQ-40 to FQ-44 and ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING |

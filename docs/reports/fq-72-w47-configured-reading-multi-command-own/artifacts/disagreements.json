@@ -1,0 +1,80 @@
+{
+ "plugins/processor_metrics_selector/selector.c": {
+  "commands": 2,
+  "owned_differing": [
+   "FLB_TEST_CMT_CAT_WRAP"
+  ]
+ },
+ "plugins/processor_sampling/sampling_probabilistic.c": {
+  "commands": 2,
+  "owned_differing": [
+   "FLB_HAVE_ACCEPT4",
+   "FLB_HAVE_C_TLS",
+   "FLB_HAVE_GETENTROPY",
+   "FLB_HAVE_GETENTROPY_SYS_RANDOM",
+   "FLB_HAVE_INOTIFY",
+   "FLB_HAVE_LIBBACKTRACE",
+   "FLB_HAVE_LUA",
+   "FLB_HAVE_LUAJIT",
+   "FLB_HAVE_PROXY_GO",
+   "FLB_HAVE_REGEX",
+   "FLB_HAVE_UTF8_ENCODER",
+   "FLB_SAMPLING_BENCH"
+  ]
+ },
+ "plugins/processor_sampling/sampling_span_registry.c": {
+  "commands": 2,
+  "owned_differing": [
+   "FLB_HAVE_ACCEPT4",
+   "FLB_HAVE_C_TLS",
+   "FLB_HAVE_GETENTROPY",
+   "FLB_HAVE_GETENTROPY_SYS_RANDOM",
+   "FLB_HAVE_INOTIFY",
+   "FLB_HAVE_LIBBACKTRACE",
+   "FLB_HAVE_LUA",
+   "FLB_HAVE_LUAJIT",
+   "FLB_HAVE_PROXY_GO",
+   "FLB_HAVE_REGEX",
+   "FLB_HAVE_UTF8_ENCODER",
+   "FLB_SAMPLING_BENCH"
+  ]
+ },
+ "plugins/processor_sampling/sampling_tail.c": {
+  "commands": 2,
+  "owned_differing": [
+   "FLB_HAVE_ACCEPT4",
+   "FLB_HAVE_C_TLS",
+   "FLB_HAVE_GETENTROPY",
+   "FLB_HAVE_GETENTROPY_SYS_RANDOM",
+   "FLB_HAVE_INOTIFY",
+   "FLB_HAVE_LIBBACKTRACE",
+   "FLB_HAVE_LUA",
+   "FLB_HAVE_LUAJIT",
+   "FLB_HAVE_PROXY_GO",
+   "FLB_HAVE_REGEX",
+   "FLB_HAVE_UTF8_ENCODER",
+   "FLB_SAMPLING_BENCH"
+  ]
+ },
+ "src/flb_input_ingest.c": {
+  "commands": 2,
+  "owned_differing": [
+   "FLB_CORE",
+   "FLB_DUMP_STACKTRACE"
+  ]
+ },
+ "src/flb_network.c": {
+  "commands": 2,
+  "owned_differing": [
+   "FLB_CORE",
+   "FLB_DUMP_STACKTRACE"
+  ]
+ },
+ "src/flb_pack.c": {
+  "commands": 2,
+  "owned_differing": [
+   "FLB_CORE",
+   "FLB_DUMP_STACKTRACE"
+  ]
+ }
+}

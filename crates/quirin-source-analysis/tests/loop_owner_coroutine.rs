@@ -330,7 +330,7 @@ fn configuration(defined: &[&str]) -> BuildConfiguration {
     BuildConfiguration {
         units: BTreeMap::from([(
             "src/flb_lib.c".to_owned(),
-            defined.iter().map(|name| (*name).to_owned()).collect(),
+            vec![defined.iter().map(|name| (*name).to_owned()).collect()],
         )]),
         owned_prefixes: vec!["FLB_".to_owned()],
         defined_elsewhere: BTreeSet::new(),
@@ -608,4 +608,106 @@ fn an_include_guard_closed_after_the_last_token_is_structured() {
         configured.unresolved
     );
     assert_eq!(configured.functions, vec!["split".to_owned()]);
+}
+
+/// Card W47-CONFIGURED-READING-MULTI-COMMAND-OWNED: a file's commands, one
+/// `-D` set each, as the census's compile database gives them.
+fn commands(path: &str, sets: &[&[&str]]) -> BuildConfiguration {
+    BuildConfiguration {
+        units: BTreeMap::from([(
+            path.to_owned(),
+            sets.iter()
+                .map(|set| set.iter().map(|name| (*name).to_owned()).collect())
+                .collect(),
+        )]),
+        owned_prefixes: vec!["FLB_".to_owned()],
+        defined_elsewhere: BTreeSet::new(),
+        predefined: None,
+        region_macros: None,
+    }
+}
+
+fn configured_functions(file: &CensusFile, configuration: &BuildConfiguration) -> Vec<String> {
+    qcore_c_gateway::thread_entry_census::read_program_configured(
+        std::slice::from_ref(file),
+        &FLUENT_BIT_HOPS,
+        Some(configuration),
+    )
+    .functions
+}
+
+#[test]
+fn nc_an_owned_macro_one_command_of_the_file_defines_keeps_its_arm() {
+    // The shape of `plugins/processor_sampling/sampling_tail.c`: an arm only
+    // the benchmark target's command compiles.
+    let path = "plugins/processor_sampling/sampling_tail.c";
+    let file = CensusFile {
+        path: path.into(),
+        text: "#ifdef FLB_SAMPLING_BENCH\nint bench_only(void) { return 0; }\n#else\nint \
+               plugin_only(void) { return 0; }\n#endif\nint always(void) { return 0; }\n"
+            .into(),
+    };
+    let names = |sets: &[&[&str]]| {
+        let mut functions = configured_functions(&file, &commands(path, sets));
+        functions.sort();
+        functions
+    };
+    // Negative control: the commands disagree, so neither arm is decided and
+    // both are read (the intersection reading dropped `bench_only`).
+    assert_eq!(
+        names(&[&["FLB_HAVE_LUA"], &["FLB_SAMPLING_BENCH"]]),
+        ["always", "bench_only", "plugin_only"]
+    );
+    assert_eq!(
+        names(&[&["FLB_SAMPLING_BENCH"], &[]]),
+        ["always", "bench_only", "plugin_only"]
+    );
+    // Positive controls: no command defines it, so its arm is dropped; every
+    // command defines it, so the `#else` is dropped; one command reads as
+    // before.
+    assert_eq!(names(&[&["FLB_HAVE_LUA"], &[]]), ["always", "plugin_only"]);
+    assert_eq!(names(&[&[]]), ["always", "plugin_only"]);
+    assert_eq!(
+        names(&[
+            &["FLB_SAMPLING_BENCH"],
+            &["FLB_SAMPLING_BENCH", "FLB_HAVE_LUA"]
+        ]),
+        ["always", "bench_only"]
+    );
+    // A file `#define`ing the name keeps the arm whatever the commands.
+    let written = CensusFile {
+        path: path.into(),
+        text: format!("#define FLB_SAMPLING_BENCH\n{}", file.text),
+    };
+    let mut functions = configured_functions(&written, &commands(path, &[&[], &[]]));
+    functions.sort();
+    assert_eq!(functions, ["always", "bench_only", "plugin_only"]);
+}
+
+#[test]
+fn nc_a_file_without_a_command_reads_over_every_command() {
+    // A header (no command of its own) is decided over every command of the
+    // build: one command defining the name keeps its arm; an empty command
+    // list is read as a file without a command.
+    let header = CensusFile {
+        path: "include/fluent-bit/flb_bench.h".into(),
+        text: "#ifdef FLB_SAMPLING_BENCH\nint bench_only(void) { return 0; }\n#endif\n".into(),
+    };
+    let mut configuration = commands(
+        "plugins/processor_sampling/sampling_tail.c",
+        &[&[], &["FLB_SAMPLING_BENCH"]],
+    );
+    assert_eq!(
+        configured_functions(&header, &configuration),
+        ["bench_only"]
+    );
+    configuration
+        .units
+        .insert("include/fluent-bit/flb_bench.h".to_owned(), Vec::new());
+    assert_eq!(
+        configured_functions(&header, &configuration),
+        ["bench_only"]
+    );
+    let configuration = commands("plugins/processor_sampling/sampling_tail.c", &[&[], &[]]);
+    assert!(configured_functions(&header, &configuration).is_empty());
 }
