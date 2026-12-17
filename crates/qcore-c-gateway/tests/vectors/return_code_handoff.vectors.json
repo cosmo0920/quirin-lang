@@ -1,0 +1,157 @@
+{
+  "lean_audit": "AuditReturnCodeHandOff.lean",
+  "lean_module": "QCore.ReturnCodeHandOff",
+  "module": "return_code_handoff",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "ne"
+        },
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "k"
+        },
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "c"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "touches_c"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "rest"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "converted"
+        }
+      ],
+      "lean_fn": "siteAdmitted",
+      "lean_output_type": "Bool",
+      "name": "site_admission",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "exact_ne_pass_admitted",
+          "input": {
+            "c": 0,
+            "converted": false,
+            "k": 0,
+            "ne": true,
+            "rest": false,
+            "touches_c": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "converted_ne_pass_refused",
+          "input": {
+            "c": 0,
+            "converted": true,
+            "k": 0,
+            "ne": true,
+            "rest": false,
+            "touches_c": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "exact_eq_keep_admitted",
+          "input": {
+            "c": 2,
+            "converted": false,
+            "k": 2,
+            "ne": false,
+            "rest": true,
+            "touches_c": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "converted_eq_keep_refused",
+          "input": {
+            "c": 2,
+            "converted": true,
+            "k": 2,
+            "ne": false,
+            "rest": true,
+            "touches_c": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "rest_touches_under_ne_refused",
+          "input": {
+            "c": 0,
+            "converted": false,
+            "k": 0,
+            "ne": true,
+            "rest": true,
+            "touches_c": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "other_constant_refused",
+          "input": {
+            "c": 1,
+            "converted": false,
+            "k": 0,
+            "ne": true,
+            "rest": false,
+            "touches_c": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "other_constant_converted_refused",
+          "input": {
+            "c": 1,
+            "converted": true,
+            "k": 0,
+            "ne": true,
+            "rest": false,
+            "touches_c": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "class_touches_refused",
+          "input": {
+            "c": 2,
+            "converted": false,
+            "k": 2,
+            "ne": false,
+            "rest": false,
+            "touches_c": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "class_touches_converted_refused",
+          "input": {
+            "c": 2,
+            "converted": true,
+            "k": 2,
+            "ne": false,
+            "rest": false,
+            "touches_c": true
+          }
+        }
+      ]
+    }
+  ]
+}

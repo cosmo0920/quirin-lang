@@ -47,8 +47,14 @@ becomes `|-> #absent`, the bare word rejecting.
 * **The `#absent` migration preserves meaning**
   (`the_migration_preserves_absent`, `a_bare_absent_rejects`,
   `a_function_designator_is_unchanged`).
+* **A converted result never admits** (`a_converted_result_never_admits`,
+  `a_converted_site_never_admits`): a site that stores the result through a
+  conversion (`Site::result_converted`) refuses in `check_path` and
+  `direct_admission`.
 * **Vectors.** `owner_vectors_hold` (Rust `OWNER_VECTORS`),
-  `branch_vectors_hold` (Rust `BRANCH_VECTORS`).
+  `branch_vectors_hold` (Rust `BRANCH_VECTORS`), and the single-source
+  `QCore.Vectors.ReturnCodeHandOffVectors.site_admission_vectors_hold`
+  (`siteAdmitted` against Rust `check_path` and `direct_admission`).
 -/
 
 namespace QCore.ReturnCodeHandOff
@@ -201,6 +207,22 @@ theorem an_admitted_branch_never_converts_the_result (g : Guard) (rd : Reading)
   unfold admitted at h
   simp only [Bool.and_eq_true, Bool.not_eq_true'] at h
   exact h.1.1
+
+/-- Card FQ-76 (HANDOFF-INVOKER-CONVERTED-RESULT): the admission of one site
+that compares its result with one constant `c` (whether that class names the
+object again), whether the rest does, and whether the result is stored
+through a conversion, under the guard `!=`/`==` `k`. The decision-vector
+shape the Rust binding builds for `check_path` and `direct_admission`
+(`crates/qcore-c-gateway/tests/vectors/return_code_handoff.vectors.json`). -/
+def siteAdmitted (ne : Bool) (k c : Int) (touchesC rest converted : Bool) : Bool :=
+  admitted ⟨if ne then .ne else .eq, k⟩
+    { compared := [(c, touchesC)], rest := rest, resultConverted := converted }
+
+/-- A one-class site whose result is stored through a conversion is never
+admitted, whatever its classes and guard. -/
+theorem a_converted_site_never_admits (ne : Bool) (k c : Int) (touchesC rest : Bool) :
+    siteAdmitted ne k c touchesC rest true = false :=
+  a_converted_result_never_admits _ _ rfl
 
 /-- A forwarder returns the result unchanged where it does not touch: the
 caller's reading of the forwarded value composes with the forwarder's. -/

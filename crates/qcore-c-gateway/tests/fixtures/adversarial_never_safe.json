@@ -1256,6 +1256,22 @@
         "12h",
         "QCore.UncastLaterLowerings"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "typedef enum { H_PASS, H_HANDLED, H_KEEP, H_YIELD } h_res_t; struct hop { int x; }; typedef h_res_t(h_cb_t)(void *q, struct hop *op, void *opaque); struct hop *h_dequeue(void *q); void h_destroy(struct hop *op); h_res_t not_pass_cb(void *q, struct hop *op, void *opaque) { if (op->x) return H_PASS; h_destroy(op); return H_HANDLED; } int h_converted_serve(void *q, h_cb_t *cb, void *opaque) { struct hop *op; while ((op = h_dequeue(q))) { unsigned char res = cb(q, op, opaque); if (res == H_PASS) h_destroy(op); } return 0; } int subject(void *q, void *opaque) { return h_converted_serve(q, not_pass_cb, opaque); }",
+      "contracts": "clang_gap_return_code_handoff",
+      "entry": "subject",
+      "id": "handoff-invoker-converted-result",
+      "origin": "card FQ-76 (HANDOFF-INVOKER-CONVERTED-RESULT) negative control (rule 12m check_path)",
+      "reason": "The invoker stores the callback's h_res_t result into an unsigned char before comparing it with H_PASS: the compared value is a converted one, so the classes the walk splits need not be the classes the guard `!= H_PASS` names, and rule 12m's check_path must refuse (Site::result_converted, callback-handoff-unbranched) rather than admit the hand-off.",
+      "rule_refs": [
+        "12m",
+        "QCore.ReturnCodeHandOff"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",
