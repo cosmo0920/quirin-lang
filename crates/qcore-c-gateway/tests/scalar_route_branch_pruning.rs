@@ -210,6 +210,14 @@ fn a_write_between_the_fact_and_the_test_reaches_the_test() {
         "flag++;",
         "z_set(&flag);",
         "{ int *fp = &flag; *fp = 1; }",
+        "flag += 1;",
+        "flag |= z_unknown(1);",
+        "z_unknown(flag = 1);",
+        "{ int other = 0; flag = other = 1; }",
+        "if (z_unknown(1) && (flag = 1)) { }",
+        "if (z_unknown(1)) { flag = 1; }",
+        "switch (z_unknown(1)) { case 1: flag = 1; break; default: break; }",
+        "for (int i = 0; i < z_unknown(1); i++) { flag = 1; }",
     ] {
         let run = run(&format!(
             "int flag = 0; {write} void *q = q_alloc(); if (flag) {{ q_free(q); }} q_free(q);"
@@ -235,4 +243,37 @@ fn a_write_of_the_same_fact_keeps_the_pruning() {
                    if (flag) { q_free(q); } q_free(q);");
     assert_eq!(run.status, AnalysisStatus::Safe, "{:?}", run.diagnostics);
     assert_eq!(run.double_releases(), 0, "{:?}", run.diagnostics);
+}
+
+/// The `empty_targets` arm reads "no target, not unknown" as "null". A pointer
+/// to an object with no tracked identity (a static or automatic array, a local
+/// scalar's address, a string literal) is not null, so it must never reach the
+/// state as that binding: each test keeps its non-null arm.
+#[test]
+fn a_non_null_address_is_never_a_no_target_binding() {
+    if !clang_available() {
+        return;
+    }
+    for binding in [
+        "static char buf[4]; char *p = buf;",
+        "char local[4]; char *p = local;",
+        "char local[4]; char *p = &local[0];",
+        "int x = 0; int *p = &x;",
+        "const char *p = \"abc\";",
+    ] {
+        let run = run(&format!(
+            "{binding} void *q = q_alloc(); if (p) {{ q_free(q); }} q_free(q);"
+        ));
+        assert_ne!(
+            run.status,
+            AnalysisStatus::Safe,
+            "`{binding}` then `if (p)`: {:?}",
+            run.diagnostics
+        );
+        assert!(
+            run.double_releases() >= 1,
+            "`{binding}`: {:?}",
+            run.diagnostics
+        );
+    }
 }

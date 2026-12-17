@@ -49,8 +49,13 @@ fn state_for(binding: &str) -> AbstractState {
             targets: BTreeSet::from([SITE, SITE + 1]),
             ..AbstractPointer::default()
         },
-        // `T *p = NULL;` or `int flag = 0;`: no target, not unknown.
-        "emptyTargets" => AbstractPointer::default(),
+        // `T *p = NULL;` or `int flag = 0;`: no target, not unknown, and
+        // `may_be_null` (`POINTER-EMPTY-TARGETS-INVARIANT-UNSTATED`'s
+        // invariant; the decision does not read it).
+        "emptyTargets" => AbstractPointer {
+            may_be_null: true,
+            ..AbstractPointer::default()
+        },
         "knownNonNull" => AbstractPointer {
             targets: BTreeSet::from([SITE]),
             may_be_null: false,
