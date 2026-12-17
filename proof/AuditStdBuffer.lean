@@ -13,6 +13,7 @@
 -- limitations under the License.
 
 import QCore.StdBuffer
+import QCore.Vectors.StdBufferVectors
 
 -- Card `STD-BUFFER`: `source.buffer.v1`, the `std.buffer` bundled module's
 -- owned, extent-carrying byte buffer.
@@ -76,3 +77,18 @@ import QCore.StdBuffer
 #print axioms QCore.ModuleImports.duplicate_buffer_import_is_idempotent
 #print axioms QCore.ModuleImports.the_buffer_module_is_independent_of_the_output_modules
 #print axioms QCore.ModuleImports.a_near_miss_buffer_spelling_rejects
+
+-- Card `FQ-80` (`STD-BUFFER-EXTENT-REFUSAL-COST`): the early extent gate. A
+-- refused extent at any depth closes it, an open gate bounds every
+-- materialised extent, and a body is read once whatever its count. Bound to
+-- Rust by `std_buffer_extent_gate.vectors.json`.
+#print axioms QCore.StdBuffer.declaredAll_append
+#print axioms QCore.StdBuffer.a_refused_extent_closes_the_gate
+#print axioms QCore.StdBuffer.an_open_gate_bounds_every_declared_extent
+#print axioms QCore.StdBuffer.a_body_extent_is_scanned
+#print axioms QCore.StdBuffer.the_gate_ignores_the_iteration_count
+#print axioms QCore.StdBuffer.gateTopAndLoop_exact
+#print axioms QCore.Vectors.StdBufferVectors.admits_vectors_hold
+#print axioms QCore.Vectors.StdBufferVectors.admits_vectors_count
+#print axioms QCore.Vectors.StdBufferVectors.gate_vectors_hold
+#print axioms QCore.Vectors.StdBufferVectors.gate_vectors_count

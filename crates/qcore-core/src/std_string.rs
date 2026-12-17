@@ -84,7 +84,7 @@ use crate::ownership::{self, OwnershipError, OwnershipOp};
 use crate::source_loop::LoopRefusal;
 use crate::std_buffer::{
     BufferAccess, BufferError, BufferEvaluation, BufferEvent, BufferOperand, BufferProgram,
-    BufferRun,
+    BufferRun, refused_extents_at,
 };
 use crate::std_io::{
     Level, ObservedLine, Rendering, StdIoEvent, StdIoOperand, rendered_line, rendered_text_line,
@@ -1694,6 +1694,25 @@ pub fn check_string_program_for_target(
             event: program.events.len(),
             error,
         });
+    }
+
+    // Card `FQ-80` (`STD-BUFFER-EXTENT-REFUSAL-COST`): an embedded buffer
+    // acquisition whose extent `source.buffer.v1` refuses is refused here, at
+    // any depth, before the value half materialises its bytes or a borrow
+    // clones them. The message is the buffer model's own, under this pass's
+    // code, exactly as the stepper's refusal is relayed below.
+    let mut refused = Vec::new();
+    for (index, event) in program.events.iter().enumerate() {
+        if let StringEvent::Buffer(buffer_event) = event {
+            refused_extents_at(buffer_event, index, &mut refused);
+        }
+    }
+    if !refused.is_empty() {
+        errors.extend(refused.into_iter().map(|error| StringError::Composition {
+            event: error.event(),
+            reason: error.to_string(),
+        }));
+        return Err(errors);
     }
 
     let last_use = last_view_uses(program);
