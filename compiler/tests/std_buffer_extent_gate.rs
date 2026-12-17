@@ -74,8 +74,13 @@ const LARGEST_LITERAL: &str = "2147483647";
 fn module(imports: &[&str], body: &[&str]) -> String {
     let mut source: Vec<String> = imports.iter().map(|i| format!("#import {i};")).collect();
     source.push(String::new());
-    source.push("type Packet { tag: i32, buf: bytes }".to_owned());
-    source.push(String::new());
+    // Only the buffer route reads a record declaration; `source.string.v1`
+    // refuses one it never reads (W48-QR-EXTERN-ROUTE-UNREAD-RECORD-DECLARATION),
+    // so the composed-route modules declare none.
+    if imports == BUFFER {
+        source.push("type Packet { tag: i32, buf: bytes }".to_owned());
+        source.push(String::new());
+    }
     source.push("fn main() -> unit effects { io, alloc, mut } {".to_owned());
     source.extend(body.iter().map(|line| format!("    {line}")));
     source.push("}".to_owned());
