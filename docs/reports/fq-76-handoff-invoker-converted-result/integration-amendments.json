@@ -1,0 +1,24 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "HANDOFF-INVOKER-CONVERTED-RESULT",
+  "base": "892c0d37b",
+  "measured_tip": "64e4cd88e",
+  "profiles": [],
+  "increment_paragraph": "**FQ-76 (`HANDOFF-INVOKER-CONVERTED-RESULT`)** (base `892c0d37b`, measured tip `64e4cd88e`; [report](../../reports/fq-76-handoff-invoker-converted-result/README.md)). The follow-up was already discharged in the code by the user's main commit `a5e4d39d8`. That commit made rule 12m's `check_path` refuse a site whose result is stored through a conversion. It also added the Lean `Reading.resultConverted`, `a_converted_result_never_admits`, `an_admitted_branch_never_converts_the_result` and `a_converted_direct_call_never_decides`, and the Clang test `an_invoker_that_converts_the_result_refuses`, but no report and no retirement. This card retires the follow-up and binds Rust to the Lean model, which was the missing part. A new single-source table `site_admission` (9 rows, `crates/qcore-c-gateway/tests/vectors/return_code_handoff.vectors.json`) binds `QCore.ReturnCodeHandOff.siteAdmitted` (`admitted` over one compared class, the rest and the conversion) to both `check_path` at the invoker and `direct_admission`. A new theorem, `a_converted_site_never_admits`, is audited. The converted-store invoker is enrolled as the adversarial never-Safe case `handoff-invoker-converted-result` (rule 12m now in `rule_entry_points.rs`), with the exact-store Safe pin `handoff-invoker-exact-result-12m` as its positive control. Changes are test and Lean only, and no verdict moves. Main `aa8d8b030`, which contains `a5e4d39d8`, measured the same corpus, system and slice totals as the figures recorded before the fix. Retires `HANDOFF-INVOKER-CONVERTED-RESULT` and registers `HANDOFF-BRANCH-OWNER-VECTORS-HAND-COPIED`.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "HANDOFF-INVOKER-CONVERTED-RESULT",
+      "operation": "retire",
+      "why": "Discharged in code by main `a5e4d39d8` (2026-10-16, an ancestor of the FT-3 triage base `d861b75a6`): `check_path` in crates/qcore-c-gateway/src/handoff_branch.rs refuses a step whose `Site::result_converted` is set (\"stores the result through a conversion\"). Tests: unit `check_path_refuses_a_converted_result_store`, and Clang `an_invoker_that_converts_the_result_refuses` (tests/return_code_handoff.rs, `h_converted_serve` storing h_res_t into unsigned char refuses callback-handoff-unbranched). Lean: `QCore.ReturnCodeHandOff.admitted` includes `!rd.resultConverted`, with `a_converted_result_never_admits`, `an_admitted_branch_never_converts_the_result` and `QCore.HandOffDirect.a_converted_direct_call_never_decides`, all audited. Card FQ-76 (`64e4cd88e`) adds the Rust binding: single-source `site_admission` vectors (9 rows) bind `siteAdmitted` to `check_path` and `direct_admission`. It also adds `a_converted_site_never_admits` and the adversarial case `handoff-invoker-converted-result` with the Safe pin `handoff-invoker-exact-result-12m`. Measured: the combined arbiter on main `aa8d8b030` (which contains `a5e4d39d8`) recorded corpus 938/9/3,887, system 93/4/351 and slice 52/1/347/4 Pending, the totals this follow-up recorded before the fix (0 rows predicted by examples/handoff_census.rs).",
+      "source": "docs/reports/fq-76-handoff-invoker-converted-result/README.md"
+    },
+    {
+      "id": "HANDOFF-BRANCH-OWNER-VECTORS-HAND-COPIED",
+      "operation": "register",
+      "title": "Rule 12m's BRANCH_VECTORS and OWNER_VECTORS are hand copies of the Lean vectors, compared by no test",
+      "text": "MEASURED by card FQ-76 (grep at 892c0d37b): `BRANCH_VECTORS` (crates/qcore-c-gateway/src/handoff_branch.rs, checked against `forward`) and `OWNER_VECTORS` (crates/qcore-schemas/src/handoff.rs, checked against `owner_after`) are separate lists from `QCore.ReturnCodeHandOff.branchVectors` and `ownerVectors` (checked by `decide`). No test compares the Rust and Lean lists, so a row edited on one side only goes undetected. FQ-76's `site_admission` table is single-source, but these two tables are not. DISCHARGE: move both tables into crates/qcore-c-gateway/tests/vectors/return_code_handoff.vectors.json (or a qcore-schemas vectors file for the owner table) and delete the hand copies. `branchVectors`' compared-classes field needs a generator kind for `List (Int × Bool)` in scripts/gen_decision_vectors.py.",
+      "source": "docs/reports/fq-76-handoff-invoker-converted-result/README.md"
+    }
+  ]
+}
