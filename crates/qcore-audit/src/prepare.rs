@@ -81,7 +81,7 @@ use crate::prepare_json::PyJson;
 /// Usage text of `quirin-audit prepare`.
 pub const USAGE: &str = "usage: quirin-audit prepare [--fluent-bit DIR] [--revision REV] \
 [--output DIR] [--clang PATH] [--clangxx PATH] [--cmake PATH] [--repository DIR] \
-[--build-jobs N] [--link] [--verbose] [--run [--jobs N] [--no-function-linker] [--clear-cache] [--fluent-bit-core | --fb-core | --fluent-bit-plugin | --fb-plugin] [-- CURRENT-ARGUMENTS...]]
+[--build-jobs N] [--link] [--verbose] [--run [--jobs N] [--no-function-linker] [--clear-cache] [--fluent-bit-core | --fb-core | --fluent-bit-plugin | --fb-plugin | --fb-input-plugin | --fb-output-plugin | --fb-filter-plugin | --fb-other-plugin] [-- CURRENT-ARGUMENTS...]]
        quirin-audit prepare clang-build [--fluent-bit DIR] [--revision REV] [--output DIR] \
 [--clang PATH] [--clangxx PATH] [--cmake PATH] [--repository DIR] [--build-jobs N] [--link] [--verbose]
        quirin-audit prepare monkey --fluent-bit DIR [--output DIR] [--clang PATH] \
@@ -90,9 +90,26 @@ pub const USAGE: &str = "usage: quirin-audit prepare [--fluent-bit DIR] [--revis
 /// Fluent Bit core selection wired by `--fluent-bit-core` / `--fb-core`.
 const FLUENT_BIT_CORE_SELECTION: &str = "contract/profiles/fluent-bit/core-throttle-selection.json";
 
-/// Fluent Bit plugin-lifecycle + filter_wasm / out_es / out_http selection wired
-/// by `--fluent-bit-plugin` / `--fb-plugin`.
+/// Composed Fluent Bit plugin selection (disjoint union of input, output,
+/// filter, and other plugin selections) wired by `--fluent-bit-plugin` / `--fb-plugin`.
 const FLUENT_BIT_PLUGIN_SELECTION: &str = "contract/profiles/fluent-bit/plugin-selection.json";
+
+/// Fluent Bit input plugin selection wired by `--fb-input-plugin`.
+const FLUENT_BIT_INPUT_PLUGIN_SELECTION: &str =
+    "contract/profiles/fluent-bit/plugin-input-selection.json";
+
+/// Fluent Bit output plugin selection wired by `--fb-output-plugin`.
+const FLUENT_BIT_OUTPUT_PLUGIN_SELECTION: &str =
+    "contract/profiles/fluent-bit/plugin-output-selection.json";
+
+/// Fluent Bit filter plugin selection wired by `--fb-filter-plugin`.
+const FLUENT_BIT_FILTER_PLUGIN_SELECTION: &str =
+    "contract/profiles/fluent-bit/plugin-filter-selection.json";
+
+/// Fluent Bit processor, custom, and core plugin-lifecycle selection wired by
+/// `--fb-other-plugin`.
+const FLUENT_BIT_OTHER_PLUGIN_SELECTION: &str =
+    "contract/profiles/fluent-bit/plugin-other-selection.json";
 
 /// The core and plugin presets share a library table with user checker bindings.
 const FLUENT_BIT_CORE_LIBRARY_PROVIDERS: &str =
@@ -153,6 +170,56 @@ enum Step {
     Monkey,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum CheckerPreset {
+    Core,
+    Plugin,
+    InputPlugin,
+    OutputPlugin,
+    FilterPlugin,
+    OtherPlugin,
+}
+
+impl CheckerPreset {
+    fn from_flag(flag: &str) -> Option<Self> {
+        match flag {
+            "--fluent-bit-core" | "--fb-core" => Some(Self::Core),
+            "--fluent-bit-plugin" | "--fb-plugin" => Some(Self::Plugin),
+            "--fluent-bit-input-plugin" | "--fb-input-plugin" => Some(Self::InputPlugin),
+            "--fluent-bit-output-plugin" | "--fb-output-plugin" => Some(Self::OutputPlugin),
+            "--fluent-bit-filter-plugin" | "--fb-filter-plugin" => Some(Self::FilterPlugin),
+            "--fluent-bit-other-plugin" | "--fb-other-plugin" => Some(Self::OtherPlugin),
+            _ => None,
+        }
+    }
+
+    const fn selection(self) -> &'static str {
+        match self {
+            Self::Core => FLUENT_BIT_CORE_SELECTION,
+            Self::Plugin => FLUENT_BIT_PLUGIN_SELECTION,
+            Self::InputPlugin => FLUENT_BIT_INPUT_PLUGIN_SELECTION,
+            Self::OutputPlugin => FLUENT_BIT_OUTPUT_PLUGIN_SELECTION,
+            Self::FilterPlugin => FLUENT_BIT_FILTER_PLUGIN_SELECTION,
+            Self::OtherPlugin => FLUENT_BIT_OTHER_PLUGIN_SELECTION,
+        }
+    }
+
+    const fn label(self) -> &'static str {
+        match self {
+            Self::Core => "--fluent-bit-core / --fb-core",
+            Self::Plugin => "--fluent-bit-plugin / --fb-plugin",
+            Self::InputPlugin => "--fb-input-plugin",
+            Self::OutputPlugin => "--fb-output-plugin",
+            Self::FilterPlugin => "--fluent-bit-filter-plugin / --fb-filter-plugin",
+            Self::OtherPlugin => "--fluent-bit-other-plugin / --fb-other-plugin",
+        }
+    }
+
+    const fn is_plugin(self) -> bool {
+        !matches!(self, Self::Core)
+    }
+}
+
 #[derive(Debug, Default, PartialEq)]
 struct Options {
     fluent_bit: Option<PathBuf>,
@@ -170,20 +237,13 @@ struct Options {
     verbose: bool,
     no_function_linker: bool,
     clear_cache: bool,
-    fluent_bit_core: bool,
-    fluent_bit_plugin: bool,
+    preset: Option<CheckerPreset>,
     contract_scan_mode: Option<crate::contract_revision::ContractScanMode>,
 }
 
 impl Options {
     fn checker_selection(&self) -> Option<&'static str> {
-        if self.fluent_bit_core {
-            Some(FLUENT_BIT_CORE_SELECTION)
-        } else if self.fluent_bit_plugin {
-            Some(FLUENT_BIT_PLUGIN_SELECTION)
-        } else {
-            None
-        }
+        self.preset.map(CheckerPreset::selection)
     }
 
     // Select the default `.qc` function-linker route unless the user opted out
@@ -268,37 +328,20 @@ fn parse(arguments: &[String]) -> Result<(Step, Options), String> {
             index += 1;
             continue;
         }
-        if flag == "--fluent-bit-core" || flag == "--fb-core" {
+        if let Some(preset) = CheckerPreset::from_flag(flag) {
             if step != Step::All {
                 return Err(format!("{flag} applies to `prepare --run`\n{USAGE}"));
             }
-            if options.fluent_bit_core {
-                return Err(format!("{flag} is given twice"));
+            if let Some(existing) = options.preset {
+                if existing == preset {
+                    return Err(format!("{flag} is given twice"));
+                }
+                return Err(format!(
+                    "{flag} cannot be combined with {}",
+                    existing.label()
+                ));
             }
-            if options.fluent_bit_plugin {
-                return Err(
-                    "--fluent-bit-core / --fb-core cannot be combined with --fluent-bit-plugin / --fb-plugin"
-                        .into(),
-                );
-            }
-            options.fluent_bit_core = true;
-            index += 1;
-            continue;
-        }
-        if flag == "--fluent-bit-plugin" || flag == "--fb-plugin" {
-            if step != Step::All {
-                return Err(format!("{flag} applies to `prepare --run`\n{USAGE}"));
-            }
-            if options.fluent_bit_plugin {
-                return Err(format!("{flag} is given twice"));
-            }
-            if options.fluent_bit_core {
-                return Err(
-                    "--fluent-bit-plugin / --fb-plugin cannot be combined with --fluent-bit-core / --fb-core"
-                        .into(),
-                );
-            }
-            options.fluent_bit_plugin = true;
+            options.preset = Some(preset);
             index += 1;
             continue;
         }
@@ -371,15 +414,13 @@ fn parse(arguments: &[String]) -> Result<(Step, Options), String> {
     if options.no_function_linker && !options.run {
         return Err("--no-function-linker controls the chained audit; it needs --run".into());
     }
-    if options.fluent_bit_core && !options.run {
-        return Err(
-            "--fluent-bit-core / --fb-core controls the chained audit; it needs --run".into(),
-        );
-    }
-    if options.fluent_bit_plugin && !options.run {
-        return Err(
-            "--fluent-bit-plugin / --fb-plugin controls the chained audit; it needs --run".into(),
-        );
+    if let Some(preset) = options.preset
+        && !options.run
+    {
+        return Err(format!(
+            "{} controls the chained audit; it needs --run",
+            preset.label()
+        ));
     }
     if step == Step::Monkey && options.fluent_bit.is_none() {
         return Err(format!(
@@ -1283,8 +1324,8 @@ fn prepare_all(
         },
         "run": {
             "requested": options.run,
-            "fluent_bit_core": options.fluent_bit_core,
-            "fluent_bit_plugin": options.fluent_bit_plugin,
+            "fluent_bit_core": options.preset == Some(CheckerPreset::Core),
+            "fluent_bit_plugin": options.preset.is_some_and(CheckerPreset::is_plugin),
             "current_argv": options.run.then(|| current.clone()),
             "QCORE_CLANG": audit_clang,
         },
@@ -1856,17 +1897,16 @@ mod tests {
         assert!(options.link);
         assert_eq!(options.build_jobs, Some(6));
         assert!(parse(&args(&["--link", "--run"])).unwrap().1.link);
-        assert!(
+        assert_eq!(
             parse(&args(&["--run", "--fluent-bit-core"]))
                 .unwrap()
                 .1
-                .fluent_bit_core
+                .preset,
+            Some(CheckerPreset::Core)
         );
-        assert!(
-            parse(&args(&["--run", "--fb-core"]))
-                .unwrap()
-                .1
-                .fluent_bit_core
+        assert_eq!(
+            parse(&args(&["--run", "--fb-core"])).unwrap().1.preset,
+            Some(CheckerPreset::Core)
         );
         for misuse in [
             &["monkey", "--fluent-bit", "x", "--link"][..],
@@ -1909,6 +1949,10 @@ mod tests {
             ("--fluent-bit-core", FLUENT_BIT_CORE_SELECTION),
             ("--fb-plugin", FLUENT_BIT_PLUGIN_SELECTION),
             ("--fluent-bit-plugin", FLUENT_BIT_PLUGIN_SELECTION),
+            ("--fb-input-plugin", FLUENT_BIT_INPUT_PLUGIN_SELECTION),
+            ("--fb-output-plugin", FLUENT_BIT_OUTPUT_PLUGIN_SELECTION),
+            ("--fb-filter-plugin", FLUENT_BIT_FILTER_PLUGIN_SELECTION),
+            ("--fb-other-plugin", FLUENT_BIT_OTHER_PLUGIN_SELECTION),
         ] {
             let options = parse(&args(&[
                 "--run",
@@ -2070,20 +2114,65 @@ mod tests {
             .unwrap()
             .parent()
             .unwrap();
-        for flag in ["--fluent-bit-plugin", "--fb-plugin"] {
+        for (flag, expected_preset) in [
+            ("--fluent-bit-plugin", CheckerPreset::Plugin),
+            ("--fb-plugin", CheckerPreset::Plugin),
+            ("--fb-input-plugin", CheckerPreset::InputPlugin),
+            ("--fb-output-plugin", CheckerPreset::OutputPlugin),
+            ("--fb-filter-plugin", CheckerPreset::FilterPlugin),
+            ("--fb-other-plugin", CheckerPreset::OtherPlugin),
+        ] {
             let (step, options) = parse(&args(&["--run", flag])).unwrap();
             assert_eq!(step, Step::All);
-            assert!(options.fluent_bit_plugin);
-            assert!(!options.fluent_bit_core);
+            assert_eq!(options.preset, Some(expected_preset));
         }
         assert!(parse(&args(&["--fb-plugin"])).is_err());
+        assert!(parse(&args(&["--fb-input-plugin"])).is_err());
+        assert!(parse(&args(&["--fb-output-plugin"])).is_err());
+        assert!(parse(&args(&["--fb-filter-plugin"])).is_err());
+        assert!(parse(&args(&["--fb-other-plugin"])).is_err());
         assert!(parse(&args(&["--run", "--fb-core", "--fb-plugin"])).is_err());
         assert!(parse(&args(&["--run", "--fb-plugin", "--fb-core"])).is_err());
         assert!(parse(&args(&["--run", "--fb-plugin", "--fluent-bit-plugin"])).is_err());
+        assert!(parse(&args(&["--run", "--fb-input-plugin", "--fb-output-plugin"])).is_err());
 
+        // Verify the 4 split selections form a strict disjoint partition whose
+        // union equals the composed plugin-selection.json (`--fb-plugin`).
+        let split_selections = [
+            FLUENT_BIT_INPUT_PLUGIN_SELECTION,
+            FLUENT_BIT_OUTPUT_PLUGIN_SELECTION,
+            FLUENT_BIT_FILTER_PLUGIN_SELECTION,
+            FLUENT_BIT_OTHER_PLUGIN_SELECTION,
+        ];
+        let mut union = std::collections::BTreeSet::new();
+        for path in split_selections {
+            let split = crate::unit_selection::UnitSelection::load(&root.join(path))
+                .unwrap_or_else(|e| panic!("{path} must parse: {e}"));
+            let files: std::collections::BTreeSet<_> = split
+                .groups
+                .iter()
+                .flat_map(|g| g.files.iter().cloned())
+                .collect();
+            assert!(!files.is_empty(), "{path} must not be empty");
+            for file in files {
+                assert!(
+                    union.insert(file.clone()),
+                    "duplicate file {file} across split plugin selections"
+                );
+            }
+        }
         let selection =
             crate::unit_selection::UnitSelection::load(&root.join(FLUENT_BIT_PLUGIN_SELECTION))
                 .expect("plugin-selection.json must parse");
+        let composed: std::collections::BTreeSet<_> = selection
+            .groups
+            .iter()
+            .flat_map(|g| g.files.iter().cloned())
+            .collect();
+        assert_eq!(
+            composed, union,
+            "plugin-selection.json must be the exact disjoint union of the 4 split selections"
+        );
         assert_eq!(selection.name, "fluent-bit-plugin");
         for required_file in [
             "src/flb_filter.c",
