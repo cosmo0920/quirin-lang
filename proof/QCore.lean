@@ -731,6 +731,7 @@ import QCore.TypedefAliasActual
 import QCore.TypedefAliasMemberAddress
 import QCore.TypedefProjection
 import QCore.TypedefScalarElement
+import QCore.UncastLaterLowerings
 import QCore.UncastReturnAttribution
 import QCore.UncheckedLinkage
 import QCore.UncontractedAccessAttribution
@@ -798,6 +799,7 @@ import QCore.Vectors.TypeQueryAndScalarForgetVectors
 import QCore.Vectors.TypedActualCastSizeofVectors
 import QCore.Vectors.TypedefAliasActualVectors
 import QCore.Vectors.TypedefAliasMemberAddressVectors
+import QCore.Vectors.UncastLaterLoweringsVectors
 import QCore.Vectors.UnsanctionedStoreSinkVectors
 import QCore.Vectors.UntrackedMemberStoreVectors
 import QCore.Vectors.ValueConnectivesVectors

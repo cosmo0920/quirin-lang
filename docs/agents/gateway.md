@@ -6639,6 +6639,42 @@ own anchor here.
     `an_unclassified_pointee_is_never_removed`,
     `the_narrowed_table_refines_round_3`);
     [report](../reports/r12h-narrow-place-view/README.md).
+    **AMENDED (FQ-70, `GAPO-UNCAST-ACTUALS-AFTER-LATER-LOWERINGS`):** hook
+    H-U0 was asked only of a statement's first classification and read one
+    cast only. (1) **A chain of views is its place.** An object view
+    (`byte-view`, `typed-view`, `punned-view`, `qualifier`, no
+    `volatile`/`_Atomic` result) whose operand is itself a chain of object
+    views of a place (`(char *)(void *) t`, `(char *)((void *) t)`) hides
+    that place (`hides_a_place`, a superset of H-U0's one-cast set); H-U0 and
+    rule 15z's returned-call re-read remove the whole chain, and their
+    lexical pre-test reads any parenthesised pointer type group before an
+    operand (`(char * const) t` spells no `* )`). (2) **A later route never
+    admits a hidden place.** Every statement fallback but hook H-U itself
+    (W43, W44, 10s, 11b, 10u, 10y, 10z, 11g, 11f, 11i, 11u, 11w) and every
+    statement hook after the table (14a/14b, 41, 72, 38k, 38j, 85, 111)
+    re-classifies a statement after its first classification; its admission
+    is declined (probe state restored, `later-route-declined` parity row) when
+    the statement's Clang node holds a hidden place no later route reads
+    (`read_by_later_routes_decision`: a member-chain view at a call actual is
+    read by W44's FL-05 typed reader, a one-cast view at a variadic tail by
+    rule 12g's tail reader, a one-cast view of a plain name whose spelling
+    rule 12y's `cast_place` reads by the lexical classifier; a chain of views
+    over a plain name and an unreadable type group by none). Hook H-U, asked
+    last, then lowers the uncast statement, and keeps the refusal where a
+    hidden place it does not remove remains (`uncast-hidden-kept`). With no
+    unique Clang node and a pointer cast spelled, the statement counts as
+    hiding a place. Before the card `q_free((void *) t); cg_pair((char *)(void
+    *) t, r->code + 1);` was `Safe` through W44, and the same use one cast
+    chain deep, or through `(char * const) t`, through the first
+    classification. **Do not** admit a re-classified statement that hides a
+    place no route read. `QCore.UncastLaterLowerings`
+    (`chain_preserves_identity`, `one_cast_is_a_hidden_place`,
+    `a_hidden_place_is_never_admitted_later`,
+    `the_guard_only_removes_admissions`,
+    `hu_never_lowers_a_kept_hidden_place`,
+    `a_chain_of_name_views_is_never_read_later` and eight more), bound by
+    `tests/vectors/uncast_later_lowerings.vectors.json`;
+    [report](../reports/fq-70-gapo-uncast-actuals-after-later-lowering/README.md).
 
 <a id="constraint-12i"></a>
 

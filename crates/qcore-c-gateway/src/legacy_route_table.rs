@@ -95,7 +95,6 @@ pub(super) struct StatementFallback {
     /// test and the `route-census` stream use.
     pub(super) rule: &'static str,
     /// The parser route the row asks (the registry's `route`).
-    #[cfg_attr(not(test), allow(dead_code))]
     pub(super) route: &'static str,
     clears_origins: bool,
     ask: for<'p, 'q> fn(&mut Parser<'p>, &StatementAsk<'q, 'p>) -> Option<Statement>,
@@ -109,7 +108,22 @@ impl RulePackage for StatementFallback {
 
 impl<'p> package::StatementFallback<Parser<'p>> for StatementFallback {
     fn ask(&self, host: &mut Parser<'p>, query: &StatementAsk<'_, 'p>) -> Answer<Statement> {
-        Answer::from_option((self.ask)(host, query))
+        // Card FQ-70 (rule 12h, amended): a fallback that re-classifies the
+        // statement after its first classification is declined where the
+        // statement hides a place behind a cast hook H-U0 was not asked of;
+        // hook H-U itself (the last row) removes those casts.
+        if self.route == "uncast_value_statement" {
+            return Answer::from_option((self.ask)(host, query));
+        }
+        let before = host.probe_state();
+        let lowered = (self.ask)(host, query);
+        Answer::from_option(host.unless_a_hidden_place(
+            self.route,
+            query.tokens,
+            query.line,
+            &before,
+            lowered,
+        ))
     }
 }
 

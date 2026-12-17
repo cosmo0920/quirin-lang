@@ -157,6 +157,10 @@ pub(super) const PARSER_FIELDS: &[(&str, FieldClass)] = &[
     // Card CG10-OWNED-OUT-PARAMETER-MEMBER-SLOT (rule 72).
     ("owned_out_body_start", FieldClass::FunctionFact),
     ("owned_out_roots", FieldClass::LazyCache),
+    // Card FQ-70 (rule 12h): set and reset by hook H-U around its own
+    // lowering (balanced, never left set); a probe inside that lowering
+    // leaves it as it found it.
+    ("uncast_lowering", FieldClass::MonotoneFact),
 ];
 
 /// The fields [`ParserProbeState`] carries, in its declaration order.
@@ -276,6 +280,8 @@ impl Parser<'_> {
             // immutable reading of the body.
             owned_out_body_start: _,
             owned_out_roots: _,
+            // Card FQ-70: balanced around hook H-U's lowering.
+            uncast_lowering: _,
         } = self;
         ParserProbeState {
             cursor: *cursor,
