@@ -48,11 +48,26 @@ fn run(statements: &str) -> clang_gap::G {
 /// to W44 (BEFORE `Safe`); and the same use behind an alias, which leaves the
 /// statement to the later routes (BEFORE `Unknown`). None is `Safe` now.
 const RELEASED: &[(&str, &str)] = &[
-    ("chain_first_classification", "q_free((void *) t); cg_pair((char *)(void *) t, 1);"),
-    ("parenthesised_chain", "q_free((void *) t); cg_pair((char *)((void *) t), 1);"),
-    ("qualified_pointer_view", "q_free((void *) t); cg_pair((char * const) t, 1);"),
-    ("chain_w44", "q_free((void *) t); cg_pair((char *)(void *) t, r->code + 1);"),
-    ("chain_alias_released", "struct T *u = t; q_free(u); cg_pair((char *)(void *) t, 1);"),
+    (
+        "chain_first_classification",
+        "q_free((void *) t); cg_pair((char *)(void *) t, 1);",
+    ),
+    (
+        "parenthesised_chain",
+        "q_free((void *) t); cg_pair((char *)((void *) t), 1);",
+    ),
+    (
+        "qualified_pointer_view",
+        "q_free((void *) t); cg_pair((char * const) t, 1);",
+    ),
+    (
+        "chain_w44",
+        "q_free((void *) t); cg_pair((char *)(void *) t, r->code + 1);",
+    ),
+    (
+        "chain_alias_released",
+        "struct T *u = t; q_free(u); cg_pair((char *)(void *) t, 1);",
+    ),
     (
         "chain_alias_released_w44",
         "struct T *u = t; q_free(u); cg_pair((char *)(void *) t, r->code + 1);",
@@ -62,12 +77,30 @@ const RELEASED: &[(&str, &str)] = &[
 /// Controls: the same calls over a live place stay `Safe` (BEFORE `Safe`),
 /// whichever route lowers them.
 const LIVE: &[(&str, &str)] = &[
-    ("one_cast_first_classification", "cg_pair((void *) t, 1); q_free(t);"),
-    ("qualified_pointer_view_live", "cg_pair((char * const) t, 1); q_free(t);"),
-    ("one_cast_w44", "cg_pair((void *) t, r->code + 1); q_free(t);"),
-    ("one_cast_nested_call_sibling", "cg_pair((void *) t, r_borrow_code(r)); q_free(t);"),
-    ("one_cast_nested_call", "cg_sink(r_borrow_code((void *) t)); q_free(t);"),
-    ("member_view_w44", "cg_pair((void *) r->t, r->code + 1); q_free(t);"),
+    (
+        "one_cast_first_classification",
+        "cg_pair((void *) t, 1); q_free(t);",
+    ),
+    (
+        "qualified_pointer_view_live",
+        "cg_pair((char * const) t, 1); q_free(t);",
+    ),
+    (
+        "one_cast_w44",
+        "cg_pair((void *) t, r->code + 1); q_free(t);",
+    ),
+    (
+        "one_cast_nested_call_sibling",
+        "cg_pair((void *) t, r_borrow_code(r)); q_free(t);",
+    ),
+    (
+        "one_cast_nested_call",
+        "cg_sink(r_borrow_code((void *) t)); q_free(t);",
+    ),
+    (
+        "member_view_w44",
+        "cg_pair((void *) r->t, r->code + 1); q_free(t);",
+    ),
     ("chain_release", "q_free((char *)(void *) t);"),
 ];
 
