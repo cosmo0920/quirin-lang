@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/fq19 (FQ-76, FQ-77, FQ-75, FQ-78, FQ-79). USER DIRECTION 2026-12-13: \"launch one card per remaining named follow-up\". Merged with --no-ff onto main 0be5d30d6; conflicts only in appended adversarial_never_safe.json cases (merged by id; 78 on main, 84 after), the unioned rule_entry_points.rs list and generated files (regenerated); no integration fix commit. Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on 7e16d1fe3 (raw record private/fq19-gates/full/gate.json): Rust 810 units, 11633 passed, 0 failed, 27 ignored; fmt, Clippy, submodules and both reevaluation examples exit 0; Lean 702 audits; provider fmt, Clippy, package build/verify-all/verify exit 0; provider tests 231 passed, 0 failed, 1 ignored (82 summaries); Python 938 tests with only the expected Lean-count matrix failure, rerun on the records tip with QUIRIN_LANDING_GATE=1 after regenerating the matrix. FQ-75, FQ-76 and FQ-79 card gates never ran their rust-suite (slot queue); FQ-77 and FQ-78 card gates failed only on the seven tests broken by main's fa88eb594 and fixed on main by FIX-SCALAR-FLAG-LOOP-REPLAY; all covered by this gate. land.py publish is owed.",
+  "workspace_tests": 11633,
+  "provider_tests": 231,
+  "python_evidence_validator_tests": 938,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate on 7e16d1fe3 (base 56f0bf31b): Rust 11633 passed, 0 failed, 27 ignored; providers 231 passed, 0 failed, 1 ignored; Lean 702 audits; Python 938 with the expected Lean-count matrix failure, rerun after matrix regeneration; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 702
+}

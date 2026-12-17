@@ -930,6 +930,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq18-integration](fq18-integration/README.md) | FQ18-INTEGRATION: FQ-67, FQ-70, FQ-71, FQ-73, FQ-74 and the scalar-flag loop replay fix |
 
+| [fq19-integration](fq19-integration/README.md) | FQ19-INTEGRATION: FQ-75, FQ-76, FQ-77, FQ-78 and FQ-79 |
+
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |
 
 | [fq3-integration](fq3-integration/README.md) | FQ3-INTEGRATION: five named follow-ups (FQ batch 3) |
