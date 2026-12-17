@@ -876,6 +876,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-65-release-site-premises-partially-instrume](fq-65-release-site-premises-partially-instrume/README.md) | FQ-65: RELEASE-SITE-PREMISES-PARTIALLY-INSTRUMENTED |
 
+| [fq-66-w45-tsan-quiet-wait-enforced-behavioural](fq-66-w45-tsan-quiet-wait-enforced-behavioural/README.md) | FQ-66 (`W45-TSAN-QUIET-WAIT-ENFORCED-BEHAVIOURALLY`): a shape check for quiet TSan waits |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq10-integration](fq10-integration/README.md) | FQ10-INTEGRATION: FQ-40 to FQ-44 and ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING |
