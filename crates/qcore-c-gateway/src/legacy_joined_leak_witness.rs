@@ -59,9 +59,10 @@
 //! published leak already rests on (the analyzer's path-feasibility reading:
 //! every CFG edge an edge refinement does not prove infeasible is taken, and a
 //! `LIVE` bit at the exit is the may-evidence `report_leaks` publishes), plus
-//! that the replay is the work list's (checked under `debug_assertions`: the
-//! uncut replay must reproduce the settled states exactly). Nothing becomes
-//! `Safe`.
+//! that the replay is the work list's (the uncut replay must reproduce the
+//! settled states exactly: asserted under `debug_assertions`, and since card
+//! FIX-SCALAR-FLAG-LOOP-REPLAY checked in every build, where a disagreement
+//! withdraws every candidate). Nothing becomes `Safe`.
 //!
 //! Card **SETTLED-LEAK-OTHER-REFUSAL-SCHEDULE** extends the candidates to
 //! every refusal kind. A refused hand-on, test, re-acquisition or escape marks
@@ -95,7 +96,8 @@ use super::{
     AbstractState, EntryCustody, LIVE, LegacyCfg, LegacyDiagnostic, LegacyDiagnosticKind,
     NodeAliasFacts, PointerRefinement, TransferContext, field_link_join_route,
     instruction_produced_sites, is_path_poisoning, joined_provenance, loop_generations_route,
-    refine_collection_edge, refine_edge, refused_operands, refused_test, transfer,
+    refine_collection_edge, refine_edge, refine_nonzero_flag_edge, refused_operands, refused_test,
+    transfer, update_nonzero_scalar_flags,
 };
 
 /// The decision (`QCore.SettledLeakJoined.publishes`): a held report is
@@ -166,8 +168,13 @@ impl Replay<'_, '_> {
         let conditional_release =
             joined_provenance::release_site(node, &state, &self.joined[node_id]);
         let handed = refused_operands::read_sites(&state, &cfg.publications.line_reads, node);
+        let handed_interior =
+            refused_operands::read_interior(&state, &cfg.publications.line_reads, node);
         // Card R130-CFL-ARENA-EXT (rule 111): as in the work list.
         let watched = super::owned_unless::watch(&state);
+        // Card FIX-SCALAR-FLAG-LOOP-REPLAY: the scalar-flag correlation the
+        // work list tracks, read from the same post-shift state.
+        let before_nonzero = state.nonzero_scalars.clone();
         let mut output = transfer(
             &cfg.function,
             node,
@@ -177,9 +184,17 @@ impl Replay<'_, '_> {
             &self.alias[node_id],
             &mut local,
         );
+        update_nonzero_scalar_flags(
+            node_id,
+            node,
+            &cfg.nonzero_scalar_writes,
+            &before_nonzero,
+            &mut output,
+        );
         super::owned_unless::after_node(&cfg.function, node.line, watched, &mut output, &mut local);
         joined_provenance::finish_release(conditional_release, &mut output, &local);
         refused_operands::apply(&mut output, &handed, &local);
+        refused_operands::apply_interior(&mut output, &handed_interior, &local);
         loop_generations_route::settle_refused(&shifted, &mut output, &local);
         field_link_join_route::prune(&mut output);
         output.unmodeled |= local.iter().any(is_path_poisoning);
@@ -196,6 +211,8 @@ impl Replay<'_, '_> {
                     &mut edge_output,
                     &context.correlated_prunes,
                 );
+                // Card FIX-SCALAR-FLAG-LOOP-REPLAY: as the work list.
+                refine_nonzero_flag_edge(&node.instruction, edge, &mut edge_output);
                 if let Some((_, refinement)) = refine_edge(
                     &node.instruction,
                     edge,
@@ -458,10 +475,16 @@ pub(super) fn settle(
     if candidates.is_empty() {
         return;
     }
-    debug_assert!(
-        replay.fixed_point(None) == settled,
-        "the replay must reproduce the custody work list"
-    );
+    // Premise (P3): the replay is the work list. Under `debug_assertions` a
+    // disagreement fails the suite; in every build it withdraws every
+    // candidate (card FIX-SCALAR-FLAG-LOOP-REPLAY), so no leak is settled
+    // from a state the work list never reached. A withdrawn candidate sits
+    // beside an `Unknown` or `Pending` leaf, so the row is never `Safe`.
+    let agrees = replay.fixed_point(None) == settled;
+    debug_assert!(agrees, "the replay must reproduce the custody work list");
+    if !agrees {
+        return;
+    }
     let mut restricted = BTreeMap::<usize, Vec<Option<Step>>>::new();
     let mut reports = BTreeSet::new();
     for &(exit, site) in candidates {

@@ -1,0 +1,27 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "FIX-SCALAR-FLAG-LOOP-REPLAY",
+  "base": "482b74789",
+  "measured_tip": "c2447499e",
+  "profiles": [],
+  "increment_paragraph": "**FIX-SCALAR-FLAG-LOOP-REPLAY** (base `482b74789`, implementation commit `c2447499e`; [report](../../reports/fix-scalar-flag-loop-replay/README.md)). Regression fix for `fa88eb594`: rule 84's leak-witness replay (`legacy_joined_leak_witness::Replay::step`) now applies the work list's scalar-flag correlation (`update_nonzero_scalar_flags` after the transfer, `refine_nonzero_flag_edge` on each edge) and `bf3bc6e91`'s `refused_operands::apply_interior`, so its uncut fixed point reproduces the settled states again; the `debug_assertions` check in `settle` had fired on seven tests (`contextual_recursion` x2, `handoff_direct_call`, `nullable_lazy_constructor`, `parenthesised_callee`, `relational_postconditions`, `qcore-audit` `no_build_cli`), and release builds settled leaks from the divergent replay. `settle` now checks premise P3 in every build and withdraws every candidate when it fails (each sits beside an `Unknown` or `Pending` leaf; never `Safe`); rule 84's text says so. New locked suite `scalar_flag_loop_replay` (6 cases; two rows panicked before the fix and are `Unknown`, controls `Unsafe` and `Safe`). No pinned verdict moves; no Lean change (the work list and the decision are unchanged; a withdrawal is `publishes true false`). Discharges `FQ78-SCALAR-FLAG-LOOP-REPLAY-ASSERT` (registered by the unlanded FQ-78; not retired here).",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "LEAK-WITNESS-CENSUS-REPLAY-DRIFT",
+      "operation": "register",
+      "title": "The leak-witness census replay lacks the work list's newer hooks",
+      "text": "crates/qcore-c-gateway/src/legacy_leak_witness.rs (W44-LEAK-PIN-AUDIT census, behind the off-by-default indirect-census feature) says it re-runs each node's transfer and edge refinement exactly as the work list does, but it lacks update_nonzero_scalar_flags and refine_nonzero_flag_edge (fa88eb594), refused_operands::apply_interior (bf3bc6e91) and descriptor_cells_route::refine_protocol, so its witnesses can be computed over states the work list never reached. It decides no verdict. DISCHARGE: mirror the hooks (or share one step function with legacy_joined_leak_witness::Replay::step) and assert agreement with the settled states as rule 84's replay does.",
+      "source": "docs/reports/fix-scalar-flag-loop-replay/README.md",
+      "recorded_by": "FIX-SCALAR-FLAG-LOOP-REPLAY"
+    },
+    {
+      "id": "SCALAR-FLAG-ACQUIRE-BEFORE-FLAG-WRITE",
+      "operation": "register",
+      "title": "A flag written after the acquisition on the same path is not correlated with the site",
+      "text": "update_nonzero_scalar_flags (crates/qcore-c-gateway/src/legacy_transfer.rs, fa88eb594) records a site's guaranteed non-zero flags from the state before its acquiring node, so `void *h = 0; for (; n > 0; n--) { if (n == 2) { h = k_alloc(8); found = 1; break; } } if (found) k_free(h);` (k_* surface of resource_kinds_generic.qv) reads Unsafe with Leak@0 although every path that acquires h sets found and releases it: a provisional Unsafe, observed by card FIX-SCALAR-FLAG-LOOP-REPLAY with and without its fix; its status at bf3bc6e91 was not measured. DISCHARGE: extend the correlation soundly to a non-zero write that follows the acquisition on every path where the site is live (with a Lean model of the site-flag invariant), or record the shape as an accepted precision boundary with a pinned control.",
+      "source": "docs/reports/fix-scalar-flag-loop-replay/README.md",
+      "recorded_by": "FIX-SCALAR-FLAG-LOOP-REPLAY"
+    }
+  ]
+}

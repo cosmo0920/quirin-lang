@@ -17823,7 +17823,11 @@ through `ampersand_runs`.
     marks the identities it could not discharge; (P3) the replay is the work
     list. Under `debug_assertions` the uncut replay is asserted equal to the
     settled states, so a hook added to the work list and not to the replay
-    fails the gateway suite on any fixture with a candidate. Only
+    fails the gateway suite on any fixture with a candidate. Since card
+    FIX-SCALAR-FLAG-LOOP-REPLAY the same equality is checked in every build,
+    and a disagreement withdraws every candidate of the analysis: no report
+    is settled from a state the work list did not reach, and each withdrawn
+    candidate keeps its `Unknown` or `Pending` leaf. Only
     `Unknown -> Unsafe` moves follow, plus extra `Leak` leaves in rows already
     `Unsafe`. Each published leak is provisional, beside the refused
     release's own refusal. Nothing becomes `Safe`. **Do not** publish a
