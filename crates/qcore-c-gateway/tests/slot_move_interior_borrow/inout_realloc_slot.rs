@@ -389,3 +389,270 @@ int caller_rec(void) {
     let (status, kinds) = analyze(rec_caller, "caller_rec");
     assert_eq!(status, AnalysisStatus::Unknown, "{kinds:?}");
 }
+
+/// Regression for `out_datadog/datadog_remap.c:66` and `out_gcs/gcs.c:655`:
+/// when an in-out reallocated slot is undecided (`SlotExitOutcome::Refuse`,
+/// emitting `Unsupported: inout-realloc-slot-undecided`), its target site(s)
+/// must not be promoted into a false-positive `Leak` (`Unsafe`). Both shapes
+/// stay fail-closed `Unknown` (never `Safe`).
+#[test]
+fn undecided_slot_does_not_promote_reallocated_site_to_leak() {
+    if !clang_available() {
+        return;
+    }
+    // Conditional realloc join (`out_datadog/datadog_remap.c:36-66` shape).
+    let datadog_shape = "\
+static int append_kv(int need_sep, const char *val, int val_len, flb_sds_t *dd_tags_buf) {
+    flb_sds_t tmp;
+    if (need_sep != 0) {
+        tmp = flb_sds_cat(*dd_tags_buf, \",\", 1);
+        if (!tmp) { return -1; }
+        *dd_tags_buf = tmp;
+    }
+    tmp = flb_sds_cat(*dd_tags_buf, val, val_len);
+    if (!tmp) { return -1; }
+    *dd_tags_buf = tmp;
+    return 0;
+}";
+    let (d_status, d_kinds) = analyze(datadog_shape, "append_kv");
+    assert_eq!(d_status, AnalysisStatus::Unknown, "{d_kinds:?}");
+    assert!(
+        !d_kinds.iter().any(|k| k.contains("Leak")),
+        "undecided slot must not emit false Leak: {d_kinds:?}"
+    );
+
+    // Uncontracted call after `*payload = tmp` (`out_gcs/gcs.c:648-655` shape).
+    let gcs_shape = "\
+void uncontracted_mock(const char *name);
+static int fetch_token(const char *resp, int resp_len, flb_sds_t *payload) {
+    flb_sds_t tmp;
+    tmp = flb_sds_cat(*payload, resp, resp_len);
+    if (!tmp) { return -1; }
+    *payload = tmp;
+    uncontracted_mock(\"MetadataToken\");
+    return 0;
+}";
+    let (g_status, g_kinds) = analyze(gcs_shape, "fetch_token");
+    assert_eq!(g_status, AnalysisStatus::Unknown, "{g_kinds:?}");
+    assert!(
+        !g_kinds.iter().any(|k| k.contains("Leak")),
+        "undecided slot after uncontracted call must not emit false Leak: {g_kinds:?}"
+    );
+}
+
+/// Regression for `out_arvancloud_cloudlogs/arvancloud_cloudlogs_conf.c:63`
+/// and `out_calyptia/calyptia.c:758`: when `member_release::guard_unit_callees`
+/// refuses `ctx` (`UnknownAlias`) before a same-TU destructor because `ctx`
+/// owns tracked sub-custody (`ctx->scheme`), the child obligation is withdrawn
+/// to `Unknown` rather than promoted to a false-positive `Leak` (`Unsafe`).
+/// Leaking `ctx` itself without calling the destructor still reports `Leak`.
+#[test]
+fn same_tu_destructor_sub_custody_refusal_does_not_promote_child_to_leak() {
+    if !clang_available() {
+        return;
+    }
+    let src = "\
+struct plugin_ctx {
+    flb_sds_t scheme;
+    int has_key;
+};
+void *xcalloc(size_t nmemb, size_t size);
+void xfree(void *p);
+static void plugin_ctx_destroy(struct plugin_ctx *ctx) {
+    if (!ctx) { return; }
+    if (ctx->scheme) {
+        flb_sds_destroy(ctx->scheme);
+    }
+    xfree(ctx);
+}
+static struct plugin_ctx *plugin_ctx_create(int has_key) {
+    struct plugin_ctx *ctx = xcalloc(1, sizeof(struct plugin_ctx));
+    if (!ctx) { return 0; }
+    ctx->scheme = flb_sds_create_size(16);
+    if (!ctx->scheme) {
+        plugin_ctx_destroy(ctx);
+        return 0;
+    }
+    if (!has_key) {
+        plugin_ctx_destroy(ctx);
+        return 0;
+    }
+    return ctx;
+}
+static struct plugin_ctx *plugin_ctx_real_leak(int has_key) {
+    struct plugin_ctx *ctx = xcalloc(1, sizeof(struct plugin_ctx));
+    if (!ctx) { return 0; }
+    if (!has_key) {
+        return 0;
+    }
+    return ctx;
+}";
+    let extra_qv = r#"
+module contract;
+
+extern fn xcalloc(nmemb: usize, size: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(nmemb);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn xfree(p: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(p, nullable);
+    ensures normal resource_return_none();
+};
+"#;
+    let sds_qv = include_str!(
+        "../../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/sds_lifetime.qv"
+    );
+    let contracts = load_resource_contract_sources(&BTreeMap::from([
+        ("sds_lifetime.qv".to_owned(), sds_qv.to_owned()),
+        (
+            "inout_realloc_extra.qv".to_owned(),
+            EXTRA_CONTRACTS.to_owned(),
+        ),
+        ("destructor_extra.qv".to_owned(), extra_qv.to_owned()),
+    ]))
+    .expect("contracts load");
+    let source = format!("{SDS_PRELUDE}\n{src}\n");
+    let run = |function: &str| {
+        let result = analyze_unrestricted_c11(
+            &C11TranslationUnit {
+                source: &source,
+                ..Default::default()
+            },
+            function,
+            &contracts,
+        )
+        .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
+        let summary = summary_of(&result)
+            .expect("program summary")
+            .functions
+            .get(function)
+            .unwrap_or_else(|| panic!("missing function `{function}`"));
+        let kinds: Vec<String> = summary
+            .diagnostics
+            .iter()
+            .map(|d| format!("{:?}", d.kind))
+            .collect();
+        (summary.status, kinds)
+    };
+    let (ok_status, ok_kinds) = run("plugin_ctx_create");
+    assert_eq!(ok_status, AnalysisStatus::Unknown, "{ok_kinds:?}");
+    assert!(
+        !ok_kinds.iter().any(|k| k.contains("Leak")),
+        "same-TU destructor refusal must not emit false child Leak: {ok_kinds:?}"
+    );
+    let (leak_status, leak_kinds) = run("plugin_ctx_real_leak");
+    assert_eq!(leak_status, AnalysisStatus::Unsafe, "{leak_kinds:?}");
+    assert!(
+        leak_kinds.iter().any(|k| k.contains("Leak")),
+        "real leak of ctx must still report Leak: {leak_kinds:?}"
+    );
+}
+
+/// Regression for `out_gelf/gelf.c:279`: when `*out_buf = sbuf.data;` is
+/// refused as `Unsupported`, `sbuf.data`'s live frame-interior obligation is
+/// marked unresolved so the function stays `Unknown` (never `Safe`) instead of
+/// emitting a false-positive `Leak` (`Unsafe`). An unhanded live `sbuf.data`
+/// still reports `Leak`.
+#[test]
+fn refused_interior_move_out_to_out_param_does_not_promote_to_leak() {
+    if !clang_available() {
+        return;
+    }
+    let src = "\
+struct sbuf {
+    char *data;
+    size_t size;
+};
+void sbuf_init(struct sbuf *s);
+void sbuf_write(struct sbuf *s, const char *p, size_t n);
+void sbuf_destroy(struct sbuf *s);
+static int transfer_out(char **out_buf, size_t *out_size) {
+    struct sbuf s;
+    sbuf_init(&s);
+    sbuf_write(&s, \"hi\", 2);
+    *out_buf = s.data;
+    *out_size = s.size;
+    return 0;
+}
+static int real_interior_leak(void) {
+    struct sbuf s;
+    sbuf_init(&s);
+    sbuf_write(&s, \"hi\", 2);
+    return 0;
+}";
+    let extra_qv = r#"
+module contract;
+
+extern fn sbuf_init(s: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_interior_limited_init(s, data);
+    ensures normal resource_return_none();
+};
+
+extern fn sbuf_write(s: ptr<mut, u8>, p: ptr<const, u8>, n: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(p);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_interior_limited_owned(s, data);
+    ensures normal resource_return_none();
+};
+
+extern fn sbuf_destroy(s: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_interior_limited_released(s, data);
+    ensures normal resource_return_none();
+};
+"#;
+    let contracts = load_resource_contract_sources(&BTreeMap::from([(
+        "interior_extra.qv".to_owned(),
+        extra_qv.to_owned(),
+    )]))
+    .expect("interior contracts load");
+    let source = format!("{SDS_PRELUDE}\n{src}\n");
+    let run = |function: &str| {
+        let result = analyze_unrestricted_c11(
+            &C11TranslationUnit {
+                source: &source,
+                ..Default::default()
+            },
+            function,
+            &contracts,
+        )
+        .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
+        let summary = summary_of(&result)
+            .expect("program summary")
+            .functions
+            .get(function)
+            .unwrap_or_else(|| panic!("missing function `{function}`"));
+        let kinds: Vec<String> = summary
+            .diagnostics
+            .iter()
+            .map(|d| format!("{:?}", d.kind))
+            .collect();
+        (summary.status, kinds)
+    };
+    let (out_status, out_kinds) = run("transfer_out");
+    assert_eq!(out_status, AnalysisStatus::Unknown, "{out_kinds:?}");
+    assert!(
+        !out_kinds.iter().any(|k| k.contains("Leak")),
+        "refused *out_buf = s.data must not emit false Leak: {out_kinds:?}"
+    );
+    let (leak_status, leak_kinds) = run("real_interior_leak");
+    assert_eq!(leak_status, AnalysisStatus::Unsafe, "{leak_kinds:?}");
+    assert!(
+        leak_kinds.iter().any(|k| k.contains("Leak")),
+        "unhanded interior allocation must still report Leak: {leak_kinds:?}"
+    );
+}

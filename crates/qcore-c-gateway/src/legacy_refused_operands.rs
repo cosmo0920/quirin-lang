@@ -611,6 +611,65 @@ pub(super) fn apply(
     }
 }
 
+/// Live frame-interior `(container, member)` entries that `node`'s statement
+/// hands on (e.g. `*out_buf = sbuf.data;`), computed before the transfer runs.
+pub(super) fn read_interior(
+    state: &AbstractState,
+    reads: &LineReads,
+    node: &LegacyCfgNode,
+) -> BTreeSet<(String, String)> {
+    if state.interior_limited.is_empty() {
+        return BTreeSet::new();
+    }
+    let Some(line) = reads.get(&node.line) else {
+        return BTreeSet::new();
+    };
+    let (condition, statement) = match &node.instruction {
+        LegacyInstruction::Unknown { description, .. } if refuses_a_condition(description) => {
+            (true, false)
+        }
+        LegacyInstruction::Unknown { .. } if line.refused_test => (true, true),
+        LegacyInstruction::Unknown { .. } => (false, true),
+        _ => (true, true),
+    };
+    let handed = |place: &str| {
+        (condition
+            && line
+                .condition
+                .get(place)
+                .is_some_and(|tag| *tag >= WITHDRAWN_FROM))
+            || (statement
+                && line
+                    .statement
+                    .get(place)
+                    .is_some_and(|tag| *tag >= WITHDRAWN_FROM))
+    };
+    state
+        .interior_limited
+        .iter()
+        .filter(|(_, interior)| matches!(interior, super::InteriorState::Live { .. }))
+        .filter(|((container, member), _)| {
+            let dotted = format!("{container}.{member}");
+            handed(&dotted) || handed(container)
+        })
+        .map(|(key, _)| key.clone())
+        .collect()
+}
+
+/// After a node's transfer, if the node refused its statement (`Unsupported`),
+/// mark the handed-on frame-interior entries as carrying an unresolved effect
+/// so `report_interior_exit` does not promote an `Unknown` refusal into a
+/// false-positive `Leak` (`Unsafe`).
+pub(super) fn apply_interior(
+    output: &mut AbstractState,
+    read: &BTreeSet<(String, String)>,
+    diagnostics: &BTreeSet<LegacyDiagnostic>,
+) {
+    if !read.is_empty() && refused(diagnostics) {
+        output.unresolved_interior.extend(read.iter().cloned());
+    }
+}
+
 #[cfg(test)]
 #[path = "../tests/unit/legacy_refused_operands.rs"]
 mod tests;

@@ -360,6 +360,11 @@ pub(super) struct AbstractState {
     /// Frame-interior custody (`QCore.FrameInteriorCustody`): abstract custody
     /// state of each stack-local frame container's interior owned member.
     pub(super) interior_limited: BTreeMap<(String, String), InteriorState>,
+    /// Frame-interior `(container, member)` entries handed on by a refused
+    /// (`Unsupported`) statement (e.g. `*out_buf = sbuf.data;`). Joined by
+    /// union; skipped by `report_interior_exit` so an `Unknown` refusal is not
+    /// promoted into a false-positive `Leak` (`Unsafe`).
+    pub(super) unresolved_interior: BTreeSet<(String, String)>,
     /// Frame container retained in a frame callback registry holder (e.g.
     /// `msgpack_packer_init(&mp_pck, &mp_sbuf, msgpack_sbuffer_write)` records
     /// `RegistryKey::Frame("mp_pck") -> "mp_sbuf"`).
@@ -609,6 +614,8 @@ impl AbstractState {
                 .and_modify(|lhs| *lhs = lhs.join(rhs))
                 .or_insert(rhs);
         }
+        self.unresolved_interior
+            .extend(incoming.unresolved_interior.iter().cloned());
         self.registry_retained_frame
             .retain(|k, v| incoming.registry_retained_frame.get(k) == Some(v));
         self.widened |= incoming.widened;
@@ -2345,6 +2352,8 @@ fn analyze_cfg_with_entry_collected(
         // Card W44-LEAK-PIN-AUDIT: the live identities this statement hands
         // on, read from the state it runs in (`refused_operands`).
         let handed = refused_operands::read_sites(&state, &cfg.publications.line_reads, node);
+        let handed_interior =
+            refused_operands::read_interior(&state, &cfg.publications.line_reads, node);
         // Card R130-CFL-ARENA-EXT (rule 111): the statuses the arena's end
         // is read against.
         let watched = super::owned_unless::watch(&state);
@@ -2363,6 +2372,7 @@ fn analyze_cfg_with_entry_collected(
         // *this* node rather than anything reported elsewhere in the function.
         joined_provenance::finish_release(conditional_release, &mut output, &local);
         refused_operands::apply(&mut output, &handed, &local);
+        refused_operands::apply_interior(&mut output, &handed_interior, &local);
         loop_generations_route::settle_refused(&shifted, &mut output, &local);
         // Card B08-FIELD-LINK-JOIN-SILENT-UNRESOLVED: partial triples stay a
         // subset of the links.
@@ -2688,6 +2698,8 @@ fn analyze_cfg_with_entry_collected(
         let conditional_release = joined_provenance::release_site(node, &state, &joined[node_id]);
         // Card W44-LEAK-PIN-AUDIT: the refused hand-on rule, as in the work list.
         let handed = refused_operands::read_sites(&state, &cfg.publications.line_reads, node);
+        let handed_interior =
+            refused_operands::read_interior(&state, &cfg.publications.line_reads, node);
         let watched = super::owned_unless::watch(&state);
         let mut output = transfer(
             &cfg.function,
@@ -2707,6 +2719,7 @@ fn analyze_cfg_with_entry_collected(
         );
         joined_provenance::finish_release(conditional_release, &mut output, &ignored);
         refused_operands::apply(&mut output, &handed, &ignored);
+        refused_operands::apply_interior(&mut output, &handed_interior, &ignored);
         loop_generations_route::settle_refused(&shifted, &mut output, &ignored);
         output.unmodeled |= ignored.iter().any(is_path_poisoning);
         // Card W43-INDEXED-RESOURCE-COLLECTIONS: an element obligation left at
@@ -4551,25 +4564,47 @@ pub(super) fn transfer_base(
         return state;
     }
     // Card W44-INDIRECT-CALL-ARGUMENT-ACCESS: the second half of an admitted
-    // call actual's obligation. Custody-neutral: it only reports.
+    // call actual's obligation. When a `pointer_bases` actual is refused
+    // because it owns sub-custody (e.g. a same-TU struct destructor guarded by
+    // `member_release::guard_unit_callees`), the `UnknownAlias` refusal keeps
+    // the function `Unknown` while withdrawing the owned child sites from
+    // false-positive leak reporting (the callee may release those fields; the
+    // base itself is not withdrawn).
     if let LegacyInstruction::ArgumentReads {
         names,
         pointer_bases,
         pointer_places,
     } = &node.instruction
     {
-        for variable in call_argument_access::refused_reads(
+        let refused = call_argument_access::refused_reads(
             &state,
             &context.site_kinds,
             names,
             pointer_bases,
             pointer_places,
-        ) {
+        );
+        let mut sub_custody_children = BTreeSet::new();
+        for variable in refused {
+            if pointer_bases.contains(&variable)
+                && let Some(pointer) = state.pointers.get(&variable)
+            {
+                for &site in &pointer.targets {
+                    if let Some(fields) = state.field_links.get(&site) {
+                        sub_custody_children.extend(fields.values().flatten().copied());
+                    }
+                    if let Some(children) = state.contained.get(&site) {
+                        sub_custody_children.extend(children.iter().copied());
+                    }
+                }
+            }
             diagnostics.insert(LegacyDiagnostic {
                 function: function.to_owned(),
                 line: node.line,
                 kind: LegacyDiagnosticKind::UnknownAlias { variable },
             });
+        }
+        if !sub_custody_children.is_empty() {
+            refused_operands::withdraw(&mut state, &sub_custody_children);
         }
         return state;
     }
@@ -7913,7 +7948,10 @@ fn report_interior_exit(
     state: &AbstractState,
     diagnostics: &mut BTreeSet<LegacyDiagnostic>,
 ) {
-    for &interior in state.interior_limited.values() {
+    for (key, &interior) in &state.interior_limited {
+        if state.unresolved_interior.contains(key) {
+            continue;
+        }
         if let InteriorState::Live { acquisition_line } = interior {
             diagnostics.insert(LegacyDiagnostic {
                 function: function.to_owned(),

@@ -591,6 +591,9 @@ pub(super) fn exempt_sites(
         SlotExitOutcome::NoDischarge => Vec::new(),
         SlotExitOutcome::Refuse => {
             let mut exempted: Vec<usize> = site.into_iter().collect();
+            if let Some(pointer) = state.pointers.get(slot_var) {
+                exempted.extend(pointer.targets.iter().copied());
+            }
             exempted.extend(entry_lines.keys().copied());
             exempted
         }
