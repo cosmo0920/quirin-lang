@@ -1639,6 +1639,12 @@ pub struct LegacyCfg {
     /// from source; empty (and omitted) wherever no premise set holds.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub pass_guarded_sites: BTreeSet<usize>,
+    /// CFG nodes that assign a non-zero integer/boolean constant to a
+    /// non-address-taken, non-volatile automatic scalar (e.g.
+    /// `log_key_found = FLB_TRUE;`), enabling sound `site ⇒ flag != 0`
+    /// correlation across loops and `break` statements.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub nonzero_scalar_writes: BTreeMap<LegacyNodeId, String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -4906,6 +4912,25 @@ fn build_function_cfg_unscoped(
         );
     }
     let (scalars, mut pointers) = parser.typed_types.traversal_names();
+    if let Some(body_end) = matching(tokens, body_start, "{", "}") {
+        let facts = storage_duration_route::mentions_volatile(tokens, body_start)
+            .then(|| parser.storage_facts().map(|(_, facts)| facts));
+        let volatile_ok = !matches!(facts, Some(None));
+        if volatile_ok {
+            let is_volatile = |name: &str| {
+                facts
+                    .as_ref()
+                    .is_some_and(|f| f.as_ref().is_some_and(|f| f.is_volatile(name)))
+            };
+            cfg.nonzero_scalar_writes = collect_nonzero_scalar_writes(
+                &cfg,
+                &tokens[body_start + 1..body_end],
+                &parser.frame_protected,
+                &scalars,
+                &is_volatile,
+            );
+        }
+    }
     // A copy of an unbound *formal* pointer keeps its unresolved-alias answer:
     // W4 summary derivation reads exactly that answer as the signal to bind
     // the formal (`legacy_summary::bind_unresolved_formals`), and a formal it
@@ -5007,6 +5032,126 @@ fn build_function_cfg_unscoped(
         in_place_custody::verify_mentions(&mut cfg, &mentions);
     }
     Ok(cfg)
+}
+
+/// Parse a non-zero integer or boolean constant token slice (after stripping
+/// outer parentheses): accepts `true`, `!0`, or a non-zero integer literal
+/// (`1`, `2`, `0x1`, `1U`, etc.).
+fn is_nonzero_scalar_literal(mut rhs: &[&str]) -> bool {
+    while rhs.len() >= 2 && rhs.first() == Some(&"(") && rhs.last() == Some(&")") {
+        let mut depth = 0usize;
+        let mut matched_outer = true;
+        for (idx, &tok) in rhs.iter().enumerate() {
+            match tok {
+                "(" => depth += 1,
+                ")" => {
+                    depth = depth.saturating_sub(1);
+                    if depth == 0 && idx + 1 < rhs.len() {
+                        matched_outer = false;
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        if matched_outer {
+            rhs = &rhs[1..rhs.len() - 1];
+        } else {
+            break;
+        }
+    }
+    match rhs {
+        ["true"] | ["!", "0"] => true,
+        [lit] => {
+            let trimmed = lit.trim_end_matches(['u', 'U', 'l', 'L']);
+            if let Some(hex) = trimmed
+                .strip_prefix("0x")
+                .or_else(|| trimmed.strip_prefix("0X"))
+            {
+                u128::from_str_radix(hex, 16).is_ok_and(|v| v != 0)
+            } else if let Some(bin) = trimmed
+                .strip_prefix("0b")
+                .or_else(|| trimmed.strip_prefix("0B"))
+            {
+                u128::from_str_radix(bin, 2).is_ok_and(|v| v != 0)
+            } else {
+                trimmed.parse::<u128>().is_ok_and(|v| v != 0)
+            }
+        }
+        _ => false,
+    }
+}
+
+/// Collect CFG nodes that assign a non-zero constant to a non-address-taken,
+/// non-volatile automatic scalar (`name = 1;` / `name = FLB_TRUE;`), mapping
+/// `LegacyNodeId -> scalar_name`. Fail-closed: if a line has multiple writes
+/// or multiple `ForgetScalar` nodes for `name`, that line is skipped.
+fn collect_nonzero_scalar_writes(
+    cfg: &LegacyCfg,
+    body_tokens: &[Token],
+    frame_protected: &BTreeSet<String>,
+    scalars: &BTreeSet<String>,
+    is_volatile: &dyn Fn(&str) -> bool,
+) -> BTreeMap<LegacyNodeId, String> {
+    let mut line_writes: BTreeMap<(usize, String), usize> = BTreeMap::new();
+    let mut line_nonzero: BTreeMap<(usize, String), usize> = BTreeMap::new();
+
+    // Split body tokens into top-level statement slices separated by `;`, `{`, `}`.
+    let mut start = 0usize;
+    let mut paren_depth = 0usize;
+    for (idx, tok) in body_tokens.iter().enumerate() {
+        match tok.text.as_str() {
+            "(" => paren_depth += 1,
+            ")" => paren_depth = paren_depth.saturating_sub(1),
+            ";" | "{" | "}" if paren_depth == 0 => {
+                let stmt = &body_tokens[start..idx];
+                if let Some(first) = stmt.first()
+                    && stmt.len() >= 3
+                    && stmt[1].text == "="
+                    && stmt.get(2).is_some_and(|t| t.text != "=")
+                {
+                    let name = first.text.as_str();
+                    if frame_protected.contains(name)
+                        && scalars.contains(name)
+                        && !is_volatile(name)
+                    {
+                        let key = (first.line, name.to_owned());
+                        *line_writes.entry(key.clone()).or_insert(0) += 1;
+                        let rhs: Vec<&str> = stmt[2..].iter().map(|t| t.text.as_str()).collect();
+                        if is_nonzero_scalar_literal(&rhs) {
+                            *line_nonzero.entry(key).or_insert(0) += 1;
+                        }
+                    }
+                }
+                start = idx + 1;
+            }
+            _ => {}
+        }
+    }
+
+    let mut out = BTreeMap::new();
+    for ((line, name), count) in line_nonzero {
+        if count != 1 || line_writes.get(&(line, name.clone())) != Some(&1) {
+            continue;
+        }
+        let matching_nodes: Vec<LegacyNodeId> = cfg
+            .nodes
+            .iter()
+            .enumerate()
+            .filter_map(|(id, node)| {
+                (node.line == line
+                    && matches!(
+                        &node.instruction,
+                        LegacyInstruction::ForgetScalar { destination } if *destination == name
+                    ))
+                .then_some(id)
+            })
+            .collect();
+        if matching_nodes.len() == 1 {
+            out.insert(matching_nodes[0], name);
+        }
+    }
+    out
 }
 
 /// The callees `contracts` declares a variadic data tail for (card O04-TRACE).

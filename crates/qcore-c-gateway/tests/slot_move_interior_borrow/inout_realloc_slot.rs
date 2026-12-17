@@ -656,3 +656,117 @@ contract {
         "unhanded interior allocation must still report Leak: {leak_kinds:?}"
     );
 }
+
+/// Regression for `out_chronicle/chronicle.c:639` (`flb_pack_msgpack_extract_log_key`):
+/// setting a non-address-taken automatic scalar flag to a non-zero constant
+/// (`log_key_found = 1`) before acquiring `out_buf` and `break`ing out of a
+/// loop proves `out_buf live ⇒ log_key_found != 0`, so the post-loop
+/// `if (log_key_found == 0) return -1;` exit cannot leak `out_buf`.
+/// Negative controls ensure real leaks (flag reset to 0 after acquisition,
+/// acquisition without setting the flag, or leaking on the non-zero path)
+/// still report `Unsafe` (`Leak`).
+#[test]
+fn nonzero_scalar_flag_correlated_with_loop_break_acquisition_avoids_false_leak() {
+    if !clang_available() {
+        return;
+    }
+    let src = "\
+static int extract_ok(int n, int match_at) {
+    int i;
+    int log_key_found = 0;
+    flb_sds_t out_buf = 0;
+    for (i = 0; i < n; i++) {
+        if (i == match_at) {
+            log_key_found = 1;
+            out_buf = flb_sds_create_size(16);
+            break;
+        }
+    }
+    if (log_key_found == 0) {
+        return -1;
+    }
+    if (out_buf == 0) {
+        return -2;
+    }
+    flb_sds_destroy(out_buf);
+    return 0;
+}
+static int extract_flag_reset_leaks(int n, int match_at) {
+    int i;
+    int log_key_found = 0;
+    flb_sds_t out_buf = 0;
+    for (i = 0; i < n; i++) {
+        if (i == match_at) {
+            log_key_found = 1;
+            out_buf = flb_sds_create_size(16);
+            log_key_found = 0;
+            break;
+        }
+    }
+    if (log_key_found == 0) {
+        return -1;
+    }
+    if (out_buf == 0) {
+        return -2;
+    }
+    flb_sds_destroy(out_buf);
+    return 0;
+}
+static int extract_unset_flag_leaks(int n, int match_at) {
+    int i;
+    int log_key_found = 0;
+    flb_sds_t out_buf = 0;
+    for (i = 0; i < n; i++) {
+        if (i == match_at) {
+            out_buf = flb_sds_create_size(16);
+            break;
+        }
+    }
+    if (log_key_found == 0) {
+        return -1;
+    }
+    if (out_buf == 0) {
+        return -2;
+    }
+    flb_sds_destroy(out_buf);
+    return 0;
+}
+static int extract_nonzero_path_leaks(int n, int match_at) {
+    int i;
+    int log_key_found = 0;
+    flb_sds_t out_buf = 0;
+    for (i = 0; i < n; i++) {
+        if (i == match_at) {
+            log_key_found = 1;
+            out_buf = flb_sds_create_size(16);
+            break;
+        }
+    }
+    if (log_key_found == 0) {
+        return -1;
+    }
+    if (out_buf == 0) {
+        return -2;
+    }
+    return 0;
+}";
+    let (ok_status, ok_kinds) = analyze(src, "extract_ok");
+    assert_ne!(ok_status, AnalysisStatus::Unsafe, "{ok_kinds:?}");
+    assert!(
+        !ok_kinds.iter().any(|k| k.contains("Leak")),
+        "unreachable flag==0 exit must not report Leak: {ok_kinds:?}"
+    );
+
+    for leaky in [
+        "extract_flag_reset_leaks",
+        "extract_unset_flag_leaks",
+        "extract_nonzero_path_leaks",
+    ] {
+        let (status, kinds) = analyze(src, leaky);
+        assert_eq!(status, AnalysisStatus::Unsafe, "{leaky}: {kinds:?}");
+        assert!(
+            kinds.iter().any(|k| k.contains("Leak")),
+            "{leaky} must still report Leak: {kinds:?}"
+        );
+    }
+}

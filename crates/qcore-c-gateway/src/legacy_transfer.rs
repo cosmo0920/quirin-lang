@@ -365,6 +365,16 @@ pub(super) struct AbstractState {
     /// union; skipped by `report_interior_exit` so an `Unknown` refusal is not
     /// promoted into a false-positive `Leak` (`Unsafe`).
     pub(super) unresolved_interior: BTreeSet<(String, String)>,
+    /// Non-address-taken, non-volatile automatic scalar variables currently
+    /// known to hold a non-zero constant (e.g. `log_key_found = FLB_TRUE;`).
+    /// Joined by intersection.
+    pub(super) nonzero_scalars: BTreeSet<String>,
+    /// For each live site `S`, the set of non-address-taken, non-volatile
+    /// automatic scalar flags guaranteed to be non-zero on every path where
+    /// `S` is live (invariant: `S live ⇒ flag != 0`). Joined by intersection
+    /// across paths where `S` is live, and preserved when `S` is absent on the
+    /// other side of a join (e.g. loop exit after `break`).
+    pub(super) site_nonzero_flags: BTreeMap<usize, BTreeSet<String>>,
     /// Frame container retained in a frame callback registry holder (e.g.
     /// `msgpack_packer_init(&mp_pck, &mp_sbuf, msgpack_sbuffer_write)` records
     /// `RegistryKey::Frame("mp_pck") -> "mp_sbuf"`).
@@ -616,6 +626,40 @@ impl AbstractState {
         }
         self.unresolved_interior
             .extend(incoming.unresolved_interior.iter().cloned());
+        self.nonzero_scalars
+            .retain(|flag| incoming.nonzero_scalars.contains(flag));
+        for (&site, flags) in &mut self.site_nonzero_flags {
+            if incoming
+                .resources
+                .get(&site)
+                .is_some_and(|&status| status & LIVE != 0)
+            {
+                match incoming.site_nonzero_flags.get(&site) {
+                    Some(inc_flags) => flags.retain(|flag| inc_flags.contains(flag)),
+                    None => flags.clear(),
+                }
+            }
+        }
+        for (&site, inc_flags) in &incoming.site_nonzero_flags {
+            if !before
+                .resources
+                .get(&site)
+                .is_some_and(|&status| status & LIVE != 0)
+                && incoming
+                    .resources
+                    .get(&site)
+                    .is_some_and(|&status| status & LIVE != 0)
+            {
+                self.site_nonzero_flags.insert(site, inc_flags.clone());
+            }
+        }
+        self.site_nonzero_flags.retain(|site, flags| {
+            !flags.is_empty()
+                && self
+                    .resources
+                    .get(site)
+                    .is_some_and(|&status| status & LIVE != 0)
+        });
         self.registry_retained_frame
             .retain(|k, v| incoming.registry_retained_frame.get(k) == Some(v));
         self.widened |= incoming.widened;
@@ -2357,6 +2401,7 @@ fn analyze_cfg_with_entry_collected(
         // Card R130-CFL-ARENA-EXT (rule 111): the statuses the arena's end
         // is read against.
         let watched = super::owned_unless::watch(&state);
+        let before_nonzero = state.nonzero_scalars.clone();
         let mut output = transfer(
             &cfg.function,
             node,
@@ -2365,6 +2410,13 @@ fn analyze_cfg_with_entry_collected(
             &context,
             &alias[node_id],
             &mut local,
+        );
+        update_nonzero_scalar_flags(
+            node_id,
+            node,
+            &cfg.nonzero_scalar_writes,
+            &before_nonzero,
+            &mut output,
         );
         super::owned_unless::after_node(&cfg.function, node.line, watched, &mut output, &mut local);
         // A path that reached a refusal supports no per-exit custody claim.
@@ -2436,6 +2488,7 @@ fn analyze_cfg_with_entry_collected(
                 &mut edge_output,
                 &context.correlated_prunes,
             );
+            refine_nonzero_flag_edge(&node.instruction, edge, &mut edge_output);
             if let Some((source, refinement)) = refine_edge(
                 &node.instruction,
                 edge,
@@ -2701,6 +2754,7 @@ fn analyze_cfg_with_entry_collected(
         let handed_interior =
             refused_operands::read_interior(&state, &cfg.publications.line_reads, node);
         let watched = super::owned_unless::watch(&state);
+        let before_nonzero = state.nonzero_scalars.clone();
         let mut output = transfer(
             &cfg.function,
             node,
@@ -2709,6 +2763,13 @@ fn analyze_cfg_with_entry_collected(
             &context,
             &alias[node_id],
             &mut ignored,
+        );
+        update_nonzero_scalar_flags(
+            node_id,
+            node,
+            &cfg.nonzero_scalar_writes,
+            &before_nonzero,
+            &mut output,
         );
         super::owned_unless::after_node(
             &cfg.function,
@@ -7958,6 +8019,118 @@ fn report_interior_exit(
                 line,
                 kind: LegacyDiagnosticKind::Leak { acquisition_line },
             });
+        }
+    }
+}
+
+/// Update `nonzero_scalars` and `site_nonzero_flags` after transferring `node`.
+///
+/// Invariant: if `flag ∈ state.site_nonzero_flags[site]`, then on every
+/// concrete path reaching this node where `site` is live, `flag != 0`.
+pub(super) fn update_nonzero_scalar_flags(
+    node_id: LegacyNodeId,
+    node: &LegacyCfgNode,
+    nonzero_scalar_writes: &BTreeMap<LegacyNodeId, String>,
+    before_nonzero: &BTreeSet<String>,
+    output: &mut AbstractState,
+) {
+    let nonzero_dest = nonzero_scalar_writes.get(&node_id).map(String::as_str);
+
+    // Any write to a scalar that is NOT a known non-zero constant invalidates
+    // that scalar in both `nonzero_scalars` and every site's flag set.
+    for name in rebound_names(&node.instruction) {
+        if Some(name) != nonzero_dest {
+            output.nonzero_scalars.remove(name);
+            for flags in output.site_nonzero_flags.values_mut() {
+                flags.remove(name);
+            }
+        }
+    }
+    if let LegacyInstruction::Unknown { writes, .. } = &node.instruction {
+        output.nonzero_scalars.retain(|f| !writes.poisons(f));
+        for flags in output.site_nonzero_flags.values_mut() {
+            flags.retain(|f| !writes.poisons(f));
+        }
+    }
+
+    if let Some(flag) = nonzero_dest {
+        output.nonzero_scalars.insert(flag.to_owned());
+    }
+
+    // Record the flags guaranteed non-zero at each site acquired by this node.
+    for site in instruction_produced_sites(&node.instruction) {
+        if output
+            .resources
+            .get(&site)
+            .is_some_and(|&status| status & LIVE != 0)
+        {
+            if !before_nonzero.is_empty() {
+                output
+                    .site_nonzero_flags
+                    .insert(site, before_nonzero.clone());
+            } else {
+                output.site_nonzero_flags.remove(&site);
+            }
+        }
+    }
+
+    output.site_nonzero_flags.retain(|site, flags| {
+        !flags.is_empty()
+            && output
+                .resources
+                .get(site)
+                .is_some_and(|&status| status & LIVE != 0)
+    });
+}
+
+/// On a branch edge that establishes `source == 0`, drop any plain live site
+/// whose correlated flag set guarantees `site live ⇒ source != 0`.
+pub(super) fn refine_nonzero_flag_edge(
+    instruction: &LegacyInstruction,
+    edge: usize,
+    state: &mut AbstractState,
+) {
+    if state.site_nonzero_flags.is_empty() {
+        return;
+    }
+    let zero_tested: Option<&str> = match instruction {
+        LegacyInstruction::BranchOnNull {
+            source,
+            true_is_null,
+        } => {
+            let assume_zero = if edge == 0 {
+                *true_is_null
+            } else {
+                !*true_is_null
+            };
+            assume_zero.then_some(source.as_str())
+        }
+        LegacyInstruction::BranchOnResult {
+            source,
+            comparison,
+            literal,
+        } if *literal == 0 => {
+            let assume_zero = match comparison {
+                super::ResultComparison::Eq => edge == 0,
+                super::ResultComparison::Ne => edge == 1,
+                _ => false,
+            };
+            assume_zero.then_some(source.as_str())
+        }
+        _ => None,
+    };
+    let Some(flag) = zero_tested else {
+        return;
+    };
+    let sites_to_drop: Vec<usize> = state
+        .site_nonzero_flags
+        .iter()
+        .filter_map(|(&site, flags)| flags.contains(flag).then_some(site))
+        .collect();
+    for site in sites_to_drop {
+        if super::correlated_guard_route::plain(state, site) {
+            super::correlated_guard_route::drop_site(state, site);
+            state.site_nonzero_flags.remove(&site);
         }
     }
 }

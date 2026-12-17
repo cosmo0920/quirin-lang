@@ -69,6 +69,7 @@ impl LegacyCfg {
             untracked_member_stores: Default::default(),
             scalar_observations: Default::default(),
             pass_guarded_sites: Default::default(),
+            nonzero_scalar_writes: Default::default(),
         }
     }
 }

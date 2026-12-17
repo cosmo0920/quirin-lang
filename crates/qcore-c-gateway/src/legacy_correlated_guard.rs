@@ -250,7 +250,7 @@ pub(super) fn refine(
 /// (possibly null or unknown). Every map that relates a site to anything
 /// else must not mention it, and the maps whose keys are not sites must be
 /// empty.
-fn plain(state: &AbstractState, site: usize) -> bool {
+pub(super) fn plain(state: &AbstractState, site: usize) -> bool {
     let mentions_set = |set: &BTreeSet<usize>| set.contains(&site);
     let mentions_map = |map: &BTreeMap<usize, BTreeSet<usize>>| {
         map.iter().any(|(k, v)| *k == site || v.contains(&site))
@@ -314,7 +314,7 @@ fn plain(state: &AbstractState, site: usize) -> bool {
 /// Remove `site` from the resource, nullable and pointer maps. A binding
 /// left with no target is the null constant's binding (`Clear`) when it was
 /// possibly null and not unknown, and otherwise keeps its flags.
-fn drop_site(state: &mut AbstractState, site: usize) {
+pub(super) fn drop_site(state: &mut AbstractState, site: usize) {
     state.resources.remove(&site);
     state.nullable_sites.remove(&site);
     for pointer in state.pointers.values_mut() {
