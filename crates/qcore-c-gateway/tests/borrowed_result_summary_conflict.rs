@@ -42,6 +42,9 @@ use qcore_c_gateway::legacy_c::{
 use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_schemas::contract::DerivedExtent;
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 fn load(source: &str) -> ResourceContracts {
     load_resource_contract_sources(&BTreeMap::from([(
         "m_api.qv".to_owned(),
@@ -379,3 +382,106 @@ fn the_conflict_domain_checksum_matches_the_lean_decision() {
 
 /// `QCore.DeclaredModeAgreement.the_conflict_checksum_is_pinned`.
 const CONFLICT_CHECKSUM: usize = 290_043;
+
+// ---------------------------------------------------------------------------
+// 5. The verdict lock (docs/agents/validation.md#gateway-verdict-locks)
+// ---------------------------------------------------------------------------
+
+/// A diagnostic as a stable key: its kind name, or the text of an
+/// unsupported construct.
+fn key(kind: &LegacyDiagnosticKind) -> String {
+    match kind {
+        LegacyDiagnosticKind::Unsupported { description } => format!("unsupported:{description}"),
+        other => format!("{other:?}")
+            .split([' ', '{'])
+            .next()
+            .unwrap_or("")
+            .to_owned(),
+    }
+}
+
+/// Every control above, the defining row and the caller each, locked.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let mut session = verdict_lock::VerdictLockSession::new("borrowed_result_summary_conflict");
+    let cases: &[(&str, &str, &str)] = &[
+        (
+            "offset_parenthesised",
+            "nullable",
+            "char *m_hash(struct m_file *ins) { return (ins->map + 2); }",
+        ),
+        (
+            "offset_bare",
+            "nullable",
+            "char *m_hash(struct m_file *ins) { return ins->map + 2; }",
+        ),
+        (
+            "offset_array_decay",
+            "nullable",
+            "char *m_hash(struct m_file *ins) { return ins->buf + 4; }",
+        ),
+        (
+            "member_reads",
+            "nullable",
+            "char *m_hash(struct m_file *ins) \
+             { if (ins->name) { return ins->name; } return ins->map; }",
+        ),
+        (
+            "null_only",
+            "nullable",
+            "char *m_hash(struct m_file *ins) { (void) ins; return 0; }",
+        ),
+        (
+            "nonnull_over_nullable",
+            "nonnull",
+            "char *m_hash(struct m_file *ins) { return (ins->map + 2); }",
+        ),
+        (
+            "fresh_allocation_offset",
+            "nullable",
+            "char *m_hash(struct m_file *ins) \
+             { char *c = m_alloc(8); (void) ins; if (!c) { return 0; } return c + 2; }",
+        ),
+        (
+            "undeclared_offset",
+            "undeclared",
+            "char *m_hash(struct m_file *ins) { return (ins->map + 2); }",
+        ),
+    ];
+    for &(id, profile, body) in cases {
+        let text = if profile == "undeclared" {
+            UNDECLARED.to_owned()
+        } else {
+            accessor_contract(profile)
+        };
+        let contracts = load(&text);
+        let contracts_sha = verdict_lock::canonical_contracts_sha256(&[("m_api.qv", &text)]);
+        let full_source = format!("{PRELUDE}{body}\n{READER}");
+        for entry in ["m_hash", "caller"] {
+            let summary = row(&contracts, body, entry);
+            let mut keys = summary
+                .diagnostics
+                .iter()
+                .map(|diagnostic| key(&diagnostic.kind))
+                .collect::<Vec<_>>();
+            keys.sort();
+            keys.dedup();
+            session.record(
+                format!("{id}_{entry}"),
+                entry,
+                profile,
+                &contracts_sha,
+                &full_source,
+                format!("{:?}", summary.status),
+                keys,
+            );
+        }
+    }
+    assert_eq!(session.len(), 16);
+    session.verify_or_emit(include_str!(
+        "locks/borrowed_result_summary_conflict.verdicts.lock"
+    ));
+}
