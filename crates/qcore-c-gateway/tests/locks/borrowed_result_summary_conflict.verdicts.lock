@@ -1,0 +1,160 @@
+{
+  "cases": {
+    "fresh_allocation_offset_caller": {
+      "contracts": "nullable",
+      "contracts_sha256": "bcca680f707fa6aac83e03bd23e89839606cea8970ba7cfc4c3562856bc6c1ef",
+      "diagnostics": [
+        "unsupported:call to uncontracted function `m_hash`"
+      ],
+      "entry": "caller",
+      "rule_citation": null,
+      "source_sha256": "d2c3cc797f5647002a1aebe697e9beec3407126e625342c8497577d0de218bc9",
+      "verdict": "Unknown"
+    },
+    "fresh_allocation_offset_m_hash": {
+      "contracts": "nullable",
+      "contracts_sha256": "bcca680f707fa6aac83e03bd23e89839606cea8970ba7cfc4c3562856bc6c1ef",
+      "diagnostics": [
+        "Leak"
+      ],
+      "entry": "m_hash",
+      "rule_citation": null,
+      "source_sha256": "d2c3cc797f5647002a1aebe697e9beec3407126e625342c8497577d0de218bc9",
+      "verdict": "Unsafe"
+    },
+    "member_reads_caller": {
+      "contracts": "nullable",
+      "contracts_sha256": "bcca680f707fa6aac83e03bd23e89839606cea8970ba7cfc4c3562856bc6c1ef",
+      "diagnostics": [],
+      "entry": "caller",
+      "rule_citation": null,
+      "source_sha256": "61d9b45f0e4e00a4773d03a06f01ac17730562152b9a18182bf0447fe56bc349",
+      "verdict": "Safe"
+    },
+    "member_reads_m_hash": {
+      "contracts": "nullable",
+      "contracts_sha256": "bcca680f707fa6aac83e03bd23e89839606cea8970ba7cfc4c3562856bc6c1ef",
+      "diagnostics": [],
+      "entry": "m_hash",
+      "rule_citation": null,
+      "source_sha256": "61d9b45f0e4e00a4773d03a06f01ac17730562152b9a18182bf0447fe56bc349",
+      "verdict": "Safe"
+    },
+    "nonnull_over_nullable_caller": {
+      "contracts": "nonnull",
+      "contracts_sha256": "59d661655e451c0887e1cfc655af9d2c9ef333429beeba9dba352f8b4ed283d2",
+      "diagnostics": [],
+      "entry": "caller",
+      "rule_citation": null,
+      "source_sha256": "2138b6cf2bec18b4aeb344d0b4b4bae9a4297a331fe29b3542022ad654865c74",
+      "verdict": "Safe"
+    },
+    "nonnull_over_nullable_m_hash": {
+      "contracts": "nonnull",
+      "contracts_sha256": "59d661655e451c0887e1cfc655af9d2c9ef333429beeba9dba352f8b4ed283d2",
+      "diagnostics": [
+        "SummaryConflict"
+      ],
+      "entry": "m_hash",
+      "rule_citation": null,
+      "source_sha256": "2138b6cf2bec18b4aeb344d0b4b4bae9a4297a331fe29b3542022ad654865c74",
+      "verdict": "Unknown"
+    },
+    "null_only_caller": {
+      "contracts": "nullable",
+      "contracts_sha256": "bcca680f707fa6aac83e03bd23e89839606cea8970ba7cfc4c3562856bc6c1ef",
+      "diagnostics": [
+        "unsupported:call to `m_hash` whose declared contract was withdrawn against the summary derived from its body in this translation unit (mode-refinement-contradiction)"
+      ],
+      "entry": "caller",
+      "rule_citation": null,
+      "source_sha256": "a1b716f8a68a0912d8a9d68cd278f02590d9b156c0f07c773c8322dbfd5b10f5",
+      "verdict": "Unknown"
+    },
+    "null_only_m_hash": {
+      "contracts": "nullable",
+      "contracts_sha256": "bcca680f707fa6aac83e03bd23e89839606cea8970ba7cfc4c3562856bc6c1ef",
+      "diagnostics": [
+        "SummaryConflict"
+      ],
+      "entry": "m_hash",
+      "rule_citation": null,
+      "source_sha256": "a1b716f8a68a0912d8a9d68cd278f02590d9b156c0f07c773c8322dbfd5b10f5",
+      "verdict": "Unknown"
+    },
+    "offset_array_decay_caller": {
+      "contracts": "nullable",
+      "contracts_sha256": "bcca680f707fa6aac83e03bd23e89839606cea8970ba7cfc4c3562856bc6c1ef",
+      "diagnostics": [],
+      "entry": "caller",
+      "rule_citation": null,
+      "source_sha256": "86f25b95965d3be60bbc0cea2346dc8f02f538f79f25708f994a6bed7dc1e50e",
+      "verdict": "Safe"
+    },
+    "offset_array_decay_m_hash": {
+      "contracts": "nullable",
+      "contracts_sha256": "bcca680f707fa6aac83e03bd23e89839606cea8970ba7cfc4c3562856bc6c1ef",
+      "diagnostics": [],
+      "entry": "m_hash",
+      "rule_citation": null,
+      "source_sha256": "86f25b95965d3be60bbc0cea2346dc8f02f538f79f25708f994a6bed7dc1e50e",
+      "verdict": "Safe"
+    },
+    "offset_bare_caller": {
+      "contracts": "nullable",
+      "contracts_sha256": "bcca680f707fa6aac83e03bd23e89839606cea8970ba7cfc4c3562856bc6c1ef",
+      "diagnostics": [],
+      "entry": "caller",
+      "rule_citation": null,
+      "source_sha256": "6374ee4d7baf05f47ad5bed0ed50a46e3bb4e1ee45d545ce57af0cf9c965907e",
+      "verdict": "Safe"
+    },
+    "offset_bare_m_hash": {
+      "contracts": "nullable",
+      "contracts_sha256": "bcca680f707fa6aac83e03bd23e89839606cea8970ba7cfc4c3562856bc6c1ef",
+      "diagnostics": [],
+      "entry": "m_hash",
+      "rule_citation": null,
+      "source_sha256": "6374ee4d7baf05f47ad5bed0ed50a46e3bb4e1ee45d545ce57af0cf9c965907e",
+      "verdict": "Safe"
+    },
+    "offset_parenthesised_caller": {
+      "contracts": "nullable",
+      "contracts_sha256": "bcca680f707fa6aac83e03bd23e89839606cea8970ba7cfc4c3562856bc6c1ef",
+      "diagnostics": [],
+      "entry": "caller",
+      "rule_citation": null,
+      "source_sha256": "2138b6cf2bec18b4aeb344d0b4b4bae9a4297a331fe29b3542022ad654865c74",
+      "verdict": "Safe"
+    },
+    "offset_parenthesised_m_hash": {
+      "contracts": "nullable",
+      "contracts_sha256": "bcca680f707fa6aac83e03bd23e89839606cea8970ba7cfc4c3562856bc6c1ef",
+      "diagnostics": [],
+      "entry": "m_hash",
+      "rule_citation": null,
+      "source_sha256": "2138b6cf2bec18b4aeb344d0b4b4bae9a4297a331fe29b3542022ad654865c74",
+      "verdict": "Safe"
+    },
+    "undeclared_offset_caller": {
+      "contracts": "undeclared",
+      "contracts_sha256": "2bd1d5216e3743e3dcffddd24e3ae342d496102bd141bb4ef219b3e70688cfea",
+      "diagnostics": [],
+      "entry": "caller",
+      "rule_citation": null,
+      "source_sha256": "2138b6cf2bec18b4aeb344d0b4b4bae9a4297a331fe29b3542022ad654865c74",
+      "verdict": "Safe"
+    },
+    "undeclared_offset_m_hash": {
+      "contracts": "undeclared",
+      "contracts_sha256": "2bd1d5216e3743e3dcffddd24e3ae342d496102bd141bb4ef219b3e70688cfea",
+      "diagnostics": [],
+      "entry": "m_hash",
+      "rule_citation": null,
+      "source_sha256": "2138b6cf2bec18b4aeb344d0b4b4bae9a4297a331fe29b3542022ad654865c74",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "borrowed_result_summary_conflict"
+}

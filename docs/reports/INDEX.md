@@ -882,6 +882,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-66-w45-tsan-quiet-wait-enforced-behavioural](fq-66-w45-tsan-quiet-wait-enforced-behavioural/README.md) | FQ-66 (`W45-TSAN-QUIET-WAIT-ENFORCED-BEHAVIOURALLY`): a shape check for quiet TSan waits |
 
+| [fq-67-borrowed-result-summary-conflict](fq-67-borrowed-result-summary-conflict/README.md) | FQ-67: BORROWED-RESULT-SUMMARY-CONFLICT |
+
 | [fq-68-return-call-whole-expression-single-witn](fq-68-return-call-whole-expression-single-witn/README.md) | FQ-68: RETURN-CALL-WHOLE-EXPRESSION-SINGLE-WITNESS |
 
 | [fq-69-w47-condvar-join-respawn-collapse](fq-69-w47-condvar-join-respawn-collapse/README.md) | FQ-69 (`W47-CONDVAR-JOIN-RESPAWN-COLLAPSE`): a respawn of a possibly running entry is unresolved |

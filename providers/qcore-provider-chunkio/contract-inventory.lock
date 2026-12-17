@@ -32,8 +32,8 @@
       "sha256": "4dd2ba9f99a10d06892d452bc656d76dba593d264170608f59be4639715709f2"
     },
     "chunkio/chunk_residency.qv": {
-      "clause_count": 56,
-      "declaration_count": 14,
+      "clause_count": 59,
+      "declaration_count": 15,
       "declarations": [
         {
           "clauses": 3,
@@ -141,13 +141,31 @@
           "name": "cio_meta_size",
           "resource_mode": null,
           "resource_table": "retaining"
+        },
+        {
+          "clauses": 3,
+          "name": "cio_file_hash",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "c9a3df70733667d1a2d35f9031f0097285e6e5e84eb15b913bf2034cb2033c16"
+      "sha256": "356391f2e1921eee92394192735315e055f5f0b186d29deaf627c5c5ad6daf99"
     },
     "chunkio/chunk_sizes.qv": {
       "clause_count": 13,

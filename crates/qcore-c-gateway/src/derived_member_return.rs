@@ -32,6 +32,11 @@
 //!   - `&base->field` (`AddressOfMember`): `UnaryOperator("&")` over an
 //!     `isArrow == true` non-union member of `base`. `&stack_local.field` has
 //!     `isArrow == false` and is refused both syntactically and by the AST.
+//!   - `base->field + K` (`MemberOffset`, card FQ-67): `BinaryOperator("+")`
+//!     whose left operand is exactly the `Member1` shape and whose right
+//!     operand is an `IntegerLiteral` spelled as a bare decimal. Pointer
+//!     arithmetic moves within the object `Member1` names and takes no custody,
+//!     so it classifies and publishes exactly as `Member1`.
 //! * **Name-only derived-base flow invariant.** A binding resolves as a clean
 //!   derived base only when:
 //!   - `!state.unmodeled && !state.widened`;
@@ -73,6 +78,9 @@ pub enum DerivedMemberKind {
     Member2,
     /// `&base->field` (address of a member of a non-null derived base).
     AddressOfMember,
+    /// Card FQ-67: `base->field + K`, `K` a decimal integer literal (an
+    /// interior pointer into what `Member1` names, the same borrowed custody).
+    MemberOffset,
 }
 
 /// Parsed syntactic shape of a rule-119 candidate return expression.
@@ -165,8 +173,24 @@ pub(crate) fn parse_return_shape(texts: &[&str]) -> Option<ParsedReturnShape> {
                 _ => None,
             }
         }
+        // Card FQ-67: `base->field + K` with `K` a decimal integer literal.
+        [base, "-", ">", field, "+", offset]
+            if is_ident(base) && is_ident(field) && is_decimal_literal(offset) =>
+        {
+            Some(ParsedReturnShape {
+                base: (*base).to_owned(),
+                field1: (*field).to_owned(),
+                field2: None,
+                kind: DerivedMemberKind::MemberOffset,
+            })
+        }
         _ => None,
     }
+}
+
+/// Card FQ-67: a decimal integer literal without suffix (`0`, `2`, `16`).
+fn is_decimal_literal(text: &str) -> bool {
+    !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit())
 }
 
 /// Whether `text` is a positive builtin scalar type spelling (no pointers,
@@ -308,6 +332,29 @@ fn ast_expr_matches_shape(expr: &Value, shape: &ParsedReturnShape) -> bool {
                 return false;
             }
             children(mid)
+                .first()
+                .and_then(decl_ref_name)
+                .is_some_and(|name| name == shape.base)
+        }
+        // Card FQ-67: a `BinaryOperator("+")` whose left operand is exactly
+        // the `Member1` shape and whose right operand is an integer literal.
+        DerivedMemberKind::MemberOffset => {
+            if kind(inner) != "BinaryOperator" || inner["opcode"].as_str() != Some("+") {
+                return false;
+            }
+            let [left, right] = children(inner) else {
+                return false;
+            };
+            if kind(unwrap_parens_and_casts(right)) != "IntegerLiteral" {
+                return false;
+            }
+            let member = unwrap_parens_and_casts(left);
+            if !member_is_non_union_arrow(member, &shape.field1)
+                || !member_returns_pointer_or_scalar_array(member)
+            {
+                return false;
+            }
+            children(member)
                 .first()
                 .and_then(decl_ref_name)
                 .is_some_and(|name| name == shape.base)
@@ -491,7 +538,9 @@ pub(super) fn classify(
         return Flow::Refuse;
     }
     match kind {
-        DerivedMemberKind::Member1 | DerivedMemberKind::Member2 => Flow::Derived(site),
+        DerivedMemberKind::Member1
+        | DerivedMemberKind::Member2
+        | DerivedMemberKind::MemberOffset => Flow::Derived(site),
         DerivedMemberKind::AddressOfMember => {
             if pointer.may_be_null {
                 Flow::Refuse
@@ -684,6 +733,39 @@ mod tests {
             None
         );
         assert_eq!(parse_return_shape(&["ins"]), None);
+    }
+
+    /// Card FQ-67: `base->field + K` for a decimal literal `K`, parenthesised
+    /// or not, and nothing wider: no variable, suffixed, negative or
+    /// subtracted offset, no offset of a two-hop chain or an address.
+    #[test]
+    fn parses_a_literal_member_offset_and_refuses_others() {
+        let offset = Some(ParsedReturnShape {
+            base: "cf".into(),
+            field1: "map".into(),
+            field2: None,
+            kind: DerivedMemberKind::MemberOffset,
+        });
+        assert_eq!(
+            parse_return_shape(&["cf", "-", ">", "map", "+", "2"]),
+            offset
+        );
+        assert_eq!(
+            parse_return_shape(&["(", "cf", "-", ">", "map", "+", "2", ")"]),
+            offset
+        );
+        for refused in [
+            &["cf", "-", ">", "map", "+", "n"][..],
+            &["cf", "-", ">", "map", "+", "2u"],
+            &["cf", "-", ">", "map", "-", "2"],
+            &["cf", "-", ">", "map", "+", "-", "2"],
+            &["2", "+", "cf", "-", ">", "map"],
+            &["cf", "-", ">", "a", "-", ">", "b", "+", "2"],
+            &["&", "cf", "-", ">", "map", "+", "2"],
+            &["cf", "-", ">", "map", "+", "2", "+", "2"],
+        ] {
+            assert_eq!(parse_return_shape(refused), None, "{refused:?}");
+        }
     }
 
     #[test]

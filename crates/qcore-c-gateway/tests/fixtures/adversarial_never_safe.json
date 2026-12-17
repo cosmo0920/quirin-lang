@@ -1177,6 +1177,36 @@
         "5b",
         "QCore.ReturnPositionContractRoute"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct F { char *map; }; char *acc(struct F *f) { return (f->map + 2); } void subject(struct F *f) { char *h = acc(f); q_free(h); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "member-offset-result-released",
+      "origin": "card FQ-67 negative control (rule 119 MemberOffset)",
+      "reason": "acc hands back an interior pointer into what f->map names, borrowed from f and owning nothing (rule 119's MemberOffset publishes Derived(Borrowed)); releasing it can never discharge anything.",
+      "rule_refs": [
+        "119"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct F { char *map; }; char *acc(int c, struct F *a, struct F *b) { if (c) { a = b; } return a->map + 2; } void subject(int c, struct F *a, struct F *b) { char *h = acc(c, a, b); q_free(h); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "member-offset-multi-formal-join-released",
+      "origin": "card FQ-67 negative control (rule 119 MemberOffset)",
+      "reason": "A multi-formal join cannot certify a single-formal Derived(Borrowed) offset result, and releasing a member-derived pointer never discharges custody.",
+      "rule_refs": [
+        "119"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",
