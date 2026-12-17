@@ -2,7 +2,7 @@
  "schema": "quirin-amendments/2",
  "card": "CONFORMANCE-RECONCILIATION",
  "base": "f1d65b9b5",
- "measured_tip": "f1d65b9b5",
+ "measured_tip": "1820170a2",
  "increment_paragraph": "**r0.3 conformance reconciliation (2026-12-17).** [CONFORMANCE-RECONCILIATION](../../reports/conformance-reconciliation/README.md) re-read all seventeen requirement rows and thirteen open follow-up areas of the r0.3 acceptance record, unchanged since 2026-09-07. Eleven areas close on landed code, tests and Lean (CORPUS-REPIN, E01-F1, C02-P, O04, T03, P03, P01-F2, G03-F1, G03-F2, REASON-CODES, T00-CT-SCHEMA), two stay open narrowed, and every row's boundary is restated; R03 moves to checked_profile_source_lowered_bounded and five support cells move to executed. No row is full and full conformance stays false. One test pins the checked-task literal refusal (R07). A ranked queue of twenty items, sixteen newly registered, says what moves the record toward full.",
  "status_edits": [],
  "ledger": [
