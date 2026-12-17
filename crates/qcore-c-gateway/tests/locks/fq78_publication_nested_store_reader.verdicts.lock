@@ -1,0 +1,396 @@
+{
+  "cases": {
+    "cast_base": {
+      "contracts": "c02p_generic+borrow_residuals",
+      "contracts_sha256": "e8d601e5931d100c4eb181b5edaac0e228c8839dc3155ef97aef84e66144ba29",
+      "diagnostics": [
+        "publication:g_ptr",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e5405fb1c80db1584782e5b13a80142d3b08e2c56d64e70df24e45b6ae02a64b",
+      "verdict": "Unknown"
+    },
+    "cast_base_release": {
+      "contracts": "c02p_generic+borrow_residuals",
+      "contracts_sha256": "e8d601e5931d100c4eb181b5edaac0e228c8839dc3155ef97aef84e66144ba29",
+      "diagnostics": [
+        "publication:g_ptr",
+        "unknown_alias:h",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "2becc2f693f5182889f5bdb29da46f16370b7af460276ebdfff9494e7db1fc02",
+      "verdict": "Unknown"
+    },
+    "comma_later": {
+      "contracts": "c02p_generic+borrow_residuals",
+      "contracts_sha256": "e8d601e5931d100c4eb181b5edaac0e228c8839dc3155ef97aef84e66144ba29",
+      "diagnostics": [
+        "publication:g_reg",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "653f65c308dc9dc601c8c25da544dca1bc81c9aa0f2db302218eceb6b8a68142",
+      "verdict": "Unknown"
+    },
+    "comma_later_release": {
+      "contracts": "c02p_generic+borrow_residuals",
+      "contracts_sha256": "e8d601e5931d100c4eb181b5edaac0e228c8839dc3155ef97aef84e66144ba29",
+      "diagnostics": [
+        "publication:g_reg",
+        "unknown_alias:h",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5a5a25e2fbd9ba3e2886a27fd52d76339c0b711f6b4a541e1d4dfed7b292f33b",
+      "verdict": "Unknown"
+    },
+    "cond": {
+      "contracts": "c02p_generic+borrow_residuals",
+      "contracts_sha256": "e8d601e5931d100c4eb181b5edaac0e228c8839dc3155ef97aef84e66144ba29",
+      "diagnostics": [
+        "publication:g_reg",
+        "unsupported:unmodeled call, aggregate or indirect access in branch condition"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "33295a048c77990e0e54d5f35c4192e6691281a3af80e7f05806e0755052990d",
+      "verdict": "Unknown"
+    },
+    "cond_release": {
+      "contracts": "c02p_generic+borrow_residuals",
+      "contracts_sha256": "e8d601e5931d100c4eb181b5edaac0e228c8839dc3155ef97aef84e66144ba29",
+      "diagnostics": [
+        "publication:g_reg",
+        "unknown_alias:h",
+        "unsupported:nullable resource `h` used by a non-null contract",
+        "unsupported:unmodeled call, aggregate or indirect access in branch condition"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "77467abb16f007e34913ca37c78c22ee526c37b3704f730d3a21eaae8ce45f8c",
+      "verdict": "Unknown"
+    },
+    "do": {
+      "contracts": "c02p_generic+borrow_residuals",
+      "contracts_sha256": "e8d601e5931d100c4eb181b5edaac0e228c8839dc3155ef97aef84e66144ba29",
+      "diagnostics": [
+        "publication:g_reg",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "cb6363b8f60d9eb1b82078c9d33bb4fd3f6f6fb60118f873bf5640b3c3d2b418",
+      "verdict": "Unknown"
+    },
+    "do_release": {
+      "contracts": "c02p_generic+borrow_residuals",
+      "contracts_sha256": "e8d601e5931d100c4eb181b5edaac0e228c8839dc3155ef97aef84e66144ba29",
+      "diagnostics": [
+        "publication:g_reg",
+        "unknown_alias:h",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7e88a4ce939af941cccb0e2385570720f67bc5ee34b286977f2d05b09c3668e5",
+      "verdict": "Unknown"
+    },
+    "else_nobrace": {
+      "contracts": "c02p_generic+borrow_residuals",
+      "contracts_sha256": "e8d601e5931d100c4eb181b5edaac0e228c8839dc3155ef97aef84e66144ba29",
+      "diagnostics": [
+        "leak",
+        "publication:g_reg",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b23b9eba1d00c9d3b491885c15a6eae7489ade3c2e4eae640c635d3d4835ca34",
+      "verdict": "Unsafe"
+    },
+    "if_else_both": {
+      "contracts": "c02p_generic+borrow_residuals",
+      "contracts_sha256": "e8d601e5931d100c4eb181b5edaac0e228c8839dc3155ef97aef84e66144ba29",
+      "diagnostics": [
+        "publication:g_reg",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c55045bfc78cbbfbe5294a1c0c9e3621e2226cae8bbd199c391f0dffd832d776",
+      "verdict": "Unknown"
+    },
+    "if_else_both_release": {
+      "contracts": "c02p_generic+borrow_residuals",
+      "contracts_sha256": "e8d601e5931d100c4eb181b5edaac0e228c8839dc3155ef97aef84e66144ba29",
+      "diagnostics": [
+        "publication:g_reg",
+        "unknown_alias:h",
+        "unsupported:indirect memory access is outside the resource projection",
+        "unsupported:nullable resource `h` used by a non-null contract"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "de5cd4c80e8462fd2d1375fc981ebda1655dc2f3a38ee0c941d3f48f790d28db",
+      "verdict": "Unknown"
+    },
+    "if_else_index": {
+      "contracts": "c02p_generic+borrow_residuals",
+      "contracts_sha256": "e8d601e5931d100c4eb181b5edaac0e228c8839dc3155ef97aef84e66144ba29",
+      "diagnostics": [
+        "publication:g_arr",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "de01b0d2eb50834fd8b018edc2267010469d7db414bae4a8cc3d8e67570fc505",
+      "verdict": "Unknown"
+    },
+    "if_else_multiline": {
+      "contracts": "c02p_generic+borrow_residuals",
+      "contracts_sha256": "e8d601e5931d100c4eb181b5edaac0e228c8839dc3155ef97aef84e66144ba29",
+      "diagnostics": [
+        "publication:g_ptr",
+        "publication:g_reg",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "bf0c0b4598406655523b88885867913a97d26a509d50314f52420b952206d8fa",
+      "verdict": "Unknown"
+    },
+    "if_nobrace": {
+      "contracts": "c02p_generic+borrow_residuals",
+      "contracts_sha256": "e8d601e5931d100c4eb181b5edaac0e228c8839dc3155ef97aef84e66144ba29",
+      "diagnostics": [
+        "leak",
+        "publication:g_reg",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e6630ce2e8c5313b42cac4cb0141cade6e4f04abf302a881e462b3195d377a8f",
+      "verdict": "Unsafe"
+    },
+    "if_nobrace_arrow": {
+      "contracts": "c02p_generic+borrow_residuals",
+      "contracts_sha256": "e8d601e5931d100c4eb181b5edaac0e228c8839dc3155ef97aef84e66144ba29",
+      "diagnostics": [
+        "leak",
+        "publication:g_ptr",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "534388505db67489131fa4b1f0ba0731d0ae07d8caa12e43f1728ef515ee3677",
+      "verdict": "Unsafe"
+    },
+    "label": {
+      "contracts": "c02p_generic+borrow_residuals",
+      "contracts_sha256": "e8d601e5931d100c4eb181b5edaac0e228c8839dc3155ef97aef84e66144ba29",
+      "diagnostics": [
+        "publication:g_reg",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "96dcb7be9b4a0cf95242a63899eefdc5610afefeffee8484a029c4cfccb433aa",
+      "verdict": "Unknown"
+    },
+    "label_release": {
+      "contracts": "c02p_generic+borrow_residuals",
+      "contracts_sha256": "e8d601e5931d100c4eb181b5edaac0e228c8839dc3155ef97aef84e66144ba29",
+      "diagnostics": [
+        "publication:g_reg",
+        "unknown_alias:h",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "82fa559af0c1c5160ef4e4ad5bd741a40952ab0f0c2f13c2005de427d905e162",
+      "verdict": "Unknown"
+    },
+    "local_if_else": {
+      "contracts": "c02p_generic+borrow_residuals",
+      "contracts_sha256": "e8d601e5931d100c4eb181b5edaac0e228c8839dc3155ef97aef84e66144ba29",
+      "diagnostics": [
+        "leak",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "27090ad2903ba2e3ee26951a1cb3c94ca3eb0ae65f4b9460d74d1e7913c32f47",
+      "verdict": "Unsafe"
+    },
+    "local_if_else_release": {
+      "contracts": "c02p_generic+borrow_residuals",
+      "contracts_sha256": "e8d601e5931d100c4eb181b5edaac0e228c8839dc3155ef97aef84e66144ba29",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "354890dab83cc1e609f9b6b196aed374d1a26a4023d20a014fa18732157b0664",
+      "verdict": "Unknown"
+    },
+    "paren_base": {
+      "contracts": "c02p_generic+borrow_residuals",
+      "contracts_sha256": "e8d601e5931d100c4eb181b5edaac0e228c8839dc3155ef97aef84e66144ba29",
+      "diagnostics": [
+        "publication:g_reg",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "1f163f19f257b856b1d31ac99833ff3791ad928c01573092f15b67b28be4c71e",
+      "verdict": "Unknown"
+    },
+    "paren_base_arrow": {
+      "contracts": "c02p_generic+borrow_residuals",
+      "contracts_sha256": "e8d601e5931d100c4eb181b5edaac0e228c8839dc3155ef97aef84e66144ba29",
+      "diagnostics": [
+        "publication:g_ptr",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "757de5f248149929fd9a7ee201cd0ba76259ae68b14cd59f8ca79b7f3035355b",
+      "verdict": "Unknown"
+    },
+    "paren_base_arrow_release": {
+      "contracts": "c02p_generic+borrow_residuals",
+      "contracts_sha256": "e8d601e5931d100c4eb181b5edaac0e228c8839dc3155ef97aef84e66144ba29",
+      "diagnostics": [
+        "publication:g_ptr",
+        "unknown_alias:h",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "99f8684e9ab51ab0c42fb554d9a4485edfa27e038951b9f5e2c44eea081b9f3d",
+      "verdict": "Unknown"
+    },
+    "paren_base_release": {
+      "contracts": "c02p_generic+borrow_residuals",
+      "contracts_sha256": "e8d601e5931d100c4eb181b5edaac0e228c8839dc3155ef97aef84e66144ba29",
+      "diagnostics": [
+        "publication:g_reg",
+        "unknown_alias:h",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "92641dbec33ef86ddc997944f3ee78d68853cecc659fb13e7d32edabb4b4a659",
+      "verdict": "Unknown"
+    },
+    "plain": {
+      "contracts": "c02p_generic+borrow_residuals",
+      "contracts_sha256": "e8d601e5931d100c4eb181b5edaac0e228c8839dc3155ef97aef84e66144ba29",
+      "diagnostics": [
+        "publication:g_reg",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "056aacfab566bc4a48683b7f047f598677d712b9bbb6a5d58a269f0144be3616",
+      "verdict": "Unknown"
+    },
+    "plain_release": {
+      "contracts": "c02p_generic+borrow_residuals",
+      "contracts_sha256": "e8d601e5931d100c4eb181b5edaac0e228c8839dc3155ef97aef84e66144ba29",
+      "diagnostics": [
+        "publication:g_reg",
+        "unknown_alias:h",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "741bf834e69d6525eb5a9d124af467ccec056c7eba53e7b1c4ed264c219b5b3a",
+      "verdict": "Unknown"
+    },
+    "ternary": {
+      "contracts": "c02p_generic+borrow_residuals",
+      "contracts_sha256": "e8d601e5931d100c4eb181b5edaac0e228c8839dc3155ef97aef84e66144ba29",
+      "diagnostics": [
+        "publication:g_reg",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "d2f65680b5ca895cda135baa501ee6d8dc9331a2f05b65f03a73c948ac6f0597",
+      "verdict": "Unknown"
+    },
+    "ternary_release": {
+      "contracts": "c02p_generic+borrow_residuals",
+      "contracts_sha256": "e8d601e5931d100c4eb181b5edaac0e228c8839dc3155ef97aef84e66144ba29",
+      "diagnostics": [
+        "publication:g_reg",
+        "unknown_alias:h",
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "3b89237e829504597dcabbd7ab8d5a28759c917b4a9652a2072c5be7f9409a6d",
+      "verdict": "Unknown"
+    },
+    "value_of": {
+      "contracts": "c02p_generic+borrow_residuals",
+      "contracts_sha256": "e8d601e5931d100c4eb181b5edaac0e228c8839dc3155ef97aef84e66144ba29",
+      "diagnostics": [
+        "publication:g_reg",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c671ce2f5d9d93ba67f44d3180075fff95acd7d3e3cf99dcbace9468629e7a56",
+      "verdict": "Unknown"
+    },
+    "value_of_release": {
+      "contracts": "c02p_generic+borrow_residuals",
+      "contracts_sha256": "e8d601e5931d100c4eb181b5edaac0e228c8839dc3155ef97aef84e66144ba29",
+      "diagnostics": [
+        "publication:g_reg",
+        "unknown_alias:h",
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "82b615bd1c74edebc61a7d213493ac4ae82ce5c0a979bd03ddfc201400cb0b6e",
+      "verdict": "Unknown"
+    },
+    "while": {
+      "contracts": "c02p_generic+borrow_residuals",
+      "contracts_sha256": "e8d601e5931d100c4eb181b5edaac0e228c8839dc3155ef97aef84e66144ba29",
+      "diagnostics": [
+        "publication:g_reg",
+        "unsupported:unmodeled call, aggregate or indirect access in loop condition"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c3c3b4d04b7dd0bc682263e8ec5c8105734df2ea416cffcd0b165f6c7ff2ef9e",
+      "verdict": "Unknown"
+    },
+    "while_release": {
+      "contracts": "c02p_generic+borrow_residuals",
+      "contracts_sha256": "e8d601e5931d100c4eb181b5edaac0e228c8839dc3155ef97aef84e66144ba29",
+      "diagnostics": [
+        "publication:g_reg",
+        "unknown_alias:h",
+        "unsupported:nullable resource `h` used by a non-null contract",
+        "unsupported:unmodeled call, aggregate or indirect access in loop condition"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "8dcb3e5d5f2a648302ae4444a03b9f043d6ba6edbe61461ac939ea8f3c8b556a",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "fq78_publication_nested_store_reader"
+}

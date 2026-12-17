@@ -33,9 +33,12 @@
 
 use std::collections::BTreeMap;
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use qcore_c_gateway::legacy_c::{
-    C11TranslationUnit, LegacyDiagnosticKind, LegacyFunctionSummary, LegacyProgramSummary,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11,
+    AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, LegacyFunctionSummary,
+    LegacyProgramSummary, UnrestrictedLegacyResult, analyze_unrestricted_c11,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -341,4 +344,131 @@ fn a_released_nested_publication_never_certifies() {
         got,
         keys(&["publication:g_reg", "unknown_alias:h", INDIRECT, NULLABLE])
     );
+}
+
+/// Every control body, `(id, store, tail)`, pinned in the suite's verdict lock.
+const CASES: &[(&str, &str, &str)] = &[
+    ("plain", "g_reg.slot = h;", ""),
+    ("plain_release", "g_reg.slot = h;", " b_close(h);"),
+    (
+        "if_else_both",
+        "if (n) g_reg.slot = h; else g_ptr->slot = h;",
+        "",
+    ),
+    (
+        "if_else_both_release",
+        "if (n) g_reg.slot = h; else g_ptr->slot = h;",
+        " b_close(h);",
+    ),
+    (
+        "if_else_multiline",
+        "if (n)\n g_reg.slot = h;\n else\n g_ptr->slot = h;",
+        "",
+    ),
+    (
+        "if_else_index",
+        "if (n) g_arr[0] = h; else g_arr[1] = h;",
+        "",
+    ),
+    ("if_nobrace", "if (n) g_reg.slot = h;", ""),
+    ("else_nobrace", "if (n) x = 1; else g_reg.slot = h;", ""),
+    ("if_nobrace_arrow", "if (n) g_ptr->slot = h;", ""),
+    (
+        "local_if_else",
+        "struct b_reg loc; if (n) loc.slot = h; else loc.a = 1;",
+        "",
+    ),
+    (
+        "local_if_else_release",
+        "struct b_reg loc; if (n) loc.slot = h; else loc.a = 1;",
+        " b_close(h);",
+    ),
+    ("cond", "if ((g_reg.slot = h) != 0) { x = 1; }", ""),
+    (
+        "cond_release",
+        "if ((g_reg.slot = h) != 0) { x = 1; }",
+        " b_close(h);",
+    ),
+    ("while", "while ((g_reg.slot = h) == 0) { x = 1; }", ""),
+    (
+        "while_release",
+        "while ((g_reg.slot = h) == 0) { x = 1; }",
+        " b_close(h);",
+    ),
+    ("comma_later", "x = 0, g_reg.slot = h;", ""),
+    (
+        "comma_later_release",
+        "x = 0, g_reg.slot = h;",
+        " b_close(h);",
+    ),
+    ("value_of", "x = ((g_reg.slot = h) != 0);", ""),
+    (
+        "value_of_release",
+        "x = ((g_reg.slot = h) != 0);",
+        " b_close(h);",
+    ),
+    ("ternary", "x = n ? ((g_reg.slot = h), 1) : 0;", ""),
+    (
+        "ternary_release",
+        "x = n ? ((g_reg.slot = h), 1) : 0;",
+        " b_close(h);",
+    ),
+    ("paren_base", "(g_reg).slot = h;", ""),
+    ("paren_base_release", "(g_reg).slot = h;", " b_close(h);"),
+    ("paren_base_arrow", "(g_ptr)->slot = h;", ""),
+    (
+        "paren_base_arrow_release",
+        "(g_ptr)->slot = h;",
+        " b_close(h);",
+    ),
+    ("cast_base", "((struct b_reg *)g_ptr)->slot = h;", ""),
+    (
+        "cast_base_release",
+        "((struct b_reg *)g_ptr)->slot = h;",
+        " b_close(h);",
+    ),
+    ("label", "goto out; out: g_reg.slot = h;", ""),
+    (
+        "label_release",
+        "goto out; out: g_reg.slot = h;",
+        " b_close(h);",
+    ),
+    ("do", "do g_reg.slot = h; while (0);", ""),
+    (
+        "do_release",
+        "do g_reg.slot = h; while (0);",
+        " b_close(h);",
+    ),
+];
+
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let contracts_sha = verdict_lock::canonical_contracts_sha256(&[
+        ("c02p_generic.qcore", CONTRACTS),
+        ("borrow_residuals.qcore", OUT_CONTRACTS),
+    ]);
+    let mut session = verdict_lock::VerdictLockSession::new("fq78_publication_nested_store_reader");
+    for (id, store, tail) in CASES {
+        let source = format!("{DECLARATIONS} {REG}{OPEN}{store}{tail} }}");
+        let result = analyze(&format!("{REG}{OPEN}{store}{tail} }}"));
+        let w = entry(program(&result));
+        let status: AnalysisStatus = w.status;
+        assert_ne!(status, AnalysisStatus::Safe, "{id}");
+        session.record(
+            *id,
+            "w",
+            "c02p_generic+borrow_residuals",
+            &contracts_sha,
+            &source,
+            format!("{status:?}"),
+            vector(w),
+        );
+    }
+    assert_eq!(session.len(), CASES.len());
+    session.verify_or_emit(include_str!(
+        "locks/fq78_publication_nested_store_reader.verdicts.lock"
+    ));
 }

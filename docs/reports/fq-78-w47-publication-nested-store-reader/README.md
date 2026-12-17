@@ -80,7 +80,10 @@ with no release leaks `h` on the `n == 0` path.
   union; every statement record kept) and the vector binding
   `publication_nested_store_reader_vectors_hold`.
 - `crates/qcore-c-gateway/tests/fq78_publication_nested_store_reader.rs`: six
-  Clang-backed control tests, 31 outcomes (below).
+  Clang-backed control tests, 31 outcomes (below), and `verdict_lock_matches`,
+  which pins all 31 bodies in the new lock
+  `tests/locks/fq78_publication_nested_store_reader.verdicts.lock`
+  (`gateway_verdicts.py sync`: 27 Unknown, 4 Unsafe, 0 Safe).
 - `crates/qcore-c-gateway/tests/vectors/publication_nested_store_reader.vectors.json`
   (44 rows) and the generated `proof/QCore/Vectors/PublicationNestedStoreReaderVectors.lean`.
 - `proof/QCore/PublicationNestedStoreReader.lean`,
