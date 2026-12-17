@@ -1340,6 +1340,23 @@
         "5l",
         "QCore.ParenthesisedWriteReaders"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct q_reg { void *slot; }; struct q_reg g_reg; struct q_reg *g_ptr; void subject(int n) { void *h = q_alloc(); if (!h) return; if (n) g_reg.slot = h; else g_ptr->slot = h; q_free(h); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "unbraced-nested-publication-then-release",
+      "origin": "FQ-78 rule 10 amended (W47-PUBLICATION-NESTED-STORE-READER)",
+      "reason": "Both arms publish the acquired identity into file-scope objects through unbraced if/else bodies and the body then releases it, leaving the published references dangling; the statement-start publication reader did not read either store, so the stores must stay refused and the function never certifies.",
+      "rule_refs": [
+        "10",
+        "10o",
+        "QCore.PublicationNestedStoreReader"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",

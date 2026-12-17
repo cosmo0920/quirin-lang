@@ -399,6 +399,152 @@ fn first_top_level(run: &[&str]) -> Option<usize> {
     None
 }
 
+// --- Card FQ-78 (W47-PUBLICATION-NESTED-STORE-READER) hook: begin ---
+
+/// One simple assignment whose destination is a **continued access** —
+/// `x.f = v`, `x->f = v`, `x[i] = v`, `*x = v`, or any of these spelled
+/// through a parenthesised or cast base — wherever it stands (card FQ-78,
+/// follow-up W47-PUBLICATION-NESTED-STORE-READER). [`assignments`] names no
+/// such store, because it binds no variable; the continued-access
+/// publication reader ([`crate::publication`]) reads these.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct MemberStore<'a> {
+    /// The base object the destination reaches into, when the reader models
+    /// it: the destination's leading name (`x` in `x.f`, `x->f[i]`, `*x`), or
+    /// the one name of a parenthesised base (`(x).f`). `None` when the base is
+    /// an expression the reader does not model — a cast, a call result, a
+    /// parenthesised dereference — and the caller must then refuse rather than
+    /// admit on the names it can see.
+    pub(crate) base: Option<&'a str>,
+    /// The destination's token range in the body.
+    pub(crate) destination: Range<usize>,
+    /// The value's token range, read exactly as an [`Assignment`]'s.
+    pub(crate) value: Range<usize>,
+    /// The index of the `=` token in the body.
+    pub(crate) operator: usize,
+}
+
+/// Tokens after which a `*` is a unary dereference rather than part of a
+/// declarator's type (`struct t * p = …`, `char * p = …`).
+const DEREFERENCE_CONTEXT: &[&str] = &[
+    ";", "{", "}", "(", ")", ",", "=", "?", ":", "!", "&", "|", "else", "do", "return",
+];
+
+/// Keywords whose parenthesised header a statement follows.
+const CONTROL_HEADS: &[&str] = &["if", "while", "for", "switch"];
+
+/// The destination of the simple `=` at `equal`, read backwards as a postfix
+/// expression with its unary `*` prefixes: its start, its modeled base, and
+/// whether it is a continued access. `None` when the tokens before the `=`
+/// are no such expression (a designated initialiser `.f = v`, a literal).
+fn continued_destination<'a>(
+    body: &[&'a str],
+    equal: usize,
+) -> Option<(usize, Option<&'a str>, bool)> {
+    let mut index = equal.checked_sub(1)?;
+    let mut postfix = false;
+    let mut call = false;
+    let (start, primary) = loop {
+        let text = body[index];
+        if text == "]" {
+            let mut depth = 0usize;
+            let mut open = None;
+            for at in (0..=index).rev() {
+                match body[at] {
+                    "]" => depth += 1,
+                    "[" => {
+                        depth = depth.checked_sub(1)?;
+                        if depth == 0 {
+                            open = Some(at);
+                            break;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            postfix = true;
+            index = open?.checked_sub(1)?;
+            continue;
+        }
+        if text == ")" {
+            let open = opening_of(body, index)?;
+            let applied = open.checked_sub(1).is_some_and(|at| match body[at] {
+                "]" => true,
+                // `if ( c ) ( p ) . f = v`: a control header is no callee.
+                ")" => opening_of(body, at)
+                    .and_then(|head| head.checked_sub(1))
+                    .is_none_or(|head| !CONTROL_HEADS.contains(&body[head])),
+                before => is_name(before),
+            });
+            if applied {
+                // An argument list: the destination is reached through a call.
+                postfix = true;
+                call = true;
+                index = open - 1;
+                continue;
+            }
+            break (open, sole_name(&body[open..=index]));
+        }
+        if is_name(text) {
+            if index >= 2 && body[index - 1] == "." {
+                postfix = true;
+                index -= 2;
+                continue;
+            }
+            if index >= 3 && body[index - 1] == ">" && body[index - 2] == "-" {
+                postfix = true;
+                index -= 3;
+                continue;
+            }
+            break (index, Some(text));
+        }
+        return None;
+    };
+    // A sole name in parentheses is a variable destination spelled `( p )`
+    // ([`Assignment::parenthesised`]); any other group is an unmodeled base.
+    let group = body[start] == "(";
+    let mut first = start;
+    while first > 0 && body[first - 1] == "*" {
+        first -= 1;
+    }
+    let dereference = first < start
+        && first
+            .checked_sub(1)
+            .is_none_or(|at| DEREFERENCE_CONTEXT.contains(&body[at]));
+    if !dereference {
+        // The `*`s belong to a declarator's type.
+        first = start;
+    }
+    let continued = postfix || dereference || (group && primary.is_none());
+    let base = if call { None } else { primary };
+    Some((first, base, continued))
+}
+
+/// Every simple assignment of `body` whose destination is a continued
+/// access, wherever it stands: first in its statement, nested in a
+/// condition, a loop header or a `for` clause, a comma or `?:` operand, or
+/// the body of an unbraced `if`, `else` or `do`.
+pub(crate) fn member_stores<'a>(body: &[&'a str]) -> Vec<MemberStore<'a>> {
+    let mut out = Vec::new();
+    for equal in 0..body.len() {
+        if !simple_operator(body, equal) {
+            continue;
+        }
+        let Some((start, base, true)) = continued_destination(body, equal) else {
+            continue;
+        };
+        out.push(MemberStore {
+            base,
+            destination: start..equal,
+            value: equal + 1..value_end(body, equal + 1),
+            operator: equal,
+        });
+    }
+    out
+}
+
+// --- Card FQ-78 hook: end ---
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -564,5 +710,66 @@ mod tests {
 
     fn census_of(source: &str) -> NestedCensus {
         census(&texts(source))
+    }
+
+    /// Card FQ-78: (base, destination, value) of every continued-access store.
+    fn stores(source: &str) -> Vec<(Option<String>, String, String)> {
+        let body = texts(source);
+        member_stores(&body)
+            .into_iter()
+            .map(|store| {
+                (
+                    store.base.map(str::to_owned),
+                    body[store.destination].join(" "),
+                    body[store.value].join(" "),
+                )
+            })
+            .collect()
+    }
+
+    fn store(
+        base: Option<&str>,
+        destination: &str,
+        value: &str,
+    ) -> (Option<String>, String, String) {
+        (
+            base.map(str::to_owned),
+            destination.to_owned(),
+            value.to_owned(),
+        )
+    }
+
+    #[test]
+    fn every_continued_access_store_is_read_wherever_it_stands() {
+        assert_eq!(
+            stores("if ((g.f = p) != 0) {}"),
+            vec![store(Some("g"), "g . f", "p")]
+        );
+        assert_eq!(
+            stores("if (n) g->a[i].f = p; else *q = r;"),
+            vec![
+                store(Some("g"), "g - > a [ i ] . f", "p"),
+                store(Some("q"), "* q", "r")
+            ]
+        );
+        assert_eq!(
+            stores("x = 0, (g).f = p, y = 1;"),
+            vec![store(Some("g"), "( g ) . f", "p , y = 1")]
+        );
+        assert_eq!(
+            stores("((struct s *)g)->f = p; (*q).f = r; f(x)->f = y;"),
+            vec![
+                store(None, "( ( struct s * ) g ) - > f", "p"),
+                store(None, "( * q ) . f", "r"),
+                store(None, "f ( x ) - > f", "y")
+            ]
+        );
+        // Variables, declarators and designated initialisers are no store.
+        assert_eq!(
+            stores(
+                "p = q; (p) = q; struct s *p = q; char **c = 0; struct s v = { .f = p, [0] = q };"
+            ),
+            Vec::new()
+        );
     }
 }

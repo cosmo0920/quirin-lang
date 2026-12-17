@@ -518,6 +518,7 @@ import QCore.ProtectionGrowthEmission
 import QCore.ProviderAdmission
 import QCore.ProviderSelection
 import QCore.PublicationCustody
+import QCore.PublicationNestedStoreReader
 import QCore.QrlibLinkage
 import QCore.Quant
 import QCore.QuantCondition
@@ -787,6 +788,7 @@ import QCore.Vectors.ParenthesisedWriteReadersVectors
 import QCore.Vectors.PassCorrelatedLoopVectors
 import QCore.Vectors.PointerTypedefFormalVectors
 import QCore.Vectors.PremiseFlowConsumerVectors
+import QCore.Vectors.PublicationNestedStoreReaderVectors
 import QCore.Vectors.ReferenceBodyValidationVectors
 import QCore.Vectors.RefusedBindingPoisonVectors
 import QCore.Vectors.ReleaseSitePremisesVectors
