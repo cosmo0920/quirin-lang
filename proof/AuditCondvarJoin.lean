@@ -166,3 +166,14 @@ and `crates/quirin-source-analysis/tests/condvar_join_census.rs`. -/
 #print axioms QCore.CondvarJoin.a_stop_after_a_failed_start_or_a_second_stop_never_discharges
 #print axioms QCore.CondvarJoin.the_fixed_test_under_the_strict_pair
 #print axioms QCore.CondvarJoin.the_old_and_fixed_test_shapes_stay_not_discharged
+#print axioms QCore.CondvarJoin.rstep_unresolved_mono
+#print axioms QCore.CondvarJoin.rstep_slot_other
+#print axioms QCore.CondvarJoin.cstep_join_latest
+#print axioms QCore.CondvarJoin.cstep_join_running
+#print axioms QCore.CondvarJoin.bounds_step
+#print axioms QCore.CondvarJoin.the_reader_bounds_every_running_thread
+#print axioms QCore.CondvarJoin.an_unmarked_all_joined_path_has_no_running_thread
+#print axioms QCore.CondvarJoin.the_unmarked_reading_of_a_double_spawn_collapses
+#print axioms QCore.CondvarJoin.a_double_spawn_never_discharges
+#print axioms QCore.CondvarJoin.a_respawn_after_a_checked_join_is_not_marked
+#print axioms QCore.CondvarJoin.a_respawn_after_an_unchecked_join_is_marked
