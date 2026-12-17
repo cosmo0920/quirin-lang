@@ -101,7 +101,7 @@ pub use written::WrittenDerived;
 use ast::kids;
 pub use scope::{NullPremise, PREMISE_DEPENDENCY, StableStore, member_fact_premises, premises_of};
 use walk::{Declared, Entry, Env, MemberDecl, ResultDecl, Summary, Walker};
-pub use walk::{ExternalCall, MemberStore};
+pub use walk::{ExternalCall, MemberStore, UntypedWrite};
 pub use witness::{PathStep, Witness};
 
 /// Card NULL-CANDIDATE-TRIAGE (rule 14r): the source kinds a candidate
@@ -284,6 +284,12 @@ pub struct NullUnitReport {
     /// Card NULL-MEMBER-INVARIANT-SCOPE: every store to a stable member in
     /// the unit's analysed definitions (rule 14x's evidence).
     pub stable_stores: Vec<StableStore>,
+    /// Card FQ-64 (NULL-MEMBER-WHOLE-OBJECT-WRITES): the fills and copies
+    /// through an untyped pointer in a unit that completes a record with a
+    /// declared or stable member (sized; absent when none, so a unit without
+    /// one keeps its bytes).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub untyped_whole_object_writes: Vec<UntypedWrite>,
     /// Card NULL-CANDIDATE-TRIAGE: every analysed definition's export
     /// (rule 14v), and each declared result's body (rule 14u).
     pub definitions: Vec<DefinitionSummary>,
@@ -473,6 +479,7 @@ struct Analysed {
     summary: Summary,
     member_stores: Vec<MemberStore>,
     stable_stores: Vec<StableStore>,
+    untyped_writes: Vec<UntypedWrite>,
     external_calls: Vec<ExternalCall>,
     export: DefinitionSummary,
     /// Card OTEL-PROTO-NULL-CONDITIONAL-READING: the inferred `quant
@@ -748,6 +755,7 @@ fn analyze_function(
         summary,
         member_stores: walked.member_stores,
         stable_stores: walked.stable_stores,
+        untyped_writes: walked.untyped_writes,
         external_calls: walked.external_calls,
         export,
         wellformed: inferred_wellformed,
@@ -823,6 +831,7 @@ struct Pass {
     summaries: BTreeMap<String, Summary>,
     member_stores: Vec<MemberStore>,
     stable_stores: Vec<StableStore>,
+    untyped_writes: Vec<UntypedWrite>,
     external_calls: Vec<ExternalCall>,
     definitions: Vec<DefinitionSummary>,
     undischarged: BTreeSet<(String, usize)>,
@@ -974,6 +983,7 @@ fn analyze_on_stack(
             analysed.export.body_sha256 = bodies.get(name).cloned();
             pass.member_stores.extend(analysed.member_stores);
             pass.stable_stores.extend(analysed.stable_stores);
+            pass.untyped_writes.extend(analysed.untyped_writes);
             if selected.contains(name) {
                 pass.external_calls.extend(analysed.external_calls);
                 pass.rows.insert(name.clone(), analysed.row);
@@ -1020,6 +1030,7 @@ fn analyze_on_stack(
         mut rows,
         member_stores,
         stable_stores,
+        untyped_writes,
         external_calls,
         definitions,
         ..
@@ -1060,6 +1071,7 @@ fn analyze_on_stack(
         functions: rows,
         member_stores,
         stable_stores,
+        untyped_whole_object_writes: untyped_writes,
         definitions,
         external_calls,
     })

@@ -396,14 +396,23 @@ fn record_null(
             }
             value
         };
-        report.record_null_evidence(serde_json::json!({
+        let mut evidence = serde_json::json!({
             "library": library,
             "file": file,
             "member_stores": with_origin(serde_json::to_value(&analysed.member_stores).unwrap_or_default()),
             "stable_stores": with_origin(serde_json::to_value(&analysed.stable_stores).unwrap_or_default()),
             "definitions": serde_json::to_value(&analysed.definitions).unwrap_or_default(),
             "external_calls": with_origin(serde_json::to_value(&analysed.external_calls).unwrap_or_default()),
-        }));
+        });
+        // Card FQ-64 (NULL-MEMBER-WHOLE-OBJECT-WRITES): the sized untyped
+        // whole-object writes, for the fold's section (present only when
+        // the unit recorded one).
+        if !analysed.untyped_whole_object_writes.is_empty() {
+            evidence["untyped_whole_object_writes"] = with_origin(
+                serde_json::to_value(&analysed.untyped_whole_object_writes).unwrap_or_default(),
+            );
+        }
+        report.record_null_evidence(evidence);
     }
     let custody = summary_of(result);
     for name in functions {

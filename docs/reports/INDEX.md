@@ -874,6 +874,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-63-w45-subcommand-host-report-trust](fq-63-w45-subcommand-host-report-trust/README.md) | FQ-63: W45-SUBCOMMAND-HOST-REPORT-TRUST |
 
+| [fq-64-null-member-whole-object-writes](fq-64-null-member-whole-object-writes/README.md) | FQ-64: NULL-MEMBER-WHOLE-OBJECT-WRITES |
+
 | [fq-65-release-site-premises-partially-instrume](fq-65-release-site-premises-partially-instrume/README.md) | FQ-65: RELEASE-SITE-PREMISES-PARTIALLY-INSTRUMENTED |
 
 | [fq-66-w45-tsan-quiet-wait-enforced-behavioural](fq-66-w45-tsan-quiet-wait-enforced-behavioural/README.md) | FQ-66 (`W45-TSAN-QUIET-WAIT-ENFORCED-BEHAVIOURALLY`): a shape check for quiet TSan waits |

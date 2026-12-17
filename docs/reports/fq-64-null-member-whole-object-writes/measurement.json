@@ -1,0 +1,586 @@
+{
+ "schema": "fq-64-measurement/1",
+ "route": "corpus (eight-home, pinned 66910c10)",
+ "sides": {
+  "base": "04699617c (snapshot private/fq64/side-base, run in measure/)",
+  "tip": "87061cd6c (snapshot private/fq64/side-tip, run in measure-2/)"
+ },
+ "binaries_sha256": [
+  "4b5c6406a28023b8b49910be6606586ba7e55d7282c3e860681997385e97b5a8  /home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/fq-64/private/fq64/side-base/target/release/quirin-audit",
+  "c6f963e0a3815bdf1a01b42ddb2efbff883115a66fe38b1f9000e8773f1ae0d5  /home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/fq-64/private/fq64/side-tip/target/release/quirin-audit",
+  "3a0e831e6e2132b8ff40bf81bb39886afce5f7a3173557613c24ce7f06a9e0b1  target/release/quirin-audit",
+  ""
+ ],
+ "declared": "match",
+ "custody": {
+  "figures": {
+   "after": {
+    "null_rows": 4921,
+    "null_verdicts": {
+     "Safe": 2564,
+     "Unknown": 2326,
+     "Unsafe": 31
+    },
+    "null_verdicts_sha256": "cb71398366f0645a7ee8b1b3aa4853cbdb2a19db74da1c9f111c2e3a632581ae",
+    "row_statuses": {
+     "Pending": 38,
+     "Safe": 1158,
+     "Unknown": 3614,
+     "Unsafe": 24
+    },
+    "row_verdicts_sha256": "737f3b314f8c5b4be74a348e032a73dbd834534a725327cf37d4e5b384ba8e91",
+    "rows": 4834,
+    "unit_statuses": {
+     "Safe": 7,
+     "Unknown": 162,
+     "Unsafe": 12,
+     "data_only": 4
+    },
+    "unit_verdicts_sha256": "cbc92f82c50ac5d37594af23585bea5fda1d8b94a1d70c71ac87fa1b13579d0b",
+    "units": 185
+   },
+   "before": {
+    "null_rows": 4921,
+    "null_verdicts": {
+     "Safe": 2564,
+     "Unknown": 2326,
+     "Unsafe": 31
+    },
+    "null_verdicts_sha256": "cb71398366f0645a7ee8b1b3aa4853cbdb2a19db74da1c9f111c2e3a632581ae",
+    "row_statuses": {
+     "Pending": 38,
+     "Safe": 1158,
+     "Unknown": 3614,
+     "Unsafe": 24
+    },
+    "row_verdicts_sha256": "737f3b314f8c5b4be74a348e032a73dbd834534a725327cf37d4e5b384ba8e91",
+    "rows": 4834,
+    "unit_statuses": {
+     "Safe": 7,
+     "Unknown": 162,
+     "Unsafe": 12,
+     "data_only": 4
+    },
+    "unit_verdicts_sha256": "cbc92f82c50ac5d37594af23585bea5fda1d8b94a1d70c71ac87fa1b13579d0b",
+    "units": 185
+   }
+  },
+  "content_changes": 0,
+  "unmatched": []
+ },
+ "artifacts_differing": [
+  "corpus-null.jsonl",
+  "corpus-null.summary.json",
+  "corpus-outer.json",
+  "corpus/resource-diagnostics.components.json",
+  "corpus/resource-diagnostics.contracts.json",
+  "corpus/resource-diagnostics.json",
+  "corpus/resource-diagnostics.source-effects.json"
+ ],
+ "null": {
+  "rows": {
+   "base": 4921,
+   "tip": 4921
+  },
+  "verdicts": {
+   "base": {
+    "Unknown": 2326,
+    "Safe": 2564,
+    "Unsafe": 31
+   },
+   "tip": {
+    "Unknown": 2326,
+    "Safe": 2564,
+    "Unsafe": 31
+   }
+  },
+  "moves": {},
+  "content_changed_count": 0,
+  "member_declarations_identical": true,
+  "stable_declarations_identical": true,
+  "withdrawn": {
+   "base": [],
+   "tip": []
+  },
+  "fold_keys_only_tip": [
+   "untyped_whole_object_writes"
+  ]
+ },
+ "untyped_whole_object_writes": {
+  "by_callee": {
+   "memcpy": 300,
+   "memmove": 2,
+   "memset": 3
+  },
+  "by_destination": {
+   "char *": 151,
+   "uint8_t *": 8,
+   "unsigned char *": 8,
+   "void *": 137,
+   "xxh_u8 *": 1
+  },
+  "count": 305,
+  "meaning": "fills and copies whose destination, casts stripped, is an untyped pointer (not a member or element sub-object), in units completing a record with a declared or stable member: they may reach such a record, so its declaration stays premised (rule 14t `construction`, rule 14x `whole-object`); sized only, deciding nothing",
+  "sites": [
+   {
+    "callee": "memcpy",
+    "destination": "void *",
+    "file": "rdavl.c",
+    "function": "rd_memdup",
+    "library": "librdkafka",
+    "line": 4964,
+    "origin": "/home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source/lib/librdkafka-2.15.0/src/rd.h:274"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "char *",
+    "file": "rdavl.c",
+    "function": "rd_strlcpy",
+    "library": "librdkafka",
+    "line": 12943,
+    "origin": "/home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source/lib/librdkafka-2.15.0/src/rdstring.h:42"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "void *",
+    "file": "rdavl.c",
+    "function": "rd_tmpabuf_write0",
+    "library": "librdkafka",
+    "line": 15591,
+    "origin": "/home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source/lib/librdkafka-2.15.0/src/rdkafka_buf.h:146"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "void *",
+    "file": "rdhttp.c",
+    "function": "rd_memdup",
+    "library": "librdkafka",
+    "line": 4964,
+    "origin": "/home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source/lib/librdkafka-2.15.0/src/rd.h:274"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "char *",
+    "file": "rdhttp.c",
+    "function": "rd_strlcpy",
+    "library": "librdkafka",
+    "line": 12943,
+    "origin": "/home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source/lib/librdkafka-2.15.0/src/rdstring.h:42"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "void *",
+    "file": "rdhttp.c",
+    "function": "rd_tmpabuf_write0",
+    "library": "librdkafka",
+    "line": 15591,
+    "origin": "/home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source/lib/librdkafka-2.15.0/src/rdkafka_buf.h:146"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "char *",
+    "file": "rdkafka.c",
+    "function": "rd_strlcpy",
+    "library": "librdkafka",
+    "line": 13455,
+    "origin": "/home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source/lib/librdkafka-2.15.0/src/rdstring.h:42"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "void *",
+    "file": "rdkafka.c",
+    "function": "rd_memdup",
+    "library": "librdkafka",
+    "line": 5500,
+    "origin": "/home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source/lib/librdkafka-2.15.0/src/rd.h:274"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "void *",
+    "file": "rdkafka.c",
+    "function": "rd_tmpabuf_write0",
+    "library": "librdkafka",
+    "line": 16103,
+    "origin": "/home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source/lib/librdkafka-2.15.0/src/rdkafka_buf.h:146"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "char *",
+    "file": "rdkafka_admin.c",
+    "function": "rd_strlcpy",
+    "library": "librdkafka",
+    "line": 12943,
+    "origin": "/home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source/lib/librdkafka-2.15.0/src/rdstring.h:42"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "char *",
+    "file": "rdkafka_admin.c",
+    "function": "rd_kafka_AlterConfigsResponse_parse",
+    "library": "librdkafka",
+    "line": 21997,
+    "origin": "rdkafka_admin.c:3233"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "char *",
+    "file": "rdkafka_admin.c",
+    "function": "rd_kafka_AlterConfigsResponse_parse",
+    "library": "librdkafka",
+    "line": 22007,
+    "origin": "rdkafka_admin.c:3245"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "char *",
+    "file": "rdkafka_admin.c",
+    "function": "rd_kafka_CreateAclsResponse_parse",
+    "library": "librdkafka",
+    "line": 23483,
+    "origin": "rdkafka_admin.c:5464"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "char *",
+    "file": "rdkafka_admin.c",
+    "function": "rd_kafka_CreatePartitionsResponse_parse",
+    "library": "librdkafka",
+    "line": 21636,
+    "origin": "rdkafka_admin.c:2644"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "char *",
+    "file": "rdkafka_admin.c",
+    "function": "rd_kafka_CreateTopicsResponse_parse",
+    "library": "librdkafka",
+    "line": 21346,
+    "origin": "rdkafka_admin.c:2147"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "char *",
+    "file": "rdkafka_admin.c",
+    "function": "rd_kafka_DeleteAclsResponse_parse",
+    "library": "librdkafka",
+    "line": 24333,
+    "origin": "rdkafka_admin.c:6624"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "char *",
+    "file": "rdkafka_admin.c",
+    "function": "rd_kafka_DeleteAclsResponse_parse",
+    "library": "librdkafka",
+    "line": 24364,
+    "origin": "rdkafka_admin.c:6659"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "char *",
+    "file": "rdkafka_admin.c",
+    "function": "rd_kafka_DeleteAclsResponse_parse",
+    "library": "librdkafka",
+    "line": 24376,
+    "origin": "rdkafka_admin.c:6677"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "char *",
+    "file": "rdkafka_admin.c",
+    "function": "rd_kafka_DeleteAclsResponse_parse",
+    "library": "librdkafka",
+    "line": 24377,
+    "origin": "rdkafka_admin.c:6678"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "char *",
+    "file": "rdkafka_admin.c",
+    "function": "rd_kafka_DeleteAclsResponse_parse",
+    "library": "librdkafka",
+    "line": 24378,
+    "origin": "rdkafka_admin.c:6679"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "char *",
+    "file": "rdkafka_admin.c",
+    "function": "rd_kafka_DescribeAclsResponse_parse",
+    "library": "librdkafka",
+    "line": 23547,
+    "origin": "rdkafka_admin.c:5567"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "char *",
+    "file": "rdkafka_admin.c",
+    "function": "rd_kafka_DescribeAclsResponse_parse",
+    "library": "librdkafka",
+    "line": 23562,
+    "origin": "rdkafka_admin.c:5588"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "char *",
+    "file": "rdkafka_admin.c",
+    "function": "rd_kafka_DescribeAclsResponse_parse",
+    "library": "librdkafka",
+    "line": 23593,
+    "origin": "rdkafka_admin.c:5632"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "char *",
+    "file": "rdkafka_admin.c",
+    "function": "rd_kafka_DescribeAclsResponse_parse",
+    "library": "librdkafka",
+    "line": 23594,
+    "origin": "rdkafka_admin.c:5633"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "char *",
+    "file": "rdkafka_admin.c",
+    "function": "rd_kafka_DescribeConfigsResponse_parse",
+    "library": "librdkafka",
+    "line": 22296,
+    "origin": "rdkafka_admin.c:3706"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "char *",
+    "file": "rdkafka_admin.c",
+    "function": "rd_kafka_DescribeConfigsResponse_parse",
+    "library": "librdkafka",
+    "line": 22305,
+    "origin": "rdkafka_admin.c:3717"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "char *",
+    "file": "rdkafka_admin.c",
+    "function": "rd_kafka_DescribeUserScramCredentialsResponse_parse",
+    "library": "librdkafka",
+    "line": 23776,
+    "origin": "rdkafka_admin.c:5873"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "char *",
+    "file": "rdkafka_admin.c",
+    "function": "rd_kafka_ElectLeadersResponse_parse",
+    "library": "librdkafka",
+    "line": 26529,
+    "origin": "rdkafka_admin.c:9719"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "char *",
+    "file": "rdkafka_admin.c",
+    "function": "rd_kafka_ElectLeadersResponse_parse",
+    "library": "librdkafka",
+    "line": 26546,
+    "origin": "rdkafka_admin.c:9742"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "char *",
+    "file": "rdkafka_admin.c",
+    "function": "rd_kafka_IncrementalAlterConfigsResponse_parse",
+    "library": "librdkafka",
+    "line": 22118,
+    "origin": "rdkafka_admin.c:3430"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "char *",
+    "file": "rdkafka_admin.c",
+    "function": "rd_kafka_IncrementalAlterConfigsResponse_parse",
+    "library": "librdkafka",
+    "line": 22128,
+    "origin": "rdkafka_admin.c:3442"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "void *",
+    "file": "rdkafka_admin.c",
+    "function": "rd_memdup",
+    "library": "librdkafka",
+    "line": 4964,
+    "origin": "/home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source/lib/librdkafka-2.15.0/src/rd.h:274"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "void *",
+    "file": "rdkafka_admin.c",
+    "function": "rd_tmpabuf_write0",
+    "library": "librdkafka",
+    "line": 15591,
+    "origin": "/home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source/lib/librdkafka-2.15.0/src/rdkafka_buf.h:146"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "void *",
+    "file": "rdkafka_assignment.c",
+    "function": "rd_memdup",
+    "library": "librdkafka",
+    "line": 4964,
+    "origin": "/home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source/lib/librdkafka-2.15.0/src/rd.h:274"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "char *",
+    "file": "rdkafka_assignment.c",
+    "function": "rd_strlcpy",
+    "library": "librdkafka",
+    "line": 12943,
+    "origin": "/home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source/lib/librdkafka-2.15.0/src/rdstring.h:42"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "void *",
+    "file": "rdkafka_assignment.c",
+    "function": "rd_tmpabuf_write0",
+    "library": "librdkafka",
+    "line": 15591,
+    "origin": "/home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source/lib/librdkafka-2.15.0/src/rdkafka_buf.h:146"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "char *",
+    "file": "rdkafka_assignor.c",
+    "function": "rd_kafka_assignors_init",
+    "library": "librdkafka",
+    "line": 20540,
+    "origin": "rdkafka_assignor.c:604"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "void *",
+    "file": "rdkafka_assignor.c",
+    "function": "rd_memdup",
+    "library": "librdkafka",
+    "line": 4964,
+    "origin": "/home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source/lib/librdkafka-2.15.0/src/rd.h:274"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "char *",
+    "file": "rdkafka_assignor.c",
+    "function": "rd_strlcpy",
+    "library": "librdkafka",
+    "line": 12943,
+    "origin": "/home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source/lib/librdkafka-2.15.0/src/rdstring.h:42"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "void *",
+    "file": "rdkafka_assignor.c",
+    "function": "rd_tmpabuf_write0",
+    "library": "librdkafka",
+    "line": 15591,
+    "origin": "/home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source/lib/librdkafka-2.15.0/src/rdkafka_buf.h:146"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "void *",
+    "file": "rdkafka_aux.c",
+    "function": "rd_memdup",
+    "library": "librdkafka",
+    "line": 4964,
+    "origin": "/home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source/lib/librdkafka-2.15.0/src/rd.h:274"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "char *",
+    "file": "rdkafka_aux.c",
+    "function": "rd_strlcpy",
+    "library": "librdkafka",
+    "line": 12943,
+    "origin": "/home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source/lib/librdkafka-2.15.0/src/rdstring.h:42"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "void *",
+    "file": "rdkafka_aux.c",
+    "function": "rd_tmpabuf_write0",
+    "library": "librdkafka",
+    "line": 15591,
+    "origin": "/home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source/lib/librdkafka-2.15.0/src/rdkafka_buf.h:146"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "void *",
+    "file": "rdkafka_background.c",
+    "function": "rd_memdup",
+    "library": "librdkafka",
+    "line": 2789,
+    "origin": "/home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source/lib/librdkafka-2.15.0/src/rd.h:274"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "char *",
+    "file": "rdkafka_background.c",
+    "function": "rd_strlcpy",
+    "library": "librdkafka",
+    "line": 12944,
+    "origin": "/home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source/lib/librdkafka-2.15.0/src/rdstring.h:42"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "void *",
+    "file": "rdkafka_background.c",
+    "function": "rd_tmpabuf_write0",
+    "library": "librdkafka",
+    "line": 15592,
+    "origin": "/home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source/lib/librdkafka-2.15.0/src/rdkafka_buf.h:146"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "char *",
+    "file": "rdkafka_broker.c",
+    "function": "rd_strlcpy",
+    "library": "librdkafka",
+    "line": 13421,
+    "origin": "/home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source/lib/librdkafka-2.15.0/src/rdstring.h:42"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "char *",
+    "file": "rdkafka_broker.c",
+    "function": "rd_kafka_broker_name_parse",
+    "library": "librdkafka",
+    "line": 23803,
+    "origin": "rdkafka_broker.c:5716"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "void *",
+    "file": "rdkafka_broker.c",
+    "function": "rd_memdup",
+    "library": "librdkafka",
+    "line": 3289,
+    "origin": "/home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source/lib/librdkafka-2.15.0/src/rd.h:274"
+   },
+   {
+    "callee": "memcpy",
+    "destination": "void *",
+    "file": "rdkafka_broker.c",
+    "function": "rd_tmpabuf_write0",
+    "library": "librdkafka",
+    "line": 16069,
+    "origin": "/home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source/lib/librdkafka-2.15.0/src/rdkafka_buf.h:146"
+   }
+  ],
+  "units": 65
+ },
+ "raw_sha256": {
+  "base corpus-null.jsonl": "de6926786b2a81976a7370c17074743329cfb2df9069b78fcfb45bf1f6f5548c",
+  "tip corpus-null.jsonl": "97e70e3f1e95d94d5d37ebd98728b75afcc031b333177efb65c60b03db533886",
+  "base corpus-null.summary.json": "5c23f9394f007f66a26c798506189728aaf7c7227312cd3bfb3e6d2023fb7a44",
+  "tip corpus-null.summary.json": "c39570f426ce4c7ffb0a3dcc7d51c8631b6d3b354f121bbde588edfa8b44817d",
+  "native-comparison.json": "a387654159d62f2024618834ba4a65f4f3efcefa2ae19bf3dd7ac20f433bad7a"
+ },
+ "first_tip_e4fdd84d7": "measure-2-e4fdd84d7: corpus-null.summary.json byte-identical to base (the sized section was not carried into the fold's evidence; fixed in 87061cd6c); null rows equal; declared result match"
+}

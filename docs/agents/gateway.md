@@ -11149,7 +11149,19 @@ that only when every arriving edge has it.
     carried through in-unit summaries). Every assignment, compound update and
     initializer list (an omitted member is a null store) to the member is a
     store check in `member_stores`; the run's fold (rule 14w) withdraws the
-    declaration when one is not discharged. Its standing is never
+    declaration when one is not discharged. **Whole-object writes** (card
+    FQ-64, follow-up NULL-MEMBER-WHOLE-OBJECT-WRITES): a struct assignment
+    of a `struct TAG` lvalue, and a `memset`, `memcpy`, `memmove`, `bzero`
+    or `explicit_bzero` (or builtin) whose destination names `struct TAG *`
+    at any cast of its chain, are recorded as rule 14x records them (kind
+    `whole-object`, examined, never proved), so one withdraws the
+    declaration and the fold's record counts them (`whole_object_stores`,
+    written only when non-zero). A fill or copy through an untyped pointer
+    (`void *` or a character pointer at every cast, not a member or element
+    sub-object) in a unit completing a record with a declared or stable
+    member is sized in the unit's `untyped_whole_object_writes` and the
+    fold's `untyped_whole_object_writes` section; it decides nothing, and
+    the `construction` premise covers it (`QCore.NullMemberWholeObject`). Its standing is never
     `validated`: the clause `construction` (a zero-initialised or
     indeterminate object's member is never read before its first store) is a
     premise no store covers; `partly-validated` when every examined store is
@@ -11164,7 +11176,12 @@ that only when every arriving edge has it.
     `rd_kafka_transport_s.rktrans_rkb`) name `rk_plugin_callback_closure` by the
     census rule (`docs/reports/nonnull-member-unified-qualifier/`).
     **Do not** read a held or withdrawn member declaration, or label one
-    `validated`. `QCore.NullTriage` (`member_invariant_holds`,
+    `validated`, or count a whole-object write as proved.
+    `QCore.NullMemberWholeObject` (`a_whole_object_write_fails`,
+    `a_whole_object_write_withdraws_a_member`,
+    `a_whole_object_write_can_null_the_member`,
+    `kept_stores_give_the_invariant`, `more_stores_never_unwithdraw`;
+    `storeVectors`, bound to `store_counts`). `QCore.NullTriage` (`member_invariant_holds`,
     `a_member_declaration_is_never_validated`, `a_failed_store_withdraws`;
     `memberVectors`).
 
@@ -11275,8 +11292,9 @@ that only when every arriving edge has it.
     compound update of `E->FIELD` or `E.FIELD` (through typedefs) is an
     examined store (`stable_stores`, kind `assignment`); a struct
     assignment of a `struct TAG` lvalue, and a `memset`, `memcpy`,
-    `memmove`, `bzero` or `explicit_bzero` (or builtin) whose destination,
-    casts stripped, is typed `struct TAG *`, is examined and never proved
+    `memmove`, `bzero` or `explicit_bzero` (or builtin) whose destination
+    is typed `struct TAG *` at any cast of its chain (casts stripped; since
+    card FQ-64 an intermediate cast counts too), is examined and never proved
     (`whole-object`); an initializer list of a declared object or a
     compound literal is counted (`initializer`) and exempt, since it writes
     an object no use held before it. Each store records the declarations
@@ -11288,7 +11306,8 @@ that only when every arriving edge has it.
     publishes `stable_declarations` (and `scope_declarations`) in the
     summary's `fold` section only when some are declared. The standing is
     `partly-validated` at best: a whole-object write through an untyped
-    pointer is the premise `whole-object`. A member with an exit store
+    pointer is the premise `whole-object` (sized since card FQ-64 in
+    `untyped_whole_object_writes`, deciding nothing; rule 14t). A member with an exit store
     (NULL stored into an existing object: `rd_kafka_buf_s.rkbuf_rkb`'s
     reset in `rd_kafka_recv`, `mk_list_del`, `cfl_list_del`) has no stable
     reading and is not declared. An allocator's zeroed object (`calloc`,
