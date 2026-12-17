@@ -40,6 +40,9 @@ use qcore_c_gateway::legacy_c::{
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 const DECLARATIONS: &str = "\
 void *q_alloc(void); void q_free(void *); \
 void *q_maybe_alloc(void); void q_nullable_free(void *); \
@@ -77,8 +80,12 @@ impl Run {
     }
 }
 
+fn full_source(body: &str) -> String {
+    format!("{DECLARATIONS}\nvoid subject(void) {{ {body} }}\n")
+}
+
 fn run(body: &str) -> Run {
-    let source = format!("{DECLARATIONS}\nvoid subject(void) {{ {body} }}\n");
+    let source = full_source(body);
     let outcome = analyze_unrestricted_c11(
         &C11TranslationUnit {
             source: &source,
@@ -113,29 +120,151 @@ fn clang_available() -> bool {
     qcore_c_gateway::clang_command().is_ok()
 }
 
-/// Every pruning arm, where the premise holds: the arm with the double
-/// release is one the C never takes, and the function is `Safe`.
+/// Every pruning arm, where the premise holds. `known_non_null` on the null
+/// edge: `q_alloc`'s contract result is non-null, so the fact comes from the
+/// contract (a trusted premise) and the first test only restates it.
+/// `empty_targets` on the non-null edge: a pointer and an integer flag.
+const PRUNED_UNDER_THE_PREMISE: &[&str] = &[
+    "void *p = q_alloc(); if (!p) return; \
+     if (!p) { q_free(p); q_free(p); return; } q_free(p);",
+    "void *p = q_alloc(); if (p == 0) return; \
+     if (p == 0) { q_free(p); q_free(p); return; } q_free(p);",
+    "void *p = 0; void *q = q_alloc(); if (p) { q_free(q); } q_free(q);",
+    "int flag = 0; (void)flag; void *q = q_alloc(); if (flag) { q_free(q); } q_free(q);",
+    "int flag = 0; (void)flag; void *q = q_alloc(); if (flag != 0) { q_free(q); } q_free(q);",
+];
+
+/// The same shapes without the must-fact. `p` may be null (`nullable_single`,
+/// a nullable contract result), so both edges are kept and the null arm
+/// double-releases `q`; and a flag from an uncontracted call.
+const WITHOUT_THE_MUST_FACT: &[&str] = &[
+    "void *q = q_alloc(); void *p = q_maybe_alloc(); \
+     if (!p) { q_free(q); q_free(q); return; } q_nullable_free(p); q_free(q);",
+    "int flag = z_unknown(1); void *q = q_alloc(); if (flag) { q_free(q); } q_free(q);",
+];
+
+const VOLATILE_DECLARATIONS: &[&str] = &["volatile int flag = 0;", "static volatile int flag = 0;"];
+
+const WRITES: &[&str] = &[
+    "flag = 1;",
+    "flag = z_unknown(1);",
+    "flag++;",
+    "z_set(&flag);",
+    "{ int *fp = &flag; *fp = 1; }",
+    "flag += 1;",
+    "flag |= z_unknown(1);",
+    "z_unknown(flag = 1);",
+    "{ int other = 0; flag = other = 1; }",
+    "if (z_unknown(1) && (flag = 1)) { }",
+    "if (z_unknown(1)) { flag = 1; }",
+    "switch (z_unknown(1)) { case 1: flag = 1; break; default: break; }",
+    "for (int i = 0; i < z_unknown(1); i++) { flag = 1; }",
+];
+
+const SAME_FACT: &str = "int flag = 1; (void)flag; flag = 0; void *q = q_alloc(); \
+                         if (flag) { q_free(q); } q_free(q);";
+
+const NON_NULL_BINDINGS: &[&str] = &[
+    "static char buf[4]; char *p = buf;",
+    "char local[4]; char *p = local;",
+    "char local[4]; char *p = &local[0];",
+    "int x = 0; int *p = &x;",
+    "const char *p = \"abc\";",
+];
+
+fn volatile_body(declaration: &str) -> String {
+    format!("{declaration} void *q = q_alloc(); if (flag) {{ q_free(q); }} q_free(q);")
+}
+
+fn write_body(write: &str) -> String {
+    format!("int flag = 0; {write} void *q = q_alloc(); if (flag) {{ q_free(q); }} q_free(q);")
+}
+
+fn non_null_body(binding: &str) -> String {
+    format!("{binding} void *q = q_alloc(); if (p) {{ q_free(q); }} q_free(q);")
+}
+
+/// Every case of this file, by a stable id.
+fn all_cases() -> Vec<(String, String)> {
+    let owned = |bodies: &[&str]| bodies.iter().map(|body| (*body).to_owned()).collect();
+    let groups: [(&str, Vec<String>); 6] = [
+        ("pruned", owned(PRUNED_UNDER_THE_PREMISE)),
+        ("must_fact_removed", owned(WITHOUT_THE_MUST_FACT)),
+        (
+            "volatile",
+            VOLATILE_DECLARATIONS
+                .iter()
+                .map(|d| volatile_body(d))
+                .collect(),
+        ),
+        ("write", WRITES.iter().map(|w| write_body(w)).collect()),
+        ("same_fact", vec![SAME_FACT.to_owned()]),
+        (
+            "non_null_address",
+            NON_NULL_BINDINGS.iter().map(|b| non_null_body(b)).collect(),
+        ),
+    ];
+    let mut cases = Vec::new();
+    for (group, bodies) in groups {
+        for (index, body) in bodies.into_iter().enumerate() {
+            cases.push((format!("{group}_{:02}", index + 1), body));
+        }
+    }
+    cases
+}
+
+/// The diagnostic's kind name, the lock's diagnostic key.
+fn key(kind: &LegacyDiagnosticKind) -> String {
+    let text = format!("{kind:?}");
+    text.split([' ', '{', '('])
+        .next()
+        .unwrap_or_default()
+        .to_owned()
+}
+
+/// Every case decides as locked: 28 cases.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let contracts_sha = verdict_lock::canonical_contracts_sha256(&[
+        ("q_base.qv", include_str!("fixtures/contracts/q_base.qv")),
+        (
+            "q_nullable.qv",
+            include_str!("fixtures/contracts/q_nullable.qv"),
+        ),
+    ]);
+    let mut session = verdict_lock::VerdictLockSession::new("scalar_route_branch_pruning");
+    for (id, body) in all_cases() {
+        let run = run(&body);
+        let mut keys: Vec<String> = run.diagnostics.iter().map(key).collect();
+        keys.sort();
+        keys.dedup();
+        session.record(
+            id,
+            "subject",
+            "q_base+q_nullable",
+            &contracts_sha,
+            &full_source(&body),
+            format!("{:?}", run.status),
+            keys,
+        );
+    }
+    assert_eq!(session.len(), 28);
+    session.verify_or_emit(include_str!(
+        "locks/scalar_route_branch_pruning.verdicts.lock"
+    ));
+}
+
+/// Every pruning arm under the premise: the arm with the double release is
+/// one the C never takes, and the function is `Safe`.
 #[test]
 fn a_pruned_arm_under_the_premise_is_safe() {
     if !clang_available() {
         return;
     }
-    for body in [
-        // `known_non_null`, the null edge. `q_alloc`'s contract result is
-        // non-null, so the fact comes from the contract (a trusted premise)
-        // and the first test only restates it.
-        "void *p = q_alloc(); if (!p) return; \
-         if (!p) { q_free(p); q_free(p); return; } q_free(p);",
-        "void *p = q_alloc(); if (p == 0) return; \
-         if (p == 0) { q_free(p); q_free(p); return; } q_free(p);",
-        // `empty_targets`, the non-null edge: a pointer and an integer flag.
-        "void *p = 0; void *q = q_alloc(); \
-         if (p) { q_free(q); } q_free(q);",
-        "int flag = 0; (void)flag; void *q = q_alloc(); \
-         if (flag) { q_free(q); } q_free(q);",
-        "int flag = 0; (void)flag; void *q = q_alloc(); \
-         if (flag != 0) { q_free(q); } q_free(q);",
-    ] {
+    for body in PRUNED_UNDER_THE_PREMISE {
         let run = run(body);
         assert_eq!(
             run.status,
@@ -146,22 +275,14 @@ fn a_pruned_arm_under_the_premise_is_safe() {
     }
 }
 
-/// The same shapes with the pruned arm's must-fact removed: the double release
-/// is reachable and reported. This is the control that the `Safe` above is
-/// owed to the pruning and not to the arm being invisible.
+/// Without the must-fact the double release is reachable and reported: the
+/// `Safe` above is owed to the pruning, not to the arm being invisible.
 #[test]
 fn without_the_must_fact_the_arm_is_explored() {
     if !clang_available() {
         return;
     }
-    for body in [
-        // `p` may be null here (`nullable_single`, a nullable contract
-        // result): both edges are kept, and the null arm double-releases `q`.
-        "void *q = q_alloc(); void *p = q_maybe_alloc(); \
-         if (!p) { q_free(q); q_free(q); return; } q_nullable_free(p); q_free(q);",
-        "int flag = z_unknown(1); void *q = q_alloc(); \
-         if (flag) { q_free(q); } q_free(q);",
-    ] {
+    for body in WITHOUT_THE_MUST_FACT {
         let run = run(body);
         assert_ne!(
             run.status,
@@ -181,10 +302,8 @@ fn a_volatile_test_prunes_no_arm() {
     if !clang_available() {
         return;
     }
-    for declaration in ["volatile int flag = 0;", "static volatile int flag = 0;"] {
-        let run = run(&format!(
-            "{declaration} void *q = q_alloc(); if (flag) {{ q_free(q); }} q_free(q);"
-        ));
+    for declaration in VOLATILE_DECLARATIONS {
+        let run = run(&volatile_body(declaration));
         assert_ne!(
             run.status,
             AnalysisStatus::Safe,
@@ -194,34 +313,18 @@ fn a_volatile_test_prunes_no_arm() {
     }
 }
 
-/// Premise (ii): every write to the tested name reaches the state. A
-/// modelled write replaces the fact, an increment forgets it, and a write
-/// through the object's address or an uncontracted call that receives the
-/// address poisons it. In each case the arm is explored and the function is
-/// not `Safe`.
+/// Premise (ii): every write to the tested name reaches the state. A modelled
+/// write replaces the fact, an increment or compound assignment forgets it,
+/// and a write through the address, an uncontracted call that receives the
+/// address, or a write the statement walker refuses poisons it. In each case
+/// the arm is explored and the function is not `Safe`.
 #[test]
 fn a_write_between_the_fact_and_the_test_reaches_the_test() {
     if !clang_available() {
         return;
     }
-    for write in [
-        "flag = 1;",
-        "flag = z_unknown(1);",
-        "flag++;",
-        "z_set(&flag);",
-        "{ int *fp = &flag; *fp = 1; }",
-        "flag += 1;",
-        "flag |= z_unknown(1);",
-        "z_unknown(flag = 1);",
-        "{ int other = 0; flag = other = 1; }",
-        "if (z_unknown(1) && (flag = 1)) { }",
-        "if (z_unknown(1)) { flag = 1; }",
-        "switch (z_unknown(1)) { case 1: flag = 1; break; default: break; }",
-        "for (int i = 0; i < z_unknown(1); i++) { flag = 1; }",
-    ] {
-        let run = run(&format!(
-            "int flag = 0; {write} void *q = q_alloc(); if (flag) {{ q_free(q); }} q_free(q);"
-        ));
+    for write in WRITES {
+        let run = run(&write_body(write));
         assert_ne!(
             run.status,
             AnalysisStatus::Safe,
@@ -231,16 +334,15 @@ fn a_write_between_the_fact_and_the_test_reaches_the_test() {
     }
 }
 
-/// A write that makes the fact *more* certain keeps the pruning: after
-/// `flag = 0;` again, the true arm is still unreachable, so this pins that the
-/// write rows above fail for the right reason.
+/// A write that restores the same fact keeps the pruning: after `flag = 0;`
+/// the true arm is still unreachable, so the write rows above fail for the
+/// right reason.
 #[test]
 fn a_write_of_the_same_fact_keeps_the_pruning() {
     if !clang_available() {
         return;
     }
-    let run = run("int flag = 1; (void)flag; flag = 0; void *q = q_alloc(); \
-                   if (flag) { q_free(q); } q_free(q);");
+    let run = run(SAME_FACT);
     assert_eq!(run.status, AnalysisStatus::Safe, "{:?}", run.diagnostics);
     assert_eq!(run.double_releases(), 0, "{:?}", run.diagnostics);
 }
@@ -254,16 +356,8 @@ fn a_non_null_address_is_never_a_no_target_binding() {
     if !clang_available() {
         return;
     }
-    for binding in [
-        "static char buf[4]; char *p = buf;",
-        "char local[4]; char *p = local;",
-        "char local[4]; char *p = &local[0];",
-        "int x = 0; int *p = &x;",
-        "const char *p = \"abc\";",
-    ] {
-        let run = run(&format!(
-            "{binding} void *q = q_alloc(); if (p) {{ q_free(q); }} q_free(q);"
-        ));
+    for binding in NON_NULL_BINDINGS {
+        let run = run(&non_null_body(binding));
         assert_ne!(
             run.status,
             AnalysisStatus::Safe,
