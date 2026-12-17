@@ -2252,6 +2252,19 @@ decided with no identity refusal; every other unknown binding keeps it.
     `& ( p ) -> f` (a group followed by `->` under a unary `&`) as no address
     of `p`, as the plain reader reads `& p -> f`; the aggregate store's
     premises and `may_bind` keep this rule's reading.
+    Amended by card FQ-75 (W47-PARENTHESISED-WRITE-READERS): the
+    token-adjacency write readers — rule 10d's unrebound formals and derived
+    locals (`container_publication::CallerFormals`, also read by the counted
+    users' stable formals), rule 5l's element-only names and `written`, and
+    P-ILI-BODY's cursor check (`list_iteration`) — also take every
+    parenthesised write (`lexical_nested_assignment::parenthesised_names`:
+    `( x ) = …`, `( x ) op= …`, `( x ) ++`, `++ ( x )`, `& ( x )`) as a
+    write, a monotone refusal. Member release P1 already refuses any such
+    occurrence (only `B -> G`, a null test and a whole releasing or borrowing
+    actual are admitted). **Do not** read a write by token adjacency alone in
+    a reader that admits a name it finds unwritten.
+    `QCore.ParenthesisedWriteReaders`;
+    [report](../reports/fq-75-w47-parenthesised-write-readers/README.md).
 
 <a id="constraint-10p"></a>
 

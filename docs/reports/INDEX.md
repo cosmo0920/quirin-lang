@@ -900,6 +900,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-74-return-refusal-leak-report-premise](fq-74-return-refusal-leak-report-premise/README.md) | FQ-74 (`RETURN-REFUSAL-LEAK-REPORT-PREMISE`): a refused exit still runs `report_leaks` |
 
+| [fq-75-w47-parenthesised-write-readers](fq-75-w47-parenthesised-write-readers/README.md) | FQ-75: W47-PARENTHESISED-WRITE-READERS |
+
 | [fq-76-handoff-invoker-converted-result](fq-76-handoff-invoker-converted-result/README.md) | FQ-76: HANDOFF-INVOKER-CONVERTED-RESULT |
 
 | [fq-77-scalar-route-branch-pruning-unproved](fq-77-scalar-route-branch-pruning-unproved/README.md) | FQ-77: SCALAR-ROUTE-BRANCH-PRUNING-UNPROVED |

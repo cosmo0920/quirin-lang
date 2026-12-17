@@ -615,9 +615,11 @@ fn root_names<'a>(argument: &[&'a str]) -> Vec<&'a str> {
     names
 }
 
-/// P-ILI-UNTRACKED's lexical guard and the element-only names, over one body.
-pub(crate) fn function_facts(body: &[&str], bases: &UntrackedBases) -> FunctionFacts {
-    // Element-only names: every `X =` assignment of them is `X = ( {`.
+/// Rule 5l's element-only names: every `X =` assignment of them is
+/// `X = ( {`, and no other write names them (card FQ-75: a parenthesised one
+/// included, `parenthesised` being
+/// [`crate::lexical_nested_assignment::parenthesised_names`]).
+fn element_only_names(body: &[&str], parenthesised: &BTreeSet<String>) -> BTreeSet<String> {
     let mut element = BTreeSet::new();
     let mut other = BTreeSet::new();
     for index in 0..body.len() {
@@ -646,7 +648,20 @@ pub(crate) fn function_facts(body: &[&str], bases: &UntrackedBases) -> FunctionF
             }
         }
     }
-    let element_names: BTreeSet<String> = element.difference(&other).cloned().collect();
+    // FQ-75 hook (W47-PARENTHESISED-WRITE-READERS, rule 10o amended): begin.
+    // A parenthesised write (`( X ) = …`, the macro-expanded spelling of
+    // `TAILQ_FOREACH`'s `(var) = …`; `& ( X )`; `( X ) ++`) is a write the
+    // adjacency test above does not see: `X` is no element-only name
+    // (`function_facts` adds it to `written` too).
+    other.extend(parenthesised.iter().cloned());
+    // FQ-75 hook: end.
+    element.difference(&other).cloned().collect()
+}
+
+/// P-ILI-UNTRACKED's lexical guard and the element-only names, over one body.
+pub(crate) fn function_facts(body: &[&str], bases: &UntrackedBases) -> FunctionFacts {
+    let parenthesised = crate::lexical_nested_assignment::parenthesised_names(body);
+    let element_names = element_only_names(body, &parenthesised);
     // The head spelling of every list iteration header of the body.
     let mut heads: BTreeSet<Vec<&str>> = BTreeSet::new();
     for index in 0..body.len() {
@@ -700,10 +715,12 @@ pub(crate) fn function_facts(body: &[&str], bases: &UntrackedBases) -> FunctionF
             }
         }
     }
-    let written = (0..body.len())
+    let mut written: BTreeSet<String> = (0..body.len())
         .filter(|index| is_name(body[*index]) && written_at(body, *index))
         .map(|index| body[index].to_owned())
         .collect();
+    // FQ-75 hook (rule 10o amended): the parenthesised writes.
+    written.extend(parenthesised);
     FunctionFacts {
         guard_holds,
         written,
@@ -712,7 +729,11 @@ pub(crate) fn function_facts(body: &[&str], bases: &UntrackedBases) -> FunctionF
 
 /// P-ILI-BODY: the body writes, steps or takes the address of none of `names`.
 pub(crate) fn body_leaves_cursors(body: &[&str], names: &[&str]) -> bool {
+    // FQ-75 hook (rule 10o amended): a parenthesised write of a cursor
+    // (`( it ) = …`, `& ( it )`, `( it ) ++`) is a write.
+    let parenthesised = crate::lexical_nested_assignment::parenthesised_names(body);
     (0..body.len()).all(|index| !names.contains(&body[index]) || !written_at(body, index))
+        && names.iter().all(|name| !parenthesised.contains(*name))
 }
 
 /// Whether the name at `index` is written (`x =`, `x op=`), stepped or has
@@ -1128,5 +1149,99 @@ mod tests {
         assert!(!body_leaves_cursors(&body, &["it"]));
         let body = ["{", "x", "=", "it", "-", ">", "next", ";", "}"];
         assert!(body_leaves_cursors(&body, &["it"]));
+    }
+
+    #[test]
+    fn a_parenthesised_cursor_write_declines_the_body() {
+        // FQ-75 (rule 10o amended): `( it ) = …`, `& ( it )` and `( it ) ++`
+        // write the cursor as their plain spellings do; `( it ) -> next`
+        // reads it.
+        let texts = |text: &'static str| text.split(' ').collect::<Vec<_>>();
+        for written in [
+            "{ ( it ) = 0 ; }",
+            "{ q_use ( & ( it ) ) ; }",
+            "{ ( it ) + + ; }",
+            "{ if ( ( ( it ) = f ( ) ) ) { } }",
+        ] {
+            assert!(!body_leaves_cursors(&texts(written), &["it"]), "{written}");
+        }
+        assert!(body_leaves_cursors(
+            &texts("{ x = ( it ) - > next ; }"),
+            &["it"]
+        ));
+    }
+
+    /// FQ-75: the single-source form table
+    /// (`tests/vectors/parenthesised_write_readers.vectors.json`,
+    /// `QCore.ParenthesisedWriteReaders.amendedSees`), run through the three
+    /// amended readers on a representative of each form of `x`: rule 10d's
+    /// stable formals, P-ILI-BODY's cursor check and rule 5l's `written`.
+    #[test]
+    fn parenthesised_write_readers_vectors_hold() {
+        let vf = crate::decision_vectors::VectorFile::from_json(include_str!(
+            "../tests/vectors/parenthesised_write_readers.vectors.json"
+        ));
+        let representative = |form: &str| match form {
+            "plainAssign" => "x = 1 ;",
+            "plainCompound" => "x + = 1 ;",
+            "plainStep" => "x + + ;",
+            "plainAddress" => "q_use ( & x ) ;",
+            "parenAssign" => "( x ) = 1 ;",
+            "parenCompound" => "( x ) + = 1 ;",
+            "parenStep" => "( x ) + + ;",
+            "parenAddress" => "q_use ( & ( x ) ) ;",
+            "memberStore" => "x - > f = 1 ;",
+            "comparison" => "if ( x = = y ) { }",
+            "plainRead" => "y = x - > f ;",
+            "parenRead" => "y = ( x ) - > f ;",
+            other => panic!("unknown form {other}"),
+        };
+        let mut harness = vf.harness();
+        let rows = harness.assert_table(
+            "write_form",
+            |row| {
+                let body = representative(row.str("form"))
+                    .split(' ')
+                    .collect::<Vec<_>>();
+                let formals = BTreeSet::from(["x".to_owned()]);
+                let unstable =
+                    !super::super::container_publication::CallerFormals::read(&body, &formals)
+                        .contains("x");
+                let cursor_written = !body_leaves_cursors(&body, &["x"]);
+                let written = function_facts(&body, &UntrackedBases::default())
+                    .written
+                    .contains("x");
+                assert_eq!(unstable, cursor_written, "{}", row.str("form"));
+                assert_eq!(unstable, written, "{}", row.str("form"));
+                unstable
+            },
+            crate::decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(rows.len(), 12);
+        harness.finish();
+    }
+
+    #[test]
+    fn parenthesised_writes_are_written_and_not_element_only() {
+        // FQ-75 (rule 10o amended): `written` and the element-only names
+        // read the parenthesised destination.
+        let body = "e = ( { 0 ; } ) ; ( e ) = g ; ( w ) = h ; v = ( { 1 ; } ) ;"
+            .split(' ')
+            .collect::<Vec<_>>();
+        let facts = function_facts(&body, &UntrackedBases::default());
+        assert!(facts.written.contains("w"));
+        assert!(facts.written.contains("e"));
+        assert!(facts.written.contains("v"));
+        let parenthesised = crate::lexical_nested_assignment::parenthesised_names(&body);
+        // `e`'s second write is parenthesised: only `v` stays element-only.
+        assert_eq!(
+            element_only_names(&body, &parenthesised),
+            BTreeSet::from(["v".to_owned()])
+        );
+        // Without the parenthesised reading `e` was element-only (the gap).
+        assert_eq!(
+            element_only_names(&body, &BTreeSet::new()),
+            BTreeSet::from(["e".to_owned(), "v".to_owned()])
+        );
     }
 }

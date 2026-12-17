@@ -265,6 +265,12 @@ fn writes(body: &[&str], name: &str) -> Vec<usize> {
 impl CallerFormals {
     /// Read from the body's own tokens.
     pub fn read(body: &[&str], formals: &BTreeSet<String>) -> Self {
+        // FQ-75 hook (W47-PARENTHESISED-WRITE-READERS, rule 10o amended):
+        // begin. A parenthesised write (`( P ) = …`, `& ( P )`, `( P ) ++`),
+        // read on the unfused tokens, rebinds `P` as `P = …` does: such a
+        // formal is not stable, and such a local is no derived local.
+        let parenthesised = crate::lexical_nested_assignment::parenthesised_names(body);
+        // FQ-75 hook: end.
         let fused = fuse(body);
         let body = fused
             .iter()
@@ -272,7 +278,7 @@ impl CallerFormals {
             .collect::<Vec<_>>();
         let stable = formals
             .iter()
-            .filter(|name| writes(&body, name).is_empty())
+            .filter(|name| writes(&body, name).is_empty() && !parenthesised.contains(*name))
             .cloned()
             .collect::<BTreeSet<_>>();
         let mut derived = BTreeSet::new();
@@ -296,7 +302,7 @@ impl CallerFormals {
                             && !matches!(*previous, "return" | "else" | "do" | "case" | "goto"))
                 });
             // Exactly one write, at this token.
-            if !declarator || writes(&body, token) != [index] {
+            if !declarator || writes(&body, token) != [index] || parenthesised.contains(*token) {
                 continue;
             }
             // `= P ;` or `= P -> F ( -> F )* ;` with `P` stable.
@@ -1514,6 +1520,20 @@ mod tests {
         ];
         let read = CallerFormals::read(&body, &formals(&["queue", "head", "n", "keep"]));
         assert_eq!(read.stable, formals(&["keep"]));
+    }
+
+    #[test]
+    fn a_parenthesised_rebinding_is_a_rebinding() {
+        // FQ-75 (rule 10o amended): `( queue ) = …` (a macro-expanded
+        // assignment), `& ( head )` and `( n ) ++` rebind as their plain
+        // spellings do; a parenthesised read does not.
+        let text = "( queue ) = other ; x = & ( head ) ; ( n ) + + ; y = ( keep ) - > f ; \
+                    struct q * l = keep ; ( l ) = other ; struct q * d = keep ;";
+        let body = text.split(' ').collect::<Vec<_>>();
+        let read = CallerFormals::read(&body, &formals(&["queue", "head", "n", "keep"]));
+        assert_eq!(read.stable, formals(&["keep"]));
+        // `l`'s second, parenthesised write makes it no derived local.
+        assert_eq!(read.derived, formals(&["d"]));
     }
 
     #[test]

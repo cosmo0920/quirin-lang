@@ -480,6 +480,12 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
             "branch-pruning-incremented-flag",
         ],
     },
+    // --- Card FQ-75 (rule 10o amended, W47-PARENTHESISED-WRITE-READERS) ---
+    RuleEntryPoint {
+        rule_id: "10o",
+        entry_point: "lexical_nested_assignment::parenthesised_names",
+        adversarial_case_ids: &["parenthesised-cursor-write-in-list-iteration"],
+    },
 ];
 
 /// Assert that every rule in `qcore_c_gateway::gateway_rules::REGISTRY` is

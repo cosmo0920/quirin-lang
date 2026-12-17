@@ -1,0 +1,56 @@
+{
+ "include": {
+  "direct": [],
+  "macros": [
+   {
+    "file": "include/fluent-bit/flb_json_tree.h",
+    "macro": "flb_json_node_arr_foreach",
+    "params": [
+     "index",
+     "maximum",
+     "value"
+    ]
+   },
+   {
+    "file": "include/fluent-bit/flb_json_tree.h",
+    "macro": "flb_json_node_obj_foreach",
+    "params": [
+     "index",
+     "key",
+     "maximum",
+     "value"
+    ]
+   }
+  ]
+ },
+ "plugins": {
+  "direct": [],
+  "macros": [
+   {
+    "file": "plugins/filter_geoip2/libmaxminddb-1.12.2/src/maxminddb.c",
+    "macro": "FREE_AND_SET_NULL",
+    "params": [
+     "p"
+    ]
+   },
+   {
+    "file": "plugins/filter_geoip2/libmaxminddb-1.12.2/t/libtap/tap.h",
+    "macro": "va_copy",
+    "params": [
+     "d"
+    ]
+   },
+   {
+    "file": "plugins/in_mqtt/mqtt_prot.c",
+    "macro": "BIT_SET",
+    "params": [
+     "a"
+    ]
+   }
+  ]
+ },
+ "src": {
+  "direct": [],
+  "macros": []
+ }
+}
