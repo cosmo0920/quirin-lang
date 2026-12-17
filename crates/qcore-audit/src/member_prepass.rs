@@ -702,8 +702,9 @@ pub(crate) fn dialect_of(entry: &CompileEntry) -> qcore_c_gateway::legacy_c::CCo
         .rev()
         .find_map(|word| word.strip_prefix("-std="))
     {
+        Some("c99") => CCompilerDialect::C99,
         Some("c11") => CCompilerDialect::C11,
-        Some("gnu99" | "c99") => CCompilerDialect::Gnu99,
+        Some("gnu99") => CCompilerDialect::Gnu99,
         Some("gnu11") => CCompilerDialect::Gnu11,
         _ => CCompilerDialect::Gnu17,
     }

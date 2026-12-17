@@ -54,13 +54,13 @@ extraction theorem (constraint 28). -/
 -- ---------------------------------------------------------------------------
 
 inductive Dialect where
-  | c11 | gnu99 | gnu11 | gnu17 | c17 | c23 | c2y
+  | c11 | gnu99 | gnu11 | gnu17 | c17 | c23 | c2y | c99
   deriving DecidableEq, Repr
 
 /-- `dialect_identity_bytes`' first byte. -/
 def dialectByte : Dialect → Nat
   | .c11 => 0 | .gnu99 => 1 | .gnu11 => 2 | .gnu17 => 3
-  | .c17 => 4 | .c23 => 5 | .c2y => 6
+  | .c17 => 4 | .c23 => 5 | .c2y => 6 | .c99 => 7
 
 theorem dialectByte_injective {a b : Dialect} (h : dialectByte a = dialectByte b) :
     a = b := by
@@ -90,9 +90,9 @@ theorem distinct_dialect_distinct_bytes {a b : Dialect} (h : a ≠ b) :
   simpa [identityBytes] using this
 
 theorem baseline_bytes_unchanged (d : Dialect)
-    (h : d = .c11 ∨ d = .gnu99 ∨ d = .gnu11 ∨ d = .gnu17 ∨ d = .c17) :
+    (h : d = .c11 ∨ d = .gnu99 ∨ d = .gnu11 ∨ d = .gnu17 ∨ d = .c17 ∨ d = .c99) :
     identityBytes d = [dialectByte d] := by
-  rcases h with h | h | h | h | h <;> subst h <;> rfl
+  rcases h with h | h | h | h | h | h <;> subst h <;> rfl
 
 theorem c2y_extends_c23 : ∀ k ∈ registry .c23, k ∈ registry .c2y := by
   intro k hk

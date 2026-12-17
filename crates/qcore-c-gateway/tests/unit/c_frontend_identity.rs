@@ -19,7 +19,7 @@
 use super::*;
 use crate::legacy_c::CCompilerDialect;
 
-const ALL: [CCompilerDialect; 7] = [
+const ALL: [CCompilerDialect; 8] = [
     CCompilerDialect::C11,
     CCompilerDialect::Gnu99,
     CCompilerDialect::Gnu11,
@@ -27,6 +27,7 @@ const ALL: [CCompilerDialect; 7] = [
     CCompilerDialect::C17,
     CCompilerDialect::C23,
     CCompilerDialect::C2y,
+    CCompilerDialect::C99,
 ];
 
 /// Lean `dialectByte`: the baseline keeps its historical byte and nothing
@@ -40,6 +41,7 @@ fn baseline_dialects_keep_their_one_historical_byte() {
     assert_eq!(dialect_identity_bytes(CCompilerDialect::C17), vec![4]);
     assert_eq!(dialect_identity_bytes(CCompilerDialect::C23)[0], 5);
     assert_eq!(dialect_identity_bytes(CCompilerDialect::C2y)[0], 6);
+    assert_eq!(dialect_identity_bytes(CCompilerDialect::C99), vec![7]);
 }
 
 /// Lean `distinct_dialect_distinct_bytes`.
@@ -56,7 +58,7 @@ fn every_dialect_has_a_distinct_identity() {
         assert_eq!(CCompilerDialect::from_std_name(left.std_name()), Some(left));
         assert_eq!(left.clang_argument(), format!("-std={}", left.std_name()));
     }
-    for alias in ["c18", "c2x", "gnu23", "gnu2x", "c99", "c89", "gnu2y", "C11"] {
+    for alias in ["c18", "c2x", "gnu23", "gnu2x", "c89", "gnu2y", "C11"] {
         assert_eq!(CCompilerDialect::from_std_name(alias), None, "{alias}");
     }
     assert_eq!(dialect_differences_sha256(CCompilerDialect::Gnu17), None);
