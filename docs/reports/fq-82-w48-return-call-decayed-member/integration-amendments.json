@@ -1,0 +1,31 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-82",
+ "base": "482b74789",
+ "measured_tip": "464b17e23",
+ "profiles": [],
+ "increment_paragraph": "**FQ-82 (gateway rule 12i, cast form; [report](../../reports/fq-82-w48-return-call-decayed-member/README.md)).** `W48-RETURN-CALL-DECAYED-MEMBER`'s rows (`XXH32_digest_endian`, `XXH64_digest_endian`) were already discharged by CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 4 (rule 66 and the two finalizer declarations): the refusing route was rule 35's element classifier on `uint32_t[4]`, not the whole-return route. The remaining return-position gap is a whole call under a result cast: family K re-attributed the gate's refusal and never asked W44, so `return (T) f(s->arr, ...);` stayed Unknown while the uncast return and the statement were Safe. Rule 12i gains a third form: family K's cast of a whole call (at least one cast, externally declared callee) read as B01's form, W44 lowering the bare call, a `None` result only, the exit escaping nothing. The acceptance of every form is one table (`legacy_return_call_access::accepts`, bound to `QCore.ReturnCallActuals.acceptsClass` by 30 `decision-vectors/1` rows); 7 new audited theorems (`the_cast_form_returns_no_custody`, `a_cast_form_takes_only_a_none_result`, `the_cast_form_is_the_scalar_form`, ...); controls in `literal_decay_readings.rs` and four never-Safe `return-cast-call-*` cases. No pinned expectation moves.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "W48-RETURN-CALL-DECAYED-MEMBER",
+   "operation": "retire",
+   "why": "DISCHARGED. The measured rows were discharged by CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 4 (e9aeaa511): its held-out fixture isolated the refusing route as rule 35 arm 2's element classifier on the typedef element `uint32_t[4]` (not the whole-return route; StatementIndex::argument is the W44 hook rule 12i's whole-call form reaches), and rule 66 plus the XXH32_finalize/XXH64_finalize declarations moved XXH32_digest_endian and XXH64_digest_endian Unknown -> Safe (Lean QCore.TypedefScalarElement). Card FQ-82 re-verified at base 482b74789 (both functions carry no diagnostic on the preprocessed rdxxhash.c at da48bebbd; fixtures with one- and two-level typedef elements are Safe in whole-call return, statement and condition) and measured the pin (measurement.md). It implemented the remaining return-position gap: a decayed scalar array member (or any actual W44 reads at a Borrowed position) at a whole call under a result cast, which family K refused and rule 12i never read. Rule 12i's cast form, QCore.ReturnCallActuals (castCall, acceptsClass, 7 audited theorems, 30 decision vectors), controls fq82_* in literal_decay_readings.rs, adversarial return-cast-call-* cases.",
+   "source": "docs/reports/fq-82-w48-return-call-decayed-member/README.md"
+  },
+  {
+   "id": "RETURN-CAST-CALL-UNCONTRACTED-ATTRIBUTION",
+   "operation": "register",
+   "title": "Rule 12k does not name the uncontracted callee of a whole call under a result cast",
+   "text": "Found by FQ-82. `return g(s->um, 1);` with `g` uncontracted is attributed to ``call to uncontracted function `g` `` (rule 12k), but `return (unsigned)g(s->um, 1);` keeps `indirect memory access is outside the resource projection`: rule 12k reads only the whole-call return and rule 71a's uncast spelling, not family K's cast of a whole call. Attribution only; the row stays Unknown either way. DISCHARGE: extend rule 12k's return form to family K's cast shape (the bare call reclassified with borrowed actuals), with its Lean case in QCore.UncontractedAccessAttribution and a fixture; no verdict may move.",
+   "source": "docs/reports/fq-82-w48-return-call-decayed-member/README.md"
+  },
+  {
+   "id": "RETURN-CAST-CALL-OWNED-RESULT-ACTUALS",
+   "operation": "register",
+   "title": "An owned result under a pointer cast is not read with W44's actuals",
+   "text": "Found by FQ-82. Family K admits an Owned result under pointer casts when the unit's declaration of the callee returns an object pointer, but only on its own classification; when the gate refuses an actual, rule 12i's cast form (FQ-82) accepts a None result only, so `return (T *)f(s->arr);` with an owned result keeps the refusal. DISCHARGE: carry family K's pointer-target and declared-object-pointer premises into rule 12i's cast form for an Owned result (exit escaping exactly the produced site), with an audited Lean case in QCore.ReturnCallActuals, decision vectors and fixtures including an integer cast of an owned result (refused) and a leak control; or measure that no production row needs it.",
+   "source": "docs/reports/fq-82-w48-return-call-decayed-member/README.md"
+  }
+ ]
+}
