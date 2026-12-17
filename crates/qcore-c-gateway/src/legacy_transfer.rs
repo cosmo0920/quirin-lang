@@ -8134,3 +8134,10 @@ pub(super) fn refine_nonzero_flag_edge(
         }
     }
 }
+
+// Card FQ-77 (`SCALAR-ROUTE-BRANCH-PRUNING-UNPROVED`): `refine_pointer_null`'s
+// decision table, bound to `QCore.ScalarRouteBranchPruning` by single-source
+// vectors. Test-only; no decision changes.
+#[cfg(test)]
+#[path = "../tests/unit/scalar_route_branch_pruning.rs"]
+mod branch_pruning_tests;

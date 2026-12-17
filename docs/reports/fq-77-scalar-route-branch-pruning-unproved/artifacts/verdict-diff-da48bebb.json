@@ -1,0 +1,550 @@
+{
+  "totals": {
+    "census": {
+      "Unknown": 3642,
+      "Safe": 920,
+      "Unsafe": 20,
+      "Pending": 52
+    },
+    "noprune": {
+      "Unknown": 3668,
+      "Safe": 890,
+      "Unsafe": 28,
+      "Pending": 48
+    }
+  },
+  "functions": 4634,
+  "moved": 43,
+  "transitions": {
+    "Pending -> Unknown": 4,
+    "Safe -> Unknown": 30,
+    "Safe -> Unsafe": 1,
+    "Unknown -> Safe": 1,
+    "Unknown -> Unsafe": 7
+  },
+  "moved_without_census_row": 5,
+  "same_verdict_diagnostics_changed": 57,
+  "rows": [
+    {
+      "function": "fluent-bit-plugin/plugins/filter_alter_size/alter_size.c::cb_alter_size_exit",
+      "census": "Safe",
+      "noprune": "Unknown",
+      "direction": "away from Safe",
+      "has_census_row": true,
+      "added": [
+        "UnknownAlias { variable: \"ctx\" }",
+        "UnknownAlias { variable: \"ctx\" }",
+        "UnknownAlias { variable: \"data\" }"
+      ],
+      "withdrawn": []
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/filter_expect/expect.c::cb_expect_exit",
+      "census": "Safe",
+      "noprune": "Unknown",
+      "direction": "away from Safe",
+      "has_census_row": true,
+      "added": [
+        "UnknownAlias { variable: \"ctx\" }",
+        "UnknownAlias { variable: \"ctx\" }",
+        "UnknownAlias { variable: \"data\" }"
+      ],
+      "withdrawn": []
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/filter_multiline/ml.c::ml_stream_destroy",
+      "census": "Safe",
+      "noprune": "Unknown",
+      "direction": "away from Safe",
+      "has_census_row": true,
+      "added": [
+        "UnknownAlias { variable: \"stream\" }"
+      ],
+      "withdrawn": []
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/filter_wasm/filter_wasm.c::delete_wasm_config",
+      "census": "Safe",
+      "noprune": "Unknown",
+      "direction": "away from Safe",
+      "has_census_row": true,
+      "added": [
+        "UnknownAlias { variable: \"ctx\" }"
+      ],
+      "withdrawn": []
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/in_elasticsearch/in_elasticsearch.c::in_elasticsearch_bulk_exit",
+      "census": "Safe",
+      "noprune": "Unknown",
+      "direction": "away from Safe",
+      "has_census_row": true,
+      "added": [
+        "UnknownAlias { variable: \"ctx\" }",
+        "UnknownAlias { variable: \"ctx\" }",
+        "UnknownAlias { variable: \"data\" }"
+      ],
+      "withdrawn": []
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/in_fluentbit_metrics/metrics.c::in_metrics_exit",
+      "census": "Safe",
+      "noprune": "Unknown",
+      "direction": "away from Safe",
+      "has_census_row": true,
+      "added": [
+        "UnknownAlias { variable: \"ctx\" }",
+        "UnknownAlias { variable: \"ctx\" }",
+        "UnknownAlias { variable: \"data\" }"
+      ],
+      "withdrawn": []
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/in_nginx_exporter_metrics/nginx.c::nginx_exit",
+      "census": "Pending",
+      "noprune": "Unknown",
+      "direction": "away from Safe",
+      "has_census_row": true,
+      "added": [
+        "UnknownAlias { variable: \"ctx\" }",
+        "UnknownAlias { variable: \"ctx\" }",
+        "UnknownAlias { variable: \"data\" }"
+      ],
+      "withdrawn": [
+        "checker cmetrics.contract_check (cmt_destroy): Pending: plugin claim uncertified: `cmetrics.contract_check` proposed Safe without a certificate the audit checks independently (QP016: the bound user-contract claim needs independent semantic review)",
+        "checker cmetrics.contract_check (cmt_destroy): Pending: plugin claim uncertified: `cmetrics.contract_check` proposed Safe without a certificate the audit checks independently (QP016: the bound user-contract claim needs independent semantic review)"
+      ]
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/in_node_exporter_metrics/ne_config.c::flb_ne_config_destroy",
+      "census": "Pending",
+      "noprune": "Unknown",
+      "direction": "away from Safe",
+      "has_census_row": true,
+      "added": [
+        "UnknownAlias { variable: \"ctx\" }"
+      ],
+      "withdrawn": [
+        "checker cmetrics.contract_check (cmt_destroy): Pending: plugin claim uncertified: `cmetrics.contract_check` proposed Safe without a certificate the audit checks independently (QP016: the bound user-contract claim needs independent semantic review)",
+        "checker cmetrics.contract_check (cmt_destroy): Pending: plugin claim uncertified: `cmetrics.contract_check` proposed Safe without a certificate the audit checks independently (QP016: the bound user-contract claim needs independent semantic review)"
+      ]
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/in_opentelemetry/opentelemetry.c::in_opentelemetry_exit",
+      "census": "Safe",
+      "noprune": "Unknown",
+      "direction": "away from Safe",
+      "has_census_row": true,
+      "added": [
+        "UnknownAlias { variable: \"ctx\" }",
+        "UnknownAlias { variable: \"ctx\" }",
+        "UnknownAlias { variable: \"data\" }"
+      ],
+      "withdrawn": []
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/in_process_exporter_metrics/pe_config.c::flb_pe_config_destroy",
+      "census": "Pending",
+      "noprune": "Unknown",
+      "direction": "away from Safe",
+      "has_census_row": true,
+      "added": [
+        "UnknownAlias { variable: \"ctx\" }"
+      ],
+      "withdrawn": [
+        "checker cmetrics.contract_check (cmt_destroy): Pending: plugin claim uncertified: `cmetrics.contract_check` proposed Safe without a certificate the audit checks independently (QP016: the bound user-contract claim needs independent semantic review)",
+        "checker cmetrics.contract_check (cmt_destroy): Pending: plugin claim uncertified: `cmetrics.contract_check` proposed Safe without a certificate the audit checks independently (QP016: the bound user-contract claim needs independent semantic review)"
+      ]
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/in_prometheus_remote_write/prom_rw_config.c::prom_rw_config_destroy",
+      "census": "Safe",
+      "noprune": "Unknown",
+      "direction": "away from Safe",
+      "has_census_row": true,
+      "added": [
+        "UnknownAlias { variable: \"ctx\" }"
+      ],
+      "withdrawn": []
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/in_prometheus_scrape/prom_scrape.c::cb_prom_scrape_exit",
+      "census": "Safe",
+      "noprune": "Unknown",
+      "direction": "away from Safe",
+      "has_census_row": true,
+      "added": [
+        "UnknownAlias { variable: \"ctx\" }",
+        "UnknownAlias { variable: \"ctx\" }",
+        "UnknownAlias { variable: \"data\" }"
+      ],
+      "withdrawn": []
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/in_prometheus_textfile/prometheus_textfile.c::cb_exit",
+      "census": "Safe",
+      "noprune": "Unknown",
+      "direction": "away from Safe",
+      "has_census_row": true,
+      "added": [
+        "UnknownAlias { variable: \"ctx\" }",
+        "UnknownAlias { variable: \"ctx\" }",
+        "UnknownAlias { variable: \"data\" }"
+      ],
+      "withdrawn": []
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/in_splunk/splunk_config.c::setup_hec_tokens",
+      "census": "Unknown",
+      "noprune": "Unsafe",
+      "direction": "away from Safe",
+      "has_census_row": false,
+      "added": [
+        "Leak { acquisition_line: 19020 }"
+      ],
+      "withdrawn": []
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/in_statsd/statsd.c::cb_statsd_receive",
+      "census": "Unknown",
+      "noprune": "Unsafe",
+      "direction": "away from Safe",
+      "has_census_row": true,
+      "added": [
+        "Leak { acquisition_line: 18807 }"
+      ],
+      "withdrawn": []
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/out_azure_blob/azure_blob_uri.c::azb_uri_ensure_or_create_container",
+      "census": "Safe",
+      "noprune": "Unsafe",
+      "direction": "away from Safe",
+      "has_census_row": true,
+      "added": [
+        "Leak { acquisition_line: 19437 }"
+      ],
+      "withdrawn": []
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/out_calyptia/calyptia.c::calyptia_ctx_destroy",
+      "census": "Safe",
+      "noprune": "Unknown",
+      "direction": "away from Safe",
+      "has_census_row": true,
+      "added": [
+        "UnknownAlias { variable: \"ctx\" }"
+      ],
+      "withdrawn": []
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/out_calyptia/calyptia.c::cb_calyptia_exit",
+      "census": "Safe",
+      "noprune": "Unknown",
+      "direction": "away from Safe",
+      "has_census_row": true,
+      "added": [
+        "Unsupported { description: \"call to uncontracted function `calyptia_ctx_destroy`\" }"
+      ],
+      "withdrawn": []
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/out_es/es_conf.c::flb_es_node_ctx_destroy",
+      "census": "Safe",
+      "noprune": "Unknown",
+      "direction": "away from Safe",
+      "has_census_row": true,
+      "added": [
+        "UnknownAlias { variable: \"node_ctx\" }"
+      ],
+      "withdrawn": []
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/out_gcs/gcs.c::flb_gcs_credentials_destroy",
+      "census": "Safe",
+      "noprune": "Unknown",
+      "direction": "away from Safe",
+      "has_census_row": true,
+      "added": [
+        "UnknownAlias { variable: \"c\" }"
+      ],
+      "withdrawn": []
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/out_kafka/kafka.c::produce_message",
+      "census": "Unknown",
+      "noprune": "Unsafe",
+      "direction": "away from Safe",
+      "has_census_row": false,
+      "added": [
+        "Leak { acquisition_line: 22249 }",
+        "Leak { acquisition_line: 22249 }"
+      ],
+      "withdrawn": []
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/out_loki/loki.c::pack_record",
+      "census": "Unknown",
+      "noprune": "Unsafe",
+      "direction": "away from Safe",
+      "has_census_row": false,
+      "added": [
+        "Leak { acquisition_line: 19810 }"
+      ],
+      "withdrawn": []
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/out_nrlogs/newrelic.c::cb_newrelic_exit",
+      "census": "Safe",
+      "noprune": "Unknown",
+      "direction": "away from Safe",
+      "has_census_row": true,
+      "added": [
+        "UnknownAlias { variable: \"ctx\" }",
+        "UnknownAlias { variable: \"ctx\" }",
+        "UnknownAlias { variable: \"data\" }"
+      ],
+      "withdrawn": []
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/out_null/null.c::cb_null_exit",
+      "census": "Safe",
+      "noprune": "Unknown",
+      "direction": "away from Safe",
+      "has_census_row": true,
+      "added": [
+        "UnknownAlias { variable: \"ctx\" }",
+        "UnknownAlias { variable: \"ctx\" }",
+        "UnknownAlias { variable: \"data\" }"
+      ],
+      "withdrawn": []
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/out_opentelemetry/opentelemetry_utils.c::otlp_kvpair_destroy",
+      "census": "Unknown",
+      "noprune": "Safe",
+      "direction": "toward Safe",
+      "has_census_row": true,
+      "added": [],
+      "withdrawn": [
+        "SummaryConflict { inferred: ResourceFunctionContract { parameters: [Released { nullable: false }], result: None }, declared: ResourceFunctionContract { parameters: [Released { nullable: true }], result: None } }"
+      ]
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/out_oracle_log_analytics/oci_logan.c::compose_uri",
+      "census": "Unknown",
+      "noprune": "Unsafe",
+      "direction": "away from Safe",
+      "has_census_row": true,
+      "added": [
+        "Leak { acquisition_line: 25032 }",
+        "Leak { acquisition_line: 25032 }",
+        "Leak { acquisition_line: 25032 }"
+      ],
+      "withdrawn": []
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/out_prometheus_remote_write/remote_write_conf.c::flb_prometheus_remote_write_context_destroy",
+      "census": "Safe",
+      "noprune": "Unknown",
+      "direction": "away from Safe",
+      "has_census_row": true,
+      "added": [
+        "UnknownAlias { variable: \"ctx\" }"
+      ],
+      "withdrawn": []
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/out_skywalking/skywalking.c::cb_sw_exit",
+      "census": "Safe",
+      "noprune": "Unknown",
+      "direction": "away from Safe",
+      "has_census_row": false,
+      "added": [
+        "UnknownAlias { variable: \"data\" }",
+        "Unsupported { description: \"call to uncontracted function `sw_output_ctx_destroy`\" }"
+      ],
+      "withdrawn": []
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/out_skywalking/skywalking.c::sw_output_ctx_destroy",
+      "census": "Safe",
+      "noprune": "Unknown",
+      "direction": "away from Safe",
+      "has_census_row": true,
+      "added": [
+        "UnknownAlias { variable: \"ctx\" }"
+      ],
+      "withdrawn": []
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/out_stackdriver/stackdriver.c::oauth2_cache_exit",
+      "census": "Safe",
+      "noprune": "Unknown",
+      "direction": "away from Safe",
+      "has_census_row": true,
+      "added": [
+        "UnknownAlias { variable: \"ptr\" }"
+      ],
+      "withdrawn": []
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/out_stackdriver/stackdriver.c::oauth2_cache_free_expiration",
+      "census": "Safe",
+      "noprune": "Unknown",
+      "direction": "away from Safe",
+      "has_census_row": true,
+      "added": [
+        "UnknownAlias { variable: \"ptr\" }"
+      ],
+      "withdrawn": []
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/out_stdout/stdout.c::cb_stdout_exit",
+      "census": "Safe",
+      "noprune": "Unknown",
+      "direction": "away from Safe",
+      "has_census_row": true,
+      "added": [
+        "UnknownAlias { variable: \"ctx\" }",
+        "UnknownAlias { variable: \"ctx\" }",
+        "UnknownAlias { variable: \"data\" }"
+      ],
+      "withdrawn": []
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/out_vivo_exporter/vivo_http.c::vivo_http_server_destroy",
+      "census": "Safe",
+      "noprune": "Unknown",
+      "direction": "away from Safe",
+      "has_census_row": true,
+      "added": [
+        "UnknownAlias { variable: \"ph\" }"
+      ],
+      "withdrawn": []
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/out_websocket/websocket_conf.c::flb_ws_conf_destroy",
+      "census": "Safe",
+      "noprune": "Unknown",
+      "direction": "away from Safe",
+      "has_census_row": true,
+      "added": [
+        "UnknownAlias { variable: \"ctx\" }"
+      ],
+      "withdrawn": []
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/processor_content_modifier/cm_config.c::cm_config_destroy",
+      "census": "Safe",
+      "noprune": "Unknown",
+      "direction": "away from Safe",
+      "has_census_row": true,
+      "added": [
+        "UnknownAlias { variable: \"ctx\" }"
+      ],
+      "withdrawn": []
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/processor_opentelemetry_envelope/otel_envelope.c::envelop_init",
+      "census": "Unknown",
+      "noprune": "Unsafe",
+      "direction": "away from Safe",
+      "has_census_row": false,
+      "added": [
+        "Leak { acquisition_line: 18245 }"
+      ],
+      "withdrawn": []
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/processor_sampling/sampling_probabilistic.c#1::cb_exit",
+      "census": "Safe",
+      "noprune": "Unknown",
+      "direction": "away from Safe",
+      "has_census_row": true,
+      "added": [
+        "UnknownAlias { variable: \"data\" }",
+        "UnknownAlias { variable: \"settings\" }",
+        "UnknownAlias { variable: \"settings\" }"
+      ],
+      "withdrawn": []
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/processor_sampling/sampling_probabilistic.c::cb_exit",
+      "census": "Safe",
+      "noprune": "Unknown",
+      "direction": "away from Safe",
+      "has_census_row": true,
+      "added": [
+        "UnknownAlias { variable: \"data\" }",
+        "UnknownAlias { variable: \"settings\" }",
+        "UnknownAlias { variable: \"settings\" }"
+      ],
+      "withdrawn": []
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/processor_sql/sql.c::cb_exit",
+      "census": "Safe",
+      "noprune": "Unknown",
+      "direction": "away from Safe",
+      "has_census_row": true,
+      "added": [
+        "UnknownAlias { variable: \"ctx\" }",
+        "UnknownAlias { variable: \"ctx\" }",
+        "UnknownAlias { variable: \"data\" }"
+      ],
+      "withdrawn": []
+    },
+    {
+      "function": "fluent-bit-plugin/plugins/processor_tda/tda.c::tda_window_destroy",
+      "census": "Safe",
+      "noprune": "Unknown",
+      "direction": "away from Safe",
+      "has_census_row": true,
+      "added": [
+        "UnknownAlias { variable: \"w\" }"
+      ],
+      "withdrawn": []
+    },
+    {
+      "function": "fluent-bit-plugin/src/flb_custom.c::flb_custom_set_property",
+      "census": "Unknown",
+      "noprune": "Unsafe",
+      "direction": "away from Safe",
+      "has_census_row": true,
+      "added": [
+        "Leak { acquisition_line: 18239 }"
+      ],
+      "withdrawn": []
+    },
+    {
+      "function": "fluent-bit-plugin/src/flb_gzip.c::flb_gzip_decompression_context_destroy",
+      "census": "Pending",
+      "noprune": "Unknown",
+      "direction": "away from Safe",
+      "has_census_row": true,
+      "added": [
+        "UnknownAlias { variable: \"context\" }",
+        "UnknownAlias { variable: \"inner_context\" }",
+        "UnknownAlias { variable: \"inner_context\" }"
+      ],
+      "withdrawn": [
+        "checker miniz.contract_check (mz_inflateEnd): Pending: plugin claim uncertified: `miniz.contract_check` proposed Safe without a certificate the audit checks independently (QP016: the bound user-contract claim needs independent semantic review)"
+      ]
+    },
+    {
+      "function": "fluent-bit-plugin/src/flb_upstream_node.c::upstream_node_args_destroy",
+      "census": "Safe",
+      "noprune": "Unknown",
+      "direction": "away from Safe",
+      "has_census_row": true,
+      "added": [
+        "UnknownAlias { variable: \"host\" }",
+        "UnknownAlias { variable: \"ht\" }",
+        "UnknownAlias { variable: \"name\" }",
+        "UnknownAlias { variable: \"port\" }"
+      ],
+      "withdrawn": []
+    }
+  ]
+}

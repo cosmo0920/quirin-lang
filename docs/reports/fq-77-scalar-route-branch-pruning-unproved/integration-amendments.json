@@ -1,0 +1,47 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "FQ-77",
+  "base": "892c0d37b",
+  "measured_tip": "fa88eb594",
+  "profiles": [],
+  "increment_paragraph": "**FQ-77 (2026-12-17, base `892c0d37b`; [report](../../reports/fq-77-scalar-route-branch-pruning-unproved/README.md)).** Discharges `SCALAR-ROUTE-BRANCH-PRUNING-UNPROVED` (gateway rule 5c gains one paragraph; no decision changes). `QCore.ScalarRouteBranchPruning` proves that `refine_pointer_null` prunes through exactly two arms (`infeasible_iff`: a no-target binding's non-null edge and a known non-null binding's null edge). A pruned arm is never the edge the C takes when the binding's fact is true. Under the stated premise `AbstractionSound` every concretely reachable node is analysed, so pruning withdraws no reachable diagnostic (`safe_is_sound_under_the_premise`). The premise rests on rule 11h's no-asynchronous-modification premise (a `volatile` object is never bound, so its test prunes nothing) and constraint 10a's frame premise (`every_write_keeps_the_fact_true`). `the_premise_is_needed` is the non-vacuity witness. 14 single-source vectors bind the model to the real `refine_pointer_null`. A new locked suite `scalar_route_branch_pruning` (28 cases) pins the arm, both halves of the premise and non-null addresses. Three never-Safe shapes are enrolled under rule 5c. Measured on the production `--fb-plugin` route at Fluent Bit `da48bebb` with the pruning disabled: 397 pruned `if` edges in 282 functions (32 `empty_targets`, 365 `known_non_null`, 0 loop body edges), and **31 of 920 Safe functions depend on a pruned arm** (30 to Unknown, 1 to Unsafe; 43 moves in all, one of them toward Safe, `otlp_kvpair_destroy`). No landed verdict, lock or pinned expectation moved.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "SCALAR-ROUTE-BRANCH-PRUNING-UNPROVED",
+      "operation": "retire",
+      "source": "docs/reports/fq-77-scalar-route-branch-pruning-unproved/README.md",
+      "why": "DISCHARGED (FQ-77, base 892c0d37b). Both halves of the discharge clause are met. (1) The census harness was re-run with branch pruning disabled and the verdicts diffed, on main's production --fb-plugin route at Fluent Bit da48bebb; the 185-unit corpus inputs are not on the host. There are 397 pruned if edges in 282 functions (32 empty_targets, 365 known_non_null, 0 loop body edges). With the arms kept, 43 of 4,634 functions move, and 31 of the 920 Safe functions depend on a pruned arm (30 to Unknown, 1 to Unsafe: azb_uri_ensure_or_create_container). Artifacts are at docs/reports/fq-77-scalar-route-branch-pruning-unproved/artifacts/. (2) The branch arm is proved sound under a stated premise: QCore.ScalarRouteBranchPruning (infeasible_iff, a_pruned_arm_is_never_taken, concrete_reach_is_analysed, safe_is_sound_under_the_premise, every_write_keeps_the_fact_true, the_premise_is_needed). The premise is AbstractionSound, carried by rule 11h's no-asynchronous-modification premise (volatile objects are never bound since CG15) and constraint 10a's frame premise. It is bound to refine_pointer_null by scalar_route_branch_pruning.vectors.json and pinned end to end by the locked suite tests/scalar_route_branch_pruning.rs. The measured dependence is recorded: those 31 functions are Safe under the premise and only under it."
+    },
+    {
+      "id": "SCALAR-ROUTE-BACK-EDGE-UNDEFENDED",
+      "operation": "amend",
+      "source": "docs/reports/fq-77-scalar-route-branch-pruning-unproved/README.md",
+      "text": "AMENDED (FQ-77, base 892c0d37b): QCore.ScalarRouteBranchPruning.concrete_reach_is_analysed does not distinguish a loop header's body edge, so under its stated premise AbstractionSound (rule 11h's no-asynchronous-modification premise plus constraint 10a's frame premise; volatile objects are never bound since CG15, which removes the volatile witness) body-edge pruning is covered too. The measured body-edge reach on the production --fb-plugin route at Fluent Bit da48bebb is 0. Still open: a premise the analyzer can check, the measured re-pin, and the volatile/spared-write loop-header tests."
+    },
+    {
+      "id": "FQ77-PRUNING-NARROWS-INFERRED-RELEASE",
+      "operation": "register",
+      "recorded_by": "FQ-77",
+      "source": "docs/reports/fq-77-scalar-route-branch-pruning-unproved/README.md",
+      "title": "Branch pruning narrows an inferred release contract into a SummaryConflict (otlp_kvpair_destroy)",
+      "text": "Card FQ-77 measured the production --fb-plugin route at Fluent Bit da48bebb with refine_pointer_null's if-arm pruning disabled. One function moved TOWARD Safe: out_opentelemetry/opentelemetry_utils.c::otlp_kvpair_destroy, Unknown -> Safe. At the tip it carries a SummaryConflict, inferring Released { nullable: false } against a declared Released { nullable: true }, though its body begins with if (kvpair == NULL) return;. With the pruned arm kept, the inferred summary agrees with the declaration. Summary inference therefore reads the pruned states, and here the pruning makes the inferred contract narrower than the code. The tip's Unknown is the conservative answer, so this is precision, not soundness. DISCHARGE: trace which pruned edge narrows the inferred release nullability, then either make inference read the parameter's nullability independently of value-route pruning (with Lean parity and a measured re-pin) or record why the narrower summary is intended."
+    },
+    {
+      "id": "FQ77-NOPRUNE-MOVES-WITHOUT-CENSUS-ROW",
+      "operation": "register",
+      "recorded_by": "FQ-77",
+      "source": "docs/reports/fq-77-scalar-route-branch-pruning-unproved/README.md",
+      "title": "Four Unknown -> Unsafe moves under disabled branch pruning are not attributed to a census row",
+      "text": "Card FQ-77's pruning-disabled diff on the production --fb-plugin route at Fluent Bit da48bebb moved four functions Unknown -> Unsafe that have no branch-pruning census row of their own: in_splunk/splunk_config.c::setup_hec_tokens, out_kafka/kafka.c::produce_message, out_loki/loki.c::pack_record and processor_opentelemetry_envelope/otel_envelope.c::envelop_init. The census keys rows by function name, not unit. The likely mechanism is a callee summary withdrawn by a kept arm (cb_sw_exit shows it through sw_output_ctx_destroy), but it is not measured. None is a Safe function, so FQ-77's question is unaffected. DISCHARGE: key the census by unit and attribute each move to its callee or its own edge, re-run with docs/reports/fq-77-scalar-route-branch-pruning-unproved/scripts/, and record the attribution."
+    },
+    {
+      "id": "JOINED-LEAK-REPLAY-DIVERGES-AT-BASE",
+      "operation": "register",
+      "recorded_by": "FQ-77",
+      "source": "docs/reports/fq-77-scalar-route-branch-pruning-unproved/README.md",
+      "title": "Seven tests fail on main 892c0d37b at the joined-leak replay's debug assertion",
+      "text": "Card FQ-77's scoped gate failed 7 Rust tests, all panicking at the debug_assert in crates/qcore-c-gateway/src/legacy_joined_leak_witness.rs (settle: 'the replay must reproduce the custody work list'). They are contextual_recursion (nondecreasing_or_unsupported_recursive_contexts_never_become_safe, unsupported_countdowns_and_invalid_resource_steps_never_publish), handoff_direct_call (a_stored_result_branched_later_is_decided_only_where_read), nullable_lazy_constructor (the_other_shapes_stay_refused_without_a_leak), parenthesised_callee, relational_postconditions and qcore-audit no_build_cli (the_call_boundary_acceptance_fixtures_read_as_recorded). All seven fail identically on a pristine git archive of main 892c0d37b and of fa88eb594, so they predate FQ-77, whose change is test-only. Replay::fixed_point and the custody work list disagree on some settled state. In release builds the assertion is off, so the joined-leak decision may read a replay that is not the work list's fixed point. DISCHARGE: find the work-list step Replay::fixed_point does not mirror, bring the replay into parity (with a regression test per shape), and confirm that the seven tests pass."
+    }
+  ]
+}

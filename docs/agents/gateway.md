@@ -590,6 +590,29 @@ result), and no `resource_stored`.
     checkpoint. `c-gateway-constant-do-while`, `joined-provenance-cycles`,
     `scalar-route-exit-edge`.
 
+Card FQ-77 (`SCALAR-ROUTE-BRANCH-PRUNING-UNPROVED`) gives the value route's
+`if`-arm pruning a theorem without changing it. Exactly two arms prune
+(`infeasible_iff`). One is a binding with no target, which the route reads as
+null, on its non-null edge. The other is a known non-null binding on its null
+edge. The pruning is sound under one stated premise, `AbstractionSound`: the
+settled binding a test reads is true of every concrete state reaching the test.
+Under it, every concretely reachable node is analysed, so the pruning withdraws
+no reachable diagnostic (`safe_is_sound_under_the_premise`). The premise has
+two halves. The first is rule 11h's no-asynchronous-modification premise:
+`AOM-POISON-NO-UB` for non-`volatile` objects, and a `volatile` object is never
+bound, so its test prunes nothing. The second is constraint 10a's frame
+premise for a spared write (`every_write_keeps_the_fact_true`). A known
+non-null fact taken from a contract's `nonnull` result also rests on that
+contract. `the_premise_is_needed` shows that a pruned arm the C can take loses
+its diagnostic. The production `--fb-plugin` route at Fluent Bit `da48bebb`
+was measured with the pruning disabled; the dependence is recorded in
+[the card's report](../reports/fq-77-scalar-route-branch-pruning-unproved/README.md).
+A loop header's body edge is not covered
+(`SCALAR-ROUTE-BACK-EDGE-UNDEFENDED`). Proved as
+`QCore.ScalarRouteBranchPruning`. The theorems are bound to
+`refine_pointer_null` by `scalar_route_branch_pruning.vectors.json` and pinned
+end to end by `tests/scalar_route_branch_pruning.rs`.
+
 <a id="constraint-5d"></a>
 
 5d. **The B01–B03 effectful-call lowering preserves evaluation frequency.**

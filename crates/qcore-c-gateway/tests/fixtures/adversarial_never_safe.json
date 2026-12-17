@@ -1272,6 +1272,57 @@
         "12m",
         "QCore.ReturnCodeHandOff"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "void subject(void) { volatile int flag = 0; void *q = q_alloc(); if (flag) { q_free(q); } q_free(q); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "branch-pruning-volatile-flag",
+      "origin": "card FQ-77 (SCALAR-ROUTE-BRANCH-PRUNING-UNPROVED) premise controls",
+      "reason": "flag is volatile, so C11 5.1.2.3 lets it change outside the program and the true arm (a double release) is reachable: rule 11h never binds a volatile object, so the value route must not prune the arm (QCore.ScalarRouteBranchPruning.a_volatile_test_prunes_nothing).",
+      "rule_refs": [
+        "5c",
+        "11h",
+        "QCore.ScalarRouteBranchPruning"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "void subject(void) { int flag = 0; int *fp = &flag; *fp = 1; void *q = q_alloc(); if (flag) { q_free(q); } q_free(q); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "branch-pruning-address-write",
+      "origin": "card FQ-77 (SCALAR-ROUTE-BRANCH-PRUNING-UNPROVED) premise controls",
+      "reason": "flag is written through its address after the zero is bound, so the true arm (a double release) is taken: the write must reach the test's binding as a poison or forget, never leave the zero fact standing (the AbstractionSound premise's second half).",
+      "rule_refs": [
+        "5c",
+        "11h",
+        "QCore.ScalarRouteBranchPruning"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "void subject(void) { int flag = 0; flag++; void *q = q_alloc(); if (flag) { q_free(q); } q_free(q); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "branch-pruning-incremented-flag",
+      "origin": "card FQ-77 (SCALAR-ROUTE-BRANCH-PRUNING-UNPROVED) premise controls",
+      "reason": "flag++ makes flag nonzero, so the true arm (a double release) is taken: the increment must forget the zero fact (constraint 5a) rather than leave the empty-targets binding that prunes the arm.",
+      "rule_refs": [
+        "5c",
+        "11h",
+        "QCore.ScalarRouteBranchPruning"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",

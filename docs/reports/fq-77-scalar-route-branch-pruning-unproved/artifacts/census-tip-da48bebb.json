@@ -1,0 +1,9 @@
+{
+  "raw_lines": 2067,
+  "distinct_edges": 397,
+  "distinct_functions": 282,
+  "by_role_arm": {
+    "branch/empty_targets": 32,
+    "branch/known_non_null": 365
+  }
+}
