@@ -41,9 +41,36 @@ Proved, about the rule:
 * the widening replaces **refusals only**, and never manufactures an escape;
 * an expression neither rule admits keeps its refusal — the recognition is
   positive and the fall-through is refusal, never admission;
-* the widened rule is **accusing**: every obligation the narrow rule reported at
-  an exit is still reported, and the exits that change report *more*, because a
-  refusal suppressed reporting rather than resolving anything.
+* the widened rule is **accusing** in the exit's *residual observation*: every
+  obligation the narrow rule's residual claimed at an exit is still claimed,
+  and the exits that change claim *more*, because a refusal makes the residual
+  indeterminate rather than resolving anything;
+* the widened rule moves **no leak report**: `report_leaks` runs at every exit,
+  a refused one included, so a refusal never suppressed a leak accusation and
+  the widening neither hides nor manufactures one.
+
+## Amendment (FQ-74, `RETURN-REFUSAL-LEAK-REPORT-PREMISE`)
+
+This module first defined one `reported` with `reported .refuse = false`, read as
+"a refusal marks the path unmodeled and `report_leaks` skips it". Card
+W43-RETURN-EXPRESSION measured that the Rust does not share that premise:
+`report_leaks` is called for every exit node with no unmodeled check, and a
+refusal touches no resource state, so a live obligation at a refused exit is
+still published as `Leak`. What an unmodeled path does change is the exit's
+residual observation (`observe_residual`'s `indeterminate`, so `ExitCustody`
+is `Unknown`) and, through the `Unsupported` leaf, the function verdict.
+
+The amendment splits the two observations and names each for what it models:
+`residualReported` is the old definition, unchanged and now stated to model the
+residual observation, and every accusing-direction theorem is about it;
+`leakReported` models `report_leaks` as the Rust runs it, and
+`a_refusal_does_not_suppress_the_leak_report` and
+`the_widening_moves_no_leak_report` state the measured behaviour.
+`the_two_observations_part_only_at_a_refused_live_exit` says exactly where they
+differ. Card W44-LEAK-PIN-AUDIT's refused hand-on rule (an identity a refused
+statement names is marked with an unresolved effect, and `report_leaks` skips
+it) is below this model's one bit: `liveObligation` is an obligation
+`report_leaks`' own conditions see at the exit, after that marking.
 
 A premise, stated and not proved here: `TrackedBasesAreBound`, that the
 projection tracks no place whose base the body does not bind. That is the
@@ -118,8 +145,9 @@ theorem escaping_an_admitted_chain_changes_nothing
 
 /-- What the `return` node becomes. -/
 inductive ReturnInstruction where
-  /-- `Unknown`: the `unsupported` leaf, and the path marked unmodeled, so
-      `report_leaks` skips this exit. -/
+  /-- `Unknown`: the `unsupported` leaf, and the path marked unmodeled. That
+      makes the exit's residual observation indeterminate; it touches no
+      resource state, so `report_leaks` still runs at this exit (FQ-74). -/
   | refuse
   /-- `EscapeIfOwned` at the place `canonical_place` spelled. -/
   | escape
@@ -192,27 +220,45 @@ theorem an_unadmitted_expression_keeps_its_refusal (p : ReturnPosition)
 
 /-! ## The accusing direction -/
 
-/-- What a completed exit reports. A refusal reports nothing — it marks the path
-    unmodeled and `report_leaks` skips it — and an escape reports nothing
-    because the obligation left with the value. Only a resource-neutral exit
-    reports what the body still owes. -/
-def reported (i : ReturnInstruction) (s : ExitState) : Bool :=
+/-- What a completed exit's **residual observation** claims the body still owes
+    (`observe_residual`'s `ExitCustody::Residual`). A refusal claims nothing —
+    it marks the path unmodeled, so the residual is indeterminate
+    (`ExitCustody::Unknown`) — and an escape claims nothing because the
+    obligation left with the value. Only a resource-neutral exit claims what
+    the body still owes.
+
+    This is **not** the leak report: before FQ-74 this definition was named
+    `reported` and read as `report_leaks`, a premise the Rust does not share
+    (`RETURN-REFUSAL-LEAK-REPORT-PREMISE`). `leakReported` below is the leak
+    report. -/
+def residualReported (i : ReturnInstruction) (s : ExitState) : Bool :=
   match i with
   | .refuse => false
   | .escape => false
   | .noop => s.liveObligation
 
-/-- The widened rule reports at least what the narrow rule reported. -/
+/-- `report_leaks` at an exit, as `legacy_transfer.rs` runs it: at **every**
+    exit node, refused or not, accusing each live obligation the exit does not
+    carry away. A refusal touches no resource state, so it suppresses nothing;
+    only an escape removes the obligation. -/
+def leakReported (i : ReturnInstruction) (s : ExitState) : Bool :=
+  match i with
+  | .refuse => s.liveObligation
+  | .escape => false
+  | .noop => s.liveObligation
+
+/-- The widened rule's residual claims at least what the narrow rule's claimed. -/
 theorem the_widening_reports_at_least_as_much (p : ReturnPosition) (s : ExitState)
-    (rep : reported (narrow p) s = true) : reported (widened p) s = true := by
+    (rep : residualReported (narrow p) s = true) : residualReported (widened p) s = true := by
   cases strict : p.strictAdmits with
   | true => rw [the_strict_answer_is_unchanged p strict]; exact rep
-  | false => simp [narrow, strict, reported] at rep
+  | false => simp [narrow, strict, residualReported] at rep
 
-/-- And where the two differ, the widened rule is the *accusing* one: it can
-    only turn an unreported obligation into a reported one, never the reverse. -/
+/-- And where the two residuals differ, the widened rule is the *accusing* one:
+    it can only turn an indeterminate residual into a claimed obligation, never
+    the reverse. -/
 theorem the_widening_is_accusing (p : ReturnPosition) (s : ExitState)
-    (was : reported (narrow p) s = false) (now : reported (widened p) s = true) :
+    (was : residualReported (narrow p) s = false) (now : residualReported (widened p) s = true) :
     narrow p = .refuse ∧ widened p = .noop := by
   cases strict : p.strictAdmits with
   | true =>
@@ -221,15 +267,67 @@ theorem the_widening_is_accusing (p : ReturnPosition) (s : ExitState)
   | false =>
     cases decides : p.decidesAdmits with
     | true => exact ⟨by simp [narrow, strict], by simp [widened, strict, decides]⟩
-    | false => simp [widened, strict, decides, reported] at now
+    | false => simp [widened, strict, decides, residualReported] at now
 
 /-- Non-vacuity of the accusing direction: an exit the card really moves, whose
-    live obligation the old refusal suppressed and the new `noop` reports. This
-    is the shape of every leak the corpus re-pin adds. -/
+    live obligation the old refusal left indeterminate in the residual and the
+    new `noop` claims. It moves the residual only: by
+    `the_widening_moves_no_leak_report` the leak report is the same on both
+    sides (FQ-74). -/
 theorem the_accusing_direction_is_not_vacuous :
-    ∃ p s, reported (narrow p) s = false ∧ reported (widened p) s = true := by
+    ∃ p s, residualReported (narrow p) s = false ∧ residualReported (widened p) s = true := by
   refine ⟨{ strictAdmits := false, decidesAdmits := true, canonicalPlace := true },
-          { liveObligation := true }, ?_, ?_⟩ <;> simp [narrow, widened, reported]
+          { liveObligation := true }, ?_, ?_⟩ <;> simp [narrow, widened, residualReported]
+
+/-! ## The leak report (FQ-74) -/
+
+/-- **The measured behaviour.** A refused exit reports exactly the live
+    obligation: the refusal hides nothing from `report_leaks`. -/
+theorem a_refusal_does_not_suppress_the_leak_report (s : ExitState) :
+    leakReported .refuse s = s.liveObligation := rfl
+
+/-- The fail-closed reading of the same fact: a refused exit that reports no
+    leak owes nothing `report_leaks` can see. -/
+theorem a_silent_refused_exit_owes_nothing (s : ExitState)
+    (silent : leakReported .refuse s = false) : s.liveObligation = false := silent
+
+/-- The widening moves no leak report: where it replaces a refusal by a `noop`,
+    both report the live obligation, and elsewhere the answer is unchanged. -/
+theorem the_widening_moves_no_leak_report (p : ReturnPosition) (s : ExitState) :
+    leakReported (widened p) s = leakReported (narrow p) s := by
+  cases strict : p.strictAdmits with
+  | true => rw [the_strict_answer_is_unchanged p strict]
+  | false =>
+    cases decides : p.decidesAdmits with
+    | true => simp [widened, narrow, strict, decides, leakReported]
+    | false => simp [widened, narrow, strict, decides]
+
+/-- Every residual claim is also a leak report: the residual is the stricter
+    observation, never the more accusing one. -/
+theorem a_residual_claim_is_a_leak_report (i : ReturnInstruction) (s : ExitState)
+    (claim : residualReported i s = true) : leakReported i s = true := by
+  cases i <;> simp_all [residualReported, leakReported]
+
+/-- The two observations part exactly at a refused exit that still owes: the
+    leak report accuses, the residual is indeterminate. -/
+theorem the_two_observations_part_only_at_a_refused_live_exit
+    (i : ReturnInstruction) (s : ExitState)
+    (part : leakReported i s ≠ residualReported i s) :
+    i = .refuse ∧ s.liveObligation = true := by
+  cases i with
+  | refuse =>
+    refine ⟨rfl, ?_⟩
+    cases h : s.liveObligation <;> simp_all [leakReported, residualReported]
+  | escape => simp [leakReported, residualReported] at part
+  | noop => simp [leakReported, residualReported] at part
+
+/-- Non-vacuity: the withdrawn premise (`reported .refuse = false` read as the
+    leak report) is false of `report_leaks`. The witness is W43's measured
+    shape, a refused return with a live obligation. -/
+theorem the_withdrawn_premise_is_not_the_leak_report :
+    leakReported .refuse { liveObligation := true } = true ∧
+      residualReported .refuse { liveObligation := true } = false :=
+  ⟨rfl, rfl⟩
 
 /-! ## Why the escape arm is a backstop, and why it is kept -/
 
