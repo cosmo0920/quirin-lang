@@ -1,0 +1,238 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//! Card FQ-77 (`SCALAR-ROUTE-BRANCH-PRUNING-UNPROVED`): the value route's
+//! `if`-arm pruning and its premise, end to end through the real gateway.
+//!
+//! `refine_pointer_null` prunes an `if` arm through exactly two arms: a binding
+//! with no target (`T *p = 0;`, `int flag = 0;`) on its non-null edge, and a
+//! known non-null binding on its null edge
+//! (`QCore.ScalarRouteBranchPruning.infeasible_iff`). The pruning is sound
+//! when the binding's fact is true of every concrete state reaching the test
+//! (`AbstractionSound`, `safe_is_sound_under_the_premise`). That premise rests
+//! on two things:
+//!
+//! * no asynchronous modification of an object the gateway holds a value fact
+//!   about. Rule 11h states this as `AOM-POISON-NO-UB`'s premise for
+//!   non-`volatile` objects and never binds a `volatile` one; and
+//! * every write to the tested name reaching the state as a modelled value,
+//!   a forget or a poison (constraint 10a's frame premise for the spared
+//!   case).
+//!
+//! The first group pins that each pruning arm is still taken where the
+//! premise holds: each fixture's pruned arm holds a double release, and the
+//! function is `Safe`. The other groups drive each half of the premise and
+//! assert that the arm is then explored: the function is not `Safe`. Every
+//! assertion reads the verdict and the diagnostics, not a proxy.
+use qcore_c_gateway::legacy_c::{
+    AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
+    UnrestrictedLegacyResult, analyze_unrestricted_c11,
+};
+use qcore_contract::contract_loader::load_resource_contract_sources;
+
+const DECLARATIONS: &str = "\
+void *q_alloc(void); void q_free(void *); \
+void *q_maybe_alloc(void); void q_nullable_free(void *); \
+int z_unknown(int n); void z_set(int *out);";
+
+fn contracts() -> ResourceContracts {
+    load_resource_contract_sources(
+        &[
+            (
+                "q_base.qcore".to_owned(),
+                include_str!("fixtures/contracts/q_base.qv").to_owned(),
+            ),
+            (
+                "q_nullable.qcore".to_owned(),
+                include_str!("fixtures/contracts/q_nullable.qv").to_owned(),
+            ),
+        ]
+        .into_iter()
+        .collect(),
+    )
+    .unwrap()
+}
+
+struct Run {
+    status: AnalysisStatus,
+    diagnostics: Vec<LegacyDiagnosticKind>,
+}
+
+impl Run {
+    fn double_releases(&self) -> usize {
+        self.diagnostics
+            .iter()
+            .filter(|kind| matches!(kind, LegacyDiagnosticKind::DoubleRelease { .. }))
+            .count()
+    }
+}
+
+fn run(body: &str) -> Run {
+    let source = format!("{DECLARATIONS}\nvoid subject(void) {{ {body} }}\n");
+    let outcome = analyze_unrestricted_c11(
+        &C11TranslationUnit {
+            source: &source,
+            ..Default::default()
+        },
+        "subject",
+        &contracts(),
+    )
+    .unwrap_or_else(|error| panic!("valid fixture rejected by Clang: {error:?}\n{source}"));
+    let summary = match outcome {
+        UnrestrictedLegacyResult::Safe(certificate) => certificate.summary.clone(),
+        UnrestrictedLegacyResult::Unsafe(summary) => summary,
+        UnrestrictedLegacyResult::Unknown { partial, .. } => {
+            partial.expect("these fixtures always project partially")
+        }
+    };
+    let function = summary
+        .functions
+        .get("subject")
+        .expect("the entry is projected");
+    Run {
+        status: function.status,
+        diagnostics: function
+            .diagnostics
+            .iter()
+            .map(|diagnostic| diagnostic.kind.clone())
+            .collect(),
+    }
+}
+
+fn clang_available() -> bool {
+    qcore_c_gateway::clang_command().is_ok()
+}
+
+/// Every pruning arm, where the premise holds: the arm with the double
+/// release is one the C never takes, and the function is `Safe`.
+#[test]
+fn a_pruned_arm_under_the_premise_is_safe() {
+    if !clang_available() {
+        return;
+    }
+    for body in [
+        // `known_non_null`, the null edge. `q_alloc`'s contract result is
+        // non-null, so the fact comes from the contract (a trusted premise)
+        // and the first test only restates it.
+        "void *p = q_alloc(); if (!p) return; \
+         if (!p) { q_free(p); q_free(p); return; } q_free(p);",
+        "void *p = q_alloc(); if (p == 0) return; \
+         if (p == 0) { q_free(p); q_free(p); return; } q_free(p);",
+        // `empty_targets`, the non-null edge: a pointer and an integer flag.
+        "void *p = 0; void *q = q_alloc(); \
+         if (p) { q_free(q); } q_free(q);",
+        "int flag = 0; (void)flag; void *q = q_alloc(); \
+         if (flag) { q_free(q); } q_free(q);",
+        "int flag = 0; (void)flag; void *q = q_alloc(); \
+         if (flag != 0) { q_free(q); } q_free(q);",
+    ] {
+        let run = run(body);
+        assert_eq!(
+            run.status,
+            AnalysisStatus::Safe,
+            "`{body}`: the pruned arm is unreachable in the C: {:?}",
+            run.diagnostics
+        );
+    }
+}
+
+/// The same shapes with the pruned arm's must-fact removed: the double release
+/// is reachable and reported. This is the control that the `Safe` above is
+/// owed to the pruning and not to the arm being invisible.
+#[test]
+fn without_the_must_fact_the_arm_is_explored() {
+    if !clang_available() {
+        return;
+    }
+    for body in [
+        // `p` may be null here (`nullable_single`, a nullable contract
+        // result): both edges are kept, and the null arm double-releases `q`.
+        "void *q = q_alloc(); void *p = q_maybe_alloc(); \
+         if (!p) { q_free(q); q_free(q); return; } q_nullable_free(p); q_free(q);",
+        "int flag = z_unknown(1); void *q = q_alloc(); \
+         if (flag) { q_free(q); } q_free(q);",
+    ] {
+        let run = run(body);
+        assert_ne!(
+            run.status,
+            AnalysisStatus::Safe,
+            "`{body}`: {:?}",
+            run.diagnostics
+        );
+    }
+}
+
+/// Premise (i): a `volatile` object. C11 5.1.2.3 lets it change outside the
+/// program, so `if (flag)` on a `volatile` zero can take its true arm. Rule
+/// 11h never binds a `volatile` object, so the test prunes nothing
+/// (`a_volatile_test_prunes_nothing`) and the function is not `Safe`.
+#[test]
+fn a_volatile_test_prunes_no_arm() {
+    if !clang_available() {
+        return;
+    }
+    for declaration in ["volatile int flag = 0;", "static volatile int flag = 0;"] {
+        let run = run(&format!(
+            "{declaration} void *q = q_alloc(); if (flag) {{ q_free(q); }} q_free(q);"
+        ));
+        assert_ne!(
+            run.status,
+            AnalysisStatus::Safe,
+            "`{declaration}` then `if (flag)`: {:?}",
+            run.diagnostics
+        );
+    }
+}
+
+/// Premise (ii): every write to the tested name reaches the state. A
+/// modelled write replaces the fact, an increment forgets it, and a write
+/// through the object's address or an uncontracted call that receives the
+/// address poisons it. In each case the arm is explored and the function is
+/// not `Safe`.
+#[test]
+fn a_write_between_the_fact_and_the_test_reaches_the_test() {
+    if !clang_available() {
+        return;
+    }
+    for write in [
+        "flag = 1;",
+        "flag = z_unknown(1);",
+        "flag++;",
+        "z_set(&flag);",
+        "{ int *fp = &flag; *fp = 1; }",
+    ] {
+        let run = run(&format!(
+            "int flag = 0; {write} void *q = q_alloc(); if (flag) {{ q_free(q); }} q_free(q);"
+        ));
+        assert_ne!(
+            run.status,
+            AnalysisStatus::Safe,
+            "`{write}` before `if (flag)`: {:?}",
+            run.diagnostics
+        );
+    }
+}
+
+/// A write that makes the fact *more* certain keeps the pruning: after
+/// `flag = 0;` again, the true arm is still unreachable, so this pins that the
+/// write rows above fail for the right reason.
+#[test]
+fn a_write_of_the_same_fact_keeps_the_pruning() {
+    if !clang_available() {
+        return;
+    }
+    let run = run("int flag = 1; (void)flag; flag = 0; void *q = q_alloc(); \
+                   if (flag) { q_free(q); } q_free(q);");
+    assert_eq!(run.status, AnalysisStatus::Safe, "{:?}", run.diagnostics);
+    assert_eq!(run.double_releases(), 0, "{:?}", run.diagnostics);
+}

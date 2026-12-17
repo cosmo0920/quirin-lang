@@ -453,6 +453,16 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
             "relational-for-exit-condition-rewritten-status",
         ],
     },
+    // --- Card FQ-77 (rule 5c's value route: `if`-arm pruning premise) ---
+    RuleEntryPoint {
+        rule_id: "5c",
+        entry_point: "legacy_transfer::refine_pointer_null",
+        adversarial_case_ids: &[
+            "branch-pruning-volatile-flag",
+            "branch-pruning-address-write",
+            "branch-pruning-incremented-flag",
+        ],
+    },
 ];
 
 /// Assert that every rule in `qcore_c_gateway::gateway_rules::REGISTRY` is

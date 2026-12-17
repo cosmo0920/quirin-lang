@@ -627,6 +627,7 @@ import QCore.ScalarPositions
 import QCore.ScalarPrecedence
 import QCore.ScalarReadIdentity
 import QCore.ScalarReturnValue
+import QCore.ScalarRouteBranchPruning
 import QCore.ScalarRouteExitEdge
 import QCore.ScalarStatementForms
 import QCore.ScalarTasks
@@ -790,6 +791,7 @@ import QCore.Vectors.ReturnCorrelatedWriteVectors
 import QCore.Vectors.ReturnExpressionEvaluationVectors
 import QCore.Vectors.ScalarGlobalAndMemberAddrVectors
 import QCore.Vectors.ScalarNoOpAliasReadVectors
+import QCore.Vectors.ScalarRouteBranchPruningVectors
 import QCore.Vectors.ScalarStatementFormsVectors
 import QCore.Vectors.SourceReviewForIncrementOrderVectors
 import QCore.Vectors.SourceReviewObservationsVectors
