@@ -109,6 +109,11 @@
 //! meet a freed record (a `heap-use-after-free` report instead of a race). Both
 //! waits are now quiet and complete-driven, no assertion moved, and the two
 //! `a_held_…` rows force the load with [`thread_sanitizer::Row::hold`].
+//! Card FQ-66 adds the shape check those rows could not be: every wait loop
+//! of the binding, forcing and failure-injection headers is registered and
+//! must poll with no call but `sched_yield` and no release, a lock round trip
+//! being allowed only inside a change-gated block
+//! (`every_wait_in_the_tsan_headers_polls_quietly`, with its controls).
 //!
 //! # Honest gating
 //!
@@ -1244,6 +1249,811 @@ fn the_forcing_header_stays_invisible_to_thread_sanitizer() {
     assert!(
         definitions >= 8,
         "the shape check should be looking at every function of the header, found {definitions}"
+    );
+}
+
+// ---------------------------------------------------------------- leg 5b
+// (card FQ-66, follow-up W45-TSAN-QUIET-WAIT-ENFORCED-BEHAVIOURALLY): every
+// wait in the TSan headers polls quietly, enforced by a shape check rather
+// than by the two held rows alone.
+
+/// One registered wait site: the header constant that holds it, the function
+/// whose body holds the loop, and the held row that also forces load through
+/// it, where one exists. A site with no held row is guarded by the shape check
+/// alone; the two load-bearing sites keep their held rows as a second guard.
+struct WaitSite {
+    header: &'static str,
+    function: &'static str,
+    held_row: Option<&'static str>,
+}
+
+/// Every wait loop the headers contain today. A new wait loop, or a loop that
+/// moves to another function, makes `every_wait_in_the_tsan_headers_polls_quietly`
+/// red until it is registered here — and it can only be registered quiet.
+const WAIT_SITES: [WaitSite; 4] = [
+    WaitSite {
+        header: "PTHREAD_BINDING",
+        function: "qcore_tsan_unordered_join",
+        held_row: Some(
+            "a_held_worker_still_has_the_removed_join_edge_reported_under_every_schedule",
+        ),
+    },
+    WaitSite {
+        header: "SCHEDULE_FORCING",
+        function: "qcore_forced_lock",
+        held_row: None,
+    },
+    WaitSite {
+        header: "SCHEDULE_FORCING",
+        function: "qcore_forced_park",
+        held_row: None,
+    },
+    WaitSite {
+        header: "SCHEDULE_FORCING",
+        function: "qcore_forced_exit_barrier",
+        held_row: Some("a_held_partner_still_has_its_overlap_reported_under_forced_together"),
+    },
+];
+
+/// The headers the check reads, by the constant names the registry uses.
+/// `FAILURE_INJECTION` holds no wait today; it is read so that one added there
+/// is seen too.
+const WAIT_HEADERS: [(&str, &str); 3] = [
+    ("PTHREAD_BINDING", thread_sanitizer::PTHREAD_BINDING),
+    ("SCHEDULE_FORCING", thread_sanitizer::SCHEDULE_FORCING),
+    ("FAILURE_INJECTION", thread_sanitizer::FAILURE_INJECTION),
+];
+
+/// A call by one of these names inside a loop makes the loop a wait. Only
+/// `sched_yield` is accepted in a poll: the others are refused as calls, so a
+/// sleep-polled wait is rejected rather than classified (fail-closed).
+const WAIT_PRIMITIVES: [&str; 9] = [
+    "sched_yield",
+    "thrd_yield",
+    "pthread_yield",
+    "nanosleep",
+    "clock_nanosleep",
+    "thrd_sleep",
+    "usleep",
+    "sleep",
+    "pause",
+];
+
+/// Memory orders a quiet poll may use: none of them is a release, so none
+/// gives the polling thread a new ThreadSanitizer epoch.
+const QUIET_ORDERS: [&str; 3] = [
+    "memory_order_relaxed",
+    "memory_order_acquire",
+    "memory_order_consume",
+];
+
+/// What the shape check found for one wait loop.
+#[derive(Debug)]
+struct WaitLoop {
+    function: String,
+    text: String,
+    /// Change-gated blocks removed from the per-poll path (their text).
+    gated: Vec<String>,
+    /// Everything that makes one poll loud; empty for a quiet wait.
+    loud: Vec<String>,
+}
+
+fn is_ident_byte(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || byte == b'_'
+}
+
+/// The header with every comment and string or character literal blanked byte
+/// for byte, so offsets stay valid and nothing inside them reads as code.
+fn blank_comments_and_literals(text: &str) -> Vec<u8> {
+    let mut out = text.as_bytes().to_vec();
+    let mut i = 0;
+    while i < out.len() {
+        if out[i..].starts_with(b"/*") {
+            let end = text[i + 2..]
+                .find("*/")
+                .map_or(out.len(), |at| i + 2 + at + 2);
+            out[i..end].iter_mut().for_each(|b| *b = b' ');
+            i = end;
+        } else if out[i..].starts_with(b"//") {
+            let end = text[i..].find('\n').map_or(out.len(), |at| i + at);
+            out[i..end].iter_mut().for_each(|b| *b = b' ');
+            i = end;
+        } else if out[i] == b'"' || out[i] == b'\'' {
+            let quote = out[i];
+            let mut j = i + 1;
+            while j < out.len() && out[j] != quote {
+                j += if out[j] == b'\\' { 2 } else { 1 };
+            }
+            let end = j.min(out.len());
+            out[i + 1..end].iter_mut().for_each(|b| *b = b' ');
+            i = j + 1;
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
+/// The offset just past the bracket that closes the one at `open`.
+fn matching(code: &[u8], open: usize) -> usize {
+    let (left, right) = match code[open] {
+        b'(' => (b'(', b')'),
+        b'{' => (b'{', b'}'),
+        other => panic!("not an opening bracket: {}", other as char),
+    };
+    let mut depth = 0usize;
+    for (at, &byte) in code.iter().enumerate().skip(open) {
+        if byte == left {
+            depth += 1;
+        } else if byte == right {
+            depth -= 1;
+            if depth == 0 {
+                return at + 1;
+            }
+        }
+    }
+    panic!("unbalanced bracket at offset {open}");
+}
+
+fn skip_space(code: &[u8], mut at: usize) -> usize {
+    while at < code.len() && code[at].is_ascii_whitespace() {
+        at += 1;
+    }
+    at
+}
+
+/// Offsets of every whole-word occurrence of `word`.
+fn word_offsets(code: &[u8], word: &str) -> Vec<usize> {
+    let word = word.as_bytes();
+    (0..code.len().saturating_sub(word.len() - 1))
+        .filter(|&at| {
+            code[at..].starts_with(word)
+                && (at == 0 || !is_ident_byte(code[at - 1]))
+                && code.get(at + word.len()).is_none_or(|b| !is_ident_byte(*b))
+        })
+        .collect()
+}
+
+/// Every call in `code`: an identifier followed by `(`, with its argument
+/// text. Keywords and the attribute spelling are not calls.
+fn calls(code: &[u8]) -> Vec<(String, String)> {
+    const NOT_CALLS: [&str; 8] = [
+        "if",
+        "while",
+        "for",
+        "switch",
+        "return",
+        "sizeof",
+        "_Alignof",
+        "__attribute__",
+    ];
+    let mut found = Vec::new();
+    let mut at = 0;
+    while at < code.len() {
+        if is_ident_byte(code[at]) && (at == 0 || !is_ident_byte(code[at - 1])) {
+            let start = at;
+            while at < code.len() && is_ident_byte(code[at]) {
+                at += 1;
+            }
+            let name = String::from_utf8_lossy(&code[start..at]).into_owned();
+            let open = skip_space(code, at);
+            if code.get(open) == Some(&b'(')
+                && !name.as_bytes()[0].is_ascii_digit()
+                && !NOT_CALLS.contains(&name.as_str())
+            {
+                let close = matching(code, open);
+                let arguments = String::from_utf8_lossy(&code[open + 1..close - 1]).into_owned();
+                found.push((name, arguments));
+            }
+        } else {
+            at += 1;
+        }
+    }
+    found
+}
+
+/// Is this call one a quiet poll may make? A `sched_yield`, or an explicit
+/// atomic whose every order is a non-release one. Anything else is the reason
+/// it is loud.
+fn loud_call(name: &str, arguments: &str) -> Option<String> {
+    if name == "sched_yield" {
+        return None;
+    }
+    let atomic =
+        name.starts_with("atomic_") || name.starts_with("__atomic_") || name.starts_with("__c11_");
+    if !atomic {
+        return Some(format!("a call to `{name}` on every poll"));
+    }
+    if name.ends_with("_fence") {
+        return Some(format!("a fence `{name}` on every poll"));
+    }
+    let orders: Vec<&str> = arguments
+        .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+        .filter(|token| token.starts_with("memory_order_") || token.starts_with("__ATOMIC_"))
+        .collect();
+    if !name.ends_with("_explicit") || orders.is_empty() {
+        return Some(format!(
+            "`{name}` with an implicit (sequentially consistent) order on every poll"
+        ));
+    }
+    orders
+        .iter()
+        .find(|order| !QUIET_ORDERS.contains(order))
+        .map(|order| format!("`{name}` with `{order}` on every poll"))
+}
+
+/// The header's function definitions at brace depth 0: name and body span.
+fn function_bodies(code: &[u8]) -> Vec<(String, usize, usize)> {
+    let mut bodies = Vec::new();
+    let mut at = 0;
+    let mut chunk_start = 0;
+    while at < code.len() {
+        match code[at] {
+            b'{' => {
+                let end = matching(code, at);
+                // The definition's name is the identifier before the last
+                // top-level parenthesis group of the declarator.
+                let head = &code[chunk_start..at];
+                if let Some(close) = head.iter().rposition(|&b| b == b')') {
+                    let mut depth = 0usize;
+                    let mut open = close;
+                    loop {
+                        match head[open] {
+                            b')' => depth += 1,
+                            b'(' => {
+                                depth -= 1;
+                                if depth == 0 {
+                                    break;
+                                }
+                            }
+                            _ => {}
+                        }
+                        open -= 1;
+                    }
+                    let mut name_end = open;
+                    while name_end > 0 && head[name_end - 1].is_ascii_whitespace() {
+                        name_end -= 1;
+                    }
+                    let mut name_start = name_end;
+                    while name_start > 0 && is_ident_byte(head[name_start - 1]) {
+                        name_start -= 1;
+                    }
+                    let name = String::from_utf8_lossy(&head[name_start..name_end]).into_owned();
+                    bodies.push((name, at, end));
+                }
+                at = end;
+                chunk_start = end;
+            }
+            b';' => {
+                at += 1;
+                chunk_start = at;
+            }
+            _ => at += 1,
+        }
+    }
+    bodies
+}
+
+/// Every function a body may reach through calls within the header.
+fn reachable(bodies: &[(String, usize, usize)], code: &[u8], from: &[u8]) -> Vec<String> {
+    let mut seen: Vec<String> = Vec::new();
+    let mut work: Vec<String> = calls(from).into_iter().map(|(name, _)| name).collect();
+    while let Some(name) = work.pop() {
+        if seen.contains(&name) {
+            continue;
+        }
+        if let Some((_, start, end)) = bodies.iter().find(|(f, _, _)| *f == name) {
+            work.extend(calls(&code[*start..*end]).into_iter().map(|(n, _)| n));
+        }
+        seen.push(name);
+    }
+    seen
+}
+
+/// The per-poll path of a loop body with its change-gated blocks removed.
+///
+/// A block is change-gated when the body snapshots a counter with a relaxed
+/// load (`now = atomic_load_explicit(&counter, memory_order_relaxed)`), the
+/// block's condition tests `now != seen`, the block records `seen = now`, and
+/// nothing the block reaches writes the counter. Such a block runs once per
+/// change of the counter, however long the wait, so its calls are bounded by
+/// the cohort rather than by the wait. Any other `if` stays on the per-poll
+/// path, whole.
+fn per_poll_path(
+    body: &[u8],
+    bodies: &[(String, usize, usize)],
+    code: &[u8],
+) -> (Vec<u8>, Vec<String>) {
+    let text = String::from_utf8_lossy(body).into_owned();
+    // Snapshots: `<ident> = atomic_load_explicit(&<counter>, memory_order_relaxed);`
+    let mut snapshots: Vec<(String, String)> = Vec::new();
+    for statement in text.split(';') {
+        let Some((left, right)) = statement.split_once('=') else {
+            continue;
+        };
+        let right = right.trim();
+        let Some(arguments) = right
+            .strip_prefix("atomic_load_explicit(")
+            .and_then(|rest| rest.strip_suffix(')'))
+        else {
+            continue;
+        };
+        let Some((target, order)) = arguments.split_once(',') else {
+            continue;
+        };
+        if order.trim() != "memory_order_relaxed" {
+            continue;
+        }
+        let Some(counter) = target.trim().strip_prefix('&') else {
+            continue;
+        };
+        if let Some(local) = left.split_whitespace().last() {
+            snapshots.push((local.to_owned(), counter.trim().to_owned()));
+        }
+    }
+    let mut path = body.to_vec();
+    let mut gated = Vec::new();
+    for at in word_offsets(body, "if") {
+        let open = skip_space(body, at + 2);
+        if body.get(open) != Some(&b'(') {
+            continue;
+        }
+        let close = matching(body, open);
+        let block = skip_space(body, close);
+        if body.get(block) != Some(&b'{') {
+            continue;
+        }
+        let end = matching(body, block);
+        let condition = String::from_utf8_lossy(&body[open..close]).into_owned();
+        let inner = String::from_utf8_lossy(&body[block..end]).into_owned();
+        let normalized: String = inner.split_whitespace().collect();
+        let gate = snapshots.iter().any(|(now, counter)| {
+            let compared = |seen: &str| {
+                condition.contains(&format!("{now} != {seen}"))
+                    || condition.contains(&format!("{seen} != {now}"))
+            };
+            let seen_names: Vec<&str> = condition
+                .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+                .filter(|token| !token.is_empty() && *token != now && compared(token))
+                .collect();
+            let records = seen_names
+                .iter()
+                .any(|seen| normalized.contains(&format!("{seen}={now};")));
+            let writes_counter = std::iter::once(String::from("<block>"))
+                .chain(reachable(bodies, code, &body[block..end]))
+                .any(|name| {
+                    let reached = if name == "<block>" {
+                        inner.clone()
+                    } else {
+                        bodies
+                            .iter()
+                            .find(|(f, _, _)| *f == name)
+                            .map(|(_, s, e)| String::from_utf8_lossy(&code[*s..*e]).into_owned())
+                            .unwrap_or_default()
+                    };
+                    calls(reached.as_bytes()).iter().any(|(call, arguments)| {
+                        call.starts_with("atomic_")
+                            && !call.starts_with("atomic_load")
+                            && arguments.contains(counter.as_str())
+                    })
+                });
+            records && !writes_counter
+        });
+        if gate {
+            gated.push(inner);
+            path[block..end].iter_mut().for_each(|b| *b = b' ');
+        }
+    }
+    (path, gated)
+}
+
+/// Every wait loop of one header, with what makes each poll loud.
+///
+/// A wait loop is a `while`, `for` or `do` loop whose text calls a
+/// [`WAIT_PRIMITIVES`] name or whose body is empty (a bare spin). Its per-poll
+/// path is the loop's controlling expression plus its body, less change-gated
+/// blocks ([`per_poll_path`]); on that path every call must be `sched_yield`
+/// or an explicit non-release atomic. Preprocessor directives may not hold a
+/// loop or a wait primitive at all, so a wait cannot hide in a macro.
+fn wait_loops(header: &str) -> Vec<WaitLoop> {
+    let mut code = blank_comments_and_literals(header);
+    let mut loops = Vec::new();
+    // Preprocessor directives, with their continuation lines, are refused if
+    // they could hold a wait, then blanked.
+    let mut at = 0;
+    while at < code.len() {
+        let line_start = at == 0 || code[at - 1] == b'\n';
+        let mut hash = at;
+        while hash < code.len() && matches!(code[hash], b' ' | b'\t') {
+            hash += 1;
+        }
+        if line_start && code.get(hash) == Some(&b'#') {
+            let mut end = at;
+            loop {
+                let line_end = code[end..]
+                    .iter()
+                    .position(|&b| b == b'\n')
+                    .map_or(code.len(), |p| end + p);
+                end = line_end;
+                if line_end == code.len() || !code[..line_end].trim_ascii_end().ends_with(b"\\") {
+                    break;
+                }
+                end += 1;
+            }
+            let directive = &code[at..end];
+            let words: Vec<&str> = ["while", "for", "do"]
+                .into_iter()
+                .chain(WAIT_PRIMITIVES)
+                .filter(|word| !word_offsets(directive, word).is_empty())
+                .collect();
+            if !words.is_empty() {
+                loops.push(WaitLoop {
+                    function: String::from("<preprocessor>"),
+                    text: String::from_utf8_lossy(directive).into_owned(),
+                    gated: Vec::new(),
+                    loud: vec![format!(
+                        "a directive that names {words:?}: a wait may not hide in a macro"
+                    )],
+                });
+            }
+            code[at..end].iter_mut().for_each(|b| *b = b' ');
+            at = end;
+        } else {
+            at += 1;
+        }
+    }
+    let code = code;
+    let bodies = function_bodies(&code);
+    let mut do_tails: Vec<usize> = Vec::new();
+    let mut keywords: Vec<(usize, &str)> = ["while", "for", "do"]
+        .into_iter()
+        .flat_map(|word| {
+            word_offsets(&code, word)
+                .into_iter()
+                .map(move |at| (at, word))
+        })
+        .collect();
+    keywords.sort();
+    for (at, keyword) in keywords {
+        if do_tails.contains(&at) {
+            continue;
+        }
+        let (control, body_start, body_end, loop_end) = if keyword == "do" {
+            let block = skip_space(&code, at + 2);
+            assert_eq!(code[block], b'{', "a `do` loop without a block");
+            let end = matching(&code, block);
+            let tail = skip_space(&code, end);
+            assert!(
+                code[tail..].starts_with(b"while"),
+                "a `do` without its `while`"
+            );
+            do_tails.push(tail);
+            let open = skip_space(&code, tail + 5);
+            let close = matching(&code, open);
+            (open..close, block, end, close)
+        } else {
+            let open = skip_space(&code, at + keyword.len());
+            assert_eq!(code[open], b'(', "a `{keyword}` without its condition");
+            let close = matching(&code, open);
+            let body = skip_space(&code, close);
+            let end = if code[body] == b'{' {
+                matching(&code, body)
+            } else {
+                // A single statement: up to its `;` outside any parenthesis.
+                let mut depth = 0usize;
+                let mut j = body;
+                while j < code.len() {
+                    match code[j] {
+                        b'(' => depth += 1,
+                        b')' => depth -= 1,
+                        b';' if depth == 0 => break,
+                        _ => {}
+                    }
+                    j += 1;
+                }
+                j + 1
+            };
+            (open..close, body, end, end)
+        };
+        let whole = &code[at..loop_end];
+        let body = &code[body_start..body_end];
+        let empty_body = body
+            .iter()
+            .all(|b| b.is_ascii_whitespace() || matches!(b, b'{' | b'}' | b';'));
+        let waits = empty_body
+            || calls(whole)
+                .iter()
+                .any(|(name, _)| WAIT_PRIMITIVES.contains(&name.as_str()));
+        if !waits {
+            continue;
+        }
+        let function = bodies
+            .iter()
+            .find(|(_, start, end)| *start < at && at < *end)
+            .map_or_else(|| String::from("<file scope>"), |(name, _, _)| name.clone());
+        let (path, gated) = per_poll_path(body, &bodies, &code);
+        let mut per_poll = code[control].to_vec();
+        per_poll.push(b' ');
+        per_poll.extend_from_slice(&path);
+        let mut loud: Vec<String> = calls(&per_poll)
+            .iter()
+            .filter_map(|(name, arguments)| loud_call(name, arguments))
+            .collect();
+        loud.dedup();
+        loops.push(WaitLoop {
+            function,
+            text: String::from_utf8_lossy(&header.as_bytes()[at..loop_end]).into_owned(),
+            gated,
+            loud,
+        });
+    }
+    loops
+}
+
+/// Every way the headers' wait loops differ from a quiet, registered set:
+/// a loud poll, an unregistered site, or a registered site that is gone.
+fn quiet_wait_violations(headers: &[(&str, &str)]) -> Vec<String> {
+    let mut violations = Vec::new();
+    let mut found: Vec<(String, String)> = Vec::new();
+    for (header_name, header) in headers {
+        for wait in wait_loops(header) {
+            for loud in &wait.loud {
+                violations.push(format!(
+                    "{header_name}::{}: {loud}\n{}",
+                    wait.function, wait.text
+                ));
+            }
+            if !WAIT_SITES
+                .iter()
+                .any(|site| site.header == *header_name && site.function == wait.function)
+            {
+                violations.push(format!(
+                    "{header_name}::{}: an unregistered wait site — register it in WAIT_SITES\n{}",
+                    wait.function, wait.text
+                ));
+            }
+            found.push(((*header_name).to_owned(), wait.function));
+        }
+    }
+    for site in &WAIT_SITES {
+        let count = found
+            .iter()
+            .filter(|(header, function)| header == site.header && function == site.function)
+            .count();
+        if count != 1 {
+            violations.push(format!(
+                "{}::{}: registered with one wait loop, found {count}",
+                site.header, site.function
+            ));
+        }
+    }
+    violations
+}
+
+/// The shipped headers with one function's definition replaced (the anchor
+/// must appear once, so a moved header makes a control panic, not pass).
+fn with_function_replaced(header: &str, function: &str, replacement: &str) -> String {
+    let code = blank_comments_and_literals(header);
+    let bodies = function_bodies(&code);
+    let matches: Vec<_> = bodies
+        .iter()
+        .filter(|(name, _, _)| name == function)
+        .collect();
+    assert_eq!(matches.len(), 1, "`{function}` must be defined once");
+    let (_, start, end) = matches[0];
+    format!("{}{}{}", &header[..*start], replacement, &header[*end..])
+}
+
+/// **Every wait in the TSan headers polls quietly — checked on the text**
+/// (card FQ-66, follow-up `W45-TSAN-QUIET-WAIT-ENFORCED-BEHAVIOURALLY`).
+///
+/// Card `W45-TSAN-ROWS-LOAD-SENSITIVE` found that a wait which calls a
+/// function, or makes a release, on every poll gives ThreadSanitizer a new
+/// epoch and fresh trace events per iteration (clang instruments atomics and
+/// function entry/exit even under `no_sanitize("thread")`); some 20,000 polls
+/// recycled the waiting worker's own history and TSan v3 dropped the planted
+/// race without a word. Its two held rows guard the two waits it repaired,
+/// but only under a hold that reaches them. This row reads every wait loop of
+/// [`thread_sanitizer::PTHREAD_BINDING`], [`thread_sanitizer::SCHEDULE_FORCING`]
+/// and [`thread_sanitizer::FAILURE_INJECTION`] and requires, on each poll, no
+/// call but `sched_yield` and no atomic but an explicit relaxed, acquire or
+/// consume one. The exit barrier's lock round trip is accepted only inside a
+/// change gate: a block entered when a relaxed counter snapshot differs from
+/// the last one seen, that records the snapshot, and that reaches no write to
+/// the counter. Every wait site is registered in [`WAIT_SITES`], so a new one
+/// is seen, and each registered held row is checked to exist in this file.
+#[test]
+fn every_wait_in_the_tsan_headers_polls_quietly() {
+    let violations = quiet_wait_violations(&WAIT_HEADERS);
+    assert!(
+        violations.is_empty(),
+        "every wait in the TSan headers must poll quietly \
+         (W45-TSAN-QUIET-WAIT-ENFORCED-BEHAVIOURALLY):\n{}",
+        violations.join("\n\n")
+    );
+    // Not vacuous: the four sites were really found, and the exit barrier's
+    // lock round trip was really recognised as change-gated, not missed.
+    let forcing = wait_loops(thread_sanitizer::SCHEDULE_FORCING);
+    let binding = wait_loops(thread_sanitizer::PTHREAD_BINDING);
+    assert_eq!(forcing.len() + binding.len(), WAIT_SITES.len());
+    assert!(wait_loops(thread_sanitizer::FAILURE_INJECTION).is_empty());
+    let barrier = forcing
+        .iter()
+        .find(|wait| wait.function == "qcore_forced_exit_barrier")
+        .expect("the exit barrier is a wait site");
+    assert_eq!(barrier.gated.len(), 1, "{barrier:?}");
+    assert!(barrier.gated[0].contains("qcore_forced_lock()"));
+    for wait in forcing.iter().chain(&binding) {
+        if wait.function != "qcore_forced_exit_barrier" {
+            assert!(wait.gated.is_empty(), "{wait:?}");
+        }
+    }
+    // The held rows the registry names exist in this file.
+    let this_file = include_str!("task_route_tsan.rs");
+    for row in WAIT_SITES.iter().filter_map(|site| site.held_row) {
+        assert!(
+            this_file.contains(&format!("fn {row}()")),
+            "the registered held row `{row}` must exist"
+        );
+    }
+}
+
+/// **The quiet-wait check rejects every loud shape it names** (card FQ-66).
+///
+/// Each control rewrites one shipped wait and asserts the exact rejection:
+/// the pre-card exit barrier (lock and unlock on every poll, the shape card
+/// `W45-TSAN-ROWS-LOAD-SENSITIVE` measured missing the race 10 of 10 under a
+/// hold), the park loop of
+/// [`thread_sanitizer::with_visible_synchronization`], a poll with a release
+/// store, an implicitly ordered atomic, a sleep-polled stand-in, a "gate" whose
+/// block bumps its own counter, a wait hidden in a macro, a new quiet loop
+/// nobody registered, and the removal of a registered wait (the pre-card 50 ms
+/// stand-in).
+#[test]
+fn a_loud_or_unregistered_wait_is_rejected_by_the_quiet_wait_check() {
+    let forcing = thread_sanitizer::SCHEDULE_FORCING;
+    let binding = thread_sanitizer::PTHREAD_BINDING;
+    let violations_with = |name: &str, text: &str| {
+        let headers: Vec<(&str, &str)> = WAIT_HEADERS
+            .iter()
+            .map(|(header, shipped)| (*header, if *header == name { text } else { *shipped }))
+            .collect();
+        quiet_wait_violations(&headers)
+    };
+    let expect = |control: &str, violations: Vec<String>, needles: &[&str]| {
+        assert!(
+            !violations.is_empty(),
+            "control `{control}` must be rejected"
+        );
+        for needle in needles {
+            assert!(
+                violations.iter().any(|v| v.contains(needle)),
+                "control `{control}` must be rejected for `{needle}`, got:\n{}",
+                violations.join("\n\n")
+            );
+        }
+    };
+
+    // The pre-card exit barrier: lock round trip on every poll.
+    let loud_barrier = with_function_replaced(
+        forcing,
+        "qcore_forced_exit_barrier",
+        "{\n    for (;;) {\n        int complete;\n        qcore_forced_lock();\n        \
+         complete = qcore_forced_cohort_finished[worker->cohort] >= \
+         qcore_forced_cohort_size[worker->cohort];\n        qcore_forced_unlock();\n        \
+         if (complete) return;\n        sched_yield();\n    }\n}",
+    );
+    expect(
+        "loud-barrier",
+        violations_with("SCHEDULE_FORCING", &loud_barrier),
+        &[
+            "qcore_forced_exit_barrier: a call to `qcore_forced_lock` on every poll",
+            "qcore_forced_exit_barrier: a call to `qcore_forced_unlock` on every poll",
+        ],
+    );
+
+    // The visible-synchronization mutation's park: lock round trip per poll.
+    let visible = thread_sanitizer::with_visible_synchronization(forcing);
+    expect(
+        "visible-park",
+        violations_with("SCHEDULE_FORCING", &visible),
+        &["qcore_forced_park: a call to `qcore_forced_lock` on every poll"],
+    );
+
+    // A release on every poll.
+    let release_park = with_function_replaced(
+        forcing,
+        "qcore_forced_park",
+        "{\n    while (!atomic_load_explicit(&worker->released, memory_order_relaxed)) {\n        \
+         atomic_store_explicit(&worker->finished, 0, memory_order_release);\n        \
+         sched_yield();\n    }\n}",
+    );
+    expect(
+        "release-park",
+        violations_with("SCHEDULE_FORCING", &release_park),
+        &["qcore_forced_park: `atomic_store_explicit` with `memory_order_release` on every poll"],
+    );
+
+    // An implicitly (sequentially consistent) ordered poll.
+    let implicit_park = with_function_replaced(
+        forcing,
+        "qcore_forced_park",
+        "{\n    while (!atomic_load(&worker->released)) sched_yield();\n}",
+    );
+    expect(
+        "implicit-park",
+        violations_with("SCHEDULE_FORCING", &implicit_park),
+        &["qcore_forced_park: `atomic_load` with an implicit"],
+    );
+
+    // A sleep-polled stand-in.
+    let sleepy_join = binding.replace(
+        "while (!atomic_load_explicit(&slot->done, memory_order_relaxed)) sched_yield();",
+        "while (!atomic_load_explicit(&slot->done, memory_order_relaxed)) { struct timespec \
+         pause = {0, 1000000}; nanosleep(&pause, NULL); }",
+    );
+    assert_ne!(sleepy_join, binding, "the stand-in's wait anchor moved");
+    expect(
+        "sleep-polled-join",
+        violations_with("PTHREAD_BINDING", &sleepy_join),
+        &["qcore_tsan_unordered_join: a call to `nanosleep` on every poll"],
+    );
+
+    // A "gate" whose block bumps its own counter is entered on every poll.
+    let self_triggering = forcing.replace(
+        "            qcore_forced_lock();\n            complete =",
+        "            qcore_forced_lock();\n            qcore_forced_changed();\n            complete =",
+    );
+    assert_ne!(self_triggering, forcing, "the exit barrier's anchor moved");
+    expect(
+        "self-triggering-gate",
+        violations_with("SCHEDULE_FORCING", &self_triggering),
+        &[
+            "qcore_forced_exit_barrier: a call to `qcore_forced_lock` on every poll",
+            "qcore_forced_exit_barrier: a call to `qcore_forced_changed` on every poll",
+        ],
+    );
+
+    // A wait hidden in a macro.
+    let macro_wait = format!(
+        "{forcing}\n#define QCORE_FORCED_SPIN(flag) \\\n    while (!atomic_load_explicit(&(flag), \
+         memory_order_relaxed)) sched_yield()\n"
+    );
+    expect(
+        "macro-wait",
+        violations_with("SCHEDULE_FORCING", &macro_wait),
+        &["<preprocessor>: a directive that names"],
+    );
+
+    // A new quiet wait loop nobody registered.
+    let unregistered = format!(
+        "{forcing}\nQCORE_FORCED_UNINSTRUMENTED static void qcore_forced_await_finish(struct \
+         qcore_forced_worker *worker) {{\n    while (!atomic_load_explicit(&worker->finished, \
+         memory_order_relaxed)) sched_yield();\n}}\n"
+    );
+    let violations = violations_with("SCHEDULE_FORCING", &unregistered);
+    expect(
+        "unregistered-quiet-wait",
+        violations.clone(),
+        &["qcore_forced_await_finish: an unregistered wait site"],
+    );
+    assert!(
+        !violations.iter().any(|v| v.contains("on every poll")),
+        "the unregistered loop is quiet; only its registration is missing: {violations:?}"
+    );
+
+    // A registered wait removed: the pre-card 50 ms stand-in.
+    let slept_join = binding.replace(
+        "    if (!never_runs)\n        while (!atomic_load_explicit(&slot->done, \
+         memory_order_relaxed)) sched_yield();\n",
+        "    (void)never_runs;\n    { struct timespec pause = {0, 50000000}; thrd_sleep(&pause, \
+         NULL); }\n",
+    );
+    assert_ne!(slept_join, binding, "the stand-in's wait anchor moved");
+    expect(
+        "sleep-50ms",
+        violations_with("PTHREAD_BINDING", &slept_join),
+        &["PTHREAD_BINDING::qcore_tsan_unordered_join: registered with one wait loop, found 0"],
     );
 }
 

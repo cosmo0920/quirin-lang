@@ -312,6 +312,12 @@ static int qcore_tsan_unordered_join(thrd_t thread, int *status, int never_runs)
 /// cohort. The gate opens inside the create hook as soon as that many workers
 /// stand parked, so the creator's join no longer owns the release. `0` is wave
 /// 39's join-only behaviour.
+///
+/// Every wait loop here and in [`PTHREAD_BINDING`] must poll quietly (the
+/// header comment says why); card FQ-66's
+/// `every_wait_in_the_tsan_headers_polls_quietly`
+/// (`compiler/tests/task_route_tsan.rs`) checks that on the text and requires
+/// each wait site to be registered there.
 pub const SCHEDULE_FORCING: &str = r#"
 /* Card TSAN-ROWS-2: park every worker at creation; release at the creator's
  * next join, together (with an exit barrier) or last-created first.
