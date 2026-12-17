@@ -158,8 +158,17 @@ production audit was run.
 
 ## The internal-test census
 
-Recorded with the gate in [gate.md](gate.md), once the build lane admits the
-run.
+[`scripts/census-internal.sh`](scripts/census-internal.sh) runs the plain
+census over `src plugins lib include tests/internal '!src/fluent-bit.c'`,
+which takes in the `tests/internal` `TEST_LIST` roots that the production
+compile database lists. The base and tip outputs are **byte-identical** at
+both trees, so no release or site moves, and the production pre-pass has no
+reading for the change to move:
+
+| Tree | Releases | Release tally (base = tip) | sha256 (base = tip), first 16 hex digits |
+|---|---|---|---|
+| `da48bebb` pin | 243 | 28 discharged, 17 not discharged, 198 unresolved | `552f2bfe0715a01a` |
+| `046accf6` clone | 221 | 63 discharged, 56 not discharged, 102 unresolved | `7991a20bd01e3a1f` |
 
 ## Findings
 
@@ -199,4 +208,13 @@ is not needed for soundness and is not implemented.
 
 ## Gate
 
-See [gate.md](gate.md) (scoped gate, `scripts/gate_scope.py --base f1d65b9b5`).
+See [gate.md](gate.md). The scoped gate (`scripts/gate_scope.py --base
+f1d65b9b5`) exited 1:
+- every step but rust-suite exited 0;
+- the rust-suite ran 801 units, with 11519 passed and **2 failed**. Both
+  failures are in `crates/qcore-audit`'s c99 dialect tests, which still
+  expect `-std=c99` to be refused. The base commit `f1d65b9b5` admitted c99
+  without updating them. This card does not touch that crate. The failures
+  are recorded as a finding and are not fixed here.
+
+`check_lean_audits.py` passed 693 audits. The Windows-target clippy passed.
