@@ -329,6 +329,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [confined-exit-precedence](archive/language-and-tooling/confined-exit-precedence/README.md) | Confined process failure precedence |
 
+| [conformance-reconciliation](conformance-reconciliation/README.md) | CONFORMANCE-RECONCILIATION: the r0.3 acceptance record, re-read on 2026-12-17 |
+
 | [connect-adopt-declared-dependencies](connect-adopt-declared-dependencies/README.md) | CONNECT-ADOPT-DECLARED-DEPENDENCIES: every verdict reliance, declared |
 
 | [connect-libc-effect-claims](connect-libc-effect-claims/README.md) | CONNECT-LIBC-EFFECT-CLAIMS: libc effect claims held outside quirin-provider-libc |

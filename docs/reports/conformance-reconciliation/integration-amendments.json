@@ -1,0 +1,151 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "CONFORMANCE-RECONCILIATION",
+ "base": "f1d65b9b5",
+ "measured_tip": "f1d65b9b5",
+ "increment_paragraph": "**r0.3 conformance reconciliation (2026-12-17).** [CONFORMANCE-RECONCILIATION](../../reports/conformance-reconciliation/README.md) re-read all seventeen requirement rows and thirteen open follow-up areas of the r0.3 acceptance record, unchanged since 2026-09-07. Eleven areas close on landed code, tests and Lean (CORPUS-REPIN, E01-F1, C02-P, O04, T03, P03, P01-F2, G03-F1, G03-F2, REASON-CODES, T00-CT-SCHEMA), two stay open narrowed, and every row's boundary is restated; R03 moves to checked_profile_source_lowered_bounded and five support cells move to executed. No row is full and full conformance stays false. One test pins the checked-task literal refusal (R07). A ranked queue of twenty items, sixteen newly registered, says what moves the record toward full.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "CONF-PROBE-MATRICES-GATED",
+   "operation": "register",
+   "title": "Six observation cells rest on archived probe logs no gate re-runs",
+   "text": "Conformance queue rank 1 (rows R05, R06, R07, R09, W06, W07). DISCHARGE: V04's 28-row axis matrix, V05's loop probes, V06's literal rows, V07's 41 CLI probes, D01's attribution replay and O00's gateway probe cases run as workspace tests asserting code, message and span, so R05/R06/R07/R09/W06/W07 observation cells read executed; any probe whose recorded outcome the tree no longer reproduces is reported, not re-pinned silently.",
+   "source": "docs/reports/conformance-reconciliation/README.md",
+   "recorded_by": "CONFORMANCE-RECONCILIATION"
+  },
+  {
+   "id": "CONF-CT-SANITIZED-GATING",
+   "operation": "register",
+   "title": "Five CT sanitizer transcripts are recorded_not_gated, four natively executed task cases have none, and T00.1/T00.2/T00.6/T00.8 have no tracker",
+   "text": "Conformance queue rank 2 (rows R02). DISCHARGE: CT14, CT16, CT20, CT37 and CT50 join SANITIZED_GATED_CASES (or each records the host reason it cannot), CT01, CT12, CT13 and CT15 gain gated sanitized runs, CT02 and CT19 gain a harness-checked native negative control (T00.1/T00.2), and T00.6 (CLI end-to-end) and T00.8 (the transitively included completion_before_join.h) are each closed or re-scoped with a reason; the manifest's native_sanitized recorded_not_gated count reaches 0.",
+   "source": "docs/reports/conformance-reconciliation/README.md",
+   "recorded_by": "CONFORMANCE-RECONCILIATION"
+  },
+  {
+   "id": "CONF-DIAGNOSTIC-GOLDENS",
+   "operation": "register",
+   "title": "No code-level diagnostic golden corpus; V03's four Q500-only rows are unpinned",
+   "text": "Conformance queue rank 3 (rows R09, R04). DISCHARGE: a golden corpus pins (code, message, primary span) for at least one input per emitted Q code on every source route, including V03 Q500-1..Q500-4, and a test refuses an emitted code absent from the spec §L21 ownership table and a table code nothing emits.",
+   "source": "docs/reports/conformance-reconciliation/README.md",
+   "recorded_by": "CONFORMANCE-RECONCILIATION"
+  },
+  {
+   "id": "CONF-R05-ALL-AXIS-ERRORS",
+   "operation": "register",
+   "title": "Axis validation reports only the first invalid declaration (V04-F3)",
+   "text": "Conformance queue rank 4 (rows R05, W06). DISCHARGE: StaticEnvironment validation collects every DuplicateDimension/UnknownDimension/DuplicateAxis with its own span while the accepted set is byte-identical (a differential test over V04's matrix), the Lean SourceValidation model states the collected set, and V04-F3 is retired from R05 and W06.",
+   "source": "docs/reports/conformance-reconciliation/README.md",
+   "recorded_by": "CONFORMANCE-RECONCILIATION"
+  },
+  {
+   "id": "CONF-Q020-Q021-SPLIT",
+   "operation": "register",
+   "title": "An unenforced source contract is Q020 on the task route and Q021 on the sequential route",
+   "text": "Conformance queue rank 5 (rows R09, W06). DISCHARGE: either one code is emitted for the same refusal on every route with identical rejection coverage (the task route's empty `contract { }` refusal decided explicitly), or a source-contract consumer lands and the spec §L21 records why the split remains; R09 and W06 drop the V07 sentence.",
+   "source": "docs/reports/conformance-reconciliation/README.md",
+   "recorded_by": "CONFORMANCE-RECONCILIATION"
+  },
+  {
+   "id": "CONF-PINNED-ROUTE-CONFIGURATION",
+   "operation": "register",
+   "title": "The pinned Cycle19 route still takes the first compile record per file",
+   "text": "Conformance queue rank 6 (rows R10, W05). DISCHARGE: pinned_route.rs selects a multi-configuration unit only by a declared configuration or refuses it like the generic route, the pinned artifacts are re-measured under invariant 3 with the diff archived, and G01's silent-choice sentence leaves R10 and W05.",
+   "source": "docs/reports/conformance-reconciliation/README.md",
+   "recorded_by": "CONFORMANCE-RECONCILIATION"
+  },
+  {
+   "id": "CONF-GATEWAY-FILE-TRANSPORT",
+   "operation": "register",
+   "title": "Syntax and typed-AST phases read preprocessed text from standard input",
+   "text": "Conformance queue rank 7 (rows R10). DISCHARGE: the gateway's syntax and typed-AST phases read the declared file (or a digest-bound copy) so __builtin_FILE/__builtin_FILE_NAME are answered from the compile-task identity rather than refused, with a test that a stdin-transported unit is refused and compile identities unchanged for the pinned corpus or re-pinned with the diff archived.",
+   "source": "docs/reports/conformance-reconciliation/README.md",
+   "recorded_by": "CONFORMANCE-RECONCILIATION"
+  },
+  {
+   "id": "CONF-OBLIGATION-AUDITS",
+   "operation": "register",
+   "title": "E01-F2/F3/F4 and E02-F1/F2/F3 capability audits were never performed or tracked",
+   "text": "Conformance queue rank 8 (rows R08, W04). DISCHARGE: each named capability and transport receives the E01/E02 treatment (obligation inventory completeness, replay/cache mutation matrix with zero accepted mutations) or is recorded out of scope with a reason, and R08/W04 cite the result.",
+   "source": "docs/reports/conformance-reconciliation/README.md",
+   "recorded_by": "CONFORMANCE-RECONCILIATION"
+  },
+  {
+   "id": "CONF-MUTEX-SYNC-KINDS",
+   "operation": "register",
+   "title": "CheckedMutexInvariantV1 refuses condition variables, rwlocks and try/timed locks",
+   "text": "Conformance queue rank 10 (rows R03). DISCHARGE: each UnsupportedSynchronization kind is either admitted with source form, checker rule, Lean theorem and sanitized native run, or kept refused with the soundness reason recorded in spec §L16; deadlock freedom is stated as out of scope or proved under the rank discipline.",
+   "source": "docs/reports/conformance-reconciliation/README.md",
+   "recorded_by": "CONFORMANCE-RECONCILIATION"
+  },
+  {
+   "id": "CONF-SOURCE-LOOP-BOUNDS",
+   "operation": "register",
+   "title": "No source loop reaches the Exact/AtMost loop-summary vocabulary",
+   "text": "Conformance queue rank 11 (rows R06). DISCHARGE: a source loop whose bound is not a check-time constant lowers to LoopBoundEvidence/summarize_general_loop with Exact and AtMost both reachable from source, nonzero-net maximum counts refused from source as in the model, and R06's source cell executed.",
+   "source": "docs/reports/conformance-reconciliation/README.md",
+   "recorded_by": "CONFORMANCE-RECONCILIATION"
+  },
+  {
+   "id": "CONF-NESTED-WORKERS",
+   "operation": "register",
+   "title": "Spawned workers must be first-order leaf functions",
+   "text": "Conformance queue rank 12 (rows R02). DISCHARGE: a worker that opens its own thread scope is admitted on the task route with the ledger checking the nested join discipline, a Lean theorem and a native run, or the refusal is recorded in spec §L16 as the profile's boundary.",
+   "source": "docs/reports/conformance-reconciliation/README.md",
+   "recorded_by": "CONFORMANCE-RECONCILIATION"
+  },
+  {
+   "id": "CONF-SCALAR-CALL-RECURSION",
+   "operation": "register",
+   "title": "scalar-calls refuses recursion, mutation and closure values",
+   "text": "Conformance queue rank 13 (rows R04). DISCHARGE: source.scalar-calls.v1 admits recursion under a checked termination or budget rule with Lean parity, and the field-write and closure-value trackers land or are recorded as the profile's boundary, so R04's 'remain outside' list shrinks to general cross-profile composition.",
+   "source": "docs/reports/conformance-reconciliation/README.md",
+   "recorded_by": "CONFORMANCE-RECONCILIATION"
+  },
+  {
+   "id": "CONF-R07-LITERAL-ROUTES",
+   "operation": "register",
+   "title": "The fixed-width and floating-point literal routes are not inventoried under R07",
+   "text": "Conformance queue rank 14 (rows R07). DISCHARGE: every signed literal route added since V06 (fixed-width i8..i64/isize, float) is listed with a test at each extremum and one past it, and R07 names them.",
+   "source": "docs/reports/conformance-reconciliation/README.md",
+   "recorded_by": "CONFORMANCE-RECONCILIATION"
+  },
+  {
+   "id": "CONF-O00-RECENSUS",
+   "operation": "register",
+   "title": "The 38-row constructor-to-caller premise inventory was never re-censused",
+   "text": "Conformance queue rank 15 (rows W07). DISCHARGE: docs/reports/remaining-o00/premises.json is re-derived at a named revision with each row's current class (assumed, checked, modeled, not modeled) and the blockers O00-B01..B11 marked closed or open with their discharging cards; W07's model and mechanized cells are re-stated from it.",
+   "source": "docs/reports/conformance-reconciliation/README.md",
+   "recorded_by": "CONFORMANCE-RECONCILIATION"
+  },
+  {
+   "id": "CONF-LIFETIME-SOURCE-LOWERING",
+   "operation": "register",
+   "title": "No source program reaches TrustedExplicitTrace's generation-liveness checker",
+   "text": "Conformance queue rank 17 (rows R01). DISCHARGE: a source route lowers destroy/access events onto check_concurrent with a native run whose observed generation events the liveness ledger checks, so R01's source and observation cells read executed.",
+   "source": "docs/reports/conformance-reconciliation/README.md",
+   "recorded_by": "CONFORMANCE-RECONCILIATION"
+  },
+  {
+   "id": "CONF-SOURCE-TRACE-REFINEMENT",
+   "operation": "register",
+   "title": "No source-to-trace or Rust/Lean/native refinement theorem (the common terminal blocker)",
+   "text": "Conformance queue rank 18 (rows R01, R02, R03, R04, R05, R07). DISCHARGE: split per route: for the task route first, a Lean relation from the lowered source module to the checked trace and from the trace to the emitted C's observable events, proved for the admitted grammar rather than per fixture digest; each row drops its refinement sentence only for the routes the theorem covers.",
+   "source": "docs/reports/conformance-reconciliation/README.md",
+   "recorded_by": "CONFORMANCE-RECONCILIATION"
+  },
+  {
+   "id": "MUTEX-SHARE-CROSS-TASK-BUFFER",
+   "operation": "amend",
+   "text": "CONFORMANCE-RECONCILIATION ranks this 9th in the r0.3 conformance queue: it is the remaining composition blocker of R02 and R03 (the mutex route's own child tasks landed, ScopedTaskLedger still models no mutex).",
+   "source": "docs/reports/conformance-reconciliation/README.md"
+  },
+  {
+   "id": "P03-F-O",
+   "operation": "amend",
+   "text": "CONFORMANCE-RECONCILIATION: PROVIDER-LAUNCH-ISOLATION's linux-admitted-v1 installs a seccomp filter and Landlock ABI 3 for admitted checkers only; linux-confined-v1 still has no seccomp and unenforced-legacy is still the default. Ranked 16th in the r0.3 conformance queue (R10, W02).",
+   "source": "docs/reports/conformance-reconciliation/README.md"
+  }
+ ],
+ "profiles": []
+}
