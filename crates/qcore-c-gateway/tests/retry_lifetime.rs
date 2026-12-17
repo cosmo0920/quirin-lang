@@ -38,6 +38,8 @@
 
 #[path = "support/host_abi.rs"]
 mod host_abi;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use std::collections::BTreeMap;
 
@@ -232,8 +234,31 @@ fn contracts() -> ResourceContracts {
 }
 
 fn analyse(body: &str, entry: &str) -> LegacyProgramSummary {
-    analyze_legacy_c_translation_unit(&format!("{PRELUDE}\n{body}"), entry, &contracts())
-        .expect("the fixture analyses")
+    let source = format!("{PRELUDE}\n{body}");
+    let summary = analyze_legacy_c_translation_unit(&source, entry, &contracts())
+        .expect("the fixture analyses");
+    record(&source, &summary);
+    summary
+}
+
+/// Card FQ-67 (verdict-lock migration): report every analysed row to the
+/// replay running on this thread (`verdict_lock_matches`), one case per
+/// function in name order. Outside a replay this is a no-op.
+fn record(source: &str, summary: &LegacyProgramSummary) {
+    for (name, row) in &summary.functions {
+        let mut keys = kinds(row);
+        keys.sort();
+        keys.dedup();
+        verdict_lock::record_running_case(
+            &format!("// function: {name}\n{source}"),
+            match row.status {
+                AnalysisStatus::Safe => "Safe",
+                AnalysisStatus::Unsafe => "Unsafe",
+                _ => "Unknown",
+            },
+            keys,
+        );
+    }
 }
 
 fn function<'a>(summary: &'a LegacyProgramSummary, name: &str) -> &'a LegacyFunctionSummary {
@@ -310,6 +335,7 @@ fn the_borrowed_reading_accused_the_same_body() {
         "{PRELUDE}\nint p_enqueue(struct p_queue *queue)\n{{\n    struct p_node *node;\n    node = p_malloc(sizeof(struct p_node));\n    if (!node) {{\n        return -1;\n    }}\n    p_list_add(&node->_head, &queue->pending);\n    return 0;\n}}\n"
     );
     let summary = analyze_legacy_c_translation_unit(&source, "p_enqueue", &contracts).unwrap();
+    record(&source, &summary);
     let enqueue = function(&summary, "p_enqueue");
     assert_eq!(enqueue.status, AnalysisStatus::Unsafe);
     assert!(kinds(enqueue).contains(&"leak".to_owned()));
@@ -859,6 +885,7 @@ fn an_environment_without_counted_users_is_untouched() {
     let source =
         format!("{PRELUDE}\nvoid plain(struct u_task *t)\n{{\n    t->refs++;\n    u_log(1);\n}}\n");
     let summary = analyze_legacy_c_translation_unit(&source, "plain", &contracts).unwrap();
+    record(&source, &summary);
     let plain = function(&summary, "plain");
     assert!(plain.counted_users.is_empty());
 }
@@ -947,6 +974,7 @@ fn a_status_contract_with_the_wrong_c_declaration_is_withdrawn() {
     let source = format!("{source}\nint e_bad(void) {{ return e_status(1); }}");
     let summary = analyze_legacy_c_translation_unit(&source, "e_bad", &contracts())
         .expect("the mismatched declaration is valid C");
+    record(&source, &summary);
     let bad = function(&summary, "e_bad");
     assert_ne!(bad.status, AnalysisStatus::Safe, "{:?}", kinds(bad));
     assert!(
@@ -1052,8 +1080,20 @@ void *pthread_getspecific(pthread_key_t key);
     }
 
     fn analyse(body: &str, entry: &str) -> LegacyProgramSummary {
-        analyze_legacy_c_translation_unit(&format!("{SHAPES}\n{body}"), entry, &contracts())
-            .expect("the shape analyses")
+        let source = format!("{SHAPES}\n{body}");
+        let summary = analyze_legacy_c_translation_unit(&source, entry, &contracts())
+            .expect("the shape analyses");
+        record(&source, &summary);
+        summary
+    }
+
+    /// The module's contract sources, for the suite's verdict-lock digest.
+    pub(super) fn contract_sources() -> [(&'static str, &'static str); 3] {
+        [
+            ("retry_lifecycle.qv", MODULE),
+            ("input_chunk_name.qv", INPUT_NAME),
+            ("callees.qv", CALLEES),
+        ]
     }
 
     fn uncontracted(summary: &LegacyFunctionSummary) -> Vec<String> {
@@ -1076,7 +1116,7 @@ int flb_sched_timer_cb_disable(struct flb_sched_timer *timer)
 "#;
 
     #[test]
-    fn the_timer_disable_declaration_holds_on_its_shape_and_its_caller_resolves() {
+    pub(super) fn the_timer_disable_declaration_holds_on_its_shape_and_its_caller_resolves() {
         let summary = analyse(
             &format!(
                 "{TIMER_DISABLE}\nint disable_caller(struct flb_sched_timer *timer)\n{{\n    \
@@ -1092,7 +1132,7 @@ int flb_sched_timer_cb_disable(struct flb_sched_timer *timer)
     }
 
     #[test]
-    fn a_timer_disable_body_that_frees_its_timer_is_refused() {
+    pub(super) fn a_timer_disable_body_that_frees_its_timer_is_refused() {
         let summary = analyse(
             "int flb_sched_timer_cb_disable(struct flb_sched_timer *timer)\n{\n    \
              flb_free(timer);\n    return 0;\n}\n",
@@ -1134,7 +1174,7 @@ void helper_caller(struct flb_config *config, struct flb_task *task,
 "#;
 
     #[test]
-    fn the_task_helpers_and_the_name_accessor_hold_and_their_caller_resolves() {
+    pub(super) fn the_task_helpers_and_the_name_accessor_hold_and_their_caller_resolves() {
         let summary = analyse(TASK_HELPERS, "helper_caller");
         for name in ["map_free_task_id", "flb_task_from_fs_storage"] {
             let body = function(&summary, name);
@@ -1167,7 +1207,7 @@ void helper_caller(struct flb_config *config, struct flb_task *task,
     }
 
     #[test]
-    fn task_helpers_that_release_what_their_formals_reach_are_refused() {
+    pub(super) fn task_helpers_that_release_what_their_formals_reach_are_refused() {
         let summary = analyse(
             r#"
 static inline void map_free_task_id(int id, struct flb_config *config)
@@ -1194,7 +1234,7 @@ int flb_task_from_fs_storage(struct flb_task *task)
     }
 
     #[test]
-    fn a_name_accessor_returning_a_fresh_allocation_is_not_read_as_borrowed() {
+    pub(super) fn a_name_accessor_returning_a_fresh_allocation_is_not_read_as_borrowed() {
         let summary = analyse(
             r#"
 const char *flb_output_name(struct flb_output_instance *ins)
@@ -1251,7 +1291,7 @@ void outside_caller(struct flb_metrics *metrics, struct flb_input_instance *in)
 "#;
 
     #[test]
-    fn the_outside_bodies_hold_on_their_shapes_and_their_caller_resolves() {
+    pub(super) fn the_outside_bodies_hold_on_their_shapes_and_their_caller_resolves() {
         let summary = analyse(OUTSIDE, "outside_caller");
         for name in [
             "flb_output_thread_instance_get",
@@ -1272,7 +1312,7 @@ void outside_caller(struct flb_metrics *metrics, struct flb_input_instance *in)
     }
 
     #[test]
-    fn outside_bodies_that_violate_their_clauses_are_refused() {
+    pub(super) fn outside_bodies_that_violate_their_clauses_are_refused() {
         let summary = analyse(
             r#"
 void flb_sched_ctx_init()
@@ -1314,4 +1354,54 @@ void violating_caller(struct flb_metrics *metrics)
         let caller = function(&summary, "violating_caller");
         assert_eq!(uncontracted(caller).len(), 2, "{:?}", kinds(caller));
     }
+}
+
+/// Card FQ-67 (`BORROWED-RESULT-SUMMARY-CONFLICT`) moved one pinned row of this
+/// suite (`flb_output_name`'s own row, `Unknown` -> `Safe`), so the suite is
+/// migrated to a verdict lock (docs/agents/validation.md#gateway-verdict-locks):
+/// every test is replayed and every analysed row recorded. The inline
+/// assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    let mut sources = vec![("retry_lifetime.qcore", CONTRACTS)];
+    sources.extend(retry_lifecycle_contracts::contract_sources());
+    let contracts_sha = verdict_lock::canonical_contracts_sha256(&sources);
+    let session = verdict_lock::replay_suite(
+        "retry_lifetime",
+        "per-test",
+        "retry_lifetime+retry_lifecycle",
+        &contracts_sha,
+        &[
+            ("a_publication_into_a_callers_list_discharges_the_object", a_publication_into_a_callers_list_discharges_the_object as fn()),
+            ("the_borrowed_reading_accused_the_same_body", the_borrowed_reading_accused_the_same_body as fn()),
+            ("an_unlink_before_the_release_restores_custody", an_unlink_before_the_release_restores_custody as fn()),
+            ("a_release_while_linked_is_a_violation_candidate", a_release_while_linked_is_a_violation_candidate as fn()),
+            ("a_publication_into_a_local_list_is_refused", a_publication_into_a_local_list_is_refused as fn()),
+            ("a_publication_of_a_borrowed_formal_certifies_no_caller", a_publication_of_a_borrowed_formal_certifies_no_caller as fn()),
+            ("an_unlink_of_an_object_the_body_does_not_hold_is_refused", an_unlink_of_an_object_the_body_does_not_hold_is_refused as fn()),
+            ("a_return_of_a_published_object_is_refused", a_return_of_a_published_object_is_refused as fn()),
+            ("a_container_reached_through_a_local_copy_of_a_formal_member_is_the_callers", a_container_reached_through_a_local_copy_of_a_formal_member_is_the_callers as fn()),
+            ("a_publication_of_an_object_that_owns_members_carries_only_live_ones", a_publication_of_an_object_that_owns_members_carries_only_live_ones as fn()),
+            ("balanced_additions_and_drops_hold_on_every_path", balanced_additions_and_drops_hold_on_every_path as fn()),
+            ("the_c2_shape_is_refuted", the_c2_shape_is_refuted as fn()),
+            ("the_c3_shape_is_refuted", the_c3_shape_is_refuted as fn()),
+            ("a_rolled_back_addition_reported_as_success_is_refuted", a_rolled_back_addition_reported_as_success_is_refuted as fn()),
+            ("an_unattributed_operation_and_an_opaque_call_are_undecided", an_unattributed_operation_and_an_opaque_call_are_undecided as fn()),
+            ("a_declared_operation_is_checked_against_its_body", a_declared_operation_is_checked_against_its_body as fn()),
+            ("a_declared_operation_the_body_contradicts_is_refuted", a_declared_operation_the_body_contradicts_is_refuted as fn()),
+            ("an_environment_without_counted_users_is_untouched", an_environment_without_counted_users_is_untouched as fn()),
+            ("the_loader_refuses_misplaced_clauses", the_loader_refuses_misplaced_clauses as fn()),
+            ("a_scalar_status_helper_keeps_custody_and_liveness_obligations", a_scalar_status_helper_keeps_custody_and_liveness_obligations as fn()),
+            ("a_status_contract_with_the_wrong_c_declaration_is_withdrawn", a_status_contract_with_the_wrong_c_declaration_is_withdrawn as fn()),
+            ("retry_lifecycle_contracts::the_timer_disable_declaration_holds_on_its_shape_and_its_caller_resolves", retry_lifecycle_contracts::the_timer_disable_declaration_holds_on_its_shape_and_its_caller_resolves as fn()),
+            ("retry_lifecycle_contracts::a_timer_disable_body_that_frees_its_timer_is_refused", retry_lifecycle_contracts::a_timer_disable_body_that_frees_its_timer_is_refused as fn()),
+            ("retry_lifecycle_contracts::the_task_helpers_and_the_name_accessor_hold_and_their_caller_resolves", retry_lifecycle_contracts::the_task_helpers_and_the_name_accessor_hold_and_their_caller_resolves as fn()),
+            ("retry_lifecycle_contracts::task_helpers_that_release_what_their_formals_reach_are_refused", retry_lifecycle_contracts::task_helpers_that_release_what_their_formals_reach_are_refused as fn()),
+            ("retry_lifecycle_contracts::a_name_accessor_returning_a_fresh_allocation_is_not_read_as_borrowed", retry_lifecycle_contracts::a_name_accessor_returning_a_fresh_allocation_is_not_read_as_borrowed as fn()),
+            ("retry_lifecycle_contracts::the_outside_bodies_hold_on_their_shapes_and_their_caller_resolves", retry_lifecycle_contracts::the_outside_bodies_hold_on_their_shapes_and_their_caller_resolves as fn()),
+            ("retry_lifecycle_contracts::outside_bodies_that_violate_their_clauses_are_refused", retry_lifecycle_contracts::outside_bodies_that_violate_their_clauses_are_refused as fn()),
+        ],
+    );
+    assert!(session.len() > 0);
+    session.verify_or_emit(include_str!("locks/retry_lifetime.verdicts.lock"));
 }

@@ -91,7 +91,16 @@ exactly (§3), and it moves nothing towards `Safe` otherwise.
 - `proof/QCore/DeclaredModeAgreement.lean`, `proof/QCore/DerivedMemberReturn.lean`
   and their audits (§3).
 - Tests: `crates/qcore-c-gateway/tests/borrowed_result_summary_conflict.rs`
-  (new, §4); `tests/retry_lifetime.rs` re-pinned (§5);
+  (new, §4) with its verdict lock
+  `tests/locks/borrowed_result_summary_conflict.verdicts.lock` (16 rows:
+  each control's defining row and caller); `tests/retry_lifetime.rs`
+  re-pinned (§5) and, because a pinned verdict of an allowlisted suite moved,
+  **migrated to a verdict lock** as docs/agents/validation.md requires:
+  `verdict_lock_matches` replays all 28 tests and records every analysed row
+  (`tests/locks/retry_lifetime.verdicts.lock`, 51 rows: 25 Safe, 15 Unknown,
+  11 Unsafe), the module's tests became `pub(super)`, and `retry_lifetime`
+  left `LEGACY_UNLOCKED_GATEWAY_TESTS` in `scripts/gateway_verdicts.py`.
+  Inline assertions unchanged except the re-pin;
   `tests/fixtures/adversarial_never_safe.json` +2 cases and
   `tests/support/rule_entry_points.rs` (rule 119's entry lists them).
 - Records: `docs/agents/rules/8.md` and `119.md` amendments (regenerated into
