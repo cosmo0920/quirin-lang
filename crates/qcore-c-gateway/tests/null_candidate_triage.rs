@@ -30,7 +30,7 @@ use qcore_schemas::contract::ResourceContracts;
 
 const DECLARATIONS: &str = "\
 struct S { int a; struct S *next; int arr[4]; };
-void *nd_alloc(unsigned long n); void *nd_xalloc(unsigned long n);
+void *nd_alloc(__SIZE_TYPE__ n); void *nd_xalloc(__SIZE_TYPE__ n);
 char *nd_find(const char *s, int c); void nd_use(void *p); struct S *nd_get(int k);
 int nd_flag(void);
 ";
@@ -378,6 +378,36 @@ fn every_definition_exports_its_inferred_clauses_and_external_calls_are_recorded
         "{:?}",
         unit.external_calls
     );
+}
+
+/// Card NULL-SYSTEM-CONFIGURATION-AMBIGUITY (rule 14v): each export carries
+/// the digest of the definition's own text, its source identity. Two
+/// configurations that differ outside the body (a shifted declaration)
+/// give the same digest; a configuration whose macro changes the body
+/// (after preprocessing) gives another.
+#[test]
+fn an_export_carries_the_digest_of_its_own_text() {
+    if !clang_available() {
+        return;
+    }
+    let digest = |source: &str| {
+        report(source, &["deref"], None)
+            .definitions
+            .into_iter()
+            .find(|d| d.function == "deref")
+            .expect("deref")
+            .body_sha256
+            .expect("deref's digest")
+    };
+    let first = digest("#define FIELD a\nint deref(struct S *s) { return s->FIELD; }");
+    let shifted = digest(
+        "#define FIELD a\nstatic int unused_in_this_configuration;\n\n\
+         int deref(struct S *s) { return s->FIELD; }",
+    );
+    let other = digest("#define FIELD arr[0]\nint deref(struct S *s) { return s->FIELD; }");
+    assert_eq!(first, shifted);
+    assert_ne!(first, other);
+    assert_eq!(first.len(), 64);
 }
 
 #[test]

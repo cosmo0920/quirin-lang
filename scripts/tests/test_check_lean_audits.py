@@ -32,6 +32,34 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import check_lean_audits as checks
 
 
+class RecordingRunStep:
+    """A run_step stand-in that records every call under its own lock.
+
+    The parallel audit path calls run_step from pool workers; this record does
+    not depend on how a given unittest.mock version guards its call list.
+    """
+
+    def __init__(self, result=0.0):
+        self._lock = threading.Lock()
+        self._calls = []
+        self._result = result
+
+    def __call__(self, command, **kwargs):
+        with self._lock:
+            self._calls.append((list(command), dict(kwargs), threading.get_ident()))
+        return self._result
+
+    def snapshot(self):
+        with self._lock:
+            return list(self._calls)
+
+
+def surviving_pool_workers():
+    """Names of ThreadPoolExecutor workers still alive in this process."""
+    return [thread.name for thread in threading.enumerate()
+            if thread.name.startswith("ThreadPoolExecutor-") and thread.is_alive()]
+
+
 class RunnerTests(unittest.TestCase):
     def test_invalid_limits_rejected(self):
         for value in ("0", "-1", "nan", "inf"):
@@ -167,15 +195,26 @@ class ParallelAuditTests(unittest.TestCase):
                                        build_timeout=600, audit_timeout=120, heartbeat=15)
 
     def test_every_audit_runs_once_with_the_sequential_command(self):
-        with patch.object(checks, "run_step", return_value=0.0) as run:
+        # The workers call run_step concurrently, so the test records each call
+        # under its own lock instead of reading a mock's call list, and checks
+        # the pool is gone before it reads the record (card FQ-62,
+        # PYTHON-AUDIT-COMMAND-ROW-LOAD-SENSITIVE). A red run prints the record.
+        recorder = RecordingRunStep()
+        with patch.object(checks, "run_step", side_effect=recorder):
             checks.check_audits(self.proof, self.args)
-        commands = sorted(call.args[0] for call in run.call_args_list)
+        self.assertEqual(surviving_pool_workers(), [], "an audit worker outlived the run")
+        calls = recorder.snapshot()
+        commands = sorted(command for command, _, _ in calls)
         self.assertEqual(
             commands,
             sorted(checks.audit_command(name) for name in sorted(self.names)),
+            f"recorded calls: {calls!r}",
         )
-        self.assertTrue(all(call.kwargs["quiet"] for call in run.call_args_list))
-        self.assertTrue(all(call.kwargs["cwd"] == self.proof for call in run.call_args_list))
+        self.assertTrue(all(kwargs.get("quiet") for _, kwargs, _ in calls), f"{calls!r}")
+        self.assertTrue(all(kwargs.get("cwd") == self.proof for _, kwargs, _ in calls), f"{calls!r}")
+        # The parallel path was the one exercised: no audit ran on the test thread.
+        main = threading.main_thread().ident
+        self.assertTrue(all(thread != main for _, _, thread in calls), f"{calls!r}")
 
     def test_results_are_reported_in_audit_order_not_completion_order(self):
         order = sorted(self.names)

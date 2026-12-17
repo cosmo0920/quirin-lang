@@ -868,6 +868,14 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-60-w45-sr5-pending-inventory-arm-undriven](fq-60-w45-sr5-pending-inventory-arm-undriven/README.md) | FQ-60 (`W45-SR5-PENDING-INVENTORY-ARM-UNDRIVEN`): fixtures for the audit's inventory arms |
 
+| [fq-61-null-system-configuration-ambiguity](fq-61-null-system-configuration-ambiguity/README.md) | FQ-61: NULL-SYSTEM-CONFIGURATION-AMBIGUITY |
+
+| [fq-62-python-audit-command-row-load-sensitive](fq-62-python-audit-command-row-load-sensitive/README.md) | FQ-62 (`PYTHON-AUDIT-COMMAND-ROW-LOAD-SENSITIVE`): the parallel audit row records its calls under its own lock |
+
+| [fq-63-w45-subcommand-host-report-trust](fq-63-w45-subcommand-host-report-trust/README.md) | FQ-63: W45-SUBCOMMAND-HOST-REPORT-TRUST |
+
+| [fq-65-release-site-premises-partially-instrume](fq-65-release-site-premises-partially-instrume/README.md) | FQ-65: RELEASE-SITE-PREMISES-PARTIALLY-INSTRUMENTED |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq10-integration](fq10-integration/README.md) | FQ10-INTEGRATION: FQ-40 to FQ-44 and ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING |
@@ -881,6 +889,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [fq14-integration](fq14-integration/README.md) | FQ14-INTEGRATION: FQ-60, CB2 planned guards and the source-review soundness cards |
 
 | [fq15-integration](fq15-integration/README.md) | FQ15-INTEGRATION: FQ-56, the uninitialised-argument census and the out-parameter writers |
+
+| [fq16-integration](fq16-integration/README.md) | FQ16-INTEGRATION: FQ-61, FQ-62, FQ-63, FQ-65 and the log-buffer overrun witness |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |
 
@@ -1092,6 +1102,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [live-routes-rebaseline](live-routes-rebaseline/README.md) | LIVE-ROUTES-REBASELINE: live-route inputs on the landing host and the new landing chain |
 
 | [log-print-body-contracts](archive/language-and-tooling/log-print-body-contracts/README.md) | LOG-PRINT-BODY-CONTRACTS |
+
+| [log-vsnprintf-overrun-witness](log-vsnprintf-overrun-witness/README.md) | LOG-VSNPRINTF-OVERRUN-WITNESS: native witness of the cmetrics/ctraces log-buffer overrun |
 
 | [logger-effect-contracts](logger-effect-contracts/README.md) | Logger effect contracts |
 

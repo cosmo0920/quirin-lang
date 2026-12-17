@@ -418,6 +418,7 @@ import QCore.NeutralPrefixPreservation
 import QCore.NoBuildScope
 import QCore.NonNullArgumentPremise
 import QCore.NullConditional
+import QCore.NullConfigurationTravel
 import QCore.NullCountGuard
 import QCore.NullDeref
 import QCore.NullDerefGrade
@@ -558,6 +559,7 @@ import QCore.RelationalInitDeclarator
 import QCore.RelationalPost
 import QCore.RelationalRefusalLeak
 import QCore.RelationalStoredReturnObjectType
+import QCore.ReleaseSitePremises
 import QCore.ReleasedBindingCorrelation
 import QCore.RemovedSelection
 import QCore.RemovedSelectionSwitch
@@ -770,6 +772,7 @@ import QCore.Vectors.FunctionTypedefAbiVectors
 import QCore.Vectors.IndexTraversalVectors
 import QCore.Vectors.LedgerSignednessVectors
 import QCore.Vectors.NonNullArgumentPremiseVectors
+import QCore.Vectors.NullConfigurationTravelVectors
 import QCore.Vectors.OtelEncodeFailureWitnessVectors
 import QCore.Vectors.OutSlotCallGlobalReachVectors
 import QCore.Vectors.OutlivingStoreRefusalVectors
@@ -779,6 +782,7 @@ import QCore.Vectors.PointerTypedefFormalVectors
 import QCore.Vectors.PremiseFlowConsumerVectors
 import QCore.Vectors.ReferenceBodyValidationVectors
 import QCore.Vectors.RefusedBindingPoisonVectors
+import QCore.Vectors.ReleaseSitePremisesVectors
 import QCore.Vectors.RetentionDescriptorVectors
 import QCore.Vectors.RetentionUndecidedPendingVectors
 import QCore.Vectors.ReturnCastViewVectors
@@ -791,6 +795,7 @@ import QCore.Vectors.SourceReviewForIncrementOrderVectors
 import QCore.Vectors.SourceReviewObservationsVectors
 import QCore.Vectors.SourceReviewStatusWitnessVectors
 import QCore.Vectors.StatementExpressionsVectors
+import QCore.Vectors.SubcommandCertificateRouteVectors
 import QCore.Vectors.SwitchConditionalVectors
 import QCore.Vectors.TokenStepAdjacencyVectors
 import QCore.Vectors.TypeGroupNestedDeclaratorVectors

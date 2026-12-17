@@ -11202,6 +11202,23 @@ that only when every arriving edge has it.
     proves only sole-source result candidates. **Do not** carry a summary
     from an ambiguous or internal definition. `QCore.NullTriage`
     (`travel_never_improves_a_row`).
+    Card NULL-SYSTEM-CONFIGURATION-AMBIGUITY: a file analysed in several
+    configurations (the system route's static and shared variants) defines
+    each name once per configuration. Such a name exports when every
+    definition is external, has one source identity (the unit's library and
+    file and `body_sha256`, the digest of the definition's own text from its
+    first token to its closing brace) and exports the same summary; the
+    export's homes are all of those units, and a caller in any of them gains
+    nothing. A missing digest, a second identity or a disagreeing summary
+    exports nothing. Each configuration's unit owns its own rows (the `k`-th
+    unit of a file the `k`-th row of each function); when a file's units and
+    a function's rows do not correspond one to one, a travelled clause check
+    goes to every row of the function and no cross-unit result proves a
+    candidate in it. `QCore.NullConfigurationTravel`
+    (`an_exported_summary_is_every_definitions`,
+    `disagreeing_summaries_export_nothing`,
+    `distinct_identities_export_nothing`), bound by
+    `crates/qcore-audit/tests/vectors/null_configuration_travel.vectors.json`.
 
 <a id="constraint-14w"></a>
 

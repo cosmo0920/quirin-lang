@@ -1359,12 +1359,30 @@ pub fn verify_monkey_source_copy(
 /// W44-QUIRIN-AUDIT-PROVIDERS): what the retired Cycle 19 preparation
 /// wrapper used to record in `audit-command.json`, now written by the command
 /// itself.
+///
+/// Card FQ-63 (`W45-SUBCOMMAND-HOST-REPORT-TRUST`): the record binds the
+/// report it sits beside. Each caller writes it after the report, so it adds
+/// the report's SHA-256 as `report_sha256` (unless the caller already named
+/// one); a later `quirin-audit` subcommand accepts host verdicts from that
+/// report as `--audit-report` only while the digest still matches.
 pub fn write_invocation(report: &Path, invocation: &Value) -> Result<(), String> {
     let path = report.with_extension("invocation.json");
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     }
-    let mut bytes = serde_json::to_vec_pretty(invocation).map_err(|error| error.to_string())?;
+    let mut invocation = invocation.clone();
+    if let Some(record) = invocation.as_object_mut()
+        && !record.contains_key("report_sha256")
+        && report.is_file()
+    {
+        let report_bytes =
+            fs::read(report).map_err(|error| format!("{}: {error}", report.display()))?;
+        record.insert(
+            "report_sha256".to_owned(),
+            Value::String(qcore_schemas::sha256_hex(&report_bytes)),
+        );
+    }
+    let mut bytes = serde_json::to_vec_pretty(&invocation).map_err(|error| error.to_string())?;
     bytes.push(b'\n');
     fs::write(&path, bytes).map_err(|error| format!("{}: {error}", path.display()))
 }

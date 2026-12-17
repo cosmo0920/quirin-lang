@@ -605,6 +605,12 @@ fn the_sidecar_reproduces_the_provider_selection() {
     assert_eq!(invocation["jobs"]["requested"], 1);
     assert!(invocation["clang"]["program"].is_string());
     assert!(invocation["source_revision"].as_str().unwrap().len() == 40);
+    // Card FQ-63: the record binds the report beside it by digest, which a
+    // subcommand's `--audit-report` trust check reads.
+    assert_eq!(
+        invocation["report_sha256"],
+        sha256_hex(&fs::read(fixture.0.join("out/report.json")).unwrap())
+    );
 }
 
 #[test]

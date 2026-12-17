@@ -37,7 +37,10 @@
 //!   rule 13g's fold over the units that examined a body;
 //! * the **demotion** of a row that relied on a withdrawn declaration
 //!   ([`demote`]) and the verdict after cross-unit travel adds obligations
-//!   ([`with_travelled_checks`]): neither improves a verdict.
+//!   ([`with_travelled_checks`]): neither improves a verdict;
+//! * which definitions **travel** ([`travel_export`], card
+//!   NULL-SYSTEM-CONFIGURATION-AMBIGUITY): a sole external definition, or one
+//!   definition analysed in several configurations whose summaries agree.
 //!
 //! The Lean model is `QCore.NullTriage`, bound by shared vectors
 //! (`crates/qcore-core/tests/null_triage.rs`).
@@ -211,4 +214,55 @@ pub fn demote(verdict: NullVerdict, relied_on_withdrawn: bool) -> NullVerdict {
 #[must_use]
 pub fn with_travelled_checks(base: NullVerdict, added: &[Outcome]) -> NullVerdict {
     base.join(null_verdict(added, &[]).0)
+}
+
+/// Card **NULL-SYSTEM-CONFIGURATION-AMBIGUITY** (rule 14v): what one name's
+/// analysed definitions export for cross-unit travel.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TravelExport {
+    /// No definition has external linkage: nothing travels, and the name is
+    /// not counted ambiguous.
+    Internal,
+    /// The summary travels.
+    Exported,
+    /// Two or more definitions that are not one definition analysed in
+    /// several configurations: nothing travels.
+    Ambiguous,
+}
+
+impl TravelExport {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Internal => "internal",
+            Self::Exported => "exported",
+            Self::Ambiguous => "ambiguous",
+        }
+    }
+}
+
+/// The travel decision for one name, from the run's units that define it:
+/// `definitions` analysed definitions, `external` of them with external
+/// linkage; `one_identity` when every definition has a source identity
+/// (library, file and the digest of its body's text) and all are the same;
+/// `summaries_agree` when every definition exports the same summary.
+///
+/// A sole external definition exports (rule 14v as before). Several
+/// definitions export only when they are one definition analysed in several
+/// configurations (every one external, one source identity) whose summaries
+/// all agree, so the summary that travels is every configuration's own.
+#[must_use]
+pub fn travel_export(
+    definitions: usize,
+    external: usize,
+    one_identity: bool,
+    summaries_agree: bool,
+) -> TravelExport {
+    if external == 0 {
+        TravelExport::Internal
+    } else if definitions == 1 || (external == definitions && one_identity && summaries_agree) {
+        TravelExport::Exported
+    } else {
+        TravelExport::Ambiguous
+    }
 }

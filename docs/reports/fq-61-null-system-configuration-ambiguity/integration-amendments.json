@@ -1,0 +1,17 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "FQ-61",
+  "base": "04699617c",
+  "measured_tip": "c57a5eac7",
+  "profiles": [],
+  "increment_paragraph": "**FQ-61 (NULL-SYSTEM-CONFIGURATION-AMBIGUITY)** (base `04699617c`; [report](../../reports/fq-61-null-system-configuration-ambiguity/README.md)) lets the null property's cross-unit travel (gateway rule 14v) read a name that several configurations of one file define. On the system route every file is analysed in a static and a shared configuration, so every name counted as defined twice and exported nothing. Each exported definition now carries `body_sha256`, the digest of its own text. A name travels when all its definitions are external, share one source identity (library, file and body digest) and export the same summary; every defining unit is then a home. A missing digest, a second identity or a disagreeing summary exports nothing. Each configuration's unit also owns its own rows (the `k`-th unit of a file the `k`-th row of each function), where all of a file's configurations had written to its last row; an unaligned file fails closed (clause checks to every row, no cross-unit result proof). The decision is `qcore_core::null_triage::travel_export`, with Lean `QCore.NullConfigurationTravel` (`an_exported_summary_is_every_definitions`, `disagreeing_summaries_export_nothing`, `distinct_identities_export_nothing`; 11 theorems with the generated vectors) bound by `null_configuration_travel.vectors.json`. Custody is unchanged, and the pinned corpus (no file with two units) takes the base path. The system-route measurement did not run: the shared audit queue never admitted it, so the follow-up is amended to that measurement.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "NULL-SYSTEM-CONFIGURATION-AMBIGUITY",
+      "operation": "amend",
+      "source": "docs/reports/fq-61-null-system-configuration-ambiguity/README.md",
+      "text": "Measured by NULL-CANDIDATE-TRIAGE (gateway rules 14r-14w; corpus 66910c10, run a4, binary 81c61ca8): rule 14v exported a definition only when exactly one analysed unit defines it, so on the system route (each file in a static and a shared configuration) 129 names counted as defined twice (3 exported, 2 caller checks added). FQ-61 implemented the DISCHARGE: an export now carries its body digest (`body_sha256`), a name whose definitions are all external with one source identity (library, file, body digest) and one summary travels (`travel_export`, Lean `QCore.NullConfigurationTravel`), and each configuration's unit owns its own rows. Its measurement did not run: the shared audit queue never admitted it in 1 h 56 min. REMAINING: measure the system route and the tail-pause slice at base and tip, one audit slot at a time (docs/reports/fq-61-null-system-configuration-ambiguity/scripts/serial.py and compare.py). Attribute every moved or content-changed null row to a configured export (`travel.exported_from_several_configurations`) or to the per-configuration row pairing, and record how many of the 129 names still export nothing because their configurations' summaries or digests differ."
+    }
+  ]
+}

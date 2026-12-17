@@ -572,7 +572,7 @@ pub fn prepare(
 
     let mut identity = AuditIdentity::default();
     let mut checkpoints = Vec::new();
-    let mut verified_checkpoints: Vec<(String, AuditIdentity)> = Vec::new();
+    let mut verified_checkpoints: Vec<VerifiedCheckpointRows> = Vec::new();
     for path in &options.checkpoints {
         let path = cwd.join(path);
         let mut reader = crate::checkpoint::CheckpointReader::open(&path)?;
@@ -587,7 +587,7 @@ pub fn prepare(
             refuted_table_sha256: Some(section.run.contracts.refuted_table_sha256.clone()),
         };
         if checkpoints.is_empty() {
-            identity = this.clone();
+            identity = this;
         } else if identity != this {
             return Err(format!(
                 "{} belongs to another run (revision, contract set or refutation table differs)",
@@ -595,7 +595,11 @@ pub fn prepare(
             ));
         }
         let sha256 = reader.content_sha256()?;
-        verified_checkpoints.push((sha256.clone(), this));
+        verified_checkpoints.push(VerifiedCheckpointRows {
+            sha256: sha256.clone(),
+            rows: checkpoint_unit_rows(&mut reader)
+                .map_err(|error| format!("{}: {error}", path.display()))?,
+        });
         checkpoints.push(FileIdentity {
             path: path
                 .canonicalize()
@@ -751,22 +755,24 @@ pub fn host_verdicts(report: &Value) -> Result<BTreeMap<String, ReasonedVerdict>
 }
 
 /// Provenance trust verdict for an `--audit-report` input
-/// (`W45-SUBCOMMAND-HOST-REPORT-TRUST`).
+/// (`W45-SUBCOMMAND-HOST-REPORT-TRUST`, card FQ-63).
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 #[serde(tag = "status", rename_all = "snake_case")]
 pub enum HostReportTrust {
-    /// Bound to a matching sibling `<report>.invocation.json` digest chain.
+    /// Bound by the sibling `<report>.invocation.json` that `quirin-audit`
+    /// wrote with the report: its `report_sha256` is the report's SHA-256.
     BoundByInvocation { invocation_sha256: String },
-    /// Bound to a cryptographically verified `.qo` checkpoint identity.
-    BoundByCheckpoint { checkpoint_sha256: String },
+    /// Bound by verified `.qo` checkpoints: every unit row of the report is,
+    /// member for member, a row one of them records.
+    BoundByCheckpoint { checkpoints_sha256: Vec<String> },
     /// No verified provenance record binds this report.
     Unbound { reason: String },
-    /// A provenance record exists, but its digest or identity disagrees with the report.
+    /// A provenance record exists, but its digest or rows disagree with the report.
     Tampered { reason: String },
 }
 
 impl HostReportTrust {
-    /// Whether the report is cryptographically bound to a trusted audit identity.
+    /// Whether the report is bound to a verified audit identity.
     #[must_use]
     pub fn is_bound(&self) -> bool {
         matches!(
@@ -776,79 +782,262 @@ impl HostReportTrust {
     }
 }
 
-/// Verify that `--audit-report` is bound to a verified audit identity
-/// (matching sibling `<report>.invocation.json` digest chain or a verified `.qo`
-/// checkpoint identity). Unbound or tampered reports fail closed.
+/// What the sibling `<report>.invocation.json` says about the report's bytes
+/// (`QCore.SubcommandCertificateRoute.InvocationEvidence`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InvocationEvidence {
+    /// No sibling invocation record.
+    Absent,
+    /// A sibling record that cannot be read or is not a JSON object.
+    Unusable,
+    /// A record without a `report_sha256` string (one written before card FQ-63).
+    NoDigest,
+    /// Its `report_sha256` is the report's SHA-256.
+    DigestMatches,
+    /// Its `report_sha256` is another digest.
+    DigestDiffers,
+}
+
+/// What the verified `--qo` checkpoints say about the report's unit rows
+/// (`QCore.SubcommandCertificateRoute.CheckpointEvidence`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CheckpointEvidence {
+    /// No `--qo` checkpoint was given.
+    NoCheckpoints,
+    /// Every unit row of the report equals a row a checkpoint records.
+    AllRowsRecorded,
+    /// Some row's file is in no checkpoint (and none is contradicted).
+    SomeRowUnrecorded,
+    /// Some row's file is recorded, but by no equal row.
+    SomeRowContradicted,
+}
+
+/// The four trust classes, without their recorded reasons
+/// (`QCore.SubcommandCertificateRoute.HostTrust`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HostTrustClass {
+    BoundByInvocation,
+    BoundByCheckpoint,
+    Unbound,
+    Tampered,
+}
+
+/// The trust decision (`QCore.SubcommandCertificateRoute.classifyHostTrust`,
+/// bound to it by `tests/vectors/subcommand_host_report_trust.vectors.json`):
+/// any contradicting record makes the report tampered; otherwise a matching
+/// invocation digest, or checkpoints recording every row, binds it; anything
+/// else is unbound.
+#[must_use]
+pub fn classify_host_report_trust(
+    invocation: InvocationEvidence,
+    checkpoints: CheckpointEvidence,
+) -> HostTrustClass {
+    use CheckpointEvidence as C;
+    use InvocationEvidence as I;
+    match (invocation, checkpoints) {
+        (I::Unusable | I::DigestDiffers, _) | (_, C::SomeRowContradicted) => {
+            HostTrustClass::Tampered
+        }
+        (I::DigestMatches, _) => HostTrustClass::BoundByInvocation,
+        (_, C::AllRowsRecorded) => HostTrustClass::BoundByCheckpoint,
+        _ => HostTrustClass::Unbound,
+    }
+}
+
+/// A verified `--qo` checkpoint's content digest and its unit rows.
+#[derive(Clone, Debug, PartialEq)]
+pub struct VerifiedCheckpointRows {
+    pub sha256: String,
+    pub rows: Vec<Value>,
+}
+
+/// A checkpoint's unit rows, each the union of its preparation, lowering and
+/// verdict members: the rows composition writes into the report
+/// (`crate::compose`).
+///
+/// # Errors
+///
+/// A section that does not decode, step sections that disagree on the unit
+/// count, or a row that repeats a member.
+pub fn checkpoint_unit_rows(
+    reader: &mut crate::checkpoint::CheckpointReader,
+) -> Result<Vec<Value>, String> {
+    use crate::checkpoint::RowStepSection;
+    let preparation = reader.section::<RowStepSection>("preparation")?;
+    let lowering = reader.section::<RowStepSection>("lowering")?;
+    let verdicts = reader.section::<RowStepSection>("verdicts")?;
+    if preparation.units.len() != lowering.units.len()
+        || preparation.units.len() != verdicts.units.len()
+    {
+        return Err("step sections disagree on the unit count".into());
+    }
+    let mut rows = Vec::with_capacity(verdicts.units.len());
+    for ((preparation, lowering), verdicts) in preparation
+        .units
+        .iter()
+        .zip(&lowering.units)
+        .zip(&verdicts.units)
+    {
+        let mut row = serde_json::Map::new();
+        for member in preparation
+            .members
+            .iter()
+            .chain(&lowering.members)
+            .chain(&verdicts.members)
+        {
+            if row
+                .insert(member.key.clone(), member.value.to_json()?)
+                .is_some()
+            {
+                return Err(format!("a unit row repeats member `{}`", member.key));
+            }
+        }
+        rows.push(Value::Object(row));
+    }
+    Ok(rows)
+}
+
+/// Compare the report's unit rows with the verified checkpoints' rows: a row
+/// is recorded when a checkpoint holds an equal row, contradicted when
+/// checkpoints record its file only by other rows, and unrecorded otherwise.
+/// The reason names the first contradicted (else unrecorded) row.
+#[must_use]
+pub fn checkpoint_row_evidence(
+    report: &Value,
+    checkpoints: &[VerifiedCheckpointRows],
+) -> (CheckpointEvidence, Option<String>) {
+    if checkpoints.is_empty() {
+        return (CheckpointEvidence::NoCheckpoints, None);
+    }
+    let Some(units) = report["units"].as_array() else {
+        return (
+            CheckpointEvidence::SomeRowUnrecorded,
+            Some("the report has no `units` array".into()),
+        );
+    };
+    let mut unrecorded = None;
+    for unit in units {
+        let file = unit["file"].as_str();
+        let mut same_file = checkpoints
+            .iter()
+            .flat_map(|checkpoint| &checkpoint.rows)
+            .filter(|row| file.is_some() && row["file"].as_str() == file)
+            .peekable();
+        if same_file.peek().is_none() {
+            unrecorded.get_or_insert_with(|| {
+                format!(
+                    "unit row `{}` is recorded by no `--qo` checkpoint",
+                    file.unwrap_or("<no file>")
+                )
+            });
+            continue;
+        }
+        if !same_file.any(|row| row == unit) {
+            return (
+                CheckpointEvidence::SomeRowContradicted,
+                Some(format!(
+                    "unit row `{}` differs from every row the `--qo` checkpoints record for it",
+                    file.unwrap_or("<no file>")
+                )),
+            );
+        }
+    }
+    match unrecorded {
+        Some(reason) => (CheckpointEvidence::SomeRowUnrecorded, Some(reason)),
+        None => (CheckpointEvidence::AllRowsRecorded, None),
+    }
+}
+
+/// Verify that `--audit-report` is bound to a verified audit identity: the
+/// `report_sha256` of the sibling `<report>.invocation.json` `quirin-audit`
+/// wrote with it, or verified `.qo` checkpoints recording every unit row.
+/// Unbound or tampered reports fail closed ([`classify_host_report_trust`]).
+///
+/// The invocation record and a `.qo` file are integrity records, not
+/// signatures: they bind the report to what the audit wrote, and a report
+/// edited without them is refused, but whoever rewrites the record with the
+/// report is not detected (follow-up `HOST-REPORT-AUTHENTICATION`).
 #[must_use]
 pub fn verify_host_report_trust(
     report_path: &Path,
     report_bytes: &[u8],
     document: &Value,
-    verified_checkpoints: &[(String, AuditIdentity)],
+    verified_checkpoints: &[VerifiedCheckpointRows],
 ) -> HostReportTrust {
     let actual_sha256 = sha256_hex(report_bytes);
     let invocation_path = report_path.with_extension("invocation.json");
-    if invocation_path.exists() {
-        let Ok(inv_bytes) = fs::read(&invocation_path) else {
-            return HostReportTrust::Tampered {
-                reason: format!(
-                    "unreadable sibling invocation record {}",
-                    invocation_path.display()
+    let invocation_bytes = invocation_path.exists().then(|| fs::read(&invocation_path));
+    let (invocation, invocation_reason) = match &invocation_bytes {
+        None => (
+            InvocationEvidence::Absent,
+            format!("no sibling invocation record {}", invocation_path.display()),
+        ),
+        Some(Err(error)) => (
+            InvocationEvidence::Unusable,
+            format!(
+                "unreadable sibling invocation record {}: {error}",
+                invocation_path.display()
+            ),
+        ),
+        Some(Ok(bytes)) => match serde_json::from_slice::<Value>(bytes) {
+            Ok(record) if record.is_object() => match record["report_sha256"].as_str() {
+                Some(recorded) if recorded == actual_sha256 => {
+                    (InvocationEvidence::DigestMatches, String::new())
+                }
+                Some(recorded) => (
+                    InvocationEvidence::DigestDiffers,
+                    format!(
+                        "report SHA-256 {actual_sha256} does not match the `report_sha256` {recorded} of sibling invocation record {}",
+                        invocation_path.display()
+                    ),
                 ),
-            };
-        };
-        let Ok(inv_json) = serde_json::from_slice::<Value>(&inv_bytes) else {
-            return HostReportTrust::Tampered {
-                reason: format!(
+                None => (
+                    InvocationEvidence::NoDigest,
+                    format!(
+                        "sibling invocation record {} carries no `report_sha256` binding",
+                        invocation_path.display()
+                    ),
+                ),
+            },
+            _ => (
+                InvocationEvidence::Unusable,
+                format!(
                     "malformed sibling invocation record {}",
                     invocation_path.display()
                 ),
-            };
-        };
-        if let Some(recorded) = inv_json
-            .get("report_sha256")
-            .and_then(Value::as_str)
-            .or_else(|| inv_json.get("output_report_sha256").and_then(Value::as_str))
-        {
-            if recorded == actual_sha256 {
-                return HostReportTrust::BoundByInvocation {
-                    invocation_sha256: sha256_hex(&inv_bytes),
-                };
-            }
-            return HostReportTrust::Tampered {
-                reason: format!(
-                    "report SHA-256 {actual_sha256} does not match sibling invocation record {recorded}"
-                ),
-            };
-        }
-        return HostReportTrust::Unbound {
-            reason: format!(
-                "sibling invocation record {} carries no `report_sha256` binding",
-                invocation_path.display()
             ),
-        };
-    }
-
-    if !verified_checkpoints.is_empty() {
-        let report_rev = document.get("source_revision").and_then(Value::as_str);
-        for (ckpt_sha, ckpt_id) in verified_checkpoints {
-            if let (Some(rep_rev), Some(expected_rev)) = (report_rev, ckpt_id.revision.as_deref()) {
-                if rep_rev == expected_rev {
-                    return HostReportTrust::BoundByCheckpoint {
-                        checkpoint_sha256: ckpt_sha.clone(),
-                    };
-                }
-                return HostReportTrust::Tampered {
-                    reason: format!(
-                        "report source_revision `{rep_rev}` disagrees with verified checkpoint `{expected_rev}`"
-                    ),
-                };
-            }
-        }
-    }
-
-    HostReportTrust::Unbound {
-        reason: "no matching sibling `<report>.invocation.json` digest chain or verified `.qo` checkpoint binds this `--audit-report`".into(),
+        },
+    };
+    let (checkpoint, checkpoint_reason) = checkpoint_row_evidence(document, verified_checkpoints);
+    let checkpoint_reason =
+        checkpoint_reason.unwrap_or_else(|| "no `--qo` checkpoint was given".into());
+    match classify_host_report_trust(invocation, checkpoint) {
+        HostTrustClass::BoundByInvocation => HostReportTrust::BoundByInvocation {
+            invocation_sha256: invocation_bytes
+                .and_then(Result::ok)
+                .map_or_else(String::new, |bytes| sha256_hex(&bytes)),
+        },
+        HostTrustClass::BoundByCheckpoint => HostReportTrust::BoundByCheckpoint {
+            checkpoints_sha256: verified_checkpoints
+                .iter()
+                .map(|checkpoint| checkpoint.sha256.clone())
+                .collect(),
+        },
+        HostTrustClass::Tampered => HostReportTrust::Tampered {
+            reason: if matches!(
+                invocation,
+                InvocationEvidence::Unusable | InvocationEvidence::DigestDiffers
+            ) {
+                invocation_reason
+            } else {
+                checkpoint_reason
+            },
+        },
+        HostTrustClass::Unbound => HostReportTrust::Unbound {
+            reason: format!(
+                "no verified audit identity binds this `--audit-report`: {invocation_reason}; {checkpoint_reason}"
+            ),
+        },
     }
 }
 
@@ -2263,6 +2452,227 @@ mod tests {
         assert_eq!(rejected["a.c"].verdict(), Verdict::Unknown);
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Card FQ-63: a `.qo` checkpoint holding `rows`, written to `path`, read
+    /// back as a verified checkpoint the way `prepare` reads `--qo`.
+    fn verified_checkpoint(path: &Path, rows: &[Value]) -> VerifiedCheckpointRows {
+        use crate::checkpoint::{CheckpointReader, RowStepSection, split_row};
+        let mut checkpoint = crate::checkpoint::tests::sample();
+        let (mut preparation, mut lowering, mut verdicts) = (
+            RowStepSection::default(),
+            RowStepSection::default(),
+            RowStepSection::default(),
+        );
+        for row in rows {
+            let [p, l, v] = split_row(row).unwrap();
+            preparation.units.push(p);
+            lowering.units.push(l);
+            verdicts.units.push(v);
+        }
+        checkpoint.preparation = preparation;
+        checkpoint.lowering = lowering;
+        checkpoint.verdicts = verdicts;
+        fs::write(path, checkpoint.to_bytes().unwrap()).unwrap();
+        let mut reader = CheckpointReader::open(path).unwrap();
+        reader.verify().unwrap();
+        VerifiedCheckpointRows {
+            sha256: reader.content_sha256().unwrap(),
+            rows: checkpoint_unit_rows(&mut reader).unwrap(),
+        }
+    }
+
+    /// Card FQ-63 controls: an invocation record without a digest or one
+    /// that is malformed, and checkpoints that record every row, contradict a
+    /// row or miss one. Only a binding record keeps a host `Safe`.
+    #[test]
+    fn host_report_trust_binds_by_invocation_digest_or_checkpoint_rows() {
+        use qcore_schemas::verdict::Verdict;
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target/tmp")
+            .join(format!("qcore-host-report-binding-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let recorded = json!({
+            "library": "lib", "file": "a.c", "status": "Safe", "reason": null,
+            "reason_code": null, "source_functions": ["f"], "not_projected": [],
+            "functions": [{"function": "f", "status": "Safe", "diagnostics": []}],
+            "diagnostic_counts": {}, "ratio": 0.5,
+        });
+        let report_path = dir.join("audit.json");
+        let write_report = |units: Value| {
+            let body = serde_json::to_vec_pretty(&json!({"units": units})).unwrap();
+            fs::write(&report_path, &body).unwrap();
+            let document: Value = serde_json::from_slice(&body).unwrap();
+            (body, document)
+        };
+        let invocation_path = report_path.with_extension("invocation.json");
+        let verdict_of = |trust: &HostReportTrust, document: &Value| {
+            apply_host_report_trust(host_verdicts(document).unwrap(), trust)["a.c"].verdict()
+        };
+
+        // The rows `.qo` composition writes are the rows the checkpoint reads back.
+        let checkpoint = verified_checkpoint(&dir.join("a.qo"), std::slice::from_ref(&recorded));
+        assert_eq!(checkpoint.rows, vec![recorded.clone()]);
+
+        // Bound by checkpoint: every row recorded, no invocation record.
+        let (body, document) = write_report(json!([recorded.clone()]));
+        let trust = verify_host_report_trust(
+            &report_path,
+            &body,
+            &document,
+            std::slice::from_ref(&checkpoint),
+        );
+        assert_eq!(
+            trust,
+            HostReportTrust::BoundByCheckpoint {
+                checkpoints_sha256: vec![checkpoint.sha256.clone()]
+            }
+        );
+        assert_eq!(verdict_of(&trust, &document), Verdict::Safe);
+
+        // Tampered: the checkpoint records `a.c` Unknown, the report says Safe.
+        let mut honest = recorded.clone();
+        honest["status"] = json!("Unknown");
+        let honest_checkpoint =
+            verified_checkpoint(&dir.join("b.qo"), std::slice::from_ref(&honest));
+        let trust = verify_host_report_trust(
+            &report_path,
+            &body,
+            &document,
+            std::slice::from_ref(&honest_checkpoint),
+        );
+        assert!(
+            matches!(&trust, HostReportTrust::Tampered { reason } if reason.contains("a.c")),
+            "{trust:?}"
+        );
+        assert_eq!(verdict_of(&trust, &document), Verdict::Unknown);
+
+        // A matching invocation digest does not outvote a contradicting checkpoint.
+        fs::write(
+            &invocation_path,
+            json!({"report_sha256": sha256_hex(&body)}).to_string(),
+        )
+        .unwrap();
+        let trust = verify_host_report_trust(
+            &report_path,
+            &body,
+            &document,
+            std::slice::from_ref(&honest_checkpoint),
+        );
+        assert!(
+            matches!(trust, HostReportTrust::Tampered { .. }),
+            "{trust:?}"
+        );
+        fs::remove_file(&invocation_path).unwrap();
+
+        // Unbound: a checkpoint of other files records no row of this report.
+        let mut other = recorded.clone();
+        other["file"] = json!("z.c");
+        let other_checkpoint = verified_checkpoint(&dir.join("c.qo"), std::slice::from_ref(&other));
+        let trust = verify_host_report_trust(
+            &report_path,
+            &body,
+            &document,
+            std::slice::from_ref(&other_checkpoint),
+        );
+        assert!(
+            matches!(trust, HostReportTrust::Unbound { .. }),
+            "{trust:?}"
+        );
+        assert_eq!(verdict_of(&trust, &document), Verdict::Unknown);
+
+        // Unbound: an invocation record written before FQ-63 carries no digest.
+        fs::write(
+            &invocation_path,
+            json!({"tool": "quirin-audit"}).to_string(),
+        )
+        .unwrap();
+        let trust = verify_host_report_trust(&report_path, &body, &document, &[]);
+        assert!(
+            matches!(&trust, HostReportTrust::Unbound { reason } if reason.contains("report_sha256")),
+            "{trust:?}"
+        );
+        assert_eq!(verdict_of(&trust, &document), Verdict::Unknown);
+
+        // Tampered: a malformed invocation record.
+        fs::write(&invocation_path, b"[1, 2").unwrap();
+        let trust = verify_host_report_trust(&report_path, &body, &document, &[]);
+        assert!(
+            matches!(trust, HostReportTrust::Tampered { .. }),
+            "{trust:?}"
+        );
+        assert_eq!(verdict_of(&trust, &document), Verdict::Unknown);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Card FQ-63: `write_invocation` binds the report it sits beside, and
+    /// keeps a digest its caller already named.
+    #[test]
+    fn written_invocation_records_bind_their_report() {
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target/tmp")
+            .join(format!("qcore-invocation-binding-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let report = dir.join("report.json");
+        let body = br#"{"units": [{"file": "a.c", "status": "Safe"}]}"#;
+        fs::write(&report, body).unwrap();
+        crate::current_route::write_invocation(&report, &json!({"tool": "quirin-audit"})).unwrap();
+        let document: Value = serde_json::from_slice(body).unwrap();
+        let read = || -> Value {
+            serde_json::from_slice(&fs::read(report.with_extension("invocation.json")).unwrap())
+                .unwrap()
+        };
+        assert_eq!(read()["report_sha256"], sha256_hex(body));
+        assert!(verify_host_report_trust(&report, body, &document, &[]).is_bound());
+        crate::current_route::write_invocation(
+            &report,
+            &json!({"tool": "quirin-audit x", "report_sha256": "named"}),
+        )
+        .unwrap();
+        assert_eq!(read()["report_sha256"], "named");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Single-source decision-vector binding for
+    /// `QCore.SubcommandCertificateRoute.classifyHostTrust` (card FQ-63,
+    /// `tests/vectors/subcommand_host_report_trust.vectors.json`).
+    #[test]
+    fn host_report_trust_decision_vectors_hold() {
+        let vf = crate::linker_parity::decision_vectors::VectorFile::from_json(include_str!(
+            "../tests/vectors/subcommand_host_report_trust.vectors.json"
+        ));
+        let mut harness = vf.harness();
+        harness.assert_table(
+            "classify_host_trust",
+            |row| {
+                let invocation = match row.str("invocation") {
+                    "absent" => InvocationEvidence::Absent,
+                    "unusable" => InvocationEvidence::Unusable,
+                    "noDigest" => InvocationEvidence::NoDigest,
+                    "digestMatches" => InvocationEvidence::DigestMatches,
+                    "digestDiffers" => InvocationEvidence::DigestDiffers,
+                    other => panic!("unknown InvocationEvidence `{other}`"),
+                };
+                let checkpoints = match row.str("checkpoints") {
+                    "noCheckpoints" => CheckpointEvidence::NoCheckpoints,
+                    "allRowsRecorded" => CheckpointEvidence::AllRowsRecorded,
+                    "someRowUnrecorded" => CheckpointEvidence::SomeRowUnrecorded,
+                    "someRowContradicted" => CheckpointEvidence::SomeRowContradicted,
+                    other => panic!("unknown CheckpointEvidence `{other}`"),
+                };
+                match classify_host_report_trust(invocation, checkpoints) {
+                    HostTrustClass::BoundByInvocation => "boundByInvocation",
+                    HostTrustClass::BoundByCheckpoint => "boundByCheckpoint",
+                    HostTrustClass::Unbound => "unbound",
+                    HostTrustClass::Tampered => "tampered",
+                }
+            },
+            |row| row.expected_str(),
+        );
+        harness.finish();
     }
 
     #[test]

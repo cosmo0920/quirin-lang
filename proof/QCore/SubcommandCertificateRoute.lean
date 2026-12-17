@@ -20,9 +20,12 @@ Abstract model of `W45-SUBCOMMAND-CERTIFICATE-ROUTE` and
 `crates/qcore-audit/src/subcommand_plugins.rs`):
 
 * **Host-report trust**: host verdicts from `--audit-report` are preserved only
-  when bound by a matching sibling `<report>.invocation.json` digest chain or a
-  verified `.qo` checkpoint identity; unbound or tampered reports join every
-  host verdict with `unknown` (never publishing a forged `safe`).
+  when bound by a matching sibling `<report>.invocation.json` digest
+  (`report_sha256`, written by `quirin-audit` with the report) or by verified
+  `.qo` checkpoints recording every unit row; unbound or tampered reports join
+  every host verdict with `unknown` (never publishing a forged `safe`). Card
+  FQ-63 models the classification (`classifyHostTrust`), bound to Rust by
+  `crates/qcore-audit/tests/vectors/subcommand_host_report_trust.vectors.json`.
 * **Certificate replay**: a subcommand `safe` claim reaches `safe` only through
   a registry-issued `CoreCertificate` after digest binding, trusted-core replay,
   and exact obligation cover; missing certs or unrecognized schemas stay
@@ -64,6 +67,39 @@ def applyHostTrust (host : Verdict) (trust : HostTrust) : Verdict :=
   | .boundByInvocation | .boundByCheckpoint => host
   | .unbound | .tampered => Verdict.join host .unknown
 
+/-- What the sibling `<report>.invocation.json` says about the report's bytes
+(card FQ-63; Rust `InvocationEvidence`). -/
+inductive InvocationEvidence where
+  | absent
+  | unusable
+  | noDigest
+  | digestMatches
+  | digestDiffers
+  deriving DecidableEq, Repr
+
+/-- What the verified `--qo` checkpoints say about the report's unit rows
+(card FQ-63; Rust `CheckpointEvidence`). -/
+inductive CheckpointEvidence where
+  | noCheckpoints
+  | allRowsRecorded
+  | someRowUnrecorded
+  | someRowContradicted
+  deriving DecidableEq, Repr
+
+/-- A record that contradicts the report: an unusable or disagreeing
+invocation record, or a checkpoint recording one of its files by other rows. -/
+def contradicts (i : InvocationEvidence) (c : CheckpointEvidence) : Bool :=
+  i == .unusable || i == .digestDiffers || c == .someRowContradicted
+
+/-- The trust decision (Rust `classify_host_report_trust`): a contradiction is
+tampering; otherwise a matching invocation digest, or checkpoints recording
+every row, binds the report; anything else is unbound. -/
+def classifyHostTrust (i : InvocationEvidence) (c : CheckpointEvidence) : HostTrust :=
+  if contradicts i c then .tampered
+  else if i == .digestMatches then .boundByInvocation
+  else if c == .allRowsRecorded then .boundByCheckpoint
+  else .unbound
+
 /-- Outcome of inspecting a subcommand claim's certificate artifact. -/
 inductive CertReplay where
   | noCertificate
@@ -97,6 +133,43 @@ theorem bound_host_report_preserves_verdict (host : Verdict) :
     applyHostTrust host .boundByInvocation = host ∧
     applyHostTrust host .boundByCheckpoint = host := by
   cases host <;> simp [applyHostTrust]
+
+/-- A contradicting record always makes the report tampered. -/
+theorem contradiction_is_tampered (i : InvocationEvidence) (c : CheckpointEvidence)
+    (h : contradicts i c = true) :
+    classifyHostTrust i c = .tampered := by
+  simp [classifyHostTrust, h]
+
+/-- A bound class names its binding record, uncontradicted. -/
+theorem bound_requires_binding_record (i : InvocationEvidence) (c : CheckpointEvidence) :
+    (classifyHostTrust i c = .boundByInvocation →
+      i = .digestMatches ∧ contradicts i c = false) ∧
+    (classifyHostTrust i c = .boundByCheckpoint →
+      c = .allRowsRecorded ∧ contradicts i c = false) := by
+  cases i <;> cases c <;> decide
+
+/-- End to end: a host verdict reaches the published row as `safe` only when
+the host said `safe` and an uncontradicted invocation digest or full
+checkpoint row record binds the report. -/
+theorem safe_host_row_requires_binding (host : Verdict)
+    (i : InvocationEvidence) (c : CheckpointEvidence)
+    (h : applyHostTrust host (classifyHostTrust i c) = .safe) :
+    host = .safe ∧ contradicts i c = false ∧
+      (i = .digestMatches ∨ c = .allRowsRecorded) := by
+  cases host <;> cases i <;> cases c <;> revert h <;> decide
+
+/-- Without any binding record the report is never bound. -/
+theorem no_record_is_unbound :
+    classifyHostTrust .absent .noCheckpoints = .unbound ∧
+    classifyHostTrust .noDigest .noCheckpoints = .unbound ∧
+    classifyHostTrust .absent .someRowUnrecorded = .unbound := by
+  decide
+
+/-- Both bindings are reachable. -/
+theorem bindings_reachable :
+    classifyHostTrust .digestMatches .noCheckpoints = .boundByInvocation ∧
+    classifyHostTrust .absent .allRowsRecorded = .boundByCheckpoint := by
+  decide
 
 theorem unbound_or_refuted_cert_is_unknown :
     classifySafeClaim .digestMismatch = .unknown ∧

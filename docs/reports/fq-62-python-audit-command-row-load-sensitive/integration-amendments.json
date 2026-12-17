@@ -1,0 +1,17 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "PYTHON-AUDIT-COMMAND-ROW-LOAD-SENSITIVE",
+  "base": "04699617c",
+  "measured_tip": "2d3eb2e00",
+  "profiles": [],
+  "increment_paragraph": "**FQ-62 (`PYTHON-AUDIT-COMMAND-ROW-LOAD-SENSITIVE`)** (base `04699617c`, measured tip `2d3eb2e00`; [report](../../reports/fq-62-python-audit-command-row-load-sensitive/README.md)). `scripts/tests/test_check_lean_audits.py::test_every_audit_runs_once_with_the_sequential_command` now records each patched `run_step` call through a test-owned `threading.Lock`-guarded recorder instead of `unittest.mock`'s `call_args_list`, asserts that no `ThreadPoolExecutor` worker outlived `check_audits` and that no audit ran on the test thread, and prints the whole record on red; the worker count stays 4. The recorded hypothesis was refuted: Python 3.14.4's mock appends under `NonCallableMock._lock`, and 1,200,000 concurrent recordings lost none. The row was not reproduced in 10,056 base runs, under a cold `cargo test --workspace --no-run` and under 64 CPU burners on 32 CPUs, so it is not added to constraint 16's inventory. Three runner mutants (sequential path, a duplicated submission, no pool shutdown) turn the row red. Test-only: no verdict moves, no Lean change. Retires `PYTHON-AUDIT-COMMAND-ROW-LOAD-SENSITIVE`.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "PYTHON-AUDIT-COMMAND-ROW-LOAD-SENSITIVE",
+      "operation": "retire",
+      "why": "Discharged by FQ-62 (`2d3eb2e00`) on the follow-up's second arm: the assertion is thread-safe. The row records run_step calls in a test-owned Lock-guarded list (RecordingRunStep), checks no pool worker survives check_audits, asserts every audit ran off the test thread, and prints the record on red; jobs stays 4. The recorded mechanism was refuted: unittest.mock on Python 3.14.4 updates call_args_list under NonCallableMock._lock, and 300 trials of 8 threads x 500 calls at setswitchinterval(1e-6) lost no call. Deliberate load reproduced no red in 10,056 base runs (cold cargo test --workspace --no-run in the worktree; 64 CPU burners on 32 CPUs including a full scripts/tests discover), so the row is not listed under constraint 16. Mutants (sequential path, duplicated submission, missing pool shutdown) each turn the row red.",
+      "source": "docs/reports/fq-62-python-audit-command-row-load-sensitive/README.md"
+    }
+  ]
+}

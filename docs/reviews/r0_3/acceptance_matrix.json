@@ -6829,11 +6829,11 @@
   "note": "providers/ is a separate Cargo workspace, excluded from the core workspace; P01 verified empirically that the core workspace builds and passes its full suite with providers/ moved out of the tree."
  },
  "validation": {
-  "note": "Landing integrate/fq15 (FQ-56 narrowed, UNINIT-ARG-CENSUS, OUT-PARAM-ON-RETURN-INIT, OUT-PARAM-ON-RETURN-WRITERS-2, OUT-PARAM-UNCONDITIONAL-WRITERS). USER DECISIONS 2026-12-13/16: \"Use Claude subagents for the remaining cards up to 5 cards\"; \"Land it when the gate passes and clean up\"; \"Land 4, narrow FQ-56\"; \"Yup, we inject both two census and implementation cards to the current cycle. launch them.\" Merged with --no-ff onto main 21a264a5e; integration fixes 946e332d0 (one parameter takes one resource_written form) and 2e11d7902 (cmetrics contracts.lock pin union, contracts.py sync); read census refreshed in b9758c32f (51 units, 800 of 800). Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on 2e11d7902 (raw record private/fq15-gates/full/gate.json): Rust 11518 passed, 0 failed, 27 ignored; provider tests 228 passed, 0 failed, 1 ignored; provider fmt, Clippy, package build/verify exit 0; fmt, Clippy and both reevaluation examples exit 0; Lean 693 audits; Python 938 tests with the expected Lean-count matrix failure and test_the_census_covers_the_suite (51 unobserved over cap 50), the latter fixed by the census refresh; the suite was rerun on the records tip with QUIRIN_LANDING_GATE=1 after regenerating the matrix. land.py publish is owed.",
-  "workspace_tests": 11518,
-  "provider_tests": 228,
+  "note": "Landing integrate/fq16 (FQ-62, FQ-63, FQ-61, FQ-65, LOG-VSNPRINTF-OVERRUN-WITNESS). USER DIRECTION 2026-12-13: \"launch one card per remaining named follow-up\"; USER DECISION 2026-12-15: \"Yup, we inject both two census and implementation cards to the current cycle. launch them.\" Merged with --no-ff onto main 85a2d7578; conflicts only in the generated report index and count, regenerated; no integration fix commit. Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on 548ba39e8 (raw record private/fq16-gates/full/gate.json): Rust 801 units, 11537 passed, 0 failed, 27 ignored; fmt, Clippy, submodules and both reevaluation examples exit 0; Lean 695 audits; provider fmt, Clippy, package build/verify-all/verify exit 0; provider tests exit 101 with one failure, artifact_dependencies_are_only_schemas_and_serialization (providers/conformance/tests/packages.rs), caused by main's 85a2d7578 (providers depend on quirin-provider-plugin) and fixed on main by b8630d7a5, not by any fq16 card (none touches providers/); cargo stopped at that binary (17 binaries, 39 passed, 1 failed), so the later provider binaries did not run and provider_tests is that partial count; Python 938 tests with only the expected Lean-count matrix failure, rerun on the records tip with QUIRIN_LANDING_GATE=1 after regenerating the matrix. land.py publish is owed.",
+  "workspace_tests": 11537,
+  "provider_tests": 39,
   "python_evidence_validator_tests": 938,
-  "lean_audits": 693,
+  "lean_audits": 695,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -7204,6 +7204,7 @@
    "AuditNoBuildScope.lean",
    "AuditNonNullArgumentPremise.lean",
    "AuditNullConditional.lean",
+   "AuditNullConfigurationTravel.lean",
    "AuditNullCountGuard.lean",
    "AuditNullDeref.lean",
    "AuditNullDerefGrade.lean",
@@ -7339,6 +7340,7 @@
    "AuditRelationalPost.lean",
    "AuditRelationalRefusalLeak.lean",
    "AuditRelationalStoredReturnObjectType.lean",
+   "AuditReleaseSitePremises.lean",
    "AuditReleasedBindingCorrelation.lean",
    "AuditRemovedSelection.lean",
    "AuditRemovedSelectionSwitch.lean",
@@ -7533,9 +7535,9 @@
   "reevaluation_followup_exit": 0,
   "cargo_fmt": "clean",
   "cargo_clippy": "clean",
-  "standing_gate": "full landing gate on 2e11d7902 (base 56f0bf31b): Rust 11518 passed, 0 failed, 27 ignored; providers 228 passed, 1 ignored; Lean 693 audits; Python 938 with the expected Lean-count matrix failure and the read-census cap failure, rerun after the census refresh and matrix regeneration; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
+  "standing_gate": "full landing gate on 548ba39e8 (base 56f0bf31b): Rust 11537 passed, 0 failed, 27 ignored; providers exit 101 (39 passed, 1 failed in 17 binaries before cargo stopped; the failure is main's 85a2d7578, fixed on main by b8630d7a5); Lean 695 audits; Python 938 with the expected Lean-count matrix failure, rerun after matrix regeneration; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
   "full_language_conformance": false,
-  "measurement_provenance": "integrator_supplied (docs/reports/fq15-integration/integration/gate.json)"
+  "measurement_provenance": "integrator_supplied (docs/reports/fq16-integration/integration/gate.json)"
  },
  "named_followups": [
   {
@@ -7937,13 +7939,6 @@
    "recorded_by": "MUTEX-SHARE-CROSS-ARMS"
   },
   {
-   "id": "PYTHON-AUDIT-COMMAND-ROW-LOAD-SENSITIVE",
-   "title": "A Python audit-runner row was observed red once under concurrent cargo load and green otherwise",
-   "why": "Observed in wave 35 by card MUTEX-SHARE-CROSS-ARMS and recorded rather than absorbed. scripts/tests/test_check_lean_audits.py's test_every_audit_runs_once_with_the_sequential_command was RED once under `python3 -m unittest discover` while a full cargo test --workspace was compiling on the same host, and GREEN in isolation, GREEN in a paired run with the matrix tests, and GREEN on a repeat discover without that load - both facts recorded, per constraint 16's discipline for load-sensitive rows. It is NOT that card's code: the test builds its own TemporaryDirectory fixture of six Audit*.lean files and touches nothing the card changed, and the card's new audit file cannot reach it. Likely mechanism, stated as a HYPOTHESIS and not a measurement: check_audits calls the patched run_step from a four-worker ThreadPoolExecutor, and unittest.mock's call_args_list is not thread-safe, so concurrent recording can corrupt the list the assertion reads. Discharge: reproduce under deliberate load, and if confirmed either record the row in constraint 16's load-sensitive inventory (which today lists five Rust rows and no Python one) or make the assertion thread-safe. NOT a discharge: lowering the worker count to make the race less likely, which would hide the row rather than decide it.",
-   "source": "docs/reports/archive/language-and-tooling/mutex-share-cross-arms/README.md",
-   "recorded_by": "MUTEX-SHARE-CROSS-ARMS"
-  },
-  {
    "id": "JOINED-PROVENANCE-CYCLE-SITES",
    "title": "A resource site created inside a loop derives no conditional-provenance fact, by a deliberate restriction that is a measured boundary rather than a limitation anyone has tried to lift",
    "why": "Card JOINED-PROVENANCE-CYCLES (wave 35) extended the conditional-provenance relation from acyclic CFGs to cyclic ones by a greatest fixed point, but admits facts only for sites whose creating node lies on no cycle: a site created inside a loop stands for one abstract resource per SITE and not per dynamic object, so a per-site identity fact would not be a statement about one of them and settling its disposition could discharge an object a later iteration replaced. The restriction is driven non-vacuously by legacy_joined_provenance::tests::a_site_created_inside_the_cycle_derives_nothing and by the mutation that deletes it. Discharge: supply a per-iteration object identity, or prove the site's abstract resource may be treated as one object across iterations, then re-measure populations 2 and 3 (74/419 and 67/354 functions/leaves at this card's base). RE-READ by CG27-LOOPS-RECURSION-BUDGETS (gateway rule 11x): unchanged and not lifted. Since CG04-LOOP-SITE-GENERATIONS (rule 11a) the custody flow does carry a per-iteration identity (current / previous / older generations), which is the first half of this entry's DISCHARGE; the provenance pre-pass still names a site, not a generation, so a fact on a site created inside a loop would have to be keyed to the current generation and invalidated at the shift. Not attempted here: the soundness change is the pre-pass's and needs its own Lean parity and re-measure.",
@@ -8170,13 +8165,6 @@
    "id": "JPC-CONSUMPTION-ONLY-IN-EXIT-CUSTODY",
    "title": "A cyclic-derived fact is consumed only through exit custody in tests and never at all on the corpus",
    "why": "MEASURED, both halves. The consumption chain is real and verdict-bearing: legacy_c.rs:6224 derive -> :6250 release_site -> :6263 finish_release, which at legacy_joined_provenance.rs:388-389 inserts RELEASED and clears unresolved_effect_sites, both then read by report_leaks (legacy_c.rs:7945), site_disposition (:5919), observe_exit (:5950) and W4 at legacy_summary.rs:705. The test a_cycle_beside_an_off_cycle_acquisition_still_settles_the_release (crates/qcore-c-gateway/tests/unit/legacy_c.rs:1693) drives it, and the card's own logs/mutations.txt shows three separate mutations turn it red, so it is non-vacuous. BUT the assertions are only on exit-site disposition (Released present, Mixed absent), i.e. the ExitCustody/W4-summary channel; no test drives a cyclic CFG to a changed diagnostic, leak row or function status, and on the pinned corpus the release_site gate passes 0 times in 14 so nothing is consumed there at all. DISCHARGE: a test in which a cyclic body's settled release changes a derived parameter mode at legacy_summary.rs:705 or an ExitCustody a caller reads, or an explicit statement that this route's consumption channel is exit custody only.",
-   "source": "docs/reports/archive/language-and-tooling/stability-reeval-2/README.md",
-   "recorded_by": "STABILITY-REEVAL-2"
-  },
-  {
-   "id": "RELEASE-SITE-PREMISES-PARTIALLY-INSTRUMENTED",
-   "title": "release_site has seven refusal disjuncts and the published census counts three; the other four have never been instrumented",
-   "why": "crates/qcore-c-gateway/src/legacy_joined_provenance.rs:358-364 is a seven-way disjunction: not_named_by_facts (:358), not_live (:359), nullable_site (:360), unresolved_effect (:361), contained (:362), field_links (:363), conditional_replacements (:364). The published census (report :237-242) counts three - not_named_by_facts 14/14, nullable_site 14/14, unresolved_effect 5/14. The disjuncts at :362-364 have never been the blocker at any corpus site and were never instrumented. This becomes load-bearing immediately: the queued JOINED-PROVENANCE-CALL-FRAMES removes :358 at some subset of the 14, after which :359-364 are the live gate, and a post-card census could not distinguish 'now blocked by contained' from 'still blocked by naming'. A PREDICTION THE CARD SHOULD COMMIT TO BEFORE MEASURING: because nullable_site is independently universal at 14/14, CALL-FRAMES alone moves ZERO corpus sites however perfectly it attributes the naming loss; its payoff is conditional on JOINED-PROVENANCE-RELEASE-NULLABLE landing too. DISCHARGE: publish a seven-way census at the next gateway arbiter, and a direct release_site unit test on a hand-built AbstractState for each of :362, :363 and :364, since no corpus path reaches them.",
    "source": "docs/reports/archive/language-and-tooling/stability-reeval-2/README.md",
    "recorded_by": "STABILITY-REEVAL-2"
   },
@@ -10212,13 +10200,6 @@
    "recorded_by": "W45-AUDIT-SUBCOMMAND-PLUGINS"
   },
   {
-   "id": "W45-SUBCOMMAND-HOST-REPORT-TRUST",
-   "title": "Host verdicts a subcommand run joins are read from `--audit-report` as given",
-   "why": "W45-AUDIT-SUBCOMMAND-PLUGINS joins each plugin row with the host verdict it reads from the `--audit-report` JSON (`qcore_audit::subcommand_plugins::host_verdicts`). The file's SHA-256 is recorded in the invocation provenance, but nothing checks that `quirin-audit` produced it, for example against a verified `.qo` checkpoint's identity or the report's own invocation record. So a hand-edited report can supply a host `Safe` that the published row repeats. This is input trust, not a plugin raising a verdict: the firewall still keeps every plugin claim at or below its checked value. Recorded by the integrator. DISCHARGE: host verdicts are accepted only from a report bound to a verified audit identity (a `.qo` identity section or a matching `<report>.invocation.json` digest chain), and an unbound report makes every joined row Unknown, with a named reason and controls for a tampered report, an unbound report and a bound one.",
-   "source": "docs/reports/archive/waves-40-47/w45-audit-subcommand-plugins/README.md",
-   "recorded_by": "W45-AUDIT-SUBCOMMAND-PLUGINS integration"
-  },
-  {
    "id": "GATEWAY-W45-REFUSAL-ARMS-UNREACHED",
    "title": "Wave-45 gateway refusal arms that no fixture drives (10d, 10e, 5l) and one test whose premise drifted",
    "why": "Arm table in STABILITY-REEVAL-5's report section 2.3, attributed to its gateway sub-audit and spot-checked (PATH_BOUND at legacy_counted_users.rs:1003-1004 has no test naming it). Undriven by message: 10e 'unattributed counted-user operation' (:1311, :1418), 'an exit no clause covers' (:1692, :1703), clauses 'this position does not apply' (:654), 'recursive call' (:669), 'verified through itself' (:507), PATH_BOUND (:1004), 'a direct counter write' (:1187), the jump/label/switch/unbalanced arms (:877-949, only `for` unit-tested); 10d 'projection cannot name' (legacy_container_publication.rs:487-498) and the four container-effect guards on borrowed-identity routes (neutral_position.rs:376, variadic_nested.rs:213, legacy_condition_desugar.rs:430,443, legacy_c.rs:6411); 5l checked-spec Unreadable (legacy_checked_spec.rs:56). All fail closed by reading; deleting any turns no test red. tests/refused_call_hand_on.rs:113 is named a local-container case but its refusal comes from nullability. DISCHARGE: one fixture per arm asserting its reason text, and the :113 test renamed or re-aimed.",
@@ -12143,8 +12124,8 @@
   {
    "id": "NULL-SYSTEM-CONFIGURATION-AMBIGUITY",
    "title": "On the system route every definition is analysed in two configurations, so 129 names export nothing for cross-unit travel",
-   "why": "Measured by NULL-CANDIDATE-TRIAGE (gateway rules 14r-14w; corpus 66910c10, run a4, binary 81c61ca8; custody byte-identical 915 / 9 / 3,910 ded14632, null 1,115 / 1,421 Safe, 2,363 Unknown, 22 provisional Unsafe with 33 findings; candidates 12,809 = 10,907 on the functions' own checks + 1,902 on travelled caller checks): rule 14v exports a definition only when exactly one analysed unit defines it; the system route analyses its files in two configurations, so 129 names count as defined twice (3 exported, 2 caller checks added). DISCHARGE: identify a definition across configurations by its source identity (same file and body digest), and travel only when every configuration's summary agrees, measured on the system route.",
-   "source": "docs/reports/null-candidate-triage/README.md",
+   "why": "Measured by NULL-CANDIDATE-TRIAGE (gateway rules 14r-14w; corpus 66910c10, run a4, binary 81c61ca8; custody byte-identical 915 / 9 / 3,910 ded14632, null 1,115 / 1,421 Safe, 2,363 Unknown, 22 provisional Unsafe with 33 findings; candidates 12,809 = 10,907 on the functions' own checks + 1,902 on travelled caller checks): rule 14v exports a definition only when exactly one analysed unit defines it; the system route analyses its files in two configurations, so 129 names count as defined twice (3 exported, 2 caller checks added). DISCHARGE: identify a definition across configurations by its source identity (same file and body digest), and travel only when every configuration's summary agrees, measured on the system route. Measured by NULL-CANDIDATE-TRIAGE (gateway rules 14r-14w; corpus 66910c10, run a4, binary 81c61ca8): rule 14v exported a definition only when exactly one analysed unit defines it, so on the system route (each file in a static and a shared configuration) 129 names counted as defined twice (3 exported, 2 caller checks added). FQ-61 implemented the DISCHARGE: an export now carries its body digest (`body_sha256`), a name whose definitions are all external with one source identity (library, file, body digest) and one summary travels (`travel_export`, Lean `QCore.NullConfigurationTravel`), and each configuration's unit owns its own rows. Its measurement did not run: the shared audit queue never admitted it in 1 h 56 min. REMAINING: measure the system route and the tail-pause slice at base and tip, one audit slot at a time (docs/reports/fq-61-null-system-configuration-ambiguity/scripts/serial.py and compare.py). Attribute every moved or content-changed null row to a configured export (`travel.exported_from_several_configurations`) or to the per-configuration row pairing, and record how many of the 129 names still export nothing because their configurations' summaries or digests differ.",
+   "source": "docs/reports/null-candidate-triage/README.md, docs/reports/fq-61-null-system-configuration-ambiguity/README.md",
    "recorded_by": "NULL-CANDIDATE-TRIAGE"
   },
   {
@@ -15359,6 +15340,27 @@
    "why": "Registered by OUT-PARAM-UNCONDITIONAL-WRITERS. `resource_written(p)` is trusted the way a declared custody contract is: its author cites every return path, and the declaration is pinned against the defining bodies' hashes (quirin-audit pin; the LuaJIT pins now carry 26af7778b identities only, their 1a9b0d532 identities voided by the text change). In a unit that defines the function (src/flb_input_chunk.c defines flb_input_chunk_get_tag), no analysis confirms that every return path stores through `p`, and `custody_projection` drops the clause from the derived-summary comparison. DISCHARGE: in a defining unit, withdraw the clause (fail closed to the observation) unless every return path of the body stores through `p` (directly or through another written position), with Lean parity and controls.",
    "source": "docs/reports/out-param-unconditional-writers/README.md",
    "recorded_by": "OUT-PARAM-UNCONDITIONAL-WRITERS"
+  },
+  {
+   "id": "HOST-REPORT-AUTHENTICATION",
+   "title": "Host-report bindings are integrity records, not authentication",
+   "why": "FQ-63 binds a subcommand's --audit-report to the report_sha256 of its sibling <report>.invocation.json or to verified --qo checkpoint rows (qcore_audit::subcommand_plugins::verify_host_report_trust). Both are digests their writer computes, not signatures: a report edited without its record is Tampered or Unbound, but a report rewritten together with a recomputed invocation record, or with a re-sealed .qo, binds and its host Safe is joined. The gate-time plan's R10 (CORPUS-ROUTES-OUT-OF-HOST) reads the trust requirement as authenticated host report bindings. DISCHARGE: a host verdict is accepted only from a report whose binding is authenticated (a signing key or trusted store the subcommand checks, design decision), with controls for a re-sealed forged report and a genuine one; or a measured statement that the threat model excludes a forger who rewrites both records, recorded in docs/development/audit-subcommand-plugins.md.",
+   "source": "docs/reports/fq-63-w45-subcommand-host-report-trust/README.md",
+   "recorded_by": "FQ-63"
+  },
+  {
+   "id": "SUBCOMMAND-HOST-REPORT-SCOPE",
+   "title": "A subcommand join over a bound host report keeps none of its scope",
+   "why": "STABILITY-REEVAL-5 section 3.2 proposed widening W45-SUBCOMMAND-HOST-REPORT-TRUST (never applied): a host report that covers a subset of units still yields an aggregate subcommand verdict over that subset, and the joined rows carry none of the host's semantic profile, scope or assumptions (the AGENTS.md verdict tuple). FQ-63 binds the report's provenance only and does not address either. DISCHARGE: the subcommand record carries the host report's verdict tuple (profile, scope, bounds, assumptions, evidence version) and its unit coverage, and an aggregate over a partial host report names its scope or is Unknown, with controls for a subset report and a whole one.",
+   "source": "docs/reports/fq-63-w45-subcommand-host-report-trust/README.md",
+   "recorded_by": "FQ-63"
+  },
+  {
+   "id": "LOG-VSNPRINTF-RET-OVERRUN-ROUTE",
+   "title": "The FixedArrayWrite route cannot carry the cmetrics/ctraces log buffer overrun to Unsafe",
+   "why": "Card LOG-VSNPRINTF-OVERRUN-WITNESS (native witness; Fluent Bit 26af7778b). The Unknown FixedArrayWrite rows for cmt_log_print (lib/cmetrics/src/cmt_log.c:52) and ctr_log_print (lib/ctraces/src/ctr_log.c:49) report bounds-range-not-contained (index buf[0..2^31] of a 256-byte array). ASan confirms the real out-of-bounds WRITE of size 1 at buf[ret] when vsnprintf's would-be return is >= 256 and log_cb is set. Moving either row to Unsafe on this route needs analyser code: (1) model vsnprintf's C99 return as the would-be length (unbounded by the size argument) so ret is known to reach up to INT_MAX, and (2) a custody/reachability link from a caller whose format arguments can exceed 255 bytes (the decoded-metric-name %s_%s_%s sites: cmt_counter.c:110/128/147/154/173, cmt_gauge.c:102/120/137/154/171, cmt_untyped.c:109, cmt_summary.c:281, fed from cmt_decode_prometheus_remote_write.c:782/801, cmt_decode_opentelemetry.c:1644/1688, cmt_decode_prometheus.c:324). Even with both, the reachable precondition requires log_cb != NULL, which is provably always NULL in Fluent Bit (struct cmt/ctrace are calloc-zeroed and log_cb is never assigned in cmetrics, ctraces or Fluent Bit core), so the sound verdict for the Fluent Bit artifact stays Unknown. DISCHARGE: either land the vsnprintf-return model and caller-reachability witness on the FixedArrayWrite route (with Lean parity) and re-measure these two rows, recording why they stay Unknown for Fluent Bit absent a log_cb setter; or a recorded decision that the route is closed because log_cb is never set. Not an upstream report.",
+   "source": "docs/reports/log-vsnprintf-overrun-witness/README.md",
+   "recorded_by": "LOG-VSNPRINTF-OVERRUN-WITNESS"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."
