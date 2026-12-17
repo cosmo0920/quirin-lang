@@ -171,4 +171,26 @@ Nothing remains of this follow-up, and no new follow-up is registered.
 
 ## Gate
 
-The scoped card gate (`scripts/gate_scope.py --base ab2109b6f`) runs on the committed tip; its table follows in a records-only commit.
+The scoped card gate is `scripts/gate_scope.py --base ab2109b6f`, run on
+`b06f8cd42` through `env.sh`, with logs in the worktree's `private/gate/`.
+
+| Step | Exit | Counts |
+|---|---|---|
+| submodules | 0 | |
+| fmt | 0 | |
+| clippy (`-D warnings`) | 0 | |
+| lean (scoped: `QCore.LoopOwner`, `QCore.LoopOwnerCoroPlugin`, `AuditLoopOwner.lean`) | 0 | 2 targets built, 1 audit |
+| python | 0 | 938 tests OK |
+| rust-suite | **not run** | still queued after more than 1 h in the shared slot queue (position 3, behind two other cards' suites and an audit `prepare`); the gate was stopped under the brief's one-hour rule |
+| probes | not run | they follow the rust-suite |
+
+Run separately:
+
+| Command | Exit | Counts |
+|---|---|---|
+| `gate_slot.py lean -- check_lean_audits.py` | 0 | 693 Lean audits passed |
+| `cargo test -p quirin-source-analysis --test loop_owner_coroutine --test loop_owner_predefined_macros --test loop_owner_instance_flow --test loop_owner_holder_region --test loop_owner_census` (build lane) | 0 | 12 / 22 / 23 / 16 / 11 tests passed |
+| Windows clippy (`--target x86_64-pc-windows-msvc`, `-p qcore-c-gateway -p quirin-source-analysis --all-targets -D warnings`) | 0 | |
+| LLP64 fixture scan over the changed crate files | 0 | 0 counted |
+| `apply_amendments.py --check` | 0 | |
+| `check_report_hygiene.py` | 0 | |
