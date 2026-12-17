@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/fq18 (FQ-74, FQ-71, FQ-67, FQ-70, FQ-73, FIX-SCALAR-FLAG-LOOP-REPLAY). USER DIRECTION 2026-12-13: \"launch one card per remaining named follow-up\". Merged with --no-ff onto main 482b74789; conflicts only in generated indexes and appended adversarial_never_safe.json cases (merged by id; 67 at the card bases, 71 on main, 78 after); no integration fix commit. Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on d3a88d86e (raw record private/fq18-gates/full/gate.json): Rust 807 units, 11591 passed, 0 failed, 27 ignored; fmt, Clippy, submodules and both reevaluation examples exit 0; Lean 698 audits; provider fmt, Clippy, package build/verify-all/verify exit 0; provider tests 231 passed, 0 failed, 1 ignored (82 summaries); Python 938 tests with only the expected Lean-count matrix failure, rerun on the records tip with QUIRIN_LANDING_GATE=1 after regenerating the matrix. FQ-73's and FQ-67's card gates did not complete rust-suite/provider-test (slot queue) and FQ-67/FQ-70/FQ-74 card gates had only pre-existing or self-fixed failures, all covered by this gate. Another card (FQ-84) ran about 96 busy-loop load-test processes during this gate; it passed regardless. land.py publish is owed.",
+  "workspace_tests": 11591,
+  "provider_tests": 231,
+  "python_evidence_validator_tests": 938,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate on d3a88d86e (base 56f0bf31b): Rust 11591 passed, 0 failed, 27 ignored; providers 231 passed, 0 failed, 1 ignored; Lean 698 audits; Python 938 with the expected Lean-count matrix failure, rerun after matrix regeneration; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 698
+}
