@@ -163,7 +163,33 @@ than closing it.
 
 ## Gate
 
-GATE_TABLE
+Scoped card gate, run with `sh <abs>/private/toolchain/env.sh python3
+scripts/gate_scope.py --base 482b74789 --out private/gate` on tip
+`1a06f61f2`. That tip carries the code of `c2447499e`; the later commits
+change only docs. Exit 0, 7 steps passed. The record is
+[`gate/gate.json`](gate/gate.json), and the Clang recording sits beside it.
+The diff reaches `qcore-c-gateway` as a whole, so the rust suite is the
+whole suite.
+
+| Step | Exit | Counts |
+|---|---|---|
+| submodules | 0 | 1 submodule |
+| fmt | 0 | |
+| clippy | 0 | |
+| python | 0 | 938 tests, 0 skipped |
+| rust-suite | 0 | 803 units, 849 summaries; 11563 passed, 0 failed, 27 ignored (2530 s) |
+| probe-reevaluation_probe | 0 | |
+| probe-reevaluation_followup | 0 | |
+| lean | not selected | no `proof/` change |
+
+Two earlier attempts are discarded as validation evidence. Their logs are
+kept under `private/` in the worktree:
+
+- Attempt 1 refused at once because the out directory already existed.
+- Attempt 2 failed rust-suite and both probes with E0464 (duplicate
+  `.rlib`/`.so` candidates). Its `target/` was left in a bad state after the
+  card built `bf3bc6e91` into this worktree's shared `target/` to confirm the
+  parent. The card deleted its own `target/` and reran.
 
 ## Follow-ons
 
