@@ -912,6 +912,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-80-std-buffer-extent-refusal-cost](fq-80-std-buffer-extent-refusal-cost/README.md) | FQ-80: STD-BUFFER-EXTENT-REFUSAL-COST |
 
+| [fq-81-w48-qr-extern-route-unread-record-declar](fq-81-w48-qr-extern-route-unread-record-declar/README.md) | FQ-81 (`W48-QR-EXTERN-ROUTE-UNREAD-RECORD-DECLARATION`): every route reads or refuses a record declaration |
+
 | [fq-83-connect-sdk-load-path-dependencies](fq-83-connect-sdk-load-path-dependencies/README.md) | FQ-83: CONNECT-SDK-LOAD-PATH-DEPENDENCIES |
 
 | [fq-84-verifier-host-early-arm-overload](fq-84-verifier-host-early-arm-overload/README.md) | FQ-84: VERIFIER-HOST-EARLY-ARM-OVERLOAD |

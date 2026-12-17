@@ -866,7 +866,17 @@ tag (`Owned`, `Borrow`, `Quant`, `AccessQuant`, `Result`, `Task`, `Mutex`,
     `Q051`, `source.event.v1` `Q058`, `source.string.v1` `Q068`,
     `source.socket.v1` `Q080`, `source.http.v1` `Q090`) explicitly refuses
     additional unmodeled source functions rather than silently ignoring their
-    signatures and bodies (`W48-QR-SCALAR-TYPES-R2`).
+    signatures and bodies (`W48-QR-SCALAR-TYPES-R2`); and
+  - Every source route either parses and checks every record type declaration
+    (the field-footprint, scoped-task, record-carrying scalar-call, `std.rc`
+    and buffer routes) or refuses a module declaring one at its own code after
+    its lowering admits it — `source.extern-call.v1` `Q026`,
+    `source.std-io-extern.v1` `Q043`, `source.event.v1` `Q058`,
+    `source.string.v1` `Q068`, `source.socket.v1` `Q080` and
+    `source.resource-calls.v1` `Q020` admitted such a declaration unread before
+    card `W48-QR-EXTERN-ROUTE-UNREAD-RECORD-DECLARATION`; a module the route
+    refused keeps its refusal (Lean `QCore.RouteSelection`,
+    `record_admitted_only_where_read`).
 
 ### Normative Conformance Rules
 
@@ -4180,7 +4190,7 @@ Emitted by `qcore-frontend` and `qcore-verification::driver` for calls to declar
   * **Explicit error-arm cleanup dispositions (`EXTERN-ERR-REL`):** Refuses if (1) any resource live at the raise is left unreleased (abandonment), (2) a disposition itself acquires or stores custody, (3) a disposition discharges anything other than **exactly one** live identity on the arm, (4) dispositions are written in any order other than **strict reverse acquisition order (LIFO)**, or (5) a disposition's derived effect row is not admitted by the entry's declared `effects { … }` row.
   * **Local `let` and `succeeds` outcome forms (`EXTERN-SCALAR-LITERAL`, `STD-IO-COMPOSE`, `W48-QR-FLOATING-POINT`, `W48-QR-USABLE-RECORDS`):** Refuses any `let` that is neither an acquisition adapter, a custody-free scalar/record call binding (whose optional `succeeds LITERAL` tail causes emitted C to compare the runtime return value and exit `70` on mismatch; integer vs. float literal kind must match), nor a literal/value binding (`let NAME = LITERAL;` derives zero effects and opens zero obligations). On `source.ffi.v1`, also refuses writing `succeeds` on a `.qr` helper call or returning a mismatched type from a `.qr` helper.
 * **`Q026` — Unsupported call context, `.qr` FFI helper limits, or local-kind collision backstop:**
-  * Extern call written inside a nested block, a non-entry function, or a parameterized entry; or an unmodeled declaration/statement on `source.ffi.v1`.
+  * Extern call written inside a nested block, a non-entry function, or a parameterized entry; or an unmodeled declaration/statement on `source.ffi.v1`; or a record type declaration on `source.extern-call.v1`, which models no record (`W48-QR-EXTERN-ROUTE-UNREAD-RECORD-DECLARATION`).
   * **`.qr` FFI helper rules (`W48-QR-USABLE-RECORDS`):** Uncalled helper function, recursive helper call cycle, call chain deeper than 16, or helper parameter other than a scalar or record passed by value.
   * *Fail-closed backstop (`PIPE-SCALAR-RESULT`):* Local `let` shadowing a live resource binding with a scalar or vice versa (unreachable from source because `NameResolution` `Q012` rejects duplicate local bindings first).
 * **`Q027` — Disagreement between declared input and checked artifact:** Source `extern fn` signature disagrees with its selected `.qv` contract, called `extern fn` carries an inline `contract { … }` block, contract selection no longer reproduces its source digests, or published certificate fails independent rederivation.
