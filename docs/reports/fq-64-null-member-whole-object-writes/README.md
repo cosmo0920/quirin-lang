@@ -3,7 +3,9 @@
 Card **FQ-64**, follow-up `NULL-MEMBER-WHOLE-OBJECT-WRITES` (recorded by
 NULL-MEMBER-INVARIANT-SCOPE; triage FT-3, effort S, gateway). Base
 `04699617c`, branch `card/fq-64-null-member-whole-object-writes`. Commits:
-implementation `e4fdd84d7`, prediction `c00c4b430`, records (this report).
+implementation `e4fdd84d7`, prediction `c00c4b430`, verdict lock `ccb0c9fae`,
+evidence fix `87061cd6c` (found by the measurement, below), records (this
+report).
 
 ## Increment paragraph
 
@@ -85,6 +87,8 @@ as rule 14x does:
   - `untyped_writes` builds the sized section.
   - Three tests: the vector binding, the withdrawal and demotion, and the
     sizing that moves nothing.
+- `crates/qcore-audit/src/projection.rs`: the unit's null evidence
+  carries `untyped_whole_object_writes` when non-empty.
 - `crates/qcore-audit/src/null_fold.rs`: `whole_object_stores` on a member
   record (when non-zero) and the `untyped_whole_object_writes` section
   (when present).
@@ -93,8 +97,13 @@ as rule 14x does:
   `duplicate_mod`). This is a visibility change only.
 - `crates/qcore-audit/tests/vectors/null_member_whole_object.vectors.json`
   (new, 60 rows): every clause, kind, outcome and reliance, single-sourced.
-- `crates/qcore-c-gateway/tests/null_member_whole_object.rs` (new, 5 tests;
-  see Controls).
+- `crates/qcore-c-gateway/tests/null_member_whole_object.rs` (new, 5 tests
+  and the verdict-lock test; see Controls) and its lock
+  `crates/qcore-c-gateway/tests/locks/null_member_whole_object.verdicts.lock`
+  (7 cases: each fixture function's per-unit null row, with the unit's
+  store and sized records as diagnostics; the run fold's demotion is not a
+  per-unit verdict, so `read` is per-unit `Safe` beside a recorded
+  whole-object store).
 - `proof/QCore/NullMemberWholeObject.lean`,
   `proof/AuditNullMemberWholeObject.lean` (new), and the generated
   `proof/QCore/Vectors/NullMemberWholeObjectVectors.lean`, `proof/QCore.lean`.
@@ -173,7 +182,53 @@ above is that shape's control.
 
 ## Measurement
 
-MEASUREMENT
+Pinned corpus route (eight-home, 66910c10), the only live route that
+analyses librdkafka's internals, where all five rule 14t declarations and
+the stable `rkb_rk` live. Script: [`scripts/measure.sh`](scripts/measure.sh),
+comparison [`scripts/null_compare.py`](scripts/null_compare.py), compact
+result with raw digests: [measurement.json](measurement.json). Raw runs:
+`private/fq64/measure/` (base) and `private/fq64/measure-2/` (tip).
+
+- **Sides.** Both sides are `git archive` snapshot directories: base
+  `04699617c`, tip `87061cd6c`. Each built its own release `quirin-audit`
+  and ran `providers/package.py checkers`. They were compared by `quirin-audit
+  measure --declared PREDICTION.md` with `--mirror never`: the live compile
+  databases already spell the canonical inputs, and this host refuses the
+  `rev:` sides' user namespaces.
+- **Audit slots.** The plugin queues both sides' routes at once. That would
+  have held two audit slots, so the tip's queued route was stopped and the
+  base route completed. The tip was then measured against it
+  (`--side base=run:...`).
+- **Prediction: `match`.** No custody row, unit or status moved (status
+  deltas 0, 0 content changes, 0 unmatched, 185 components). Corpus row
+  statuses are 1,158 Safe / 38 Pending / 3,614 Unknown / 24 Unsafe on both
+  sides.
+- **Null property: no move.** The 4,921 rows are 2,564 Safe, 2,326 Unknown
+  and 31 Unsafe on both sides, with 0 moves. Every row's `null` record is
+  equal: only environment digests differ. `member_declarations` and
+  `stable_declarations` are identical, and nothing is withdrawn on either
+  side. No rule 14t member records a whole-object store, as predicted: the
+  source has none of the five records written whole.
+- **Sized untyped writes.** **305** records in **65 units**. By callee:
+  `memcpy` 300, `memset` 3, `memmove` 2. By destination: `char *` 151,
+  `void *` 137, `uint8_t *` 8, `unsigned char *` 8, `xxh_u8 *` 1. All 50
+  listed sites are librdkafka units. Header-inline helpers such as
+  `rd_memdup`, `rd_strlcpy` and `rd_tmpabuf_write0` repeat in every unit
+  that includes them, so these are per-unit records, not distinct source
+  sites. The fold does not split the count by library. The null-analysed
+  libraries on this route are librdkafka (3,556 rows), cmetrics (540),
+  monkey-libevent (359), ctraces (274), chunkio (126) and
+  fluent-bit-chunk (66). The prediction of a Fluent Bit share is therefore
+  not borne out on this route, because its plugin-instance units are not
+  null-analysed here. These writes are the size of the premise both
+  declarations keep.
+- **Finding, fixed in `87061cd6c`.** The first tip run (`e4fdd84d7`,
+  `private/fq64/measure-2-e4fdd84d7/`) wrote a null summary byte-identical
+  to base's. The fold's sized section was missing because
+  `qcore-audit/src/projection.rs` builds each unit's null evidence from
+  named fields and did not pass the new one. The rows were equal and the
+  prediction matched there too. The fix passes the field when non-empty, and
+  the tip above is measured after it.
 
 ## What stays open
 
@@ -198,4 +253,37 @@ row).
 
 ## Gate
 
-GATE
+Scoped card gate on the code tip `87061cd6c` (`gate.json` head),
+`sh private/toolchain/env.sh python3 scripts/gate_scope.py --base
+04699617c --out private/gate`, exit **0** (log `private/fq64/gate3.log`,
+steps `private/gate/`):
+
+| Step | Exit | Counts |
+| --- | ---: | --- |
+| submodules | 0 | 1 |
+| `cargo fmt --check` | 0 | |
+| `cargo clippy --all-targets -D warnings` | 0 | |
+| Lean (`check_lean_audits.py`, all: a proof root changed) | 0 | **694** audits |
+| Python suite | 0 | 938 tests |
+| rust suite (`run_test_binaries.py`) | 0 | 802 units, **11,528 passed, 0 failed**, 27 ignored, 152 filtered; 19,060 s including the audit-slot queue |
+| `reevaluation_probe`, `reevaluation_followup` | 0, 0 | |
+
+Also run:
+
+- Windows-target `cargo clippy --target x86_64-pc-windows-msvc -p
+  qcore-c-gateway -p qcore-audit --all-targets -- -D warnings`: exit 0
+  (`private/fq64/win-clippy2.log`).
+- `gateway_verdicts.py check --base 04699617c`: OK, 56 locks.
+- `apply_amendments.py --check`: exit 0.
+- LLP64 fixture scan over the diff: 0 found.
+- `check_report_hygiene.py`: pass.
+
+Earlier attempts:
+
+- `private/gate-1/` (on `845158b59`) failed only its Python step. The
+  new suite had no verdict lock (3 `test_gateway_verdicts` failures). Its
+  rust suite passed (11,526).
+- `private/gate-2/` (on `ccb0c9fae`, with the lock) passed every step
+  (11,528 passed). Its rust suite waited about 5.5 h in the audit queue,
+  behind this card's own base corpus route. It is superseded by the run
+  above, because `87061cd6c` changed `projection.rs`.
