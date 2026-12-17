@@ -20,11 +20,18 @@
 //!
 //! The fixture declarations are trusted test assumptions, not library facts.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+
+#[path = "support/decision_vectors.rs"]
+mod decision_vectors;
 
 use qcore_c_gateway::legacy_c::C11TranslationUnit;
 use qcore_c_gateway::null_deref::{NullFunctionRow, NullUnitReport, analyze_null_c11};
 use qcore_contract::bounds_contract::{BoundsContracts, load_bounds_contract_sources};
+use qcore_core::null_deref::{Nullness, Proof, Source};
+use qcore_core::null_member_scope::{
+    CopyEvent, CopyLink, copy_fact_for_path, copy_link_after, join_copy_links,
+};
 use qcore_schemas::contract::ResourceContracts;
 
 const DECLARATIONS: &str = "\
@@ -320,4 +327,204 @@ fn the_new_clauses_are_checked_by_the_loader() {
     .expect("loads");
     assert!(loaded.for_bounds().functions.is_empty());
     assert_eq!(loaded.null_declarations().count(), 1);
+}
+
+/// Card FQ-79 (NULL-MEMBER-COPY-TEST-PATH): the outcome of the caller's
+/// `call-precondition` check of `s->next` at `scoped` in `function`.
+fn scope_check<'a>(unit: &'a NullUnitReport, function: &str) -> (&'a str, Vec<String>) {
+    let row = row(unit, function);
+    let check = row
+        .checks
+        .iter()
+        .find(|c| c.kind == "call-precondition" && c.subject.starts_with("s->next at `scoped`"))
+        .unwrap_or_else(|| panic!("the scope check of {function}: {row:#?}"));
+    (check.outcome, check.proofs.clone())
+}
+
+/// Card FQ-79: the Fluent Bit shape (`p = ins->p; if (!p) continue;
+/// flb_input_instance_pre_run(ins, config);`): a tested copy of the member
+/// decides the path at the scope-entry call, as an assignment and as a
+/// declaration, with no stable member.
+#[test]
+fn a_tested_copy_of_the_member_discharges_the_scope_check() {
+    if !clang_available() {
+        return;
+    }
+    let source = "int scoped(struct S *s) { if (!s) return 0; return s->next->a; }\n\
+                  int assigned(struct S *s) { struct S *n; if (!s) return 0; n = s->next; if (!n) return 0; return scoped(s); }\n\
+                  int declared(struct S *s) { if (!s) return 0; struct S *n = s->next; if (n == 0) return 0; return scoped(s); }\n\
+                  int dereferenced(struct S *s) { if (!s) return 0; struct S *n = s->next; if (!n) return 0; int a = n->a; return a + scoped(s); }\n\
+                  int looped(struct S **v, int k) { int r = 0; if (!v) return 0; for (int i = 0; i < k; i++) { struct S *s = v[i]; struct S *n; if (!s) continue; n = s->next; if (!n) continue; r += scoped(s); } return r; }";
+    let unit = report(
+        source,
+        &["scoped", "assigned", "declared", "dereferenced", "looped"],
+        Some(SCOPE_ONLY),
+    );
+    for function in ["assigned", "declared", "dereferenced", "looped"] {
+        let (outcome, proofs) = scope_check(&unit, function);
+        assert_eq!(outcome, "proved", "{function}: {proofs:?}");
+        // No stable member: the fact rests on no declaration.
+        assert!(
+            !proofs.iter().any(|p| p.contains("stable:")),
+            "{function}: {proofs:?}"
+        );
+        assert!(
+            !row(&unit, function)
+                .contract_dependencies
+                .iter()
+                .any(|d| d.starts_with("stable:")),
+            "{function}"
+        );
+    }
+    for function in ["assigned", "declared"] {
+        assert_eq!(row(&unit, function).verdict, "Safe", "{function}");
+    }
+}
+
+/// Card FQ-79: every event that may break the equality ends the link, and
+/// a NULL test of the copy never makes the path NULL (no new violation).
+#[test]
+fn a_broken_copy_link_leaves_the_path_a_candidate() {
+    if !clang_available() {
+        return;
+    }
+    let source = "int scoped(struct S *s) { if (!s) return 0; return s->next->a; }\n\
+                  int called(struct S *s) { if (!s) return 0; struct S *n = s->next; nd_use(s); if (!n) return 0; return scoped(s); }\n\
+                  int copy_assigned(struct S *s) { if (!s) return 0; struct S *n = s->next; n = nd_make(1); if (!n) return 0; return scoped(s); }\n\
+                  int root_assigned(struct S *s, struct S *t) { if (!s) return 0; struct S *n = s->next; s = t; if (!n || !s) return 0; return scoped(s); }\n\
+                  int path_assigned(struct S *s, struct S *t) { if (!s) return 0; struct S *n = s->next; s->next = t; if (!n) return 0; return scoped(s); }\n\
+                  int self_rooted(struct S *s) { if (!s) return 0; s = s->next; if (!s) return 0; return scoped(s); }\n\
+                  int null_arm(struct S *s) { if (!s) return 0; struct S *n = s->next; if (n) return 0; return scoped(s); }\n\
+                  int one_arm(struct S *s, int k) { if (!s) return 0; struct S *n = s->next; if (k) n = nd_make(1); if (!n) return 0; return scoped(s); }";
+    let functions = [
+        "called",
+        "copy_assigned",
+        "root_assigned",
+        "path_assigned",
+        "self_rooted",
+        "null_arm",
+        "one_arm",
+    ];
+    let mut all = vec!["scoped"];
+    all.extend(functions);
+    let unit = report(source, &all, Some(SCOPE_ONLY));
+    for function in functions {
+        let (outcome, proofs) = scope_check(&unit, function);
+        assert_eq!(outcome, "candidate", "{function}: {proofs:?}");
+        assert_eq!(row(&unit, function).verdict, "Unknown", "{function}");
+    }
+}
+
+/// Card FQ-79: with `next` stable, the link survives a call as `Kept`: the
+/// test after the call decides the path, resting on `stable:S.next`; an
+/// assignment of the copy still ends it.
+#[test]
+fn a_stable_member_keeps_the_copy_link_across_a_call() {
+    if !clang_available() {
+        return;
+    }
+    let source = "int scoped(struct S *s) { if (!s) return 0; return s->next->a; }\n\
+                  int called(struct S *s) { if (!s) return 0; struct S *n = s->next; nd_use(s); if (!n) return 0; return scoped(s); }\n\
+                  int copy_assigned(struct S *s) { if (!s) return 0; struct S *n = s->next; nd_use(s); n = nd_make(1); if (!n) return 0; return scoped(s); }\n\
+                  int not_called(struct S *s) { if (!s) return 0; struct S *n = s->next; if (!n) return 0; return scoped(s); }";
+    let unit = report(
+        source,
+        &["scoped", "called", "copy_assigned", "not_called"],
+        Some(STABLE),
+    );
+    let (outcome, proofs) = scope_check(&unit, "called");
+    assert_eq!(outcome, "proved", "{proofs:?}");
+    assert!(
+        proofs.contains(&"result:stable:S.next".to_owned()),
+        "{proofs:?}"
+    );
+    let called = row(&unit, "called");
+    assert_eq!(called.verdict, "Safe", "{called:#?}");
+    assert!(
+        called
+            .contract_dependencies
+            .contains(&"stable:S.next".to_owned()),
+        "{called:#?}"
+    );
+    let (outcome, proofs) = scope_check(&unit, "copy_assigned");
+    assert_eq!(outcome, "candidate", "{proofs:?}");
+    // Without a call the link stays exact: no stable proof is added.
+    let (outcome, proofs) = scope_check(&unit, "not_called");
+    assert_eq!(outcome, "proved", "{proofs:?}");
+    assert!(!proofs.iter().any(|p| p.contains("stable:")), "{proofs:?}");
+}
+
+/// Card FQ-79: the copy-link decisions of `qcore_core::null_member_scope`
+/// against the single-source vectors (`tests/vectors/null_member_copy.vectors.json`),
+/// bound to `QCore.Vectors.NullMemberCopyVectors`.
+#[test]
+fn null_member_copy_decision_vectors_hold() {
+    let vf = decision_vectors::VectorFile::from_json(include_str!(
+        "vectors/null_member_copy.vectors.json"
+    ));
+    let mut harness = vf.harness();
+    let link_of = |spelling: &str| match spelling {
+        "exact" => CopyLink::Exact,
+        "kept" => CopyLink::Kept("S.next".to_owned()),
+        other => panic!("unknown Link `{other}`"),
+    };
+    let outcome = |link: Option<CopyLink>| match link {
+        Some(CopyLink::Exact) => "exact",
+        Some(CopyLink::Kept(member)) => {
+            assert_eq!(member, "S.next");
+            "kept"
+        }
+        None => "dropped",
+    };
+    harness.assert_table(
+        "after",
+        |row| {
+            let event = match row.str("event") {
+                "copyAssigned" => CopyEvent::CopyAssigned,
+                "pathAssigned" => CopyEvent::PathAssigned,
+                "rootAssigned" => CopyEvent::RootAssigned,
+                "memoryWritten" => CopyEvent::MemoryWritten,
+                "scalarStored" => CopyEvent::ScalarStored,
+                other => panic!("unknown CopyEvent `{other}`"),
+            };
+            let stable = row.bool("stable").then_some("S.next");
+            outcome(copy_link_after(&link_of(row.str("link")), event, stable))
+        },
+        |row| row.expected_str(),
+    );
+    harness.assert_table(
+        "join",
+        |row| {
+            outcome(join_copy_links(
+                &link_of(row.str("left")),
+                &link_of(row.str("right")),
+            ))
+        },
+        |row| row.expected_str(),
+    );
+    harness.assert_table(
+        "transfer",
+        |row| {
+            let fact = match row.str("fact") {
+                "nonNull" => Nullness::proved(Proof::Tested(1)),
+                "null" => Nullness::Null,
+                "maybe" => Nullness::Maybe(BTreeSet::from([Source::Formal("p".into())])),
+                other => panic!("unknown Fact `{other}`"),
+            };
+            match copy_fact_for_path(&link_of(row.str("link")), &fact) {
+                Some(Nullness::NonNull(proofs)) => {
+                    // A kept link's fact rests on the stable member.
+                    assert_eq!(
+                        row.str("link") == "kept",
+                        proofs.contains(&Proof::NonNullResult("stable:S.next".into()))
+                    );
+                    "carried"
+                }
+                Some(other) => panic!("a carried fact is non-null: {other:?}"),
+                None => "notCarried",
+            }
+        },
+        |row| row.expected_str(),
+    );
+    harness.finish();
 }

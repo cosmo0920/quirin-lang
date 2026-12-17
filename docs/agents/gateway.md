@@ -11360,9 +11360,14 @@ that only when every arriving edge has it.
     is withdrawn (`Unknown`). A call through a function pointer is not
     checked (the registered indirect-call residual), so an address-taken
     scope function's row stays conditional, as for `quant null-deref`.
-    A check is discharged only by a fact on the actual's own path: a copy
-    tested before the call (`p = ins->p; if (!p) continue;`) leaves
-    `ins->p` a candidate at the call. Entries are chosen from a stable
+    A check is discharged by a fact on the actual's own path, or (card
+    FQ-79, `State.copies`) by a non-null fact of a tracked local assigned
+    from that path (`p = ins->p; if (!p) continue;`): the copy is linked
+    to the path until the copy, the root or the path is assigned; a call
+    or a store to memory ends the link unless the member is stable, when
+    it is kept and the carried fact rests on `stable:TAG.FIELD`. Only a
+    non-null fact is carried, never a NULL one, and a path's own non-null
+    fact is never replaced. `QCore.NullMemberCopy`. Entries are chosen from a stable
     reading's run, never to hide a caller's question: a function whose
     remaining candidates are all `V->FIELD` of one formal, with external
     linkage and its address taken nowhere (card

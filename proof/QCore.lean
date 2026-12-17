@@ -424,6 +424,7 @@ import QCore.NullDeref
 import QCore.NullDerefGrade
 import QCore.NullJoinDischarge
 import QCore.NullLookupEvent
+import QCore.NullMemberCopy
 import QCore.NullMemberPremise
 import QCore.NullMemberQualifier
 import QCore.NullMemberScope
@@ -773,6 +774,7 @@ import QCore.Vectors.IndexTraversalVectors
 import QCore.Vectors.LedgerSignednessVectors
 import QCore.Vectors.NonNullArgumentPremiseVectors
 import QCore.Vectors.NullConfigurationTravelVectors
+import QCore.Vectors.NullMemberCopyVectors
 import QCore.Vectors.OtelEncodeFailureWitnessVectors
 import QCore.Vectors.OutSlotCallGlobalReachVectors
 import QCore.Vectors.OutlivingStoreRefusalVectors

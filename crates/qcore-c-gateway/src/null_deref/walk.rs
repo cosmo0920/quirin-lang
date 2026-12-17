@@ -29,6 +29,7 @@ use super::conditional::{Cond, Root};
 use super::count_guard::{self, Counts};
 use super::scope::{self, ScopeDecl, StableDecl, StableStore};
 use crate::typed_c_ast::kind;
+use qcore_core::null_member_scope::{self, CopyEvent, CopyLink};
 
 /// A loop's fixed point is sought this many times before the function is
 /// refused (fail-closed).
@@ -164,6 +165,10 @@ pub(super) struct State {
     /// Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 93): the conditional
     /// facts on every reaching path (empty unless the walk can hold a mark).
     pub(super) facts: Facts,
+    /// Card FQ-79 (NULL-MEMBER-COPY-TEST-PATH): per tracked local assigned
+    /// from a memory path, the path's key and the link (`Exact` or `Kept`),
+    /// so a non-null test of the copy decides the path.
+    copies: BTreeMap<String, (String, CopyLink)>,
 }
 
 impl State {
@@ -176,6 +181,7 @@ impl State {
             firsts: vec![BTreeSet::new(); formals],
             counts: Counts::default(),
             facts: Facts::new(),
+            copies: BTreeMap::new(),
         }
     }
 
@@ -213,6 +219,20 @@ impl State {
             .map(|(a, b)| a.union(b).copied().collect())
             .collect();
         let counts = self.counts.join(&self.vars, &other.counts, &other.vars);
+        // Card FQ-79: a copy stays linked only when both sides link it to the
+        // same path.
+        let copies = self
+            .copies
+            .iter()
+            .filter_map(|(id, (key, link))| {
+                let (other_key, other_link) = other.copies.get(id)?;
+                if other_key != key {
+                    return None;
+                }
+                let joined = null_member_scope::join_copy_links(link, other_link)?;
+                Some((id.clone(), (key.clone(), joined)))
+            })
+            .collect();
         Self {
             live: true,
             definite: false,
@@ -221,6 +241,7 @@ impl State {
             firsts,
             counts,
             facts: self.facts.join(&other.facts),
+            copies,
         }
     }
 
@@ -629,6 +650,7 @@ impl<'a> Walker<'a> {
             firsts: vec![BTreeSet::from([First::Pending]); count],
             counts: Counts::default(),
             facts: Facts::new(),
+            copies: BTreeMap::new(),
         };
         let parameter_sites = kids(function)
             .filter(|c| kind(c) == "ParmVarDecl")
@@ -824,11 +846,43 @@ impl<'a> Walker<'a> {
     /// Give `value`'s place, and every tracked variable holding the same
     /// value, the null-ness `null`.
     fn set_value(state: &mut State, value: &Val, null: Nullness) {
+        let mut copies = BTreeSet::new();
         if let Some(ident) = value.ident {
-            for held in state.vars.values_mut() {
+            for (id, held) in &mut state.vars {
                 if held.ident == Some(ident) {
                     held.null = null.clone();
+                    copies.insert(id.clone());
                 }
+            }
+        }
+        if let Some(Place::Var(id)) = &value.place {
+            copies.insert(id.clone());
+        }
+        // Card FQ-79 (NULL-MEMBER-COPY-TEST-PATH): a copy linked to a memory
+        // path gives the path its non-null fact (never a NULL one), unless
+        // the path already holds a non-null fact of its own.
+        for id in copies {
+            let Some((key, link)) = state.copies.get(&id) else {
+                continue;
+            };
+            if matches!(
+                state.paths.get(key),
+                Some(PathFact {
+                    null: Nullness::NonNull(_),
+                    ..
+                })
+            ) {
+                continue;
+            }
+            if let Some(fact) = null_member_scope::copy_fact_for_path(link, &null) {
+                let key = key.clone();
+                state.paths.insert(
+                    key,
+                    PathFact {
+                        null: fact,
+                        effective_type: false,
+                    },
+                );
             }
         }
         if let Some(place) = &value.place {
@@ -836,8 +890,41 @@ impl<'a> Walker<'a> {
         }
     }
 
+    /// Card FQ-79: whether the path key `key` is rooted at `root` (`t:ID` or
+    /// `g:ID`), or runs through the path `root` itself.
+    fn key_through(key: &str, root: &str) -> bool {
+        key == root
+            || key
+                .strip_prefix(root)
+                .is_some_and(|rest| rest.starts_with('^') || rest.starts_with('.'))
+    }
+
+    /// Card FQ-79: every copy link the assignment of variable `id` ends (the
+    /// copy itself, or a path rooted at it).
+    fn unlink_variable(state: &mut State, id: &str) {
+        let tracked = format!("t:{id}");
+        let untracked = format!("g:{id}");
+        state.copies.retain(|copy, (key, _)| {
+            copy != id && !Self::key_through(key, &tracked) && !Self::key_through(key, &untracked)
+        });
+    }
+
+    /// Card FQ-79: link the tracked copy `id` to the memory path its new
+    /// value was read from (`value.place`, before it is replaced).
+    fn link_copy(state: &mut State, id: &str, value: &Val) {
+        if let Some(Place::Path(key)) = &value.place
+            && !Self::key_through(key, &format!("t:{id}"))
+            && !Self::key_through(key, &format!("g:{id}"))
+        {
+            state
+                .copies
+                .insert(id.to_owned(), (key.clone(), CopyLink::Exact));
+        }
+    }
+
     /// Every path rooted at the variable `id` is forgotten (it was written).
     fn forget_rooted(state: &mut State, id: &str) {
+        Self::unlink_variable(state, id);
         let root = format!("t:{id}");
         state.paths.retain(|key, _| {
             !(key == &root
@@ -858,6 +945,22 @@ impl<'a> Walker<'a> {
         // Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 93): a fact with a
         // memory place outside a marked message is forgotten.
         state.facts.write_memory();
+        // Card FQ-79: a copy link survives a memory write only as `Kept`, for
+        // a stable member in force; a scalar store ends it.
+        let event = if wide_scalar {
+            CopyEvent::ScalarStored
+        } else {
+            CopyEvent::MemoryWritten
+        };
+        let copies = std::mem::take(&mut state.copies)
+            .into_iter()
+            .filter_map(|(id, (key, link))| {
+                let stable = self.stable_member_of_key(&key);
+                let link = null_member_scope::copy_link_after(&link, event, stable.as_deref())?;
+                Some((id, (key, link)))
+            })
+            .collect();
+        state.copies = copies;
         if wide_scalar {
             for fact in state.paths.values_mut() {
                 fact.effective_type = true;
@@ -1479,6 +1582,8 @@ impl<'a> Walker<'a> {
             Some(Place::Var(id)) => {
                 Self::forget_rooted(state, &id);
                 if is_pointer(ty(lhs)) {
+                    // Card FQ-79: `C = V->FIELD` links the copy to the path.
+                    Self::link_copy(state, &id, value);
                     let mut stored = value.clone();
                     stored.place = Some(Place::Var(id.clone()));
                     stored.null_constant = false;
@@ -1490,6 +1595,11 @@ impl<'a> Walker<'a> {
             }
             Some(Place::Path(key)) => {
                 self.memory_written(state, ast::is_wide_scalar(ty(lhs)));
+                // Card FQ-79: assigning the path (or the object holding it)
+                // ends every link to it.
+                state
+                    .copies
+                    .retain(|_, (linked, _)| !Self::key_through(linked, &key));
                 if is_pointer(ty(lhs)) {
                     state.paths.insert(
                         key,
@@ -2498,10 +2608,16 @@ impl<'a> Walker<'a> {
                     let init = kids(decl).find(|c| !kind(c).ends_with("Attr") && present(c));
                     let static_storage =
                         matches!(decl["storageClass"].as_str(), Some("static" | "extern"));
+                    // Card FQ-79: a declaration is a fresh variable: no copy
+                    // link names it.
+                    Self::unlink_variable(&mut state, &id);
                     match init {
                         Some(init) if !static_storage => {
                             let value = self.eval(init, &mut state);
                             if self.tracked.contains(&id) {
+                                if is_pointer(ty(decl)) {
+                                    Self::link_copy(&mut state, &id, &value);
+                                }
                                 let ident = value.ident.or_else(|| Some(self.site(decl)));
                                 state.vars.insert(
                                     id.clone(),
@@ -2694,6 +2810,7 @@ impl<'a> Walker<'a> {
             };
         }
         state.paths.clear();
+        state.copies.clear();
         state.counts.clear();
         state.facts.clear();
         for firsts in &mut state.firsts {
