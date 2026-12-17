@@ -114,4 +114,21 @@ paragraph inside constraint 16), `docs/reports/INDEX.md` (generated).
 
 ## 8. Gate
 
-See the gate table appended below after the scoped gate runs.
+Scoped card gate, `scripts/gate_scope.py --base 482b74789` on tip `e037e5331`
+(9 steps; no Lean step planned, no Lean change; logs under the worktree's
+`private/gate/`):
+
+| step | exit | counts |
+|---|---|---|
+| submodules | 0 | 1 submodule |
+| fmt | 0 | |
+| clippy (5 packages, scoped targets) | 0 | |
+| python (`unittest discover -s scripts/tests`) | 0 | 938 tests OK |
+| rust-suite (12 targets) | 0 | 65 passed / 0 failed / 0 ignored; `standalone_host` 3 passed |
+| Windows Clippy (`--target x86_64-pc-windows-msvc -p qcore-verifier-host --all-targets`) | 0 | run separately |
+| LLP64 fixture scan over the diff | 0 | 0 counted, 0 found |
+| `apply_amendments.py --check` | 0 | |
+| `check_report_hygiene.py`, `gen_rule_docs.py --check` | 0 | |
+
+None of the seven pre-existing failures from main's `fa88eb594` is in this
+scoped plan; none was hit.
