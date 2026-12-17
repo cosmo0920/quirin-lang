@@ -485,6 +485,40 @@ name is bound that was not before. `QCore.BuiltinExpectRootClosure`
 `k5_builtin_expect_root_closure` (locked).
 [Report](../reports/fq-24-k5-builtin-expect-root-closure/README.md).
 
+**Amendment (FQ-71, RETURN-POSITION-PREMISE-CONTRACT-ROUTE): the contract
+route to `TrackedBasesAreBound`, measured and named.** Beside member typing
+(`FB-BACKLOG-CUSTODY`), a contract declaration was a plausible second route to
+falsifying the premise. Measured at `ab2109b6f`, a `resource_stored` /
+`resource_removed` declaration is **not** one while three facts hold, each
+pinned by the locked gateway suite `return_position_contract_route`: (1) a
+`Stored`/`Removed` parameter effect writes only the site-keyed `contained`
+relation (`attach_contained_resource`, `detach_contained_resource`) and binds
+no place and no `field_links` entry; (2) every actual of a contracted call is
+inside a call's argument list, which `typed_field_access::bound_names` binds,
+so a chain rooted at the owner or the item is refused by `admitted_chain`;
+(3) a `resource_return_removed` result binds only the call's destination, and
+a member destination is a field store refused before its effect unless
+`resolved_aggregate_owner` resolves its owner to one live identity this body
+acquired. `QCore.ReturnPositionContractRoute`
+(`AuditReturnPositionContractRoute.lean`:
+`a_parameter_effect_tracks_no_place`,
+`a_parameter_effect_preserves_the_premise`,
+`after_parameter_effects_the_answers_agree`,
+`a_chain_on_a_contracted_actual_is_refused`,
+`an_unresolved_member_destination_is_refused`,
+`a_gated_result_bind_preserves_the_premise`,
+`an_ungated_member_bind_breaks_the_premise`) proves the three under the stated
+extraction premises `ActualsAreBound` and `DestinationBasesBound`; the last
+theorem shows the owner gate is load-bearing. **Trigger list.** Re-read this
+premise before taking `FB-BACKLOG-CUSTODY`, **and** before any contract card
+that adds a parameter or result mode binding a place-keyed binding (`pointers`
+or `field_links`) at a place whose base is not one of the call's actuals or
+its gated destination, or that relaxes `resolved_aggregate_owner` for a
+contracted result. Corpus at base: one such declaration,
+`cJSON_DetachItemViaPointer` (librdkafka `cjson.qv`, `Removed` parameter and
+result), and no `resource_stored`.
+[Report](../reports/fq-71-return-position-premise-contract-route/README.md).
+
 <a id="constraint-5c"></a>
 
 5c. **A constant `do … while (0)` is sequential composition, and the key is

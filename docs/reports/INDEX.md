@@ -886,6 +886,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-69-w47-condvar-join-respawn-collapse](fq-69-w47-condvar-join-respawn-collapse/README.md) | FQ-69 (`W47-CONDVAR-JOIN-RESPAWN-COLLAPSE`): a respawn of a possibly running entry is unresolved |
 
+| [fq-71-return-position-premise-contract-route](fq-71-return-position-premise-contract-route/README.md) | FQ-71: RETURN-POSITION-PREMISE-CONTRACT-ROUTE |
+
 | [fq-72-w47-configured-reading-multi-command-own](fq-72-w47-configured-reading-multi-command-own/README.md) | FQ-72: an owned macro is undefined only where no command of the file defines it |
 
 | [fq-74-return-refusal-leak-report-premise](fq-74-return-refusal-leak-report-premise/README.md) | FQ-74 (`RETURN-REFUSAL-LEAK-REPORT-PREMISE`): a refused exit still runs `report_leaks` |
