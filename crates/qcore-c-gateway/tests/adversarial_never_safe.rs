@@ -231,6 +231,18 @@ fn contracts_for(profile: &str) -> ResourceContracts {
                 include_str!("fixtures/contracts/retained_descriptor.qv").to_owned(),
             );
         }
+        // Card FQ-76 (HANDOFF-INVOKER-CONVERTED-RESULT, rule 12m): the
+        // synthetic serve loops and callbacks; an enumeration returns `int`
+        // on the Windows target, as `tests/return_code_handoff.rs` reads it.
+        "clang_gap_return_code_handoff" => {
+            let source = include_str!("fixtures/contracts/return_code_handoff.qv");
+            let source = if cfg!(windows) {
+                source.replace("-> u32", "-> i32")
+            } else {
+                source.to_owned()
+            };
+            sources.insert("return_code_handoff.qcore".to_owned(), source);
+        }
         other => panic!("unknown contracts profile `{other}` in adversarial_never_safe.json"),
     }
     load_resource_contract_sources(&sources)

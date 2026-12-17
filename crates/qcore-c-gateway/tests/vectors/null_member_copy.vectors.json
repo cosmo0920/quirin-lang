@@ -1,0 +1,339 @@
+{
+  "lean_audit": "AuditNullMemberCopy.lean",
+  "lean_module": "QCore.NullMemberCopy",
+  "module": "null_member_copy",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 20,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Link",
+          "name": "link"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "CopyEvent",
+          "name": "event"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "stable"
+        }
+      ],
+      "lean_fn": "afterOutcome",
+      "lean_output_type": "LinkOutcome",
+      "name": "after",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "dropped",
+          "id": "exact_copyAssigned_unstable",
+          "input": {
+            "event": "copyAssigned",
+            "link": "exact",
+            "stable": false
+          }
+        },
+        {
+          "expected": "dropped",
+          "id": "exact_copyAssigned_stable",
+          "input": {
+            "event": "copyAssigned",
+            "link": "exact",
+            "stable": true
+          }
+        },
+        {
+          "expected": "dropped",
+          "id": "exact_pathAssigned_unstable",
+          "input": {
+            "event": "pathAssigned",
+            "link": "exact",
+            "stable": false
+          }
+        },
+        {
+          "expected": "dropped",
+          "id": "exact_pathAssigned_stable",
+          "input": {
+            "event": "pathAssigned",
+            "link": "exact",
+            "stable": true
+          }
+        },
+        {
+          "expected": "dropped",
+          "id": "exact_rootAssigned_unstable",
+          "input": {
+            "event": "rootAssigned",
+            "link": "exact",
+            "stable": false
+          }
+        },
+        {
+          "expected": "dropped",
+          "id": "exact_rootAssigned_stable",
+          "input": {
+            "event": "rootAssigned",
+            "link": "exact",
+            "stable": true
+          }
+        },
+        {
+          "expected": "dropped",
+          "id": "exact_memoryWritten_unstable",
+          "input": {
+            "event": "memoryWritten",
+            "link": "exact",
+            "stable": false
+          }
+        },
+        {
+          "expected": "kept",
+          "id": "exact_memoryWritten_stable",
+          "input": {
+            "event": "memoryWritten",
+            "link": "exact",
+            "stable": true
+          }
+        },
+        {
+          "expected": "dropped",
+          "id": "exact_scalarStored_unstable",
+          "input": {
+            "event": "scalarStored",
+            "link": "exact",
+            "stable": false
+          }
+        },
+        {
+          "expected": "dropped",
+          "id": "exact_scalarStored_stable",
+          "input": {
+            "event": "scalarStored",
+            "link": "exact",
+            "stable": true
+          }
+        },
+        {
+          "expected": "dropped",
+          "id": "kept_copyAssigned_unstable",
+          "input": {
+            "event": "copyAssigned",
+            "link": "kept",
+            "stable": false
+          }
+        },
+        {
+          "expected": "dropped",
+          "id": "kept_copyAssigned_stable",
+          "input": {
+            "event": "copyAssigned",
+            "link": "kept",
+            "stable": true
+          }
+        },
+        {
+          "expected": "dropped",
+          "id": "kept_pathAssigned_unstable",
+          "input": {
+            "event": "pathAssigned",
+            "link": "kept",
+            "stable": false
+          }
+        },
+        {
+          "expected": "dropped",
+          "id": "kept_pathAssigned_stable",
+          "input": {
+            "event": "pathAssigned",
+            "link": "kept",
+            "stable": true
+          }
+        },
+        {
+          "expected": "dropped",
+          "id": "kept_rootAssigned_unstable",
+          "input": {
+            "event": "rootAssigned",
+            "link": "kept",
+            "stable": false
+          }
+        },
+        {
+          "expected": "dropped",
+          "id": "kept_rootAssigned_stable",
+          "input": {
+            "event": "rootAssigned",
+            "link": "kept",
+            "stable": true
+          }
+        },
+        {
+          "expected": "dropped",
+          "id": "kept_memoryWritten_unstable",
+          "input": {
+            "event": "memoryWritten",
+            "link": "kept",
+            "stable": false
+          }
+        },
+        {
+          "expected": "kept",
+          "id": "kept_memoryWritten_stable",
+          "input": {
+            "event": "memoryWritten",
+            "link": "kept",
+            "stable": true
+          }
+        },
+        {
+          "expected": "dropped",
+          "id": "kept_scalarStored_unstable",
+          "input": {
+            "event": "scalarStored",
+            "link": "kept",
+            "stable": false
+          }
+        },
+        {
+          "expected": "dropped",
+          "id": "kept_scalarStored_stable",
+          "input": {
+            "event": "scalarStored",
+            "link": "kept",
+            "stable": true
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 4,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Link",
+          "name": "left"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Link",
+          "name": "right"
+        }
+      ],
+      "lean_fn": "joinOutcome",
+      "lean_output_type": "LinkOutcome",
+      "name": "join",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "exact",
+          "id": "exact_exact",
+          "input": {
+            "left": "exact",
+            "right": "exact"
+          }
+        },
+        {
+          "expected": "kept",
+          "id": "exact_kept",
+          "input": {
+            "left": "exact",
+            "right": "kept"
+          }
+        },
+        {
+          "expected": "kept",
+          "id": "kept_exact",
+          "input": {
+            "left": "kept",
+            "right": "exact"
+          }
+        },
+        {
+          "expected": "kept",
+          "id": "kept_kept",
+          "input": {
+            "left": "kept",
+            "right": "kept"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 6,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Link",
+          "name": "link"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "QCore.NullMemberScope.Fact",
+          "name": "fact"
+        }
+      ],
+      "lean_fn": "transferOutcome",
+      "lean_output_type": "Carried",
+      "name": "transfer",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "carried",
+          "id": "exact_nonNull",
+          "input": {
+            "fact": "nonNull",
+            "link": "exact"
+          }
+        },
+        {
+          "expected": "notCarried",
+          "id": "exact_null",
+          "input": {
+            "fact": "null",
+            "link": "exact"
+          }
+        },
+        {
+          "expected": "notCarried",
+          "id": "exact_maybe",
+          "input": {
+            "fact": "maybe",
+            "link": "exact"
+          }
+        },
+        {
+          "expected": "carried",
+          "id": "kept_nonNull",
+          "input": {
+            "fact": "nonNull",
+            "link": "kept"
+          }
+        },
+        {
+          "expected": "notCarried",
+          "id": "kept_null",
+          "input": {
+            "fact": "null",
+            "link": "kept"
+          }
+        },
+        {
+          "expected": "notCarried",
+          "id": "kept_maybe",
+          "input": {
+            "fact": "maybe",
+            "link": "kept"
+          }
+        }
+      ]
+    }
+  ]
+}

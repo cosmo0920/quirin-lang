@@ -2364,6 +2364,114 @@ mod tests {
         );
     }
 
+    /// Card FQ-76 (HANDOFF-INVOKER-CONVERTED-RESULT): the single-source
+    /// `site_admission` vectors bind `QCore.ReturnCodeHandOff.siteAdmitted`
+    /// (`admitted`: not converted, no admitted class touches, the guard's
+    /// constant compared) to both of rule 12m's readings of one site: the
+    /// candidate route's `check_path` at the invoker (an object it owns) and
+    /// the direct reading's `direct_admission`.
+    #[test]
+    fn site_admission_vectors_hold() {
+        let vf = crate::decision_vectors::VectorFile::from_json(include_str!(
+            "../tests/vectors/return_code_handoff.vectors.json"
+        ));
+        let site_of = |row: &crate::decision_vectors::VectorRow| {
+            let class = i64::try_from(row.int("c")).expect("a class value");
+            Site {
+                callee: SiteCallee::Direct("h_serve".into()),
+                actuals: vec![SiteActual::Param(0), SiteActual::Local("op".into())],
+                handling: BTreeMap::from([(
+                    1,
+                    Some(Handling {
+                        values: BTreeMap::from([(
+                            class,
+                            Outcome {
+                                touched: row.bool("touches_c"),
+                                returns: BTreeSet::new(),
+                            },
+                        )]),
+                        rest: Outcome {
+                            touched: row.bool("rest"),
+                            returns: BTreeSet::new(),
+                        },
+                    }),
+                )]),
+                compared: BTreeMap::from([("H_C".into(), class)]),
+                copy: None,
+                result_converted: row.bool("converted"),
+            }
+        };
+        let guard_of = |row: &crate::decision_vectors::VectorRow| {
+            let op = if row.bool("ne") {
+                GuardOp::Ne
+            } else {
+                GuardOp::Eq
+            };
+            let value = i64::try_from(row.int("k")).expect("a guard value");
+            (
+                HandOffGuard {
+                    op,
+                    constant: "H_C".into(),
+                },
+                value,
+            )
+        };
+        let mut harness = vf.harness();
+        let rows = harness.assert_table(
+            "site_admission",
+            |row| {
+                let site = site_of(row);
+                let (guard, value) = guard_of(row);
+                let query = Query {
+                    invoker: "h_serve",
+                    invocation: Invocation::Formal(1),
+                    position: 1,
+                    handed: Handed::Own,
+                    guard: &guard,
+                    value,
+                };
+                let values = match guard.op {
+                    GuardOp::Eq => Values::Only(BTreeSet::from([value])),
+                    GuardOp::Ne => Values::Except(BTreeSet::from([value])),
+                };
+                let path = check_path(
+                    &[Step {
+                        name: "h_serve".into(),
+                        site: &site,
+                    }],
+                    &query,
+                    &values,
+                );
+                let handling = FunctionHandling {
+                    parameters: 1,
+                    sites: vec![site.clone()],
+                    escaping: BTreeSet::new(),
+                    formals: BTreeSet::new(),
+                };
+                let direct = direct_admission(&handling, "h_serve", 1, &guard, value);
+                assert_eq!(
+                    path.is_ok(),
+                    direct.is_ok(),
+                    "{}: check_path {path:?}, direct_admission {direct:?}",
+                    row.id
+                );
+                if row.bool("converted") {
+                    assert!(
+                        path.as_ref().is_err_and(
+                            |why| why.contains("stores the result through a conversion")
+                        ),
+                        "{}: {path:?}",
+                        row.id
+                    );
+                }
+                path.is_ok()
+            },
+            crate::decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(rows.len(), 9);
+        harness.finish();
+    }
+
     /// Card HANDOFF-CANDIDATE-OWN-CALLBACKS: the classifier's vectors hold,
     /// and are `QCore.CandidateComposition.copyVectors` entry for entry.
     #[test]

@@ -1,0 +1,108 @@
+{
+  "lean_audit": "AuditParenthesisedWriteReaders.lean",
+  "lean_module": "QCore.ParenthesisedWriteReaders",
+  "module": "parenthesised_write_readers",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "WriteForm",
+          "name": "form"
+        }
+      ],
+      "lean_fn": "amendedSees",
+      "lean_output_type": "Bool",
+      "name": "write_form",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "plain_assign_written",
+          "input": {
+            "form": "plainAssign"
+          }
+        },
+        {
+          "expected": true,
+          "id": "plain_compound_written",
+          "input": {
+            "form": "plainCompound"
+          }
+        },
+        {
+          "expected": true,
+          "id": "plain_step_written",
+          "input": {
+            "form": "plainStep"
+          }
+        },
+        {
+          "expected": true,
+          "id": "plain_address_written",
+          "input": {
+            "form": "plainAddress"
+          }
+        },
+        {
+          "expected": true,
+          "id": "paren_assign_written",
+          "input": {
+            "form": "parenAssign"
+          }
+        },
+        {
+          "expected": true,
+          "id": "paren_compound_written",
+          "input": {
+            "form": "parenCompound"
+          }
+        },
+        {
+          "expected": true,
+          "id": "paren_step_written",
+          "input": {
+            "form": "parenStep"
+          }
+        },
+        {
+          "expected": true,
+          "id": "paren_address_written",
+          "input": {
+            "form": "parenAddress"
+          }
+        },
+        {
+          "expected": false,
+          "id": "member_store_not_written",
+          "input": {
+            "form": "memberStore"
+          }
+        },
+        {
+          "expected": false,
+          "id": "comparison_not_written",
+          "input": {
+            "form": "comparison"
+          }
+        },
+        {
+          "expected": false,
+          "id": "plain_read_not_written",
+          "input": {
+            "form": "plainRead"
+          }
+        },
+        {
+          "expected": false,
+          "id": "paren_read_not_written",
+          "input": {
+            "form": "parenRead"
+          }
+        }
+      ]
+    }
+  ]
+}

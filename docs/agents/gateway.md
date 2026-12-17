@@ -590,6 +590,29 @@ result), and no `resource_stored`.
     checkpoint. `c-gateway-constant-do-while`, `joined-provenance-cycles`,
     `scalar-route-exit-edge`.
 
+Card FQ-77 (`SCALAR-ROUTE-BRANCH-PRUNING-UNPROVED`) gives the value route's
+`if`-arm pruning a theorem without changing it. Exactly two arms prune
+(`infeasible_iff`). One is a binding with no target, which the route reads as
+null, on its non-null edge. The other is a known non-null binding on its null
+edge. The pruning is sound under one stated premise, `AbstractionSound`: the
+settled binding a test reads is true of every concrete state reaching the test.
+Under it, every concretely reachable node is analysed, so the pruning withdraws
+no reachable diagnostic (`safe_is_sound_under_the_premise`). The premise has
+two halves. The first is rule 11h's no-asynchronous-modification premise:
+`AOM-POISON-NO-UB` for non-`volatile` objects, and a `volatile` object is never
+bound, so its test prunes nothing. The second is constraint 10a's frame
+premise for a spared write (`every_write_keeps_the_fact_true`). A known
+non-null fact taken from a contract's `nonnull` result also rests on that
+contract. `the_premise_is_needed` shows that a pruned arm the C can take loses
+its diagnostic. The production `--fb-plugin` route at Fluent Bit `da48bebb`
+was measured with the pruning disabled; the dependence is recorded in
+[the card's report](../reports/fq-77-scalar-route-branch-pruning-unproved/README.md).
+A loop header's body edge is not covered
+(`SCALAR-ROUTE-BACK-EDGE-UNDEFENDED`). Proved as
+`QCore.ScalarRouteBranchPruning`. The theorems are bound to
+`refine_pointer_null` by `scalar_route_branch_pruning.vectors.json` and pinned
+end to end by `tests/scalar_route_branch_pruning.rs`.
+
 <a id="constraint-5d"></a>
 
 5d. **The B01–B03 effectful-call lowering preserves evaluation frequency.**
@@ -1398,6 +1421,25 @@ tied by `the_conflict_checksum_is_pinned`;
 `opaque_value_admitted`, `out_param_into_outliving_refused`,
 `refusal_never_safe`, and `refusal_retires_leak`, bound to `publication.rs` and
 `legacy_transfer.rs` via `tests/vectors/outliving_store_refusal.vectors.json`.
+
+**Amended by card FQ-78** (W47-PUBLICATION-NESTED-STORE-READER). The indirect
+record (`publication::indirect_publications`) keeps its statement reading and
+also reads every continued-access store of the body (`x.f =`, `x->f =`,
+`x[i] =`, `*x =`) wherever it stands — nested in a condition or loop header, a
+`for` clause, a comma or `?:` operand, the body of an unbraced `if`, `else` or
+`do`, after a label, or through a parenthesised or cast base — through rule
+10o's token reader (`lexical_nested_assignment::member_stores`). A modeled base
+(the leading name, or the one name of a parenthesised base) decides by itself;
+a base it does not model (a cast, a call's result, a parenthesised
+dereference) is **refused, not admitted**: a publication into the first
+destination its spelling names outside a member position. A record is keyed at
+its statement's line and its destination's line, and records on one line keep
+the union of their sources. It still acts only at an already refused
+statement, so it never certifies. **Do not** read a continued-access store
+only where its statement starts. `QCore.PublicationNestedStoreReader`
+(`AuditPublicationNestedStoreReader.lean`), bound by
+`tests/vectors/publication_nested_store_reader.vectors.json`;
+[report](../reports/fq-78-w47-publication-nested-store-reader/README.md).
 
 <a id="constraint-10a"></a>
 
@@ -2229,6 +2271,19 @@ decided with no identity refusal; every other unknown binding keeps it.
     `& ( p ) -> f` (a group followed by `->` under a unary `&`) as no address
     of `p`, as the plain reader reads `& p -> f`; the aggregate store's
     premises and `may_bind` keep this rule's reading.
+    Amended by card FQ-75 (W47-PARENTHESISED-WRITE-READERS): the
+    token-adjacency write readers — rule 10d's unrebound formals and derived
+    locals (`container_publication::CallerFormals`, also read by the counted
+    users' stable formals), rule 5l's element-only names and `written`, and
+    P-ILI-BODY's cursor check (`list_iteration`) — also take every
+    parenthesised write (`lexical_nested_assignment::parenthesised_names`:
+    `( x ) = …`, `( x ) op= …`, `( x ) ++`, `++ ( x )`, `& ( x )`) as a
+    write, a monotone refusal. Member release P1 already refuses any such
+    occurrence (only `B -> G`, a null test and a whole releasing or borrowing
+    actual are admitted). **Do not** read a write by token adjacency alone in
+    a reader that admits a name it finds unwritten.
+    `QCore.ParenthesisedWriteReaders`;
+    [report](../reports/fq-75-w47-parenthesised-write-readers/README.md).
 
 <a id="constraint-10p"></a>
 
@@ -11523,9 +11578,14 @@ that only when every arriving edge has it.
     is withdrawn (`Unknown`). A call through a function pointer is not
     checked (the registered indirect-call residual), so an address-taken
     scope function's row stays conditional, as for `quant null-deref`.
-    A check is discharged only by a fact on the actual's own path: a copy
-    tested before the call (`p = ins->p; if (!p) continue;`) leaves
-    `ins->p` a candidate at the call. Entries are chosen from a stable
+    A check is discharged by a fact on the actual's own path, or (card
+    FQ-79, `State.copies`) by a non-null fact of a tracked local assigned
+    from that path (`p = ins->p; if (!p) continue;`): the copy is linked
+    to the path until the copy, the root or the path is assigned; a call
+    or a store to memory ends the link unless the member is stable, when
+    it is kept and the carried fact rests on `stable:TAG.FIELD`. Only a
+    non-null fact is carried, never a NULL one, and a path's own non-null
+    fact is never replaced. `QCore.NullMemberCopy`. Entries are chosen from a stable
     reading's run, never to hide a caller's question: a function whose
     remaining candidates are all `V->FIELD` of one formal, with external
     linkage and its address taken nowhere (card

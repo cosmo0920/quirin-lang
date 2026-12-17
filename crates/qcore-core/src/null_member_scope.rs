@@ -82,3 +82,88 @@ pub fn persist(fact: &Nullness, member: &str, stable_in_force: bool) -> Option<N
         _ => None,
     }
 }
+
+/// Card FQ-79 (NULL-MEMBER-COPY-TEST-PATH): how a tracked local `C`
+/// assigned from a tracked memory path `V->FIELD` stands to that path.
+///
+/// * `Exact`: `C == V->FIELD`. Set by the assignment `C = V->FIELD` (or
+///   `T *C = V->FIELD;`); kept until `C`, `V` or the path is assigned, or a
+///   call or a store to memory may write the path.
+/// * `Kept(TAG.FIELD)`: the equality may be broken by a call or a store, but
+///   the member is stable (rule 14x): `V->FIELD` was equal to `C` and every
+///   later store to it is checked non-null, so `C` non-null still gives
+///   `V->FIELD` non-null, resting on the stable declaration.
+///
+/// Only a non-null fact of the copy is ever carried to the path
+/// ([`copy_fact_for_path`]): a test of the copy decides the path non-null,
+/// never NULL. The Lean model is `QCore.NullMemberCopy`.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum CopyLink {
+    Exact,
+    Kept(String),
+}
+
+/// Card FQ-79: an event the walk sees while a copy link stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CopyEvent {
+    /// The copy `C` is assigned (or declared again).
+    CopyAssigned,
+    /// The path `V->FIELD` (or a path through it) is assigned.
+    PathAssigned,
+    /// The root `V` is assigned.
+    RootAssigned,
+    /// A call, an asm, or a store to memory the walk cannot place.
+    MemoryWritten,
+    /// A store of a non-character scalar (the path facts are kept under
+    /// C11 6.5p7; the link is not).
+    ScalarStored,
+}
+
+/// Card FQ-79: the link after `event`; `stable` is the stable member in
+/// force (`TAG.FIELD`) the path names, if any. Every assignment of the copy,
+/// the root or the path ends the link. A memory write keeps it only as
+/// `Kept` and only for a stable member in force; nothing else survives.
+#[must_use]
+pub fn copy_link_after(
+    link: &CopyLink,
+    event: CopyEvent,
+    stable: Option<&str>,
+) -> Option<CopyLink> {
+    match (event, link, stable) {
+        (CopyEvent::MemoryWritten, CopyLink::Exact, Some(member)) => {
+            Some(CopyLink::Kept(member.to_owned()))
+        }
+        (CopyEvent::MemoryWritten, CopyLink::Kept(kept), Some(member)) if kept == member => {
+            Some(link.clone())
+        }
+        _ => None,
+    }
+}
+
+/// Card FQ-79: the link on joined paths (the same copy linked to the same
+/// path on both): `Exact` only when both are; `Kept` when either is (the
+/// weaker invariant holds on both). Two different stable members cannot name
+/// one path; such a pair is dropped.
+#[must_use]
+pub fn join_copy_links(a: &CopyLink, b: &CopyLink) -> Option<CopyLink> {
+    match (a, b) {
+        (CopyLink::Exact, CopyLink::Exact) => Some(CopyLink::Exact),
+        (CopyLink::Kept(m), CopyLink::Exact) | (CopyLink::Exact, CopyLink::Kept(m)) => {
+            Some(CopyLink::Kept(m.clone()))
+        }
+        (CopyLink::Kept(m), CopyLink::Kept(n)) if m == n => Some(CopyLink::Kept(m.clone())),
+        _ => None,
+    }
+}
+
+/// Card FQ-79: the fact a refinement of the copy gives its linked path:
+/// only a non-null fact is carried; through `Kept` it carries the stable
+/// member's proof ([`persist`]), so the row depends on that declaration.
+#[must_use]
+pub fn copy_fact_for_path(link: &CopyLink, fact: &Nullness) -> Option<Nullness> {
+    match (link, fact) {
+        (CopyLink::Exact, Nullness::NonNull(_)) => Some(fact.clone()),
+        (CopyLink::Kept(member), _) => persist(fact, member, true),
+        _ => None,
+    }
+}

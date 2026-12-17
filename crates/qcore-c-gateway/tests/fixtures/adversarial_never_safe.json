@@ -1256,6 +1256,107 @@
         "12h",
         "QCore.UncastLaterLowerings"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "typedef enum { H_PASS, H_HANDLED, H_KEEP, H_YIELD } h_res_t; struct hop { int x; }; typedef h_res_t(h_cb_t)(void *q, struct hop *op, void *opaque); struct hop *h_dequeue(void *q); void h_destroy(struct hop *op); h_res_t not_pass_cb(void *q, struct hop *op, void *opaque) { if (op->x) return H_PASS; h_destroy(op); return H_HANDLED; } int h_converted_serve(void *q, h_cb_t *cb, void *opaque) { struct hop *op; while ((op = h_dequeue(q))) { unsigned char res = cb(q, op, opaque); if (res == H_PASS) h_destroy(op); } return 0; } int subject(void *q, void *opaque) { return h_converted_serve(q, not_pass_cb, opaque); }",
+      "contracts": "clang_gap_return_code_handoff",
+      "entry": "subject",
+      "id": "handoff-invoker-converted-result",
+      "origin": "card FQ-76 (HANDOFF-INVOKER-CONVERTED-RESULT) negative control (rule 12m check_path)",
+      "reason": "The invoker stores the callback's h_res_t result into an unsigned char before comparing it with H_PASS: the compared value is a converted one, so the classes the walk splits need not be the classes the guard `!= H_PASS` names, and rule 12m's check_path must refuse (Site::result_converted, callback-handoff-unbranched) rather than admit the hand-off.",
+      "rule_refs": [
+        "12m",
+        "QCore.ReturnCodeHandOff"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "void subject(void) { volatile int flag = 0; void *q = q_alloc(); if (flag) { q_free(q); } q_free(q); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "branch-pruning-volatile-flag",
+      "origin": "card FQ-77 (SCALAR-ROUTE-BRANCH-PRUNING-UNPROVED) premise controls",
+      "reason": "flag is volatile, so C11 5.1.2.3 lets it change outside the program and the true arm (a double release) is reachable: rule 11h never binds a volatile object, so the value route must not prune the arm (QCore.ScalarRouteBranchPruning.a_volatile_test_prunes_nothing).",
+      "rule_refs": [
+        "5c",
+        "11h",
+        "QCore.ScalarRouteBranchPruning"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "void subject(void) { int flag = 0; int *fp = &flag; *fp = 1; void *q = q_alloc(); if (flag) { q_free(q); } q_free(q); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "branch-pruning-address-write",
+      "origin": "card FQ-77 (SCALAR-ROUTE-BRANCH-PRUNING-UNPROVED) premise controls",
+      "reason": "flag is written through its address after the zero is bound, so the true arm (a double release) is taken: the write must reach the test's binding as a poison or forget, never leave the zero fact standing (the AbstractionSound premise's second half).",
+      "rule_refs": [
+        "5c",
+        "11h",
+        "QCore.ScalarRouteBranchPruning"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "void subject(void) { int flag = 0; flag++; void *q = q_alloc(); if (flag) { q_free(q); } q_free(q); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "branch-pruning-incremented-flag",
+      "origin": "card FQ-77 (SCALAR-ROUTE-BRANCH-PRUNING-UNPROVED) premise controls",
+      "reason": "flag++ makes flag nonzero, so the true arm (a double release) is taken: the increment must forget the zero fact (constraint 5a) rather than leave the empty-targets binding that prunes the arm.",
+      "rule_refs": [
+        "5c",
+        "11h",
+        "QCore.ScalarRouteBranchPruning"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct mk_list { struct mk_list *prev, *next; }; struct queue { struct mk_list items; }; void subject(struct queue *q) { struct mk_list *it; for (it = (&q->items)->next; it != (&q->items); it = it->next) { (it) = it->next; } }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "parenthesised-cursor-write-in-list-iteration",
+      "origin": "FQ-75 rule 10o amended (W47-PARENTHESISED-WRITE-READERS)",
+      "reason": "The body writes the iteration cursor through a parenthesised (macro-expanded) destination, so P-ILI-BODY fails and the intrusive-list iteration route must decline it exactly as it declines the plain `it = it->next`; at the base the adjacency reader missed the write and the function was Safe.",
+      "rule_refs": [
+        "10o",
+        "5l",
+        "QCore.ParenthesisedWriteReaders"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct q_reg { void *slot; }; struct q_reg g_reg; struct q_reg *g_ptr; void subject(int n) { void *h = q_alloc(); if (!h) return; if (n) g_reg.slot = h; else g_ptr->slot = h; q_free(h); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "unbraced-nested-publication-then-release",
+      "origin": "FQ-78 rule 10 amended (W47-PUBLICATION-NESTED-STORE-READER)",
+      "reason": "Both arms publish the acquired identity into file-scope objects through unbraced if/else bodies and the body then releases it, leaving the published references dangling; the statement-start publication reader did not read either store, so the stores must stay refused and the function never certifies.",
+      "rule_refs": [
+        "10",
+        "10o",
+        "QCore.PublicationNestedStoreReader"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",

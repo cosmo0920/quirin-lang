@@ -464,6 +464,34 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
         entry_point: "neutral_position::admitted_chain",
         adversarial_case_ids: &["stored-owner-return-chain", "stored-item-return-chain"],
     },
+    // --- Card FQ-76 (HANDOFF-INVOKER-CONVERTED-RESULT, rule 12m) ---
+    RuleEntryPoint {
+        rule_id: "12m",
+        entry_point: "handoff_branch::admit",
+        adversarial_case_ids: &["handoff-invoker-converted-result"],
+    },
+    // --- Card FQ-77 (rule 5c's value route: `if`-arm pruning premise) ---
+    RuleEntryPoint {
+        rule_id: "5c",
+        entry_point: "legacy_transfer::refine_pointer_null",
+        adversarial_case_ids: &[
+            "branch-pruning-volatile-flag",
+            "branch-pruning-address-write",
+            "branch-pruning-incremented-flag",
+        ],
+    },
+    // --- Card FQ-75 (rule 10o amended, W47-PARENTHESISED-WRITE-READERS) ---
+    RuleEntryPoint {
+        rule_id: "10o",
+        entry_point: "lexical_nested_assignment::parenthesised_names",
+        adversarial_case_ids: &["parenthesised-cursor-write-in-list-iteration"],
+    },
+    // --- Card FQ-78 (rule 10 amended, W47-PUBLICATION-NESTED-STORE-READER) ---
+    RuleEntryPoint {
+        rule_id: "10",
+        entry_point: "publication::indirect_publications",
+        adversarial_case_ids: &["unbraced-nested-publication-then-release"],
+    },
 ];
 
 /// Assert that every rule in `qcore_c_gateway::gateway_rules::REGISTRY` is

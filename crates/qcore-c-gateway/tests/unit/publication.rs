@@ -305,3 +305,233 @@ fn a_store_inside_a_block_is_read() {
         [(1, "g".to_owned(), vec!["h".to_owned()])]
     );
 }
+
+// ---------------------------------------------------------------------------
+// Card FQ-78 (W47-PUBLICATION-NESTED-STORE-READER): every continued-access
+// store, wherever it stands
+// ---------------------------------------------------------------------------
+
+/// `indirect`, with each `\n`-separated line of `text` on its own line number.
+fn indirect_on_lines(text: &str, destinations: &[&str]) -> Vec<(usize, String, Vec<String>)> {
+    let mut tokens = Vec::new();
+    let mut lines = Vec::new();
+    for (line, source) in text.split('\n').enumerate() {
+        for token in source.split_whitespace() {
+            tokens.push(token);
+            lines.push(line + 1);
+        }
+    }
+    let destinations = destinations
+        .iter()
+        .map(|name| (*name).to_owned())
+        .collect::<BTreeSet<_>>();
+    indirect_publications(&tokens, &lines, &destinations)
+        .into_iter()
+        .map(|(line, publication)| {
+            (
+                line,
+                publication.place,
+                publication.sources.into_iter().collect(),
+            )
+        })
+        .collect()
+}
+
+/// Every position the statement reading skipped is read: a condition, a loop
+/// header, a `for` clause, a comma or `?:` operand, the body of an unbraced
+/// `if`, `else` or `do`, a later store of a statement, a parenthesised base, and
+/// a `*` dereference of a destination.
+#[test]
+fn every_nested_continued_access_store_is_read() {
+    let g = |sources: &[&str]| {
+        vec![(
+            1,
+            "g".to_owned(),
+            sources.iter().map(|text| (*text).to_owned()).collect(),
+        )]
+    };
+    for text in [
+        "if ( ( g . slot = h ) ! = 0 ) { }",
+        "while ( ( g - > slot = h ) = = 0 ) { }",
+        "for ( g . slot = h ; n > 0 ; n - - ) { }",
+        "if ( n ) g . slot = h ;",
+        "if ( n ) x = 1 ; else g [ 0 ] = h ;",
+        "do g . slot = h ; while ( 0 ) ;",
+        "x = 0 , g . slot = h ;",
+        "x = ( ( g . slot = h ) ! = 0 ) ;",
+        "( g ) . slot = h ;",
+        "( g ) - > slot = h ;",
+        "* g = h ;",
+        "if ( n ) * g = h ;",
+        "out : g . slot = h ;",
+    ] {
+        assert_eq!(indirect(text, &["g"]), g(&["h"]), "{text}");
+    }
+    // `x = n ? ( g . slot = h , 1 ) : 0 ;`: the nested value runs to the
+    // group's end, as an `Assignment`'s does.
+    assert_eq!(
+        indirect("x = n ? ( g . slot = h , 1 ) : 0 ;", &["g"]),
+        g(&["h"])
+    );
+}
+
+/// A base the reader does not model — a cast, a parenthesised dereference, a
+/// call's result — is refused, not admitted, when its spelling names a
+/// destination outside a member position. A modeled local base still
+/// publishes nothing, and a destination named only as a member or on the
+/// stored side is no base.
+#[test]
+fn an_unmodeled_base_naming_a_destination_is_refused() {
+    let g = vec![(1, "g".to_owned(), vec!["h".to_owned()])];
+    for text in [
+        "( ( struct r * ) g ) - > slot = h ;",
+        "( * g ) . slot = h ;",
+        "( * g ) = h ;",
+        "if ( n ) ( ( struct r * ) g ) - > slot = h ;",
+        "if ( n ) ( g ) . slot = h ;",
+        // A call result may be the destination itself.
+        "f ( g ) - > slot = h ;",
+    ] {
+        assert_eq!(indirect(text, &["g"]), g, "{text}");
+    }
+    for text in [
+        "if ( n ) local . slot = h ;",
+        "if ( ( local - > g = h ) ) { }",
+        "( ( struct r * ) local ) - > g = h ;",
+        "if ( n ) local [ g ] = h ;",
+        "if ( n ) h = g . slot ;",
+        "if ( g ) ( local ) . slot = h ;",
+    ] {
+        assert!(indirect(text, &["g"]).is_empty(), "{text}");
+    }
+}
+
+/// What the reader still names no store: declarators (the `*` belongs to the
+/// type), designated initialisers, compound assignments, comparisons, and a
+/// bare or parenthesised variable destination (the direct, flow-sensitive
+/// shape).
+#[test]
+fn declarators_initialisers_and_variables_are_no_continued_access() {
+    for text in [
+        "struct t * g = h ;",
+        "char * g = h ;",
+        "struct t * * g = h ;",
+        "struct r v = { . g = h } ;",
+        "struct t * a [ 2 ] = { [ 0 ] = h } ;",
+        "if ( n ) g . slot + = h ;",
+        "if ( g . slot = = h ) { }",
+        "if ( n ) g = h ;",
+        "if ( n ) ( g ) = h ;",
+    ] {
+        assert!(indirect(text, &["g"]).is_empty(), "{text}");
+    }
+}
+
+/// The record is keyed at its statement's line and at its destination's own
+/// line, and two stores on one line withdraw the union of their sources (the
+/// statement reading kept the last one only).
+#[test]
+fn nested_records_are_keyed_by_statement_and_destination_lines() {
+    assert_eq!(
+        indirect_on_lines("if ( n )\ng . slot = h ;", &["g"]),
+        [
+            (1, "g".to_owned(), vec!["h".to_owned()]),
+            (2, "g".to_owned(), vec!["h".to_owned()]),
+        ]
+    );
+    assert_eq!(
+        indirect("g . a = p ; g . b = q ;", &["g"]),
+        [(1, "g".to_owned(), vec!["p".to_owned(), "q".to_owned()])]
+    );
+    // A nested value runs to its group's end, as an `Assignment`'s does, so
+    // the first store's sources include the later operand's names.
+    assert_eq!(
+        indirect("x = 0 , g . a = p , g2 - > b = q ;", &["g", "g2"]),
+        [(
+            1,
+            "g".to_owned(),
+            ["b", "g2", "p", "q"].map(str::to_owned).to_vec()
+        )]
+    );
+}
+
+/// Monotone by construction: on every shape the statement reading recognised,
+/// the record it made is still made, with the same place and at least its
+/// sources.
+#[test]
+fn the_nested_reading_keeps_every_statement_record() {
+    for text in [
+        "g . slot = h ;",
+        "g - > slot = h ;",
+        "g [ 0 ] = h ;",
+        "g . a = 0 , g . slot = h ;",
+        "if ( ! h ) { return ; } g . slot = h ;",
+        "for ( i = 0 ; i < n ; i + + ) { g [ i ] = h ; }",
+    ] {
+        let record = indirect(text, &["g"]);
+        assert_eq!(record.len(), 1, "{text}");
+        assert_eq!(record[0].1, "g", "{text}");
+        assert!(record[0].2.contains(&"h".to_owned()), "{text}");
+    }
+}
+
+/// Single-source decision-vector binding for
+/// `QCore.PublicationNestedStoreReader` (card FQ-78,
+/// `tests/vectors/publication_nested_store_reader.vectors.json`): each shape's
+/// spelling, with a file-scope base `g` or a local base `loc`, driven through
+/// [`indirect_publications`].
+#[test]
+fn publication_nested_store_reader_vectors_hold() {
+    let vf = crate::decision_vectors::VectorFile::from_json(include_str!(
+        "../vectors/publication_nested_store_reader.vectors.json"
+    ));
+    let mut harness = vf.harness();
+    let rows = harness.assert_table(
+        "nested_store_read",
+        |row| {
+            let base = if row.bool("base_outlives") {
+                "g"
+            } else {
+                "loc"
+            };
+            let text = match row.str("shape") {
+                "statementFirstMember" => "B . f = h ;",
+                "statementFirstArrow" => "B - > f = h ;",
+                "statementFirstIndex" => "B [ 0 ] = h ;",
+                "conditionStore" => "if ( ( B . f = h ) ! = 0 ) { }",
+                "loopHeaderStore" => "while ( ( B - > f = h ) = = 0 ) { }",
+                "forClauseStore" => "for ( B . f = h ; n > 0 ; n - - ) { }",
+                "commaOperandStore" => "x = 0 , B . f = h ;",
+                "conditionalOperandStore" => "x = n ? ( B . f = h , 1 ) : 0 ;",
+                "unbracedIfBody" => "if ( n ) B . f = h ;",
+                "unbracedElseBody" => "if ( n ) x = 1 ; else B [ 0 ] = h ;",
+                "doBody" => "do B . f = h ; while ( 0 ) ;",
+                "labelledStore" => "out : B . f = h ;",
+                "dereference" => "* B = h ;",
+                "parenthesisedBase" => "( B ) . f = h ;",
+                "castBase" => "( ( struct r * ) B ) - > f = h ;",
+                "callBase" => "f ( B ) - > f = h ;",
+                "parenthesisedDereference" => "( * B ) . f = h ;",
+                "variableStore" => "if ( n ) B = h ;",
+                "compoundStore" => "if ( n ) B . f + = h ;",
+                "comparison" => "if ( B . f = = h ) { }",
+                "memberRead" => "if ( n ) h = B . f ;",
+                "declarator" => "struct t * B = h ;",
+                other => panic!("unknown StoreShape `{other}`"),
+            }
+            .replace('B', base);
+            match indirect(&text, &["g"]).as_slice() {
+                [] => false,
+                [(_, place, sources)] => {
+                    assert_eq!(place, "g", "vector `{}`", row.id);
+                    assert!(sources.contains(&"h".to_owned()), "vector `{}`", row.id);
+                    true
+                }
+                other => panic!("vector `{}`: {other:?}", row.id),
+            }
+        },
+        crate::decision_vectors::VectorRow::expected_bool,
+    );
+    assert_eq!(rows.len(), 44);
+    harness.finish();
+}
