@@ -876,6 +876,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-65-release-site-premises-partially-instrume](fq-65-release-site-premises-partially-instrume/README.md) | FQ-65: RELEASE-SITE-PREMISES-PARTIALLY-INSTRUMENTED |
 
+| [fq-75-w47-parenthesised-write-readers](fq-75-w47-parenthesised-write-readers/README.md) | FQ-75: W47-PARENTHESISED-WRITE-READERS |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq10-integration](fq10-integration/README.md) | FQ10-INTEGRATION: FQ-40 to FQ-44 and ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING |

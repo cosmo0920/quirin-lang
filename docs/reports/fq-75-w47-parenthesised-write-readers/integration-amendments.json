@@ -1,0 +1,24 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-75",
+ "base": "892c0d37b",
+ "measured_tip": "dd995261c",
+ "increment_paragraph": "**FQ-75 W47-PARENTHESISED-WRITE-READERS** (2026-12-17; base `892c0d37b`; gateway rule 10o amended). The token-adjacency write readers (rule 10d's unrebound formals and derived locals in `container_publication::CallerFormals`, also read by the counted users' stable formals; rule 5l's element-only names and `written`, and P-ILI-BODY's cursor check in `list_iteration`) now also take every name of `lexical_nested_assignment::parenthesised_names` (`( x ) = \u2026`, `( x ) op= \u2026`, `( x ) ++`, `++ ( x )`, `& ( x )`, the macro-expanded spellings) as written: a monotone refusal. Member release P1 already refused any such occurrence. `QCore.ParenthesisedWriteReaders` (14 audited theorems: the gap, exactness of the amended reading, monotone refusal, soundness, a derived local's single write, P1) is bound by the single-source vectors `parenthesised_write_readers.vectors.json` (12 rows, run through the three readers). The locked suite `fq75_parenthesised_write_readers` (18 cases) moves two fixtures Safe to Unknown, a body writing its intrusive-list cursor as `(it) = it->next`, which the iteration route admitted on a false P-ILI-BODY premise; each now matches its plain spelling. One adversarial never-Safe case was added. No existing lock moved. A static census of Fluent Bit `da48bebb` finds no unit reaching a changed decision. ([report](../../reports/fq-75-w47-parenthesised-write-readers/README.md))",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "W47-PARENTHESISED-WRITE-READERS",
+   "operation": "retire",
+   "why": "DISCHARGED by FQ-75 (rule 10o amended). container_publication::CallerFormals::read (rule 10d stable formals and derived locals), list_iteration::element_only_names / function_facts.written (rule 5l) and list_iteration::body_leaves_cursors (P-ILI-BODY) refuse every name of lexical_nested_assignment::parenthesised_names, a monotone refusal; member release P1 already refuses any parenthesised occurrence (QCore.ParenthesisedWriteReaders.p1_refuses_a_written_base); the return family refuses any `=` in its expression and reads never_bound (fixed by rule 10o), and the sub-object-store route has no body-wide adjacency reader. Lean QCore.ParenthesisedWriteReaders (14 audited theorems) bound by tests/vectors/parenthesised_write_readers.vectors.json. Locked suite fq75_parenthesised_write_readers: iter_neg_01/02 Safe -> Unknown (cursor written as `(it) = it->next`), every other row unchanged; adversarial case parenthesised-cursor-write-in-list-iteration. Static census of Fluent Bit da48bebb (artifacts/fb-da48bebb-macro-census.json): no unit reaches a changed decision; the pinned corpus (0 formals among 803 records) was not re-run, inputs absent on the card host.",
+   "source": "docs/reports/fq-75-w47-parenthesised-write-readers/README.md"
+  },
+  {
+   "id": "FQ75-OTHER-ADJACENCY-WRITE-READERS",
+   "operation": "register",
+   "title": "Further token-adjacency write readers do not see a parenthesised write",
+   "text": "FQ-75 switched the readers W47-PARENTHESISED-WRITE-READERS named to lexical_nested_assignment::parenthesised_names. Readers of the same shape outside that list still find writes by adjacency only: owned_out_member::writes (a copy of CallerFormals::writes, the owned-out-member root's unrebound check), legacy_callback_route::rebound (rule 13y's formal rebinding) and loop_owner_coro_plugin::assigned_after. A `( x ) = \u2026` there is missed; fail-open in principle. The Fluent Bit da48bebb macro census (FQ-75 artifacts) finds no formal written through a parenthesised spelling. DISCHARGE: each reader also refuses parenthesised_names (a monotone refusal) with a control per reader and a measured re-pin.",
+   "source": "docs/reports/fq-75-w47-parenthesised-write-readers/README.md",
+   "recorded_by": "FQ-75"
+  }
+ ]
+}
