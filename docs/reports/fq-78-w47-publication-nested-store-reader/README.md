@@ -173,7 +173,10 @@ No outcome is `Safe` at either point, and no verdict head moves.
   `debug_assert!(replay.fixed_point(None) == settled, …)`:
   `contextual_recursion` (2), `handoff_direct_call` (1),
   `nullable_lazy_constructor` (1), `parenthesised_callee` (1) and
-  `relational_postconditions` (1). The first four binaries pass at
+  `relational_postconditions` (1); the scoped gate's suite adds
+  `qcore-audit`'s `no_build_cli::the_call_boundary_acceptance_fixtures_read_as_recorded`
+  (the same assertion), which also fails at `fa88eb594` without this card's
+  change. The first four binaries pass at
   `892c0d37b` and at `bf3bc6e91`, so `fa88eb594` ("track nonzero scalar-flag
   correlation across loops and break") introduced the divergence.
   `relational_postconditions` was not re-run at those two points. A
@@ -182,7 +185,8 @@ No outcome is `Safe` at either point, and no verdict head moves.
   file-scope aggregate alike. A release build skips the assertion, so rule
   84's leak settlement then reads a replay that does not reproduce the work
   list. The same six tests fail with this card's change and without it
-  (identical failure lists), so the scoped gate's Rust suite inherits them.
+  (identical failure lists), so the scoped gate's Rust suite inherits all
+  seven.
 - The 31 control outcomes are identical at `892c0d37b` and at `fa88eb594`
   without this card's change, so the base column holds for both.
 
