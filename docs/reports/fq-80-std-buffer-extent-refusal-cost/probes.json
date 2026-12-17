@@ -1,0 +1,149 @@
+{
+  "schema": "fq-80-probes/1",
+  "base": "892c0d37b (branch point fa88eb594; fix reverse-applied in the worktree)",
+  "tip": "card fix, uncommitted at measurement",
+  "command": "cargo test -p qcore-compiler --test std_buffer_extent_gate -- --nocapture (probe version of the file, gate_slot build lane)",
+  "note": "Single runs on a shared host; wall times are indicative, not benchmarks. Source literals are i32, so 2147483647 is the largest source extent.",
+  "probes": {
+    "buf_max": {
+      "base": {
+        "result": "refused [\"Q053: 2147483647 is not an extent `source.buffer.v1` models; a buffer is 1 to 4096 bytes, and a larger request is refused rather than truncated\"]",
+        "wall_ms": 5.2
+      },
+      "tip": {
+        "result": "refused [\"Q053: 2147483647 is not an extent `source.buffer.v1` models; a buffer is 1 to 4096 bytes, and a larger request is refused rather than truncated\"]",
+        "wall_ms": 5.4
+      }
+    },
+    "buf_4097_store": {
+      "base": {
+        "result": "refused [\"Q053: 4097 is not an extent `source.buffer.v1` models; a buffer is 1 to 4096 bytes, and a larger request is refused rather than truncated\", \"Q053: index 5000 is outside `b`, whose declared extent is 4097 bytes; `source.buffer.v1` decides every access at check time, so this is a refusal and not a run-time trap\"]",
+        "wall_ms": 3.5
+      },
+      "tip": {
+        "result": "refused [\"Q053: 4097 is not an extent `source.buffer.v1` models; a buffer is 1 to 4096 bytes, and a larger request is refused rather than truncated\"]",
+        "wall_ms": 4.3
+      }
+    },
+    "buf_max_lend": {
+      "base": {
+        "result": "refused [\"Q053: 2147483647 is not an extent `source.buffer.v1` models; a buffer is 1 to 4096 bytes, and a larger request is refused rather than truncated\"]",
+        "wall_ms": 4.3
+      },
+      "tip": {
+        "result": "refused [\"Q053: 2147483647 is not an extent `source.buffer.v1` models; a buffer is 1 to 4096 bytes, and a larger request is refused rather than truncated\"]",
+        "wall_ms": 3.5
+      }
+    },
+    "buf_max_store": {
+      "base": {
+        "result": "refused [\"Q053: 2147483647 is not an extent `source.buffer.v1` models; a buffer is 1 to 4096 bytes, and a larger request is refused rather than truncated\"]",
+        "wall_ms": 3.1
+      },
+      "tip": {
+        "result": "refused [\"Q053: 2147483647 is not an extent `source.buffer.v1` models; a buffer is 1 to 4096 bytes, and a larger request is refused rather than truncated\"]",
+        "wall_ms": 3.0
+      }
+    },
+    "buf_loop_max": {
+      "base": {
+        "result": "refused [\"Q053: 2147483647 is not an extent `source.buffer.v1` models; a buffer is 1 to 4096 bytes, and a larger request is refused rather than truncated\"]",
+        "wall_ms": 3.9
+      },
+      "tip": {
+        "result": "refused [\"Q053: 2147483647 is not an extent `source.buffer.v1` models; a buffer is 1 to 4096 bytes, and a larger request is refused rather than truncated\"]",
+        "wall_ms": 3.9
+      }
+    },
+    "rec_max": {
+      "base": {
+        "result": "refused [\"Q053: 2147483647 is not an extent `source.buffer.v1` models; a buffer is 1 to 4096 bytes, and a larger request is refused rather than truncated\"]",
+        "wall_ms": 1275.0
+      },
+      "tip": {
+        "result": "refused [\"Q053: 2147483647 is not an extent `source.buffer.v1` models; a buffer is 1 to 4096 bytes, and a larger request is refused rather than truncated\"]",
+        "wall_ms": 3.3
+      }
+    },
+    "rec_max_drop": {
+      "base": {
+        "result": "refused [\"Q053: 2147483647 is not an extent `source.buffer.v1` models; a buffer is 1 to 4096 bytes, and a larger request is refused rather than truncated\"]",
+        "wall_ms": 753.4
+      },
+      "tip": {
+        "result": "refused [\"Q053: 2147483647 is not an extent `source.buffer.v1` models; a buffer is 1 to 4096 bytes, and a larger request is refused rather than truncated\"]",
+        "wall_ms": 2.7
+      }
+    },
+    "buf_zero_loop_5000": {
+      "base": {
+        "result": "refused [\"Q098: a bound of 0 runs no iteration, so this body would never be checked; `source.loop.v1` refuses it rather than admitting an unchecked statement\"]",
+        "wall_ms": 3.6
+      },
+      "tip": {
+        "result": "refused [\"Q098: a bound of 0 runs no iteration, so this body would never be checked; `source.loop.v1` refuses it rather than admitting an unchecked statement\"]",
+        "wall_ms": 2.7
+      }
+    },
+    "buf_zero_loop_0": {
+      "base": {
+        "result": "refused [\"Q098: a bound of 0 runs no iteration, so this body would never be checked; `source.loop.v1` refuses it rather than admitting an unchecked statement\"]",
+        "wall_ms": 3.4
+      },
+      "tip": {
+        "result": "refused [\"Q098: a bound of 0 runs no iteration, so this body would never be checked; `source.loop.v1` refuses it rather than admitting an unchecked statement\"]",
+        "wall_ms": 2.6
+      }
+    },
+    "buf_one_loop_5000": {
+      "base": {
+        "result": "refused [\"Q053: 5000 is not an extent `source.buffer.v1` models; a buffer is 1 to 4096 bytes, and a larger request is refused rather than truncated\"]",
+        "wall_ms": 3.3
+      },
+      "tip": {
+        "result": "refused [\"Q053: 5000 is not an extent `source.buffer.v1` models; a buffer is 1 to 4096 bytes, and a larger request is refused rather than truncated\"]",
+        "wall_ms": 2.7
+      }
+    },
+    "buf_4097_rec": {
+      "base": {
+        "result": "refused [\"Q053: 4097 is not an extent `source.buffer.v1` models; a buffer is 1 to 4096 bytes, and a larger request is refused rather than truncated\", \"Q053: index 4500 is outside `c`, whose declared extent is 4097 bytes; `source.buffer.v1` decides every access at check time, so this is a refusal and not a run-time trap\"]",
+        "wall_ms": 3.3
+      },
+      "tip": {
+        "result": "refused [\"Q053: 4097 is not an extent `source.buffer.v1` models; a buffer is 1 to 4096 bytes, and a larger request is refused rather than truncated\"]",
+        "wall_ms": 2.7
+      }
+    },
+    "str_max": {
+      "base": {
+        "result": "refused [\"Q077: 2147483647 is not an extent `source.buffer.v1` models; a buffer is 1 to 4096 bytes, and a larger request is refused rather than truncated\"]",
+        "wall_ms": 748.9
+      },
+      "tip": {
+        "result": "refused [\"Q077: 2147483647 is not an extent `source.buffer.v1` models; a buffer is 1 to 4096 bytes, and a larger request is refused rather than truncated\"]",
+        "wall_ms": 2.7
+      }
+    },
+    "str_max_whole": {
+      "base": {
+        "result": "refused [\"Q077: 2147483647 is not an extent `source.buffer.v1` models; a buffer is 1 to 4096 bytes, and a larger request is refused rather than truncated\"]",
+        "wall_ms": 1442.2
+      },
+      "tip": {
+        "result": "refused [\"Q077: 2147483647 is not an extent `source.buffer.v1` models; a buffer is 1 to 4096 bytes, and a larger request is refused rather than truncated\"]",
+        "wall_ms": 2.6
+      }
+    },
+    "str_loop_max": {
+      "base": {
+        "result": "refused [\"Q077: this `for` body acquires or releases a buffer; on the composed string/buffer route a loop body neither acquires nor releases, because a custody step inside an iteration is decided by neither this route's custody list nor the buffer route's per-iteration identity gate (`LOOP-WINDOW-BODY-CUSTODY`)\"]",
+        "wall_ms": 4.4
+      },
+      "tip": {
+        "result": "refused [\"Q077: 2147483647 is not an extent `source.buffer.v1` models; a buffer is 1 to 4096 bytes, and a larger request is refused rather than truncated\"]",
+        "wall_ms": 2.8
+      }
+    }
+  }
+}

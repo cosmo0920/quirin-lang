@@ -278,6 +278,86 @@ theorem the_extent_range_is_bounded_at_both_ends :
       ∧ admitsExtent maxExtent = true ∧ admitsExtent (maxExtent + 1) = false := by
   refine ⟨rfl, rfl, rfl, rfl⟩
 
+/-! ## The early extent gate (card `FQ-80`, `STD-BUFFER-EXTENT-REFUSAL-COST`)
+
+The value half materialises an acquisition's bytes, so an extent outside
+`admitsExtent` is refused by a gate that runs before it and reads only the
+declared extents. A statement here is a flat `Event` or a bounded `for` whose
+body is statements: the Rust gate (`std_buffer::refused_extents`) scans a body
+once and never unrolls it, which is what makes its cost independent of the
+iteration count. -/
+
+/-- A statement as the early gate reads it. -/
+inductive Stmt where
+  | event (event : Event)
+  | forLoop (count : Nat) (body : List Stmt)
+  deriving Repr
+
+mutual
+/-- The extents a statement declares, at any depth, each once. -/
+def Stmt.declared : Stmt → List Nat
+  | .event (.acquire _ extent) => [extent]
+  | .event _ => []
+  | .forLoop _ body => declaredAll body
+
+/-- The extents a statement list declares, at any depth, in order. -/
+def declaredAll : List Stmt → List Nat
+  | [] => []
+  | stmt :: rest => stmt.declared ++ declaredAll rest
+end
+
+/-- The gate: open exactly when every declared extent is admitted. -/
+def extentGate (stmts : List Stmt) : Bool :=
+  (declaredAll stmts).all admitsExtent
+
+/-- The vector-bound instance: an acquisition at the top level and one inside a
+`for` of `count` iterations. -/
+def gateTopAndLoop (top count nested : Nat) : Bool :=
+  extentGate [.event (.acquire "a" top), .forLoop count [.event (.acquire "b" nested)]]
+
+theorem declaredAll_append (front back : List Stmt) :
+    declaredAll (front ++ back) = declaredAll front ++ declaredAll back := by
+  induction front with
+  | nil => simp [declaredAll]
+  | cons stmt rest ih => simp [declaredAll, ih, List.append_assoc]
+
+/-- **Fail-closed.** A refused extent declared anywhere — at the top level or
+in any body — closes the gate. -/
+theorem a_refused_extent_closes_the_gate {stmts : List Stmt} {extent : Nat}
+    (declared : extent ∈ declaredAll stmts) (refused : admitsExtent extent = false) :
+    extentGate stmts = false := by
+  cases gate : extentGate stmts with
+  | false => rfl
+  | true =>
+    have h := (List.all_eq_true.mp gate) extent declared
+    rw [refused] at h
+    exact absurd h Bool.false_ne_true
+
+/-- **The cost bound.** When the gate is open, every acquisition the value half
+will materialise is between 1 and `maxExtent` bytes. -/
+theorem an_open_gate_bounds_every_declared_extent {stmts : List Stmt} {extent : Nat}
+    (gate : extentGate stmts = true) (declared : extent ∈ declaredAll stmts) :
+    0 < extent ∧ extent ≤ maxExtent := by
+  have h := (List.all_eq_true.mp gate) extent declared
+  simpa [admitsExtent] using h
+
+/-- A body's acquisitions are scanned: nesting hides no extent from the gate. -/
+theorem a_body_extent_is_scanned {body : List Stmt} {extent : Nat} (count : Nat)
+    (declared : extent ∈ declaredAll body) : extent ∈ (Stmt.forLoop count body).declared := by
+  simpa [Stmt.declared] using declared
+
+/-- The gate reads a body once: its verdict does not depend on the iteration
+count, so its work is bounded by the written statements, not the unrolled ones. -/
+theorem the_gate_ignores_the_iteration_count (front back body : List Stmt) (m n : Nat) :
+    extentGate (front ++ Stmt.forLoop m body :: back)
+      = extentGate (front ++ Stmt.forLoop n body :: back) := by
+  simp [extentGate, declaredAll_append, declaredAll, Stmt.declared]
+
+/-- The vector-bound instance is exactly both extents admitted, for every count. -/
+theorem gateTopAndLoop_exact (top count nested : Nat) :
+    gateTopAndLoop top count nested = (admitsExtent top && admitsExtent nested) := by
+  simp [gateTopAndLoop, extentGate, declaredAll, Stmt.declared]
+
 /-! ## The custody discipline -/
 
 /-- A release removes exactly the named buffer and leaves every other entry.

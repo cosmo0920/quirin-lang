@@ -1,0 +1,175 @@
+{
+  "lean_audit": "AuditStdBuffer.lean",
+  "lean_module": "QCore.StdBuffer",
+  "module": "std_buffer_extent_gate",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 6,
+      "fields": [
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "extent"
+        }
+      ],
+      "lean_fn": "admitsExtent",
+      "lean_output_type": "Bool",
+      "name": "admits",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "zero_refused",
+          "input": {
+            "extent": 0
+          }
+        },
+        {
+          "expected": true,
+          "id": "one_admitted",
+          "input": {
+            "extent": 1
+          }
+        },
+        {
+          "expected": true,
+          "id": "max_admitted",
+          "input": {
+            "extent": 4096
+          }
+        },
+        {
+          "expected": false,
+          "id": "max_plus_one_refused",
+          "input": {
+            "extent": 4097
+          }
+        },
+        {
+          "expected": false,
+          "id": "i32_max_refused",
+          "input": {
+            "extent": 2147483647
+          }
+        },
+        {
+          "expected": false,
+          "id": "u32_max_refused",
+          "input": {
+            "extent": 4294967295
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 9,
+      "fields": [
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "top"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "count"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "nested"
+        }
+      ],
+      "lean_fn": "gateTopAndLoop",
+      "lean_output_type": "Bool",
+      "name": "gate",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "both_minimal",
+          "input": {
+            "count": 1,
+            "nested": 1,
+            "top": 1
+          }
+        },
+        {
+          "expected": true,
+          "id": "both_max",
+          "input": {
+            "count": 4096,
+            "nested": 4096,
+            "top": 4096
+          }
+        },
+        {
+          "expected": false,
+          "id": "nested_over_max",
+          "input": {
+            "count": 1,
+            "nested": 4097,
+            "top": 4096
+          }
+        },
+        {
+          "expected": false,
+          "id": "top_zero",
+          "input": {
+            "count": 2,
+            "nested": 8,
+            "top": 0
+          }
+        },
+        {
+          "expected": false,
+          "id": "nested_u32_max_zero_count",
+          "input": {
+            "count": 0,
+            "nested": 4294967295,
+            "top": 8
+          }
+        },
+        {
+          "expected": false,
+          "id": "nested_u32_max_max_count",
+          "input": {
+            "count": 4096,
+            "nested": 4294967295,
+            "top": 8
+          }
+        },
+        {
+          "expected": false,
+          "id": "top_i32_max",
+          "input": {
+            "count": 1,
+            "nested": 8,
+            "top": 2147483647
+          }
+        },
+        {
+          "expected": true,
+          "id": "zero_count_admitted",
+          "input": {
+            "count": 0,
+            "nested": 8,
+            "top": 8
+          }
+        },
+        {
+          "expected": false,
+          "id": "nested_zero",
+          "input": {
+            "count": 3,
+            "nested": 0,
+            "top": 8
+          }
+        }
+      ]
+    }
+  ]
+}
