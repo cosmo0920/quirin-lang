@@ -1,0 +1,17 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "MEMBER-CANDIDATE-DEPENDENCIES-UNLISTED",
+  "base": "ab2109b6f",
+  "measured_tip": "49a484f53",
+  "profiles": [],
+  "increment_paragraph": "**FQ-73 (`MEMBER-CANDIDATE-DEPENDENCIES-UNLISTED`)** (base `ab2109b6f`, implementation `49a484f53`; [report](../../reports/fq-73-member-candidate-dependencies-unlisted/README.md)). Gateway rule 13f amended (with 13u's note): the two transfer-time paths that read callback candidates now record them as the row's contract dependencies (`contract_dependencies::relied`, read without rule 13f's body-spelling filter), as the parse-time synchronous, table and member invocations have since HANDOFF-CANDIDATE-OWN-CALLBACKS. Rule 13w's hook (`legacy_callback_route::apply`) notes every registered candidate of a registry invocation it decides (identity, releasing elements, or the frame-retained interior-limited reading) and of an element addition whose custody the candidates decide; rule 14e's member invocation read through a constructor's decided registration (`constructed_route::decide_member`) notes every decided candidate. Evidence only (rule 13h): no verdict, diagnostic or certificate changes; a row's set may only grow. Controls in `tests/transfer_candidate_dependencies.rs` (a registry and a constructor registration reached through a `const` function pointer, so the body never spells the candidate: `Safe` before and after, the candidate listed only after; a refused member invocation stays non-Safe and lists nothing). Lean: `QCore.ContractDependencies` gains `relied`, `a_relied_candidate_is_a_dependency`, `a_summarys_relied_candidate_is_a_dependency` and `relied_vectors_hold` (bound by `lean_relied_vectors_match_row_dependencies`). Retires `MEMBER-CANDIDATE-DEPENDENCIES-UNLISTED`.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "MEMBER-CANDIDATE-DEPENDENCIES-UNLISTED",
+      "operation": "retire",
+      "why": "Discharged by FQ-73 (`49a484f53`). The amended DISCHARGE's two remaining paths record their candidates: rule 13w's transfer (crates/qcore-c-gateway/src/legacy_callback_route.rs `apply`: a decided `resource_callback_registry_invoked`, and an element addition whose custody the registered candidates decide) and rule 14e's member invocation read through a decided registration (`constructed_route::decide_member`'s `Ok`), each through `contract_dependencies::relied`. Tests, one per path, in crates/qcore-c-gateway/tests/transfer_candidate_dependencies.rs (`a_decided_registry_invocation_lists_its_candidates`, `a_member_read_through_a_decided_registration_lists_its_candidates`; both fail at the base on the dependency assertion with the same Safe verdict), negative control `a_refused_member_invocation_is_never_safe`. Lean QCore.ContractDependencies: `a_relied_candidate_is_a_dependency`, `a_summarys_relied_candidate_is_a_dependency`, `relied_vectors_hold`. Measured in the report.",
+      "source": "docs/reports/fq-73-member-candidate-dependencies-unlisted/README.md"
+    }
+  ]
+}
