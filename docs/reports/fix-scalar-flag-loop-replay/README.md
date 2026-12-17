@@ -113,7 +113,11 @@ through `scripts/gate_slot.py build` after the fix:
 | `relational_postconditions` (binary 22/22) | pass |
 | `qcore-audit` `no_build_cli::the_call_boundary_acceptance_fixtures_read_as_recorded` (binary 9/9) | pass |
 
-`cargo test --no-fail-fast -p qcore-c-gateway`: GATEWAY_FULL.
+`cargo test --no-fail-fast -p qcore-c-gateway` (same lane, after the fix):
+exit 0, 372 libtest summaries, 5297 passed, 0 failed, 13 ignored.
+
+Confirmed at the parent `bf3bc6e91` (a detached temporary worktree, since
+removed): the same six binaries all pass (9, 14, 5, 15, 23, 22 tests), exit 0.
 
 ## Lean
 
