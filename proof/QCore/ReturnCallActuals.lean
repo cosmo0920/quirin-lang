@@ -39,6 +39,19 @@ statement position. This rule asks it, after every older route declined:
   return position's exit: the existing pair `PLACE = f(args); return PLACE;`
   with the reads before the call.
 
+## The cast form (card FQ-82, `W48-RETURN-CALL-DECAYED-MEMBER`)
+
+`return (T1) … (Tn) f(args);`, family K's cast of a whole call
+(`legacy_return_family::cast_call` with at least one cast), an externally
+declared callee: the bare call `f(args)` is read exactly as B01's form reads
+it, the casts being its scalar context. Family K re-attributed the gate's
+refusal and never asked W44, so a decayed scalar array member (rule 35) or any
+other actual W44 reads at a `Borrowed` position was refused under a cast and
+read without one. The form accepts only a `none` result (`acceptsClass`), whose
+value carries no custody whatever a cast converts it to, and its exit escapes
+nothing (`the_cast_form_returns_no_custody`); an owned, reallocated, derived or
+removed result keeps the refusal (`a_cast_form_takes_only_a_none_result`).
+
 ## What this is not
 
 A model of the decision and its composition. That C evaluates every actual
@@ -52,18 +65,54 @@ namespace QCore.ReturnCallActuals
 open QCore.CallArgumentAccess (Statement Instr lower)
 open QCore.ReturnCallCustody (ResultMode escapesOnlyFreshCustody)
 
-/-- The two forms the rule reads. -/
+/-- The three forms the rule reads. -/
 inductive Form where
   /-- `return f(args);` -/
   | wholeCall
   /-- `return E(f(args));`, `E` scalar, the callee externally declared (B01). -/
   | scalarCall
+  /-- `return (T) f(args);`, family K's cast of a whole call, the callee
+  externally declared (card FQ-82). -/
+  | castCall
   deriving DecidableEq, Repr
 
 /-- The return position's acceptance of the call's result, per form. -/
 def accepts : Form → ResultMode → Bool
   | .wholeCall, m => escapesOnlyFreshCustody m
   | .scalarCall, m => m == .none
+  | .castCall, m => m == .none
+
+/-- The class of the Rust result mode (`ResourceReturnMode`), which also has a
+derived and a removed result the custody model does not name. -/
+inductive ResultClass where
+  | none
+  | owned
+  | reallocated
+  | derived
+  | removed
+  deriving DecidableEq, Repr
+
+/-- `legacy_return_call_access::accepts`: a derived result is taken only by the
+whole call, and only in the CFG a derived summary is validated on. Bound to
+the Rust by `tests/vectors/return_call_actuals.vectors.json`. -/
+def acceptsClass : Form → ResultClass → Bool → Bool
+  | .wholeCall, .none, _ => true
+  | .wholeCall, .owned, _ => true
+  | .wholeCall, .derived, admitDerived => admitDerived
+  | .wholeCall, _, _ => false
+  | .scalarCall, r, _ => r == .none
+  | .castCall, r, _ => r == .none
+
+/-- The class of a modelled result mode. -/
+def resultClass : ResultMode → ResultClass
+  | .none => .none
+  | .owned => .owned
+  | .reallocated _ => .reallocated
+
+/-- On the modes the custody model names, the class table is `accepts`. -/
+theorem accepts_is_the_class_table (f : Form) (m : ResultMode) (d : Bool) :
+    accepts f m = acceptsClass f (resultClass m) d := by
+  cases f <;> cases m <;> rfl
 
 /-- One instruction of the return's lowering: W44's, then the exit. -/
 inductive Node where
@@ -144,6 +193,35 @@ theorem the_scalar_form_returns_no_custody (s : Statement) (m : ResultMode)
   refine ⟨hm, ?_⟩
   simp [lowerReturn, h]
 
+/-- **The cast form (card FQ-82).** It accepts only a `none` result, and its
+exit escapes nothing. -/
+theorem the_cast_form_returns_no_custody (s : Statement) (m : ResultMode)
+    (h : admitted .castCall s m = true) :
+    m = .none ∧ (lowerReturn .castCall s m).getLast? = some (.exit false) := by
+  have hm : m = .none := by
+    simp only [admitted, accepts, Bool.and_eq_true, beq_iff_eq] at h; exact h.2
+  refine ⟨hm, ?_⟩
+  simp [lowerReturn, h]
+
+/-- Fail-closed: under a cast, any result but `none` keeps the refusal, in
+either CFG, whatever W44 decides. -/
+theorem a_cast_form_takes_only_a_none_result (r : ResultClass) (d : Bool)
+    (h : r ≠ .none) : acceptsClass .castCall r d = false := by
+  cases r <;> simp_all [acceptsClass]
+
+/-- An owned result under a cast keeps the refusal, whatever W44 decides. -/
+theorem an_owned_result_under_a_cast_keeps_the_refusal (s : Statement) :
+    lowerReturn .castCall s .owned = [.refusal] := by
+  simp [lowerReturn, admitted, accepts]
+
+/-- The cast form is admitted exactly when B01's form is: the same statement
+lowering and the same exit. -/
+theorem the_cast_form_is_the_scalar_form (s : Statement) (m : ResultMode) :
+    lowerReturn .castCall s m = lowerReturn .scalarCall s m := by
+  have hc : (Form.castCall == Form.wholeCall) = false := by decide
+  have hs : (Form.scalarCall == Form.wholeCall) = false := by decide
+  simp [lowerReturn, admitted, accepts, hc, hs]
+
 /-- The exit of an admitted whole-call return discharges no obligation the body
 already owed (`QCore.ReturnCallCustody`'s theorem, at the accepted modes). -/
 theorem the_exit_discharges_nothing_prior (s : Statement) (m : ResultMode)
@@ -181,5 +259,20 @@ theorem the_comparator_is_read_before_it_is_returned :
 
 theorem a_releasing_return_keeps_the_refusal :
     lowerReturn .wholeCall releasing .none = [.refusal] := by decide
+
+/-- `return (U32) f(h, s->mem32, n);`: the decayed scalar array member read at
+a `Borrowed` position (rule 35's element address) under a cast. -/
+def decayedUnderACast : Statement :=
+  { comparator with
+    actuals :=
+      [ { position := .borrowed, access := true, shape := .pointer (some 1) (some 11), names := [1] } ] }
+
+theorem a_decayed_member_under_a_cast_is_read_before_it_is_returned :
+    lowerReturn .castCall decayedUnderACast .none =
+      [.instr (.typedRead [1]), .instr (.argumentReads [1] [1] [11]),
+       .instr .call, .exit false] := by decide
+
+theorem a_releasing_return_under_a_cast_keeps_the_refusal :
+    lowerReturn .castCall releasing .none = [.refusal] := by decide
 
 end QCore.ReturnCallActuals

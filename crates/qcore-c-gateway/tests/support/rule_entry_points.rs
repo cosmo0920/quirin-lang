@@ -126,6 +126,16 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
         ],
     },
     RuleEntryPoint {
+        rule_id: "12i",
+        entry_point: "return-fallback::return_call_argument_access",
+        adversarial_case_ids: &[
+            "return-cast-call-released-member-array",
+            "return-cast-call-consumed-member-array",
+            "return-cast-call-leak-beside",
+            "return-cast-call-freed-root",
+        ],
+    },
+    RuleEntryPoint {
         rule_id: "12f",
         entry_point: "return-fallback::scalar_return_value",
         adversarial_case_ids: &["file-scope-scalar-read-into-local"],

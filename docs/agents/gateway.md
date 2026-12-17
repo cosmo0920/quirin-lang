@@ -6708,6 +6708,30 @@ own anchor here.
     `QCore.CallArgumentAccess` and `QCore.ReturnCallCustody`, bound to the
     gateway by `tests/indirect_access_sole_blockers.rs`;
     [report](../reports/archive/gateway-and-clang/cg10-indirect-access-sole-blockers/README.md).
+    **Amended by card FQ-82** (`W48-RETURN-CALL-DECAYED-MEMBER`): (3)
+    **family K's cast of a whole call**, `return (T1) … (Tn) f(args);`
+    (`legacy_return_family::cast_call` with at least one cast, read by
+    `Parser::family_k_cast_call_span`), an externally declared callee, the
+    bare call refused by the gate and lowered by W44 to a contracted call
+    with no destination and a `None` result: B01's form with the casts as
+    its scalar context, so the exit escapes nothing. Family K re-attributed
+    that refusal and never asked W44, so a decayed scalar array member (rule
+    35, arm 2), rule 14c's `&s->m[0]` or any other actual W44 reads at a
+    `Borrowed` position was refused under a cast and read without one. An
+    owned, reallocated, derived or removed result under a cast, a locally
+    defined callee and an actual hiding a place (rule 71a) keep the
+    refusal. The acceptance of every form is one table,
+    `legacy_return_call_access::accepts`, bound to
+    `QCore.ReturnCallActuals.acceptsClass` by
+    `tests/vectors/return_call_actuals.vectors.json`; new theorems
+    `the_cast_form_returns_no_custody`,
+    `a_cast_form_takes_only_a_none_result`,
+    `an_owned_result_under_a_cast_keeps_the_refusal`,
+    `the_cast_form_is_the_scalar_form`, `accepts_is_the_class_table` and two
+    examples. Parity rows carry `form: "cast-call"`. Controls in
+    `tests/literal_decay_readings.rs` (`fq82_*`); never-Safe cases
+    `return-cast-call-*` in `adversarial_never_safe.json`;
+    [report](../reports/fq-82-w48-return-call-decayed-member/README.md).
 
 <a id="constraint-12j"></a>
 

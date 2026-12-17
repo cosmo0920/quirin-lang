@@ -1735,6 +1735,15 @@ impl Parser<'_> {
         decided
     }
 
+    /// Card FQ-82 (rule 12i's cast form): the span of the whole call family
+    /// K reads under its casts, when `texts` is family K's shape with at
+    /// least one cast (parentheses alone are not a cast).
+    pub(super) fn family_k_cast_call_span(&self, texts: &[&str]) -> Option<(usize, usize)> {
+        cast_call(texts, &ParserNames::new(self))
+            .filter(|shape| !shape.pointer_targets.is_empty())
+            .map(|shape| shape.call)
+    }
+
     fn return_family_decision(
         &mut self,
         expression: &[Token],

@@ -47,6 +47,23 @@
 //!    lowers to a block whose call is a contracted call with no destination and
 //!    a `None` result. The return then escapes nothing.
 //!
+//! Card **FQ-82** (`W48-RETURN-CALL-DECAYED-MEMBER`, rule 12i amended) adds
+//! a third form:
+//!
+//! 3. **family K's cast of a whole call**: `return (T1) … (Tn) f(args);`
+//!    (`legacy_return_family::cast_call` with at least one cast: every `Ti` a
+//!    type name the reader resolves, possibly parenthesised, no actual hiding
+//!    a place), an
+//!    externally declared callee, the bare call `f(args)` refused by the
+//!    gate, which W44 lowers to a block whose call is a contracted call with
+//!    no destination and a `None` result: B01's form with the casts as its
+//!    scalar context. A `None` result carries no custody, so whatever the
+//!    casts convert it to, the exit escapes nothing. Family K re-attributed
+//!    that refusal and never asked W44, so a decayed scalar array member
+//!    (rule 35, arm 2) or any other actual W44 reads at a `Borrowed`
+//!    position was refused under a cast and read without one. An `Owned`,
+//!    reallocated, derived or removed result under a cast keeps the refusal.
+//!
 //! The reads precede the call because C evaluates every actual before the
 //! call (C11 6.5.2.2p10), and the call precedes the return's exit because the
 //! value returned is the call's. Every premise of W44 holds unchanged (an
@@ -74,6 +91,9 @@ pub(super) enum Form {
     /// Card CG10-READER-GAPS (rule 71a): `return f((T *)p->m);` read as its
     /// uncast call.
     Uncast,
+    /// Card FQ-82: `return (T) f(args);`, family K's cast of a whole call,
+    /// read as B01's form with the casts as its scalar context.
+    CastCall,
 }
 
 impl Form {
@@ -82,7 +102,46 @@ impl Form {
             Self::WholeCall => "whole-call",
             Self::ScalarCall => "scalar-call",
             Self::Uncast => "uncast-whole-call",
+            Self::CastCall => "cast-call",
         }
+    }
+}
+
+/// The class of a contracted call's result, as [`accepts`] reads it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum ResultClass {
+    None,
+    Owned,
+    Reallocated,
+    Derived,
+    Removed,
+}
+
+impl ResultClass {
+    pub(super) fn of(result: ResourceReturnMode) -> Self {
+        match result {
+            ResourceReturnMode::None => Self::None,
+            ResourceReturnMode::Owned { .. } => Self::Owned,
+            ResourceReturnMode::Reallocated { .. } => Self::Reallocated,
+            ResourceReturnMode::Derived { .. } => Self::Derived,
+            ResourceReturnMode::Removed { .. } => Self::Removed,
+        }
+    }
+}
+
+/// The return position's acceptance of the lowered call's result, per form
+/// (`QCore.ReturnCallActuals.acceptsClass`, bound by
+/// `tests/vectors/return_call_actuals.vectors.json`). A whole call (and rule
+/// 71a's uncast whole call) takes what `escapes_only_fresh_custody` takes,
+/// and a derived result only in the CFG a derived summary is validated on;
+/// B01's scalar form and the cast form take only a `None` result.
+pub(super) fn accepts(form: Form, result: ResultClass, admit_derived: bool) -> bool {
+    match form {
+        Form::WholeCall | Form::Uncast => {
+            matches!(result, ResultClass::None | ResultClass::Owned)
+                || (admit_derived && result == ResultClass::Derived)
+        }
+        Form::ScalarCall | Form::CastCall => result == ResultClass::None,
     }
 }
 
@@ -134,9 +193,7 @@ impl Parser<'_> {
                     contract,
                     ..
                 } if destination == return_call::RETURN_RESULT_PLACE
-                    && (return_call::escapes_only_fresh_custody(contract.result)
-                        || (admit_derived
-                            && matches!(contract.result, ResourceReturnMode::Derived { .. }))))
+                    && accepts(Form::WholeCall, ResultClass::of(contract.result), admit_derived))
             };
             // Rule 71a: the uncast call is decided as W4's whole-call return
             // decides an uncast spelling (its own classification), else as
@@ -154,6 +211,23 @@ impl Parser<'_> {
             self.record_return_call_access(&texts, line, form, accepted.is_some());
             let (reads, call) = accepted?;
             return Some(self.lowered_return(expression, &texts, line, reads, call, true));
+        }
+        // Card FQ-82: family K's cast of a whole call, read as B01's form
+        // with the casts as its scalar context.
+        if let Some((call_index, call_end)) = self.family_k_cast_call_span(&texts) {
+            if find_function_body(self.tokens, texts[call_index]).is_some() {
+                return None;
+            }
+            let accepted = self.lowered_call(&expression[call_index..call_end], |instruction| {
+                matches!(instruction, LegacyInstruction::ContractCall {
+                    destination: None,
+                    contract,
+                    ..
+                } if accepts(Form::CastCall, ResultClass::of(contract.result), false))
+            });
+            self.record_return_call_access(&texts, line, Form::CastCall, accepted.is_some());
+            let (reads, call) = accepted?;
+            return Some(self.lowered_return(expression, &texts, line, reads, call, false));
         }
         let (call_index, call_end) = crate::legacy_condition_call::unconditional_call_span(&texts)?;
         let externally_declared = find_function_body(self.tokens, texts[call_index]).is_none();
@@ -176,7 +250,7 @@ impl Parser<'_> {
                 destination: None,
                 contract,
                 ..
-            } if contract.result == ResourceReturnMode::None)
+            } if accepts(Form::ScalarCall, ResultClass::of(contract.result), false))
         });
         self.record_return_call_access(&texts, line, Form::ScalarCall, accepted.is_some());
         let (reads, call) = accepted?;
@@ -267,5 +341,52 @@ impl Parser<'_> {
             "new_admitted": admitted,
             "disagreement": admitted,
         }));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Form, ResultClass, accepts};
+
+    fn result(code: &str) -> ResultClass {
+        match code {
+            "none" => ResultClass::None,
+            "owned" => ResultClass::Owned,
+            "reallocated" => ResultClass::Reallocated,
+            "derived" => ResultClass::Derived,
+            "removed" => ResultClass::Removed,
+            other => panic!("unknown ResultClass `{other}`"),
+        }
+    }
+
+    /// Card FQ-82: the shared decision vectors bind [`accepts`] to
+    /// `QCore.ReturnCallActuals.acceptsClass`. Rule 71a's uncast whole call
+    /// is read as the whole call, so every whole-call row binds it too.
+    #[test]
+    fn return_call_actuals_vectors_hold() {
+        let vf = crate::decision_vectors::VectorFile::from_json(include_str!(
+            "../tests/vectors/return_call_actuals.vectors.json"
+        ));
+        let mut harness = vf.harness();
+        let rows = harness.assert_table(
+            "accepts",
+            |row| {
+                let result = result(row.str("result"));
+                let admit_derived = row.bool("admit_derived");
+                match row.str("form") {
+                    "wholeCall" => {
+                        let whole = accepts(Form::WholeCall, result, admit_derived);
+                        assert_eq!(whole, accepts(Form::Uncast, result, admit_derived));
+                        whole
+                    }
+                    "scalarCall" => accepts(Form::ScalarCall, result, admit_derived),
+                    "castCall" => accepts(Form::CastCall, result, admit_derived),
+                    other => panic!("unknown Form `{other}`"),
+                }
+            },
+            crate::decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(rows.len(), 30);
+        harness.finish();
     }
 }
