@@ -1,0 +1,21 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.02s
+     Running tests/standalone_host.rs (target/debug/deps/standalone_host-358f4790223ffff5)
+
+running 1 test
+test closed_input_does_not_mask_descendant_timeout_or_accept_a_partial_request ... FAILED
+
+failures:
+
+---- closed_input_does_not_mask_descendant_timeout_or_accept_a_partial_request stdout ----
+
+thread 'closed_input_does_not_mask_descendant_timeout_or_accept_a_partial_request' (738809) panicked at crates/qcore-verifier-host/tests/standalone_host.rs:207:5:
+assertion failed: !package.join("descendant.marker").exists()
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    closed_input_does_not_mask_descendant_timeout_or_accept_a_partial_request
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.73s
+
+error: test failed, to rerun pass `-p qcore-verifier-host --test standalone_host`

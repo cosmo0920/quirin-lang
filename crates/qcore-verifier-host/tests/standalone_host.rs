@@ -186,12 +186,43 @@ fn closed_input_does_not_mask_descendant_timeout_or_accept_a_partial_request() {
     let write_script = |body: &str| {
         process_fixture::write_executable(&script, format!("#!/bin/sh\n{body}\n").as_bytes());
     };
-    write_script("exec 0<&-\n(/bin/sleep 0.3; : > descendant.marker) &\nexit 0");
+    // The descendant outlives the declared budget by construction; the bound
+    // below is derived from these two declared figures, never from a fixed
+    // wall-clock constant (card `VERIFIER-HOST-EARLY-ARM-OVERLOAD`).
+    let budget_ms = manifest.limits.timeout_ms;
+    let descendant_ms: u64 = 300;
+    assert!(budget_ms < descendant_ms);
+    write_script(&format!(
+        "exec 0<&-\n(/bin/sleep {}.{:03}; : > descendant.marker) &\nexit 0",
+        descendant_ms / 1000,
+        descendant_ms % 1000
+    ));
     let provider = UnverifiedProvider::new(manifest.clone(), &package).unwrap();
     let start = Instant::now();
     assert_eq!(provider.verify(&request), Err(ProviderFailure::Timeout));
-    assert!(start.elapsed() < Duration::from_secs(1));
-    std::thread::sleep(Duration::from_millis(350));
+    let observed = start.elapsed();
+    // Causal, so load cannot move it: the descendant writes its marker before
+    // it exits, so a host that waited for the descendant anywhere before
+    // returning finds the marker already present.
+    assert!(!package.join("descendant.marker").exists());
+    // The declared budget governs the host's execution record, which starts
+    // after the request is encoded. Encoding the 8 MiB request is host work
+    // outside the budget and, unoptimised, dominates `observed` under load:
+    // a fixed one-second guard over `observed` failed at load ~100 while this
+    // record stayed at the budget (report
+    // `docs/reports/fq-84-verifier-host-early-arm-overload/`). The deadline
+    // fired no earlier than the budget, the record fits inside the caller's
+    // own observation, and the execution ended before the descendant could.
+    let record = provider.last_execution().unwrap();
+    assert_eq!(record.outcome, ProcessOutcome::WallClockTimeout);
+    assert!(
+        budget_ms <= record.wall_time_ms
+            && u128::from(record.wall_time_ms) <= observed.as_millis()
+            && record.wall_time_ms < descendant_ms,
+        "budget {budget_ms} ms, record {} ms, observed {observed:?}, descendant {descendant_ms} ms",
+        record.wall_time_ms
+    );
+    std::thread::sleep(Duration::from_millis(descendant_ms + 50));
     assert!(!package.join("descendant.marker").exists());
 
     write_script("exec 0<&-\n/bin/sleep 0.3\n: > live.marker");
