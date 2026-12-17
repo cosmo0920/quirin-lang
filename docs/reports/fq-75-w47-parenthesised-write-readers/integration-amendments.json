@@ -2,7 +2,7 @@
  "schema": "quirin-amendments/2",
  "card": "FQ-75",
  "base": "892c0d37b",
- "measured_tip": "dd995261c",
+ "measured_tip": "efc13ad54",
  "increment_paragraph": "**FQ-75 W47-PARENTHESISED-WRITE-READERS** (2026-12-17; base `892c0d37b`; gateway rule 10o amended). The token-adjacency write readers (rule 10d's unrebound formals and derived locals in `container_publication::CallerFormals`, also read by the counted users' stable formals; rule 5l's element-only names and `written`, and P-ILI-BODY's cursor check in `list_iteration`) now also take every name of `lexical_nested_assignment::parenthesised_names` (`( x ) = \u2026`, `( x ) op= \u2026`, `( x ) ++`, `++ ( x )`, `& ( x )`, the macro-expanded spellings) as written: a monotone refusal. Member release P1 already refused any such occurrence. `QCore.ParenthesisedWriteReaders` (14 audited theorems: the gap, exactness of the amended reading, monotone refusal, soundness, a derived local's single write, P1) is bound by the single-source vectors `parenthesised_write_readers.vectors.json` (12 rows, run through the three readers). The locked suite `fq75_parenthesised_write_readers` (18 cases) moves two fixtures Safe to Unknown, a body writing its intrusive-list cursor as `(it) = it->next`, which the iteration route admitted on a false P-ILI-BODY premise; each now matches its plain spelling. One adversarial never-Safe case was added. No existing lock moved. A static census of Fluent Bit `da48bebb` finds no unit reaching a changed decision. ([report](../../reports/fq-75-w47-parenthesised-write-readers/README.md))",
  "status_edits": [],
  "ledger": [
