@@ -1,7 +1,7 @@
 # FQ-73 (`MEMBER-CANDIDATE-DEPENDENCIES-UNLISTED`): candidates read at the transfer are the row's dependencies
 
 Card **FQ-73** (`MEMBER-CANDIDATE-DEPENDENCIES-UNLISTED`, base `ab2109b6f`,
-implementation `49a484f53`). Source follow-up: OP-CALLBACK-CANDIDATE-CONTRACTS
+implementation `49a484f53`, verdict lock `a5a0484fd`). Source follow-up: OP-CALLBACK-CANDIDATE-CONTRACTS
 ([report](../archive/language-and-tooling/op-callback-candidate-contracts/README.md)),
 amended by HANDOFF-CANDIDATE-OWN-CALLBACKS
 ([report](../archive/language-and-tooling/handoff-candidate-own-callbacks/README.md));
@@ -118,11 +118,26 @@ The model is over abstract names: that `relied` is what the gateway's
 
 ## Measurement
 
-See [measurement](#measurement-results) below.
+**Not measured on a production route.** BEFORE (`da4170d6…`, built from an
+archive export of `ab2109b6f`) and AFTER (`50b86269…`, built at
+`49a484f53`) release binaries were built, and `providers/package.py
+checkers` ran (exit 0). A `prepare --run --fb-input-plugin` at the Fluent Bit
+pin `da48bebb` was queued in the shared audit lane at 06:45Z; at 07:20Z it was
+still fifth in the queue behind one 55-minute audit and three rust-suites,
+and ahead of this card's own gate, so it was withdrawn to let the gate run.
+The production measurement stays open as the amended follow-up.
 
-## Measurement results
-
-Pending at the gate commit; filled in by the records commit that follows.
+What is known without it: the change is evidence only (rule 13h). The
+fixture rows' verdicts are identical before and after (the controls above,
+and the ten affected suites below). The only readers of the dependency set
+that publish anything are rule 14e's fold (`constructed-state-open`), the
+runtime projection (rule 31) and rule 37's obligation attribution. Each can
+only lower a verdict or widen an obligation's carriage, so a grown set is
+never a move toward `Safe`. The expected production surface is Fluent Bit's
+`msgpack_packer_init` registry (`quirin-provider-msgpack`). There the
+registered candidate is usually spelled by the body (`msgpack_sbuffer_write`)
+and so was already listed. On the corpus, it is librdkafka's op constructors
+(rule 14e).
 
 ## Findings
 
@@ -130,8 +145,9 @@ None outside the follow-up's scope so far.
 
 ## What stays open
 
-Nothing of this follow-up: both remaining paths named by its amended
-DISCHARGE now record their candidates, each with a test.
+`MEMBER-CANDIDATE-DEPENDENCIES-UNLISTED` is amended, not retired. Both
+remaining paths in its amended DISCHARGE now record their candidates, each
+with a test. Only the production measurement remains (see Measurement).
 
 ## Files likely to conflict
 
@@ -143,4 +159,25 @@ DISCHARGE now record their candidates, each with a test.
 
 ## Gate
 
-Filled in after the scoped gate.
+`sh private/toolchain/env.sh python3 scripts/gate_scope.py --base ab2109b6f
+--out private/gate` at `a5a0484fd`. The first attempt, at `2408ad38d`, failed
+the Python suite (3 failures: the new suite had no verdict lock). It was
+stopped, the lock was added (`a5a0484fd`) and the gate restarted at 06:50Z.
+**The rust-suite step did not run.** It was still queued at 07:50Z (third in
+the audit lane, behind a draining rust-suite), so the gate was stopped per the
+brief. Logs: `private/gate/`.
+
+| Step | Exit | Result |
+| --- | --- | --- |
+| submodules | 0 | `third_party/libevent` `d82464a2` |
+| `cargo fmt --check` | 0 | |
+| `cargo clippy` (scoped) | 0 | |
+| Lean (`gate_lean.py`, scoped) | 0 | 5 audits passed, `AuditContractDependencies.lean` among them |
+| Python suite | 0 | 938 tests OK |
+| rust-suite | **not run** | queued over an hour; gate stopped |
+| Windows-target Clippy (`-p qcore-c-gateway --all-targets --target x86_64-pc-windows-msvc -D warnings`, build lane) | 0 | `private/fq73/clippy-win.log` |
+| targeted gateway suites (build lane; a substitute, not the rust-suite step) | 0 | `transfer_candidate_dependencies` 5, `contract_dependencies` 10, `handoff_candidate_own_callbacks` 8, `cg22_callback_registry` 10, `op_constructor_declarations` 24, `cg22_op_callbacks` 11, `declared_member_release_and_registry_nested` 2, `callback_literal_premise` 12, `app_rk_callbacks` 8, `frame_interior_custody` 8: 98 passed, 0 failed (`private/fq73/targeted.log`) |
+| `gateway_verdicts.py check --base ab2109b6f` | 0 | 56 locks, 346 top-level gateway tests |
+| `apply_amendments.py --check` | 0 | |
+| `check_report_hygiene.py` | 0 | |
+| LLP64 fixture scan | 0 | 0 found |
