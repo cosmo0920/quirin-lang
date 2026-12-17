@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/fq16 (FQ-62, FQ-63, FQ-61, FQ-65, LOG-VSNPRINTF-OVERRUN-WITNESS). USER DIRECTION 2026-12-13: \"launch one card per remaining named follow-up\"; USER DECISION 2026-12-15: \"Yup, we inject both two census and implementation cards to the current cycle. launch them.\" Merged with --no-ff onto main 85a2d7578; conflicts only in the generated report index and count, regenerated; no integration fix commit. Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on 548ba39e8 (raw record private/fq16-gates/full/gate.json): Rust 801 units, 11537 passed, 0 failed, 27 ignored; fmt, Clippy, submodules and both reevaluation examples exit 0; Lean 695 audits; provider fmt, Clippy, package build/verify-all/verify exit 0; provider tests exit 101 with one failure, artifact_dependencies_are_only_schemas_and_serialization (providers/conformance/tests/packages.rs), caused by main's 85a2d7578 (providers depend on quirin-provider-plugin) and fixed on main by b8630d7a5, not by any fq16 card (none touches providers/); cargo stopped at that binary (17 binaries, 39 passed, 1 failed), so the later provider binaries did not run and provider_tests is that partial count; Python 938 tests with only the expected Lean-count matrix failure, rerun on the records tip with QUIRIN_LANDING_GATE=1 after regenerating the matrix. land.py publish is owed.",
+  "workspace_tests": 11537,
+  "provider_tests": 39,
+  "python_evidence_validator_tests": 938,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate on 548ba39e8 (base 56f0bf31b): Rust 11537 passed, 0 failed, 27 ignored; providers exit 101 (39 passed, 1 failed in 17 binaries before cargo stopped; the failure is main's 85a2d7578, fixed on main by b8630d7a5); Lean 695 audits; Python 938 with the expected Lean-count matrix failure, rerun after matrix regeneration; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 695
+}
