@@ -1,0 +1,1296 @@
+{
+  "lean_audit": "AuditUncastLaterLowerings.lean",
+  "lean_module": "QCore.UncastLaterLowerings",
+  "module": "uncast_later_lowerings",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 80,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "QCore.UncastLaterLowerings.CastPos",
+          "name": "position"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "QCore.CastSemantics.ConvClass",
+          "name": "class"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "qualified"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "chain_views"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "place"
+        }
+      ],
+      "lean_fn": "hidesAPlace",
+      "lean_output_type": "Bool",
+      "name": "hides_a_place",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "callActual_byteView_q0_v0_p0",
+          "input": {
+            "chain_views": false,
+            "class": "byteView",
+            "place": false,
+            "position": "callActual",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "callActual_byteView_q0_v0_p1",
+          "input": {
+            "chain_views": false,
+            "class": "byteView",
+            "place": true,
+            "position": "callActual",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "callActual_byteView_q0_v1_p0",
+          "input": {
+            "chain_views": true,
+            "class": "byteView",
+            "place": false,
+            "position": "callActual",
+            "qualified": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "callActual_byteView_q0_v1_p1",
+          "input": {
+            "chain_views": true,
+            "class": "byteView",
+            "place": true,
+            "position": "callActual",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "callActual_byteView_q1_v0_p0",
+          "input": {
+            "chain_views": false,
+            "class": "byteView",
+            "place": false,
+            "position": "callActual",
+            "qualified": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "callActual_byteView_q1_v0_p1",
+          "input": {
+            "chain_views": false,
+            "class": "byteView",
+            "place": true,
+            "position": "callActual",
+            "qualified": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "callActual_byteView_q1_v1_p0",
+          "input": {
+            "chain_views": true,
+            "class": "byteView",
+            "place": false,
+            "position": "callActual",
+            "qualified": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "callActual_byteView_q1_v1_p1",
+          "input": {
+            "chain_views": true,
+            "class": "byteView",
+            "place": true,
+            "position": "callActual",
+            "qualified": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "callActual_typedView_q0_v0_p0",
+          "input": {
+            "chain_views": false,
+            "class": "typedView",
+            "place": false,
+            "position": "callActual",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "callActual_typedView_q0_v0_p1",
+          "input": {
+            "chain_views": false,
+            "class": "typedView",
+            "place": true,
+            "position": "callActual",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "callActual_typedView_q0_v1_p0",
+          "input": {
+            "chain_views": true,
+            "class": "typedView",
+            "place": false,
+            "position": "callActual",
+            "qualified": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "callActual_typedView_q0_v1_p1",
+          "input": {
+            "chain_views": true,
+            "class": "typedView",
+            "place": true,
+            "position": "callActual",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "callActual_typedView_q1_v0_p0",
+          "input": {
+            "chain_views": false,
+            "class": "typedView",
+            "place": false,
+            "position": "callActual",
+            "qualified": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "callActual_typedView_q1_v0_p1",
+          "input": {
+            "chain_views": false,
+            "class": "typedView",
+            "place": true,
+            "position": "callActual",
+            "qualified": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "callActual_typedView_q1_v1_p0",
+          "input": {
+            "chain_views": true,
+            "class": "typedView",
+            "place": false,
+            "position": "callActual",
+            "qualified": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "callActual_typedView_q1_v1_p1",
+          "input": {
+            "chain_views": true,
+            "class": "typedView",
+            "place": true,
+            "position": "callActual",
+            "qualified": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "callActual_punnedView_q0_v0_p0",
+          "input": {
+            "chain_views": false,
+            "class": "punnedView",
+            "place": false,
+            "position": "callActual",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "callActual_punnedView_q0_v0_p1",
+          "input": {
+            "chain_views": false,
+            "class": "punnedView",
+            "place": true,
+            "position": "callActual",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "callActual_punnedView_q0_v1_p0",
+          "input": {
+            "chain_views": true,
+            "class": "punnedView",
+            "place": false,
+            "position": "callActual",
+            "qualified": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "callActual_punnedView_q0_v1_p1",
+          "input": {
+            "chain_views": true,
+            "class": "punnedView",
+            "place": true,
+            "position": "callActual",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "callActual_punnedView_q1_v0_p0",
+          "input": {
+            "chain_views": false,
+            "class": "punnedView",
+            "place": false,
+            "position": "callActual",
+            "qualified": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "callActual_punnedView_q1_v0_p1",
+          "input": {
+            "chain_views": false,
+            "class": "punnedView",
+            "place": true,
+            "position": "callActual",
+            "qualified": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "callActual_punnedView_q1_v1_p0",
+          "input": {
+            "chain_views": true,
+            "class": "punnedView",
+            "place": false,
+            "position": "callActual",
+            "qualified": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "callActual_punnedView_q1_v1_p1",
+          "input": {
+            "chain_views": true,
+            "class": "punnedView",
+            "place": true,
+            "position": "callActual",
+            "qualified": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "callActual_qualifier_q0_v0_p0",
+          "input": {
+            "chain_views": false,
+            "class": "qualifier",
+            "place": false,
+            "position": "callActual",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "callActual_qualifier_q0_v0_p1",
+          "input": {
+            "chain_views": false,
+            "class": "qualifier",
+            "place": true,
+            "position": "callActual",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "callActual_qualifier_q0_v1_p0",
+          "input": {
+            "chain_views": true,
+            "class": "qualifier",
+            "place": false,
+            "position": "callActual",
+            "qualified": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "callActual_qualifier_q0_v1_p1",
+          "input": {
+            "chain_views": true,
+            "class": "qualifier",
+            "place": true,
+            "position": "callActual",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "callActual_qualifier_q1_v0_p0",
+          "input": {
+            "chain_views": false,
+            "class": "qualifier",
+            "place": false,
+            "position": "callActual",
+            "qualified": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "callActual_qualifier_q1_v0_p1",
+          "input": {
+            "chain_views": false,
+            "class": "qualifier",
+            "place": true,
+            "position": "callActual",
+            "qualified": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "callActual_qualifier_q1_v1_p0",
+          "input": {
+            "chain_views": true,
+            "class": "qualifier",
+            "place": false,
+            "position": "callActual",
+            "qualified": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "callActual_qualifier_q1_v1_p1",
+          "input": {
+            "chain_views": true,
+            "class": "qualifier",
+            "place": true,
+            "position": "callActual",
+            "qualified": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "callActual_functionPointer_q0_v1_p1",
+          "input": {
+            "chain_views": true,
+            "class": "functionPointer",
+            "place": true,
+            "position": "callActual",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "callActual_scalar_q0_v1_p1",
+          "input": {
+            "chain_views": true,
+            "class": "scalar",
+            "place": true,
+            "position": "callActual",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "callActual_integerToPointer_q0_v1_p1",
+          "input": {
+            "chain_views": true,
+            "class": "integerToPointer",
+            "place": true,
+            "position": "callActual",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "callActual_unlisted_q0_v1_p1",
+          "input": {
+            "chain_views": true,
+            "class": "unlisted",
+            "place": true,
+            "position": "callActual",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "variadicTail_byteView_q0_v0_p0",
+          "input": {
+            "chain_views": false,
+            "class": "byteView",
+            "place": false,
+            "position": "variadicTail",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "variadicTail_byteView_q0_v0_p1",
+          "input": {
+            "chain_views": false,
+            "class": "byteView",
+            "place": true,
+            "position": "variadicTail",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "variadicTail_byteView_q0_v1_p0",
+          "input": {
+            "chain_views": true,
+            "class": "byteView",
+            "place": false,
+            "position": "variadicTail",
+            "qualified": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "variadicTail_byteView_q0_v1_p1",
+          "input": {
+            "chain_views": true,
+            "class": "byteView",
+            "place": true,
+            "position": "variadicTail",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "variadicTail_byteView_q1_v0_p0",
+          "input": {
+            "chain_views": false,
+            "class": "byteView",
+            "place": false,
+            "position": "variadicTail",
+            "qualified": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "variadicTail_byteView_q1_v0_p1",
+          "input": {
+            "chain_views": false,
+            "class": "byteView",
+            "place": true,
+            "position": "variadicTail",
+            "qualified": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "variadicTail_byteView_q1_v1_p0",
+          "input": {
+            "chain_views": true,
+            "class": "byteView",
+            "place": false,
+            "position": "variadicTail",
+            "qualified": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "variadicTail_byteView_q1_v1_p1",
+          "input": {
+            "chain_views": true,
+            "class": "byteView",
+            "place": true,
+            "position": "variadicTail",
+            "qualified": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "variadicTail_typedView_q0_v0_p0",
+          "input": {
+            "chain_views": false,
+            "class": "typedView",
+            "place": false,
+            "position": "variadicTail",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "variadicTail_typedView_q0_v0_p1",
+          "input": {
+            "chain_views": false,
+            "class": "typedView",
+            "place": true,
+            "position": "variadicTail",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "variadicTail_typedView_q0_v1_p0",
+          "input": {
+            "chain_views": true,
+            "class": "typedView",
+            "place": false,
+            "position": "variadicTail",
+            "qualified": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "variadicTail_typedView_q0_v1_p1",
+          "input": {
+            "chain_views": true,
+            "class": "typedView",
+            "place": true,
+            "position": "variadicTail",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "variadicTail_typedView_q1_v0_p0",
+          "input": {
+            "chain_views": false,
+            "class": "typedView",
+            "place": false,
+            "position": "variadicTail",
+            "qualified": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "variadicTail_typedView_q1_v0_p1",
+          "input": {
+            "chain_views": false,
+            "class": "typedView",
+            "place": true,
+            "position": "variadicTail",
+            "qualified": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "variadicTail_typedView_q1_v1_p0",
+          "input": {
+            "chain_views": true,
+            "class": "typedView",
+            "place": false,
+            "position": "variadicTail",
+            "qualified": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "variadicTail_typedView_q1_v1_p1",
+          "input": {
+            "chain_views": true,
+            "class": "typedView",
+            "place": true,
+            "position": "variadicTail",
+            "qualified": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "variadicTail_punnedView_q0_v0_p0",
+          "input": {
+            "chain_views": false,
+            "class": "punnedView",
+            "place": false,
+            "position": "variadicTail",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "variadicTail_punnedView_q0_v0_p1",
+          "input": {
+            "chain_views": false,
+            "class": "punnedView",
+            "place": true,
+            "position": "variadicTail",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "variadicTail_punnedView_q0_v1_p0",
+          "input": {
+            "chain_views": true,
+            "class": "punnedView",
+            "place": false,
+            "position": "variadicTail",
+            "qualified": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "variadicTail_punnedView_q0_v1_p1",
+          "input": {
+            "chain_views": true,
+            "class": "punnedView",
+            "place": true,
+            "position": "variadicTail",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "variadicTail_punnedView_q1_v0_p0",
+          "input": {
+            "chain_views": false,
+            "class": "punnedView",
+            "place": false,
+            "position": "variadicTail",
+            "qualified": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "variadicTail_punnedView_q1_v0_p1",
+          "input": {
+            "chain_views": false,
+            "class": "punnedView",
+            "place": true,
+            "position": "variadicTail",
+            "qualified": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "variadicTail_punnedView_q1_v1_p0",
+          "input": {
+            "chain_views": true,
+            "class": "punnedView",
+            "place": false,
+            "position": "variadicTail",
+            "qualified": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "variadicTail_punnedView_q1_v1_p1",
+          "input": {
+            "chain_views": true,
+            "class": "punnedView",
+            "place": true,
+            "position": "variadicTail",
+            "qualified": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "variadicTail_qualifier_q0_v0_p0",
+          "input": {
+            "chain_views": false,
+            "class": "qualifier",
+            "place": false,
+            "position": "variadicTail",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "variadicTail_qualifier_q0_v0_p1",
+          "input": {
+            "chain_views": false,
+            "class": "qualifier",
+            "place": true,
+            "position": "variadicTail",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "variadicTail_qualifier_q0_v1_p0",
+          "input": {
+            "chain_views": true,
+            "class": "qualifier",
+            "place": false,
+            "position": "variadicTail",
+            "qualified": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "variadicTail_qualifier_q0_v1_p1",
+          "input": {
+            "chain_views": true,
+            "class": "qualifier",
+            "place": true,
+            "position": "variadicTail",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "variadicTail_qualifier_q1_v0_p0",
+          "input": {
+            "chain_views": false,
+            "class": "qualifier",
+            "place": false,
+            "position": "variadicTail",
+            "qualified": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "variadicTail_qualifier_q1_v0_p1",
+          "input": {
+            "chain_views": false,
+            "class": "qualifier",
+            "place": true,
+            "position": "variadicTail",
+            "qualified": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "variadicTail_qualifier_q1_v1_p0",
+          "input": {
+            "chain_views": true,
+            "class": "qualifier",
+            "place": false,
+            "position": "variadicTail",
+            "qualified": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "variadicTail_qualifier_q1_v1_p1",
+          "input": {
+            "chain_views": true,
+            "class": "qualifier",
+            "place": true,
+            "position": "variadicTail",
+            "qualified": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "variadicTail_functionPointer_q0_v1_p1",
+          "input": {
+            "chain_views": true,
+            "class": "functionPointer",
+            "place": true,
+            "position": "variadicTail",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "variadicTail_scalar_q0_v1_p1",
+          "input": {
+            "chain_views": true,
+            "class": "scalar",
+            "place": true,
+            "position": "variadicTail",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "variadicTail_integerToPointer_q0_v1_p1",
+          "input": {
+            "chain_views": true,
+            "class": "integerToPointer",
+            "place": true,
+            "position": "variadicTail",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "variadicTail_unlisted_q0_v1_p1",
+          "input": {
+            "chain_views": true,
+            "class": "unlisted",
+            "place": true,
+            "position": "variadicTail",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "other_byteView_q0_v1_p1",
+          "input": {
+            "chain_views": true,
+            "class": "byteView",
+            "place": true,
+            "position": "other",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "other_typedView_q0_v1_p1",
+          "input": {
+            "chain_views": true,
+            "class": "typedView",
+            "place": true,
+            "position": "other",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "other_punnedView_q0_v1_p1",
+          "input": {
+            "chain_views": true,
+            "class": "punnedView",
+            "place": true,
+            "position": "other",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "other_qualifier_q0_v1_p1",
+          "input": {
+            "chain_views": true,
+            "class": "qualifier",
+            "place": true,
+            "position": "other",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "other_functionPointer_q0_v1_p1",
+          "input": {
+            "chain_views": true,
+            "class": "functionPointer",
+            "place": true,
+            "position": "other",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "other_scalar_q0_v1_p1",
+          "input": {
+            "chain_views": true,
+            "class": "scalar",
+            "place": true,
+            "position": "other",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "other_integerToPointer_q0_v1_p1",
+          "input": {
+            "chain_views": true,
+            "class": "integerToPointer",
+            "place": true,
+            "position": "other",
+            "qualified": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "other_unlisted_q0_v1_p1",
+          "input": {
+            "chain_views": true,
+            "class": "unlisted",
+            "place": true,
+            "position": "other",
+            "qualified": false
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 8,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "uncast_route"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "admitted"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "hides"
+        }
+      ],
+      "lean_fn": "laterKeeps",
+      "lean_output_type": "Bool",
+      "name": "later_keeps",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "u0_a0_h0",
+          "input": {
+            "admitted": false,
+            "hides": false,
+            "uncast_route": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "u0_a0_h1",
+          "input": {
+            "admitted": false,
+            "hides": true,
+            "uncast_route": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "u0_a1_h0",
+          "input": {
+            "admitted": true,
+            "hides": false,
+            "uncast_route": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "u0_a1_h1",
+          "input": {
+            "admitted": true,
+            "hides": true,
+            "uncast_route": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "u1_a0_h0",
+          "input": {
+            "admitted": false,
+            "hides": false,
+            "uncast_route": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "u1_a0_h1",
+          "input": {
+            "admitted": false,
+            "hides": true,
+            "uncast_route": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "u1_a1_h0",
+          "input": {
+            "admitted": true,
+            "hides": false,
+            "uncast_route": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "u1_a1_h1",
+          "input": {
+            "admitted": true,
+            "hides": true,
+            "uncast_route": true
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 24,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "QCore.UncastLaterLowerings.CastPos",
+          "name": "position"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "chained"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "member_chain"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "cast_place_reads"
+        }
+      ],
+      "lean_fn": "readLater",
+      "lean_output_type": "Bool",
+      "name": "read_later",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "callActual_c0_m0_r0",
+          "input": {
+            "cast_place_reads": false,
+            "chained": false,
+            "member_chain": false,
+            "position": "callActual"
+          }
+        },
+        {
+          "expected": true,
+          "id": "callActual_c0_m0_r1",
+          "input": {
+            "cast_place_reads": true,
+            "chained": false,
+            "member_chain": false,
+            "position": "callActual"
+          }
+        },
+        {
+          "expected": true,
+          "id": "callActual_c0_m1_r0",
+          "input": {
+            "cast_place_reads": false,
+            "chained": false,
+            "member_chain": true,
+            "position": "callActual"
+          }
+        },
+        {
+          "expected": true,
+          "id": "callActual_c0_m1_r1",
+          "input": {
+            "cast_place_reads": true,
+            "chained": false,
+            "member_chain": true,
+            "position": "callActual"
+          }
+        },
+        {
+          "expected": false,
+          "id": "callActual_c1_m0_r0",
+          "input": {
+            "cast_place_reads": false,
+            "chained": true,
+            "member_chain": false,
+            "position": "callActual"
+          }
+        },
+        {
+          "expected": false,
+          "id": "callActual_c1_m0_r1",
+          "input": {
+            "cast_place_reads": true,
+            "chained": true,
+            "member_chain": false,
+            "position": "callActual"
+          }
+        },
+        {
+          "expected": true,
+          "id": "callActual_c1_m1_r0",
+          "input": {
+            "cast_place_reads": false,
+            "chained": true,
+            "member_chain": true,
+            "position": "callActual"
+          }
+        },
+        {
+          "expected": true,
+          "id": "callActual_c1_m1_r1",
+          "input": {
+            "cast_place_reads": true,
+            "chained": true,
+            "member_chain": true,
+            "position": "callActual"
+          }
+        },
+        {
+          "expected": true,
+          "id": "variadicTail_c0_m0_r0",
+          "input": {
+            "cast_place_reads": false,
+            "chained": false,
+            "member_chain": false,
+            "position": "variadicTail"
+          }
+        },
+        {
+          "expected": true,
+          "id": "variadicTail_c0_m0_r1",
+          "input": {
+            "cast_place_reads": true,
+            "chained": false,
+            "member_chain": false,
+            "position": "variadicTail"
+          }
+        },
+        {
+          "expected": true,
+          "id": "variadicTail_c0_m1_r0",
+          "input": {
+            "cast_place_reads": false,
+            "chained": false,
+            "member_chain": true,
+            "position": "variadicTail"
+          }
+        },
+        {
+          "expected": true,
+          "id": "variadicTail_c0_m1_r1",
+          "input": {
+            "cast_place_reads": true,
+            "chained": false,
+            "member_chain": true,
+            "position": "variadicTail"
+          }
+        },
+        {
+          "expected": false,
+          "id": "variadicTail_c1_m0_r0",
+          "input": {
+            "cast_place_reads": false,
+            "chained": true,
+            "member_chain": false,
+            "position": "variadicTail"
+          }
+        },
+        {
+          "expected": false,
+          "id": "variadicTail_c1_m0_r1",
+          "input": {
+            "cast_place_reads": true,
+            "chained": true,
+            "member_chain": false,
+            "position": "variadicTail"
+          }
+        },
+        {
+          "expected": false,
+          "id": "variadicTail_c1_m1_r0",
+          "input": {
+            "cast_place_reads": false,
+            "chained": true,
+            "member_chain": true,
+            "position": "variadicTail"
+          }
+        },
+        {
+          "expected": false,
+          "id": "variadicTail_c1_m1_r1",
+          "input": {
+            "cast_place_reads": true,
+            "chained": true,
+            "member_chain": true,
+            "position": "variadicTail"
+          }
+        },
+        {
+          "expected": false,
+          "id": "other_c0_m0_r0",
+          "input": {
+            "cast_place_reads": false,
+            "chained": false,
+            "member_chain": false,
+            "position": "other"
+          }
+        },
+        {
+          "expected": false,
+          "id": "other_c0_m0_r1",
+          "input": {
+            "cast_place_reads": true,
+            "chained": false,
+            "member_chain": false,
+            "position": "other"
+          }
+        },
+        {
+          "expected": false,
+          "id": "other_c0_m1_r0",
+          "input": {
+            "cast_place_reads": false,
+            "chained": false,
+            "member_chain": true,
+            "position": "other"
+          }
+        },
+        {
+          "expected": false,
+          "id": "other_c0_m1_r1",
+          "input": {
+            "cast_place_reads": true,
+            "chained": false,
+            "member_chain": true,
+            "position": "other"
+          }
+        },
+        {
+          "expected": false,
+          "id": "other_c1_m0_r0",
+          "input": {
+            "cast_place_reads": false,
+            "chained": true,
+            "member_chain": false,
+            "position": "other"
+          }
+        },
+        {
+          "expected": false,
+          "id": "other_c1_m0_r1",
+          "input": {
+            "cast_place_reads": true,
+            "chained": true,
+            "member_chain": false,
+            "position": "other"
+          }
+        },
+        {
+          "expected": false,
+          "id": "other_c1_m1_r0",
+          "input": {
+            "cast_place_reads": false,
+            "chained": true,
+            "member_chain": true,
+            "position": "other"
+          }
+        },
+        {
+          "expected": false,
+          "id": "other_c1_m1_r1",
+          "input": {
+            "cast_place_reads": true,
+            "chained": true,
+            "member_chain": true,
+            "position": "other"
+          }
+        }
+      ]
+    }
+  ]
+}

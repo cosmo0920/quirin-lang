@@ -1207,6 +1207,55 @@
       "rule_refs": [
         "119"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct fq70_t { int x; }; void subject(void) { struct fq70_t *t = q_alloc(); q_free((void *) t); cg_pair((char *)(void *) t, 1); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "view-chain-actual-after-release",
+      "origin": "rule 12h (amended), card FQ-70",
+      "reason": "A chain of object views at a borrowed call actual is its place (each link keeps the identity); hook H-U0 read one cast only, so the released t was read as no place and the use after release was Safe at base ab2109b6f.",
+      "rule_refs": [
+        "12h",
+        "QCore.UncastLaterLowerings"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct fq70_t { int x; }; struct fq70_r { int code; }; void subject(struct fq70_r *r) { struct fq70_t *t = q_alloc(); q_free((void *) t); cg_pair((char *)(void *) t, r->code + 1); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "view-chain-actual-later-lowering",
+      "origin": "rule 12h (amended), card FQ-70 (GAPO-UNCAST-ACTUALS-AFTER-LATER-LOWERINGS)",
+      "reason": "W44 re-classifies the gate-refused statement after its first classification, where hook H-U0 is not asked; it admitted the call with the view chain read as no place (Safe at base ab2109b6f). A later route's admission of a statement hiding a place is now declined.",
+      "rule_refs": [
+        "12h",
+        "W44-INDIRECT-CALL-ARGUMENT-ACCESS",
+        "QCore.UncastLaterLowerings"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct fq70_t { int x; }; void subject(void) { struct fq70_t *t = q_alloc(); q_free((void *) t); cg_pair((char * const) t, 1); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "qualified-pointer-view-actual-after-release",
+      "origin": "rule 12h (amended), card FQ-70",
+      "reason": "A view to a const-qualified pointer type spells no `* )`, so hook H-U0's lexical pre-test skipped it and the released t was read as no place (Safe at base ab2109b6f).",
+      "rule_refs": [
+        "12h",
+        "QCore.UncastLaterLowerings"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",

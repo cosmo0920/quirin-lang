@@ -119,6 +119,176 @@ fn hides_an_identity(site: &CastSite<'_>) -> bool {
         })
 }
 
+/// Card FQ-70 (rule 12h, amended): whether a cast of `class`, its result
+/// `volatile`/`_Atomic` qualified or not, is an object view the table reads
+/// as its operand's identity: `byte-view`, `typed-view`, `punned-view` or
+/// `qualifier` (hook H-U0's classes; `QCore.UncastLaterLowerings.objectView`).
+pub(crate) fn object_view(class: ConversionClass, qualified: bool) -> bool {
+    matches!(
+        class,
+        ConversionClass::ByteView
+            | ConversionClass::TypedView
+            | ConversionClass::PunnedView
+            | ConversionClass::Qualifier
+    ) && !qualified
+}
+
+/// Card FQ-70: the decision [`hides_a_place`] takes, on the table's terms
+/// (`QCore.UncastLaterLowerings.hidesAPlace`, bound by
+/// `tests/vectors/uncast_later_lowerings.vectors.json`): the cast stands at a
+/// call actual or a variadic tail actual, is an object view, every inner
+/// link of its operand's chain of casts is one too (`chain_views`, true for
+/// no chain), and the chain ends at a place.
+pub(crate) fn hides_a_place_decision(
+    position: Position,
+    class: ConversionClass,
+    qualified: bool,
+    chain_views: bool,
+    place: bool,
+) -> bool {
+    matches!(position, Position::CallActual | Position::VariadicTail)
+        && object_view(class, qualified)
+        && chain_views
+        && place
+}
+
+fn qualified_result(cast: &Value) -> bool {
+    qual(cast).is_some_and(|text| {
+        let (_, qualifiers) = crate::cast_semantics::type_class(text);
+        qualifiers.volatile || qualifiers.atomic
+    })
+}
+
+/// Whether `cast` is an object view ([`object_view`]) read from its node.
+fn identity_view(cast: &Value) -> bool {
+    crate::cast_semantics::classify_node(cast)
+        .is_some_and(|class| object_view(class, qualified_result(cast)))
+}
+
+/// Card FQ-70: the operand a cast converts through its chain of inner casts
+/// (through parentheses and the implicit read), whether every inner link is
+/// an object view (`(char *)(void *) t` is `t`, each link keeping the
+/// identity: `QCore.UncastLaterLowerings.chain_preserves_identity`), and
+/// whether there is an inner link at all.
+fn chain_operand(cast: &Value) -> Option<(&Value, bool, bool)> {
+    let mut operand = crate::typed_access_path::strip(children(cast).first()?)?;
+    let mut views = true;
+    let mut chained = false;
+    while kind(operand) == "CStyleCastExpr" {
+        views &= identity_view(operand);
+        chained = true;
+        operand = crate::typed_access_path::strip(children(operand).first()?)?;
+    }
+    Some((operand, views, chained))
+}
+
+/// Whether `operand` is a place: a plain object name or a member chain over
+/// one ([`place_operand`]'s places).
+fn is_place(operand: &Value) -> bool {
+    let mut cursor = operand;
+    loop {
+        match kind(cursor) {
+            "MemberExpr" => {
+                let Some(next) = children(cursor)
+                    .first()
+                    .and_then(crate::typed_access_path::strip)
+                else {
+                    return false;
+                };
+                cursor = next;
+            }
+            "DeclRefExpr" => {
+                return matches!(
+                    cursor["referencedDecl"]["kind"].as_str(),
+                    Some("VarDecl" | "ParmVarDecl")
+                );
+            }
+            _ => return false,
+        }
+    }
+}
+
+/// Card FQ-70: whether `site` hides a place from a later lowering: an object
+/// view of a place, directly or through a chain of object views, at a call
+/// actual or a variadic tail actual ([`hides_a_place_decision`]). A superset
+/// of [`hides_an_identity`] (one cast, no chain), so every site hook H-U0
+/// removed before the card is one this names
+/// (`QCore.UncastLaterLowerings.one_cast_is_a_hidden_place`).
+pub(crate) fn hides_a_place(site: &CastSite<'_>) -> bool {
+    let (place, chain_views) = chain_operand(site.node)
+        .map_or((false, false), |(operand, views, _)| {
+            (is_place(operand), views)
+        });
+    hides_a_place_decision(
+        site.position,
+        site.class,
+        qualified_result(site.node),
+        chain_views,
+        place,
+    )
+}
+
+/// Card FQ-70: whether the routes that re-classify a statement after its
+/// first classification read a hidden place's cast as that place anyway
+/// (`QCore.UncastLaterLowerings.readLater`), so their admission hides
+/// nothing: a member-chain place at a call actual, through any chain of
+/// views (only W44's readers admit a member access actual, and they read the
+/// view as its place under rule 10k's FL-05 table, which peels nested
+/// identity views); or, one cast deep, a variadic tail actual (rule 12g's
+/// tail reader reads through an identity view, `tail_transparent`) or a
+/// plain name at a call actual whose spelling rule 12y's `cast_place` reads
+/// (`( T * ) name`: the lexical classifier reads it as the name at a
+/// `Borrowed` position and as no identity, refused, at every custody
+/// position). A chain of views over a plain name, or a type group
+/// `cast_place` does not read (`(char * const) t`), is read by none.
+pub(crate) fn read_by_later_routes_decision(
+    position: Position,
+    chained: bool,
+    member_chain: bool,
+    cast_place_reads: bool,
+) -> bool {
+    (position == Position::CallActual && member_chain)
+        || (!chained
+            && match position {
+                Position::VariadicTail => true,
+                Position::CallActual => cast_place_reads,
+                _ => false,
+            })
+}
+
+/// Card FQ-70: whether `site` hides a place ([`hides_a_place`]) that the
+/// later routes do not read ([`read_by_later_routes_decision`]).
+fn unread_hidden_place(
+    index: &crate::typed_access_path::StatementIndex,
+    site: &CastSite<'_>,
+) -> bool {
+    if !hides_a_place(site) {
+        return false;
+    }
+    let Some((operand, _, chained)) = chain_operand(site.node) else {
+        return true;
+    };
+    let member_chain = kind(operand) == "MemberExpr";
+    let cast_place_reads = !member_chain
+        && operand["referencedDecl"]["name"]
+            .as_str()
+            .is_some_and(|name| {
+                index.node_tokens(site.node).is_some_and(|run| {
+                    let run = run.iter().map(String::as_str).collect::<Vec<_>>();
+                    super::token_shapes::cast_place(&run).as_deref() == Some(name)
+                })
+            });
+    !read_by_later_routes_decision(site.position, chained, member_chain, cast_place_reads)
+}
+
+/// Card FQ-70: the decision a later route's answer meets
+/// (`QCore.UncastLaterLowerings.laterKeeps`): kept when the route is hook
+/// H-U's own (it removes the casts), when the answer is no admission, or
+/// when the statement hides no place.
+pub(crate) fn later_route_keeps(uncast_route: bool, admitted: bool, hides: bool) -> bool {
+    uncast_route || !admitted || !hides
+}
+
 /// Round 3's amendment of H-U (rule 12h), narrowed by card R12H-NARROW to
 /// rule 10k's FL-05 table: a view of a member-chain place over a plain name,
 /// at a call actual only, is removed exactly when the typed call-actual
@@ -230,6 +400,12 @@ pub(crate) fn removable(site: &CastSite<'_>, descriptor: &dyn Fn(&str) -> bool) 
 /// not, advances the match, so two casts with one spelling are told apart by
 /// position). `None` when no cast is removable or a cast's tokens are not
 /// found in order.
+///
+/// Card FQ-70: a removed cast whose operand is itself an identity view (a
+/// chain, `(char *)(void *) t`) is replaced by the chain's innermost operand,
+/// and the chain's inner casts are not matched again (they were removed with
+/// it). Before the card the inner cast was looked for after the replacement,
+/// never found, and the whole removal was abandoned.
 fn uncast_tokens(
     index: &crate::typed_access_path::StatementIndex,
     statement: &Value,
@@ -239,7 +415,11 @@ fn uncast_tokens(
     let mut out = tokens.to_vec();
     let mut cursor = 0usize;
     let mut removed = Vec::new();
+    let mut inner: Vec<&Value> = Vec::new();
     for site in explicit_casts(statement) {
+        if inner.iter().any(|node| std::ptr::eq(*node, site.node)) {
+            continue;
+        }
         let run = index.node_tokens(site.node)?;
         let start = (cursor..out.len()).find(|&at| {
             out.len() >= at + run.len()
@@ -252,17 +432,53 @@ fn uncast_tokens(
             cursor = start + 1;
             continue;
         }
-        let operand = index.node_tokens(children(site.node).first()?)?;
-        let keep = run.len().checked_sub(operand.len())?;
-        if !run[keep..].iter().eq(operand.iter()) {
+        let mut operand_node = children(site.node).first()?;
+        while let Some(cast) = crate::typed_access_path::strip(operand_node)
+            .filter(|node| kind(node) == "CStyleCastExpr" && identity_view(node))
+        {
+            inner.push(cast);
+            operand_node = children(cast).first()?;
+        }
+        let operand = index.node_tokens(operand_node)?;
+        // The operand's tokens end the cast's run, but for the closing
+        // parentheses a parenthesised inner link adds (`(char *)((void *) t)`).
+        let at = (0..=run.len().checked_sub(operand.len())?)
+            .rev()
+            .find(|&at| run[at..at + operand.len()].iter().eq(operand.iter()))?;
+        if !run[at + operand.len()..].iter().all(|text| text == ")") {
             return None;
         }
-        let replacement = out[start + keep..start + run.len()].to_vec();
+        let replacement = out[start + at..start + at + operand.len()].to_vec();
         out.splice(start..start + run.len(), replacement.iter().cloned());
         cursor = start + replacement.len();
         removed.push(site.class.name());
     }
     (!removed.is_empty()).then_some((out, removed))
+}
+
+/// Card FQ-70: whether `tokens` may hold an explicit pointer cast: a
+/// parenthesised group of names and `*`s holding a `*` (`( T * const )`),
+/// followed by an operand (a name or an opening parenthesis). Before the
+/// card the hooks asked for `* )`, which a pointer type with a trailing
+/// qualifier (`(char * const) t`) does not spell.
+fn may_hold_a_pointer_cast(tokens: &[Token]) -> bool {
+    tokens.iter().enumerate().any(|(close, token)| {
+        if token.text != ")"
+            || !tokens.get(close + 1).is_some_and(|next| {
+                next.text == "(" || super::token_shapes::is_identifier(&next.text)
+            })
+        {
+            return false;
+        }
+        let Some(open) = tokens[..close].iter().rposition(|token| token.text == "(") else {
+            return false;
+        };
+        let group = &tokens[open + 1..close];
+        group.iter().any(|token| token.text == "*")
+            && group
+                .iter()
+                .all(|token| token.text == "*" || super::token_shapes::is_identifier(&token.text))
+    })
 }
 
 /// The call to `callee` a statement node is, or holds as its initializer or
@@ -355,9 +571,7 @@ impl Parser<'_> {
         before: &super::probe_state::ParserProbeState,
     ) -> Option<LegacyInstruction> {
         if !matches!(instruction, LegacyInstruction::ContractCall { .. })
-            || !tokens
-                .windows(2)
-                .any(|pair| pair[1].text == ")" && pair[0].text == "*")
+            || !may_hold_a_pointer_cast(tokens)
         {
             return None;
         }
@@ -367,7 +581,7 @@ impl Parser<'_> {
             matches!(kind(node), "DeclStmt" | "BinaryOperator" | "CallExpr")
         })?;
         let (synthetic, removed) =
-            uncast_tokens(&index, statement, tokens, &|site| hides_an_identity(site))?;
+            uncast_tokens(&index, statement, tokens, &|site| hides_a_place(site))?;
         self.restore_probe_state(before);
         let repaired = self.classify_simple(&synthetic);
         let answer = if matches!(repaired, LegacyInstruction::ContractCall { .. }) {
@@ -398,9 +612,7 @@ impl Parser<'_> {
         before: &super::probe_state::ParserProbeState,
     ) -> Option<LegacyInstruction> {
         if !matches!(instruction, LegacyInstruction::ContractCall { .. })
-            || !call
-                .windows(2)
-                .any(|pair| pair[1].text == ")" && pair[0].text == "*")
+            || !may_hold_a_pointer_cast(call)
         {
             return None;
         }
@@ -409,7 +621,7 @@ impl Parser<'_> {
         let node = Self::elaboration_node(&index, call.first()?.line, &wanted, &|node| {
             kind(node) == "CallExpr"
         })?;
-        let (uncast, removed) = uncast_tokens(&index, node, call, &|site| hides_an_identity(site))?;
+        let (uncast, removed) = uncast_tokens(&index, node, call, &|site| hides_a_place(site))?;
         let mut synthetic = prefix.to_vec();
         synthetic.extend(uncast);
         self.restore_probe_state(before);
@@ -428,12 +640,11 @@ impl Parser<'_> {
     /// casts hook H-U0 removes), read from its Clang call node. Rule 12i's
     /// lowering, whose W44 re-classification hook H-U0 is not asked inside,
     /// declines such a call. Without a unique Clang node the answer is
-    /// `true` when the spelling holds `* )`, so an unread cast declines too.
+    /// `true` when the spelling may close a cast ([`may_hold_a_pointer_cast`]; before
+    /// card FQ-70, `* )`, which `(char * const) t` does not spell), so an
+    /// unread cast declines too.
     pub(super) fn returned_call_hides_a_place(&self, call: &[Token]) -> bool {
-        if !call
-            .windows(2)
-            .any(|pair| pair[1].text == ")" && pair[0].text == "*")
-        {
+        if !may_hold_a_pointer_cast(call) {
             return false;
         }
         let Some(index) = self.typed_positions_index() else {
@@ -448,12 +659,14 @@ impl Parser<'_> {
         else {
             return true;
         };
-        explicit_casts(node).iter().any(hides_an_identity)
+        // Card FQ-70: a chain of views hides its place too.
+        explicit_casts(node).iter().any(hides_a_place)
     }
 
     /// Card CG10-READER-GAPS (rule 71a): the returned whole call `call` with
-    /// every view rule 15z's guard names (H-U0's set, [`hides_an_identity`])
-    /// removed, when each removed view's pointee is one rule 71a reads
+    /// every one-cast view of rule 15z's guard ([`hides_an_identity`]; a
+    /// chain of views, which the guard also names since card FQ-70, is not
+    /// removed here, so its call keeps the refusal) removed, when each removed view's pointee is one rule 71a reads
     /// ([`crate::return_cast_view::read_uncast`]); `None` otherwise (no
     /// unique Clang call node, or a view kept).
     pub(super) fn uncast_returned_views(&self, call: &[Token]) -> Option<Vec<Token>> {
@@ -477,6 +690,78 @@ impl Parser<'_> {
         }
         let (uncast, _) = uncast_tokens(&index, node, call, &|site| hides_an_identity(site))?;
         Some(uncast)
+    }
+
+    /// Card FQ-70 (rule 12h, amended; `GAPO-UNCAST-ACTUALS-AFTER-LATER-LOWERINGS`):
+    /// whether the statement `tokens` holds a cast that hides a place
+    /// ([`hides_a_place`]) the routes that re-classify it after the first
+    /// classification do not read ([`read_by_later_routes_decision`]). Hook H-U0 is asked only of that first classification,
+    /// so a later route (W44's call actuals, 10s's elaborated pieces, 10u's
+    /// substitution, 10y's nested calls, 11w's widening, and the statement
+    /// hooks after the fallback table) reads such an actual as the lexical
+    /// classifier does, which may be no place (`(char *)(void *) t` after
+    /// `t`'s release was `Safe` through rule 10u). Read from the statement's
+    /// Clang node; with no unique node, any spelling of a pointer cast
+    /// ([`may_hold_a_pointer_cast`]) answers `true`, so an unread cast
+    /// declines. Inside hook H-U's own lowering (`uncast_lowering`) the
+    /// answer is `false`: that lowering removed every such cast or was not
+    /// made ([`Self::uncast_value_statement`]).
+    pub(super) fn statement_hides_a_place(&self, tokens: &[Token]) -> bool {
+        if self.uncast_lowering {
+            return false;
+        }
+        if !may_hold_a_pointer_cast(tokens) {
+            return false;
+        }
+        let Some(index) = self.typed_positions_index() else {
+            return true;
+        };
+        let Some(line) = tokens.first().map(|token| token.line) else {
+            return true;
+        };
+        let wanted = texts(tokens);
+        let Some(node) = Self::elaboration_node(index, line, &wanted, &|_| true) else {
+            return true;
+        };
+        explicit_casts(node)
+            .iter()
+            .any(|site| unread_hidden_place(index, site))
+    }
+
+    /// Card FQ-70: a later route's answer `lowered` for the statement
+    /// `tokens`, declined (the probe state handed back to `before`, `None`)
+    /// when it admits the statement and the statement hides a place
+    /// ([`Self::statement_hides_a_place`]); rule 12h's hook H-U, asked last,
+    /// then lowers the uncast statement. A refusal is kept as answered. Each
+    /// decline is a parity row (`cast-semantics-value`,
+    /// `later-route-declined`, the route named).
+    pub(super) fn unless_a_hidden_place(
+        &mut self,
+        route: &str,
+        tokens: &[Token],
+        line: usize,
+        before: &super::probe_state::ParserProbeState,
+        lowered: Option<Statement>,
+    ) -> Option<Statement> {
+        let statement = lowered?;
+        let admitted = !refuses(&statement);
+        if later_route_keeps(
+            false,
+            admitted,
+            admitted && self.statement_hides_a_place(tokens),
+        ) {
+            return Some(statement);
+        }
+        self.restore_probe_state(before);
+        record_row(json!({
+            "function": self.typed_path_function,
+            "line": line,
+            "texts": texts(tokens),
+            "position": "cast-semantics-value",
+            "answer": "later-route-declined",
+            "route": route,
+        }));
+        None
     }
 
     /// Hook H-U (rule 12h): a statement every older route refused, lowered
@@ -510,6 +795,16 @@ impl Parser<'_> {
         let (synthetic, removed) = uncast_tokens(&index, statement, tokens, &|site| {
             removable(site, &|name| descriptors.contains(name))
         })?;
+        // Card FQ-70: a cast that hides a place and is not removed (a chain of
+        // views, a member-chain view outside rule 10k's FL-05 table) would be
+        // read by the older routes as no place; the refusal is kept.
+        if explicit_casts(statement).iter().any(|site| {
+            unread_hidden_place(&index, site)
+                && !removable(site, &|name| descriptors.contains(name))
+        }) {
+            self.record_uncast(line, tokens, "uncast-hidden-kept", &removed);
+            return None;
+        }
         // Card FQ-12 integration fix (rule 61a, FL-05 cast boundary): the
         // uncast statement is lowered with no alias-spelled base. Rule 61a
         // reads `B->F` as spelled; were it consulted here, a cast the typed
@@ -522,7 +817,11 @@ impl Parser<'_> {
         // back into `&B->F` through the alias either.
         let aliases = std::mem::take(&mut self.alias_bases);
         let record_aliases = std::mem::take(&mut self.alias_record_bases);
+        // Card FQ-70: every cast hiding a place is removed, so the later
+        // routes' guard reads the uncast statement as hiding none.
+        let outer = std::mem::replace(&mut self.uncast_lowering, true);
         let answer = self.lower_uncast_value(statement, tokens, &synthetic, line, &removed);
+        self.uncast_lowering = outer;
         self.alias_bases = aliases;
         self.alias_record_bases = record_aliases;
         answer
@@ -659,5 +958,114 @@ mod place_view_tests {
             );
         }
         assert_eq!(super::PLACE_VIEW_VECTORS.len(), 11);
+    }
+}
+
+#[cfg(test)]
+mod uncast_later_lowerings_tests {
+    use crate::cast_semantics::{ConversionClass, Position};
+    use crate::decision_vectors;
+
+    fn parse_position(name: &str) -> Vec<Position> {
+        match name {
+            "callActual" => vec![Position::CallActual],
+            "variadicTail" => vec![Position::VariadicTail],
+            // Every other position reads as Lean's `other`.
+            "other" => vec![
+                Position::MemberRoot,
+                Position::Dereference,
+                Position::SubscriptBase,
+                Position::PointerStep,
+                Position::Callee,
+                Position::Return,
+                Position::Condition,
+                Position::Initializer,
+                Position::AssignmentValue,
+                Position::AssignmentDestination,
+                Position::TypeQueryOperand,
+                Position::Statement,
+                Position::Operand,
+            ],
+            other => panic!("unknown CastPos `{other}`"),
+        }
+    }
+
+    fn parse_class(name: &str) -> ConversionClass {
+        match name {
+            "byteView" => ConversionClass::ByteView,
+            "typedView" => ConversionClass::TypedView,
+            "punnedView" => ConversionClass::PunnedView,
+            "qualifier" => ConversionClass::Qualifier,
+            "functionPointer" => ConversionClass::FunctionPointer,
+            "scalar" => ConversionClass::Scalar,
+            "integerToPointer" => ConversionClass::IntegerToPointer,
+            "unlisted" => ConversionClass::Unlisted,
+            other => panic!("unknown ConvClass `{other}`"),
+        }
+    }
+
+    /// Card FQ-70: the single-source vectors
+    /// `QCore.Vectors.UncastLaterLoweringsVectors` is generated from, run
+    /// against the decisions the hooks call.
+    #[test]
+    fn fq70_uncast_later_lowerings_vectors_hold() {
+        let vf = decision_vectors::VectorFile::from_json(include_str!(
+            "../tests/vectors/uncast_later_lowerings.vectors.json"
+        ));
+        let mut harness = vf.harness();
+        let hides = harness.assert_table(
+            "hides_a_place",
+            |row| {
+                let answers = parse_position(row.str("position"))
+                    .into_iter()
+                    .map(|position| {
+                        super::hides_a_place_decision(
+                            position,
+                            parse_class(row.str("class")),
+                            row.bool("qualified"),
+                            row.bool("chain_views"),
+                            row.bool("place"),
+                        )
+                    })
+                    .collect::<Vec<_>>();
+                assert!(answers.windows(2).all(|pair| pair[0] == pair[1]));
+                answers[0]
+            },
+            decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(hides.len(), 80);
+        let keeps = harness.assert_table(
+            "later_keeps",
+            |row| {
+                super::later_route_keeps(
+                    row.bool("uncast_route"),
+                    row.bool("admitted"),
+                    row.bool("hides"),
+                )
+            },
+            decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(keeps.len(), 8);
+        let read = harness.assert_table(
+            "read_later",
+            |row| {
+                let answers = parse_position(row.str("position"))
+                    .into_iter()
+                    .map(|position| {
+                        super::read_by_later_routes_decision(
+                            position,
+                            row.bool("chained"),
+                            row.bool("member_chain"),
+                            row.bool("cast_place_reads"),
+                        )
+                    })
+                    .collect::<Vec<_>>();
+                assert!(answers.windows(2).all(|pair| pair[0] == pair[1]));
+                answers[0]
+            },
+            decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(read.len(), 24);
+        harness.finish();
     }
 }

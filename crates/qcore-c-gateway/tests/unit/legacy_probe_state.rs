@@ -102,7 +102,9 @@ fn the_snapshot_carries_exactly_the_probe_state_class() {
             "refused_tests",
             "if_chain_refused",
             "pass_loops",
-            "list_frames"
+            "list_frames",
+            // Card FQ-70: balanced around hook H-U's lowering.
+            "uncast_lowering"
         ]
     );
 }
@@ -207,6 +209,7 @@ pub(in crate::legacy_c) fn bare<'a>(
         element_origins: Default::default(),
         owned_out_body_start: 0,
         owned_out_roots: std::cell::OnceCell::new(),
+        uncast_lowering: false,
     }
 }
 

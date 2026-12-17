@@ -1,0 +1,157 @@
+{
+  "cases": {
+    "chain_alias_released": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"call has an unmodeled formal address or borrowed expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f4abbdd4c301663d5a1506aca7478790981a096cff0f0a43effaf59a95c45735",
+      "verdict": "Unknown"
+    },
+    "chain_alias_released_w44": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "adb789d8f486d525c4c9def9af597381767ec3eff1973442391b018a8d2e7f7c",
+      "verdict": "Unknown"
+    },
+    "chain_first_classification": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"t\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fcfa658936a77dae5ebee235e45ce94473e581deac7ebd9f99e7ca9ae6f38317",
+      "verdict": "Unknown"
+    },
+    "chain_leak": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Leak { acquisition_line: 15 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "858a5ce6992ee6f6ff5005034d5f3d6e785f4587d8d4f5ce8adfa8e5a9edd6e4",
+      "verdict": "Unsafe"
+    },
+    "chain_release": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c6772b91639a335c09e2d277b57cb7f5d90f7a43e6154ad5c4afe62f8ad52e14",
+      "verdict": "Safe"
+    },
+    "chain_w44": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "85e2fcd2d8be78f42e1398df59a3841754507b5c74f26d3fb0d3ca21dca7c1d9",
+      "verdict": "Unknown"
+    },
+    "member_view_w44": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a7279cff640f5318c712575a924688204cee1decd0e7594fbd42a50672aa1c88",
+      "verdict": "Safe"
+    },
+    "one_cast_first_classification": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2637c6661990f0a05f5da922e69f01ceffee1426bd08c01fc858813e469017c3",
+      "verdict": "Safe"
+    },
+    "one_cast_nested_call": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3a566b1fb8bc9059d4b9f1ef47feb02e77a3e9714ca1e1a599ab71445b3f5a46",
+      "verdict": "Safe"
+    },
+    "one_cast_nested_call_sibling": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0bdb6442f17498c9e144b16a5f1b607246d6c5771481bc0dd3dc1e3d7098ee1e",
+      "verdict": "Safe"
+    },
+    "one_cast_w44": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7895d95672b6c4ee1257c1cc9ebf6441a3eaf12cace701a7f9eb1395bd12eae4",
+      "verdict": "Safe"
+    },
+    "one_cast_w44_leak": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Leak { acquisition_line: 15 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ea44668701d1dabfbf8d2fb23d8f64e99674abf2fe3a147d641cc30a401930e0",
+      "verdict": "Unsafe"
+    },
+    "parenthesised_chain": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"t\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "32346ade756dd5571ba2e56aa357254f4779d6f72b481596079b5af8f1d1b24e",
+      "verdict": "Unknown"
+    },
+    "qualified_pointer_view": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"t\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ec22063a6bd4b65beaa87140bf76194732715e470e7ffc7a2b456d788da6bbd3",
+      "verdict": "Unknown"
+    },
+    "qualified_pointer_view_live": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "40c6ed811919be33068a6dc52273fed48497514599c22fe88365b6f426186ffc",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "fq70_uncast_later_lowerings"
+}

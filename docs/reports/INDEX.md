@@ -888,6 +888,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-69-w47-condvar-join-respawn-collapse](fq-69-w47-condvar-join-respawn-collapse/README.md) | FQ-69 (`W47-CONDVAR-JOIN-RESPAWN-COLLAPSE`): a respawn of a possibly running entry is unresolved |
 
+| [fq-70-gapo-uncast-actuals-after-later-lowering](fq-70-gapo-uncast-actuals-after-later-lowering/README.md) | FQ-70: GAPO-UNCAST-ACTUALS-AFTER-LATER-LOWERINGS |
+
 | [fq-71-return-position-premise-contract-route](fq-71-return-position-premise-contract-route/README.md) | FQ-71: RETURN-POSITION-PREMISE-CONTRACT-ROUTE |
 
 | [fq-72-w47-configured-reading-multi-command-own](fq-72-w47-configured-reading-multi-command-own/README.md) | FQ-72: an owned macro is undefined only where no command of the file defines it |
