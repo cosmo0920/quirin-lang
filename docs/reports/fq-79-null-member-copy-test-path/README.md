@@ -127,18 +127,27 @@ above.
 
 ## Measurement
 
-Slice route (`fluent-bit-tail-pause`, the route the follow-up was measured
-on), base `fa88eb594` against tip `f5ce47ade`, one side after the other
-under one `audit` slot each ([scripts/measure.sh](scripts/measure.sh),
-comparison [scripts/null_compare.py](scripts/null_compare.py)). Prediction:
-[PREDICTION.md](PREDICTION.md). Results: see the section added with the
-measurement record.
+**Not run.** The slice route (`fluent-bit-tail-pause`, the route the
+follow-up was measured on) was scripted, base `fa88eb594` against tip
+`f5ce47ade`, one side after the other under one `audit` slot each
+([scripts/measure.sh](scripts/measure.sh), comparison
+[scripts/null_compare.py](scripts/null_compare.py), prediction
+[PREDICTION.md](PREDICTION.md)). Both sides' release binaries and checkers
+built (base binary in `private/fq79/base/`). The base route then waited
+1 h 02 min in the audit queue behind a draining integration rust-suite and
+another queued one, without being admitted, and the tip route would have
+queued behind two more rust-suites. Both were stopped with the scoped gate
+(below); the remaining re-measurement is recorded in the amended follow-up.
+`sh docs/reports/fq-79-null-member-copy-test-path/scripts/measure.sh base
+TREE` then `... tip TREE` and `null_compare.py private/fq79/base
+private/fq79/tip` reproduce it.
 
 ## What stays open
 
-- Nothing of this follow-up. The reverse direction (a test of the path
-  refining the copy) is not needed by any measured row and is not
-  registered.
+- **The re-measurement** (slice route): not run, queue-bound (Measurement).
+  The follow-up is amended to name only it.
+- The reverse direction (a test of the path refining the copy) is not
+  needed by the follow-up's rows and is not registered.
 
 ## Findings
 
@@ -166,4 +175,36 @@ edits `State`, `set_value`, `forget_rooted`, `memory_written`, `store`'s
 
 ## Gate
 
-Recorded with the measurement record.
+Scoped card gate on `f84a47ed8`, `sh private/toolchain/env.sh python3
+scripts/gate_scope.py --base 892c0d37b --out private/gate` (steps
+`private/gate/*.log`):
+
+| Step | Exit | Counts |
+| --- | ---: | --- |
+| submodules | 0 | 1 |
+| `cargo fmt --check` | 0 | |
+| `cargo clippy --all-targets -D warnings` | 0 | |
+| Lean (`check_lean_audits.py`, all: a proof root changed) | 0 | **696** audits |
+| Python suite | 0 | 938 tests |
+| rust suite | **not run** | queued 50 min in the audit queue (position 4 of 5, behind a draining integration rust-suite, this card's own base audit and another rust-suite); stopped under the brief's one-hour rule |
+
+The rust suite did not run. Its expected failure, from the Findings, is
+`nullable_lazy_constructor::the_other_shapes_stay_refused_without_a_leak`,
+which fails at `fa88eb594` without this card.
+
+Also run:
+
+- `cargo test -p qcore-c-gateway` over the 48 null, member and scope test
+  binaries: all pass except that one (above).
+- `cargo clippy -p qcore-core -p qcore-c-gateway --all-targets -D warnings`
+  and Windows-target `cargo clippy --target x86_64-pc-windows-msvc -p
+  qcore-core -p qcore-c-gateway --all-targets -- -D warnings`: exit 0
+  (`private/fq79-winclippy.log`).
+- `gate_lean.py --module QCore.NullMemberCopy --module
+  QCore.Vectors.NullMemberCopyVectors --audit AuditNullMemberCopy.lean`:
+  exit 0.
+- `gen_decision_vectors.py --check` (55 files), `gen_lean_roots.py --check`
+  (807 modules): exit 0.
+- `apply_amendments.py --check`: exit 0. `check_report_hygiene.py`: pass.
+- LLP64 fixture scan over the diff: 0 counted (one pre-existing uncontracted
+  `memset` declaration, not counted).
