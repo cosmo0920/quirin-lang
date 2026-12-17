@@ -172,6 +172,33 @@ section), `proof/AuditRouteSelection.lean`, `docs/agents/rules/15v.md`,
 
 ## Gate
 
-The scoped card gate on the records commit is recorded in the table below.
+Scoped gate: `sh private/toolchain/env.sh python3 scripts/gate_scope.py --base 482b74789 --out private/gate`
+on `bcb233df0` (the implementation `63762b0c4` plus these records). Logs under
+the worktree's `private/gate/`.
 
-GATE_TABLE
+| Step | Exit | Counts |
+|---|---|---|
+| submodules | 0 | 1 submodule |
+| fmt | 0 | |
+| clippy (7 packages, `--all-targets -D warnings`) | 0 | |
+| clippy `quirin-audit-plugin-measure` | 0 | |
+| lean (`QCore.RouteSelection`, `AuditRouteSelection.lean`) | 0 | 1 audit |
+| python (`scripts/tests`) | 0 | 938 tests |
+| rust-suite | 101 | 300 units; 3675 passed, **1 failed**, 10 ignored |
+| probe `reevaluation_probe` / `reevaluation_followup` | 0 / 0 | |
+| gate | 1 | |
+
+The one rust-suite failure is
+`qcore-audit::no_build_cli::the_call_boundary_acceptance_fixtures_read_as_recorded`,
+panicking at the debug assertion in
+`crates/qcore-c-gateway/src/legacy_joined_leak_witness.rs:461` — one of the
+seven failures main's `fa88eb594` causes at the base, fixed by a separate
+card; it does not touch source routes. Every other unit passed, including
+`compiler/tests/unread_record_declarations.rs`,
+`usable_records_survey.rs` and `source_routes::tests`.
+
+Also run: `gate_slot.py lean -- python3 scripts/check_lean_audits.py`, exit
+0, 696 audits passed; Windows-target Clippy
+(`cargo clippy --target x86_64-pc-windows-msvc -p qcore-compiler -p qcore-verification --all-targets -- -D warnings`),
+exit 0; LLP64 fixture scan over the changed files, exit 0 (0 counted, no
+C fixture added).
