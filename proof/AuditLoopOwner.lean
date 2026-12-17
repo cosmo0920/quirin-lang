@@ -92,6 +92,14 @@ recorded one) decides nothing and keeps every arm; a `-U` after a `-D`
 undefines; a file's own directive keeps the opposite decision from being
 made; the old test's path is refused whatever arms a reading keeps.
 
+**Owned macros over several commands** (card
+W47-CONFIGURED-READING-MULTI-COMMAND-OWNED). The owned-prefix rule decides a
+file compiled by several commands over each command's unit: its decision
+agrees with every command, a name one command defines is never decided
+undefined, a name every command defines is still decided defined, one
+command reads as before, and the earlier intersection reading drops an arm
+a command compiles.
+
 The lexical census reading, the hop tables, P-INSTANCE and the Rust
 correspondence are trust boundary 28's premises, pinned by
 `crates/qcore-core/tests/unit/loop_owner.rs`,
@@ -267,3 +275,11 @@ correspondence are trust boundary 28's premises, pinned by
 #print axioms QCore.LoopOwner.reachesWithin_more_edges
 #print axioms QCore.LoopOwner.a_root_reaching_only_through_a_macro_call_refuses
 #print axioms QCore.LoopOwner.the_holder_instance_runs_its_copy
+
+-- Owned macros over several commands (card
+-- W47-CONFIGURED-READING-MULTI-COMMAND-OWNED).
+#print axioms QCore.LoopOwner.an_owned_decision_agrees_with_every_command
+#print axioms QCore.LoopOwner.a_name_one_command_defines_is_never_decided_undefined
+#print axioms QCore.LoopOwner.a_name_every_command_defines_is_decided_defined
+#print axioms QCore.LoopOwner.one_command_reads_as_before
+#print axioms QCore.LoopOwner.the_intersection_reading_drops_an_arm_a_command_compiles

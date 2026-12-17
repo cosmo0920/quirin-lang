@@ -59,8 +59,8 @@ fn collect(root: &Path, path: &Path, out: &mut Vec<PathBuf>) {
 
 /// The macros each translation unit's compile command defines (`-DNAME`,
 /// `-DNAME=VALUE`, `-D NAME`; a later `-UNAME` removes it), keyed by the
-/// file's path under `root`.
-fn compile_defines(database: &str, root: &Path) -> BTreeMap<String, BTreeSet<String>> {
+/// file's path under `root`, one set per command of the file.
+fn compile_defines(database: &str, root: &Path) -> BTreeMap<String, Vec<BTreeSet<String>>> {
     let text = fs::read_to_string(database).expect("compile database");
     let entries: Vec<serde_json::Value> = serde_json::from_str(&text).expect("compile database");
     let mut units = BTreeMap::new();
@@ -104,14 +104,11 @@ fn compile_defines(database: &str, root: &Path) -> BTreeMap<String, BTreeSet<Str
             }
         }
         let key = relative.to_string_lossy().replace('\\', "/");
-        // One file compiled into several targets: keep what every command
-        // defines.
-        units
-            .entry(key)
-            .and_modify(|seen: &mut BTreeSet<String>| {
-                *seen = seen.intersection(&defined).cloned().collect();
-            })
-            .or_insert(defined);
+        // One file compiled into several targets keeps every command's set
+        // (card W47-CONFIGURED-READING-MULTI-COMMAND-OWNED): the reading
+        // decides a name defined only when every command defines it, and an
+        // owned name undefined only when none does.
+        units.entry(key).or_insert_with(Vec::new).push(defined);
     }
     units
 }

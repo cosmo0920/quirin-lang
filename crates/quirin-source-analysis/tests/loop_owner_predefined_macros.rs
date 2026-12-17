@@ -59,7 +59,7 @@ fn functions(files: &[(&str, &str)], predefined: Option<PredefinedMacros>) -> BT
         units: files
             .iter()
             .filter(|f| f.path.ends_with(".c"))
-            .map(|f| (f.path.clone(), BTreeSet::new()))
+            .map(|f| (f.path.clone(), vec![BTreeSet::new()]))
             .collect(),
         owned_prefixes: vec!["FLB_".to_owned()],
         defined_elsewhere: BTreeSet::new(),
