@@ -1085,6 +1085,66 @@
         "11rb",
         "QCore.SourceReviewStatusWitness"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "void *subject(void) { return q_alloc(), (void *) 0; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "return-call-tail-null-constant",
+      "origin": "card FQ-68 (RETURN-CALL-WHOLE-EXPRESSION-SINGLE-WITNESS)",
+      "reason": "q_alloc() is not the whole return expression (the comma's value is a null pointer constant), so the produced site leaks; dropping the tail after the call (whole_expression_call's extent check removed) was measured Safe or misattributed at f1d65b9b5.",
+      "rule_refs": [
+        "QCore.ReturnCallCustody"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "int subject(void) { return q_alloc() == 0; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "return-call-tail-constant-comparison",
+      "origin": "card FQ-68 (RETURN-CALL-WHOLE-EXPRESSION-SINGLE-WITNESS)",
+      "reason": "q_alloc() is not the whole return expression (the call is compared with a constant and its result is not returned), so the produced site leaks; dropping the tail after the call (whole_expression_call's extent check removed) was measured Safe or misattributed at f1d65b9b5.",
+      "rule_refs": [
+        "QCore.ReturnCallCustody"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "void *subject(void *p) { return q_alloc(), p; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "return-call-tail-formal",
+      "origin": "card FQ-68 (RETURN-CALL-WHOLE-EXPRESSION-SINGLE-WITNESS)",
+      "reason": "q_alloc() is not the whole return expression (the comma's value is the formal p), so the produced site leaks; dropping the tail after the call (whole_expression_call's extent check removed) was measured Safe or misattributed at f1d65b9b5.",
+      "rule_refs": [
+        "QCore.ReturnCallCustody"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "void *subject(void) { void *p = q_alloc(); return q_alloc(), p; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "return-call-tail-tracked-local",
+      "origin": "card FQ-68 (RETURN-CALL-WHOLE-EXPRESSION-SINGLE-WITNESS)",
+      "reason": "q_alloc() is not the whole return expression (the comma's value is a tracked local; with the premise removed the leak was charged to p, the site the C returns), so the produced site leaks; dropping the tail after the call (whole_expression_call's extent check removed) was measured Safe or misattributed at f1d65b9b5.",
+      "rule_refs": [
+        "QCore.ReturnCallCustody"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",

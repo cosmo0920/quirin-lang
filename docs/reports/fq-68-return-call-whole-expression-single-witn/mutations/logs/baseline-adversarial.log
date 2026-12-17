@@ -1,0 +1,14 @@
+
+running 6 tests
+test self_check_rejects_safe_in_allowed_verdicts ... ok
+test self_check_open_finding_fixed_triggers_marker_removal ... ok
+test self_check_mutation_safe_verdict_fails_harness ... ok
+test rule_entry_points_registry_and_unit_probes ... ok
+test safe_by_design_pins_are_safe ... ok
+test adversarial_corpus_never_safe_default_pipeline ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.34s
+
+   Compiling qcore-c-gateway v0.1.0 (crates/qcore-c-gateway)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 55.05s
+     Running tests/adversarial_never_safe.rs (target/debug/deps/adversarial_never_safe-ef747afea37cbfc9)

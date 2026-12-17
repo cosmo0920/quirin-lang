@@ -1,0 +1,76 @@
+
+running 19 tests
+test an_uncontracted_callee_is_refused_by_the_call_classifier ... ok
+test the_collision_refusal_is_the_guard_and_not_the_body ... ok
+test the_exposed_leak_is_the_retained_acquisition_and_not_the_shape ... ok
+test a_local_summary_does_not_admit_an_embedded_recursive_call ... ok
+test a_body_that_spells_the_reserved_place_is_refused ... ok
+test the_scalar_call_path_keeps_the_synthetic_place_collision_guard ... ok
+test the_reallocation_refusal_is_about_the_return_and_not_the_call ... ok
+test a_tail_that_is_not_an_untracked_value_cannot_launder_the_produced_site ... FAILED
+test the_scalar_call_admission_exposes_a_retained_obligation ... ok
+test the_whole_expression_premise_is_what_refuses_those_shapes ... ok
+test a_resource_free_call_is_evaluated_inside_a_scalar_return ... ok
+test a_borrowed_argument_with_an_owned_result_matches_its_desugaring ... ok
+test a_skippable_call_keeps_the_return_refusal ... ok
+test an_owned_result_returned_directly_matches_its_desugaring ... ok
+test an_admitted_return_exposes_a_leak_the_blanket_refusal_hid ... ok
+test a_consumed_parameter_at_a_return_matches_its_desugaring ... ok
+test a_reallocated_result_is_refused_at_a_return ... ok
+test a_released_parameter_at_a_return_matches_its_desugaring ... ok
+test a_call_that_is_not_the_whole_return_expression_is_refused ... FAILED
+
+failures:
+
+---- a_tail_that_is_not_an_untracked_value_cannot_launder_the_produced_site stdout ----
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+
+thread 'a_tail_that_is_not_an_untracked_value_cannot_launder_the_produced_site' (317372) panicked at crates/qcore-c-gateway/tests/return_position_modeled_call.rs:660:9:
+`void *subject(void) { return q_alloc(), (void *) 0; }` must keep the return refusal, got []
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- a_call_that_is_not_the_whole_return_expression_is_refused stdout ----
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+
+thread 'a_call_that_is_not_the_whole_return_expression_is_refused' (317364) panicked at crates/qcore-c-gateway/tests/return_position_modeled_call.rs:440:5:
+["resource call with a formal embedded in an unmodeled expression"]
+
+
+failures:
+    a_call_that_is_not_the_whole_return_expression_is_refused
+    a_tail_that_is_not_an_untracked_value_cannot_launder_the_produced_site
+
+test result: FAILED. 17 passed; 2 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.58s
+
+   Compiling qcore-c-gateway v0.1.0 (crates/qcore-c-gateway)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 32.92s
+     Running tests/return_position_modeled_call.rs (target/debug/deps/return_position_modeled_call-073f558b4b2b0a80)
+error: test failed, to rerun pass `-p qcore-c-gateway --test return_position_modeled_call`

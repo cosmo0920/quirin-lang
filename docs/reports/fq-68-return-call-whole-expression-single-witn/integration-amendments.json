@@ -1,0 +1,17 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-68",
+ "base": "f1d65b9b5",
+ "measured_tip": "840a86221",
+ "profiles": [],
+ "increment_paragraph": "**FQ-68 (C-GATEWAY-RETURN-CALL-W4 whole-expression premise; [report](../../reports/fq-68-return-call-whole-expression-single-witn/README.md)).** The extent check in `return_call::whole_expression_call` had one soundness witness (`a_tail_after_the_call_cannot_launder_the_produced_site`, two bodies with an untracked local after the call), and the five-shape row documented as its evidence produced no false `Safe` when the check was removed. A new row, `a_tail_that_is_not_an_untracked_value_cannot_launder_the_produced_site`, covers four bodies whose tail is a null pointer constant, a comparison with a constant, a formal or a tracked local. With the check removed, three were `Safe` and certified and one was `Unsafe` on the wrong site. The row goes red under that mutation even with the earlier witness skipped, and a whole-call control stays `Safe`. The four bodies are enrolled in `adversarial_never_safe.json` (`QCore.ReturnCallCustody`), and the five-shape row's docstring was corrected. Tests and records only: no verdict moves and no Lean change. The mutation harness and its logs are shipped.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "RETURN-CALL-WHOLE-EXPRESSION-SINGLE-WITNESS",
+   "operation": "retire",
+   "why": "DISCHARGED by card FQ-68 (base f1d65b9b5), both discharge alternatives. (1) A second independent row, return_position_modeled_call.rs::a_tail_that_is_not_an_untracked_value_cannot_launder_the_produced_site, drives whole_expression_call's extent check on four bodies whose tail is not an untracked local: `return q_alloc(), (void *) 0;`, `return q_alloc() == 0;`, `return q_alloc(), p;` (p a formal) and `void *p = q_alloc(); return q_alloc(), p;`. With the check removed the first three were Safe and certified and the fourth Unsafe on the wrong site. The row goes red with the earlier witness skipped (harness and logs in mutations/). The four bodies are also in adversarial_never_safe.json, whose default pipeline reports three SOUNDNESS REGRESSIONs under the mutation. (2) The five-shape row's docstring now says it is not the premise's soundness evidence and names both witnesses. Measured correction: that row now goes red under the mutation, but only in the precision direction (the rule 10u condition leaf is refused by classify_simple's guard).",
+   "source": "docs/reports/fq-68-return-call-whole-expression-single-witn/README.md"
+  }
+ ]
+}
