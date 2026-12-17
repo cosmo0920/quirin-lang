@@ -381,6 +381,37 @@ theorem decideBinary_known_in_range {t : Option Width} {perm : Bool} {op : Op} {
 result's type (with the recorded target's width for `isize`/`usize`). -/
 def outcomeAdmitted (t : Option Width) (ty : Ty) (n : Int) : Bool := fits t ty n
 
+/-- **An admitted outcome is a value of the declared result's type** (card
+`W48-QR-EXTERN-TARGET-WIDTH-OUTCOME`): it lies in the type's range at the width
+the checker read, so no declared outcome is carried unchecked. -/
+theorem outcomeAdmitted_in_range {t : Option Width} {ty : Ty} {n : Int}
+    (h : outcomeAdmitted t ty n = true) :
+    ∃ lo hi, ty.range t = some (lo, hi) ∧ lo ≤ n ∧ n ≤ hi :=
+  fits_bounds h
+
+/-- **Without a recorded target, every `isize`/`usize` outcome is refused**
+for want of the width (card `W48-QR-EXTERN-TARGET-WIDTH-OUTCOME`): the width is
+never guessed, so no number is a value of a target-width type until a target
+is recorded. -/
+theorem outcomeAdmitted_no_target {ty : Ty} (hty : ty = .isize ∨ ty = .usize) (n : Int) :
+    outcomeAdmitted none ty n = false := by
+  rcases hty with rfl | rfl <;> simp [outcomeAdmitted, fits, Ty.range]
+
+/-- The declared-outcome vectors: `(width, type, outcome, admitted)`, `none`
+being no recorded target; replayed through the Rust checker by
+`lean_outcome_vectors_match_the_checker`. -/
+def outcomeAgreement : List (Option Width × Ty × Int × Bool) := [
+  (none, .usize, 7, false), (none, .isize, 0, false), (none, .usize, (-1), false),
+  (none, .u8, 255, true), (none, .u8, 256, false), (none, .i64, (-9223372036854775808), true),
+  (some .w32, .usize, 4294967295, true), (some .w32, .usize, 4294967296, false),
+  (some .w32, .isize, (-2147483648), true), (some .w32, .isize, 2147483648, false),
+  (some .w64, .usize, 18446744073709551615, true), (some .w64, .usize, (-1), false),
+  (some .w64, .isize, 9223372036854775807, true), (some .w64, .isize, 9223372036854775808, false)]
+
+theorem outcomeAgreement_holds :
+    outcomeAgreement.all (fun (t, ty, n, b) => outcomeAdmitted t ty n == b) = true := by
+  decide
+
 /-- An argument is admitted at a declared parameter only at the parameter's own
 type: there is no implicit conversion at the extern boundary either. -/
 def argumentAdmitted (declared : Ty) (v : TVal) : Bool := decide (v.ty = declared)

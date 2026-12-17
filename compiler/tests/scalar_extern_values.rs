@@ -735,6 +735,100 @@ fn target_width_values_need_the_recorded_target() {
     assert!(m.target_assumption().is_none());
 }
 
+/// Card `W48-QR-EXTERN-TARGET-WIDTH-OUTCOME`: a declared `isize`/`usize`
+/// outcome is range-checked at the recorded target's width, and without a
+/// record it is refused for want of the width rather than carried unchecked —
+/// even when nothing computes with it or renders it.
+#[test]
+fn a_target_width_outcome_needs_the_recorded_target() {
+    for ty in [ScalarType::Usize, ScalarType::Isize] {
+        // Negative control: the outcome is only passed on, so before the card
+        // nothing read its width and the module was admitted unchecked.
+        let source = format!(
+            "{EXTERN_HEADER}{}fn main() -> unit effects {{ io }} {{\n    let a = q_seq_{ty}() succeeds 7;\n    q_expect_{ty}(a);\n    return;\n}}\n",
+            declarations(&[ty])
+        );
+        refused_at(
+            &source,
+            None,
+            "Q024",
+            "takes its width from a recorded target",
+        );
+        // Positive control: with the record the same module is admitted and
+        // publishes the width it read.
+        let m = admitted(&source, SourceExecutionProfile::ExternCallsV1);
+        assert!(m.target_assumption().is_some(), "{source}");
+        // An outcome outside the recorded width is refused at its range.
+        let wide = format!(
+            "{EXTERN_HEADER}{}fn main() -> unit effects {{ io }} {{\n    let a = q_seq_{ty}() succeeds 18446744073709551616;\n    q_expect_{ty}(a);\n    return;\n}}\n",
+            declarations(&[ty])
+        );
+        refused_at(&wide, Some(&host_target()), "Q024", "is not a value of");
+    }
+}
+
+/// `QCore.ScalarPositions.outcomeAgreement`, replayed through the checker:
+/// each `(width, type, outcome, admitted)` row compiles a module declaring the
+/// outcome and passing it on, with no recorded target for `none`.
+#[test]
+fn lean_outcome_vectors_match_the_checker() {
+    let text = include_str!("../../proof/QCore/ScalarPositions.lean");
+    let table = text
+        .split("def outcomeAgreement :")
+        .nth(1)
+        .unwrap()
+        .split("theorem outcomeAgreement_holds")
+        .next()
+        .unwrap()
+        .split_once(":= [")
+        .unwrap()
+        .1;
+    let table = table.split_whitespace().collect::<Vec<_>>().join(" ");
+    let mut count = 0;
+    for row in table
+        .split("), (")
+        .map(|row| row.trim_matches(|c| "()[] \n".contains(c)))
+    {
+        let fields = row.split(',').map(str::trim).collect::<Vec<_>>();
+        assert_eq!(fields.len(), 4, "{row}");
+        let target = match fields[0] {
+            "none" => None,
+            "some .w32" => Some(PointerWidth::W32),
+            "some .w64" => Some(PointerWidth::W64),
+            other => panic!("a Lean width: {other}"),
+        }
+        .map(|pointer_width| RecordedTarget {
+            pointer_width,
+            triple: "the recorded triple".into(),
+            compiler: "the recorded compiler".into(),
+        });
+        let ty = ScalarType::parse(fields[1].trim_start_matches('.')).expect("a Lean type");
+        let outcome: i128 = fields[2]
+            .trim_matches(|c| c == '(' || c == ')')
+            .parse()
+            .unwrap();
+        let expected = match fields[3] {
+            "true" => true,
+            "false" => false,
+            other => panic!("a Lean Bool: {other}"),
+        };
+        let source = format!(
+            "{EXTERN_HEADER}{}fn main() -> unit effects {{ io }} {{\n    let a = q_seq_{ty}() succeeds {outcome};\n    q_expect_{ty}(a);\n    return;\n}}\n",
+            declarations(&[ty])
+        );
+        let result = compile_for(&source, target.as_ref());
+        assert_eq!(result.is_ok(), expected, "{row}: {:?}", result.err());
+        if let Err(diagnostics) = result {
+            assert!(
+                diagnostics.iter().all(|d| d.code == "Q024"),
+                "{row}: {diagnostics:?}"
+            );
+        }
+        count += 1;
+    }
+    assert_eq!(count, 14);
+}
+
 // --- W48-INERT-EXTERN-DECLARATION-TYPES ---------------------------------------
 
 #[test]

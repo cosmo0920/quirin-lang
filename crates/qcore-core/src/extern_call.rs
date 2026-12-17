@@ -2609,10 +2609,12 @@ pub fn check_extern_program(
                     // Card `W48-QR-SCALAR-TYPES-R3`: the value has the declared
                     // result's type, and a declared outcome is a value of it —
                     // range-checked, the width of `isize`/`usize` read from the
-                    // recorded target. With no target the outcome of a
-                    // target-width result is carried unchecked, as before the
-                    // card, and any statement that would compute with it
-                    // refuses for want of the width.
+                    // recorded target. Card `W48-QR-EXTERN-TARGET-WIDTH-OUTCOME`:
+                    // with no target, the outcome of a target-width result is
+                    // refused for want of the width (`NoRecordedTarget`, from
+                    // `ValueTyping::range`) rather than carried unchecked, so
+                    // every declared outcome is checked against its type's range
+                    // or refused (`QCore.ScalarPositions.outcomeAdmitted`).
                     let ty = callee
                         .result_abi
                         .scalar()
@@ -2620,9 +2622,7 @@ pub fn check_extern_program(
                     typing.types.insert(value, ty);
                     if let Some(outcome) = binding.outcome {
                         declared_outcomes.push((value, outcome));
-                        let checked = if ty.is_target_width() && target.is_none() {
-                            Ok(outcome)
-                        } else if ty.is_float() {
+                        let checked = if ty.is_float() {
                             // Card `W48-QR-FLOATING-POINT`: a float outcome is
                             // a bit pattern of the result's type.
                             if ty.contains(outcome, None) {
