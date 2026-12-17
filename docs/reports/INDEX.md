@@ -888,6 +888,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-72-w47-configured-reading-multi-command-own](fq-72-w47-configured-reading-multi-command-own/README.md) | FQ-72: an owned macro is undefined only where no command of the file defines it |
 
+| [fq-81-w48-qr-extern-route-unread-record-declar](fq-81-w48-qr-extern-route-unread-record-declar/README.md) | FQ-81 (`W48-QR-EXTERN-ROUTE-UNREAD-RECORD-DECLARATION`): every route reads or refuses a record declaration |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq10-integration](fq10-integration/README.md) | FQ10-INTEGRATION: FQ-40 to FQ-44 and ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING |
