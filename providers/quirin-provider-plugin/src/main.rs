@@ -25,7 +25,7 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use quirin_provider_plugin::{load_path, package, template, user_crate::UserCrate};
+use quirin_provider_plugin::{dependencies, load_path, package, template, user_crate::UserCrate};
 
 const USAGE: &str = "usage: quirin-plugin new DIR --name quirin-provider-NAME\n\
        quirin-plugin check CRATE_DIR...\n\
@@ -68,6 +68,11 @@ fn run(mut arguments: Vec<String>) -> Result<(), String> {
                     krate.manifest.checkers.len(),
                     krate.manifest.overrides.len()
                 );
+                // Card FQ-83: `load-path` does not record contract
+                // dependencies; `quirin-audit plugin views --write` does.
+                if let Some(reminder) = dependencies::reminder(&krate, "USER.json") {
+                    println!("{reminder}");
+                }
             }
         }
         "load-path" => {
@@ -94,6 +99,12 @@ fn run(mut arguments: Vec<String>) -> Result<(), String> {
                 output.display(),
                 output.display()
             );
+            for krate in &crates {
+                if let Some(reminder) = dependencies::reminder(krate, &output.display().to_string())
+                {
+                    println!("{reminder}");
+                }
+            }
         }
         "package" => {
             let executable = flag(&mut arguments, "--executable").ok_or(USAGE)?;

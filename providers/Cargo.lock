@@ -283,6 +283,7 @@ dependencies = [
  "qcore-schemas",
  "qcore-verification",
  "qcore-verifier-host",
+ "quirin-provider-plugin",
  "quirin-provider-shared",
  "serde",
  "serde_json",

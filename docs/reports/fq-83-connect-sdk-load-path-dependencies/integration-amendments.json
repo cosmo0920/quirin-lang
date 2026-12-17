@@ -1,0 +1,17 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-83",
+ "base": "482b74789",
+ "measured_tip": "1e876ae6d",
+ "profiles": [],
+ "increment_paragraph": "**FQ-83 (CONNECT-SDK-LOAD-PATH-DEPENDENCIES; [report](../../reports/fq-83-connect-sdk-load-path-dependencies/README.md)).** `quirin-plugin load-path` writes no `contract_dependencies` entry, and the core manifest reader refuses (`QI014`) a user load path whose modules state a `linkage_contract_v1` link or a cross-crate `contract inherit` it does not record, so a user had to know to run `quirin-audit plugin views --write` afterwards. The SDK links no core crate and the entry's identity (target lock digest and version) is the core's to read, so the card takes the discharge line's second alternative and makes it checked. A new SDK module, `quirin_provider_plugin::dependencies`, reads lexically and over-approximately which modules may state a dependency (`quant #link`, `linkage_contract_v1`, a `contract inherit` naming another namespace). `quirin-plugin check` and `load-path` now print a reminder naming those modules and the `views --write` command. The SDK README and `load_path.rs` document the two steps. A new providers conformance test, `sdk_load_path_dependencies`, links both sides. It checks that every module the core's `scan_module` records a dependency for is flagged (6 of 6 across 320 shipped and in-repository user modules, no false positive). It also checks that the SDK's load path for a crate linking `libc::calloc` is refused `QI014` until `plugin views --write` records the reviewed digest, and that a crate without dependencies loads from the SDK output alone. Tooling only: no verdict, contract, lock, core-crate or Lean change.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "CONNECT-SDK-LOAD-PATH-DEPENDENCIES",
+   "operation": "retire",
+   "why": "DISCHARGED by card FQ-83 (base 482b74789) through the discharge line's second alternative: the two-step workflow is documented in the SDK README (\"Two steps write the load path\") and in load_path.rs, and the SDK's `check` (and `load-path`) now name every module that may state a contract dependency together with the `quirin-audit plugin views --load-path FILE --write` command (providers/quirin-provider-plugin/src/dependencies.rs, a lexical over-approximation; tests/sdk.rs::check_and_load_path_name_the_modules_whose_dependencies_need_views_write). The first alternative (the SDK emitting the entry) was not taken. The entry carries the target's lock digest and crate version, so the SDK would have to re-implement the core's clause reader and lock lookup, which it deliberately does not link. The core's QI014 cross-check already refuses any stale or missing entry, so the SDK writing none is fail-closed. providers/conformance/tests/sdk_load_path_dependencies.rs links both sides: sdk_dependency_reminder_covers_the_core_scanner (every module core scan_module records a dependency for is flagged; 22 crates, 12 of them user crates, 320 modules, core records 6, SDK flags 6); a_linking_user_crate_needs_views_write_and_the_sdk_says_so (an SDK load path for a crate linking libc::calloc is refused QI014, loads after plugin_cli::views(write) with the reviewed sha256 and since, and is refused again after SDK regeneration); a_crate_without_dependencies_loads_from_the_sdk_load_path_alone (control, own-namespace inherit included).",
+   "source": "docs/reports/fq-83-connect-sdk-load-path-dependencies/README.md"
+  }
+ ]
+}

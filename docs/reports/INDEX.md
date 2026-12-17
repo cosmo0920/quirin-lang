@@ -910,6 +910,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-79-null-member-copy-test-path](fq-79-null-member-copy-test-path/README.md) | FQ-79: NULL-MEMBER-COPY-TEST-PATH |
 
+| [fq-83-connect-sdk-load-path-dependencies](fq-83-connect-sdk-load-path-dependencies/README.md) | FQ-83: CONNECT-SDK-LOAD-PATH-DEPENDENCIES |
+
 | [fq-84-verifier-host-early-arm-overload](fq-84-verifier-host-early-arm-overload/README.md) | FQ-84: VERIFIER-HOST-EARLY-ARM-OVERLOAD |
 
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |

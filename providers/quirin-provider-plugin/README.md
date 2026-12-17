@@ -52,6 +52,22 @@ user contract for a function a shipped crate also declares is **refused**
 unless `quirin-plugin.json` overrides it explicitly, with a reason; every
 applied override is recorded in the audit's `user_load_path` record.
 
+**Two steps write the load path.** `quirin-plugin load-path` writes each
+crate's record, its checker bindings and its overrides. It does not write the
+two entries the core decides: `resource_view`, and `contract_dependencies`,
+the cross-crate dependencies a crate's modules state (`requires
+linkage_contract_v1;` with `quant #link NS::NAME;` links, and `contract inherit
+NS::NAME;` directives naming another crate; contract spec C15.2). Each entry
+carries the target's lock digest and crate version, read by the core's own
+clause reader. So always run `quirin-audit plugin views --load-path FILE
+--write` after `load-path`, and again whenever a module changes. Without it the
+audit refuses a load path whose modules state a dependency (`QI014`).
+`quirin-plugin check` and `load-path` print a reminder naming each module that
+may state one. That reading is lexical and over-approximate: it also flags a
+`quant #link` inside a comment. The core reader alone decides; the providers
+conformance test `sdk_load_path_dependencies` checks that every module the core
+records a dependency for is flagged.
+
 ## Admit external providers
 
 Use this workflow for code from another publisher. Keep the extending JSON
@@ -274,6 +290,7 @@ See [release boundaries and remaining work](../../docs/reports/provider-architec
 |---|---|
 | [`user_crate`](src/user_crate.rs) | reads and validates a user crate and its `quirin-plugin.json` |
 | [`load_path`](src/load_path.rs) | the user load path, extending a shipped one |
+| [`dependencies`](src/dependencies.rs) | which modules state a contract dependency that `plugin views --write` must record |
 | [`template`](src/template.rs) | a new crate from [`template/`](template/) |
 | [`package`](src/package.rs) | build and verify a checker package |
 | [`checker`](src/checker.rs) | the checker runtime and response builders |

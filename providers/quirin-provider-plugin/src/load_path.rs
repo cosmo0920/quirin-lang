@@ -31,9 +31,13 @@
 //!
 //! Every crate directory must sit under the manifest's directory, so its
 //! `contracts` directory and its checker packages are relative paths without
-//! traversal. `resource_view` is not written here: the loader decides it, so
+//! traversal. `resource_view` and `contract_dependencies` are not written
+//! here: the loader decides the view, and the dependency entries carry the
+//! target's lock digest and version, read with the core's clause reader. So
 //! run `quirin-audit plugin views --load-path FILE --write` after generating,
-//! and whenever a module changes.
+//! and whenever a module changes; the core refuses (`QI014`) a load path whose
+//! modules state a dependency it does not record. `quirin-plugin` names the
+//! modules that need it ([`crate::dependencies`], card FQ-83).
 
 use std::path::Path;
 
