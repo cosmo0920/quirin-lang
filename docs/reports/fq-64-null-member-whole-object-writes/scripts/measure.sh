@@ -13,6 +13,12 @@
 # null_compare.py compares them and the fold sections.
 #
 #   sh measure.sh BASE TIP
+#
+# As run (see the report): the plugin queues both sides' routes at once,
+# which would hold two audit slots, so the tip's route was stopped while
+# queued, the base route completed, and the tip was measured in a second
+# run against it: `--side base=run:$D/measure/sides/base --side
+# tip=$D/side-tip --output $D/measure-2` (otherwise the same command).
 set -u
 W=$(cd "$(dirname "$0")/../../../.." && pwd)
 ENV=/home/cosmo/Documents/GitHub/quirin-lang/private/toolchain/env.sh

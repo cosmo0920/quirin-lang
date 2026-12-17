@@ -268,6 +268,7 @@ pub fn untyped_writes(evidence: &[Value]) -> Value {
                     "file": unit["file"],
                     "function": write["function"],
                     "line": write["line"],
+                    "origin": write["origin"],
                     "callee": write["callee"],
                     "destination": write["destination"],
                 }));
