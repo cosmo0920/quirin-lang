@@ -140,3 +140,17 @@ sdk_load_path_dependencies` exited 0 (11 + 8 + 3 + 4 passed).
 qcore-provider-conformance --all-targets --locked --offline -- -D warnings`
 exited 0. The LLP64 fixture scan over the changed paths exited 0 (no C
 fixtures). The scoped gate result is recorded below.
+
+Scoped gate, `sh private/toolchain/env.sh python3 scripts/gate_scope.py --base
+482b74789` (never `--full`). The plan selected no Lean step, the provider gate,
+the Python suite and 13 rust-suite targets reached through the providers tree.
+
+| Run | Tip | Exit | Counts |
+|---|---|---|---|
+| first (`private/gate/`) | `90002d138` | 1 | python 938 tests, 1 failure: `test_tracked_files` rule-29 tripwire on the new test's `read_dir` copy of the SDK fixture; every other step 0 (rust-suite 363/0/1 ignored, provider-test 237/0/1) |
+| second (`private/gate2/`) | `14c156bd1` | 0 | fmt, root clippy (5), provider fmt/clippy, package build and verify 0; python 938 ok; rust-suite 13 targets 363 passed, 0 failed, 1 ignored; provider-test 83 summaries, 237 passed, 0 failed, 1 ignored |
+
+The fix between the two runs copies the example crate's three files by name
+instead of walking the fixture directory. `python3 scripts/check_lean_audits.py`
+(lean lane): exit 0, 696 audits passed (no proof change). None of the seven
+tests broken on main by `fa88eb594` is in the scoped plan, so none ran.
