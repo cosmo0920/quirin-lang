@@ -711,6 +711,7 @@ fn artifact_dependencies_are_only_schemas_and_serialization() {
             // shared bundle is never a data crate's dependency, and libc stays
             // dependency-free.
             if name != "quirin-provider-shared" {
+                let mut sdk_edges = 0;
                 for dependency in package["dependencies"].as_array().unwrap() {
                     let dependency_name = dependency["name"].as_str().unwrap();
                     assert!(
@@ -718,14 +719,23 @@ fn artifact_dependencies_are_only_schemas_and_serialization() {
                             && dependency_name != "quirin-provider-shared",
                         "{name} is a data-only contract crate: {dependency_name}"
                     );
-                    data_edges.push((name.to_owned(), dependency_name.to_owned()));
+                    if dependency_name == "quirin-provider-plugin" {
+                        sdk_edges += 1;
+                    } else {
+                        data_edges.push((name.to_owned(), dependency_name.to_owned()));
+                    }
                 }
+                assert_eq!(sdk_edges, 1, "{name}: every provider crate needs the SDK");
             }
         }
         if is_artifact || is_shared {
             artifacts += usize::from(is_artifact);
+            let mut sdk_edges = 0;
             for dependency in package["dependencies"].as_array().unwrap() {
                 let dependency_name = dependency["name"].as_str().unwrap();
+                if dependency_name == "quirin-provider-plugin" {
+                    sdk_edges += 1;
+                }
                 // Card CONTRACT-INHERIT-QCORE-PROVIDER-NAMING (deliberate pin
                 // update): an artifact may also depend on a data contract crate,
                 // because that Cargo edge is the contract-use edge the load
@@ -733,13 +743,18 @@ fn artifact_dependencies_are_only_schemas_and_serialization() {
                 // edge set is pinned below.
                 let artifact_contract_edge = is_artifact
                     && dependency_name.starts_with("quirin-provider-")
-                    && dependency_name != "quirin-provider-shared";
+                    && !matches!(
+                        dependency_name,
+                        "quirin-provider-shared" | "quirin-provider-plugin"
+                    );
                 if artifact_contract_edge {
                     artifact_contract_edges.push((name.to_owned(), dependency_name.to_owned()));
                 }
                 assert!(
-                    matches!(dependency_name, "qcore-schemas" | "serde" | "serde_json")
-                        || (is_artifact && dependency_name == "quirin-provider-shared")
+                    matches!(
+                        dependency_name,
+                        "qcore-schemas" | "serde" | "serde_json" | "quirin-provider-plugin"
+                    ) || (is_artifact && dependency_name == "quirin-provider-shared")
                         || artifact_contract_edge
                         || (is_shared
                             && name != "quirin-provider-shared"
@@ -755,6 +770,7 @@ fn artifact_dependencies_are_only_schemas_and_serialization() {
                     "provider may not smuggle host/build dependencies"
                 );
             }
+            assert_eq!(sdk_edges, 1, "{name}: every provider crate needs the SDK");
         }
         if package["name"] == "qcore-schemas" {
             assert!(
