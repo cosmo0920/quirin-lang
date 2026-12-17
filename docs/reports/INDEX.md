@@ -894,6 +894,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-72-w47-configured-reading-multi-command-own](fq-72-w47-configured-reading-multi-command-own/README.md) | FQ-72: an owned macro is undefined only where no command of the file defines it |
 
+| [fq-73-member-candidate-dependencies-unlisted](fq-73-member-candidate-dependencies-unlisted/README.md) | FQ-73 (`MEMBER-CANDIDATE-DEPENDENCIES-UNLISTED`): candidates read at the transfer are the row's dependencies |
+
 | [fq-74-return-refusal-leak-report-premise](fq-74-return-refusal-leak-report-premise/README.md) | FQ-74 (`RETURN-REFUSAL-LEAK-REPORT-PREMISE`): a refused exit still runs `report_leaks` |
 
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
