@@ -1085,6 +1085,23 @@
         "11rb",
         "QCore.SourceReviewStatusWitness"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct mk_list { struct mk_list *prev, *next; }; struct queue { struct mk_list items; }; void subject(struct queue *q) { struct mk_list *it; for (it = (&q->items)->next; it != (&q->items); it = it->next) { (it) = it->next; } }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "parenthesised-cursor-write-in-list-iteration",
+      "origin": "FQ-75 rule 10o amended (W47-PARENTHESISED-WRITE-READERS)",
+      "reason": "The body writes the iteration cursor through a parenthesised (macro-expanded) destination, so P-ILI-BODY fails and the intrusive-list iteration route must decline it exactly as it declines the plain `it = it->next`; at the base the adjacency reader missed the write and the function was Safe.",
+      "rule_refs": [
+        "10o",
+        "5l",
+        "QCore.ParenthesisedWriteReaders"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",

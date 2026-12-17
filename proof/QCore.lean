@@ -484,6 +484,7 @@ import QCore.PackageTemplateBinding
 import QCore.ParentTeardown
 import QCore.ParenthesisedCallee
 import QCore.ParenthesisedMemberOperand
+import QCore.ParenthesisedWriteReaders
 import QCore.PassCorrelatedLoop
 import QCore.PipeDesugaring
 import QCore.PlatformSymbolAlias
@@ -777,6 +778,7 @@ import QCore.Vectors.OtelEncodeFailureWitnessVectors
 import QCore.Vectors.OutSlotCallGlobalReachVectors
 import QCore.Vectors.OutlivingStoreRefusalVectors
 import QCore.Vectors.OwnedNullableNullConstantVectors
+import QCore.Vectors.ParenthesisedWriteReadersVectors
 import QCore.Vectors.PassCorrelatedLoopVectors
 import QCore.Vectors.PointerTypedefFormalVectors
 import QCore.Vectors.PremiseFlowConsumerVectors

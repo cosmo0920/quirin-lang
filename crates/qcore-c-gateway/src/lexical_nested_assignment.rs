@@ -288,6 +288,25 @@ pub(crate) fn written_names(body: &[&str]) -> BTreeSet<String> {
     out
 }
 
+/// Card FQ-75 (W47-PARENTHESISED-WRITE-READERS, rule 10o amended): the names
+/// the body writes through a parenthesised spelling only a group reader
+/// sees: every [`parenthesised_writes`] name and every parenthesised
+/// [`Assignment`] destination (`( p ) = …`, the macro-expanded spelling of
+/// `TAILQ_FOREACH`'s `(var) = …`). The token-adjacency write readers
+/// (`name =`, `name op=`, `name ++`, `& name`) take these as writes too, a
+/// monotone refusal: a reader that admits a name only when it finds no write
+/// of it admits nothing more.
+pub(crate) fn parenthesised_names(body: &[&str]) -> BTreeSet<String> {
+    let mut out = parenthesised_writes(body);
+    out.extend(
+        assignments(body)
+            .into_iter()
+            .filter(|assignment| assignment.parenthesised)
+            .map(|assignment| assignment.destination.to_owned()),
+    );
+    out
+}
+
 /// The index of the first `=` token of every `;{}` run: the one assignment a
 /// statement reader that takes the run's first `=` saw (the protected-formal
 /// alias closure of [`crate::legacy_c`]).
@@ -508,6 +527,25 @@ mod tests {
         );
         let written = written_names(&texts("if (((k) = f())) {} m = 1;"));
         assert_eq!(written, ["k", "m"].map(str::to_owned).into_iter().collect());
+    }
+
+    #[test]
+    fn parenthesised_names_are_the_group_spelled_writes_only() {
+        // FQ-75: the adjacency readers already see `m = …`, `n ++` and `& o`;
+        // these are the writes only a group reader sees.
+        let body = texts(
+            "if (((k) = f())) {} for ((v) = h; v; (v) = v->next) {} m = 1; n++; x = &o; \
+             q = &(a); (b)++; (d) += 1; s.f = 2; (t).g = 3; f(u); (w);",
+        );
+        assert_eq!(
+            parenthesised_names(&body),
+            ["a", "b", "d", "k", "v"]
+                .map(str::to_owned)
+                .into_iter()
+                .collect()
+        );
+        // Every parenthesised name is a written name.
+        assert!(parenthesised_names(&body).is_subset(&written_names(&body)));
     }
 
     #[test]

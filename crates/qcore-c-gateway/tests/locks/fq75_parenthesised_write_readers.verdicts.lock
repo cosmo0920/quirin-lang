@@ -1,0 +1,219 @@
+{
+  "cases": {
+    "iter_keep_01_reads_elements": {
+      "contracts": "q_base+list",
+      "contracts_sha256": "6d5249c255b354ae2c3420b2b6ae1037527ead72f85a7f02696cc1089caaf2b3",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "922d4c0b07743144f4eda801248145da9fd8578ed1bef41409a011e7af851237",
+      "verdict": "Safe"
+    },
+    "iter_keep_02_element_name_only": {
+      "contracts": "q_base+list",
+      "contracts_sha256": "6d5249c255b354ae2c3420b2b6ae1037527ead72f85a7f02696cc1089caaf2b3",
+      "diagnostics": [
+        "unsupported:`__builtin_offsetof` is the Clang extension node OffsetOfExpr, which no resource contract or route models",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "99c9769c3661a09b06e36da88db520cb645e9f43f572f771c0b6c075c1c9d729",
+      "verdict": "Unknown"
+    },
+    "iter_neg_01_cursor_parenthesised": {
+      "contracts": "q_base+list",
+      "contracts_sha256": "6d5249c255b354ae2c3420b2b6ae1037527ead72f85a7f02696cc1089caaf2b3",
+      "diagnostics": [
+        "unknown_alias:it",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e266ea65ff62d5e61c8dafbb31dc4d1071a6d95f3904f723cb8255e96b48f3ba",
+      "verdict": "Unknown"
+    },
+    "iter_neg_02_cursor_macro": {
+      "contracts": "q_base+list",
+      "contracts_sha256": "6d5249c255b354ae2c3420b2b6ae1037527ead72f85a7f02696cc1089caaf2b3",
+      "diagnostics": [
+        "unknown_alias:it",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "23c9ffdc0e062fbeb81cf38ca6d4f317bf8893542d060d5794bc211469f1dcf9",
+      "verdict": "Unknown"
+    },
+    "iter_neg_03_cursor_reallocated_macro": {
+      "contracts": "q_base+list",
+      "contracts_sha256": "6d5249c255b354ae2c3420b2b6ae1037527ead72f85a7f02696cc1089caaf2b3",
+      "diagnostics": [
+        "unknown_alias:it",
+        "unsupported:indirect memory access is outside the resource projection",
+        "unsupported:resource call with a formal embedded in an unmodeled expression"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "14af5d66efee5e1bb8585c5acddb679589c4b7bda50a1d5136250ac5cce9fc44",
+      "verdict": "Unknown"
+    },
+    "iter_neg_04_element_name_parenthesised": {
+      "contracts": "q_base+list",
+      "contracts_sha256": "6d5249c255b354ae2c3420b2b6ae1037527ead72f85a7f02696cc1089caaf2b3",
+      "diagnostics": [
+        "leak",
+        "unknown_alias:it",
+        "unsupported:`__builtin_offsetof` is the Clang extension node OffsetOfExpr, which no resource contract or route models",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "107c4b32e350501d76534b5dfb48fb5567de7b903568a65088e9ac9ccac93cc8",
+      "verdict": "Unsafe"
+    },
+    "iter_neg_05_cursor_into_released_macro": {
+      "contracts": "q_base+list",
+      "contracts_sha256": "6d5249c255b354ae2c3420b2b6ae1037527ead72f85a7f02696cc1089caaf2b3",
+      "diagnostics": [
+        "unknown_alias:it",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "74a8fc3955095dffe3bdc558aa6c180aeb100e10f52aaa2d7ddb6ac01547634b",
+      "verdict": "Unknown"
+    },
+    "iter_plain_01_cursor_written": {
+      "contracts": "q_base+list",
+      "contracts_sha256": "6d5249c255b354ae2c3420b2b6ae1037527ead72f85a7f02696cc1089caaf2b3",
+      "diagnostics": [
+        "unknown_alias:it",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "07685890e49a0cb288f5055aaf1489fc7b19b64b95b000afdccafc3a3e1e61c9",
+      "verdict": "Unknown"
+    },
+    "iter_plain_02_element_name_rebound": {
+      "contracts": "q_base+list",
+      "contracts_sha256": "6d5249c255b354ae2c3420b2b6ae1037527ead72f85a7f02696cc1089caaf2b3",
+      "diagnostics": [
+        "leak",
+        "unknown_alias:it",
+        "unsupported:`__builtin_offsetof` is the Clang extension node OffsetOfExpr, which no resource contract or route models",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "88d070969faa7b423e5365a467930515ade1ddeec5012a1a077eca63cfc02f1a",
+      "verdict": "Unsafe"
+    },
+    "iter_plain_03_cursor_reallocated": {
+      "contracts": "q_base+list",
+      "contracts_sha256": "6d5249c255b354ae2c3420b2b6ae1037527ead72f85a7f02696cc1089caaf2b3",
+      "diagnostics": [
+        "UseAfterRelease { acquisition_line: 18 }",
+        "unknown_alias:it",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "461b6b9e00b54d57389ac1eaa674a0b0dc987f5c668cca4812ae38df9f2e3976",
+      "verdict": "Unsafe"
+    },
+    "iter_plain_05_cursor_into_released": {
+      "contracts": "q_base+list",
+      "contracts_sha256": "6d5249c255b354ae2c3420b2b6ae1037527ead72f85a7f02696cc1089caaf2b3",
+      "diagnostics": [
+        "unknown_alias:it",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "30841eaabc466f1ace250f9f4416526811bd92c5c9044ac50a29355e1e0b63e6",
+      "verdict": "Unknown"
+    },
+    "pub_keep_01_stable_formal": {
+      "contracts": "q_base+list",
+      "contracts_sha256": "6d5249c255b354ae2c3420b2b6ae1037527ead72f85a7f02696cc1089caaf2b3",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a52e15ebe6312e1e8cedd1313018c20730812da2d9e77ef4a6e4bcfe7af95ff7",
+      "verdict": "Safe"
+    },
+    "pub_keep_02_parenthesised_read": {
+      "contracts": "q_base+list",
+      "contracts_sha256": "6d5249c255b354ae2c3420b2b6ae1037527ead72f85a7f02696cc1089caaf2b3",
+      "diagnostics": [
+        "unsupported:publication by `mk_list_add` into a container this function does not show outlives it (`& ( q ) -> items`)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "14bad98032493e07b4c8df9190971acdc7ea3d10913cf1114512479dd06b2bca",
+      "verdict": "Unknown"
+    },
+    "pub_keep_03_derived_local": {
+      "contracts": "q_base+list",
+      "contracts_sha256": "6d5249c255b354ae2c3420b2b6ae1037527ead72f85a7f02696cc1089caaf2b3",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f789e8e8af8f80929a7b2dd84f0aafde11ba1d448737b6d27dbbdae10add8d68",
+      "verdict": "Safe"
+    },
+    "pub_neg_01_formal_parenthesised": {
+      "contracts": "q_base+list",
+      "contracts_sha256": "6d5249c255b354ae2c3420b2b6ae1037527ead72f85a7f02696cc1089caaf2b3",
+      "diagnostics": [
+        "unsupported:publication by `mk_list_add` into a container this function does not show outlives it (`& q -> items`)",
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9b6450c794d148fe00dc48c1dd21bb3eb08d80e1ca966e95f09fecc866f784ce",
+      "verdict": "Unknown"
+    },
+    "pub_neg_02_formal_macro": {
+      "contracts": "q_base+list",
+      "contracts_sha256": "6d5249c255b354ae2c3420b2b6ae1037527ead72f85a7f02696cc1089caaf2b3",
+      "diagnostics": [
+        "unsupported:publication by `mk_list_add` into a container this function does not show outlives it (`& q -> items`)",
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c13805530ea65741cc4459d137d86ec5a3e518c903f51268a743ff8b5911ccd8",
+      "verdict": "Unknown"
+    },
+    "pub_neg_03_derived_parenthesised": {
+      "contracts": "q_base+list",
+      "contracts_sha256": "6d5249c255b354ae2c3420b2b6ae1037527ead72f85a7f02696cc1089caaf2b3",
+      "diagnostics": [
+        "unknown_alias:q",
+        "unsupported:publication by `mk_list_add` into a container this function does not show outlives it (`& l -> items`)",
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "44e43e020167d8597d47e4d091b24e175eef87a0c1f18462bdd3e8cc2cc09143",
+      "verdict": "Unknown"
+    },
+    "pub_plain_01_formal_rebound": {
+      "contracts": "q_base+list",
+      "contracts_sha256": "6d5249c255b354ae2c3420b2b6ae1037527ead72f85a7f02696cc1089caaf2b3",
+      "diagnostics": [
+        "unsupported:publication by `mk_list_add` into a container this function does not show outlives it (`& q -> items`)",
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e4669cd093fa83326dd035031bfb87f5f6446a85c066647ac8b2169d27bf7a1e",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "fq75_parenthesised_write_readers"
+}
