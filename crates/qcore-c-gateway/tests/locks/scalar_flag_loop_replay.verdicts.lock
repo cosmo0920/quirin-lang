@@ -1,0 +1,71 @@
+{
+  "cases": {
+    "flag_break_leak": {
+      "contracts": "resource_kinds_generic",
+      "contracts_sha256": "929bd51f5d213d1019982a60e256070c95aba00e47c6ccca39dd150bd8bced2e",
+      "diagnostics": [
+        "Leak { acquisition_line: 2 }@0",
+        "Leak { acquisition_line: 2 }@2"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c8435f2ab818a20a29ee90a26538a8b5d5fd776865079a0c20228837a0bbf85e",
+      "verdict": "Unsafe"
+    },
+    "for_member_store": {
+      "contracts": "resource_kinds_generic",
+      "contracts_sha256": "929bd51f5d213d1019982a60e256070c95aba00e47c6ccca39dd150bd8bced2e",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }@2"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "67d03e25aa593135b8ed42750d3c6c13c0116a5776d14695e7e2c5aa472b2f38",
+      "verdict": "Unknown"
+    },
+    "for_member_store_flag_break": {
+      "contracts": "resource_kinds_generic",
+      "contracts_sha256": "929bd51f5d213d1019982a60e256070c95aba00e47c6ccca39dd150bd8bced2e",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }@2"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9d95578d23b025b8598d889d60e41ea6d10071b13eef24f4fd4ada77d60dea16",
+      "verdict": "Unknown"
+    },
+    "for_member_store_flag_break_release": {
+      "contracts": "resource_kinds_generic",
+      "contracts_sha256": "929bd51f5d213d1019982a60e256070c95aba00e47c6ccca39dd150bd8bced2e",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }@2"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fcefb98c40c37afcdcdf0f89b352584957ad5f4ad9f248b79f70d5bb3a6b76b2",
+      "verdict": "Unknown"
+    },
+    "for_pointer_member_store": {
+      "contracts": "resource_kinds_generic",
+      "contracts_sha256": "929bd51f5d213d1019982a60e256070c95aba00e47c6ccca39dd150bd8bced2e",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }@2"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e5ea151c2d05b9ee2904fb33220640b2d47313d07083e32441775169df43b2b5",
+      "verdict": "Unknown"
+    },
+    "nonzero_counter_release": {
+      "contracts": "resource_kinds_generic",
+      "contracts_sha256": "929bd51f5d213d1019982a60e256070c95aba00e47c6ccca39dd150bd8bced2e",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7d012f9810334fe7d087f5044b96328e520b3518d0aa0732ab19cd0c5667cf3a",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "scalar_flag_loop_replay"
+}
