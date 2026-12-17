@@ -453,6 +453,12 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
             "relational-for-exit-condition-rewritten-status",
         ],
     },
+    // --- Card FQ-76 (HANDOFF-INVOKER-CONVERTED-RESULT, rule 12m) ---
+    RuleEntryPoint {
+        rule_id: "12m",
+        entry_point: "handoff_branch::admit",
+        adversarial_case_ids: &["handoff-invoker-converted-result"],
+    },
 ];
 
 /// Assert that every rule in `qcore_c_gateway::gateway_rules::REGISTRY` is

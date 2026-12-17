@@ -53,6 +53,18 @@
         "10n",
         "QCore.TypedAccessPathPositionResiduals"
       ]
+    },
+    {
+      "c_source": "typedef enum { H_PASS, H_HANDLED, H_KEEP, H_YIELD } h_res_t; struct hop { int x; }; typedef h_res_t(h_cb_t)(void *q, struct hop *op, void *opaque); struct hop *h_dequeue(void *q); void h_destroy(struct hop *op); h_res_t not_pass_cb(void *q, struct hop *op, void *opaque) { if (op->x) return H_PASS; h_destroy(op); return H_HANDLED; } int h_serve(void *q, h_cb_t *cb, void *opaque) { struct hop *op; while ((op = h_dequeue(q))) { h_res_t res = cb(q, op, opaque); if (res == H_PASS) h_destroy(op); } return 0; } int subject(void *q, void *opaque) { return h_serve(q, not_pass_cb, opaque); }",
+      "contracts": "clang_gap_return_code_handoff",
+      "entry": "subject",
+      "id": "handoff-invoker-exact-result-12m",
+      "origin": "card FQ-76 (HANDOFF-INVOKER-CONVERTED-RESULT) positive control",
+      "reason": "The same serve loop storing the result into h_res_t without a conversion: rule 12m admits the not-PASS hand-off (the loop disposes of the op only on PASS) under the fixture's trusted test contracts, so the refusal of handoff-invoker-converted-result is the conversion alone.",
+      "rule_refs": [
+        "12m",
+        "QCore.ReturnCodeHandOff"
+      ]
     }
   ],
   "schema_version": 1

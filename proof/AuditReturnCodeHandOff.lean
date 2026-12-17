@@ -13,6 +13,7 @@
 -- limitations under the License.
 
 import QCore.ReturnCodeHandOff
+import QCore.Vectors.ReturnCodeHandOffVectors
 
 /-! Audited companion to SUPPLIED-OWNED-RETURN-CODE-HANDOFF (gateway rules 12m and 13l, contract specification C04.19.5): ownership after the call is a function of the result and the guard; a caller branch the check admits never touches an object the callback took, and leaves the caller what the guard does not admit, composing through a forwarder; a guard the caller does not branch on never admits; an alias means its `@` name and an undeclared one rejects; the `#absent` migration preserves meaning and a bare `absent` rejects. -/
 
@@ -24,6 +25,7 @@ import QCore.ReturnCodeHandOff
 #print axioms QCore.ReturnCodeHandOff.an_unbranched_guard_never_admits
 #print axioms QCore.ReturnCodeHandOff.a_converted_result_never_admits
 #print axioms QCore.ReturnCodeHandOff.an_admitted_branch_never_converts_the_result
+#print axioms QCore.ReturnCodeHandOff.a_converted_site_never_admits
 #print axioms QCore.ReturnCodeHandOff.admission_composes_through_a_forwarder
 #print axioms QCore.ReturnCodeHandOff.an_alias_means_its_name
 #print axioms QCore.ReturnCodeHandOff.an_undeclared_alias_rejects
@@ -32,3 +34,4 @@ import QCore.ReturnCodeHandOff
 #print axioms QCore.ReturnCodeHandOff.a_function_designator_is_unchanged
 #print axioms QCore.ReturnCodeHandOff.owner_vectors_hold
 #print axioms QCore.ReturnCodeHandOff.branch_vectors_hold
+#print axioms QCore.Vectors.ReturnCodeHandOffVectors.site_admission_vectors_hold
