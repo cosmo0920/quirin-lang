@@ -1,0 +1,24 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "W45-TSAN-QUIET-WAIT-ENFORCED-BEHAVIOURALLY",
+  "base": "f1d65b9b5",
+  "measured_tip": "98cae06ac",
+  "profiles": [],
+  "increment_paragraph": "**FQ-66 (`W45-TSAN-QUIET-WAIT-ENFORCED-BEHAVIOURALLY`)** (base `f1d65b9b5`, measured tip `98cae06ac`; [report](../../reports/fq-66-w45-tsan-quiet-wait-enforced-behavioural/README.md)). A test card: the rule that every wait in the TSan headers polls quietly is now a shape check, not only two held rows. `every_wait_in_the_tsan_headers_polls_quietly` (`compiler/tests/task_route_tsan.rs`) reads every wait loop of `PTHREAD_BINDING`, `SCHEDULE_FORCING` and `FAILURE_INJECTION` (comments and literals blanked; a wait inside a preprocessor directive refused) and requires each poll to make no call but `sched_yield` and no atomic but an explicit relaxed, acquire or consume one; a lock round trip is accepted only inside a change-gated block (a relaxed counter snapshot compared with and recorded as the last seen value, with no reachable write to the counter), which today is the exit barrier's. Every wait site is registered in `WAIT_SITES` with its held row, if any, and the registry must match the headers both ways. Nine controls reject the pre-card loud barrier, the visible-synchronization park, a release store per poll, an implicitly ordered atomic, a `nanosleep` poll, a self-triggering gate, a wait in a macro, an unregistered quiet loop and the pre-card 50 ms stand-in. No header byte, verdict, pin or Lean change. Retires `W45-TSAN-QUIET-WAIT-ENFORCED-BEHAVIOURALLY`; registers `TSAN-LOCK-SPIN-QUIETNESS-UNMEASURED`.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "W45-TSAN-QUIET-WAIT-ENFORCED-BEHAVIOURALLY",
+      "operation": "retire",
+      "why": "Discharged by FQ-66 (`98cae06ac`) by the first DISCHARGE arm, a shape check over SCHEDULE_FORCING and PTHREAD_BINDING (and FAILURE_INJECTION). `every_wait_in_the_tsan_headers_polls_quietly` (compiler/tests/task_route_tsan.rs) finds every while/for/do loop that calls a wait primitive or has an empty body, and refuses on its per-poll path any call other than sched_yield and any atomic that is not explicit relaxed/acquire/consume; a call is allowed only inside a change-gated block (relaxed counter snapshot `now != seen`, `seen = now;`, no reachable atomic write to the counter), recognised today only in qcore_forced_exit_barrier. A wait in a preprocessor directive is refused. The WAIT_SITES registry (qcore_tsan_unordered_join, qcore_forced_lock, qcore_forced_park, qcore_forced_exit_barrier) must match the headers both ways and names the two held rows, whose existence is checked. `a_loud_or_unregistered_wait_is_rejected_by_the_quiet_wait_check` rejects nine controls by exact message: the pre-card loud barrier, the visible-synchronization park, a release store per poll, an implicit-order atomic, a nanosleep poll, a self-triggering gate, a macro wait, an unregistered quiet loop and the pre-card 50 ms stand-in.",
+      "source": "docs/reports/fq-66-w45-tsan-quiet-wait-enforced-behavioural/README.md"
+    },
+    {
+      "id": "TSAN-LOCK-SPIN-QUIETNESS-UNMEASURED",
+      "operation": "register",
+      "title": "The forcing header's lock spin is classified quiet by TSan v3's model, not by a measurement",
+      "text": "Card FQ-66's quiet-wait shape check accepts `qcore_forced_lock`'s spin (`while (atomic_flag_test_and_set_explicit(&qcore_forced_spin, memory_order_acquire)) sched_yield();`) because an acquire-only RMW starts no new ThreadSanitizer epoch, so its per-iteration trace should deduplicate. That is inferred from the TSan v3 model, not measured: W45-TSAN-ROWS-LOAD-SENSITIVE measured relaxed-load polling (170,000-253,000 polls caught) and the loud lock round trip (missed after ~23,000-42,000 polls), not a long acquire-RMW spin. The spin waits for another thread's critical section, which a descheduled holder can stretch. DISCHARGE: hold a lock holder inside its critical section (e.g. a QCORE_TSAN_HOLD-style delay under the lock in a measurement build) long enough for >100,000 spins and show the planted race is still reported, or tighten the shape check to refuse RMW atomics on a poll and replace the spinlock's wait with a relaxed-load-then-RMW (test-and-test-and-set) loop.",
+      "source": "docs/reports/fq-66-w45-tsan-quiet-wait-enforced-behavioural/README.md"
+    }
+  ]
+}
