@@ -904,6 +904,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq16-integration](fq16-integration/README.md) | FQ16-INTEGRATION: FQ-61, FQ-62, FQ-63, FQ-65 and the log-buffer overrun witness |
 
+| [fq17-integration](fq17-integration/README.md) | FQ17-INTEGRATION: FQ-64, FQ-66, FQ-68, FQ-69, FQ-72 and the r0.3 conformance reconciliation |
+
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |
 
 | [fq3-integration](fq3-integration/README.md) | FQ3-INTEGRATION: five named follow-ups (FQ batch 3) |
