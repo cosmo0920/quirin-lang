@@ -1085,6 +1085,38 @@
         "11rb",
         "QCore.SourceReviewStatusWitness"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct fq71_node { struct fq71_node *next; }; struct fq71_view { struct fq71_node *head; }; struct fq71_node *subject(void) { struct fq71_view *view; void *item; view = q_alloc(); item = q_alloc(); q_store(view, item); q_free(view); return view->head->next; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "stored-owner-return-chain",
+      "origin": "card FQ-71 (RETURN-POSITION-PREMISE-CONTRACT-ROUTE) negative control (rule 5b)",
+      "reason": "view is the owner actual of a resource_stored call, so the lexical closure binds it and admitted_chain must refuse the returned chain rooted there; answering the return NoOp would rest TrackedBasesAreBound on a place the contract route touched.",
+      "rule_refs": [
+        "5b",
+        "QCore.ReturnPositionContractRoute"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct fq71_node { struct fq71_node *next; }; struct fq71_view { struct fq71_node *head; }; struct fq71_node *subject(void) { void *owner; struct fq71_view *item; owner = q_alloc(); item = q_alloc(); q_store(owner, item); q_free(owner); return item->head->next; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "stored-item-return-chain",
+      "origin": "card FQ-71 (RETURN-POSITION-PREMISE-CONTRACT-ROUTE) negative control (rule 5b)",
+      "reason": "item is the stored actual of a resource_stored call and was released with its owner, so a chain read through it is a dangling read; the base is bound by the call's argument list and admitted_chain must refuse it.",
+      "rule_refs": [
+        "5b",
+        "QCore.ReturnPositionContractRoute"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",

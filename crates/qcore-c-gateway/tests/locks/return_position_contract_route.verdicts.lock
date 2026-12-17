@@ -1,0 +1,150 @@
+{
+  "cases": {
+    "removed_chain_control": {
+      "contracts": "q_base+q_container_remove+q_container_store+z_detach",
+      "contracts_sha256": "646d185fab66c7460ad2f6a79c985ab5ecd038b39f9bb396f08ea6f954f62037",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0fd1cf4c77e781e7afa3faf3565162d26b1c89f1ecb54d37da642969a3b19267",
+      "verdict": "Safe"
+    },
+    "removed_item_chain_refused": {
+      "contracts": "q_base+q_container_remove+q_container_store+z_detach",
+      "contracts_sha256": "646d185fab66c7460ad2f6a79c985ab5ecd038b39f9bb396f08ea6f954f62037",
+      "diagnostics": [
+        "unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c42a59a9b775d7a48c94c034db4d0f03c660b295ca404596895b864a4a55af2a",
+      "verdict": "Unknown"
+    },
+    "removed_owner_formal_chain_refused": {
+      "contracts": "q_base+q_container_remove+q_container_store+z_detach",
+      "contracts_sha256": "646d185fab66c7460ad2f6a79c985ab5ecd038b39f9bb396f08ea6f954f62037",
+      "diagnostics": [
+        "UnknownAlias { variable: \"view\" }",
+        "unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "58125a37cb7d47a95552cb3cee7f9610a980f82d63b5a477a51f9b2be45d70e6",
+      "verdict": "Unknown"
+    },
+    "removed_result_formal_member_item_kept_never_safe": {
+      "contracts": "q_base+q_container_remove+q_container_store+z_detach",
+      "contracts_sha256": "646d185fab66c7460ad2f6a79c985ab5ecd038b39f9bb396f08ea6f954f62037",
+      "diagnostics": [
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9fa46eda30a440a1d932eb54d2f0c2e446d67ab65fce9edc75a32455b8efbbe7",
+      "verdict": "Unknown"
+    },
+    "removed_result_formal_member_never_safe": {
+      "contracts": "q_base+q_container_remove+q_container_store+z_detach",
+      "contracts_sha256": "646d185fab66c7460ad2f6a79c985ab5ecd038b39f9bb396f08ea6f954f62037",
+      "diagnostics": [
+        "CustodyConflict { acquisition_line: 2 }",
+        "UnknownAlias { variable: \"owner\" }",
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d7b870aa04250fcc6cca4f0a02a262d25acca8e801764cd96d9b962c93978b62",
+      "verdict": "Unsafe"
+    },
+    "removed_result_member_chain_control": {
+      "contracts": "q_base+q_container_remove+q_container_store+z_detach",
+      "contracts_sha256": "646d185fab66c7460ad2f6a79c985ab5ecd038b39f9bb396f08ea6f954f62037",
+      "diagnostics": [
+        "Leak { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e2152d8909e8786faf30544b8a245ed2831461bb4f7f028f249086d9abac0ced",
+      "verdict": "Unsafe"
+    },
+    "removed_result_member_chain_refused": {
+      "contracts": "q_base+q_container_remove+q_container_store+z_detach",
+      "contracts_sha256": "646d185fab66c7460ad2f6a79c985ab5ecd038b39f9bb396f08ea6f954f62037",
+      "diagnostics": [
+        "unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e2800fd3f6224d45a169045f93320d07ba35fd68537aa369adc1cc78ca14a6ab",
+      "verdict": "Unknown"
+    },
+    "stored_child_owed_control_reports_leak": {
+      "contracts": "q_base+q_container_remove+q_container_store+z_detach",
+      "contracts_sha256": "646d185fab66c7460ad2f6a79c985ab5ecd038b39f9bb396f08ea6f954f62037",
+      "diagnostics": [
+        "Leak { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8523daae8f5de8babbfd682b371447113bc96fd505e8c564a8d3b884f492e79d",
+      "verdict": "Unsafe"
+    },
+    "stored_item_chain_control": {
+      "contracts": "q_base+q_container_remove+q_container_store+z_detach",
+      "contracts_sha256": "646d185fab66c7460ad2f6a79c985ab5ecd038b39f9bb396f08ea6f954f62037",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "746e90faaa4bfbcc318365a201597be0910f3f8e6b72f53f4c139c5c4b4d5fdb",
+      "verdict": "Safe"
+    },
+    "stored_item_chain_refused": {
+      "contracts": "q_base+q_container_remove+q_container_store+z_detach",
+      "contracts_sha256": "646d185fab66c7460ad2f6a79c985ab5ecd038b39f9bb396f08ea6f954f62037",
+      "diagnostics": [
+        "unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "abe590cbc275735318ddf2552d50e941332df657dc95427bdefd1bc9a36d746f",
+      "verdict": "Unknown"
+    },
+    "stored_owner_chain_refused": {
+      "contracts": "q_base+q_container_remove+q_container_store+z_detach",
+      "contracts_sha256": "646d185fab66c7460ad2f6a79c985ab5ecd038b39f9bb396f08ea6f954f62037",
+      "diagnostics": [
+        "unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f4a54c3f6a44541e0f35b866af4d5011b831e5c305f2978864d4b741f7159109",
+      "verdict": "Unknown"
+    },
+    "stored_owner_formal_chain_control": {
+      "contracts": "q_base+q_container_remove+q_container_store+z_detach",
+      "contracts_sha256": "646d185fab66c7460ad2f6a79c985ab5ecd038b39f9bb396f08ea6f954f62037",
+      "diagnostics": [
+        "Leak { acquisition_line: 2 }",
+        "UnknownAlias { variable: \"view\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ab36cbe8e07c4aa05a88be3596779db68b57e95bf22869c36778914790c2b179",
+      "verdict": "Unsafe"
+    },
+    "stored_owner_formal_chain_refused": {
+      "contracts": "q_base+q_container_remove+q_container_store+z_detach",
+      "contracts_sha256": "646d185fab66c7460ad2f6a79c985ab5ecd038b39f9bb396f08ea6f954f62037",
+      "diagnostics": [
+        "UnknownAlias { variable: \"view\" }",
+        "unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d9fb10aef7b7f59be976dd7bb4c17237cbd4bd10b8efb8771531c89ae58173d2",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "return_position_contract_route"
+}

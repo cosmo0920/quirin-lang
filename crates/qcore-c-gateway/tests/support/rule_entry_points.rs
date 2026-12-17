@@ -453,6 +453,12 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
             "relational-for-exit-condition-rewritten-status",
         ],
     },
+    // --- Card FQ-71 (rule 5b's contract route, QCore.ReturnPositionContractRoute) ---
+    RuleEntryPoint {
+        rule_id: "5b",
+        entry_point: "neutral_position::admitted_chain",
+        adversarial_case_ids: &["stored-owner-return-chain", "stored-item-return-chain"],
+    },
 ];
 
 /// Assert that every rule in `qcore_c_gateway::gateway_rules::REGISTRY` is
