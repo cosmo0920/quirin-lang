@@ -1,0 +1,24 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-69",
+ "base": "f1d65b9b5",
+ "measured_tip": "c8d19d089",
+ "increment_paragraph": "**FQ-69 W47-CONDVAR-JOIN-RESPAWN-COLLAPSE** (2026-12-17; base `f1d65b9b5`). Rule 10q's C5 path reader keys a thread by its spawn entry, so a second spawn of an entry whose earlier thread may still run overwrote the record and one later checked join looked like it ended both (a double start then one checked stop discharged the plain census's release). The spawn arm of `condvar_census.rs` now marks the path unresolved whenever it spawns an entry whose record may still run (`may_still_run`: only an entry never spawned on the path, or one joined with a checked zero, has none; a live thread, a pending join result and an unchecked, failed or repeated join do), so the release it reaches can no longer discharge; nothing moves toward `Safe`. `QCore.CondvarJoin` gains section `Respawn` (11 audited theorems, no project axioms): on an unmarked path every running thread is its entry's latest and its record may still run, so an unmarked path recording every entry as never spawned or checked-joined has no running thread; without the mark the double spawn collapses, with it the release never discharges. Controls: a double start and a respawn after an unchecked stop move from `Discharged` to `Unresolved`, a respawn after a checked stop stays `Discharged`; `nc_a_double_start_is_refused`'s plain-census pin moves from `Discharged` to `Unresolved` (the intended soundness move). The census at `90978ac6`, `90978ac6~1`, the `046accf6` clone and the `da48bebb` pin, plain and under `lib_engine_thread.qv`: no release or site verdict moves; in each plain in_tail tree 22 db-test releases, already not discharged, gain the respawn reason. The follow-up is retired; `W47-LIFECYCLE-CENSUS-RELEASES-AFTER-DESTROY` is registered. ([report](../../reports/fq-69-w47-condvar-join-respawn-collapse/README.md))",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "W47-CONDVAR-JOIN-RESPAWN-COLLAPSE",
+   "operation": "retire",
+   "why": "DISCHARGED by FQ-69: the rule 10q C5 path reader (crates/qcore-c-gateway/src/condvar_census.rs, spawn arm) marks a path unresolved whenever it spawns an entry whose record may still run (may_still_run: anything but never spawned or Done(CheckedSuccess)), so a release reached after a respawn of a possibly running entry never discharges. Lean QCore.CondvarJoin section Respawn (the_reader_bounds_every_running_thread, an_unmarked_all_joined_path_has_no_running_thread, the_unmarked_reading_of_a_double_spawn_collapses, a_double_spawn_never_discharges, a_respawn_after_a_checked_join_is_not_marked, a_respawn_after_an_unchecked_join_is_marked, and 5 lemmas; 11 audited). Controls nc_a_second_spawn_of_a_live_entry_is_unresolved and nc_a_respawn_after_an_unchecked_join_is_unresolved (base Discharged, tip Unresolved), a_respawn_after_a_checked_join_still_discharges (Discharged at both); nc_a_double_start_is_refused's plain half re-pinned Discharged -> Unresolved. Census at 90978ac6 and 90978ac6~1 (and 046accf6, da48bebb), plain and lifecycle: no release or site verdict moves; 22 already-not-discharged db-test releases per plain in_tail tree gain the respawn reason (census-compare.json).",
+   "source": "docs/reports/fq-69-w47-condvar-join-respawn-collapse/README.md"
+  },
+  {
+   "id": "W47-LIFECYCLE-CENSUS-RELEASES-AFTER-DESTROY",
+   "operation": "register",
+   "title": "The lifecycle census does not record the db tests' releases after the first context's destroy",
+   "text": "Measured by FQ-69 (census-compare.json, *.plain_only_releases): at 90978ac6, 90978ac6~1 and the 046accf6 clone, 13 releases the plain rule 10q census records are absent under --lifecycle-module=fluent_bit/lib_engine_thread.qv (231 vs 218 at 90978ac6): flb_test_db :2848 :2862 :2876 :2890, flb_test_db_compare_filename :3175 :3204 :3211 :3225, flb_test_db_delete_stale_file :2990 :3019 :3034 :3061 :3078, every one reached only after the first context's flb_stop/flb_destroy and the second test_tail_ctx_create. The lifecycle reading's release denominator is therefore smaller than the plain one; the cause (the roles-given call step skips the dedupe and PATH_BUDGET cap, and the declared destroy's handling are candidates) is not determined. No production verdict reads the lifecycle census. DISCHARGE: find why the lifecycle reading loses those paths and either record the releases (unresolved where the reading cannot follow them) or state the measured reason they are unreachable, with the 13 rows re-measured at both revisions.",
+   "source": "docs/reports/fq-69-w47-condvar-join-respawn-collapse/README.md",
+   "recorded_by": "FQ-69"
+  }
+ ]
+}

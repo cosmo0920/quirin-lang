@@ -1752,6 +1752,18 @@ enum Joined {
     Done(ReadJoin, String),
 }
 
+/// Card FQ-69 (W47-CONDVAR-JOIN-RESPAWN-COLLAPSE), `QCore.CondvarJoin.mayStillRun`:
+/// may a thread the path recorded for an entry still run? Only an entry the
+/// path never spawned, or one whose join returned a checked zero, has none;
+/// a live thread, a join whose result is not yet checked, and an unchecked,
+/// failed or repeated join leave it possibly running.
+fn may_still_run(prior: Option<&Joined>) -> bool {
+    !matches!(
+        prior,
+        None | Some(Joined::Done(ReadJoin::CheckedSuccess, _))
+    )
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Val {
     Const(i64),
@@ -2469,6 +2481,19 @@ impl C5<'_> {
                             .unresolved
                             .insert(format!("a spawn at {site} names no entry"));
                     } else {
+                        // Card FQ-69 (W47-CONDVAR-JOIN-RESPAWN-COLLAPSE): the
+                        // reader keys a thread by its entry, so a spawn of an
+                        // entry whose earlier thread may still run would
+                        // overwrite it and one later join would look like it
+                        // ended both. Such a path is unresolved
+                        // (`QCore.CondvarJoin.mayStillRun`).
+                        if may_still_run(global.threads.get(&entry)) {
+                            global.unresolved.insert(format!(
+                                "`{entry}` is spawned again at {site} while a thread of \
+                                 it may still run on this path: the reader keys a \
+                                 thread by its entry, so the two would collapse into one"
+                            ));
+                        }
                         global.threads.insert(entry.clone(), Joined::Live(None));
                         // `pthread_create` with a null attribute object
                         // creates a joinable thread by default.

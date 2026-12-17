@@ -24,8 +24,8 @@
 //! * start, stop, destroy conforms, L2 is in force and the release is the
 //!   census's without the lifecycle;
 //! * a failed start then destroy conforms;
-//! * a double start is refused (the path reader alone would have discharged
-//!   it: the second engine thread collapses into the first);
+//! * a double start is refused (the path reader alone leaves it unresolved:
+//!   card FQ-69 marks the second spawn of a live entry);
 //! * a stop regardless of the start's result (the fixed test's shape) is
 //!   refused on the failed-start path and decided apart on the conforming
 //!   paths.
@@ -420,10 +420,18 @@ fn nc_a_double_start_is_refused() {
     let body = "    ret = start(e, &b, 0);\n    ret = start(e, &b, 0);\n    ret = stop(e);\n    \
                 if (ret != 0) {\n        exit(1);\n    }";
     // Without the lifecycle the reader keys the engine thread by its entry, so
-    // the second start's thread collapses into the first and one checked
-    // join looks like it ends both: the release discharges.
+    // the second start's thread would collapse into the first and one checked
+    // join would look like it ends both. Card FQ-69
+    // (W47-CONDVAR-JOIN-RESPAWN-COLLAPSE): the second spawn of the live entry
+    // leaves the path unresolved, so the release no longer discharges.
     let plain = census(&files(&shape(body)), &FLUENT_BIT_HOPS, &sync());
-    assert_eq!(release(&plain, "`unlink`").verdict, SyncVerdict::Discharged);
+    match &release(&plain, "`unlink`").verdict {
+        SyncVerdict::Unresolved { reasons } => assert!(
+            reasons.iter().any(|r| r.contains("is spawned again")),
+            "{reasons:?}"
+        ),
+        other => panic!("expected the respawn to leave the release unresolved, got {other:?}"),
+    }
     // Under the declared lifecycle the second start violates L1.
     let census = run(&shape(body), "stop");
     let unlink = release(&census, "`unlink`");

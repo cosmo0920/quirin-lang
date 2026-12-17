@@ -1,0 +1,217 @@
+{
+ "schema": "fq-69-census-compare/1",
+ "trees": {
+  "fixed.lifecycle": {
+   "base_sha256": "cf1eb20e6e48e24cfaa86ee71812113fae03bd93f2ee8e1562e59466a7d2f482",
+   "differing_keys": [],
+   "new_unresolved_reasons": {},
+   "release_tally_base": {
+    "discharged": 97,
+    "not discharged": 121
+   },
+   "release_tally_tip": {
+    "discharged": 97,
+    "not discharged": 121
+   },
+   "rows_changed": {},
+   "rows_changed_by_root": {},
+   "sites_identical": true,
+   "tip_sha256": "cf1eb20e6e48e24cfaa86ee71812113fae03bd93f2ee8e1562e59466a7d2f482"
+  },
+  "fixed.plain": {
+   "base_sha256": "7ff3b173b939f3327bb9d1c69259be622b344c55f970a961bc95a16d6b875bdd",
+   "differing_keys": [
+    "releases"
+   ],
+   "new_unresolved_reasons": {
+    "`flb_lib_worker` is spawned again at src/flb_lib.c:969 while a thread of it may still run on this path: the reader keys a thread by its entry, so the two would collapse into one": 22
+   },
+   "release_tally_base": {
+    "discharged": 97,
+    "not discharged": 134
+   },
+   "release_tally_tip": {
+    "discharged": 97,
+    "not discharged": 134
+   },
+   "rows_changed": {
+    "not discharged -> not discharged": 22
+   },
+   "rows_changed_by_root": {
+    "flb_test_db": 5,
+    "flb_test_db_compare_filename": 6,
+    "flb_test_db_delete_stale_file": 11
+   },
+   "sites_identical": true,
+   "tip_sha256": "b6637e1d439c281c1e1e17185369c81ec07588ac439c0bcd617855f53137372b"
+  },
+  "fixed.plain_only_releases": [
+   "flb_test_db:2848:`unlink`",
+   "flb_test_db:2862:`unlink`",
+   "flb_test_db:2876:`unlink`",
+   "flb_test_db:2890:`unlink`",
+   "flb_test_db_compare_filename:3175:`unlink`",
+   "flb_test_db_compare_filename:3204:`unlink`",
+   "flb_test_db_compare_filename:3211:`unlink`",
+   "flb_test_db_compare_filename:3225:`unlink`",
+   "flb_test_db_delete_stale_file:2990:`unlink`",
+   "flb_test_db_delete_stale_file:3019:`flb_destroy`",
+   "flb_test_db_delete_stale_file:3034:`unlink`",
+   "flb_test_db_delete_stale_file:3061:`unlink`",
+   "flb_test_db_delete_stale_file:3078:`unlink`"
+  ],
+  "pin.lifecycle": {
+   "base_sha256": "ae3cfd1c1119f973cbf71058c34fdf8373f6f75e2dd4b77a0b59c92bb124913a",
+   "differing_keys": [],
+   "new_unresolved_reasons": {},
+   "release_tally_base": {
+    "discharged": 3,
+    "unresolved": 67
+   },
+   "release_tally_tip": {
+    "discharged": 3,
+    "unresolved": 67
+   },
+   "rows_changed": {},
+   "rows_changed_by_root": {},
+   "sites_identical": true,
+   "tip_sha256": "ae3cfd1c1119f973cbf71058c34fdf8373f6f75e2dd4b77a0b59c92bb124913a"
+  },
+  "pin.plain": {
+   "base_sha256": "25deaf36d33d678fbb760963e6a86a298494f8c4971f04e04d2541b0fabdf4ca",
+   "differing_keys": [],
+   "new_unresolved_reasons": {},
+   "release_tally_base": {
+    "discharged": 3,
+    "unresolved": 67
+   },
+   "release_tally_tip": {
+    "discharged": 3,
+    "unresolved": 67
+   },
+   "rows_changed": {},
+   "rows_changed_by_root": {},
+   "sites_identical": true,
+   "tip_sha256": "25deaf36d33d678fbb760963e6a86a298494f8c4971f04e04d2541b0fabdf4ca"
+  },
+  "pin.plain_only_releases": [],
+  "previous.lifecycle": {
+   "base_sha256": "108db4fa25b0122bc5362dce897372cf9bbde33e4ae805bc1a364dc6a0ed2f15",
+   "differing_keys": [],
+   "new_unresolved_reasons": {},
+   "release_tally_base": {
+    "discharged": 97,
+    "not discharged": 118
+   },
+   "release_tally_tip": {
+    "discharged": 97,
+    "not discharged": 118
+   },
+   "rows_changed": {},
+   "rows_changed_by_root": {},
+   "sites_identical": true,
+   "tip_sha256": "108db4fa25b0122bc5362dce897372cf9bbde33e4ae805bc1a364dc6a0ed2f15"
+  },
+  "previous.plain": {
+   "base_sha256": "fe2eb351e90627a167afb4b39d07062539b0b6643b455113c654fdf799089f90",
+   "differing_keys": [
+    "releases"
+   ],
+   "new_unresolved_reasons": {
+    "`flb_lib_worker` is spawned again at src/flb_lib.c:969 while a thread of it may still run on this path: the reader keys a thread by its entry, so the two would collapse into one": 22
+   },
+   "release_tally_base": {
+    "discharged": 97,
+    "not discharged": 131
+   },
+   "release_tally_tip": {
+    "discharged": 97,
+    "not discharged": 131
+   },
+   "rows_changed": {
+    "not discharged -> not discharged": 22
+   },
+   "rows_changed_by_root": {
+    "flb_test_db": 5,
+    "flb_test_db_compare_filename": 6,
+    "flb_test_db_delete_stale_file": 11
+   },
+   "sites_identical": true,
+   "tip_sha256": "63f74070b85130cf013106d3fdc2925104f7785eed558f11a5cc6d54fb2b8836"
+  },
+  "previous.plain_only_releases": [
+   "flb_test_db:2761:`unlink`",
+   "flb_test_db:2775:`unlink`",
+   "flb_test_db:2789:`unlink`",
+   "flb_test_db:2803:`unlink`",
+   "flb_test_db_compare_filename:3088:`unlink`",
+   "flb_test_db_compare_filename:3117:`unlink`",
+   "flb_test_db_compare_filename:3124:`unlink`",
+   "flb_test_db_compare_filename:3138:`unlink`",
+   "flb_test_db_delete_stale_file:2903:`unlink`",
+   "flb_test_db_delete_stale_file:2932:`flb_destroy`",
+   "flb_test_db_delete_stale_file:2947:`unlink`",
+   "flb_test_db_delete_stale_file:2974:`unlink`",
+   "flb_test_db_delete_stale_file:2991:`unlink`"
+  ],
+  "system.lifecycle": {
+   "base_sha256": "91ba616985036bbe219b6b577be2c8c582debc70c51728faa11f24396650160d",
+   "differing_keys": [],
+   "new_unresolved_reasons": {},
+   "release_tally_base": {
+    "discharged": 97,
+    "not discharged": 118
+   },
+   "release_tally_tip": {
+    "discharged": 97,
+    "not discharged": 118
+   },
+   "rows_changed": {},
+   "rows_changed_by_root": {},
+   "sites_identical": true,
+   "tip_sha256": "91ba616985036bbe219b6b577be2c8c582debc70c51728faa11f24396650160d"
+  },
+  "system.plain": {
+   "base_sha256": "710be04024d4ff4bcb03a24993dcd8def3d7f47b1e07dd91b5cde0369db2b9ac",
+   "differing_keys": [
+    "releases"
+   ],
+   "new_unresolved_reasons": {
+    "`flb_lib_worker` is spawned again at src/flb_lib.c:969 while a thread of it may still run on this path: the reader keys a thread by its entry, so the two would collapse into one": 22
+   },
+   "release_tally_base": {
+    "discharged": 97,
+    "not discharged": 131
+   },
+   "release_tally_tip": {
+    "discharged": 97,
+    "not discharged": 131
+   },
+   "rows_changed": {
+    "not discharged -> not discharged": 22
+   },
+   "rows_changed_by_root": {
+    "flb_test_db": 5,
+    "flb_test_db_compare_filename": 6,
+    "flb_test_db_delete_stale_file": 11
+   },
+   "sites_identical": true,
+   "tip_sha256": "f1c5a8911eb6b2bae499a927225eda4357d3d503bf0d6ecef665517bdc9af17e"
+  },
+  "system.plain_only_releases": [
+   "flb_test_db:2761:`unlink`",
+   "flb_test_db:2775:`unlink`",
+   "flb_test_db:2789:`unlink`",
+   "flb_test_db:2803:`unlink`",
+   "flb_test_db_compare_filename:3088:`unlink`",
+   "flb_test_db_compare_filename:3117:`unlink`",
+   "flb_test_db_compare_filename:3124:`unlink`",
+   "flb_test_db_compare_filename:3138:`unlink`",
+   "flb_test_db_delete_stale_file:2903:`unlink`",
+   "flb_test_db_delete_stale_file:2932:`flb_destroy`",
+   "flb_test_db_delete_stale_file:2947:`unlink`",
+   "flb_test_db_delete_stale_file:2974:`unlink`",
+   "flb_test_db_delete_stale_file:2991:`unlink`"
+  ]
+ }
+}
