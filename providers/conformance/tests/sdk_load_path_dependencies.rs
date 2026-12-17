@@ -112,18 +112,13 @@ fn sdk_dependency_reminder_covers_the_core_scanner() {
     assert!(recorded > 0, "the corpus exercises no dependency");
 }
 
-fn copy_tree(from: &Path, to: &Path) {
-    fs::create_dir_all(to).unwrap();
-    for entry in fs::read_dir(from).unwrap() {
-        let entry = entry.unwrap();
-        let target = to.join(entry.file_name());
-        if entry.file_type().unwrap().is_dir() {
-            copy_tree(&entry.path(), &target);
-        } else {
-            fs::write(&target, fs::read(entry.path()).unwrap()).unwrap();
-        }
-    }
-}
+/// The example crate's files, named rather than walked (rule 29); its
+/// `quirin-plugin.json` is replaced below.
+const EXAMPLE_FILES: &[(&str, &str)] = &[
+    ("Cargo.toml.tmpl", "Cargo.toml"),
+    ("contracts/acme/pool.qv", "contracts/acme/pool.qv"),
+    ("src/lib.rs", "src/lib.rs"),
+];
 
 /// The SDK's example crate in a scratch tree, with `extra` appended to its
 /// one module, and the user load path `quirin-plugin load-path` writes for
@@ -131,12 +126,14 @@ fn copy_tree(from: &Path, to: &Path) {
 fn sdk_load_path(tag: &str, extra: &str) -> (PathBuf, UserCrate) {
     let root = std::env::temp_dir().join(format!("qcore-fq83-{tag}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
-    copy_tree(
-        &providers().join("quirin-provider-plugin/tests/fixtures/example-user-crate"),
-        &root,
-    );
+    let fixture = providers()
+        .join("quirin-provider-plugin/tests/fixtures/example-user-crate/quirin-provider-acme");
     let dir = root.join("quirin-provider-acme");
-    fs::rename(dir.join("Cargo.toml.tmpl"), dir.join("Cargo.toml")).unwrap();
+    for (from, to) in EXAMPLE_FILES {
+        let target = dir.join(to);
+        fs::create_dir_all(target.parent().unwrap()).unwrap();
+        fs::write(&target, fs::read(fixture.join(from)).unwrap()).unwrap();
+    }
     fs::write(
         dir.join("quirin-plugin.json"),
         "{ \"schema_version\": 1 }\n",
