@@ -357,7 +357,6 @@ LEGACY_UNLOCKED_GATEWAY_TESTS = frozenset({
     "result_set_derivation",
     "retaining_call_minted_name",
     "retention_guard",
-    "retry_lifetime",
     "return_code_handoff",
     "return_family_deref_resolved_cast",
     "return_family_star_cast",

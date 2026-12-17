@@ -47,7 +47,6 @@ QCORE_MODULE_RE = re.compile(r"\bQCore\.[A-Za-z0-9_.]+\b")
 # GLP-2 and GLP-3 IDs stay listed here until their cards land and the integrator
 # removes their (D) IDs and records final (P) reasons.
 EXEMPT_GATEWAY_RULES: dict[str, str] = {
-    "7": "(P) Pinned corpus leak-diagnostic count (34 across 185 units) and re-pin attribution taxonomy; not an analyzer decision.",
     "9": "(P) Fixture-prelude vs production-declaration reporting discipline; not an analyzer decision.",
     "11-series": "(P) Documentation router note explaining rule numbering after 10z; decides no verdict, refusal, admission or published fact (GLP-2).",
     "12q": "(P) Implementation-hygiene and RAII state-lifetime invariant for consultation bookkeeping and drop guards; decides no verdict, refusal, admission or published fact (GLP-2).",

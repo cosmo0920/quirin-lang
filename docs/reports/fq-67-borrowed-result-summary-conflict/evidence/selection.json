@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "name": "fq-67-borrowed-result-summary-conflict",
+  "description": "FQ-67: the unit defining cio_file_hash and the unit of its caller cio_chunk_hash, and the units defining the declared parent-borrowed accessors flb_input_name, flb_output_name and flb_filter_name",
+  "groups": [
+    {"library": "chunkio", "label": "chunkio", "files": ["lib/chunkio/src/cio_file.c", "lib/chunkio/src/cio_chunk.c"]},
+    {"library": "fluent_bit", "label": "fluent_bit", "files": ["src/flb_input.c", "src/flb_output.c", "src/flb_filter.c"]}
+  ]
+}

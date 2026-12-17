@@ -44,3 +44,8 @@ Audits:
 #print axioms QCore.DerivedMemberReturn.multi_formal_exits_refused
 #print axioms QCore.DerivedMemberReturn.published_summary_is_borrowed_never_owned
 #print axioms QCore.DerivedMemberReturn.caller_free_of_derived_member_refused
+#print axioms QCore.DerivedMemberReturn.offset_confirmation_needs_member_confirmation
+#print axioms QCore.DerivedMemberReturn.non_literal_offset_refused
+#print axioms QCore.DerivedMemberReturn.non_addition_offset_refused
+#print axioms QCore.DerivedMemberReturn.ordinary_cfg_refuses_member_offset
+#print axioms QCore.DerivedMemberReturn.member_offset_classifies_as_member1

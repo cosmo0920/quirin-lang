@@ -123,6 +123,9 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
             "void-cast-scalar-custody-pos",
             "place-view-punned-member-actual",
             "place-view-union-pointee-member-actual",
+            "view-chain-actual-after-release",
+            "view-chain-actual-later-lowering",
+            "qualified-pointer-view-actual-after-release",
         ],
     },
     RuleEntryPoint {
@@ -300,6 +303,8 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
         adversarial_case_ids: &[
             "stack-local-interior-return",
             "multi-formal-join-derived-return",
+            "member-offset-result-released",
+            "member-offset-multi-formal-join-released",
         ],
     },
     RuleEntryPoint {
@@ -452,6 +457,12 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
             "relational-for-increment-rewritten-status",
             "relational-for-exit-condition-rewritten-status",
         ],
+    },
+    // --- Card FQ-71 (rule 5b's contract route, QCore.ReturnPositionContractRoute) ---
+    RuleEntryPoint {
+        rule_id: "5b",
+        entry_point: "neutral_position::admitted_chain",
+        adversarial_case_ids: &["stored-owner-return-chain", "stored-item-return-chain"],
     },
 ];
 

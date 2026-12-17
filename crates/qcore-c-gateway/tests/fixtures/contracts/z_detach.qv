@@ -1,0 +1,28 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// FQ-71 (RETURN-POSITION-PREMISE-CONTRACT-ROUTE): the one `Removed` shape the
+// provider corpus declares (`cJSON_DetachItemViaPointer`, librdkafka cjson.qv):
+// a removed parameter whose restored identity is also the result. Synthetic
+// trusted test assumptions, not facts about any library.
+
+extern fn z_detach(owner: ptr<mut, u8>, item: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_owned(owner, nonnull);
+    ensures normal resource_removed(item, owner, nonnull);
+    ensures normal resource_return_removed(item, nonnull);
+};

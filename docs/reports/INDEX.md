@@ -726,6 +726,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fba-integration](fba-integration/README.md) | FBA-INTEGRATION: FT-4 Batch A, immediate soundness fixes |
 
+| [fix-scalar-flag-loop-replay](fix-scalar-flag-loop-replay/README.md) | FIX-SCALAR-FLAG-LOOP-REPLAY: rule 84's replay applies the scalar-flag correlation |
+
 | [fl-01-w48-bottom-up-residual-plan](fl-01-w48-bottom-up-residual-plan/README.md) | FL-01: string-keyed removed-selection frames (W48-BOTTOM-UP-RESIDUAL-PLAN, first slice) |
 
 | [fl-02-cg16-bounds-contract-transport](fl-02-cg16-bounds-contract-transport/README.md) | FL-02: bounds checkpoint transport and G05a inclusion (CG16-BOUNDS-CONTRACT-TRANSPORT) |
@@ -882,11 +884,21 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-66-w45-tsan-quiet-wait-enforced-behavioural](fq-66-w45-tsan-quiet-wait-enforced-behavioural/README.md) | FQ-66 (`W45-TSAN-QUIET-WAIT-ENFORCED-BEHAVIOURALLY`): a shape check for quiet TSan waits |
 
+| [fq-67-borrowed-result-summary-conflict](fq-67-borrowed-result-summary-conflict/README.md) | FQ-67: BORROWED-RESULT-SUMMARY-CONFLICT |
+
 | [fq-68-return-call-whole-expression-single-witn](fq-68-return-call-whole-expression-single-witn/README.md) | FQ-68: RETURN-CALL-WHOLE-EXPRESSION-SINGLE-WITNESS |
 
 | [fq-69-w47-condvar-join-respawn-collapse](fq-69-w47-condvar-join-respawn-collapse/README.md) | FQ-69 (`W47-CONDVAR-JOIN-RESPAWN-COLLAPSE`): a respawn of a possibly running entry is unresolved |
 
+| [fq-70-gapo-uncast-actuals-after-later-lowering](fq-70-gapo-uncast-actuals-after-later-lowering/README.md) | FQ-70: GAPO-UNCAST-ACTUALS-AFTER-LATER-LOWERINGS |
+
+| [fq-71-return-position-premise-contract-route](fq-71-return-position-premise-contract-route/README.md) | FQ-71: RETURN-POSITION-PREMISE-CONTRACT-ROUTE |
+
 | [fq-72-w47-configured-reading-multi-command-own](fq-72-w47-configured-reading-multi-command-own/README.md) | FQ-72: an owned macro is undefined only where no command of the file defines it |
+
+| [fq-73-member-candidate-dependencies-unlisted](fq-73-member-candidate-dependencies-unlisted/README.md) | FQ-73 (`MEMBER-CANDIDATE-DEPENDENCIES-UNLISTED`): candidates read at the transfer are the row's dependencies |
+
+| [fq-74-return-refusal-leak-report-premise](fq-74-return-refusal-leak-report-premise/README.md) | FQ-74 (`RETURN-REFUSAL-LEAK-REPORT-PREMISE`): a refused exit still runs `report_leaks` |
 
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
@@ -905,6 +917,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [fq16-integration](fq16-integration/README.md) | FQ16-INTEGRATION: FQ-61, FQ-62, FQ-63, FQ-65 and the log-buffer overrun witness |
 
 | [fq17-integration](fq17-integration/README.md) | FQ17-INTEGRATION: FQ-64, FQ-66, FQ-68, FQ-69, FQ-72 and the r0.3 conformance reconciliation |
+
+| [fq18-integration](fq18-integration/README.md) | FQ18-INTEGRATION: FQ-67, FQ-70, FQ-71, FQ-73, FQ-74 and the scalar-flag loop replay fix |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |
 

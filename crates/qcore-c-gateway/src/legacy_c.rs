@@ -666,7 +666,7 @@ pub(crate) mod leak_witness;
 
 pub use declared_modes::{
     ModeAgreementRow, ModeOutcome, ModeRefusal, compared_summary, declared_mode_census,
-    mode_contradiction, mode_refinement, mode_withdrawal,
+    mode_contradiction, mode_refinement, mode_withdrawal, summary_conflicts,
 };
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -4789,6 +4789,7 @@ fn build_function_cfg_unscoped(
         element_origins: container_publication::ForeignOrigins::default(),
         owned_out_body_start: body_start,
         owned_out_roots: std::cell::OnceCell::new(),
+        uncast_lowering: false,
         typed_path_index: std::cell::OnceCell::new(),
         typed_path_function: function.to_owned(),
         typed_position_uses: std::cell::Cell::new(0),
@@ -6089,6 +6090,10 @@ struct Parser<'a> {
     /// opening brace, and its caller-supplied roots, read on first use.
     owned_out_body_start: usize,
     owned_out_roots: std::cell::OnceCell<BTreeSet<String>>,
+    /// Card **FQ-70** (rule 12h): true only while hook H-U lowers its uncast
+    /// statement, every cast hiding a place removed; the later routes' guard
+    /// ([`Parser::statement_hides_a_place`]) then reads none.
+    uncast_lowering: bool,
 }
 
 impl Parser<'_> {
@@ -7292,28 +7297,51 @@ impl Parser<'_> {
         }
         // Card CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 2 (rules 14a, 14b),
         // asked after every statement fallback, only for the gate's refusal.
+        // Card FQ-70 (rule 12h, amended): every hook below re-classifies the
+        // statement after its first classification, so an admission of a
+        // statement hiding a place behind a cast is declined, as in the
+        // fallback table.
+        let before = self.probe_state();
         self.typed_place_origin
             .set(origin.map(|origin| (origin, tokens.len())));
         let residual = self.residual_access_statement(tokens, line, &instruction);
         self.typed_place_origin.set(None);
-        if let Some(statement) = residual {
+        if let Some(statement) =
+            self.unless_a_hidden_place("residual_access_statement", tokens, line, &before, residual)
+        {
             return statement;
         }
         // Card SCALAR-STATEMENT-FORMS (rule 41), asked after every statement
         // fallback and rules 14a/14b, only for one of its five refusals.
-        if let Some(statement) = self.scalar_statement_form(tokens, line, &instruction) {
+        let before = self.probe_state();
+        let form = self.scalar_statement_form(tokens, line, &instruction);
+        if let Some(statement) =
+            self.unless_a_hidden_place("scalar_statement_form", tokens, line, &before, form)
+        {
             return statement;
         }
         // Card CG10-OWNED-OUT-PARAMETER-MEMBER-SLOT (rule 72), before rule
         // 12k, only for the gate's refusal: an out slot handed a member path
         // of a caller-supplied object.
-        if let Some(statement) = self.owned_out_member_statement(tokens, line, &instruction) {
+        let before = self.probe_state();
+        let owned_out = self.owned_out_member_statement(tokens, line, &instruction);
+        if let Some(statement) = self.unless_a_hidden_place(
+            "owned_out_member_statement",
+            tokens,
+            line,
+            &before,
+            owned_out,
+        ) {
             return statement;
         }
         // MEMBER-EFFECT-STORES hook (rule 38k): begin. After rule 72, before
         // rule 12k, only for the gate's refusal: a store handing a value's
         // custody into a member of the caller's object.
-        if let Some(statement) = self.member_handoff_statement(tokens, line, origin, &instruction) {
+        let before = self.probe_state();
+        let handoff = self.member_handoff_statement(tokens, line, origin, &instruction);
+        if let Some(statement) =
+            self.unless_a_hidden_place("member_handoff_statement", tokens, line, &before, handoff)
+        {
             return statement;
         }
         // MEMBER-EFFECT-STORES hook (rule 38k): end
@@ -7327,17 +7355,29 @@ impl Parser<'_> {
         // Card MEMBER-EFFECT-SUMMARY (rule 38j), asked last: a direct call to a
         // function whose member-effect summary is in force, lowered under its
         // contract where this body's check admitted it, else named.
-        if let Some(statement) = self.member_effect_call(tokens, line, &instruction) {
+        let before = self.probe_state();
+        let effect = self.member_effect_call(tokens, line, &instruction);
+        if let Some(statement) =
+            self.unless_a_hidden_place("member_effect_call", tokens, line, &before, effect)
+        {
             return statement;
         }
         // Card OUT-SLOT-CONDITIONAL-DELIVERY (rule 85), likewise: a direct call
         // to a keep-or-deliver function, branched on its slot actual.
-        if let Some(statement) = self.keep_or_deliver_call(tokens, line, &instruction) {
+        let before = self.probe_state();
+        let delivered = self.keep_or_deliver_call(tokens, line, &instruction);
+        if let Some(statement) =
+            self.unless_a_hidden_place("keep_or_deliver_call", tokens, line, &before, delivered)
+        {
             return statement;
         }
         // Card R130-CFL-ARENA-EXT (rule 111), likewise: a direct call to an
         // owned-unless function, lowered under its heap reading.
-        if let Some(statement) = self.owned_unless_call(tokens, line, &instruction) {
+        let before = self.probe_state();
+        let owned_unless = self.owned_unless_call(tokens, line, &instruction);
+        if let Some(statement) =
+            self.unless_a_hidden_place("owned_unless_call", tokens, line, &before, owned_unless)
+        {
             return statement;
         }
         self.forget_void_cast_scalar_actuals(

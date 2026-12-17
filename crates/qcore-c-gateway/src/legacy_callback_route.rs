@@ -1867,6 +1867,17 @@ fn class_of(candidates: &[(String, Option<ResourceFunctionContract>)]) -> Regist
     )
 }
 
+/// Card FQ-73 (MEMBER-CANDIDATE-DEPENDENCIES-UNLISTED): note, for the row,
+/// every candidate whose contract a decision at the transfer read (a
+/// registry invocation or element addition by rule 13w, a member invocation
+/// read through a decided registration by rule 14e). The candidates come
+/// from a registration's stored set, which the deciding body need not spell.
+fn note_relied_candidates<'a>(names: impl IntoIterator<Item = &'a String>) {
+    for name in names {
+        crate::contract_dependencies::relied(name);
+    }
+}
+
 /// Hook 2 (rules 13w, 13x): the registry effects of one call, in clause order.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn apply(
@@ -1886,6 +1897,9 @@ pub(super) fn apply(
     for use_ in &operands.member_uses {
         match super::constructed_route::decide_member(state, use_) {
             Ok(decided) => {
+                // Card FQ-73: the decided registration's candidates are the
+                // row's dependencies (rule 14e's read of rule 13w's state).
+                note_relied_candidates(decided.iter().map(|(name, _)| name));
                 // Card OP-CALLBACK-MEMBER-PATH-RELEASE (rule 30): the decided
                 // candidates' member-path states, composed with the arms.
                 for (position, handed) in use_.actuals.iter().enumerate() {
@@ -2041,6 +2055,11 @@ pub(super) fn apply(
             );
             continue;
         };
+        // Card FQ-73: an element's custody at an addition is decided by the
+        // registered candidates' contracts.
+        if matches!(registry_use, RegistryUse::Add { .. }) {
+            note_relied_candidates(candidates.iter().map(|(name, _)| name));
+        }
         match registry_use {
             RegistryUse::Register { .. } => {}
             RegistryUse::Invoke { actuals, .. } => {
@@ -2066,7 +2085,16 @@ pub(super) fn apply(
                     .iter()
                     .map(|(name, contract)| (name.clone(), classify(contract.as_ref(), actuals)))
                     .collect::<Vec<_>>();
-                match (classes.is_empty(), decide(Ok(classes.as_slice()), true)) {
+                let decision = decide(Ok(classes.as_slice()), true);
+                // Card FQ-73: a decided invocation (or the interior-limited
+                // reading below) rests on every registered candidate's
+                // contract; a refusal's row does not rest on them.
+                if !matches!(decision, Decision::Refused(..))
+                    || state.registry_retained_frame.contains_key(&key)
+                {
+                    note_relied_candidates(candidates.iter().map(|(name, _)| name));
+                }
+                match (classes.is_empty(), decision) {
                     // No callback registered: nothing is called.
                     (true, _) | (false, Decision::Identity) => {}
                     (false, Decision::ReleasesElements) => {

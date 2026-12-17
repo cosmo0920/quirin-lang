@@ -349,6 +349,9 @@ pub(crate) fn derive_custody_summaries(
             || contracts.retaining().contains_key(name)
             || contracts.has_guarded_interface(name)
     };
+    // Card FQ-67: the same predicate, under a name the conflict arm below can
+    // read beside its own `declared` binding.
+    let declared_name = &declared;
     for planned in plan.components() {
         let component = planned
             .members()
@@ -533,13 +536,46 @@ pub(crate) fn derive_custody_summaries(
                             // them against the body instead.
                             // Card LIST-ENTRY-RELEASE-IDENTITY (gateway rule
                             // 43): nor is a derived `ElementsReleased` clause.
+                            // Card FQ-67 (`BORROWED-RESULT-SUMMARY-CONFLICT`):
+                            // a declared `Derived` result over an ordinary
+                            // `None` result is compared against the validated
+                            // derived-result route's result for the same body
+                            // (the comparison the mode gate already reads),
+                            // never against the R135-3 suppression of rule 36.
+                            // Agreement then records the compared summary, which
+                            // equals the declaration's custody projection.
                             Some(declared)
                                 if declared.custody_projection()
                                     != contract.custody_projection() =>
                             {
-                                derivation
-                                    .conflicts
-                                    .insert(name.clone(), (contract.clone(), declared.clone()));
+                                use crate::legacy_c::declared_modes;
+                                let alternative = declared_modes::conflict_alternative(
+                                    tokens,
+                                    &name,
+                                    &derivation.environment,
+                                    declared,
+                                    &contract,
+                                    planned.is_recursive() && component.iter().any(declared_name),
+                                );
+                                if declared_modes::summary_conflicts(
+                                    declared,
+                                    &contract,
+                                    alternative,
+                                ) {
+                                    derivation
+                                        .conflicts
+                                        .insert(name.clone(), (contract.clone(), declared.clone()));
+                                } else {
+                                    derivation.inferred.insert(
+                                        name,
+                                        declared_modes::compared_summary(
+                                            declared,
+                                            &contract,
+                                            alternative,
+                                        ),
+                                    );
+                                    continue;
+                                }
                             }
                             Some(_) => {}
                             None => {

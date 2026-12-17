@@ -440,6 +440,21 @@ rule 11b's `QCore.CastRepresentation` (`AuditCastRepresentation.lean`).
     `c-gateway-return-position`.
 <!-- preserved:constraint-5b:end -->
 
+**Amendment (FQ-74, `RETURN-REFUSAL-LEAK-REPORT-PREMISE`): the accusing arm is
+about the residual observation, not the leak report.** `report_leaks` runs at
+every exit node, a refused one included, so the widening's `refuse → noop`
+moves no leak report; it moves the exit's residual observation from
+indeterminate to a claimed obligation, and removes the `Unsupported` leaf.
+`QCore.ReturnPositionEscape` now names the two observations apart:
+`residualReported` (the former `reported`, unchanged) carries the accusing
+theorems above, and `leakReported` models `report_leaks`
+(`a_refusal_does_not_suppress_the_leak_report`,
+`a_silent_refused_exit_owes_nothing`, `the_widening_moves_no_leak_report`,
+`a_residual_claim_is_a_leak_report`,
+`the_two_observations_part_only_at_a_refused_live_exit`,
+`the_withdrawn_premise_is_not_the_leak_report`), bound by
+`return_refused_call_lowering::a_return_refusal_does_not_suppress_the_leak_report`.
+
 **Amendment (FQ-24, K5-BUILTIN-EXPECT-ROOT-CLOSURE): a literal-hint
 `__builtin_expect` is no callee to the closures.** The return premise's
 closures (the lexical closure `borrowed_actual::untracked_bases`, the
@@ -469,6 +484,40 @@ name is bound that was not before. `QCore.BuiltinExpectRootClosure`
 (`QCore.Vectors.BuiltinExpectRootClosureVectors`); gateway suite
 `k5_builtin_expect_root_closure` (locked).
 [Report](../reports/fq-24-k5-builtin-expect-root-closure/README.md).
+
+**Amendment (FQ-71, RETURN-POSITION-PREMISE-CONTRACT-ROUTE): the contract
+route to `TrackedBasesAreBound`, measured and named.** Beside member typing
+(`FB-BACKLOG-CUSTODY`), a contract declaration was a plausible second route to
+falsifying the premise. Measured at `ab2109b6f`, a `resource_stored` /
+`resource_removed` declaration is **not** one while three facts hold, each
+pinned by the locked gateway suite `return_position_contract_route`: (1) a
+`Stored`/`Removed` parameter effect writes only the site-keyed `contained`
+relation (`attach_contained_resource`, `detach_contained_resource`) and binds
+no place and no `field_links` entry; (2) every actual of a contracted call is
+inside a call's argument list, which `typed_field_access::bound_names` binds,
+so a chain rooted at the owner or the item is refused by `admitted_chain`;
+(3) a `resource_return_removed` result binds only the call's destination, and
+a member destination is a field store refused before its effect unless
+`resolved_aggregate_owner` resolves its owner to one live identity this body
+acquired. `QCore.ReturnPositionContractRoute`
+(`AuditReturnPositionContractRoute.lean`:
+`a_parameter_effect_tracks_no_place`,
+`a_parameter_effect_preserves_the_premise`,
+`after_parameter_effects_the_answers_agree`,
+`a_chain_on_a_contracted_actual_is_refused`,
+`an_unresolved_member_destination_is_refused`,
+`a_gated_result_bind_preserves_the_premise`,
+`an_ungated_member_bind_breaks_the_premise`) proves the three under the stated
+extraction premises `ActualsAreBound` and `DestinationBasesBound`; the last
+theorem shows the owner gate is load-bearing. **Trigger list.** Re-read this
+premise before taking `FB-BACKLOG-CUSTODY`, **and** before any contract card
+that adds a parameter or result mode binding a place-keyed binding (`pointers`
+or `field_links`) at a place whose base is not one of the call's actuals or
+its gated destination, or that relaxes `resolved_aggregate_owner` for a
+contracted result. Corpus at base: one such declaration,
+`cJSON_DetachItemViaPointer` (librdkafka `cjson.qv`, `Removed` parameter and
+result), and no `resource_stored`.
+[Report](../reports/fq-71-return-position-premise-contract-route/README.md).
 
 <a id="constraint-5c"></a>
 
@@ -1165,12 +1214,23 @@ settled-leak and monotone-forget decisions amending it are audited in
    that moves that number is a finding to attribute in the re-pin, not to
    absorb. Every move so far has been deliberate and of one of two kinds, and a
    re-pin names which:
-   * **Accusing**: a newly modelled exit, path or call exposes a leak. Admitting
-     a previously unmodelled exit is an accusing move by construction, because
-     `report_leaks` **skips** an unmodelled exit; an admission card reaching
-     bodies that retain should expect the pin to rise, and that rise is a
-     finding to attribute, not a regression. (`C-GATEWAY-RETURN-CALL-W4`, the
-     first admission card to move no leaf, modelled wrappers that retain nothing.)
+   * **Accusing**: a newly modelled exit, path or call exposes a leak.
+     `report_leaks` runs at **every** exit node, a refused or unmodelled one
+     included, and a refusal touches no resource state, so admitting a
+     previously unmodelled exit does not by itself raise the pin: the refused
+     exit already reported what that path still owed. What the admission moves
+     is the exit's residual observation (indeterminate → claimed) and the
+     `Unsupported` leaf. The pin rises when the admission models a path or
+     call that changes what is live at an exit, or retires the unresolved
+     effect a refused statement put on an identity it named (below); that rise
+     is a finding to attribute, not a regression. (Corrected by FQ-74,
+     `RETURN-REFUSAL-LEAK-REPORT-PREMISE`, from W43's measurement; this
+     sentence earlier said `report_leaks` skips an unmodelled exit.
+     `QCore.ReturnPositionEscape.leakReported`,
+     `a_refusal_does_not_suppress_the_leak_report`,
+     `the_widening_moves_no_leak_report`; gateway suite
+     `return_refused_call_lowering`. `C-GATEWAY-RETURN-CALL-W4`, the first
+     admission card to move no leaf, modelled wrappers that retain nothing.)
    * **Deciding** a leaf, where a **withdrawal** — the site marked through the
      unresolved-effect mechanism, so `report_leaks` skips it (`W44-LEAK-PIN-AUDIT`'s
      refused hand-on rule, extended by constraint 5l (5) and (6)) — is not a **discharge**; only a
@@ -1278,6 +1338,21 @@ settled-leak and monotone-forget decisions amending it are audited in
    leaf-neutral) is withdrawn at every call site with
    `abi-unreadable-declaration` (`LOADER-ABI-INLINE-FNPTR-DECLARATOR`,
    `LOADER-ABI-UNDECLARED`'s neighbour).
+
+**Amendment (FQ-67, `BORROWED-RESULT-SUMMARY-CONFLICT`):** the defining
+function's own `SummaryConflict` (W4, `derive_custody_summaries`) is decided
+against the same compared summary (`summary_conflicts`), so a faithful
+parent-borrowed accessor is no longer reported `Unknown` on its own row while
+its callers keep its declaration. The comparison stays an equality,
+nullability included (a `nonnull` declaration over the route's nullable result
+still conflicts); without a route result it is the unrefined comparison; a
+duty contradiction always conflicts; a cleared conflict records the compared
+summary, equal to the declaration's custody projection, as the unit's W4
+summary (rule 13g `W4` evidence), and implies the mode gate withdraws nothing.
+`QCore.DeclaredModeAgreement.a_cleared_conflict_is_the_matching_derived_arm`,
+`a_duty_contradiction_always_conflicts`, `no_conflict_means_no_withdrawal`,
+tied by `the_conflict_checksum_is_pinned`;
+[report](../reports/fq-67-borrowed-result-summary-conflict/README.md).
 
 <a id="constraint-9"></a>
 
@@ -6658,6 +6733,42 @@ own anchor here.
     `an_unclassified_pointee_is_never_removed`,
     `the_narrowed_table_refines_round_3`);
     [report](../reports/r12h-narrow-place-view/README.md).
+    **AMENDED (FQ-70, `GAPO-UNCAST-ACTUALS-AFTER-LATER-LOWERINGS`):** hook
+    H-U0 was asked only of a statement's first classification and read one
+    cast only. (1) **A chain of views is its place.** An object view
+    (`byte-view`, `typed-view`, `punned-view`, `qualifier`, no
+    `volatile`/`_Atomic` result) whose operand is itself a chain of object
+    views of a place (`(char *)(void *) t`, `(char *)((void *) t)`) hides
+    that place (`hides_a_place`, a superset of H-U0's one-cast set); H-U0 and
+    rule 15z's returned-call re-read remove the whole chain, and their
+    lexical pre-test reads any parenthesised pointer type group before an
+    operand (`(char * const) t` spells no `* )`). (2) **A later route never
+    admits a hidden place.** Every statement fallback but hook H-U itself
+    (W43, W44, 10s, 11b, 10u, 10y, 10z, 11g, 11f, 11i, 11u, 11w) and every
+    statement hook after the table (14a/14b, 41, 72, 38k, 38j, 85, 111)
+    re-classifies a statement after its first classification; its admission
+    is declined (probe state restored, `later-route-declined` parity row) when
+    the statement's Clang node holds a hidden place no later route reads
+    (`read_by_later_routes_decision`: a member-chain view at a call actual is
+    read by W44's FL-05 typed reader, a one-cast view at a variadic tail by
+    rule 12g's tail reader, a one-cast view of a plain name whose spelling
+    rule 12y's `cast_place` reads by the lexical classifier; a chain of views
+    over a plain name and an unreadable type group by none). Hook H-U, asked
+    last, then lowers the uncast statement, and keeps the refusal where a
+    hidden place it does not remove remains (`uncast-hidden-kept`). With no
+    unique Clang node and a pointer cast spelled, the statement counts as
+    hiding a place. Before the card `q_free((void *) t); cg_pair((char *)(void
+    *) t, r->code + 1);` was `Safe` through W44, and the same use one cast
+    chain deep, or through `(char * const) t`, through the first
+    classification. **Do not** admit a re-classified statement that hides a
+    place no route read. `QCore.UncastLaterLowerings`
+    (`chain_preserves_identity`, `one_cast_is_a_hidden_place`,
+    `a_hidden_place_is_never_admitted_later`,
+    `the_guard_only_removes_admissions`,
+    `hu_never_lowers_a_kept_hidden_place`,
+    `a_chain_of_name_views_is_never_read_later` and six more), bound by
+    `tests/vectors/uncast_later_lowerings.vectors.json`;
+    [report](../reports/fq-70-gapo-uncast-actuals-after-later-lowering/README.md).
 
 <a id="constraint-12i"></a>
 
@@ -9528,6 +9639,19 @@ an undeclared OpenSSL producer). `QCore.NullableReferenceDrop` (12 audited,
     `the_entry_contract_is_a_dependency`, `a_summary_dependency_propagates`,
     `closure_vectors_hold`);
     [report](../reports/archive/language-and-tooling/verdict-contract-dependencies/README.md).
+    **Amended by cards HANDOFF-CANDIDATE-OWN-CALLBACKS and FQ-73**: a
+    callback candidate whose contract decided an invocation of the row's own
+    work is the row's, spelled by the body or not
+    (`contract_dependencies::relied`, read without the spelling filter): a
+    synchronous, table or member invocation decided at the parse (rule 13u),
+    a registry invocation or element addition decided at the transfer over
+    the registration in force (rule 13w), and a member invocation read
+    through a constructor's decided registration (rule 14e). A noted name
+    only adds to the set (the over-approximation this rule allows).
+    `QCore.ContractDependencies` (`a_relied_candidate_is_a_dependency`,
+    `a_summarys_relied_candidate_is_a_dependency`, `relied_vectors_hold`);
+    `tests/transfer_candidate_dependencies.rs`;
+    [report](../reports/fq-73-member-candidate-dependencies-unlisted/README.md).
 
 <a id="constraint-13g"></a>
 
@@ -10254,8 +10378,9 @@ an undeclared OpenSSL producer). `QCore.NullableReferenceDrop` (12 audited,
     `tests/handoff_candidate_own_callbacks.rs`. A decided synchronous, table
     or member invocation records its candidates (and a composed candidate's
     inner candidates) as the row's dependencies
-    (`contract_consultation::note_relied`; registry invocations and decided
-    registrations do not yet, `MEMBER-CANDIDATE-DEPENDENCIES-UNLISTED`).
+    (`contract_consultation::note_relied`; since card FQ-73 a registry
+    invocation or element addition decided at the transfer, rule 13w, and a
+    member invocation read through a decided registration, rule 14e, do too).
     Measured (corpus `66910c10`, base `d708641bc`, binary `049bf574…`): 936 /
     9 / 3,889 → **938 / 9 / 3,887**: `rd_kafka_oauthbearer_refresh_op`
     composes, so `rd_kafka_op_destroy`'s 131 leaves in 83 rows decide and
@@ -17698,7 +17823,11 @@ through `ampersand_runs`.
     marks the identities it could not discharge; (P3) the replay is the work
     list. Under `debug_assertions` the uncut replay is asserted equal to the
     settled states, so a hook added to the work list and not to the replay
-    fails the gateway suite on any fixture with a candidate. Only
+    fails the gateway suite on any fixture with a candidate. Since card
+    FIX-SCALAR-FLAG-LOOP-REPLAY the same equality is checked in every build,
+    and a disagreement withdraws every candidate of the analysis: no report
+    is settled from a state the work list did not reach, and each withdrawn
+    candidate keeps its `Unknown` or `Pending` leaf. Only
     `Unknown -> Unsafe` moves follow, plus extra `Leak` leaves in rows already
     `Unsafe`. Each published leak is provisional, beside the refused
     release's own refusal. Nothing becomes `Safe`. **Do not** publish a
@@ -19498,6 +19627,21 @@ published in both (`tests/cross_unit_elements_released/forget_published.rs`).
     `caller_free_of_derived_member_refused`. Tests live in
     `crates/qcore-c-gateway/tests/derived_result_returned.rs`
     ([report](../reports/r135-3-derived-member-return/README.md)).
+
+**Amendment (FQ-67, `BORROWED-RESULT-SUMMARY-CONFLICT`):** a fourth shape,
+`base->field + K` (`MemberOffset`), where `K` is a bare decimal integer
+literal: the Clang AST must confirm a `BinaryOperator("+")` whose left operand
+is exactly the `Member1` shape (non-union `->` member of the base, pointer or
+decayed fixed-size scalar array) and whose right operand is an
+`IntegerLiteral`, with a pointer-typed whole. Pointer arithmetic within the
+object `base->field` names takes no custody, so it classifies and publishes
+exactly as `Member1`; a variable, suffixed, negative or subtracted offset, an
+offset of a two-hop chain or of an address, and a tracked allocation plus an
+offset stay refused. `QCore.DerivedMemberReturn.member_offset_classifies_as_member1`,
+`non_literal_offset_refused`, `non_addition_offset_refused`,
+`ordinary_cfg_refuses_member_offset`; controls in
+`crates/qcore-c-gateway/tests/borrowed_result_summary_conflict.rs`;
+[report](../reports/fq-67-borrowed-result-summary-conflict/README.md).
 
 <a id="constraint-120"></a>
 

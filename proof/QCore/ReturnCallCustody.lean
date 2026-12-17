@@ -36,8 +36,12 @@ constructors, so the question is finite:
 
 * `none` — the exit escapes nothing (`a_none_result_escapes_nothing`), so every
   obligation the body still holds survives to `report_leaks`. This is the
-  *accusing* direction: the blanket `Unknown` this card withdraws marked the exit
-  unmodeled, and `report_leaks` skips an unmodeled exit.
+  *accusing* direction of the exit's residual observation: the blanket
+  `Unknown` this card withdraws marked the exit unmodeled, which makes the
+  residual indeterminate. It does not move the leak report: `report_leaks` runs
+  at every exit, a refused one included, so the refusal never hid that leak
+  (corrected by FQ-74, `RETURN-REFUSAL-LEAK-REPORT-PREMISE`;
+  `QCore.ReturnPositionEscape.a_refusal_does_not_suppress_the_leak_report`).
 * `owned` — the result is a site drawn from the parser's monotonically
   increasing counter. `Wf` is that counter's invariant, and under it the produced
   site is **not a site of the pre-state**, so escaping it moves exactly that one
@@ -154,8 +158,9 @@ theorem the_lowering_is_the_desugaring (m : ResultMode) (st : State) :
 /-- A `none` result escapes nothing at all: the state is untouched.
 
     So a body that still owes a resource at such an exit still owes it after
-    the exit, and `report_leaks` — which skips an *unmodeled* exit — now sees
-    it. That is the accusing direction this widening moves in. -/
+    the exit, and `report_leaks` reports it. `report_leaks` runs at every exit,
+    so the withdrawn refusal reported it too; what the widening moves is the
+    residual observation, from indeterminate to a claimed obligation (FQ-74). -/
 theorem a_none_result_escapes_nothing (st : State) :
     returnCall .none st = st := rfl
 

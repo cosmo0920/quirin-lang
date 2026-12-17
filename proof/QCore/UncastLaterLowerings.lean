@@ -1,0 +1,216 @@
+-- SPDX-License-Identifier: Apache-2.0
+--
+-- Licensed under the Apache License, Version 2.0 (the "License");
+-- you may not use this file except in compliance with the License.
+-- You may obtain a copy of the License at
+--
+--     http://www.apache.org/licenses/LICENSE-2.0
+--
+-- Unless required by applicable law or agreed to in writing, software
+-- distributed under the License is distributed on an "AS IS" BASIS,
+-- WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+-- See the License for the specific language governing permissions and
+-- limitations under the License.
+
+import QCore.CastSemantics
+
+/-! # Uncast actuals after later lowerings (card FQ-70, gateway rule 12h amended)
+
+Follow-up `GAPO-UNCAST-ACTUALS-AFTER-LATER-LOWERINGS`. Rule 12h's hook H-U0
+reads an object view of a place at a call actual as that place, but it read
+only one cast and was asked only of a statement's first classification. A
+chain of views (`(char *)(void *) t`) was read as no place, and a route that
+re-classifies the statement later (W44's call actuals, 10s, 10u, 10y, 11w,
+the statement hooks after the fallback table) reads the actual as the lexical
+classifier does. A model of `crates/qcore-c-gateway/src/legacy_cast_semantics.rs`
+(`hides_a_place_decision`, `later_route_keeps`, hook H-U's kept-cast
+decline) and of the guard in `legacy_route_table.rs` and `legacy_c.rs`.
+
+Bound mechanically: `hidesAPlace` and `laterKeeps` by the single-source
+vectors `tests/vectors/uncast_later_lowerings.vectors.json` (generated
+`QCore.Vectors.UncastLaterLoweringsVectors`), which the Rust unit test
+`fq70_uncast_later_lowerings_vectors_hold` runs against the Rust decisions
+the hooks call; the route-G controls are `tests/fq70_uncast_later_lowerings.rs`.
+
+Stated here:
+* **A chain of views is its place** (`chain_preserves_identity`): converting
+  a pointer through any list of object views keeps its identity, the
+  induction of `QCore.CastSemantics.view_preserves_identity` over the chain.
+* **What the later routes read** (`readLater`): a view of a member chain at
+  a call actual (through any chain), a one-cast view at a variadic tail, or
+  of a plain name whose
+  spelling `cast_place` reads; never a chain of views over a plain name
+  (`a_chain_of_name_views_is_never_read_later`)
+  nor a type group `cast_place` does not read
+  (`an_unreadable_name_view_is_unread`). The guard counts a hidden place no
+  later route reads (`unreadHidden`).
+* **The hidden set grows** (`one_cast_is_a_hidden_place`): every one-cast
+  site H-U0 removed before the card is still named, so no earlier repair is
+  lost; a chain is named too (`a_chain_of_views_is_a_hidden_place`), and no
+  cast outside a call actual or a variadic tail, a qualified result, a
+  non-view link or a non-place operand is (`only_a_view_of_a_place_hides`).
+* **A later admission never hides a place** (`a_hidden_place_is_never_admitted_later`):
+  outside hook H-U's own row, a later route's admission of a statement that
+  hides a place is declined, so the statement is H-U's (which removes the
+  casts) or keeps its refusal; a refusal and an admission of a statement
+  hiding nothing are kept unchanged (`a_refusal_is_kept`,
+  `nothing_hidden_is_the_identity`).
+* **Hook H-U keeps nothing hidden** (`hu_never_lowers_a_kept_hidden_place`):
+  where a cast that hides a place is not removed, H-U keeps the refusal.
+* **At least as strict** (`the_guard_only_removes_admissions`): the guard
+  turns admissions into declines and nothing else.
+
+Premises stated, not proved: faithful Clang extraction of cast kinds, type
+spellings and the token/AST match (trust boundary 28), and C11 6.3.2.3p7
+(`P-ALIGNED-POINTER-CONVERSION`) for each link of a chain. -/
+namespace QCore.UncastLaterLowerings
+
+open QCore.CastSemantics
+
+/-! ## The hidden-place decision -/
+
+/-- Where a cast stands, as the decision reads it (Rust
+`cast_semantics::Position`, every position other than the two actual
+positions is `other`). -/
+inductive CastPos where
+  | callActual
+  | variadicTail
+  | other
+  deriving DecidableEq, Repr
+
+/-- An object view: one of hook H-U0's four classes with no
+`volatile`/`_Atomic` result (Rust `object_view`). -/
+def objectView (c : ConvClass) (qualified : Bool) : Bool :=
+  (c == .byteView || c == .typedView || c == .punnedView || c == .qualifier) && !qualified
+
+/-- Rust `hides_a_place_decision`. -/
+def hidesAPlace (pos : CastPos) (c : ConvClass) (qualified chainViews place : Bool) : Bool :=
+  (pos == .callActual || pos == .variadicTail) && objectView c qualified && chainViews && place
+
+/-- Hook H-U0's one-cast set before the card (Rust `hides_an_identity`): no
+chain. -/
+def hidesAnIdentity (pos : CastPos) (c : ConvClass) (qualified place : Bool) : Bool :=
+  (pos == .callActual || pos == .variadicTail) && objectView c qualified && place
+
+theorem one_cast_is_a_hidden_place (pos : CastPos) (c : ConvClass) (q p : Bool)
+    (h : hidesAnIdentity pos c q p = true) : hidesAPlace pos c q true p = true := by
+  simpa [hidesAnIdentity, hidesAPlace] using h
+
+theorem a_chain_of_views_is_a_hidden_place (c : ConvClass) (q p : Bool)
+    (hv : objectView c q = true) (hp : p = true) :
+    hidesAPlace .callActual c q true p = true := by
+  simp [hidesAPlace, hv, hp]
+
+theorem only_a_view_of_a_place_hides (pos : CastPos) (c : ConvClass) (q v p : Bool)
+    (h : hidesAPlace pos c q v p = true) :
+    (pos = .callActual ∨ pos = .variadicTail) ∧ objectView c q = true ∧ v = true ∧ p = true := by
+  cases pos <;> simp_all [hidesAPlace]
+
+/-! ## What the later routes already read -/
+
+/-- Rust `read_by_later_routes_decision`: a member-chain place at a call
+actual, through any chain of views (only W44's readers admit a member access
+actual, and rule 10k's FL-05 typed reader peels nested identity views); or,
+one cast deep, a variadic tail actual (rule 12g's tail reader) or a plain
+name at a call actual whose spelling rule 12y's `cast_place` reads. -/
+def readLater (pos : CastPos) (chained memberChain castPlaceReads : Bool) : Bool :=
+  (pos == .callActual && memberChain) ||
+    (!chained && (pos == .variadicTail || (pos == .callActual && castPlaceReads)))
+
+/-- A site the guard counts: it hides a place and no later route reads it. -/
+def unreadHidden (hides read : Bool) : Bool := hides && !read
+
+theorem a_chain_of_name_views_is_never_read_later (pos : CastPos) (r : Bool) :
+    readLater pos true false r = false := by
+  cases pos <;> simp [readLater]
+
+theorem an_unreadable_name_view_is_unread :
+    readLater .callActual false false false = false := by
+  decide
+
+theorem nothing_outside_the_actuals_is_read_later (m r c : Bool) :
+    readLater .other c m r = false := by
+  cases c <;> simp [readLater]
+
+/-! ## A chain of views keeps the identity -/
+
+/-- Convert `v` through a chain of `(class, target)` links, innermost first. -/
+def convertChain (transfer : Int → Int) : List (ConvClass × Pointee) → Val → Outcome
+  | [], v => .value v
+  | (c, target) :: rest, v =>
+    match convert transfer c target v with
+    | .value v' => convertChain transfer rest v'
+    | .refuse => .refuse
+
+/-- Every link of the chain is an object view (any qualification aside: the
+qualifier only narrows which chains the decision names). -/
+def AllViews (links : List (ConvClass × Pointee)) : Prop :=
+  ∀ l ∈ links, l.1 = .byteView ∨ l.1 = .typedView ∨ l.1 = .punnedView ∨ l.1 = .qualifier
+
+theorem chain_preserves_identity (transfer : Int → Int) :
+    ∀ (links : List (ConvClass × Pointee)) (v v' : Val), AllViews links →
+      convertChain transfer links v = .value v' → identityOf v' = identityOf v
+  | [], v, v', _, h => by
+    simp [convertChain] at h
+    subst h
+    rfl
+  | (c, target) :: rest, v, v', hall, h => by
+    have hc : c = .byteView ∨ c = .typedView ∨ c = .punnedView ∨ c = .qualifier :=
+      hall (c, target) (List.mem_cons_self ..)
+    have hrest : AllViews rest := fun l hl => hall l (List.mem_cons_of_mem _ hl)
+    simp only [convertChain] at h
+    cases hconv : convert transfer c target v with
+    | value w =>
+      rw [hconv] at h
+      have h1 := view_preserves_identity transfer c target v w hc hconv
+      have h2 := chain_preserves_identity transfer rest w v' hrest h
+      rw [h2, h1]
+    | refuse =>
+      rw [hconv] at h
+      cases h
+
+/-! ## The later routes' guard -/
+
+/-- A route's answer for a statement. -/
+inductive Answer where
+  | admit
+  | refuse
+  | decline
+  deriving DecidableEq, Repr
+
+/-- Rust `later_route_keeps`. -/
+def laterKeeps (uncastRoute admitted hides : Bool) : Bool :=
+  uncastRoute || !admitted || !hides
+
+/-- A later route's answer after the guard (Rust `unless_a_hidden_place` and
+the statement fallback table's `ask`). -/
+def guarded (uncastRoute hides : Bool) (a : Answer) : Answer :=
+  if laterKeeps uncastRoute (a == .admit) hides then a else .decline
+
+theorem a_hidden_place_is_never_admitted_later (a : Answer) :
+    guarded false true a ≠ .admit := by
+  cases a <;> simp [guarded, laterKeeps]
+
+theorem a_refusal_is_kept (u h : Bool) : guarded u h .refuse = .refuse := by
+  simp [guarded, laterKeeps]
+
+theorem nothing_hidden_is_the_identity (u : Bool) (a : Answer) : guarded u false a = a := by
+  simp [guarded, laterKeeps]
+
+theorem the_guard_only_removes_admissions (u h : Bool) (a : Answer) :
+    guarded u h a = a ∨ (a = .admit ∧ guarded u h a = .decline) := by
+  cases a <;> cases u <;> cases h <;> simp [guarded, laterKeeps]
+
+/-! ## Hook H-U keeps nothing hidden -/
+
+/-- Hook H-U's answer: a cast that hides a place and is not removed keeps the
+refusal (Rust `uncast_value_statement`'s `uncast-hidden-kept`); otherwise the
+uncast statement's lowering. -/
+def hookHU (hiddenKept : Bool) (lowered : Answer) : Answer :=
+  if hiddenKept then .decline else lowered
+
+theorem hu_never_lowers_a_kept_hidden_place (lowered : Answer) :
+    hookHU true lowered ≠ .admit := by
+  simp [hookHU]
+
+end QCore.UncastLaterLowerings

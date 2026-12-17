@@ -414,3 +414,29 @@ contract {
     ensures normal resource_callback_member_invoked(ch, cio_options.log_cb, _, _, _, _, _);
     ensures normal resource_return_none();
 };
+
+// ## Card FQ-67 (`BORROWED-RESULT-SUMMARY-CONFLICT`): `cio_file_hash`
+//
+// Read at Fluent Bit `da48bebbd878116853252914d9766491449e770f`,
+// `lib/chunkio/src/cio_file.c:1651-1654`:
+//
+//     char *cio_file_hash(struct cio_file *cf)
+//     {
+//         return (cf->map + 2);
+//     }
+//
+// The whole body is one member read of the borrowed formal plus a literal
+// offset: an interior pointer into the mapping `cf` holds. Nothing is
+// allocated, freed, stored or published, and the result owns nothing: it is
+// borrowed from `cf` and valid only while `cf`'s mapping is. Rule 13a's
+// structural check admits it (a member read through an offset), and rule 119's
+// `MemberOffset` shape now derives the same `Derived(cf, Borrowed, nullable)`
+// result from the body, so the defining row is compared against that and not
+// against a neutral summary. W45-CALLEE-CASCADE-RESIDUAL round 3 withdrew this
+// declaration when the comparison still read the neutral summary.
+extern fn cio_file_hash(cf: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_return_borrowed_from(cf, nullable);
+};

@@ -46,11 +46,14 @@
 //!   `Reallocated` result is refused because its result carries the *replaced
 //!   parameter's* obligation out of the exit. Pinned positively (the refusal is
 //!   kept) and by contrast (the same call in a statement position is admitted);
-//! * the **accusing** direction — an admitted return *exposes* what the old
-//!   blanket `Unknown` hid. `report_leaks` skips an unmodeled exit, so a body
-//!   that leaks across an admitted `return f(a);` now reports that leak where it
-//!   reported nothing before. This is the direction that makes the widening
-//!   safe, and it is pinned rather than argued.
+//! * the **accusing** direction — an admitted return still reports every
+//!   obligation the body owes at that exit, and its residual observation now
+//!   claims it where the old blanket `Unknown` left the residual indeterminate.
+//!   Corrected by card FQ-74 (`RETURN-REFUSAL-LEAK-REPORT-PREMISE`): this
+//!   paragraph said `report_leaks` skips an unmodeled exit, but it runs at
+//!   every exit, so the old refusal reported the same leak
+//!   (`return_refused_call_lowering::a_return_refusal_does_not_suppress_the_leak_report`).
+//!   The admission hides nothing; that is pinned rather than argued.
 //!
 //! Nothing here promotes a corpus verdict. `Safe` in this family is `Safe` for a
 //! synthetic declared custody projection under the premises this file names.
@@ -301,14 +304,18 @@ fn a_borrowed_argument_with_an_owned_result_matches_its_desugaring() {
 // The accusing direction: what the admission exposes
 // ---------------------------------------------------------------------------
 
-/// **The property that makes the widening safe.** `report_leaks` skips an
-/// unmodeled exit, so the blanket `Unknown` this card withdraws was *hiding* a
-/// leak at every one of these exits. Admitting the return exposes it.
+/// **The property that makes the widening safe.** An admitted return reports
+/// every obligation the body still owes at that exit; it hides nothing.
 ///
-/// The body acquires two resources, releases one through the returned call and
-/// returns a fresh one — and still owes the third. Before this card the exit was
-/// unmodeled and nothing was reported; the desugaring reports the leak, and so
-/// must the `return` form.
+/// Corrected by card FQ-74 (`RETURN-REFUSAL-LEAK-REPORT-PREMISE`): this row's
+/// name and its first text said the blanket `Unknown` *hid* the leak because
+/// `report_leaks` skips an unmodeled exit. It does not: `report_leaks` runs at
+/// every exit, so the refused form reported the same leak, and what the
+/// admission moved is the residual observation and the `Unsupported` leaf. The
+/// name is kept so the row stays the same row.
+///
+/// The body acquires one resource it keeps and returns a fresh one. The
+/// desugaring reports the leak, and so must the `return` form.
 #[test]
 fn an_admitted_return_exposes_a_leak_the_blanket_refusal_hid() {
     if !clang_available() {

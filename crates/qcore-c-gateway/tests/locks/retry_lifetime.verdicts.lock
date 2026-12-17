@@ -1,0 +1,522 @@
+{
+  "cases": {
+    "a_container_reached_through_a_local_copy_of_a_formal_member_is_the_callers#01": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "98ce70eef0cd8ede59eaa3f10d0a82c380ec7faa64ed88556361c4301cd34ee9",
+      "verdict": "Safe"
+    },
+    "a_container_reached_through_a_local_copy_of_a_formal_member_is_the_callers#02": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "25c65b8f2cd7283fcf70bb5942580f765c980a13e0edfcee061b4b06d08c7f69",
+      "verdict": "Safe"
+    },
+    "a_container_reached_through_a_local_copy_of_a_formal_member_is_the_callers#03": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [
+        "release_after_escape"
+      ],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "6adb652f234543ca160c33c8519855f8cb06dbbc22b3eb2768023a94d4949de7",
+      "verdict": "Unsafe"
+    },
+    "a_declared_operation_is_checked_against_its_body#01": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "6860d6f4efde21d3bc1c073a3c059b731ccca2b166d29090619513bad9f04507",
+      "verdict": "Safe"
+    },
+    "a_declared_operation_is_checked_against_its_body#02": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "711acd8f3a4d84e52b2982c8bf7ca65fcd54e21108e34e8cb773087e06a5d1b1",
+      "verdict": "Safe"
+    },
+    "a_declared_operation_is_checked_against_its_body#03": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "cbc8ca27a2647041415e094d89f790fa8834232fc33f5a5b6ed2c6845b48e993",
+      "verdict": "Safe"
+    },
+    "a_declared_operation_the_body_contradicts_is_refuted#01": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [
+        "counted_user:the body contradicts its declared counted-user operation on `t`: an exit adds -1 users of `t`"
+      ],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "35df98bd92e5b49d8fc5684deca3cd9096f73fbdf96ab8f8ef187544356fa0e2",
+      "verdict": "Unsafe"
+    },
+    "a_publication_into_a_callers_list_discharges_the_object#01": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "ed8baab87520b6e79cc34ebe1e0f95f4afaa7f6fb621a4c78209ce45356b790d",
+      "verdict": "Safe"
+    },
+    "a_publication_into_a_local_list_is_refused#01": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [
+        "unsupported:publication by `p_list_add` into a container this function does not show outlives it (`& local`)"
+      ],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "bfdf8fb6324480f52f973d8ee3f2f9241ece175aae82894ba755d7a24d85d822",
+      "verdict": "Unknown"
+    },
+    "a_publication_of_a_borrowed_formal_certifies_no_caller#01": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [
+        "release_after_escape"
+      ],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "dd5f256e133582ce867f1b7bc5bafffe824391a18b0794728c5c2a067db95a47",
+      "verdict": "Unsafe"
+    },
+    "a_publication_of_a_borrowed_formal_certifies_no_caller#02": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "5705aae1b4995fb3545df2ae125a8ef2245731476734e091660a4bc5d283d1c4",
+      "verdict": "Safe"
+    },
+    "a_publication_of_an_object_that_owns_members_carries_only_live_ones#01": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "5f0767fbc83b863cf517f66b7af009cecd7b1534dce892c0f3cfe1b5f277dc4c",
+      "verdict": "Safe"
+    },
+    "a_publication_of_an_object_that_owns_members_carries_only_live_ones#02": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [
+        "unknown_alias:buffer",
+        "unknown_alias:owner"
+      ],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "df74051ed5e80fa4ccc2360ad0b8adddfa83778c5de6229a55f110be1ee5c9c9",
+      "verdict": "Unknown"
+    },
+    "a_release_while_linked_is_a_violation_candidate#01": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [
+        "release_after_escape"
+      ],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "40ff4890657cfdcea28e1c903a6e2d1e8acd2e549f0a84069672d9bd6dc1ec28",
+      "verdict": "Unsafe"
+    },
+    "a_return_of_a_published_object_is_refused#01": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [
+        "unsupported:transfer of `node`, which a container holds after its publication"
+      ],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "69870b5b75b83851e74e86b220efa0f5c55e6ef11204b73224a4d143199a8fb4",
+      "verdict": "Unknown"
+    },
+    "a_rolled_back_addition_reported_as_success_is_refuted#01": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [
+        "counted_user:`resource_user_exit(t, 0, added)` is refuted: a path returning 0 has added 0 users of `t`"
+      ],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "17c0a2499639ba104f40b719ea6bdc2828c43e80cd3f23dd8baa60f405d7cea9",
+      "verdict": "Unsafe"
+    },
+    "a_scalar_status_helper_keeps_custody_and_liveness_obligations#01": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [
+        "unknown_alias:node"
+      ],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "b1ccd8bfa5791081c9508e851102102fe0d89362b6df594b132d31d0223622c1",
+      "verdict": "Unknown"
+    },
+    "a_scalar_status_helper_keeps_custody_and_liveness_obligations#02": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "55a452c2f07df89edd2a11bddf3c89424a42a87b2d9acf3073b264e0503f4185",
+      "verdict": "Safe"
+    },
+    "a_scalar_status_helper_keeps_custody_and_liveness_obligations#03": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "2ea0c6ada7a64d672524d861fcf8c8e45d34dbf6afe9546f7eb2bf1b6fa5d0c2",
+      "verdict": "Safe"
+    },
+    "a_status_contract_with_the_wrong_c_declaration_is_withdrawn#01": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [
+        "unsupported:call to `e_status` whose declared contract was withdrawn against its C declaration in this translation unit (abi-parameter-type-disagreement)"
+      ],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "ea67a74d4c5604c516dc6efbe9eb8948d399c72d8b02483d7409e0ca50aba095",
+      "verdict": "Unknown"
+    },
+    "an_environment_without_counted_users_is_untouched#01": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "bb1dd2940b155193070b4d9f3b20d5b4667bcaff1ce050d075676ee0c355083e",
+      "verdict": "Safe"
+    },
+    "an_unattributed_operation_and_an_opaque_call_are_undecided#01": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [
+        "unsupported:counted-user operation by `u_ref` on `h -> task`, which is not a formal this function never rebinds"
+      ],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "698b44e8512ec12ec5d994b28c842ac6317b4b0f1e2f64d8ee4cbc4df8d6a0ac",
+      "verdict": "Unknown"
+    },
+    "an_unattributed_operation_and_an_opaque_call_are_undecided#02": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [
+        "unsupported:call to uncontracted function `u_unknown`",
+        "unsupported:counted users undecided: an exit no clause covers, for `t`: call to `u_unknown`, which has no contract in force and no body in this unit"
+      ],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "b8a247e994c261856e48d39d8270c3aa78e6b0eb762f7dc493bc33b729bf280b",
+      "verdict": "Unknown"
+    },
+    "an_unlink_before_the_release_restores_custody#01": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "31418477882bb47e47c40d679d76949b97dc725ef234dcbb751fa435358cd521",
+      "verdict": "Safe"
+    },
+    "an_unlink_of_an_object_the_body_does_not_hold_is_refused#01": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [
+        "unsupported:unlink by `p_list_del` of `node`, which this function has not published"
+      ],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "a3c7f97322953251fb8d2de97594394b65a70bd366b363835d4b8a40885b36d3",
+      "verdict": "Unknown"
+    },
+    "balanced_additions_and_drops_hold_on_every_path#01": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "118a2db9d520b62cf4acef7dc0b284f683dfacd7516feb9f0eed18d95580e966",
+      "verdict": "Safe"
+    },
+    "balanced_additions_and_drops_hold_on_every_path#02": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "0a80b362d4d2ae855a1fad240aae87b5717ebaf040427b613381462cdd31595e",
+      "verdict": "Safe"
+    },
+    "retry_lifecycle_contracts::a_name_accessor_returning_a_fresh_allocation_is_not_read_as_borrowed#01": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "f5b7100ab1b18c272acaf24557ecf6d9f00dad8aa6095377c49ae4396f61ce02",
+      "verdict": "Safe"
+    },
+    "retry_lifecycle_contracts::a_name_accessor_returning_a_fresh_allocation_is_not_read_as_borrowed#02": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [
+        "leak"
+      ],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "c795ecdfa4ac48bb6e53c43c4e2e5a60699e270b5a45bc77b062722778994096",
+      "verdict": "Unsafe"
+    },
+    "retry_lifecycle_contracts::a_timer_disable_body_that_frees_its_timer_is_refused#01": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [
+        "unknown_alias:timer"
+      ],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "0fa6d6a73a3a55f87a296a3c7d3ebdb6b8c27e4a056634f3f5dc36b6d3413e05",
+      "verdict": "Unknown"
+    },
+    "retry_lifecycle_contracts::outside_bodies_that_violate_their_clauses_are_refused#01": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [
+        "SummaryConflict { inferred: ResourceFunctionContract { parameters: [Borrowed, Borrowed, Released { nullable: false }], result: None }, declared: ResourceFunctionContract { parameters: [Borrowed, Borrowed, Borrowed], result: None } }",
+        "unknown_alias:metrics"
+      ],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "ec82566f2df3713ef1ec884b32de3f5acc14f40b49f564ae0e44c42cb86e059e",
+      "verdict": "Unknown"
+    },
+    "retry_lifecycle_contracts::outside_bodies_that_violate_their_clauses_are_refused#02": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [
+        "SummaryConflict { inferred: ResourceFunctionContract { parameters: [], result: Owned { nullable: true } }, declared: ResourceFunctionContract { parameters: [], result: None } }",
+        "unsupported:possibly-null resource `__qcore_returned_value` returned under a non-null result mode"
+      ],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "fd23aff8b10d25b6da7841262ec16724dd506b05c1c7241720e34b1bcfd85a59",
+      "verdict": "Unknown"
+    },
+    "retry_lifecycle_contracts::outside_bodies_that_violate_their_clauses_are_refused#03": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [
+        "unsupported:discarded owned result of resource API `flb_malloc`"
+      ],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "eaf145128f2820f686886dd20296d8d57fdf21cfaf3e6769e085bafa9dbca12e",
+      "verdict": "Unknown"
+    },
+    "retry_lifecycle_contracts::outside_bodies_that_violate_their_clauses_are_refused#04": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [
+        "unsupported:call to `flb_metrics_sum` whose declared contract was withdrawn against the summary derived from its body in this translation unit (mode-parameter-contradiction)",
+        "unsupported:call to `flb_output_thread_instance_get` whose declared contract was withdrawn against the summary derived from its body in this translation unit (mode-result-contradiction)"
+      ],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "3070212ce319630550b41842b1e5f4cdf2b796c592513a4607cedbf083c0cd35",
+      "verdict": "Unknown"
+    },
+    "retry_lifecycle_contracts::task_helpers_that_release_what_their_formals_reach_are_refused#01": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [
+        "unsupported:release of `task->ic`, a member of the formal `task` (member-release-through-formal)"
+      ],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "7bdf3c216d96f383d5791172128a7195e57251de3efcbca4620acd8d74879965",
+      "verdict": "Unknown"
+    },
+    "retry_lifecycle_contracts::task_helpers_that_release_what_their_formals_reach_are_refused#02": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [
+        "unsupported:release of `config->task_map`, a member of the formal `config` (member-release-through-formal)"
+      ],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "5ba1058b212d8114c40afd2e0c7594d919ca4d3c0ea69218df15df03bd7a7c6c",
+      "verdict": "Unknown"
+    },
+    "retry_lifecycle_contracts::the_outside_bodies_hold_on_their_shapes_and_their_caller_resolves#01": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "2eb1cc96783810d26f6f3059f39d4cea12aa51da3bcf290ba8bbbc87a7d1273d",
+      "verdict": "Safe"
+    },
+    "retry_lifecycle_contracts::the_outside_bodies_hold_on_their_shapes_and_their_caller_resolves#02": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "9b60f358c7c74ffc0e730789a981e7a48e98f469061f91e7fae3e030aa980a4e",
+      "verdict": "Safe"
+    },
+    "retry_lifecycle_contracts::the_outside_bodies_hold_on_their_shapes_and_their_caller_resolves#03": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "878ea1962343addb1ec0dccf2b999f374e64dc13632ad48dcf5cd0876e8dde90",
+      "verdict": "Safe"
+    },
+    "retry_lifecycle_contracts::the_outside_bodies_hold_on_their_shapes_and_their_caller_resolves#04": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "c830bb61d42ada87eac0a05cdc32962baef4daacb90b7ff2f62e710832e7053e",
+      "verdict": "Safe"
+    },
+    "retry_lifecycle_contracts::the_task_helpers_and_the_name_accessor_hold_and_their_caller_resolves#01": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "a0118639f84bbf1ed292214215ea63f2aef9769764d5f5bc6e9d5a387815246c",
+      "verdict": "Safe"
+    },
+    "retry_lifecycle_contracts::the_task_helpers_and_the_name_accessor_hold_and_their_caller_resolves#02": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "271c7be8adef074326562153cd4d3b5489263c8e4aa00b818f9380eada10e048",
+      "verdict": "Safe"
+    },
+    "retry_lifecycle_contracts::the_task_helpers_and_the_name_accessor_hold_and_their_caller_resolves#03": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "b02982711f49bf427da4f0f6ea23f729ef945a14de2604c0d41d8ef1befcd7b4",
+      "verdict": "Safe"
+    },
+    "retry_lifecycle_contracts::the_task_helpers_and_the_name_accessor_hold_and_their_caller_resolves#04": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "5621d14f88d628aed0b0db79f1f4cbbfe595753887cf9429d7c26e1306e9c38f",
+      "verdict": "Safe"
+    },
+    "retry_lifecycle_contracts::the_timer_disable_declaration_holds_on_its_shape_and_its_caller_resolves#01": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "52ba14ca99a4f5cbbe7d98b59fb749da6ea656b220b8c9908bf751ae268f146b",
+      "verdict": "Safe"
+    },
+    "retry_lifecycle_contracts::the_timer_disable_declaration_holds_on_its_shape_and_its_caller_resolves#02": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "c51e50e0df1c5b2d068fb6023ee1f77411f7837b12621243d4e252456c0286f4",
+      "verdict": "Safe"
+    },
+    "the_borrowed_reading_accused_the_same_body#01": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [
+        "leak"
+      ],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "c34ca450d6de00c5b0fb84836dedd7525a3f36f6fb1ecf4136438c81d7285e91",
+      "verdict": "Unsafe"
+    },
+    "the_c2_shape_is_refuted#01": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [
+        "counted_user:`resource_user_exit(t, -1, restored)` is refuted: a path returning -1 has added 1 users of `t`"
+      ],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "607a9f87fca8c055b0b5a388e12a02923ab99f31004e304c68d128d8bc64b886",
+      "verdict": "Unsafe"
+    },
+    "the_c2_shape_is_refuted#02": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [
+        "counted_user:an exit no clause covers has added 1 users of `t`"
+      ],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "26ff9da7c2618e03f9f2e8739fb9d5fa0f9d193ad8929985f252d775df4ac0bd",
+      "verdict": "Unsafe"
+    },
+    "the_c3_shape_is_refuted#01": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [
+        "counted_user:a user of `t` dropped without a release check (line 28) reaches this exit with none re-added"
+      ],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "13a43a845ef2cfbbba949886ab70a96006d0eec9ce0f8076e49ecdbc7ea83d97",
+      "verdict": "Unsafe"
+    },
+    "the_c3_shape_is_refuted#02": {
+      "contracts": "retry_lifetime+retry_lifecycle",
+      "contracts_sha256": "829687b29f4910e75656a749e9799fdf48ed69809b72df5e8e10fa6fd350c49f",
+      "diagnostics": [
+        "counted_user:an exit no clause covers has added -1 users of `t`"
+      ],
+      "entry": "per-test",
+      "rule_citation": null,
+      "source_sha256": "b0a5fb7df36937ebcc7de2c95710b7f5c4004ffeda2de718b24c1d608331bab9",
+      "verdict": "Unsafe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "retry_lifetime"
+}

@@ -1,0 +1,41 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-70",
+ "base": "ab2109b6f",
+ "measured_tip": "1e6bb638c",
+ "profiles": [],
+ "increment_paragraph": "**FQ-70 (`GAPO-UNCAST-ACTUALS-AFTER-LATER-LOWERINGS`)** (rule 12h amended; Lean `QCore.UncastLaterLowerings`; [report](../../reports/fq-70-gapo-uncast-actuals-after-later-lowering/README.md)). Hook H-U0 read only one object view of a place at a call actual, and only when a statement was first classified. The follow-up's own example, `(void *) t` re-classified by W44, was already read as `t` through rule 12y's `cast_place`. The residue was still unsound at base `ab2109b6f`: after `q_free((void *) t)`, these four calls were `Safe`: `cg_pair((char *)(void *) t, 1)`, `cg_pair((char *)((void *) t), 1)`, `cg_pair((char * const) t, 1)` (all three at the first classification), and `cg_pair((char *)(void *) t, r->code + 1)` (through W44). Rule 10u also admitted a chain over a bound name with no place. An object view through any chain of object views now hides its place (`hides_a_place`). H-U0 and rule 15z remove the whole chain, and a parenthesised pointer type group triggers their lexical pre-test. Every later statement route (each fallback but H-U, and the hooks after the table) has its admission declined when the statement hides a place that no later reader reads. Three such readers exist: W44's FL-05 member views, 12g's one-cast tail views, and `cast_place`'s one-cast name views. H-U then lowers the uncast statement, or keeps the refusal. 12 audited theorems (plus 6 generated vector theorems), including `chain_preserves_identity`, `a_hidden_place_is_never_admitted_later` and `the_guard_only_removes_admissions`. 112 shared vectors. Three never-Safe adversarial cases. Gateway suite: 5,275 passed, 0 failed, no pin moved. Production `--fb-plugin` at `da48bebb`: 4,634 functions, 920 / 52 / 3,625 / 37 (Safe / Pending / Unknown / Unsafe) on base and tip alike, with no row and no diagnostic moved (the measured tree spells no chain of views). Three follow-ups registered: `FQ70-VIEW-CHAIN-PRECISION`, `FQ70-RETURN-FALLBACK-HIDDEN-PLACES` and `FQ70-FIRST-CLASSIFICATION-NO-NODE`.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "GAPO-UNCAST-ACTUALS-AFTER-LATER-LOWERINGS",
+   "operation": "retire",
+   "why": "DISCHARGED by card FQ-70 (base ab2109b6f, implementation 1e6bb638c). A one-cast view of a plain name was already read as its place in every classification (rule 12y cast_place). The residue was: chains of views, which H-U0 missed at the first classification; `(T * const)` spellings, which the `* )` pre-test skipped; and chains in later routes (W44, 10u). Four use-after-release statements were Safe at base and are not Safe at the tip. hides_a_place (an object view through any chain) is now asked by H-U0 and rule 15z. Every later statement route's admission is declined when the statement hides a place no later reader reads, and H-U keeps the refusal when it leaves such a cast. Lean QCore.UncastLaterLowerings (12 theorems plus 6 vector theorems) and shared vectors uncast_later_lowerings.vectors.json. Production --fb-plugin at da48bebb: 4,634 functions, no verdict or diagnostic moved.",
+   "source": "docs/reports/fq-70-gapo-uncast-actuals-after-later-lowering/README.md"
+  },
+  {
+   "id": "FQ70-VIEW-CHAIN-PRECISION",
+   "operation": "register",
+   "title": "Hook H-U removes one cast over a plain name only, so a chain of views over a still-bound name stays Unknown",
+   "text": "Measured by card FQ-70: `cg_pair((char *)(void *) t, 1); q_free(t);` is Unknown at base and tip. The gate refuses the chain, and H-U's removable() reads one cast over a DeclRef only. Removing the whole chain at a value position is sound by QCore.UncastLaterLowerings.chain_preserves_identity, but it would move rows from Unknown to Safe and needs its own controls and measurement. DISCHARGE: extend removable() to chains of object views over a plain name at value positions, with Lean parity and a corpus measurement.",
+   "source": "docs/reports/fq-70-gapo-uncast-actuals-after-later-lowering/README.md",
+   "recorded_by": "FQ-70"
+  },
+  {
+   "id": "FQ70-RETURN-FALLBACK-HIDDEN-PLACES",
+   "operation": "register",
+   "title": "The return position's fallbacks (10s, 10u, 10y, 10z, 11g, 11i, 11u, 12f) are not guarded against a cast hiding a place",
+   "text": "Card FQ-70 guards only the statement position's later routes. Rule 15z re-reads W4, B01 and W45-K, and rule 12i declines. The return fallback table can still admit a returned expression whose call actual is a chain of views or a `(T * const)` view, read as no place. Not measured. DISCHARGE: apply Parser::unless_a_hidden_place (keyed on the returned expression's Clang node) to the return fallback table, with controls and a corpus measurement.",
+   "source": "docs/reports/fq-70-gapo-uncast-actuals-after-later-lowering/README.md",
+   "recorded_by": "FQ-70"
+  },
+  {
+   "id": "FQ70-FIRST-CLASSIFICATION-NO-NODE",
+   "operation": "register",
+   "title": "Hook H-U0 keeps a first classification whose statement has no unique Clang node, even when it spells a pointer cast at an actual",
+   "text": "Card FQ-70's later-route guard counts a statement with no unique Clang node and a spelled pointer cast as hiding a place. H-U0 at the first classification still keeps the original admission in that case: elaboration_node returns None. A `(T * const) t` or chained actual in such a statement (for example a macro expansion repeated on one line) stays read as no place. DISCHARGE: refuse an admitted first classification with no unique node whose actual spells a pointer cast that cast_place does not read, measured on the corpus.",
+   "source": "docs/reports/fq-70-gapo-uncast-actuals-after-later-lowering/README.md",
+   "recorded_by": "FQ-70"
+  }
+ ]
+}

@@ -20,6 +20,8 @@ import QCore.ContractDependencies
 #print axioms QCore.ContractDependencies.an_applied_call_is_a_dependency
 #print axioms QCore.ContractDependencies.a_consulted_declaration_is_a_dependency
 #print axioms QCore.ContractDependencies.the_entry_contract_is_a_dependency
+#print axioms QCore.ContractDependencies.a_relied_candidate_is_a_dependency
+#print axioms QCore.ContractDependencies.a_summarys_relied_candidate_is_a_dependency
 #print axioms QCore.ContractDependencies.a_summary_dependency_propagates
 #print axioms QCore.ContractDependencies.a_summarys_applied_call_is_a_dependency
 #print axioms QCore.ContractDependencies.publishing_the_set_changes_no_verdict
@@ -34,3 +36,4 @@ import QCore.ContractDependencies
 #print axioms QCore.ContractDependencies.outcome_vectors_hold
 #print axioms QCore.ContractDependencies.standing_vectors_hold
 #print axioms QCore.ContractDependencies.closure_vectors_hold
+#print axioms QCore.ContractDependencies.relied_vectors_hold

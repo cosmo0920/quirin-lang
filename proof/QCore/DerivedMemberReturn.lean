@@ -44,6 +44,8 @@ inductive MemberReturnKind where
   | member1
   | member2
   | addressOfMember
+  /-- Card FQ-67: `base->field + K`, `K` an integer literal. -/
+  | memberOffset
   deriving DecidableEq, Repr
 
 /-- Derived extent in a published summary. -/
@@ -85,6 +87,12 @@ structure AstFacts where
 /-- Rule 119's parse-time / AST confirmation gate. -/
 def confirmsAst (a : AstFacts) : Bool :=
   a.admitDerived && a.isArrow && a.isNonUnion && a.returnsPointerOrScalarArrayDecay
+
+/-- Card FQ-67: `base->field + K` is confirmed only when its left operand is
+confirmed as `member1` is, the operator is `+` and the right operand is an
+integer literal (`derived_member_return::ast_expr_matches_shape`). -/
+def confirmsOffsetAst (a : AstFacts) (isAddition literalOffset : Bool) : Bool :=
+  confirmsAst a && isAddition && literalOffset
 
 /-- Derivation tag of an abstract pointer binding. -/
 inductive DerivationTag where
@@ -138,7 +146,7 @@ def classifyExit (kind : MemberReturnKind) (b : BaseFacts) : FlowOutcome :=
       .refuse
     else
       match kind with
-      | .member1 | .member2 => .derived site
+      | .member1 | .member2 | .memberOffset => .derived site
       | .addressOfMember =>
         if b.mayBeNull then .refuse else .derived site
 
@@ -263,5 +271,33 @@ theorem caller_free_of_derived_member_refused
     callerFreeResult c.result = .invalidRelease := by
   rcases published_summary_is_borrowed_never_owned arity exits c h with ⟨f, _, hres, _⟩
   simp [callerFreeResult, hres]
+
+/-! ### Card FQ-67: a literal offset of a member (`MemberOffset`) -/
+
+theorem offset_confirmation_needs_member_confirmation (a : AstFacts) (o l : Bool)
+    (h : confirmsOffsetAst a o l = true) : confirmsAst a = true := by
+  simp [confirmsOffsetAst] at h
+  exact h.1.1
+
+theorem non_literal_offset_refused (a : AstFacts) (o : Bool) :
+    confirmsOffsetAst a o false = false := by
+  simp [confirmsOffsetAst]
+
+theorem non_addition_offset_refused (a : AstFacts) (l : Bool) :
+    confirmsOffsetAst a false l = false := by
+  simp [confirmsOffsetAst]
+
+theorem ordinary_cfg_refuses_member_offset (a : AstFacts) (o l : Bool)
+    (h : a.admitDerived = false) : confirmsOffsetAst a o l = false := by
+  simp [confirmsOffsetAst, confirmsAst, h]
+
+/-- **An offset classifies exactly as the member it offsets**: pointer
+arithmetic within the object `base->field` names takes no custody, so every
+refusal of `member1` (tracked allocation, null join, unclean base) is a
+refusal of `memberOffset`, and nothing else is admitted. -/
+theorem member_offset_classifies_as_member1 (b : BaseFacts) :
+    classifyExit .memberOffset b = classifyExit .member1 b := by
+  unfold classifyExit
+  cases cleanDerivedBase b <;> simp
 
 end QCore.DerivedMemberReturn

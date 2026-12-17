@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1143
+  "named_followups": 1145
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -6957,11 +6957,11 @@
   "note": "providers/ is a separate Cargo workspace, excluded from the core workspace; P01 verified empirically that the core workspace builds and passes its full suite with providers/ moved out of the tree."
  },
  "validation": {
-  "note": "Landing integrate/fq17 (FQ-66, FQ-68, FQ-69, FQ-72, FQ-64, CONFORMANCE-RECONCILIATION). USER DIRECTION 2026-12-13: \"launch one card per remaining named follow-up\". Merged with --no-ff onto main 892c0d37b; conflicts only in generated indexes and proof/QCore.lean, regenerated; no integration fix commit. Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on 2d34eb02a (raw record private/fq17-gates/full/gate.json): Rust 802 units, 11556 passed, 0 failed, 27 ignored; fmt, Clippy, submodules and both reevaluation examples exit 0; Lean 696 audits; provider fmt, Clippy, package build/verify-all/verify exit 0; provider tests 231 passed, 0 failed, 1 ignored (82 summaries); Python 938 tests with only the expected Lean-count matrix failure, rerun on the records tip with QUIRIN_LANDING_GATE=1 after regenerating the matrix. FQ-69's card gate failed only on two c99 dialect expectation tests from its base f1d65b9b5, fixed on main by ab2109b6f and passing here; FQ-72's card gate never ran its rust-suite (slot queue), covered by this gate. land.py publish is owed.",
-  "workspace_tests": 11556,
+  "note": "Landing integrate/fq18 (FQ-74, FQ-71, FQ-67, FQ-70, FQ-73, FIX-SCALAR-FLAG-LOOP-REPLAY). USER DIRECTION 2026-12-13: \"launch one card per remaining named follow-up\". Merged with --no-ff onto main 482b74789; conflicts only in generated indexes and appended adversarial_never_safe.json cases (merged by id; 67 at the card bases, 71 on main, 78 after); no integration fix commit. Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on d3a88d86e (raw record private/fq18-gates/full/gate.json): Rust 807 units, 11591 passed, 0 failed, 27 ignored; fmt, Clippy, submodules and both reevaluation examples exit 0; Lean 698 audits; provider fmt, Clippy, package build/verify-all/verify exit 0; provider tests 231 passed, 0 failed, 1 ignored (82 summaries); Python 938 tests with only the expected Lean-count matrix failure, rerun on the records tip with QUIRIN_LANDING_GATE=1 after regenerating the matrix. FQ-73's and FQ-67's card gates did not complete rust-suite/provider-test (slot queue) and FQ-67/FQ-70/FQ-74 card gates had only pre-existing or self-fixed failures, all covered by this gate. Another card (FQ-84) ran about 96 busy-loop load-test processes during this gate; it passed regardless. land.py publish is owed.",
+  "workspace_tests": 11591,
   "provider_tests": 231,
   "python_evidence_validator_tests": 938,
-  "lean_audits": 696,
+  "lean_audits": 698,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -7510,6 +7510,7 @@
    "AuditReturnFamilyUntrackedDerefCast.lean",
    "AuditReturnFamilyUntrackedMemberCast.lean",
    "AuditReturnFamilyUntrackedReversedSubscript.lean",
+   "AuditReturnPositionContractRoute.lean",
    "AuditReturnPositionEscape.lean",
    "AuditReturnRefusedCallLowering.lean",
    "AuditReturnStrictMemberNull.lean",
@@ -7633,6 +7634,7 @@
    "AuditTypedefAliasMemberAddress.lean",
    "AuditTypedefProjection.lean",
    "AuditTypedefScalarElement.lean",
+   "AuditUncastLaterLowerings.lean",
    "AuditUncastReturnAttribution.lean",
    "AuditUncheckedLinkage.lean",
    "AuditUncontractedAccessAttribution.lean",
@@ -7664,9 +7666,9 @@
   "reevaluation_followup_exit": 0,
   "cargo_fmt": "clean",
   "cargo_clippy": "clean",
-  "standing_gate": "full landing gate on 2d34eb02a (base 56f0bf31b): Rust 11556 passed, 0 failed, 27 ignored; providers 231 passed, 0 failed, 1 ignored; Lean 696 audits; Python 938 with the expected Lean-count matrix failure, rerun after matrix regeneration; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
+  "standing_gate": "full landing gate on d3a88d86e (base 56f0bf31b): Rust 11591 passed, 0 failed, 27 ignored; providers 231 passed, 0 failed, 1 ignored; Lean 698 audits; Python 938 with the expected Lean-count matrix failure, rerun after matrix regeneration; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
   "full_language_conformance": false,
-  "measurement_provenance": "integrator_supplied (docs/reports/fq17-integration/integration/gate.json)"
+  "measurement_provenance": "integrator_supplied (docs/reports/fq18-integration/integration/gate.json)"
  },
  "named_followups": [
   {
@@ -8302,13 +8304,6 @@
    "title": "The joined-provenance population census is a function of the contract corpus, so a contract card invalidates its published figures",
    "why": "legacy_joined_provenance.rs:234-238 counts a creating node as Acquire{site} OR ContractCall{produced_sites}, and :260 returns early when sites is empty. So growing the contract corpus turns uncontracted calls into ContractCalls, makes more nodes create sites, and makes more of the 1,273 run the full iteration. The card already recorded this dependency as a caught error (report :81-87): population 2 first measured ZERO because the instrumentation counted only bare Acquire, and 'in the pinned corpus a contracted allocator arrives as a ContractCall carrying produced_sites, so the real count is 74'. The queued W36-CORPUS-CONTRACTS-3 adds roughly 20 declarations, which invalidates 67 / 354 / 40 / 14 as published. DISCHARGE: state in the successor report that populations 1-3 are indexed to the 76-module corpus, and re-run scripts/census.py at every contract-corpus card rather than letting the previous card's figures be read forward.",
    "source": "docs/reports/archive/language-and-tooling/stability-reeval-2/README.md",
-   "recorded_by": "STABILITY-REEVAL-2"
-  },
-  {
-   "id": "RETURN-POSITION-PREMISE-CONTRACT-ROUTE",
-   "title": "TrackedBasesAreBound names only the member-typing route to its falsification; a Stored/Removed declaration is a plausible second route",
-   "why": "AGENTS.md (constraint 5b region) records that the None answer in the return-position escape is 'a backstop no test distinguishes' and that its premise TrackedBasesAreBound - the projection tracks no place whose base the body does not bind - is falsified by 'a card that widens member typing far enough to put a projection-bound place on an admitted chain', naming FB-BACKLOG-CUSTODY as the trigger. INFERRED, not measured: a Stored/Removed owner-index declaration creates field_links entries (legacy_c.rs:7115, :7719), i.e. projection-tracked places rooted in aggregates, so a contract-corpus card is a plausible SECOND route to falsifying the same premise, and only the member-typing route is named. DISCHARGE: before W36-CORPUS-CONTRACTS-3 lands, check whether any proposed declaration carries Stored or Removed; if so re-read the may_bind premise against the places those declarations make tracked, and either measure that such a declaration cannot put a projection-bound place on an admitted chain or add the contract route to the constraint's named trigger list beside FB-BACKLOG-CUSTODY. Checked by LIST-ENTRY-RELEASE-IDENTITY: its element identities are plain names bound to sites, its clause only withdraws sites and it adds no Stored or Removed mode, so it puts no projection-bound place on an admitted chain; TrackedBasesAreBound is not exercised by it.",
-   "source": "docs/reports/archive/language-and-tooling/stability-reeval-2/README.md, docs/reports/archive/language-and-tooling/list-entry-release-identity/README.md",
    "recorded_by": "STABILITY-REEVAL-2"
   },
   {
@@ -9127,13 +9122,6 @@
    "id": "W43-RETURN-ACCESS-OPERANDS",
    "title": "290 access-only return expressions are refused for their operands' binding and typing, not for the return",
    "why": "Card W43-RETURN-EXPRESSION measured 290 refused return leaves over 264 Unknown functions whose expression carries no call: 186 read through a base the body may bind (constraint 5 / REACH-GATE-BOUND-BASE), 44 through a base whose declared type the reader will not commit to (e.g. `const cJSON * const item`, `UnreadableSpecifiers`), 31 end at an Unresolved member (typedef pointer members such as `cfl_sds_t`), 12 at an aggregate-valued (union) member, and 17 at other operand shapes; 75 are sole blockers (27 base-type, 22 unresolved member, 12 union member). None is a return-position question: each is an indirect-access, base-type-reader or member-typing premise shared with every other expression position, so this card deliberately does not widen it. Discharge: the general indirect-access and typed-member cards consume this per-obstacle split (it refines RETURN-POSITION-TYPED-MEMBER-REACH) and re-measure it at their arbiters. Narrowed by W45-RETURN-EXPRESSION-FAMILIES, which decides call-free reads in scalar-result functions without member typing (C converts the value to the declared scalar result): the family falls from 289 to 144 leaves over 130 Unknown functions, 27 sole-blocked (docs/reports/archive/waves-40-47/w45-return-expression-families/census/census-after.txt); the rest is the pointer-result half (W45-RETURN-POINTER-RESULT-READS) and bound-base positions (W45-RETURN-BOUND-BASE-POSITIONS).",
-   "source": "docs/reports/w43-return-expression/README.md",
-   "recorded_by": "W43-RETURN-EXPRESSION"
-  },
-  {
-   "id": "RETURN-REFUSAL-LEAK-REPORT-PREMISE",
-   "title": "report_leaks runs at every exit; an exit-node refusal does not suppress a leak accusation",
-   "why": "Card W43-RETURN-EXPRESSION measured, in the real gateway, that a body `void *p = q_alloc(); return (int) z_take(p);` whose return keeps the return-position refusal still publishes Leak beside the Unsupported leaf (provisional Unsafe): `report_leaks` is called for every exit node with no unmodeled check, and a refusal never touches resource states. Several texts state the opposite: gateway constraint 7 ('report_leaks skips an unmodeled exit'), the C-GATEWAY-RETURN-CALL-W4 module note on the None result, and QCore.ReturnPositionEscape's `reported .refuse = false`, whose accusing-direction theorems are therefore about a model premise the Rust does not share (the residual observation's `indeterminate` flag is what an unmodeled path does change). W43's own Lean model states the measured behaviour and its test pins it. Discharge: an integrator correction of the constraint-7 sentence and the two module notes, and either a Lean amendment of ReturnPositionEscape's `reported` or an explicit statement that it models the residual observation rather than the leak report. W44-LEAK-PIN-AUDIT narrowed it without discharging it: a refused statement that names a live identity (a `return` operand or store value, a call argument, an operand or an address) now marks that identity with an unresolved effect, so the exit no longer accuses the identity a refused return hands back (legacy_refused_operands.rs, QCore.RefusedHandOnCustody); a refused exit that does not name the identity still reports it, and the constraint-7 sentence and the two module notes are unchanged.",
    "source": "docs/reports/w43-return-expression/README.md",
    "recorded_by": "W43-RETURN-EXPRESSION"
   },
@@ -12257,25 +12245,11 @@
    "recorded_by": "W45-CALLEE-CASCADE-RESIDUAL"
   },
   {
-   "id": "BORROWED-RESULT-SUMMARY-CONFLICT",
-   "title": "A borrowed-result declaration whose body's W4 summary is neutral turns the body's own Safe row Unknown",
-   "why": "Measured by W45-CALLEE-CASCADE-RESIDUAL round 3 (run a1, corpus 66910c10, base ef6b32192, binary 551fa31b, ded14632 915/9/3,910 -> cdb0267b 933/9/3,892 -> 5354f216 934/9/3,891): `cio_file_hash(cf)` (lib/chunkio/src/cio_file.c:1304-1307, `return (cf->map + 2);`) declared `resource_return_borrowed_from(cf, nullable)` in chunkio/chunk_residency.qv moved its own row Safe -> Unknown: the derived summary is `{parameters: [Borrowed], result: None}`, which `contradicts the declared contract` (SummaryConflict), and its one caller cio_chunk_hash stayed Unknown (its base is the member read `ch->backend`). Rule 13a's structural check reads such a body as reached from the base, but W4's inference does not derive a borrowed result through a member read plus an offset, so the declaration and the summary disagree. The card withdrew the declaration (no Safe -> non-Safe move on its AFTER). DISCHARGE: the derived-result inference (C04.3.2) publishes the borrowed result rule 13a admits, or a 13a-validated declaration is not compared with a less precise inferred summary; then declare cio_file_hash and measure.",
-   "source": "docs/reports/archive/waves-40-47/w45-callee-cascade-residual-r3/README.md",
-   "recorded_by": "W45-CALLEE-CASCADE-RESIDUAL"
-  },
-  {
    "id": "ROUTE-TABLE-CLOSURE-GENERAL-RULE-UNDRIVEN",
    "title": "The route table's general closure refusal (every row after the two scoped-task rows) is reached by no fixture, and its unreachability rests on an untested parser property",
    "why": "Recorded by ROUTE-SELECTION-ORDER-RESTATED (base 1a399e6a1). The closure refusal of compile_elaborated_source now reads the selected row's closure rule (crates/qcore-verification/src/driver/source_routes.rs, SOURCE_ROUTES): rows 0-4 carry the FFI, field-footprint, epoch (two rows) and mutex refusals, rows 5-6 (the composed-task and scoped-task routes) host closures, and rows 7-21 carry the general refusal `a closure is a spawn target of the scoped-task routes ...` (Q600), which was the closure if-chain's `else` arm on the base. The FFI and field-footprint rules are now driven (compiler/tests/route_selection_table.rs), the epoch and mutex rules by compiler/tests/closures.rs; the general rule is driven by nothing. By reading it looks unreachable: the parser lifts a closure only at a `spawn SCOPE |...|` head (frontend_tasks.rs find_closures / is_closure_head), and source_tasks::has_source_tasks holds for every module with a task expression or a `thread scope`, so row 6 or an earlier row selects a module with a closure whenever its spawn is a recorded task expression or stands in a `thread scope`. Nothing tests that every lifted closure is (stability-review item 1: a stated boundary, not a claim). Fail-closed either way. DISCHARGE: a test or Lean argument that every parsed closure makes has_source_tasks hold (then the rule is unreachable by construction and can be stated so), or a fixture that reaches it.",
    "source": "docs/reports/archive/language-and-tooling/route-selection-order-restated/README.md",
    "recorded_by": "ROUTE-SELECTION-ORDER-RESTATED"
-  },
-  {
-   "id": "GAPO-UNCAST-ACTUALS-AFTER-LATER-LOWERINGS",
-   "title": "Rule 12h's hook H-U0 reads only classify_simple's instruction at a statement: a call a later route re-classifies (W44's call actuals, 10u, 10y, 11w's widening, an elaborated piece whose synthetic tokens match no Clang node) keeps a cast actual read as no place",
-   "why": "Recorded by GAPO-RETURN-CORRECTNESS (base 1a399e6a1). Rule 15z asks H-U0 at the return position's W4, B01 and W45-K classifications and makes rule 12i decline a returned call with such a cast, but at a statement H-U0 is still asked only right after classify_simple: W44's call_argument_access re-classifies a gate-refused statement with its probe and admits the call with an identity-preserving cast actual (`(void *) t`) read as no place, so a Borrowed actual's state is not checked there (the soundness gap rule 12h repaired for the first classification). Size, lexical and indicative only: 7 statements in 7 functions of the corpus whose admitted W44 actual reading spells `* )` (scripts/residual_casts.py over the task-AB parity stream); 10u reads actuals through value-preserving conversions already (K03), and 10y, 11w and elaborated pieces were not counted. DISCHARGE: H-U0 asked of every admitted re-classification (or the route declines a call with a hidden place, as rule 12i now does), with a corpus measurement.",
-   "source": "docs/reports/archive/language-and-tooling/gapo-return-correctness/README.md",
-   "recorded_by": "GAPO-RETURN-CORRECTNESS"
   },
   {
    "id": "GAPO-DECLINED-PROBE-CONSULTATIONS",
@@ -12350,8 +12324,8 @@
   {
    "id": "MEMBER-CANDIDATE-DEPENDENCIES-UNLISTED",
    "title": "A row deciding a member invocation does not list the candidates whose contracts it read",
-   "why": "Registered by OP-CALLBACK-CANDIDATE-CONTRACTS (corpus 66910c10 ec4ccfeb 936/9/3,889 -> 0a38c3b3 936/9/3,889, no status move, binary bcb78670 reading the card's contracts, system 93/4/351 and slice 52/1/347/4 Pending, no row moves, null verdicts identical; base main 2afce9973). contract_dependencies::row_dependencies counts a lookup for a function only when its body spells the name; the candidates of a member invocation (rule 12n) are read from the unit's member facts, never spelled by the caller (rd_kafka_q_purge0 never names rd_kafka_offset_reset_op_cb), so a row deciding through them does not list them, nor their premises (rk_log_callback), among its dependencies. Each candidate's own row lists its declaration, so the sidecar publishes its standing. Size on this run: 0 Safe or Pending rows (the fold demotes every row whose unit's set does not hold the run's, and no unit's does); the 8 rows whose op_destroy calls now decide (rdkafka.c, rdkafka_offset.c) are Unknown. DISCHARGE: the route records every candidate whose contract decided an invocation (member, synchronous, table, registry) as a dependency of the deciding function, with the candidates' premises published on the row, and a test that a row resting on a member decision names them, measured. Amended by HANDOFF-CANDIDATE-OWN-CALLBACKS (corpus 66910c10 on base d708641bc: 71387bd3 936/9/3,889 -> 2a1e37c2 938/9/3,887, Unknown -> Safe 2 (rd_kafka_event_destroy, ut_op_destroy_free), 88 rows move (the 131 rd_kafka_op_destroy leaves of 83 rows decide), binary a2 049bf574 against before 1517b4d5; system 93/4/351 and slice 52/1/347/4 Pending no row moves; null tallies identical on all three): a decided synchronous, table or member invocation (Parser::callback_operands) now records each candidate, and a composed candidate's inner candidates, as the row's dependencies (contract_consultation::note_relied, read by row_dependencies without the body-spelling filter), so their premises are published with the row; the two Safe rows the card adds list 34 declarations each (rd_kafka_op_destroy, the 27 rko_op_cb candidates, the six token refreshers); 91 rows' dependencies grow (89 Unknown), declarations consulted 428 -> 431. Remaining: a registry invocation decided at the transfer (rule 13w's apply) and a member read through a decided registration (rule 14e's decide_member) do not record their candidates. DISCHARGE: those two paths record their candidates too, with a test each, measured.",
-   "source": "docs/reports/archive/language-and-tooling/op-callback-candidate-contracts/README.md",
+   "why": "Registered by OP-CALLBACK-CANDIDATE-CONTRACTS (corpus 66910c10 ec4ccfeb 936/9/3,889 -> 0a38c3b3 936/9/3,889, no status move, binary bcb78670 reading the card's contracts, system 93/4/351 and slice 52/1/347/4 Pending, no row moves, null verdicts identical; base main 2afce9973). contract_dependencies::row_dependencies counts a lookup for a function only when its body spells the name; the candidates of a member invocation (rule 12n) are read from the unit's member facts, never spelled by the caller (rd_kafka_q_purge0 never names rd_kafka_offset_reset_op_cb), so a row deciding through them does not list them, nor their premises (rk_log_callback), among its dependencies. Each candidate's own row lists its declaration, so the sidecar publishes its standing. Size on this run: 0 Safe or Pending rows (the fold demotes every row whose unit's set does not hold the run's, and no unit's does); the 8 rows whose op_destroy calls now decide (rdkafka.c, rdkafka_offset.c) are Unknown. DISCHARGE: the route records every candidate whose contract decided an invocation (member, synchronous, table, registry) as a dependency of the deciding function, with the candidates' premises published on the row, and a test that a row resting on a member decision names them, measured. Amended by HANDOFF-CANDIDATE-OWN-CALLBACKS (corpus 66910c10 on base d708641bc: 71387bd3 936/9/3,889 -> 2a1e37c2 938/9/3,887, Unknown -> Safe 2 (rd_kafka_event_destroy, ut_op_destroy_free), 88 rows move (the 131 rd_kafka_op_destroy leaves of 83 rows decide), binary a2 049bf574 against before 1517b4d5; system 93/4/351 and slice 52/1/347/4 Pending no row moves; null tallies identical on all three): a decided synchronous, table or member invocation (Parser::callback_operands) now records each candidate, and a composed candidate's inner candidates, as the row's dependencies (contract_consultation::note_relied, read by row_dependencies without the body-spelling filter), so their premises are published with the row; the two Safe rows the card adds list 34 declarations each (rd_kafka_op_destroy, the 27 rko_op_cb candidates, the six token refreshers); 91 rows' dependencies grow (89 Unknown), declarations consulted 428 -> 431. Remaining: a registry invocation decided at the transfer (rule 13w's apply) and a member read through a decided registration (rule 14e's decide_member) do not record their candidates. DISCHARGE: those two paths record their candidates too, with a test each, measured. Implemented by FQ-73 (`49a484f53`, lock `a5a0484fd`): rule 13w's transfer (crates/qcore-c-gateway/src/legacy_callback_route.rs `apply`: a decided `resource_callback_registry_invoked`, and an element addition whose custody the registered candidates decide) and rule 14e's member invocation read through a decided registration (`constructed_route::decide_member`'s `Ok`) record every candidate through `contract_dependencies::relied`, so the row's contract_dependencies lists them unspelled. Tests, one per path, in crates/qcore-c-gateway/tests/transfer_candidate_dependencies.rs (`a_decided_registry_invocation_lists_its_candidates`, `a_member_read_through_a_decided_registration_lists_its_candidates`; both fail at the base on the dependency assertion with the same Safe verdict; negative control `a_refused_member_invocation_is_never_safe`; verdict lock `transfer_candidate_dependencies.verdicts.lock`). Lean QCore.ContractDependencies: `a_relied_candidate_is_a_dependency`, `a_summarys_relied_candidate_is_a_dependency`, `relied_vectors_hold`. Evidence only (rule 13h): no static verdict reads the set; only the rule 14e fold, the runtime projection (rule 31) and the obligation attribution read it, and each only lowers or widens. REMAINING (not measured: the shared audit lane did not admit a run in the card's window): DISCHARGE: measure BEFORE (`ab2109b6f`) against AFTER on the corpus and a Fluent Bit plugin route (msgpack's packer registry is the expected surface): every row's dependency growth, and that no static verdict, null tally or report row other than `contract_dependencies` moves; any outer-projection lowering listed by row.",
+   "source": "docs/reports/archive/language-and-tooling/op-callback-candidate-contracts/README.md, docs/reports/fq-73-member-candidate-dependencies-unlisted/README.md",
    "recorded_by": "OP-CALLBACK-CANDIDATE-CONTRACTS"
   },
   {
@@ -15586,6 +15560,48 @@
    "why": "Conformance queue rank 18 (rows R01, R02, R03, R04, R05, R07). DISCHARGE: split per route: for the task route first, a Lean relation from the lowered source module to the checked trace and from the trace to the emitted C's observable events, proved for the admitted grammar rather than per fixture digest; each row drops its refinement sentence only for the routes the theorem covers.",
    "source": "docs/reports/conformance-reconciliation/README.md",
    "recorded_by": "CONFORMANCE-RECONCILIATION"
+  },
+  {
+   "id": "REFUSED-REMOVED-RESULT-STORE-ACCUSATION",
+   "title": "A refused member store of a Removed contract result skips the detach, and a later release of the item is accused CustodyConflict (Unsafe)",
+   "why": "Measured by FQ-71 (locked suite return_position_contract_route): `other->head = z_detach(owner, item); q_free(item); q_free(owner);` with `other` a formal is refused at lowering ('indirect memory access is outside the resource projection'), so the resource_removed effect never applies, item stays CONTAINED under owner, and q_free(item) reports CustodyConflict, making the function Unsafe (row removed_result_formal_member_never_safe). In C the call runs and the release is correct. The same body without q_free(item) reads Unknown (row removed_result_formal_member_item_kept_never_safe), which attributes the accusation to the skipped effect. Constraint 2 allows Unsafe only for a validated reachable violation. A related row, stored_owner_formal_chain_control, reports Leak for a child whose q_store was refused because its owner is a caller-held formal; triage whether that Unsafe is validated in the same pass. DISCHARGE: make a statement refused before a contracted call's effects withdraw (mark unresolved) every non-borrowed actual of that call, as the B08 refused-store route does through refused_call_hand_ons, so a later release reads Unknown rather than CustodyConflict; or measure and record why the accusation is validated. Pin both rows' moves.",
+   "source": "docs/reports/fq-71-return-position-premise-contract-route/README.md",
+   "recorded_by": "FQ-71"
+  },
+  {
+   "id": "FQ70-VIEW-CHAIN-PRECISION",
+   "title": "Hook H-U removes one cast over a plain name only, so a chain of views over a still-bound name stays Unknown",
+   "why": "Measured by card FQ-70: `cg_pair((char *)(void *) t, 1); q_free(t);` is Unknown at base and tip. The gate refuses the chain, and H-U's removable() reads one cast over a DeclRef only. Removing the whole chain at a value position is sound by QCore.UncastLaterLowerings.chain_preserves_identity, but it would move rows from Unknown to Safe and needs its own controls and measurement. DISCHARGE: extend removable() to chains of object views over a plain name at value positions, with Lean parity and a corpus measurement.",
+   "source": "docs/reports/fq-70-gapo-uncast-actuals-after-later-lowering/README.md",
+   "recorded_by": "FQ-70"
+  },
+  {
+   "id": "FQ70-RETURN-FALLBACK-HIDDEN-PLACES",
+   "title": "The return position's fallbacks (10s, 10u, 10y, 10z, 11g, 11i, 11u, 12f) are not guarded against a cast hiding a place",
+   "why": "Card FQ-70 guards only the statement position's later routes. Rule 15z re-reads W4, B01 and W45-K, and rule 12i declines. The return fallback table can still admit a returned expression whose call actual is a chain of views or a `(T * const)` view, read as no place. Not measured. DISCHARGE: apply Parser::unless_a_hidden_place (keyed on the returned expression's Clang node) to the return fallback table, with controls and a corpus measurement.",
+   "source": "docs/reports/fq-70-gapo-uncast-actuals-after-later-lowering/README.md",
+   "recorded_by": "FQ-70"
+  },
+  {
+   "id": "FQ70-FIRST-CLASSIFICATION-NO-NODE",
+   "title": "Hook H-U0 keeps a first classification whose statement has no unique Clang node, even when it spells a pointer cast at an actual",
+   "why": "Card FQ-70's later-route guard counts a statement with no unique Clang node and a spelled pointer cast as hiding a place. H-U0 at the first classification still keeps the original admission in that case: elaboration_node returns None. A `(T * const) t` or chained actual in such a statement (for example a macro expansion repeated on one line) stays read as no place. DISCHARGE: refuse an admitted first classification with no unique node whose actual spells a pointer cast that cast_place does not read, measured on the corpus.",
+   "source": "docs/reports/fq-70-gapo-uncast-actuals-after-later-lowering/README.md",
+   "recorded_by": "FQ-70"
+  },
+  {
+   "id": "LEAK-WITNESS-CENSUS-REPLAY-DRIFT",
+   "title": "The leak-witness census replay lacks the work list's newer hooks",
+   "why": "crates/qcore-c-gateway/src/legacy_leak_witness.rs (W44-LEAK-PIN-AUDIT census, behind the off-by-default indirect-census feature) says it re-runs each node's transfer and edge refinement exactly as the work list does, but it lacks update_nonzero_scalar_flags and refine_nonzero_flag_edge (fa88eb594), refused_operands::apply_interior (bf3bc6e91) and descriptor_cells_route::refine_protocol, so its witnesses can be computed over states the work list never reached. It decides no verdict. DISCHARGE: mirror the hooks (or share one step function with legacy_joined_leak_witness::Replay::step) and assert agreement with the settled states as rule 84's replay does.",
+   "source": "docs/reports/fix-scalar-flag-loop-replay/README.md",
+   "recorded_by": "FIX-SCALAR-FLAG-LOOP-REPLAY"
+  },
+  {
+   "id": "SCALAR-FLAG-ACQUIRE-BEFORE-FLAG-WRITE",
+   "title": "A flag written after the acquisition on the same path is not correlated with the site",
+   "why": "update_nonzero_scalar_flags (crates/qcore-c-gateway/src/legacy_transfer.rs, fa88eb594) records a site's guaranteed non-zero flags from the state before its acquiring node, so `void *h = 0; for (; n > 0; n--) { if (n == 2) { h = k_alloc(8); found = 1; break; } } if (found) k_free(h);` (k_* surface of resource_kinds_generic.qv) reads Unsafe with Leak@0 although every path that acquires h sets found and releases it: a provisional Unsafe, observed by card FIX-SCALAR-FLAG-LOOP-REPLAY with and without its fix; its status at bf3bc6e91 was not measured. DISCHARGE: extend the correlation soundly to a non-zero write that follows the acquisition on every path where the site is live (with a Lean model of the site-flag invariant), or record the shape as an accepted precision boundary with a pinned control.",
+   "source": "docs/reports/fix-scalar-flag-loop-replay/README.md",
+   "recorded_by": "FIX-SCALAR-FLAG-LOOP-REPLAY"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."

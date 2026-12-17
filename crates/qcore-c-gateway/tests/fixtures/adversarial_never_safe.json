@@ -1145,6 +1145,117 @@
       "rule_refs": [
         "QCore.ReturnCallCustody"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct fq71_node { struct fq71_node *next; }; struct fq71_view { struct fq71_node *head; }; struct fq71_node *subject(void) { struct fq71_view *view; void *item; view = q_alloc(); item = q_alloc(); q_store(view, item); q_free(view); return view->head->next; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "stored-owner-return-chain",
+      "origin": "card FQ-71 (RETURN-POSITION-PREMISE-CONTRACT-ROUTE) negative control (rule 5b)",
+      "reason": "view is the owner actual of a resource_stored call, so the lexical closure binds it and admitted_chain must refuse the returned chain rooted there; answering the return NoOp would rest TrackedBasesAreBound on a place the contract route touched.",
+      "rule_refs": [
+        "5b",
+        "QCore.ReturnPositionContractRoute"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct fq71_node { struct fq71_node *next; }; struct fq71_view { struct fq71_node *head; }; struct fq71_node *subject(void) { void *owner; struct fq71_view *item; owner = q_alloc(); item = q_alloc(); q_store(owner, item); q_free(owner); return item->head->next; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "stored-item-return-chain",
+      "origin": "card FQ-71 (RETURN-POSITION-PREMISE-CONTRACT-ROUTE) negative control (rule 5b)",
+      "reason": "item is the stored actual of a resource_stored call and was released with its owner, so a chain read through it is a dangling read; the base is bound by the call's argument list and admitted_chain must refuse it.",
+      "rule_refs": [
+        "5b",
+        "QCore.ReturnPositionContractRoute"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct F { char *map; }; char *acc(struct F *f) { return (f->map + 2); } void subject(struct F *f) { char *h = acc(f); q_free(h); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "member-offset-result-released",
+      "origin": "card FQ-67 negative control (rule 119 MemberOffset)",
+      "reason": "acc hands back an interior pointer into what f->map names, borrowed from f and owning nothing (rule 119's MemberOffset publishes Derived(Borrowed)); releasing it can never discharge anything.",
+      "rule_refs": [
+        "119"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct F { char *map; }; char *acc(int c, struct F *a, struct F *b) { if (c) { a = b; } return a->map + 2; } void subject(int c, struct F *a, struct F *b) { char *h = acc(c, a, b); q_free(h); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "member-offset-multi-formal-join-released",
+      "origin": "card FQ-67 negative control (rule 119 MemberOffset)",
+      "reason": "A multi-formal join cannot certify a single-formal Derived(Borrowed) offset result, and releasing a member-derived pointer never discharges custody.",
+      "rule_refs": [
+        "119"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct fq70_t { int x; }; void subject(void) { struct fq70_t *t = q_alloc(); q_free((void *) t); cg_pair((char *)(void *) t, 1); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "view-chain-actual-after-release",
+      "origin": "rule 12h (amended), card FQ-70",
+      "reason": "A chain of object views at a borrowed call actual is its place (each link keeps the identity); hook H-U0 read one cast only, so the released t was read as no place and the use after release was Safe at base ab2109b6f.",
+      "rule_refs": [
+        "12h",
+        "QCore.UncastLaterLowerings"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct fq70_t { int x; }; struct fq70_r { int code; }; void subject(struct fq70_r *r) { struct fq70_t *t = q_alloc(); q_free((void *) t); cg_pair((char *)(void *) t, r->code + 1); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "view-chain-actual-later-lowering",
+      "origin": "rule 12h (amended), card FQ-70 (GAPO-UNCAST-ACTUALS-AFTER-LATER-LOWERINGS)",
+      "reason": "W44 re-classifies the gate-refused statement after its first classification, where hook H-U0 is not asked; it admitted the call with the view chain read as no place (Safe at base ab2109b6f). A later route's admission of a statement hiding a place is now declined.",
+      "rule_refs": [
+        "12h",
+        "W44-INDIRECT-CALL-ARGUMENT-ACCESS",
+        "QCore.UncastLaterLowerings"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct fq70_t { int x; }; void subject(void) { struct fq70_t *t = q_alloc(); q_free((void *) t); cg_pair((char * const) t, 1); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "qualified-pointer-view-actual-after-release",
+      "origin": "rule 12h (amended), card FQ-70",
+      "reason": "A view to a const-qualified pointer type spells no `* )`, so hook H-U0's lexical pre-test skipped it and the released t was read as no place (Safe at base ab2109b6f).",
+      "rule_refs": [
+        "12h",
+        "QCore.UncastLaterLowerings"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",

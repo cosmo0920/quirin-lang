@@ -27,8 +27,16 @@ The audit covers both directions. Admitting: the strict rule's answer is
 unchanged wherever it answered, the widening replaces refusals only, and an
 expression neither rule admits keeps its refusal. Discharging — the direction
 invariant 1 constrains: the widening never manufactures an escape, and every
-obligation the narrow rule reported is still reported, the moved exits
-reporting strictly more.
+obligation the narrow rule's residual claimed is still claimed, the moved exits
+claiming strictly more.
+
+Card FQ-74 (`RETURN-REFUSAL-LEAK-REPORT-PREMISE`) split the exit observation in
+two. `residualReported` (the former `reported`) models the residual
+observation, which a refusal makes indeterminate; `leakReported` models
+`report_leaks`, which runs at every exit, refused or not. The leak-report
+theorems state the measured behaviour: a refusal suppresses no leak, the
+widening moves no leak report, and the two observations part only at a refused
+exit that still owes.
 
 `the_two_answers_agree_on_every_admitted_chain` is the measured boundary
 `RETURN-POSITION-ESCAPE-UNREACHABLE`: it is why the Rust arm forcing
@@ -46,6 +54,12 @@ backstop rather than simplified away.
 #print axioms QCore.ReturnPositionEscape.the_widening_reports_at_least_as_much
 #print axioms QCore.ReturnPositionEscape.the_widening_is_accusing
 #print axioms QCore.ReturnPositionEscape.the_accusing_direction_is_not_vacuous
+#print axioms QCore.ReturnPositionEscape.a_refusal_does_not_suppress_the_leak_report
+#print axioms QCore.ReturnPositionEscape.a_silent_refused_exit_owes_nothing
+#print axioms QCore.ReturnPositionEscape.the_widening_moves_no_leak_report
+#print axioms QCore.ReturnPositionEscape.a_residual_claim_is_a_leak_report
+#print axioms QCore.ReturnPositionEscape.the_two_observations_part_only_at_a_refused_live_exit
+#print axioms QCore.ReturnPositionEscape.the_withdrawn_premise_is_not_the_leak_report
 #print axioms QCore.ReturnPositionEscape.the_two_answers_agree_on_every_admitted_chain
 #print axioms QCore.ReturnPositionEscape.without_the_base_premise_the_answers_part
 #print axioms QCore.ReturnPositionEscape.the_parting_witness_is_never_admitted
