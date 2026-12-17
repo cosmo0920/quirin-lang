@@ -796,6 +796,7 @@ import QCore.Vectors.RefusedBindingPoisonVectors
 import QCore.Vectors.ReleaseSitePremisesVectors
 import QCore.Vectors.RetentionDescriptorVectors
 import QCore.Vectors.RetentionUndecidedPendingVectors
+import QCore.Vectors.ReturnCallActualsVectors
 import QCore.Vectors.ReturnCastViewVectors
 import QCore.Vectors.ReturnCodeHandOffVectors
 import QCore.Vectors.ReturnCorrelatedWriteVectors
