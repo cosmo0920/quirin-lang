@@ -89,7 +89,7 @@ classified (for example `q_free((char *)(void *) t)`, which was already
 
 ## 3. Lean
 
-`QCore.UncastLaterLowerings` has 14 theorems, all audited `[propext]` or
+`QCore.UncastLaterLowerings` has 12 theorems, all audited `[propext]` or
 axiom-free, with no `sorry`. The 6 generated vector theorems are
 `decide`-checked:
 
@@ -233,7 +233,7 @@ Also run:
 
 - `gate_lean.py --module QCore.UncastLaterLowerings --module
   QCore.Vectors.UncastLaterLoweringsVectors --audit
-  AuditUncastLaterLowerings.lean`: exit 0, 1 audit, 19 theorems, `[propext]`
+  AuditUncastLaterLowerings.lean`: exit 0, 1 audit, 18 theorems, `[propext]`
   or no axioms.
 - `cargo test -p qcore-c-gateway` at `1e6bb638c`: exit 0, 371 binaries,
   5,275 passed.

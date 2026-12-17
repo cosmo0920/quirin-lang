@@ -6672,7 +6672,7 @@ own anchor here.
     `a_hidden_place_is_never_admitted_later`,
     `the_guard_only_removes_admissions`,
     `hu_never_lowers_a_kept_hidden_place`,
-    `a_chain_of_name_views_is_never_read_later` and eight more), bound by
+    `a_chain_of_name_views_is_never_read_later` and six more), bound by
     `tests/vectors/uncast_later_lowerings.vectors.json`;
     [report](../reports/fq-70-gapo-uncast-actuals-after-later-lowering/README.md).
 
