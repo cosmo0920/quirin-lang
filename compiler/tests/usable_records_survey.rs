@@ -88,7 +88,10 @@ const EXPECTED: &[(&str, Option<&str>)] = &[
     ("extern_copy.qr", Some("Q025")),
     ("extern_lend.qr", Some("Q025")),
     ("extern_loop.qr", Some("Q026")),
-    ("extern_move.qr", None),
+    // Card `W48-QR-EXTERN-ROUTE-UNREAD-RECORD-DECLARATION`: admitted at the
+    // card's base with its record `F` unread; the extern route models no
+    // record type and now refuses the declaration at its own code.
+    ("extern_move.qr", Some("Q026")),
     ("extern_nested.qr", Some("Q025")),
     ("extern_param.qr", Some("Q026")),
     ("extern_read.qr", Some("Q025")),

@@ -232,6 +232,41 @@ pub(super) struct SourceRoute {
     pub(super) source_only: bool,
     /// What a closure meets on this route.
     pub(super) closure: ClosureRule,
+    /// What a record type declaration meets on this route.
+    pub(super) records: RecordRule,
+}
+
+/// What a record type declaration (`type NAME { … }`) meets on a route
+/// (card `W48-QR-EXTERN-ROUTE-UNREAD-RECORD-DECLARATION`).
+///
+/// Six routes selected above the buffer route admitted a module whose record
+/// declaration their lowering never reads — `source.extern-call.v1`,
+/// `source.std-io-extern.v1`, both `source.socket.v1` and `source.string.v1`
+/// entries above the buffer route, `source.event.v1` and
+/// `source.resource-calls.v1` (measured; the report's probe table). The
+/// declaration has no code and no custody, so no published result was
+/// wrong, but it was admitted unread: the shape `refuse_unmodeled_functions`
+/// closed for functions. A route either reads every record declaration (its
+/// lowering parses and checks each one) or refuses a module declaring one, at
+/// its own code, after its lowering admitted it — so a module that route
+/// refused keeps its refusal byte for byte, and a module declaring no record
+/// is untouched.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum RecordRule {
+    /// The route's lowering parses and checks every record declaration.
+    Reads,
+    /// The route models no record type: a module declaring one is refused at
+    /// this code and pass, naming the route.
+    Refuses {
+        code: &'static str,
+        pass: SemanticPass,
+    },
+}
+
+impl RecordRule {
+    const fn refuses(code: &'static str, pass: SemanticPass) -> Self {
+        Self::Refuses { code, pass }
+    }
 }
 
 /// An entry-only route's lowering followed by its widened entry-only
@@ -349,6 +384,7 @@ pub(super) static SOURCE_ROUTES: [SourceRoute; 24] = [
         lower: compile_quant_variant,
         source_only: true,
         closure: ClosureRule::Refuses(CLOSURE_ELSEWHERE),
+        records: RecordRule::refuses("Q020", SemanticPass::OrdinaryTypes),
     },
     // Card `W48-QR-C-STRUCT-IMPORT`: `source.ffi.v1` is selected before every
     // other route, by `#import std.ffi.unsafe;` or a `struct!` declaration. A
@@ -373,6 +409,7 @@ pub(super) static SOURCE_ROUTES: [SourceRoute; 24] = [
         },
         source_only: true,
         closure: ClosureRule::Refuses(CLOSURE_ON_FFI),
+        records: RecordRule::refuses("Q026", SemanticPass::ExternCall),
     },
     // `source.bitfield-concurrency.v1`: selected before the generic task route
     // because it composes the task parser's real `write OBJECT.FIELD` captures
@@ -397,6 +434,7 @@ pub(super) static SOURCE_ROUTES: [SourceRoute; 24] = [
         },
         source_only: true,
         closure: ClosureRule::Refuses(CLOSURE_ON_FIELD_FOOTPRINT),
+        records: RecordRule::Reads,
     },
     // Selected before the pure epoch route: a module carrying both an epoch
     // scope and the scoped-task profile's own marker is accounting for a
@@ -416,6 +454,7 @@ pub(super) static SOURCE_ROUTES: [SourceRoute; 24] = [
         },
         source_only: true,
         closure: ClosureRule::Refuses(CLOSURE_ON_EPOCH),
+        records: RecordRule::refuses("Q500", SemanticPass::CEmission),
     },
     // Selected before every other concurrent route: an epoch scope is also
     // a `thread scope`, and a module that declares a quantitative epoch
@@ -434,6 +473,7 @@ pub(super) static SOURCE_ROUTES: [SourceRoute; 24] = [
         },
         source_only: true,
         closure: ClosureRule::Refuses(CLOSURE_ON_EPOCH),
+        records: RecordRule::refuses("Q600", SemanticPass::Concurrency),
     },
     // Selected before the task route: a `thread scope` alone also selects
     // scoped tasks, and a module declaring a mutex generation must not be
@@ -453,6 +493,7 @@ pub(super) static SOURCE_ROUTES: [SourceRoute; 24] = [
         },
         source_only: true,
         closure: ClosureRule::Refuses(CLOSURE_ON_MUTEX),
+        records: RecordRule::refuses("Q600", SemanticPass::Concurrency),
     },
     // Selected after every *more specific* concurrent route and before the task
     // route it composes (card `COMPOSE-CONCURRENCY`). The order is what keeps
@@ -475,6 +516,7 @@ pub(super) static SOURCE_ROUTES: [SourceRoute; 24] = [
         },
         source_only: true,
         closure: ClosureRule::Hosts,
+        records: RecordRule::Reads,
     },
     SourceRoute {
         name: "the scoped-task route",
@@ -492,6 +534,7 @@ pub(super) static SOURCE_ROUTES: [SourceRoute; 24] = [
         },
         source_only: true,
         closure: ClosureRule::Hosts,
+        records: RecordRule::Reads,
     },
     // Selected after every concurrent route and before both routes it composes
     // (card `STD-IO-COMPOSE`). The order is what makes the composition safe to
@@ -514,6 +557,7 @@ pub(super) static SOURCE_ROUTES: [SourceRoute; 24] = [
         },
         source_only: true,
         closure: ClosureRule::Refuses(CLOSURE_ELSEWHERE),
+        records: RecordRule::refuses("Q043", SemanticPass::ComposedStdIo),
     },
     // Selected after the concurrent routes on purpose: a module that both
     // spawns and calls an extern function stays with the task route, which
@@ -534,6 +578,7 @@ pub(super) static SOURCE_ROUTES: [SourceRoute; 24] = [
         },
         source_only: true,
         closure: ClosureRule::Refuses(CLOSURE_ELSEWHERE),
+        records: RecordRule::refuses("Q026", SemanticPass::ExternCall),
     },
     // Card `SOCKET-EVENT-COMPOSE`, selected immediately **above** the event
     // route and reaching `compile_socket_source`, which now models both
@@ -565,6 +610,7 @@ pub(super) static SOURCE_ROUTES: [SourceRoute; 24] = [
         lower: lower_socket,
         source_only: true,
         closure: ClosureRule::Refuses(CLOSURE_ELSEWHERE),
+        records: RecordRule::refuses("Q080", SemanticPass::StandardSocket),
     },
     // Card `STD-EVENT`. Selected after every concurrent route and after the
     // extern route, and **before** the standard-IO and buffer routes, on the
@@ -598,6 +644,7 @@ pub(super) static SOURCE_ROUTES: [SourceRoute; 24] = [
         },
         source_only: true,
         closure: ClosureRule::Refuses(CLOSURE_ELSEWHERE),
+        records: RecordRule::refuses("Q058", SemanticPass::Event),
     },
     // Card `STRING-CONCAT`, and **the whole of the route-selection change it
     // makes**: a module that spells `borrow_utf8(…)` reaches the string route,
@@ -613,6 +660,7 @@ pub(super) static SOURCE_ROUTES: [SourceRoute; 24] = [
         lower: lower_string,
         source_only: true,
         closure: ClosureRule::Refuses(CLOSURE_ELSEWHERE),
+        records: RecordRule::refuses("Q068", SemanticPass::StandardString),
     },
     SourceRoute {
         name: "source.resource-calls.v1",
@@ -628,6 +676,7 @@ pub(super) static SOURCE_ROUTES: [SourceRoute; 24] = [
         },
         source_only: true,
         closure: ClosureRule::Refuses(CLOSURE_ELSEWHERE),
+        records: RecordRule::refuses("Q020", SemanticPass::OrdinaryTypes),
     },
     // Card `W48-QR-USABLE-RECORDS`, and **the whole of the route-selection
     // change it makes**: a module that declares a record, holds no buffer and
@@ -649,6 +698,7 @@ pub(super) static SOURCE_ROUTES: [SourceRoute; 24] = [
         lower: lower_scalar_calls,
         source_only: true,
         closure: ClosureRule::Refuses(CLOSURE_ELSEWHERE),
+        records: RecordRule::Reads,
     },
     // Card `STD-BUFFER`, selected after the extern route above and before the
     // standard-IO route below. Both neighbours are deliberate:
@@ -699,6 +749,7 @@ pub(super) static SOURCE_ROUTES: [SourceRoute; 24] = [
         },
         source_only: true,
         closure: ClosureRule::Refuses(CLOSURE_ELSEWHERE),
+        records: RecordRule::Reads,
     },
     SourceRoute {
         name: "source.buffer.v1",
@@ -724,6 +775,7 @@ pub(super) static SOURCE_ROUTES: [SourceRoute; 24] = [
         },
         source_only: true,
         closure: ClosureRule::Refuses(CLOSURE_ELSEWHERE),
+        records: RecordRule::Reads,
     },
     // Card `HTTP-QUIRIN-V1`, selected after the buffer route above and **before**
     // both routes it composes. All three neighbours are deliberate, on exactly
@@ -769,6 +821,7 @@ pub(super) static SOURCE_ROUTES: [SourceRoute; 24] = [
         },
         source_only: true,
         closure: ClosureRule::Refuses(CLOSURE_ELSEWHERE),
+        records: RecordRule::refuses("Q090", SemanticPass::StandardHttp),
     },
     // Card `STRING-SLICE`, selected after the buffer route above and before the
     // standard-IO route below. Both neighbours are deliberate, on exactly the
@@ -801,6 +854,7 @@ pub(super) static SOURCE_ROUTES: [SourceRoute; 24] = [
         lower: lower_string,
         source_only: true,
         closure: ClosureRule::Refuses(CLOSURE_ELSEWHERE),
+        records: RecordRule::refuses("Q068", SemanticPass::StandardString),
     },
     // Card `QUIRIN-SOCKET-V1`, selected after the buffer and string routes above
     // and before the standard-IO route below. All three neighbours are
@@ -834,6 +888,7 @@ pub(super) static SOURCE_ROUTES: [SourceRoute; 24] = [
         lower: lower_socket,
         source_only: true,
         closure: ClosureRule::Refuses(CLOSURE_ELSEWHERE),
+        records: RecordRule::refuses("Q080", SemanticPass::StandardSocket),
     },
     // Card `QR-PRINT-ROUTE-MATCHES-DECLARATION`: selected by a `print (` call
     // at a statement head inside a source function body, never by the token
@@ -849,6 +904,7 @@ pub(super) static SOURCE_ROUTES: [SourceRoute; 24] = [
         lower: lower_scalar_calls,
         source_only: true,
         closure: ClosureRule::Refuses(CLOSURE_ELSEWHERE),
+        records: RecordRule::Reads,
     },
     // Card `W48-QR-SCALAR-TYPES`, and the whole of the route-selection change
     // it makes. A module with `std.io` lines and scalar-call syntax reaches the
@@ -883,6 +939,7 @@ pub(super) static SOURCE_ROUTES: [SourceRoute; 24] = [
         },
         source_only: true,
         closure: ClosureRule::Refuses(CLOSURE_ELSEWHERE),
+        records: RecordRule::refuses("Q030", SemanticPass::StandardIo),
     },
     SourceRoute {
         name: "source.scalar-calls.v1",
@@ -890,6 +947,7 @@ pub(super) static SOURCE_ROUTES: [SourceRoute; 24] = [
         lower: lower_scalar_calls,
         source_only: true,
         closure: ClosureRule::Refuses(CLOSURE_ELSEWHERE),
+        records: RecordRule::Reads,
     },
     // The sequential cleanup route (§G02), the one route that reads contract
     // modules, selected when no other route is. Card `W48-QR-SCALAR-TYPES-R2`,
@@ -914,6 +972,7 @@ pub(super) static SOURCE_ROUTES: [SourceRoute; 24] = [
         },
         source_only: false,
         closure: ClosureRule::Refuses(CLOSURE_ELSEWHERE),
+        records: RecordRule::refuses("Q020", SemanticPass::OrdinaryTypes),
     },
 ];
 
@@ -934,7 +993,7 @@ pub(super) fn select(parsed: &SourceProgram) -> (&'static SourceRoute, Selection
 
 #[cfg(test)]
 mod tests {
-    use super::{CLOSURE_ELSEWHERE, ClosureRule, SOURCE_ROUTES, Selection};
+    use super::{CLOSURE_ELSEWHERE, ClosureRule, RecordRule, SOURCE_ROUTES, Selection};
 
     /// The route order the driver's if-chain had at base `1a399e6a1`, by the
     /// name each arm's guard refusal states. Pinned here and in Lean
@@ -1008,6 +1067,67 @@ mod tests {
                 .all(|route| route.closure == ClosureRule::Refuses(CLOSURE_ELSEWHERE))
         );
         assert_eq!(SOURCE_ROUTES[3].closure, SOURCE_ROUTES[4].closure);
+    }
+
+    /// Card `W48-QR-EXTERN-ROUTE-UNREAD-RECORD-DECLARATION`: what a record
+    /// declaration meets on each row, `None` where the row's lowering reads
+    /// every record declaration and `Some(code)` where it refuses one. Pinned
+    /// here and in Lean (`QCore.RouteSelection.driverRecordRules`, row for
+    /// row); an entry added to the table must be added to both.
+    const RECORDS: [Option<&str>; 24] = [
+        Some("Q020"),
+        Some("Q026"),
+        None,
+        Some("Q500"),
+        Some("Q600"),
+        Some("Q600"),
+        None,
+        None,
+        Some("Q043"),
+        Some("Q026"),
+        Some("Q080"),
+        Some("Q058"),
+        Some("Q068"),
+        Some("Q020"),
+        None,
+        None,
+        None,
+        Some("Q090"),
+        Some("Q068"),
+        Some("Q080"),
+        None,
+        Some("Q030"),
+        None,
+        Some("Q020"),
+    ];
+
+    #[test]
+    fn record_rules_follow_the_table() {
+        let rules = SOURCE_ROUTES
+            .iter()
+            .map(|route| match route.records {
+                RecordRule::Reads => None,
+                RecordRule::Refuses { code, .. } => Some(code),
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(rules, RECORDS);
+    }
+
+    /// The buffer route selects every module declaring a record, so no row
+    /// after it is reached by one: the rows below it refuse as a backstop,
+    /// and every row that reads records is a route whose lowering parses
+    /// each declaration (`source_record::record_declarations_admitting_floats`,
+    /// the task route's record table, the field-footprint layout, `std.rc`'s
+    /// record parser).
+    #[test]
+    fn the_buffer_route_selects_every_record_module() {
+        let parsed = qcore_frontend::frontend::parse_source_program(
+            "type F { tag: i32 }\nfn main() -> i32 { return 0; }",
+        )
+        .expect("parses");
+        let (route, _) = super::select(&parsed);
+        assert_eq!(route.name, "source.buffer.v1");
+        assert_eq!(route.records, RecordRule::Reads);
     }
 
     /// The sequential route's selector holds for every module, so first match

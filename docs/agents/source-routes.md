@@ -206,7 +206,16 @@ read. Rule numbers and anchors are stable; backticked paths are repository-relat
     `driver_contract_lowered_only_on_sequential`). Premise (trust boundary
     28): the Rust rows are the Lean `driverTable`'s, in order (pinned by
     `the_table_is_the_pinned_order` and `closure_rules_follow_the_table`),
-    and the selectors are pure.
+    and the selectors are pure. Card
+    W48-QR-EXTERN-ROUTE-UNREAD-RECORD-DECLARATION: each row also carries a
+    record rule (`SourceRoute::records`) — its lowering reads every record
+    type declaration, or the row refuses a module declaring one at its own
+    code (`refuse_unread_records`, after the lowering admitted it, so a
+    refused module keeps its refusal and a record-free module is untouched).
+    **Do not** mark a row as reading records unless its lowering parses and
+    checks every record declaration; a new row states its rule, and refuses unless it does (Lean
+    `record_admitted_only_where_read`, `driver_record_readers`; pinned by
+    `record_rules_follow_the_table`).
 
 <!-- generated:rules:end -->
 
