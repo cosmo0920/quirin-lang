@@ -796,6 +796,7 @@ import QCore.Vectors.RefusedBindingPoisonVectors
 import QCore.Vectors.ReleaseSitePremisesVectors
 import QCore.Vectors.RetentionDescriptorVectors
 import QCore.Vectors.RetentionUndecidedPendingVectors
+import QCore.Vectors.ReturnCallActualsVectors
 import QCore.Vectors.ReturnCastViewVectors
 import QCore.Vectors.ReturnCodeHandOffVectors
 import QCore.Vectors.ReturnCorrelatedWriteVectors
@@ -808,6 +809,7 @@ import QCore.Vectors.SourceReviewForIncrementOrderVectors
 import QCore.Vectors.SourceReviewObservationsVectors
 import QCore.Vectors.SourceReviewStatusWitnessVectors
 import QCore.Vectors.StatementExpressionsVectors
+import QCore.Vectors.StdBufferVectors
 import QCore.Vectors.SubcommandCertificateRouteVectors
 import QCore.Vectors.SwitchConditionalVectors
 import QCore.Vectors.TokenStepAdjacencyVectors

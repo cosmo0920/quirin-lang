@@ -683,4 +683,114 @@ theorem dispatch_and_socket_executable_lowered :
       | .lowered e => some e.name
       | _ => none) = some "source.socket.v1" := rfl
 
+/-! ### What a record declaration meets (card W48-QR-EXTERN-ROUTE-UNREAD-RECORD-DECLARATION)
+
+Each row of `SOURCE_ROUTES` carries a record rule (`SourceRoute::records`):
+the row's lowering reads every record type declaration, or the row refuses a
+module declaring one at the row's own code. The refusal is applied after the
+lowering, to an admitted module only (`refuse_unread_records`), so a module
+the lowering refused keeps its refusal and a module declaring no record is
+untouched. Proved: a module declaring a record is admitted only on a row
+whose rule reads records (`record_admitted_only_where_read`); a module
+declaring none is never moved (`record_free_module_unmoved`); a refused
+lowering is never moved (`refused_lowering_unmoved`); for the driver's rows
+the readers are exactly the field-footprint, the two scoped-task, the two
+record-carrying scalar-call, the `std.rc` and the buffer rows
+(`driver_record_readers`), and the extern route refuses at `Q026`
+(`extern_route_refuses_unread_record`). Premise (trust boundary 28): the
+Rust rules are `driverRecordRules`, row for row (pinned by
+`record_rules_follow_the_table`), and a row marked as reading does parse
+and check every record declaration (its lowering's own record table;
+measured by `compiler/tests/unread_record_declarations.rs`).
+-/
+
+/-- A row's rule for a record declaration. -/
+inductive RecordRule where
+  /-- The row's lowering parses and checks every record declaration. -/
+  | reads
+  /-- The row refuses a module declaring a record, at this code. -/
+  | refuses (code : String)
+  deriving DecidableEq, Repr
+
+/-- The lowering's result, abstracted. -/
+inductive Lowered where
+  | admitted
+  | refused (code : String)
+  deriving DecidableEq, Repr
+
+/-- `refuse_unread_records`: applied after the row's lowering. -/
+def afterLowering (rule : RecordRule) (declaresRecord : Bool) : Lowered → Lowered
+  | .refused code => .refused code
+  | .admitted =>
+    match rule with
+    | .reads => .admitted
+    | .refuses code => if declaresRecord then .refused code else .admitted
+
+/-- **Fail-closed**: a module declaring a record is admitted only on a row
+whose lowering reads records. -/
+theorem record_admitted_only_where_read (rule : RecordRule) (lowered : Lowered)
+    (h : afterLowering rule true lowered = .admitted) : rule = .reads := by
+  cases lowered with
+  | refused code => simp [afterLowering] at h
+  | admitted =>
+    cases rule with
+    | reads => rfl
+    | refuses code => simp [afterLowering] at h
+
+/-- A module declaring no record keeps its lowering's outcome. -/
+theorem record_free_module_unmoved (rule : RecordRule) (lowered : Lowered) :
+    afterLowering rule false lowered = lowered := by
+  cases lowered <;> cases rule <;> simp [afterLowering]
+
+/-- A refusal from the lowering is kept byte for byte. -/
+theorem refused_lowering_unmoved (rule : RecordRule) (declaresRecord : Bool)
+    (code : String) :
+    afterLowering rule declaresRecord (.refused code) = .refused code := rfl
+
+/-- On a refusing row, an admitted module declaring a record is refused at
+the row's own code. -/
+theorem refusing_row_refuses_at_its_code (code : String) :
+    afterLowering (.refuses code) true .admitted = .refused code := rfl
+
+/-- `SOURCE_ROUTES`' record rules, row for row with `driverTable`. The same
+rows are pinned by `source_routes::tests::RECORDS`. -/
+def driverRecordRules : List RecordRule :=
+  [.refuses "Q020", .refuses "Q026", .reads, .refuses "Q500", .refuses "Q600",
+   .refuses "Q600", .reads, .reads, .refuses "Q043", .refuses "Q026",
+   .refuses "Q080", .refuses "Q058", .refuses "Q068", .refuses "Q020", .reads,
+   .reads, .reads, .refuses "Q090", .refuses "Q068", .refuses "Q080", .reads,
+   .refuses "Q030", .reads, .refuses "Q020"]
+
+theorem driver_record_rules_length :
+    driverRecordRules.length = driverTable.length := by decide
+
+/-- The rows whose lowering reads records, by name. -/
+theorem driver_record_readers :
+    ((driverTable.zip driverRecordRules).filter (fun p => p.2 == .reads)).map
+        (fun p => p.1.1) =
+      ["source.bitfield-concurrency.v1", "source.std-io-tasks.v1",
+       "the scoped-task route", "source.scalar-calls.v1", "source.rc.v1",
+       "source.buffer.v1", "source.scalar-calls.v1", "source.scalar-calls.v1"] := by
+  decide
+
+/-- The six rows that admitted a record declaration unread before the card,
+with the code each now refuses at. -/
+theorem driver_formerly_unread_rows :
+    ([8, 9, 10, 11, 12, 13].map fun i =>
+        ((driverTable[i]?).map (·.1), driverRecordRules[i]?)) =
+      [(some "source.std-io-extern.v1", some (.refuses "Q043")),
+       (some "source.extern-call.v1", some (.refuses "Q026")),
+       (some "source.socket.v1", some (.refuses "Q080")),
+       (some "source.event.v1", some (.refuses "Q058")),
+       (some "source.string.v1", some (.refuses "Q068")),
+       (some "source.resource-calls.v1", some (.refuses "Q020"))] := by
+  decide
+
+/-- The finding's vector: `extern_move.qr`, admitted by the extern route's
+lowering, declares a record and is refused at `Q026`. -/
+theorem extern_route_refuses_unread_record :
+    (driverRecordRules[9]?).map (fun rule => afterLowering rule true .admitted) =
+      some (.refused "Q026") := by
+  decide
+
 end QCore.RouteSelection

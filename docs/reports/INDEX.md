@@ -910,6 +910,18 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-79-null-member-copy-test-path](fq-79-null-member-copy-test-path/README.md) | FQ-79: NULL-MEMBER-COPY-TEST-PATH |
 
+| [fq-80-std-buffer-extent-refusal-cost](fq-80-std-buffer-extent-refusal-cost/README.md) | FQ-80: STD-BUFFER-EXTENT-REFUSAL-COST |
+
+| [fq-81-w48-qr-extern-route-unread-record-declar](fq-81-w48-qr-extern-route-unread-record-declar/README.md) | FQ-81 (`W48-QR-EXTERN-ROUTE-UNREAD-RECORD-DECLARATION`): every route reads or refuses a record declaration |
+
+| [fq-82-w48-return-call-decayed-member](fq-82-w48-return-call-decayed-member/README.md) | FQ-82: W48-RETURN-CALL-DECAYED-MEMBER |
+
+| [fq-83-connect-sdk-load-path-dependencies](fq-83-connect-sdk-load-path-dependencies/README.md) | FQ-83: CONNECT-SDK-LOAD-PATH-DEPENDENCIES |
+
+| [fq-84-verifier-host-early-arm-overload](fq-84-verifier-host-early-arm-overload/README.md) | FQ-84: VERIFIER-HOST-EARLY-ARM-OVERLOAD |
+
+| [fq-85-w48-qr-extern-target-width-outcome](fq-85-w48-qr-extern-target-width-outcome/README.md) | FQ-85: a target-width declared outcome needs the recorded target |
+
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
 | [fq10-integration](fq10-integration/README.md) | FQ10-INTEGRATION: FQ-40 to FQ-44 and ABI-TYPEDEF-UNREAD-SHAPE-SHADOWING |
@@ -933,6 +945,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [fq19-integration](fq19-integration/README.md) | FQ19-INTEGRATION: FQ-75, FQ-76, FQ-77, FQ-78 and FQ-79 |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |
+
+| [fq20-integration](fq20-integration/README.md) | FQ20-INTEGRATION: FQ-84, FQ-83, FQ-80, FQ-81, FQ-85 and FQ-82 |
 
 | [fq3-integration](fq3-integration/README.md) | FQ3-INTEGRATION: five named follow-ups (FQ batch 3) |
 

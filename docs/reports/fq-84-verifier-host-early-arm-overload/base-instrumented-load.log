@@ -1,0 +1,30 @@
+rep=0 load1=51.82 exit=0
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 7.87s
+  PROBE elapsed_ms=857 wall_time_ms=40 since_started=Some(39) marker_at_return=false
+rep=1 load1=63.07 exit=0
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 9.18s
+  PROBE elapsed_ms=687 wall_time_ms=40 since_started=Some(38) marker_at_return=false
+rep=2 load1=74.77 exit=0
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 8.53s
+  PROBE elapsed_ms=1023 wall_time_ms=40 since_started=Some(38) marker_at_return=false
+rep=3 load1=80.64 exit=0
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 8.55s
+  PROBE elapsed_ms=1121 wall_time_ms=40 since_started=Some(41) marker_at_return=false
+rep=4 load1=84.67 exit=0
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 7.76s
+  PROBE elapsed_ms=1050 wall_time_ms=40 since_started=Some(38) marker_at_return=false
+rep=5 load1=87.41 exit=0
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 7.36s
+  PROBE elapsed_ms=994 wall_time_ms=40 since_started=Some(39) marker_at_return=false
+rep=6 load1=88.74 exit=0
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 6.67s
+  PROBE elapsed_ms=429 wall_time_ms=40 since_started=Some(40) marker_at_return=false
+rep=7 load1=90.78 exit=0
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 8.19s
+  PROBE elapsed_ms=842 wall_time_ms=40 since_started=Some(40) marker_at_return=false
+rep=8 load1=91.68 exit=0
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 10.08s
+  PROBE elapsed_ms=956 wall_time_ms=40 since_started=Some(39) marker_at_return=false
+rep=9 load1=93.11 exit=0
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 15.14s
+  PROBE elapsed_ms=1221 wall_time_ms=40 since_started=None marker_at_return=false

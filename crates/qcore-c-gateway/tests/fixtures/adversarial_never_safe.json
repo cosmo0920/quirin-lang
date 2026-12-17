@@ -1357,6 +1357,66 @@
         "10o",
         "QCore.PublicationNestedStoreReader"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct fq82 { char name[8]; unsigned um[4]; };\nunsigned subject(struct fq82 *o) { return (unsigned)r_release_code(o->name); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "return-cast-call-released-member-array",
+      "origin": "card FQ-82 (W48-RETURN-CALL-DECAYED-MEMBER)",
+      "reason": "rule 12i's cast form reads only actuals W44 reads at a Borrowed position; a decayed array member at a Released position under a result cast keeps the refusal (W44's custody-position premise).",
+      "rule_refs": [
+        "QCore.ReturnCallActuals"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct fq82 { char name[8]; unsigned um[4]; };\nunsigned subject(struct fq82 *o) { return (unsigned)r_consume_code(o->name); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "return-cast-call-consumed-member-array",
+      "origin": "card FQ-82 (W48-RETURN-CALL-DECAYED-MEMBER)",
+      "reason": "as return-cast-call-released-member-array, at a Consumed position.",
+      "rule_refs": [
+        "QCore.ReturnCallActuals"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct fq82 { char name[8]; unsigned um[4]; };\nunsigned subject(struct fq82 *o) { void *p = q_alloc(); return (unsigned)r_borrow_code(o->name); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "return-cast-call-leak-beside",
+      "origin": "card FQ-82 (W48-RETURN-CALL-DECAYED-MEMBER)",
+      "reason": "the cast form admits the borrowed read of the decayed member, but the produced site p is dropped at the exit; the admission must expose the leak, never certify the body.",
+      "rule_refs": [
+        "QCore.ReturnCallActuals"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct fq82 { char name[8]; unsigned um[4]; };\nunsigned subject(void) { struct fq82 *o = q_alloc(); if (!o) return 0; q_free(o); return (unsigned)r_borrow_code(o->name); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "return-cast-call-freed-root",
+      "origin": "card FQ-82 (W48-RETURN-CALL-DECAYED-MEMBER)",
+      "reason": "the decayed member's root is a tracked local released before the cast return; rule 35's never-bound root premise and W44's second obligation keep the read refused.",
+      "rule_refs": [
+        "QCore.ReturnCallActuals"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",

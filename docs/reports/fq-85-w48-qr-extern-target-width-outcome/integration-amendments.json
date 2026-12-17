@@ -1,0 +1,25 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "W48-QR-EXTERN-TARGET-WIDTH-OUTCOME",
+  "base": "482b74789",
+  "measured_tip": "03b166fad",
+  "profiles": [],
+  "increment_paragraph": "**FQ-85 (`W48-QR-EXTERN-TARGET-WIDTH-OUTCOME`)** (base `482b74789`; [report](../../reports/fq-85-w48-qr-extern-target-width-outcome/README.md)). On the extern route, a `succeeds INTEGER` outcome of an `isize`/`usize` result with no recorded target is now refused at `Q024` for want of the width (`NoRecordedTarget`), where it was carried unchecked; with a record it is range-checked at the recorded width as before, so every declared outcome is checked against its type's range or refused. The Rust checker now agrees with `QCore.ScalarPositions.outcomeAdmitted` (`fits`), which already refused it; the module gains `outcomeAdmitted_in_range`, `outcomeAdmitted_no_target` and the 14-row `outcomeAgreement` table, replayed through the checker by `lean_outcome_vectors_match_the_checker`, with negative, positive and range controls in `scalar_extern_values.rs`. Census: no tracked `.qr`/`.qrlib` fixture declares a target-width outcome, so no fixture, verdict, lock or pin moves. Retires `W48-QR-EXTERN-TARGET-WIDTH-OUTCOME`; registers `W48-QR-EXTERN-TARGET-WIDTH-ARGUMENT-LITERAL`.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "W48-QR-EXTERN-TARGET-WIDTH-OUTCOME",
+      "operation": "retire",
+      "why": "Discharged by FQ-85. crates/qcore-core/src/extern_call.rs no longer carries an isize/usize declared outcome unchecked without a recorded target: it takes the shared ValueTyping::range path, which refuses it at Q024 (ValueRefusal::NoRecordedTarget) and range-checks it at the recorded width otherwise. Lean: QCore.ScalarPositions outcomeAdmitted_in_range, outcomeAdmitted_no_target and outcomeAgreement_holds (AuditScalarPositions.lean), bound by compiler/tests/scalar_extern_values.rs lean_outcome_vectors_match_the_checker; controls a_target_width_outcome_needs_the_recorded_target. Census: no tracked .qr/.qrlib fixture declares a target-width outcome; nothing moved.",
+      "source": "docs/reports/fq-85-w48-qr-extern-target-width-outcome/README.md"
+    },
+    {
+      "id": "W48-QR-EXTERN-TARGET-WIDTH-ARGUMENT-LITERAL",
+      "operation": "register",
+      "title": "Range-check an integer literal at an isize/usize extern parameter with no recorded target",
+      "text": "FQ-85 observed that crates/qcore-core/src/extern_call.rs, at (ExternArgument::Data(literal), CallParameter::Data(abi)), skips the range check of a literal argument at an isize/usize parameter when no recorded target is supplied, so a literal such as `qcore_extern_alloc(16)` (or a negative one) reaches the emitted C unchecked and C's implicit conversion fixes its value. Unlike the declared outcome (FQ-85), this position is used by tracked fixtures: `size: usize` parameters with literal arguments appear in at least 20 tracked .qr files under compiler/tests/fixtures/ and examples/, none of which is compiled with a recorded target. DISCHARGE: after a census of the tracked extern fixtures, check such a literal against the range shared by every supported pointer width (32 and 64; refusing outside it for want of the width) or refuse it without a record, with Lean parity in QCore.ScalarPositions and controls; state every fixture that moves.",
+      "source": "docs/reports/fq-85-w48-qr-extern-target-width-outcome/README.md",
+      "recorded_by": "FQ-85"
+    }
+  ]
+}

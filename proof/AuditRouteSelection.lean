@@ -34,7 +34,16 @@ table is the if-chain in table order; the contract guard refuses exactly the
 source-only entries of the table selection reads, so an added entry is
 guarded; a contract module is lowered only on the sequential route and a
 closure only on the two scoped-task routes. The Rust rows are pinned to
-`driverTable` by `source_routes::tests` (trust boundary 28). -/
+`driverTable` by `source_routes::tests` (trust boundary 28).
+
+Card **W48-QR-EXTERN-ROUTE-UNREAD-RECORD-DECLARATION**
+(`SourceRoute::records`, applied after the lowering by
+`refuse_unread_records`): a module declaring a record type is admitted only
+on a row whose lowering reads records; a module declaring none, and a module
+the lowering refused, keep their outcome; the driver's readers are named, and
+the six rows that admitted a declaration unread refuse at their own codes.
+The Rust rules are pinned to `driverRecordRules` by
+`record_rules_follow_the_table` (trust boundary 28). -/
 
 #print axioms QCore.RouteSelection.test_holds_only_at_a_head
 #print axioms QCore.RouteSelection.mem_windows
@@ -74,3 +83,11 @@ closure only on the two scoped-task routes. The Rust rows are pinned to
 #print axioms QCore.RouteSelection.dispatch_and_socket_contract_names_socket
 #print axioms QCore.RouteSelection.restated_list_named_event
 #print axioms QCore.RouteSelection.dispatch_and_socket_executable_lowered
+#print axioms QCore.RouteSelection.record_admitted_only_where_read
+#print axioms QCore.RouteSelection.record_free_module_unmoved
+#print axioms QCore.RouteSelection.refused_lowering_unmoved
+#print axioms QCore.RouteSelection.refusing_row_refuses_at_its_code
+#print axioms QCore.RouteSelection.driver_record_rules_length
+#print axioms QCore.RouteSelection.driver_record_readers
+#print axioms QCore.RouteSelection.driver_formerly_unread_rows
+#print axioms QCore.RouteSelection.extern_route_refuses_unread_record

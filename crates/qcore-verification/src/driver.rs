@@ -1813,6 +1813,46 @@ fn compile_elaborated_source(
         ranges,
         target,
     })
+    .and_then(|module| refuse_unread_records(module, route, parsed, ranges))
+}
+
+/// Card `W48-QR-EXTERN-ROUTE-UNREAD-RECORD-DECLARATION`: a route that models
+/// no record type (`SourceRoute::records`) refuses a module declaring one, at
+/// its own code, one diagnostic per declaration, rather than admitting the
+/// declaration unread. Applied to an admitted module only, so a module the
+/// route refused keeps its refusal byte for byte; a module declaring no
+/// record is returned unchanged.
+fn refuse_unread_records(
+    module: CompiledModule,
+    route: &source_routes::SourceRoute,
+    parsed: &SourceProgram,
+    ranges: &[FileRange],
+) -> Result<CompiledModule, Vec<FileDiagnostic>> {
+    let source_routes::RecordRule::Refuses { code, pass } = route.records else {
+        return Ok(module);
+    };
+    let refusals = parsed
+        .declarations
+        .iter()
+        .filter(|declaration| declaration.value.kind == DeclarationKind::Record)
+        .map(|declaration| {
+            map_raw_diagnostic(
+                code,
+                pass,
+                declaration.span,
+                format!(
+                    "`{}` models no record type; the record `{}` is declared but this route never reads it, so it is refused rather than admitted unread (W48-QR-EXTERN-ROUTE-UNREAD-RECORD-DECLARATION)",
+                    route.name, declaration.value.name
+                ),
+                ranges,
+            )
+        })
+        .collect::<Vec<_>>();
+    if refusals.is_empty() {
+        Ok(module)
+    } else {
+        Err(refusals)
+    }
 }
 
 /// Card `W48-QR-SCALAR-TYPES-R2`, item 0 (`W48-SEQUENTIAL-UNCHECKED-PARAMETER-TYPES`).

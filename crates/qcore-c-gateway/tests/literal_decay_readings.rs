@@ -26,6 +26,13 @@
 //!   nested `.` member; `rd_kafka_mock_cluster_io_set_event`'s
 //!   `rd_assert(!*"...")` in its glibc expansion, its `if` form and a plain
 //!   condition;
+//! * **card FQ-82** (`W48-RETURN-CALL-DECAYED-MEMBER`, rule 12i's cast form):
+//!   the same actuals at a whole-call return under a result cast, the
+//!   follow-up's own `XXH32_digest_endian` shape with a two-level typedef
+//!   element, and its controls (a custody position, an uncontracted or
+//!   locally defined callee, an owned result, a pointer element and a bound
+//!   root under a cast keep the refusal; a leak beside the cast return is
+//!   still reported);
 //! * **refusing:** a pointer-element, a two-dimensional and a custody-taking
 //!   decayed actual, a decayed member of a bound root, a subscripted literal
 //!   and a literal store keep the refusal, and a leak beside a literal read is
@@ -67,6 +74,21 @@ contract {
     ensures normal resource_consumed(p, nonnull);
     ensures normal resource_return_none();
 };
+
+extern fn sl_keep(p: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_consumed(p, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn sl_copy(p: ptr<const, u8>, n: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(p);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_return_owned(nullable);
+};
 "#;
 
 const DECLARATIONS: &str = "\
@@ -75,7 +97,7 @@ void *malloc(size_t size); void free(void *ptr); \
 extern void __assert_fail (const char *__assertion, const char *__file, \
 unsigned int __line, const char *__function) __attribute__ ((__noreturn__)); \
 int sl_read(const void *p, int n); \
-void sl_take(void *p);\n\
+void sl_take(void *p); int sl_keep(void *p); void *sl_copy(const void *p, int n);\n\
 #define NULL ((void *)0)\n";
 
 const INDIRECT: &str = "indirect memory access is outside the resource projection";
@@ -263,6 +285,120 @@ fn a_leak_beside_a_literal_read_is_still_reported() {
     }
     let outcome = analyze(
         "int f(void) {\n void *p = malloc(4);\n if (!*\"lit\") return 1;\n free(p);\n return 0;\n}",
+    );
+    assert_eq!(outcome, Outcome::Unsafe);
+}
+
+/// Card FQ-82: a record with a scalar array member spelled through two
+/// typedefs (glibc's `uint32_t` is `__uint32_t`, an `unsigned int`), a plain
+/// `unsigned` array and a `char` array.
+const FQ82_RECORD: &str = "typedef unsigned int sl_u32_base; typedef sl_u32_base sl_u32;\n\
+     struct st { sl_u32 v; sl_u32 mem32[4]; sl_u32 memsize; unsigned um[4]; char name[8]; };\n";
+
+fn fq82(body: &str) -> Outcome {
+    analyze(&format!("{FQ82_RECORD}{body}"))
+}
+
+/// Card FQ-82: rule 12i's cast form reads a decayed scalar array member (and
+/// every other actual W44 reads at a `Borrowed` position) at a whole-call
+/// return under a result cast, as the uncast return and the statement read
+/// it. At the base each cast row was `Unknown` with the gate's refusal.
+#[test]
+fn fq82_a_decayed_member_under_a_result_cast_is_read() {
+    if !clang_available() {
+        return;
+    }
+    for (label, body) in [
+        (
+            "a plain scalar array member under an integer cast",
+            "unsigned f(const struct st *s) {\n return (unsigned)sl_read(s->um, 1);\n}",
+        ),
+        (
+            "a two-level typedef element under a typedef cast, beside a cast actual",
+            "sl_u32 f(const struct st *s) {\n return (sl_u32)sl_read(s->mem32, (int)s->memsize);\n}",
+        ),
+        (
+            "a char array member under two casts, parenthesised",
+            "int f(const struct st *s) {\n return ((int)(unsigned)sl_read(s->name, 1));\n}",
+        ),
+        (
+            "rule 14c's spelled element address under a cast",
+            "unsigned f(const struct st *s) {\n return (unsigned)sl_read(&s->um[0], 1);\n}",
+        ),
+    ] {
+        assert_eq!(fq82(body), Outcome::Safe, "{label}");
+    }
+}
+
+/// Card FQ-82: the follow-up's own shape, `XXH32_digest_endian`'s whole-call
+/// return of a decayed two-level typedef element to a borrowed-only callee
+/// (`XXH32_finalize`'s declaration in `lz4_stream.qv` is borrowed-only), is
+/// read without a cast as with one.
+#[test]
+fn fq82_the_xxh32_digest_endian_shape_is_read_with_and_without_a_cast() {
+    if !clang_available() {
+        return;
+    }
+    let uncast = fq82(
+        "sl_u32 f(const struct st *s) {\n sl_u32 h32;\n h32 = s->v + 5u;\n \
+         return sl_read(s->mem32, (int)s->memsize);\n}",
+    );
+    assert_eq!(uncast, Outcome::Safe);
+    let cast = fq82(
+        "sl_u32 f(const struct st *s) {\n sl_u32 h32;\n h32 = s->v + 5u;\n \
+         return (sl_u32)sl_read(s->mem32, (int)s->memsize);\n}",
+    );
+    assert_eq!(cast, Outcome::Safe);
+}
+
+/// Card FQ-82: what the cast form does not read keeps the refusal.
+#[test]
+fn fq82_the_cast_form_keeps_every_other_refusal() {
+    if !clang_available() {
+        return;
+    }
+    // A custody-taking position is never read.
+    let custody = fq82("unsigned f(struct st *s) {\n return (unsigned)sl_keep(s->name);\n}");
+    assert_ne!(custody, Outcome::Safe, "{custody:?}");
+    // An uncontracted callee.
+    let uncontracted = fq82(
+        "int g(const void *p, int n);\n unsigned f(const struct st *s) {\n \
+         return (unsigned)g(s->um, 1);\n}",
+    );
+    assert!(refused_with(&uncontracted, INDIRECT), "{uncontracted:?}");
+    // A callee defined in the unit (B01's externally-declared premise).
+    let local = fq82(
+        "static int h(const void *p, int n) { (void)p; return n; }\n \
+         unsigned f(const struct st *s) {\n return (unsigned)h(s->um, 1);\n}",
+    );
+    assert_ne!(local, Outcome::Safe, "{local:?}");
+    // An owned result under a cast is not the cast form's.
+    let owned = fq82("char *f(const struct st *s) {\n return (char *)sl_copy(s->um, 1);\n}");
+    assert_ne!(owned, Outcome::Safe, "{owned:?}");
+    // A pointer element is not rule 35's.
+    let pointers = analyze(
+        "struct q { char *names[4]; };\n\
+         unsigned f(struct q *s) {\n return (unsigned)sl_read(s->names, 1);\n}",
+    );
+    assert!(refused_with(&pointers, INDIRECT), "{pointers:?}");
+    // A decayed member of a root the body binds and releases.
+    let bound = fq82(
+        "int f(void) {\n struct st *s = malloc(sizeof *s);\n if (!s) return 0;\n free(s);\n \
+         return (int)sl_read(s->name, 1);\n}",
+    );
+    assert_ne!(bound, Outcome::Safe, "{bound:?}");
+}
+
+/// Card FQ-82: the admission exposes a leak beside the cast return; it is
+/// reported, not hidden.
+#[test]
+fn fq82_a_leak_beside_a_cast_return_is_reported() {
+    if !clang_available() {
+        return;
+    }
+    let outcome = fq82(
+        "unsigned f(const struct st *s) {\n void *p = malloc(4);\n \
+         if (!p) return 0;\n return (unsigned)sl_read(s->um, 1);\n}",
     );
     assert_eq!(outcome, Outcome::Unsafe);
 }

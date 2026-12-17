@@ -260,6 +260,79 @@ fn dependency_keys_name_contract_crates_only() {
     }
 }
 
+/// Card FQ-83 (CONNECT-SDK-LOAD-PATH-DEPENDENCIES): `check` and `load-path`
+/// name each module that states a contract dependency, which `load-path`
+/// does not record, and the `quirin-audit plugin views --write` step that
+/// does; a crate without one gets no reminder. The providers conformance
+/// test `sdk_load_path_dependencies` runs the core side.
+#[test]
+fn check_and_load_path_name_the_modules_whose_dependencies_need_views_write() {
+    let root = scratch("dependency-reminder");
+    let plain = root.join("quirin-provider-plain");
+    let linker = root.join("quirin-provider-linker");
+    template::instantiate(&plain, "quirin-provider-plain").unwrap();
+    template::instantiate(&linker, "quirin-provider-linker").unwrap();
+    fs::write(
+        linker.join("contracts/linker/linked.qv"),
+        "module contract;\n\nextern fn linker_calloc(count: usize, size: usize) -> ptr<mut, u8>\n\
+         contract {\n    requires resource_contract_v1;\n    requires linkage_contract_v1;\n    \
+         quant #link libc::calloc;\n    ensures normal resource_return_owned(nullable);\n};\n",
+    )
+    .unwrap();
+    let run = |arguments: &[&str]| {
+        let output = Command::new(env!("CARGO_BIN_EXE_quirin-plugin"))
+            .args(arguments)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        String::from_utf8(output.stdout).unwrap()
+    };
+    let checked = run(&["check", plain.to_str().unwrap(), linker.to_str().unwrap()]);
+    assert!(
+        checked.contains(
+            "quirin-provider-linker: 1 module(s) state contract dependencies (linker/linked.qv)"
+        ),
+        "{checked}"
+    );
+    assert!(
+        checked.contains("quirin-audit plugin views --load-path USER.json --write"),
+        "{checked}"
+    );
+    assert!(
+        !checked.contains("quirin-provider-plain: 1 module(s) state"),
+        "{checked}"
+    );
+    let output = root.join("user-load-path.json");
+    let written = run(&[
+        "load-path",
+        "--extends",
+        "contract-load-path.json",
+        "--output",
+        output.to_str().unwrap(),
+        plain.to_str().unwrap(),
+        linker.to_str().unwrap(),
+    ]);
+    assert!(
+        written.contains(&format!(
+            "quirin-provider-linker: 1 module(s) state contract dependencies (linker/linked.qv); \
+             `quirin-plugin load-path` does not record them: run `quirin-audit plugin views \
+             --load-path {} --write`",
+            output.display()
+        )),
+        "{written}"
+    );
+    assert_eq!(
+        written.matches("state contract dependencies").count(),
+        1,
+        "{written}"
+    );
+    let manifest: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&output).unwrap()).unwrap();
+    for record in manifest["crates"].as_array().unwrap() {
+        assert!(record.get("contract_dependencies").is_none(), "{record}");
+    }
+}
+
 #[test]
 fn a_new_crate_from_the_template_is_a_valid_crate_held_for_review() {
     let root = scratch("template");

@@ -136,6 +136,57 @@ use crate::typed_errors::{Effect, EffectRow};
 /// integer literal it cannot render exactly.
 pub const MAX_EXTENT: u32 = 4096;
 
+/// Whether a declared extent is one this route models: `1..=MAX_EXTENT`.
+///
+/// Card `FQ-80` (`STD-BUFFER-EXTENT-REFUSAL-COST`): the one statement of the
+/// range, read by [`refused_extents`] (the early gate) and by the stepper's own
+/// `Acquire` arm, so the two cannot disagree. `QCore.StdBuffer.admitsExtent` is
+/// its Lean model, bound by `std_buffer_extent_gate.vectors.json`.
+#[must_use]
+pub fn admits_extent(extent: u32) -> bool {
+    (1..=MAX_EXTENT).contains(&extent)
+}
+
+/// Every acquisition whose extent [`admits_extent`] refuses, at **any** depth
+/// of `events`, as the `Q053` refusal the stepper would record for it.
+///
+/// Card `FQ-80` (`STD-BUFFER-EXTENT-REFUSAL-COST`). The value half used to
+/// record `ExtentOutOfRange` and then materialise the refused extent's bytes
+/// anyway — `vec![0; extent]`, up to `i32::MAX` bytes from source and
+/// `u32::MAX` from a constructed program — and to clone them again at a record
+/// construction, a field move or a composed borrow. This scan is the gate both
+/// checkers run **before** the value half, so a refused extent is refused
+/// without any byte storage being paid. It reads each written event once: a
+/// `for` body is scanned, never unrolled, so its cost is independent of the
+/// iteration count (`QCore.StdBuffer.the_gate_ignores_the_iteration_count`).
+///
+/// A nested refusal is attributed to the top-level statement that contains
+/// it, exactly as the value walk attributes a body's refusals.
+#[must_use]
+pub fn refused_extents(events: &[BufferEvent]) -> Vec<BufferError> {
+    let mut refused = Vec::new();
+    for (position, event) in events.iter().enumerate() {
+        refused_extents_at(event, position, &mut refused);
+    }
+    refused
+}
+
+/// [`refused_extents`] for one top-level event, attributed to `index`; the
+/// composed string route calls it for each embedded buffer statement.
+pub fn refused_extents_at(event: &BufferEvent, index: usize, refused: &mut Vec<BufferError>) {
+    if let BufferEvent::Acquire { extent, .. } = event
+        && !admits_extent(*extent)
+    {
+        refused.push(BufferError::ExtentOutOfRange {
+            event: index,
+            extent: i64::from(*extent),
+        });
+    }
+    for inner in event.body() {
+        refused_extents_at(inner, index, refused);
+    }
+}
+
 /// The resource-type name this route's acquisitions carry in the ownership
 /// ledger. One shape, so a certificate reader can tell this route's resources
 /// from any other model's.
@@ -2704,7 +2755,8 @@ impl BufferEvaluation {
                 Err(error) => step.errors.push(error),
             },
             BufferEvent::Acquire { name, extent } => {
-                if *extent == 0 || *extent > MAX_EXTENT {
+                let admitted = admits_extent(*extent);
+                if !admitted {
                     step.errors.push(BufferError::ExtentOutOfRange {
                         event: index,
                         extent: i64::from(*extent),
@@ -2722,8 +2774,21 @@ impl BufferEvaluation {
                 // exactly this reason: a `malloc` would leave the bytes
                 // indeterminate, so a read before a write would be undefined
                 // behaviour natively and unpredictable in the reference.
-                self.contents
-                    .insert(name.clone(), vec![0u8; *extent as usize]);
+                //
+                // Card `FQ-80`: only an **admitted** extent is materialised. A
+                // refused one keeps its name and extent (for the reason above)
+                // but no bytes, so the refusal costs nothing in proportion to
+                // the extent it refuses. Both checkers already refuse such a
+                // program before this stepper runs (`refused_extents`); this
+                // is the stepper's own bound for a caller that did not. Every
+                // byte access below reads or writes through `get`/`get_mut`,
+                // so an empty vector answers "no byte" rather than panicking.
+                let bytes = if admitted {
+                    vec![0u8; *extent as usize]
+                } else {
+                    Vec::new()
+                };
+                self.contents.insert(name.clone(), bytes);
                 step.acquisition = Some((name.clone(), *extent));
             }
             BufferEvent::Store {
@@ -2757,8 +2822,12 @@ impl BufferEvaluation {
                             });
                             return step;
                         };
-                        if let Some(bytes) = self.contents.get_mut(&owner) {
-                            bytes[at] = byte;
+                        if let Some(slot) = self
+                            .contents
+                            .get_mut(&owner)
+                            .and_then(|bytes| bytes.get_mut(at))
+                        {
+                            *slot = byte;
                         }
                         step.access = Some(BufferAccess {
                             event: index,
@@ -2941,7 +3010,10 @@ impl BufferEvaluation {
                         return step;
                     }
                 };
-                let length = i32::try_from(extent).expect("an extent is bounded by MAX_EXTENT");
+                // Exact for every admitted extent (`MAX_EXTENT` is far inside
+                // `i32`). Card `FQ-80`: saturating rather than `expect` for a
+                // refused extent a caller stepped past the early gate with.
+                let length = i32::try_from(extent).unwrap_or(i32::MAX);
                 if low < 0 || high < low || high > length {
                     step.errors.push(BufferError::Lend {
                         event: index,
@@ -3442,12 +3514,13 @@ impl BufferEvaluation {
                             });
                             return step;
                         };
-                        if let Some(owned) = self
+                        if let Some(slot) = self
                             .owned_fields
                             .get_mut(record)
                             .and_then(|fields| fields.get_mut(path))
+                            .and_then(|owned| owned.contents.get_mut(at))
                         {
-                            owned.contents[at] = byte;
+                            *slot = byte;
                         }
                         step.access = Some(BufferAccess {
                             event: index,
@@ -4331,6 +4404,21 @@ pub fn check_buffer_program_for_target(
     // `the_one_pass_peak_is_the_number_a_full_prefix_scan_gives`, and 0.39 s at
     // the same bound. It is what makes the absolute ceiling defensible at 4096.
     let peak_live_bytes = ownership::peak_live_axis(&operations, BYTE_AXIS);
+
+    // --- Half one-and-a-half: the extents, refused before any byte is paid
+    // (card `FQ-80`, `STD-BUFFER-EXTENT-REFUSAL-COST`). ---
+    //
+    // The value half materialises every acquisition's bytes and clones them at
+    // a record construction or a field move, so an extent outside
+    // `1..=MAX_EXTENT` is refused here, at any depth, before it runs. The
+    // custody and window refusals above are kept beside it; the value half's
+    // own diagnostics are not computed for a program already refused at
+    // `Q053` (`QCore.StdBuffer.a_refused_extent_closes_the_gate`).
+    let refused = refused_extents(&program.events);
+    if !refused.is_empty() {
+        errors.extend(refused);
+        return Err(errors);
+    }
 
     // --- Half two: the values. ---
     let mut run = BufferRun::new(BufferEvaluation {

@@ -1,0 +1,16 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-80",
+ "base": "892c0d37b",
+ "measured_tip": "ee0a327b0",
+ "increment_paragraph": "**FQ-80 STD-BUFFER-EXTENT-REFUSAL-COST** (2026-12-17; base `892c0d37b`). An extent outside `1..=MAX_EXTENT` is now refused before any byte storage is materialised, on the standalone buffer route and on the composed string/buffer route, at any depth. Before, the value half recorded `ExtentOutOfRange` and then allocated `vec![0; extent]` anyway, and cloned it again at a record construction, a field move or a composed borrow. Measured at base, `bytes(2147483647)` moved through a record took 1.28 s and a composed whole-extent borrow 1.44 s before the same refusal; at the tip both take about 3 ms. `std_buffer::refused_extents` scans every acquisition once, reading a `for` body without unrolling it. `check_buffer_program_for_target` runs it after the custody half and before the value half, and `check_string_program_for_target` runs it over its embedded buffer statements. The stepper itself now materialises only admitted extents, so a caller that skips the gate neither allocates nor panics. `QCore.StdBuffer` gains the gate model `extentGate` with five audited theorems. The main ones are `a_refused_extent_closes_the_gate` (a refused extent at any depth closes the gate) and `the_gate_ignores_the_iteration_count`. A 15-row `decision-vectors/1` file binds `admitsExtent` and the nested gate to Rust. No verdict moves: every program refused at base is refused at the same code with the same extent message. Two refused programs lose a secondary diagnostic the value half computed over the refused buffer. The follow-up is retired; no new follow-up is registered. ([report](../../reports/fq-80-std-buffer-extent-refusal-cost/README.md))",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "STD-BUFFER-EXTENT-REFUSAL-COST",
+   "operation": "retire",
+   "source": "docs/reports/fq-80-std-buffer-extent-refusal-cost/README.md",
+   "why": "DISCHARGED by FQ-80: std_buffer::refused_extents (admits_extent, 1..=MAX_EXTENT) scans every acquisition at any depth, reading a for body once without unrolling it, and runs before the value half in check_buffer_program_for_target and, over embedded buffer statements, in check_string_program_for_target, so a refused extent is refused (Q053 / Q077, same message) before any byte storage is materialised or cloned. BufferEvaluation::apply materialises only admitted extents (refused: empty vector; Store/FieldStore through get_mut; lend length saturating), so a caller that skips the gate neither allocates nor panics. Measured at base 892c0d37b: bytes(2147483647) through a record 1.28 s, composed whole-extent borrow 1.44 s; tip about 3 ms (probes.json). Lean QCore.StdBuffer extentGate with audited theorems a_refused_extent_closes_the_gate, an_open_gate_bounds_every_declared_extent, a_body_extent_is_scanned, the_gate_ignores_the_iteration_count, gateTopAndLoop_exact, bound by std_buffer_extent_gate.vectors.json (6 + 9 rows; std_buffer_extent_gate_vectors_match_lean). Controls in compiler/tests/std_buffer_extent_gate.rs (10 tests: both routes, nested, positive controls at MAX_EXTENT, stepper bound at u32::MAX). No verdict moves; two refused programs drop a secondary value-half diagnostic."
+  }
+ ]
+}
