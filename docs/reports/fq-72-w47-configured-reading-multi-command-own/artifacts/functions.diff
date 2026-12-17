@@ -1,0 +1,7 @@
+--- base.functions
++++ tip.functions
+@@ -33439,0 +33440,2 @@
++edge sampling_tail_bench_reconcile -> plugins/processor_sampling/sampling_tail.c::reconcile_and_create_ctrace_legacy Direct Keep
++edge sampling_tail_bench_reconcile -> plugins/processor_sampling/sampling_tail.c::reconcile_and_create_ctrace_optimized Direct Keep
+@@ -50585,0 +50588 @@
++function sampling_tail_bench_reconcile

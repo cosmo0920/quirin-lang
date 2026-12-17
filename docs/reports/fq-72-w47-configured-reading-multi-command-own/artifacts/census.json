@@ -1,0 +1,35 @@
+{
+ "changed_top_level_keys": {
+  "edges": {
+   "base": 39788,
+   "tip": 39790
+  },
+  "functions": {
+   "base": 12836,
+   "tip": 12837
+  }
+ },
+ "control_equals_base": true,
+ "export": "quirin-audit prepare output private/fb-1a9b0d532 (Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e)",
+ "readings": {
+  "base": {
+   "bytes": 1111558,
+   "exit": 0,
+   "functions_sha256": "244c45aaad62d14908907c41b9bc8d9f6e36783ede450e963c7d305d79e0043b",
+   "sha256": "e673862b3c95c9d1fd43474d5b4c6591602bca65edd2052dabc015176e284a9b"
+  },
+  "control": {
+   "bytes": 1111558,
+   "exit": 0,
+   "functions_sha256": "244c45aaad62d14908907c41b9bc8d9f6e36783ede450e963c7d305d79e0043b",
+   "sha256": "e673862b3c95c9d1fd43474d5b4c6591602bca65edd2052dabc015176e284a9b"
+  },
+  "tip": {
+   "bytes": 1111558,
+   "exit": 0,
+   "functions_sha256": "b2dd57a92358072ceb86bf8a88bd871b18481481e2ae2f88822961ed3642d73f",
+   "sha256": "075c51d214459c615c970361efd6bc1b2d0aeb41c5262051326b95da19148333"
+  }
+ },
+ "sites_equal": true
+}
