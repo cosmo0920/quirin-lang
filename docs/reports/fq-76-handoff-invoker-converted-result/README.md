@@ -136,4 +136,29 @@ Nothing changes under any `src/` except a `#[cfg(test)]` module.
 
 ## Gate
 
-See the hand-back table, filled from `private/gate` after the scoped gate.
+The scoped gate was run at `ff4a7a7ec` with `sh private/toolchain/env.sh python3
+scripts/gate_scope.py --base 892c0d37b --out private/gate`. The rust-suite step
+never started. It waited about an hour in the shared audit-admission queue
+(position 2, behind another worktree's rust-suite, which was itself waiting
+on a running audit), so the card stopped the gate as its brief directs.
+
+| Step | Exit | Counts / log |
+| --- | --- | --- |
+| submodules | 0 | `private/gate/submodules.log` |
+| fmt | 0 | `private/gate/fmt.log` |
+| clippy | 0 | `private/gate/clippy.log` |
+| lean (whole audit run: `proof/` roots changed) | 0 | 695 Lean audits passed, `private/gate/lean.log` |
+| python | 0 | 938 tests OK, `private/gate/python.log` |
+| rust-suite | not run | stopped while queued, `private/gate/rust-suite.log` |
+
+Targeted Rust tests outside the gate, in the build lane at the
+implementation tree (`private/fq76/rust.log`, exit 0):
+`qcore-c-gateway --lib handoff_branch` (5 passed, including
+`site_admission_vectors_hold`), `--test adversarial_never_safe` (6 passed,
+including `adversarial_corpus_never_safe_default_pipeline` and
+`safe_by_design_pins_are_safe`), and `--test return_code_handoff`
+(7 passed). The scoped Lean build (`gate_lean.py`, three modules, two
+audits) exited 0 (`private/fq76/lean.log`). Other checks:
+`gen_decision_vectors.py --check` (55 files) passed, the LLP64 scan
+counted 0, `check_report_hygiene.py` passed, and
+`apply_amendments.py --check` exited 0.
