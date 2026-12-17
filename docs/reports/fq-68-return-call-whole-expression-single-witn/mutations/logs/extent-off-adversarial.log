@@ -1,0 +1,727 @@
+
+running 6 tests
+test self_check_rejects_safe_in_allowed_verdicts ... ok
+test self_check_open_finding_fixed_triggers_marker_removal ... ok
+test self_check_mutation_safe_verdict_fails_harness ... ok
+test rule_entry_points_registry_and_unit_probes ... ok
+test safe_by_design_pins_are_safe ... ok
+test adversarial_corpus_never_safe_default_pipeline ... FAILED
+
+failures:
+
+---- adversarial_corpus_never_safe_default_pipeline stdout ----
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] atomic-indirect-scalar-store: status=enforced verdict=Unknown diagnostics=["Unsupported { description: \"store through `*a` without an out-parameter contract\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] out-slot-char-store-poisons-frame: status=enforced verdict=Unknown diagnostics=["Unsupported { description: \"owned result of resource API `q_alloc` stored through `*buf` without an out-parameter contract\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] file-scope-scalar-read-into-local: status=enforced verdict=Unknown diagnostics=["UnknownAlias { variable: \"g\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] file-scope-pointer-read-into-local: status=enforced verdict=Unknown diagnostics=["UnknownAlias { variable: \"g\" }", "UnknownAlias { variable: \"p\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] cursor-uncontracted-call-arg: status=enforced verdict=Unknown diagnostics=["UnknownAlias { variable: \"s\" }", "Unsupported { description: \"call to uncontracted function `u`\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] cursor-stepped-custody-release: status=enforced verdict=Unknown diagnostics=["UnknownAlias { variable: \"p\" }", "UnknownAlias { variable: \"s\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] cursor-indirect-fnptr-call-arg: status=enforced verdict=Unknown diagnostics=["Unsupported { description: \"call to uncontracted function `fn`\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] cursor-address-taken: status=enforced verdict=Unknown diagnostics=["UnknownAlias { variable: \"s\" }", "Unsupported { description: \"unsupported assignment expression\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] cursor-mutable-pointee-step-return: status=enforced verdict=Unknown diagnostics=["UnknownAlias { variable: \"p\" }", "UnknownAlias { variable: \"s\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] stack-local-interior-return: status=enforced verdict=Unknown diagnostics=["Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] multi-formal-join-derived-return: status=enforced verdict=Unknown diagnostics=["UnknownAlias { variable: \"b\" }", "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] bound-untracked-multi-hop-addr: status=enforced verdict=Unknown diagnostics=["Unsupported { description: \"indirect memory access is outside the resource projection\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] bound-untracked-tracked-root-store: status=enforced verdict=Unsafe diagnostics=["Leak { acquisition_line: 13 }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] void-cast-ptr-local-addr: status=enforced verdict=Unknown diagnostics=["UnknownAlias { variable: \"p\" }", "Unsupported { description: \"call has an unmodeled formal address or borrowed expression\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] void-cast-descriptor-addr: status=enforced verdict=Unknown diagnostics=["UnknownAlias { variable: \"fd\" }", "Unsupported { description: \"call has an unmodeled formal address or borrowed expression\" }", "Unsupported { description: \"nullable resource `fd` used by a non-null contract\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] void-cast-scalar-custody-pos: status=enforced verdict=Unknown diagnostics=["Unsupported { description: \"arguments do not match resource contract for `q_consume`\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] volatile-member-access: status=enforced verdict=Unknown diagnostics=["Unsupported { description: \"indirect memory access is outside the resource projection\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] tls-written-before-read: status=enforced verdict=Unknown diagnostics=["UnknownAlias { variable: \"p\" }", "UnknownAlias { variable: \"x\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: relational_post.qcore: outdated extension (contract mode); use .qv
+[adversarial] relational-untested-call: status=enforced verdict=Unknown diagnostics=["Unsupported { description: \"call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: relational_post.qcore: outdated extension (contract mode); use .qv
+[adversarial] relational-static-status-witness: status=enforced verdict=Unknown diagnostics=["UnknownAlias { variable: \"l\" }", "Unsupported { description: \"call to `rp_open_list` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)\" }", "Unsupported { description: \"call to uncontracted function `other`\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: relational_post.qcore: outdated extension (contract mode); use .qv
+[adversarial] relational-loop-rewritten-status: status=enforced verdict=Unknown diagnostics=["UnknownAlias { variable: \"l\" }", "Unsupported { description: \"call to `rp_open_list` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)\" }", "Unsupported { description: \"call to uncontracted function `other`\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: relational_post.qcore: outdated extension (contract mode); use .qv
+[adversarial] relational-for-increment-rewritten-status: status=enforced verdict=Unknown diagnostics=["UnknownAlias { variable: \"l\" }", "Unsupported { description: \"call to `rp_open_list` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)\" }", "Unsupported { description: \"for-loop clause with a call or grouping is not classified from its stripped spelling\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: relational_post.qcore: outdated extension (contract mode); use .qv
+[adversarial] relational-for-exit-condition-rewritten-status: status=enforced verdict=Unknown diagnostics=["UnknownAlias { variable: \"l\" }", "Unsupported { description: \"call to `rp_open_list` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)\" }", "Unsupported { description: \"call to uncontracted function `other` in for-loop condition\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] derived-null-premise-mixed: status=enforced verdict=Unsafe diagnostics=["Leak { acquisition_line: 13 }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: slot_move_borrow.qcore: outdated extension (contract mode); use .qv
+[adversarial] slot-move-co-actual-self: status=enforced verdict=Unknown diagnostics=["Unsupported { description: \"call to `sm_cat` with slot `& b`: slot-move-alias: the actual `b` of the same call names the object the call may move\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] inout-realloc-slot-leak-on-null: status=enforced verdict=Unsafe diagnostics=["Leak { acquisition_line: 13 }", "Unsupported { description: \"in-out reallocated slot `*slot`: inout-realloc-slot-undecided: slot does not hold a single live non-null identity at exit\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] borrowed-actual-null-root-statement: status=enforced verdict=Unknown diagnostics=["UnknownAlias { variable: \"p\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] borrowed-actual-null-root-return: status=enforced verdict=Unknown diagnostics=["UnknownAlias { variable: \"p\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] typedef-alias-actual-released-base: status=enforced verdict=Unsafe diagnostics=["UseAfterRelease { acquisition_line: 13 }", "UnknownAlias { variable: \"w\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] typedef-alias-actual-custody-position: status=enforced verdict=Unknown diagnostics=["Unsupported { description: \"indirect memory access is outside the resource projection\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] widened-out-slot-store-refused: status=enforced verdict=Unknown diagnostics=["Unsupported { description: \"alias set exceeded 8 targets and was widened\" }", "Unsupported { description: \"store through `*o` without an out-parameter contract\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] widened-out-slot-store-later-leak: status=enforced verdict=Unsafe diagnostics=["Unsupported { description: \"alias set exceeded 8 targets and was widened\" }", "Leak { acquisition_line: 13 }", "Unsupported { description: \"store through `*o` without an out-parameter contract\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] correlated-guard-operand-written-between: status=enforced verdict=Unsafe diagnostics=["Leak { acquisition_line: 13 }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] correlated-guard-second-test-stronger: status=enforced verdict=Unsafe diagnostics=["Leak { acquisition_line: 13 }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] correlated-guard-true-edge-leak: status=enforced verdict=Unsafe diagnostics=["Leak { acquisition_line: 13 }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] correlated-guard-planned-operand-written-between: status=enforced verdict=Unsafe diagnostics=["Leak { acquisition_line: 13 }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] correlated-guard-planned-second-test-stronger: status=enforced verdict=Unsafe diagnostics=["Leak { acquisition_line: 13 }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] correlated-guard-planned-true-edge-leak: status=enforced verdict=Unsafe diagnostics=["Leak { acquisition_line: 13 }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] correlated-guard-planned-null-leaf-operand-written: status=enforced verdict=Unsafe diagnostics=["Leak { acquisition_line: 13 }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] untracked-member-store-adopted-then-released: status=enforced verdict=Unknown diagnostics=["Unsupported { description: \"call to uncontracted function `adopt`\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] typedef-alias-member-address-released-base: status=enforced verdict=Unknown diagnostics=["UnknownAlias { variable: \"w\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] typedef-alias-member-address-custody-position: status=enforced verdict=Unknown diagnostics=["Unsupported { description: \"indirect memory access is outside the resource projection\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] pointer-typedef-formal-read-after-release: status=enforced verdict=Unknown diagnostics=["UnknownAlias { variable: \"d\" }", "Unsupported { description: \"call has an unmodeled formal address or borrowed expression\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] pointer-typedef-formal-interior-transfer: status=enforced verdict=Unknown diagnostics=["Unsupported { description: \"arguments do not match resource contract for `q_transfer`\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] switch-conditional-read-after-release: status=enforced verdict=Unknown diagnostics=["UnknownAlias { variable: \"e\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] switch-conditional-leak-on-one-case: status=enforced verdict=Unsafe diagnostics=["Leak { acquisition_line: 13 }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] builtin-expect-root-released-after: status=enforced verdict=Unknown diagnostics=["UnknownAlias { variable: \"n\" }", "UnknownAlias { variable: \"n/r\" }", "UnknownAlias { variable: \"r\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] builtin-expect-root-handed-on-inside: status=enforced verdict=Unknown diagnostics=["UnknownAlias { variable: \"n\" }", "UnknownAlias { variable: \"r\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] owned-nonnull-null-constant: status=enforced verdict=Unknown diagnostics=["Unsupported { description: \"arguments do not match resource contract for `q_mutate`\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] owned-nonnull-void-null-constant: status=enforced verdict=Unknown diagnostics=["Unsupported { description: \"arguments do not match resource contract for `q_mutate`\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: written_on_return.qcore: outdated extension (contract mode); use .qv
+[adversarial] written-on-return-releases-nothing: status=enforced verdict=Unsafe diagnostics=["Leak { acquisition_line: 13 }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: written_on_return.qcore: outdated extension (contract mode); use .qv
+[adversarial] written-on-return-over-tracked-slot: status=enforced verdict=Unknown diagnostics=["UnknownAlias { variable: \"b\" }", "Unsupported { description: \"unmodeled call, aggregate or indirect access in branch condition\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] place-view-punned-member-actual: status=enforced verdict=Unknown diagnostics=["Unsupported { description: \"indirect memory access is outside the resource projection\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] place-view-union-pointee-member-actual: status=enforced verdict=Unknown diagnostics=["Unsupported { description: \"indirect memory access is outside the resource projection\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] pass-correlated-first-pass-never-released: status=enforced verdict=Unsafe diagnostics=["Leak { acquisition_line: 13 }", "Unsupported { description: \"loop re-acquisition: an earlier generation that may be live is still held\" }", "Unsupported { description: \"loop re-acquisition: only the counted loop's first pass runs the acquisition, and the passes are not correlated\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] pass-correlated-outer-loop-reruns-the-first-pass: status=enforced verdict=Unsafe diagnostics=["Leak { acquisition_line: 13 }", "UnknownAlias { variable: \"safe\" }", "Unsupported { description: \"nullable resource `safe` used by a non-null contract\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] pass-correlated-index-written-in-body: status=enforced verdict=Unsafe diagnostics=["Leak { acquisition_line: 13 }", "UnknownAlias { variable: \"safe\" }", "Unsupported { description: \"nullable resource `safe` used by a non-null contract\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] nested-declarator-cast-null-root: status=enforced verdict=Unknown diagnostics=["Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] nested-declarator-cast-conditional-arm: status=enforced verdict=Unknown diagnostics=["Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] out-slot-call-file-scope-writer: status=enforced verdict=Unknown diagnostics=["Unsupported { description: \"store through `*buf` without an out-parameter contract\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] out-slot-call-transitive-writer: status=enforced verdict=Unknown diagnostics=["Unsupported { description: \"store through `*buf` without an out-parameter contract\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: retained_descriptor.qcore: outdated extension (contract mode); use .qv
+[adversarial] retained-descriptor-constant-zero: status=enforced verdict=Unknown diagnostics=["Unsupported { description: \"call to `d_keep_fd` retains descriptor `0` in `& s`, whose lifetime this body does not decide against it (retention-undecided)\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: retained_descriptor.qcore: outdated extension (contract mode); use .qv
+[adversarial] retained-descriptor-closed-while-held: status=enforced verdict=Unknown diagnostics=["Unsupported { description: \"`fd` is released or transferred while a live holder retains it (retention-released-while-held)\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] else-if-chain-middle-arm-leak: status=enforced verdict=Unsafe diagnostics=["Leak { acquisition_line: 13 }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] else-if-chain-then-release-again: status=enforced verdict=Unsafe diagnostics=["DoubleRelease { acquisition_line: 13 }", "ReleaseAfterEscape { acquisition_line: 13 }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] file-scope-correlated-guard: status=enforced verdict=Unknown diagnostics=["UnknownAlias { variable: \"p\" }", "Unsupported { description: \"call to uncontracted function `mutate`\" }", "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] pointer-member-correlated-guard: status=enforced verdict=Unknown diagnostics=["UnknownAlias { variable: \"p\" }", "Unsupported { description: \"call to uncontracted function `mutate`\" }", "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }"]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] return-call-tail-null-constant: status=enforced verdict=Safe diagnostics=[]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] return-call-tail-constant-comparison: status=enforced verdict=Safe diagnostics=[]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] return-call-tail-formal: status=enforced verdict=Safe diagnostics=[]
+warning[legacy-source-extension]: clang_gap.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: descriptor_generic.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_base.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_container_store.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_nullable.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_realloc.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: q_rich_modes.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: r_return_call.qcore: outdated extension (contract mode); use .qv
+[adversarial] return-call-tail-tracked-local: status=enforced verdict=Unsafe diagnostics=["Leak { acquisition_line: 13 }"]
+
+thread 'adversarial_corpus_never_safe_default_pipeline' (318910) panicked at crates/qcore-c-gateway/tests/adversarial_never_safe.rs:378:5:
+adversarial corpus failures (3):
+SOUNDNESS REGRESSION: adversarial case `return-call-tail-null-constant` returned Safe (rules ["QCore.ReturnCallCustody"]; expected one of ["Unknown", "Unsafe"])
+SOUNDNESS REGRESSION: adversarial case `return-call-tail-constant-comparison` returned Safe (rules ["QCore.ReturnCallCustody"]; expected one of ["Unknown", "Unsafe"])
+SOUNDNESS REGRESSION: adversarial case `return-call-tail-formal` returned Safe (rules ["QCore.ReturnCallCustody"]; expected one of ["Unknown", "Unsafe"])
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    adversarial_corpus_never_safe_default_pipeline
+
+test result: FAILED. 5 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.18s
+
+   Compiling qcore-c-gateway v0.1.0 (crates/qcore-c-gateway)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 35.03s
+     Running tests/adversarial_never_safe.rs (target/debug/deps/adversarial_never_safe-ef747afea37cbfc9)
+error: test failed, to rerun pass `-p qcore-c-gateway --test adversarial_never_safe`

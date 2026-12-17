@@ -401,9 +401,21 @@ fn the_reallocation_refusal_is_about_the_return_and_not_the_call() {
 // The shape premise: the call must be the whole return expression
 // ---------------------------------------------------------------------------
 
-/// A call whose result may carry custody, a nested call and the comma operator
-/// keep the refusal. B01 admits only one resource-free call inside a scalar
-/// expression; none of these shapes meets that rule.
+/// How each later rule decides a return expression that is *not* one whole
+/// call: a pointer cast of an owned call, a comma, a conditional, a scalar
+/// condition leaf, and an uncontracted whole call over a contracted argument.
+///
+/// **This row is not the whole-expression premise's soundness evidence**
+/// (card FQ-68, `RETURN-CALL-WHOLE-EXPRESSION-SINGLE-WITNESS`). Measured with
+/// `whole_expression_call`'s extent check removed at f1d65b9b5, none of these
+/// shapes became a false `Safe`: every one names a tracked identity or is
+/// decided by its own route (rules 10s, 10u, 10z, W43, W45), and
+/// `classify_simple`'s guard refuses what reaches it. The row goes red under
+/// that mutation only in the precision direction — the condition leaf is
+/// mis-routed to "resource call with a formal embedded in an unmodeled
+/// expression" — which is fail-closed. The premise's soundness witnesses are
+/// [`a_tail_after_the_call_cannot_launder_the_produced_site`] and
+/// [`a_tail_that_is_not_an_untracked_value_cannot_launder_the_produced_site`].
 #[test]
 fn a_call_that_is_not_the_whole_return_expression_is_refused() {
     if !clang_available() {
@@ -618,6 +630,52 @@ fn the_whole_expression_premise_is_what_refuses_those_shapes() {
         admitted.unsupported()
     );
     assert_eq!(admitted.status, AnalysisStatus::Safe);
+}
+
+/// Card **FQ-68** (`RETURN-CALL-WHOLE-EXPRESSION-SINGLE-WITNESS`): a second,
+/// independent witness for the whole-expression premise, on bodies whose tail
+/// after the call is **not** an untracked local — a null pointer constant, a
+/// comparison with a constant, a formal parameter, and a tracked local.
+///
+/// The produced call's arguments name no protected identity, so
+/// `classify_simple`'s own extent guard does not fire and the extent check in
+/// `whole_expression_call` is the only thing that keeps the tail from being
+/// dropped. Measured with that check removed at f1d65b9b5: the first three
+/// bodies were `Safe` and certified — each allocates, returns something else
+/// and leaks — and the fourth was `Unsafe` with its leak charged to the site
+/// the C actually returns. This row goes red under that mutation on its own,
+/// so the premise's soundness no longer rests on one test.
+#[test]
+fn a_tail_that_is_not_an_untracked_value_cannot_launder_the_produced_site() {
+    if !clang_available() {
+        return;
+    }
+    for body in [
+        "void *subject(void) { return q_alloc(), (void *) 0; }",
+        "int subject(void) { return q_alloc() == 0; }",
+        "void *subject(void *p) { return q_alloc(), p; }",
+        "void *subject(void) { void *p = q_alloc(); return q_alloc(), p; }",
+    ] {
+        let refused = run(body);
+        assert!(
+            refused.refuses_return(),
+            "`{body}` must keep the return refusal, got {:?}",
+            refused.unsupported()
+        );
+        assert_ne!(
+            refused.status,
+            AnalysisStatus::Safe,
+            "`{body}` leaks the produced site — it must never be Safe"
+        );
+        assert!(!refused.certified, "{body}");
+    }
+    // Non-vacuity: the same call *as* the whole expression is admitted and
+    // `Safe`, so the refusals above are about the tail and not about the
+    // callee, its contract or the fixture.
+    let whole = run("void *subject(void) { return q_alloc(); }");
+    assert!(!whole.refuses_return(), "{:?}", whole.unsupported());
+    assert_eq!(whole.status, AnalysisStatus::Safe, "{whole:?}");
+    assert!(whole.certified);
 }
 
 // ---------------------------------------------------------------------------
