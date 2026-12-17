@@ -408,6 +408,17 @@ pub struct IndirectPublication {
 /// `destinations` is [`destinations`]'s answer for the same body. The scan is
 /// positive in the same sense the destination scan is: a statement shape it
 /// cannot read contributes nothing and keeps its pre-existing answer.
+///
+/// Card FQ-78 (W47-PUBLICATION-NESTED-STORE-READER): the statement reading
+/// took only a statement that *starts* with its destination, at the
+/// statement's first top-level `=`. Every continued-access store of the body
+/// is now also read through rule 10o's token reader
+/// ([`crate::lexical_nested_assignment::member_stores`]) — nested in a
+/// condition or loop header, a `for` clause, a comma or `?:` operand, the
+/// body of an unbraced `if`, `else` or `do`, a `*x` dereference, a
+/// parenthesised or cast base — and a base it cannot model is refused, not
+/// admitted. A record only ever withdraws a residual claim at an already
+/// refused statement (`QCore.PublicationNestedStoreReader`).
 pub(crate) fn indirect_publications(
     body: &[&str],
     lines: &[usize],
@@ -422,6 +433,7 @@ pub(crate) fn indirect_publications(
     // whatever block nesting it sits at.
     let mut depth = 0usize;
     let mut start = 0usize;
+    let mut runs = Vec::new();
     for index in 0..body.len() {
         let boundary = match body[index] {
             "(" | "[" => {
@@ -440,12 +452,87 @@ pub(crate) fn indirect_publications(
             if let Some(publication) = read_indirect_store(&body[start..index], destinations)
                 && let Some(line) = lines.get(start)
             {
-                found.insert(*line, publication);
+                merge_publication(&mut found, *line, publication);
             }
+            runs.push(start..index);
             start = index + 1;
         }
     }
+    runs.push(start..body.len());
+    // Card FQ-78 (W47-PUBLICATION-NESTED-STORE-READER) hook: begin. Beside
+    // the unchanged statement reading above, every continued-access store of
+    // the body, wherever it stands, read by rule 10o's token reader.
+    for store in crate::lexical_nested_assignment::member_stores(body) {
+        let Some(publication) = read_member_store(body, &store, destinations) else {
+            continue;
+        };
+        // The runs are ordered and disjoint: the first one ending after the
+        // operator holds it. The record is keyed at the line of the
+        // statement it stands in, as the statement reading keys it, and at
+        // the line of its own destination, where a nested statement starts.
+        let run = runs
+            .get(runs.partition_point(|run| run.end <= store.operator))
+            .filter(|run| run.contains(&store.operator))
+            .map_or(store.destination.start, |run| run.start);
+        for at in [run, store.destination.start] {
+            if let Some(line) = lines.get(at) {
+                merge_publication(&mut found, *line, publication.clone());
+            }
+        }
+    }
+    // Card FQ-78 hook: end.
     found
+}
+
+/// Record `publication` at `line`, keeping every source a record already
+/// there names: two stores on one line withdraw the union of their sources.
+/// The place named is the first record's.
+fn merge_publication(
+    found: &mut BTreeMap<usize, IndirectPublication>,
+    line: usize,
+    publication: IndirectPublication,
+) {
+    match found.entry(line) {
+        std::collections::btree_map::Entry::Vacant(entry) => {
+            entry.insert(publication);
+        }
+        std::collections::btree_map::Entry::Occupied(mut entry) => {
+            entry.get_mut().sources.extend(publication.sources);
+        }
+    }
+}
+
+/// Card FQ-78: read one continued-access store
+/// ([`crate::lexical_nested_assignment::member_stores`]) as a store into
+/// `destinations`. A modeled base decides by itself: a publication when it is
+/// a destination, nothing when it is not (a local aggregate). A base the
+/// reader does not model (a cast, a call result, a parenthesised
+/// dereference) is **refused, not admitted**: it is a publication into the
+/// first destination its spelling names outside a member position, because
+/// the store may reach into that object.
+fn read_member_store(
+    body: &[&str],
+    store: &crate::lexical_nested_assignment::MemberStore<'_>,
+    destinations: &BTreeSet<String>,
+) -> Option<IndirectPublication> {
+    let place = match store.base {
+        Some(base) => destinations.contains(base).then_some(base)?,
+        None => store.destination.clone().find_map(|at| {
+            let member = at
+                .checked_sub(1)
+                .is_some_and(|before| body[before] == "." || body[before] == ">");
+            (!member && destinations.contains(body[at])).then_some(body[at])
+        })?,
+    };
+    let sources = body[store.value.clone()]
+        .iter()
+        .filter(|text| is_name(text))
+        .map(|text| (*text).to_owned())
+        .collect::<BTreeSet<_>>();
+    Some(IndirectPublication {
+        place: place.to_owned(),
+        sources,
+    })
 }
 
 /// Read one statement as a continued-access store into `destinations`.

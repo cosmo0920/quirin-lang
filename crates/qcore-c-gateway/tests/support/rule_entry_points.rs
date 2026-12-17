@@ -453,6 +453,12 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
             "relational-for-exit-condition-rewritten-status",
         ],
     },
+    // --- Card FQ-78 (rule 10 amended, W47-PUBLICATION-NESTED-STORE-READER) ---
+    RuleEntryPoint {
+        rule_id: "10",
+        entry_point: "publication::indirect_publications",
+        adversarial_case_ids: &["unbraced-nested-publication-then-release"],
+    },
 ];
 
 /// Assert that every rule in `qcore_c_gateway::gateway_rules::REGISTRY` is

@@ -1,0 +1,382 @@
+{
+  "lean_audit": "AuditPublicationNestedStoreReader.lean",
+  "lean_module": "QCore.PublicationNestedStoreReader",
+  "module": "publication_nested_store_reader",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 44,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "StoreShape",
+          "name": "shape"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "base_outlives"
+        }
+      ],
+      "lean_fn": "nestedReads",
+      "lean_output_type": "Bool",
+      "name": "nested_store_read",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "statement_first_member_static",
+          "input": {
+            "base_outlives": true,
+            "shape": "statementFirstMember"
+          }
+        },
+        {
+          "expected": false,
+          "id": "statement_first_member_local",
+          "input": {
+            "base_outlives": false,
+            "shape": "statementFirstMember"
+          }
+        },
+        {
+          "expected": true,
+          "id": "statement_first_arrow_static",
+          "input": {
+            "base_outlives": true,
+            "shape": "statementFirstArrow"
+          }
+        },
+        {
+          "expected": false,
+          "id": "statement_first_arrow_local",
+          "input": {
+            "base_outlives": false,
+            "shape": "statementFirstArrow"
+          }
+        },
+        {
+          "expected": true,
+          "id": "statement_first_index_static",
+          "input": {
+            "base_outlives": true,
+            "shape": "statementFirstIndex"
+          }
+        },
+        {
+          "expected": false,
+          "id": "statement_first_index_local",
+          "input": {
+            "base_outlives": false,
+            "shape": "statementFirstIndex"
+          }
+        },
+        {
+          "expected": true,
+          "id": "condition_store_static",
+          "input": {
+            "base_outlives": true,
+            "shape": "conditionStore"
+          }
+        },
+        {
+          "expected": false,
+          "id": "condition_store_local",
+          "input": {
+            "base_outlives": false,
+            "shape": "conditionStore"
+          }
+        },
+        {
+          "expected": true,
+          "id": "loop_header_store_static",
+          "input": {
+            "base_outlives": true,
+            "shape": "loopHeaderStore"
+          }
+        },
+        {
+          "expected": false,
+          "id": "loop_header_store_local",
+          "input": {
+            "base_outlives": false,
+            "shape": "loopHeaderStore"
+          }
+        },
+        {
+          "expected": true,
+          "id": "for_clause_store_static",
+          "input": {
+            "base_outlives": true,
+            "shape": "forClauseStore"
+          }
+        },
+        {
+          "expected": false,
+          "id": "for_clause_store_local",
+          "input": {
+            "base_outlives": false,
+            "shape": "forClauseStore"
+          }
+        },
+        {
+          "expected": true,
+          "id": "comma_operand_store_static",
+          "input": {
+            "base_outlives": true,
+            "shape": "commaOperandStore"
+          }
+        },
+        {
+          "expected": false,
+          "id": "comma_operand_store_local",
+          "input": {
+            "base_outlives": false,
+            "shape": "commaOperandStore"
+          }
+        },
+        {
+          "expected": true,
+          "id": "conditional_operand_store_static",
+          "input": {
+            "base_outlives": true,
+            "shape": "conditionalOperandStore"
+          }
+        },
+        {
+          "expected": false,
+          "id": "conditional_operand_store_local",
+          "input": {
+            "base_outlives": false,
+            "shape": "conditionalOperandStore"
+          }
+        },
+        {
+          "expected": true,
+          "id": "unbraced_if_body_static",
+          "input": {
+            "base_outlives": true,
+            "shape": "unbracedIfBody"
+          }
+        },
+        {
+          "expected": false,
+          "id": "unbraced_if_body_local",
+          "input": {
+            "base_outlives": false,
+            "shape": "unbracedIfBody"
+          }
+        },
+        {
+          "expected": true,
+          "id": "unbraced_else_body_static",
+          "input": {
+            "base_outlives": true,
+            "shape": "unbracedElseBody"
+          }
+        },
+        {
+          "expected": false,
+          "id": "unbraced_else_body_local",
+          "input": {
+            "base_outlives": false,
+            "shape": "unbracedElseBody"
+          }
+        },
+        {
+          "expected": true,
+          "id": "do_body_static",
+          "input": {
+            "base_outlives": true,
+            "shape": "doBody"
+          }
+        },
+        {
+          "expected": false,
+          "id": "do_body_local",
+          "input": {
+            "base_outlives": false,
+            "shape": "doBody"
+          }
+        },
+        {
+          "expected": true,
+          "id": "labelled_store_static",
+          "input": {
+            "base_outlives": true,
+            "shape": "labelledStore"
+          }
+        },
+        {
+          "expected": false,
+          "id": "labelled_store_local",
+          "input": {
+            "base_outlives": false,
+            "shape": "labelledStore"
+          }
+        },
+        {
+          "expected": true,
+          "id": "dereference_static",
+          "input": {
+            "base_outlives": true,
+            "shape": "dereference"
+          }
+        },
+        {
+          "expected": false,
+          "id": "dereference_local",
+          "input": {
+            "base_outlives": false,
+            "shape": "dereference"
+          }
+        },
+        {
+          "expected": true,
+          "id": "parenthesised_base_static",
+          "input": {
+            "base_outlives": true,
+            "shape": "parenthesisedBase"
+          }
+        },
+        {
+          "expected": false,
+          "id": "parenthesised_base_local",
+          "input": {
+            "base_outlives": false,
+            "shape": "parenthesisedBase"
+          }
+        },
+        {
+          "expected": true,
+          "id": "cast_base_static",
+          "input": {
+            "base_outlives": true,
+            "shape": "castBase"
+          }
+        },
+        {
+          "expected": false,
+          "id": "cast_base_local",
+          "input": {
+            "base_outlives": false,
+            "shape": "castBase"
+          }
+        },
+        {
+          "expected": true,
+          "id": "call_base_static",
+          "input": {
+            "base_outlives": true,
+            "shape": "callBase"
+          }
+        },
+        {
+          "expected": false,
+          "id": "call_base_local",
+          "input": {
+            "base_outlives": false,
+            "shape": "callBase"
+          }
+        },
+        {
+          "expected": true,
+          "id": "parenthesised_dereference_static",
+          "input": {
+            "base_outlives": true,
+            "shape": "parenthesisedDereference"
+          }
+        },
+        {
+          "expected": false,
+          "id": "parenthesised_dereference_local",
+          "input": {
+            "base_outlives": false,
+            "shape": "parenthesisedDereference"
+          }
+        },
+        {
+          "expected": false,
+          "id": "variable_store_static",
+          "input": {
+            "base_outlives": true,
+            "shape": "variableStore"
+          }
+        },
+        {
+          "expected": false,
+          "id": "variable_store_local",
+          "input": {
+            "base_outlives": false,
+            "shape": "variableStore"
+          }
+        },
+        {
+          "expected": false,
+          "id": "compound_store_static",
+          "input": {
+            "base_outlives": true,
+            "shape": "compoundStore"
+          }
+        },
+        {
+          "expected": false,
+          "id": "compound_store_local",
+          "input": {
+            "base_outlives": false,
+            "shape": "compoundStore"
+          }
+        },
+        {
+          "expected": false,
+          "id": "comparison_static",
+          "input": {
+            "base_outlives": true,
+            "shape": "comparison"
+          }
+        },
+        {
+          "expected": false,
+          "id": "comparison_local",
+          "input": {
+            "base_outlives": false,
+            "shape": "comparison"
+          }
+        },
+        {
+          "expected": false,
+          "id": "member_read_static",
+          "input": {
+            "base_outlives": true,
+            "shape": "memberRead"
+          }
+        },
+        {
+          "expected": false,
+          "id": "member_read_local",
+          "input": {
+            "base_outlives": false,
+            "shape": "memberRead"
+          }
+        },
+        {
+          "expected": false,
+          "id": "declarator_static",
+          "input": {
+            "base_outlives": true,
+            "shape": "declarator"
+          }
+        },
+        {
+          "expected": false,
+          "id": "declarator_local",
+          "input": {
+            "base_outlives": false,
+            "shape": "declarator"
+          }
+        }
+      ]
+    }
+  ]
+}
