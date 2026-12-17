@@ -32,6 +32,9 @@ import QCore.ScalarPositions
 #print axioms QCore.ScalarPositions.decideBinary_raises_needs_permission
 #print axioms QCore.ScalarPositions.decideBinary_without_permission
 #print axioms QCore.ScalarPositions.decideBinary_known_in_range
+#print axioms QCore.ScalarPositions.outcomeAdmitted_in_range
+#print axioms QCore.ScalarPositions.outcomeAdmitted_no_target
+#print axioms QCore.ScalarPositions.outcomeAgreement_holds
 #print axioms QCore.ScalarPositions.argumentAdmitted_type
 #print axioms QCore.ScalarPositions.decideCompare_bool_is_bool
 #print axioms QCore.ScalarPositions.externAgreement_holds
