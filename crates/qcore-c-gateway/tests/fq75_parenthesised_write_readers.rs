@@ -94,7 +94,11 @@ fn analyze(name: &str, body: &str) -> (AnalysisStatus, Vec<String>) {
         .iter()
         .map(|diagnostic| match &diagnostic.kind {
             LegacyDiagnosticKind::UnknownAlias { variable } => format!("unknown_alias:{variable}"),
+            // Kinds that carry a line are keyed without it: the line of a
+            // preprocessed unit differs by target (`<stddef.h>`).
             LegacyDiagnosticKind::Leak { .. } => "leak".to_owned(),
+            LegacyDiagnosticKind::UseAfterRelease { .. } => "use_after_release".to_owned(),
+            LegacyDiagnosticKind::DoubleRelease { .. } => "double_release".to_owned(),
             LegacyDiagnosticKind::Unsupported { description } => {
                 format!("unsupported:{description}")
             }

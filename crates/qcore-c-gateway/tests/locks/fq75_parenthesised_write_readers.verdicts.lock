@@ -114,9 +114,9 @@
       "contracts": "q_base+list",
       "contracts_sha256": "6d5249c255b354ae2c3420b2b6ae1037527ead72f85a7f02696cc1089caaf2b3",
       "diagnostics": [
-        "UseAfterRelease { acquisition_line: 18 }",
         "unknown_alias:it",
-        "unsupported:indirect memory access is outside the resource projection"
+        "unsupported:indirect memory access is outside the resource projection",
+        "use_after_release"
       ],
       "entry": "subject",
       "rule_citation": null,
