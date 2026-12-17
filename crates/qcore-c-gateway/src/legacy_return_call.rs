@@ -69,9 +69,14 @@
 //!   pointer environment, so the exit's `EscapeIfOwned` finds no place and
 //!   observes [`super::ReturnedValue::None`]. Nothing escapes. Any resource
 //!   this body still holds is therefore still held at the exit, and
-//!   `report_leaks` reports it. This is the **accusing** direction: the
-//!   `Unknown` it replaces marked the path unmodeled, and an unmodeled exit is
-//!   one `report_leaks` skips.
+//!   `report_leaks` reports it. This is the **accusing** direction of the
+//!   exit's *residual* observation: the `Unknown` it replaces marked the path
+//!   unmodeled, which makes `observe_residual` indeterminate. It does not move
+//!   the leak report: `report_leaks` runs at every exit node, a refused one
+//!   included, and a refusal touches no resource state, so the withdrawn
+//!   refusal reported the same leak (corrected by card FQ-74,
+//!   `RETURN-REFUSAL-LEAK-REPORT-PREMISE`; only an identity a refused statement
+//!   names is withdrawn, by `legacy_refused_operands`).
 //!
 //! * [`ResourceReturnMode::Owned`] — `apply_contract_call` calls
 //!   `create_resource` on a site drawn from `produced_sites`, and those sites
@@ -163,10 +168,11 @@
 //! lowers it to the classifier's own refusal as a re-attribution that decides
 //! nothing (the function stays non-`Safe`; see that function). Separately, W43
 //! measured that `report_leaks` runs at **every** exit: an exit-node refusal
-//! does not suppress a leak accusation, so "an unmodeled exit is one
-//! `report_leaks` skips" in the `None` bullet above describes the exit
-//! *residual* observation (`observe_residual`'s `indeterminate`), not the leak
-//! report (`RETURN-REFUSAL-LEAK-REPORT-PREMISE`).
+//! does not suppress a leak accusation. Card FQ-74 corrected the `None` bullet
+//! above to say so: what an unmodeled exit changes is the *residual*
+//! observation (`observe_residual`'s `indeterminate`), not the leak report
+//! (`QCore.ReturnPositionEscape.leakReported`,
+//! `a_refusal_does_not_suppress_the_leak_report`).
 
 use qcore_schemas::contract::ResourceReturnMode;
 

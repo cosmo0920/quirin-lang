@@ -1,0 +1,17 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "FQ-74",
+  "base": "892c0d37b",
+  "measured_tip": "940f1edb7",
+  "profiles": [],
+  "increment_paragraph": "**FQ-74 (`RETURN-REFUSAL-LEAK-REPORT-PREMISE`)** (base `892c0d37b`, measured tip `940f1edb7`; [report](../../reports/fq-74-return-refusal-leak-report-premise/README.md)). Corrects the texts that said a refused exit hides a leak. `report_leaks` runs at every exit node with no unmodeled check, and a refusal touches no resource state; an unmodeled path changes the residual observation (`observe_residual`'s `indeterminate`) and the verdict, not the leak report. `QCore.ReturnPositionEscape`'s `reported` (refuse = false) becomes `residualReported`, unchanged and stated to model the residual, and new `leakReported` models `report_leaks` with six audited theorems (`a_refusal_does_not_suppress_the_leak_report`, `a_silent_refused_exit_owes_nothing`, `the_widening_moves_no_leak_report`, `a_residual_claim_is_a_leak_report`, `the_two_observations_part_only_at_a_refused_live_exit`, `the_withdrawn_premise_is_not_the_leak_report`), bound by `return_refused_call_lowering::a_return_refusal_does_not_suppress_the_leak_report` (a refused live exit leaks 1 and is not Safe, a discharged one is Unknown with 0, a modeled return agrees, a refused return naming the identity is withdrawn per W44). Gateway rule 7's accusing bullet, rule 5b (amendment), `QCore.ReturnCallCustody`'s notes, `legacy_return_call.rs`'s `None` bullet and the modeled-call test docs are corrected (comments only). No verdict, pin, lock or vector moves; Lean audit files unchanged. Retires `RETURN-REFUSAL-LEAK-REPORT-PREMISE`.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "RETURN-REFUSAL-LEAK-REPORT-PREMISE",
+      "operation": "retire",
+      "why": "Discharged by FQ-74 (`940f1edb7`). Verified at base 892c0d37b: report_leaks (legacy_transfer.rs) runs for every is_exit node with no unmodeled check; only observe_residual reads state.unmodeled. Corrected: gateway rule 7's accusing bullet (an admission of a refused exit does not by itself raise the pin; it moves the residual and the Unsupported leaf), rule 5b (amendment), legacy_return_call.rs's None-result bullet and W43 paragraph, QCore.ReturnCallCustody's module note and a_none_result_escapes_nothing docstring, AuditReturnCallCustody's comment, and return_position_modeled_call.rs's docs. Lean: QCore.ReturnPositionEscape's `reported` is renamed `residualReported` (definition unchanged; it models the residual observation and carries the accusing theorems), and new `leakReported` (refuse = liveObligation) models report_leaks with six audited theorems, including the_widening_moves_no_leak_report and the_withdrawn_premise_is_not_the_leak_report. Rust binding: return_refused_call_lowering::a_return_refusal_does_not_suppress_the_leak_report. No verdict moves.",
+      "source": "docs/reports/fq-74-return-refusal-leak-report-premise/README.md"
+    }
+  ]
+}

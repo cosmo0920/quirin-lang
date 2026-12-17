@@ -440,6 +440,21 @@ rule 11b's `QCore.CastRepresentation` (`AuditCastRepresentation.lean`).
     `c-gateway-return-position`.
 <!-- preserved:constraint-5b:end -->
 
+**Amendment (FQ-74, `RETURN-REFUSAL-LEAK-REPORT-PREMISE`): the accusing arm is
+about the residual observation, not the leak report.** `report_leaks` runs at
+every exit node, a refused one included, so the widening's `refuse → noop`
+moves no leak report; it moves the exit's residual observation from
+indeterminate to a claimed obligation, and removes the `Unsupported` leaf.
+`QCore.ReturnPositionEscape` now names the two observations apart:
+`residualReported` (the former `reported`, unchanged) carries the accusing
+theorems above, and `leakReported` models `report_leaks`
+(`a_refusal_does_not_suppress_the_leak_report`,
+`a_silent_refused_exit_owes_nothing`, `the_widening_moves_no_leak_report`,
+`a_residual_claim_is_a_leak_report`,
+`the_two_observations_part_only_at_a_refused_live_exit`,
+`the_withdrawn_premise_is_not_the_leak_report`), bound by
+`return_refused_call_lowering::a_return_refusal_does_not_suppress_the_leak_report`.
+
 **Amendment (FQ-24, K5-BUILTIN-EXPECT-ROOT-CLOSURE): a literal-hint
 `__builtin_expect` is no callee to the closures.** The return premise's
 closures (the lexical closure `borrowed_actual::untracked_bases`, the
@@ -1165,12 +1180,23 @@ settled-leak and monotone-forget decisions amending it are audited in
    that moves that number is a finding to attribute in the re-pin, not to
    absorb. Every move so far has been deliberate and of one of two kinds, and a
    re-pin names which:
-   * **Accusing**: a newly modelled exit, path or call exposes a leak. Admitting
-     a previously unmodelled exit is an accusing move by construction, because
-     `report_leaks` **skips** an unmodelled exit; an admission card reaching
-     bodies that retain should expect the pin to rise, and that rise is a
-     finding to attribute, not a regression. (`C-GATEWAY-RETURN-CALL-W4`, the
-     first admission card to move no leaf, modelled wrappers that retain nothing.)
+   * **Accusing**: a newly modelled exit, path or call exposes a leak.
+     `report_leaks` runs at **every** exit node, a refused or unmodelled one
+     included, and a refusal touches no resource state, so admitting a
+     previously unmodelled exit does not by itself raise the pin: the refused
+     exit already reported what that path still owed. What the admission moves
+     is the exit's residual observation (indeterminate → claimed) and the
+     `Unsupported` leaf. The pin rises when the admission models a path or
+     call that changes what is live at an exit, or retires the unresolved
+     effect a refused statement put on an identity it named (below); that rise
+     is a finding to attribute, not a regression. (Corrected by FQ-74,
+     `RETURN-REFUSAL-LEAK-REPORT-PREMISE`, from W43's measurement; this
+     sentence earlier said `report_leaks` skips an unmodelled exit.
+     `QCore.ReturnPositionEscape.leakReported`,
+     `a_refusal_does_not_suppress_the_leak_report`,
+     `the_widening_moves_no_leak_report`; gateway suite
+     `return_refused_call_lowering`. `C-GATEWAY-RETURN-CALL-W4`, the first
+     admission card to move no leaf, modelled wrappers that retain nothing.)
    * **Deciding** a leaf, where a **withdrawal** — the site marked through the
      unresolved-effect mechanism, so `report_leaks` skips it (`W44-LEAK-PIN-AUDIT`'s
      refused hand-on rule, extended by constraint 5l (5) and (6)) — is not a **discharge**; only a

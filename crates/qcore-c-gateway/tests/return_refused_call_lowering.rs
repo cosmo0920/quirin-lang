@@ -323,6 +323,50 @@ fn a_live_obligation_is_accused_exactly_as_the_return_refusal_accused_it() {
     );
 }
 
+/// Card FQ-74 (`RETURN-REFUSAL-LEAK-REPORT-PREMISE`): the Rust binding of
+/// `QCore.ReturnPositionEscape.leakReported`. A `return` that keeps the
+/// return-position refusal is an exit node like any other: `report_leaks` runs
+/// there, and the refusal touches no resource state, so it suppresses no leak.
+///
+/// * live, refused: one `Leak` beside the refusal, never `Safe`
+///   (`a_refusal_does_not_suppress_the_leak_report`, live = true);
+/// * discharged, refused: no `Leak`, and still never `Safe` — the refusal keeps
+///   the path unmodeled (`a_silent_refused_exit_owes_nothing`);
+/// * the same live body with a modeled scalar return reports the same one leak
+///   (`the_widening_moves_no_leak_report`: refuse and `noop` agree);
+/// * boundary, card W44-LEAK-PIN-AUDIT: a refused return that *names* the live
+///   identity marks it with an unresolved effect, so the model's
+///   `liveObligation` is false there and no leak is reported, still non-`Safe`.
+#[test]
+fn a_return_refusal_does_not_suppress_the_leak_report() {
+    if !clang_available() {
+        return;
+    }
+    let live = run("int subject(int n) { void *p = q_alloc(); return z_unknown(n) + 0; }");
+    assert!(live.refuses_return(), "{live:?}");
+    assert_eq!(live.leaks(), 1, "a refused exit still reports: {live:?}");
+    assert_ne!(live.status, AnalysisStatus::Safe, "{live:?}");
+    assert!(!live.certified, "{live:?}");
+
+    let discharged =
+        run("int subject(int n) { void *p = q_alloc(); q_free(p); return z_unknown(n) + 0; }");
+    assert!(discharged.refuses_return(), "{discharged:?}");
+    assert_eq!(discharged.leaks(), 0, "{discharged:?}");
+    assert_eq!(discharged.status, AnalysisStatus::Unknown, "{discharged:?}");
+    assert!(!discharged.certified, "{discharged:?}");
+
+    let modeled = run("int subject(int n) { void *p = q_alloc(); return n + 0; }");
+    assert!(!modeled.refuses_return(), "{modeled:?}");
+    assert!(modeled.unsupported().is_empty(), "{modeled:?}");
+    assert_eq!(modeled.leaks(), live.leaks(), "{modeled:?} vs {live:?}");
+
+    let named = run("int subject(void) { void *p = q_alloc(); return z_take(p) + 0; }");
+    assert!(named.refuses_return(), "{named:?}");
+    assert_eq!(named.leaks(), 0, "{named:?}");
+    assert_ne!(named.status, AnalysisStatus::Safe, "{named:?}");
+    assert!(!named.certified, "{named:?}");
+}
+
 #[test]
 fn a_leak_on_another_path_is_still_reported() {
     if !clang_available() {

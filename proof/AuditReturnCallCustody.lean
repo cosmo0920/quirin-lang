@@ -30,8 +30,9 @@ import QCore.ReturnCallCustody
 #print axioms QCore.ReturnCallCustody.the_lowering_is_the_desugaring
 
 -- The accusing direction: a `none` result escapes nothing, so an obligation
--- still held at that exit survives to `report_leaks`, which skips an unmodeled
--- exit and therefore used to hide it.
+-- still held at that exit survives to `report_leaks`. `report_leaks` runs at
+-- every exit, so the withdrawn refusal reported it too; the widening moves the
+-- residual observation, not the leak report (FQ-74).
 #print axioms QCore.ReturnCallCustody.a_none_result_escapes_nothing
 
 -- Freshness is structural. The produced site is the counter's value, and the
