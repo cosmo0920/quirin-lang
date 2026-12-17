@@ -1,0 +1,24 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-78",
+ "base": "892c0d37b",
+ "measured_tip": "f1e5f674f",
+ "increment_paragraph": "**FQ-78 W47-PUBLICATION-NESTED-STORE-READER** (2026-12-17; base `892c0d37b`; gateway rule 10 amended). The continued-access publication record (`publication::indirect_publications`, card CTWIN-RESIDUALS) read a store into a static destination only from a statement that starts with its destination, at the statement's first top-level `=`. It keeps that reading and now also reads every continued-access store of the body (`x.f =`, `x->f =`, `x[i] =`, `*x =`) wherever it stands, through rule 10o's token reader (`lexical_nested_assignment::member_stores`): nested in a condition, loop header or `for` clause, a comma or `?:` operand, an unbraced `if`/`else`/`do` body, after a label, or through a parenthesised or cast base. A base the reader cannot model (a cast, a call's result, a parenthesised dereference) is refused, not admitted, when its spelling names a destination outside a member position. Records are keyed at the statement's and the destination's line, and same-line records keep the union of their sources. The record still acts only at an already refused statement, so it never certifies. `QCore.PublicationNestedStoreReader` (14 audited `#print axioms`: monotone over the statement reading, the gap, exact modeled reading, refusal of an unmodeled base, never certifies, withdraws a published leak) is bound by the single-source vectors `publication_nested_store_reader.vectors.json` (44 rows, driven through `indirect_publications`). The control suite `fq78_publication_nested_store_reader` (31 outcomes, base and tip archived) moves no verdict head; 27 outcomes gain the named publication (and, released, the poisoning's `unknown_alias`/nullable refusals). One adversarial never-Safe case was added. ([report](../../reports/fq-78-w47-publication-nested-store-reader/README.md))",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "W47-PUBLICATION-NESTED-STORE-READER",
+   "operation": "retire",
+   "why": "DISCHARGED by FQ-78 (gateway rule 10 amended). publication::indirect_publications keeps its statement reading and reads every continued-access store through lexical_nested_assignment::member_stores (rule 10o's token reader), wherever it stands; an unmodeled base (cast, call result, parenthesised dereference) naming a destination is refused, not admitted; records keyed at statement and destination lines, same-line sources unioned. Lean QCore.PublicationNestedStoreReader (14 audited prints) bound by tests/vectors/publication_nested_store_reader.vectors.json (44 rows). Controls fq78_publication_nested_store_reader: base and tip outcomes archived; no verdict head moves, 27 of 31 outcomes gain the named publication; the record acts only at an already refused statement. Adversarial case unbraced-nested-publication-then-release. Re-pin measured by the scoped card gate's suite (see gate.md); the pinned corpus (3,649 records) was not re-run, its inputs being absent on the card host.",
+   "source": "docs/reports/fq-78-w47-publication-nested-store-reader/README.md"
+  },
+  {
+   "id": "FQ78-SCALAR-FLAG-LOOP-REPLAY-ASSERT",
+   "operation": "register",
+   "title": "Commit fa88eb594 makes the joined-leak replay diverge from the custody work list",
+   "text": "Measured by FQ-78, whose card branch was created on origin/main's fa88eb594 (\"fix(gateway): track nonzero scalar-flag correlation across loops and break\", above 892c0d37b and bf3bc6e91). At fa88eb594, with no FQ-78 change, six gateway tests fail in a debug build at legacy_joined_leak_witness::settle's debug_assert!(replay.fixed_point(None) == settled, \"the replay must reproduce the custody work list\"): contextual_recursion (nondecreasing_or_unsupported_recursive_contexts_never_become_safe, unsupported_countdowns_and_invalid_resource_steps_never_publish), handoff_direct_call (a_stored_result_branched_later_is_decided_only_where_read), nullable_lazy_constructor (the_other_shapes_stay_refused_without_a_leak), parenthesised_callee (a_for_clause_call_is_never_a_no_op) and relational_postconditions (an_initialized_declaration_tested_next_reads_as_the_assignment). The first four binaries pass at 892c0d37b and at bf3bc6e91 (relational_postconditions was not re-run there). A body with an acquired h and `for (loc.slot = h; n > 0; n--) { x = 1; }` (local or file-scope aggregate, C02-P b_* fixtures) is Unknown at 892c0d37b and bf3bc6e91 and panics at fa88eb594. A release build skips the assertion, so rule 84's leak settlement then reads a replay that does not reproduce the work list. DISCHARGE: make the replay transfer reproduce fa88eb594's scalar-flag loop/break tracking (or refuse the settlement, publishing no leak, when it does not), with these seven bodies as controls and the six tests green.",
+   "source": "docs/reports/fq-78-w47-publication-nested-store-reader/README.md",
+   "recorded_by": "FQ-78"
+  }
+ ]
+}
