@@ -191,5 +191,28 @@ stepper, and STATUS figures do not move (`status_edits` is empty).
 
 ## 8. Gate
 
-See the table in the hand-back record below. The scoped gate ran on the
-implementation commit with `--base 892c0d37b`, never `--full`.
+Scoped gate on `ee0a327b0`/`bc763e868`:
+`sh private/toolchain/env.sh python3 scripts/gate_scope.py --base 892c0d37b --out private/gate-card`
+(never `--full`). The planner selected its full-workspace plan because the diff
+reaches `qcore-core`, and through the inherited commits `qcore-c-gateway`.
+Logs are under `private/gate-card/` in the worktree.
+
+| Step | Exit | Count |
+|---|---|---|
+| submodules | 0 | |
+| fmt | 0 | |
+| clippy (all targets, `-D warnings`) | 0 | |
+| lean (`check_lean_audits.py`) | 0 | 695/695 audits |
+| python (`unittest discover -s scripts/tests`) | 0 | 938 tests OK |
+| rust-suite | **did not run** | queued 1 h 03 min behind two other rust-suite jobs in the audit queue; the gate was stopped as the brief directs |
+| probes (reevaluation) | did not run | after rust-suite |
+
+Card-level runs outside the gate, all exit 0: `cargo test -p qcore-compiler`
+for `std_buffer_extent_gate` (10), `std_buffer` (52), `composed_window_reach`
+(13), `aggregate_owned_field` (22) and `string_concat` (53);
+`cargo clippy -p qcore-core -p qcore-compiler --all-targets -- -D warnings`
+on the host and on `--target x86_64-pc-windows-msvc`;
+`gate_lean.py --module QCore.StdBuffer --module QCore.Vectors.StdBufferVectors
+--audit AuditStdBuffer.lean`; `gen_decision_vectors.py --check` (55 files);
+the LLP64 fixture scan (0 found); `apply_amendments.py --check`;
+`check_report_hygiene.py`. The rust suite still has to run on the merged tip.
