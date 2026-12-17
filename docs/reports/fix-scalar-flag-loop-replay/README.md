@@ -40,6 +40,37 @@ no fixture exposing it: `refused_operands::apply_interior`, which extends
 `unresolved_interior`. It is part of the same equality, so the replay now
 applies it too.
 
+## Which commit introduces it
+
+`fa88eb594` introduces the failure. Cards disagreed about this. FQ-78 and
+FQ-79 reported that the seven tests pass at `892c0d37b` and `bf3bc6e91`.
+FQ-77 reported that they fail at both `892c0d37b` and `fa88eb594`, on
+`git archive` trees. This card checked in proper worktrees
+(`git worktree add --detach`, submodule initialised, sources built from that
+worktree):
+
+| Revision | Seven tests | Evidence |
+|---|---|---|
+| `892c0d37b` | all pass (9, 14, 5, 15, 23, 22; exit 0) | isolated target dir, full build of that tree (1 min 11 s) |
+| `bf3bc6e91` | all pass (exit 0) | full rebuild of that tree's crates (1 min 44 s) |
+| `482b74789` (contains `fa88eb594`) | fail at the P3 assertion | this worktree before the fix |
+
+`fa88eb594` has only one parent, `bf3bc6e91`, and `bf3bc6e91`'s only parent
+is `892c0d37b`. Instrumenting the base showed the first divergent node
+differing only in `nonzero_scalars`, a field `fa88eb594` adds; `892c0d37b`'s
+tree has no occurrence of it. So `892c0d37b` cannot fail this way.
+
+FQ-77's `892c0d37b` failure is a build artifact, not an environment
+dependence. Its log shows `qcore-c-gateway` rebuilding in 0.67 s, and then
+it runs `contextual_recursion-ed22b6f8058a8d6f`, the same executable hash as
+its `fa88eb594` run in the same shared `target-at/`. Test executable hashes
+here do not depend on the source path: this card's base, parent and
+`892c0d37b` builds all produced `contextual_recursion-a3c2f6547648c76f`.
+`git archive` stamps the extracted files with the commit time, which is
+older than the outputs of the `fa88eb594` build. Cargo's mtime freshness
+check therefore kept those outputs, and the `892c0d37b` run executed
+`fa88eb594` code. That agrees with the fq16 and fq17 full gates (0 failures).
+
 ## Fix
 
 `crates/qcore-c-gateway/src/legacy_joined_leak_witness.rs`:
