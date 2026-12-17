@@ -9509,6 +9509,19 @@ an undeclared OpenSSL producer). `QCore.NullableReferenceDrop` (12 audited,
     `the_entry_contract_is_a_dependency`, `a_summary_dependency_propagates`,
     `closure_vectors_hold`);
     [report](../reports/archive/language-and-tooling/verdict-contract-dependencies/README.md).
+    **Amended by cards HANDOFF-CANDIDATE-OWN-CALLBACKS and FQ-73**: a
+    callback candidate whose contract decided an invocation of the row's own
+    work is the row's, spelled by the body or not
+    (`contract_dependencies::relied`, read without the spelling filter): a
+    synchronous, table or member invocation decided at the parse (rule 13u),
+    a registry invocation or element addition decided at the transfer over
+    the registration in force (rule 13w), and a member invocation read
+    through a constructor's decided registration (rule 14e). A noted name
+    only adds to the set (the over-approximation this rule allows).
+    `QCore.ContractDependencies` (`a_relied_candidate_is_a_dependency`,
+    `a_summarys_relied_candidate_is_a_dependency`, `relied_vectors_hold`);
+    `tests/transfer_candidate_dependencies.rs`;
+    [report](../reports/fq-73-member-candidate-dependencies-unlisted/README.md).
 
 <a id="constraint-13g"></a>
 
@@ -10235,8 +10248,9 @@ an undeclared OpenSSL producer). `QCore.NullableReferenceDrop` (12 audited,
     `tests/handoff_candidate_own_callbacks.rs`. A decided synchronous, table
     or member invocation records its candidates (and a composed candidate's
     inner candidates) as the row's dependencies
-    (`contract_consultation::note_relied`; registry invocations and decided
-    registrations do not yet, `MEMBER-CANDIDATE-DEPENDENCIES-UNLISTED`).
+    (`contract_consultation::note_relied`; since card FQ-73 a registry
+    invocation or element addition decided at the transfer, rule 13w, and a
+    member invocation read through a decided registration, rule 14e, do too).
     Measured (corpus `66910c10`, base `d708641bc`, binary `049bf574…`): 936 /
     9 / 3,889 → **938 / 9 / 3,887**: `rd_kafka_oauthbearer_refresh_op`
     composes, so `rd_kafka_op_destroy`'s 131 leaves in 83 rows decide and

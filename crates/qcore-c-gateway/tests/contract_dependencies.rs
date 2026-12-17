@@ -19,6 +19,8 @@
 //! * `outcomeVectors` = [`UnitRecord::body_outcomes`], row for row.
 //! * `closureVectors` = [`row_dependencies`] over the Lean `exampleUnit`,
 //!   built as a record with real CFG instructions for its applied callees.
+//! * `reliedVectors` = [`row_dependencies`] over the Lean `reliedUnit`
+//!   (card FQ-73: a decided invocation's candidates, unspelled).
 //! * A real unit: the set comes from the route's own consultations, a
 //!   summary's dependencies propagate to its caller, a declaration its body
 //!   validates is `validated` and one it does not is not, and recording
@@ -237,6 +239,68 @@ fn lean_closure_vectors_match_row_dependencies() {
         dependencies["f"].summaries,
         BTreeSet::from(["g".to_owned(), "h".to_owned()])
     );
+}
+
+/// Card FQ-73: the Lean `reliedUnit`, as a record and rows. `f` also looked
+/// up `stray`, which its body does not spell and no decision relied on.
+fn relied_example() -> (UnitRecord, LegacyProgramSummary, ResourceContracts) {
+    let to_set = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect();
+    let mut record = UnitRecord::default();
+    for (function, found, body, relied) in [
+        (
+            "f",
+            &["g", "destroy", "cand", "stray"][..],
+            &["g", "destroy"][..],
+            &["cand"][..],
+        ),
+        ("g", &[][..], &[][..], &["inner"][..]),
+    ] {
+        record.functions.insert(
+            function.to_owned(),
+            Consulted {
+                found: to_set(found),
+                missed: BTreeSet::new(),
+                null_premises: BTreeSet::new(),
+                relied: to_set(relied),
+            },
+        );
+        record.bodies.insert(function.to_owned(), to_set(body));
+    }
+    record.inferred = BTreeSet::from(["g".to_owned()]);
+    let summary = LegacyProgramSummary {
+        entry: "f".to_owned(),
+        status: AnalysisStatus::Safe,
+        functions: ["f", "g"]
+            .iter()
+            .map(|function| ((*function).to_owned(), row(function, &[])))
+            .collect(),
+    };
+    let environment = ResourceContracts::new([
+        ("destroy", ResourceApiKind::Release),
+        ("cand", ResourceApiKind::Release),
+        ("inner", ResourceApiKind::Release),
+        ("stray", ResourceApiKind::Release),
+    ]);
+    (record, summary, environment)
+}
+
+/// Card FQ-73: `reliedVectors` = [`row_dependencies`] over `reliedUnit`: a
+/// relied candidate is the row's unspelled, and a summary's is its caller's.
+#[test]
+fn lean_relied_vectors_match_row_dependencies() {
+    let (record, summary, environment) = relied_example();
+    let dependencies = row_dependencies(&record, &summary, &environment);
+    let rows = lean_rows("def reliedVectors : List (String × List String) := [");
+    assert_eq!(rows.len(), 2);
+    for row in rows {
+        assert_eq!(
+            dependencies[&row[0]].declarations,
+            names(&row[1]),
+            "{}",
+            row[0]
+        );
+    }
+    assert!(!dependencies["f"].declarations.contains("stray"));
 }
 
 #[test]

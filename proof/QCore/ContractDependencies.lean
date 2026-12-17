@@ -48,8 +48,11 @@ Theorems:
   `an_unvalidated_body_is_never_validated`, `a_failed_body_is_never_validated`,
   `validated_needs_evidence_in_every_unit`, `a_failure_wins_in_its_unit`,
   `a_held_declaration_is_never_validated`;
+* relied candidates (cards HANDOFF-CANDIDATE-OWN-CALLBACKS, FQ-73):
+  `a_relied_candidate_is_a_dependency`,
+  `a_summarys_relied_candidate_is_a_dependency`;
 * the shared vectors: `outcome_vectors_hold`, `standing_vectors_hold`,
-  `closure_vectors_hold` (bound to the Rust by
+  `closure_vectors_hold`, `relied_vectors_hold` (bound to the Rust by
   `crates/qcore-c-gateway/tests/contract_dependencies.rs`).
 
 ## What this is not
@@ -72,11 +75,17 @@ structure Unit where
   applied : String → List String
   inferred : List String
   declared : List String
+  /-- Cards HANDOFF-CANDIDATE-OWN-CALLBACKS and FQ-73: the callback
+  candidates a decided invocation of the function's own work read (at the
+  parse, or at the transfer through a registration in force, rules 13w and
+  14e), which its body need not spell. -/
+  relied : String → List String := fun _ => []
 
 /-- Every spelling a function's own work consulted: its own name (its entry
-contract), its lookups and its CFG's applied callees. -/
+contract), its lookups, its CFG's applied callees and the candidates its
+decided invocations read. -/
 def direct (u : Unit) (f : String) : List String :=
-  f :: (u.consulted f ++ u.applied f)
+  f :: (u.consulted f ++ (u.applied f ++ u.relied f))
 
 /-- `g`'s summary is consulted by `f`'s work, transitively. -/
 inductive Reaches (u : Unit) : String → String → Prop
@@ -97,7 +106,8 @@ theorem reaches_trans {u : Unit} {f g h : String} (fg : Reaches u f g) (gh : Rea
 completeness the verdict needs (every contract the solver applied). -/
 theorem an_applied_call_is_a_dependency {u : Unit} {f d : String}
     (applied : d ∈ u.applied f) (declared : d ∈ u.declared) : InDeps u f d :=
-  ⟨f, Reaches.refl f, List.mem_cons_of_mem _ (List.mem_append_right _ applied), declared⟩
+  ⟨f, Reaches.refl f,
+    List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_append_left _ applied)), declared⟩
 
 /-- A declared name the row's own work looked up is in its set. -/
 theorem a_consulted_declaration_is_a_dependency {u : Unit} {f d : String}
@@ -121,6 +131,21 @@ theorem a_summarys_applied_call_is_a_dependency {u : Unit} {f g d : String}
     (consults : g ∈ direct u f) (summary : g ∈ u.inferred) (applied : d ∈ u.applied g)
     (declared : d ∈ u.declared) : InDeps u f d :=
   a_summary_dependency_propagates consults summary (an_applied_call_is_a_dependency applied declared)
+
+/-- Card FQ-73: a declared candidate a decided invocation of the row's own
+work read (a registry invocation or a member read through a decided
+registration, at the transfer) is in its set, spelled by the body or not. -/
+theorem a_relied_candidate_is_a_dependency {u : Unit} {f d : String}
+    (relied : d ∈ u.relied f) (declared : d ∈ u.declared) : InDeps u f d :=
+  ⟨f, Reaches.refl f,
+    List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_append_right _ relied)), declared⟩
+
+/-- Card FQ-73: a candidate a consulted summary's decided invocation read is
+the consulting row's too. -/
+theorem a_summarys_relied_candidate_is_a_dependency {u : Unit} {f g d : String}
+    (consults : g ∈ direct u f) (summary : g ∈ u.inferred) (relied : d ∈ u.relied g)
+    (declared : d ∈ u.declared) : InDeps u f d :=
+  a_summary_dependency_propagates consults summary (a_relied_candidate_is_a_dependency relied declared)
 
 /-! ## No verdict moves (rule 13h) -/
 
@@ -219,7 +244,8 @@ theorem a_declared_assumption_is_never_validated {h : Bool} {os : List Outcome}
 Bound to the Rust by `crates/qcore-c-gateway/tests/contract_dependencies.rs`:
 `outcomeVectors` against `UnitRecord::body_outcomes`, `standingVectors`
 against the audit's run standing (`body_standing_of`), `closureVectors`
-against `row_dependencies` over `exampleUnit`. -/
+against `row_dependencies` over `exampleUnit`, `reliedVectors` against
+`row_dependencies` over `reliedUnit` (card FQ-73). -/
 
 /-- (validated here, failed here, outcome). -/
 def outcomeVectors : List (Bool × Bool × String) := [
@@ -304,6 +330,31 @@ def sameSet (xs ys : List String) : Bool :=
 
 theorem closure_vectors_hold :
     closureVectors.all (fun v => sameSet (deps exampleUnit v.1) v.2) = true := by
+  decide
+
+/-- Card FQ-73: `f`'s body spells the summary `g` and the declaration
+`destroy`; a decided invocation of `f`'s work read the candidate `cand`, and
+one of `g`'s read `inner`; neither body spells them. -/
+def reliedUnit : Unit where
+  consulted := fun
+    | "f" => ["g", "destroy"]
+    | _ => []
+  applied := fun _ => []
+  relied := fun
+    | "f" => ["cand"]
+    | "g" => ["inner"]
+    | _ => []
+  inferred := ["g"]
+  declared := ["destroy", "cand", "inner", "stray"]
+
+/-- (function, its dependency set) over `reliedUnit`. -/
+def reliedVectors : List (String × List String) := [
+  ("f", ["cand", "destroy", "inner"]),
+  ("g", ["inner"])
+]
+
+theorem relied_vectors_hold :
+    reliedVectors.all (fun v => sameSet (deps reliedUnit v.1) v.2) = true := by
   decide
 
 end QCore.ContractDependencies
