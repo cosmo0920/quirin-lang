@@ -131,4 +131,23 @@ half two") and `tests/support/thread_sanitizer.rs` (doc lines on
 
 ## Gates
 
-See the gate table appended at the measured tip.
+Scoped card gate `python3 scripts/gate_scope.py --base f1d65b9b5` through the
+toolchain env, on head `b9d3c8e1e` (implementation `98cae06ac` plus this
+report): **exit 0, 7 steps passed**. Logs are under the worktree's private
+`private/gate/`.
+
+| step | exit | counts |
+|---|---:|---|
+| submodules | 0 | 1 submodule |
+| fmt | 0 | |
+| clippy-qcore-audit (`rule_switch_entry_points`) | 0 | |
+| clippy-qcore-compiler (6 test targets incl. `task_route_tsan`) | 0 | |
+| clippy-qcore-core-lib | 0 | |
+| python suite | 0 | 938 tests, 0 skipped |
+| rust-suite (8 test units) | 0 | 1214 passed, 0 failed, 1 ignored |
+
+Lean: none planned, because `proof/` is unchanged. The test file is
+`#![cfg(target_os = "linux")]`, so Windows-target Clippy compiles none of the
+change. LLP64 fixture scan over the changed files reports 16 findings, the same
+16 `host-include` findings as the base versions of the same two files. No C
+fixture file was added.
