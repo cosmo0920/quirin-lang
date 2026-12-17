@@ -1519,7 +1519,10 @@ mod tests {
         assert!(parse_command_line(&args(&["--std", "c11", "--std", "gnu17"]), cwd).is_err());
         assert!(parse_command_line(&args(&["-I"]), cwd).is_err());
         assert!(
-            AssumedConfiguration::new(Some(("c99".into(), "command_line")), vec![], vec![])
+            AssumedConfiguration::new(Some(("c99".into(), "command_line")), vec![], vec![]).is_ok()
+        );
+        assert!(
+            AssumedConfiguration::new(Some(("c89".into(), "command_line")), vec![], vec![])
                 .is_err()
         );
         assert!(

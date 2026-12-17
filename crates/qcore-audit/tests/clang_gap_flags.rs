@@ -62,7 +62,7 @@ fn control_an_admitted_command() {
 #[test]
 fn i01_dialects_outside_the_seven_are_refused() {
     let Some(driver) = driver() else { return };
-    for flag in ["-std=c17", "-std=c23", "-std=c2y"] {
+    for flag in ["-std=c99", "-std=c17", "-std=c23", "-std=c2y"] {
         options(&driver, flag).unwrap_or_else(|error| panic!("{flag}: {error}"));
     }
     for flag in [
@@ -70,7 +70,7 @@ fn i01_dialects_outside_the_seven_are_refused() {
         "-std=c18",
         "-std=c2x",
         "-std=gnu2y",
-        "-std=c99",
+        "-std=c89",
     ] {
         let error = options(&driver, flag).expect_err(flag);
         assert!(
