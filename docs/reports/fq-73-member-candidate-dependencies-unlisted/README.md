@@ -65,6 +65,10 @@ assertion, after their `Safe` assertion passed.
   - `a_refused_member_invocation_is_never_safe` (negative control): the
     same with a candidate that releases its first actual: not `Safe`, and the
     refused row does not list the candidate.
+  The suite's four rows are pinned by
+  `tests/locks/transfer_candidate_dependencies.verdicts.lock` (new; written
+  by `gateway_verdicts.py sync`, test `verdict_lock_matches`): three `Safe`,
+  `member_effectful` `Unknown` (`callback-effectful`).
 - `crates/qcore-c-gateway/tests/contract_dependencies.rs`:
   `lean_relied_vectors_match_row_dependencies` binds the new Lean vectors to
   `row_dependencies` over the same unit (a relied name unspelled by the body

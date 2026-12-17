@@ -35,11 +35,14 @@ use std::collections::BTreeMap;
 
 use qcore_c_gateway::contract_dependencies::{Recording, RowDependencies, row_dependencies};
 use qcore_c_gateway::legacy_c::{
-    AnalysisStatus, C11TranslationUnit, LegacyProgramSummary, UnrestrictedLegacyResult,
-    analyze_unrestricted_c11, check_legacy_safety_certificate,
+    AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, LegacyProgramSummary,
+    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_schemas::contract::ResourceContracts;
+
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 fn clang_available() -> bool {
     match qcore_c_gateway::clang_command() {
@@ -160,6 +163,31 @@ contract {
 };
 ";
 
+const REGISTRY_RELEASING: &str = "\
+static void (*const freer)(void *) = c_elem_free;
+void site_const(void) { struct list *l = c_list_new(0, freer); char *p = c_alloc(8); \
+if (!p) { c_list_destroy(l); return; } c_list_add(l, p); c_list_destroy(l); }";
+
+const REGISTRY_IDENTITY: &str = "\
+static void (*const keeper)(void *) = c_elem_keep;
+void site_keep(void) { struct list *l = c_list_new(0, keeper); c_list_destroy(l); }";
+
+const MEMBER_IDENTITY: &str = "\
+static const op_cb_t chosen = c_handler;
+void make_and_destroy(void) { struct op *o = c_op_new_cb(2, chosen); c_op_destroy(o); }";
+
+const MEMBER_EFFECTFUL: &str = "\
+static const op_cb_t chosen = c_freeing_handler;
+void make_and_destroy(void) { struct op *o = c_op_new_cb(2, chosen); c_op_destroy(o); }";
+
+/// Every case of the suite: (lock id, source, entry).
+const CASES: [(&str, &str, &str); 4] = [
+    ("registry_releasing", REGISTRY_RELEASING, "site_const"),
+    ("registry_identity", REGISTRY_IDENTITY, "site_keep"),
+    ("member_identity", MEMBER_IDENTITY, "make_and_destroy"),
+    ("member_effectful", MEMBER_EFFECTFUL, "make_and_destroy"),
+];
+
 fn environment() -> ResourceContracts {
     load_resource_contract_sources(&BTreeMap::from([(
         "transfer_candidates.qv".to_owned(),
@@ -202,7 +230,12 @@ fn row(source: &str, entry: &str) -> (AnalysisStatus, Vec<String>, RowDependenci
     let diagnostics = function
         .diagnostics
         .iter()
-        .map(|diagnostic| format!("{:?}", diagnostic.kind))
+        .map(|diagnostic| match &diagnostic.kind {
+            LegacyDiagnosticKind::Unsupported { description } => {
+                format!("unsupported:{description}")
+            }
+            other => format!("{other:?}"),
+        })
         .collect();
     let mut dependencies = row_dependencies(&record, summary, &environment);
     (
@@ -220,11 +253,7 @@ fn a_decided_registry_invocation_lists_its_candidates() {
     if !clang_available() {
         return;
     }
-    let source = "\
-static void (*const freer)(void *) = c_elem_free;
-void site_const(void) { struct list *l = c_list_new(0, freer); char *p = c_alloc(8); \
-if (!p) { c_list_destroy(l); return; } c_list_add(l, p); c_list_destroy(l); }";
-    let (status, diagnostics, dependencies) = row(source, "site_const");
+    let (status, diagnostics, dependencies) = row(REGISTRY_RELEASING, "site_const");
     assert_eq!(status, AnalysisStatus::Safe, "{diagnostics:?}");
     for name in ["c_list_new", "c_list_destroy", "c_list_add", "c_elem_free"] {
         assert!(
@@ -233,10 +262,7 @@ if (!p) { c_list_destroy(l); return; } c_list_add(l, p); c_list_destroy(l); }";
         );
     }
     // An identity candidate decides the invocation alike, and is listed.
-    let source = "\
-static void (*const keeper)(void *) = c_elem_keep;
-void site_keep(void) { struct list *l = c_list_new(0, keeper); c_list_destroy(l); }";
-    let (status, diagnostics, dependencies) = row(source, "site_keep");
+    let (status, diagnostics, dependencies) = row(REGISTRY_IDENTITY, "site_keep");
     assert_eq!(status, AnalysisStatus::Safe, "{diagnostics:?}");
     assert!(
         dependencies.declarations.contains("c_elem_keep"),
@@ -252,10 +278,7 @@ fn a_member_read_through_a_decided_registration_lists_its_candidates() {
     if !clang_available() {
         return;
     }
-    let source = "\
-static const op_cb_t chosen = c_handler;
-void make_and_destroy(void) { struct op *o = c_op_new_cb(2, chosen); c_op_destroy(o); }";
-    let (status, diagnostics, dependencies) = row(source, "make_and_destroy");
+    let (status, diagnostics, dependencies) = row(MEMBER_IDENTITY, "make_and_destroy");
     assert_eq!(status, AnalysisStatus::Safe, "{diagnostics:?}");
     for name in ["c_op_new_cb", "c_op_destroy", "c_handler"] {
         assert!(
@@ -273,13 +296,43 @@ fn a_refused_member_invocation_is_never_safe() {
     if !clang_available() {
         return;
     }
-    let source = "\
-static const op_cb_t chosen = c_freeing_handler;
-void make_and_destroy(void) { struct op *o = c_op_new_cb(2, chosen); c_op_destroy(o); }";
-    let (status, diagnostics, dependencies) = row(source, "make_and_destroy");
+    let (status, diagnostics, dependencies) = row(MEMBER_EFFECTFUL, "make_and_destroy");
     assert_ne!(status, AnalysisStatus::Safe, "{diagnostics:?}");
     assert!(
         !dependencies.declarations.contains("c_freeing_handler"),
         "{dependencies:?}"
     );
+}
+
+/// The fixture rows' verdicts and diagnostics, pinned by
+/// `locks/transfer_candidate_dependencies.verdicts.lock`.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let contracts_sha =
+        verdict_lock::canonical_contracts_sha256(&[("transfer_candidates.qv", CONTRACTS)]);
+    let mut session = verdict_lock::VerdictLockSession::new("transfer_candidate_dependencies");
+    for (id, source, entry) in CASES {
+        let (status, diagnostics, _) = row(source, entry);
+        let verdict = match status {
+            AnalysisStatus::Safe => "Safe",
+            AnalysisStatus::Unsafe => "Unsafe",
+            AnalysisStatus::Unknown => "Unknown",
+            AnalysisStatus::Pending => "Pending",
+        };
+        session.record(
+            id,
+            entry,
+            "transfer_candidates",
+            &contracts_sha,
+            &format!("{PRELUDE}\n{source}\n"),
+            verdict,
+            diagnostics,
+        );
+    }
+    session.verify_or_emit(include_str!(
+        "locks/transfer_candidate_dependencies.verdicts.lock"
+    ));
 }

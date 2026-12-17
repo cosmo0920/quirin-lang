@@ -1,0 +1,44 @@
+{
+  "cases": {
+    "member_effectful": {
+      "contracts": "transfer_candidates",
+      "contracts_sha256": "73ddc977b7911b17415d562ed07cefd38ca39110e98e9365c65c7303af7684ce",
+      "diagnostics": [
+        "unsupported:call to `c_op_destroy`: callback `c_freeing_handler` (from `op.op_cb`) is not custody-neutral per call (callback-effectful)"
+      ],
+      "entry": "make_and_destroy",
+      "rule_citation": null,
+      "source_sha256": "7975a61153ddca9b525567bd354bd17a871beb79d3e413a5aeb69a254d16a67b",
+      "verdict": "Unknown"
+    },
+    "member_identity": {
+      "contracts": "transfer_candidates",
+      "contracts_sha256": "73ddc977b7911b17415d562ed07cefd38ca39110e98e9365c65c7303af7684ce",
+      "diagnostics": [],
+      "entry": "make_and_destroy",
+      "rule_citation": null,
+      "source_sha256": "13c250223d492584fdc766538a3f2b44eb669b162958d8b296a72adb2952da5e",
+      "verdict": "Safe"
+    },
+    "registry_identity": {
+      "contracts": "transfer_candidates",
+      "contracts_sha256": "73ddc977b7911b17415d562ed07cefd38ca39110e98e9365c65c7303af7684ce",
+      "diagnostics": [],
+      "entry": "site_keep",
+      "rule_citation": null,
+      "source_sha256": "d2634b8bc8a583f92ada096c6dd167543902cc62fc0dea743387b354d31472d4",
+      "verdict": "Safe"
+    },
+    "registry_releasing": {
+      "contracts": "transfer_candidates",
+      "contracts_sha256": "73ddc977b7911b17415d562ed07cefd38ca39110e98e9365c65c7303af7684ce",
+      "diagnostics": [],
+      "entry": "site_const",
+      "rule_citation": null,
+      "source_sha256": "0667f73d4832c298b53ff5f90b13230e56dee17971d9625be70adf15a90c68da",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "transfer_candidate_dependencies"
+}
