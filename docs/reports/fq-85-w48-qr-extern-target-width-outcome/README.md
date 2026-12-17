@@ -142,4 +142,37 @@ the extern checker, before admission.
 
 ## Gate
 
-GATE_TABLE_PLACEHOLDER
+Scoped card gate, run on `d465e9b5e`:
+`sh private/toolchain/env.sh python3 scripts/gate_scope.py --base 482b74789 --out private/gate`.
+Logs are under the worktree's `private/gate/`.
+
+| Step | Exit | Counts |
+|---|---|---|
+| submodules | 0 | 1 submodule |
+| fmt (`cargo fmt --all -- --check`) | 0 | |
+| clippy (`cargo clippy --all-targets -- -D warnings`) | 0 | |
+| lean (`gate_lean.py`, 4 modules) | 0 | 4 audits |
+| python (`unittest discover -s scripts/tests`) | 0 | 938 tests, 0 skipped |
+| rust-suite (25 packages) | 101 | 802 units; 11,555 passed, **7 failed**, 27 ignored, 152 filtered |
+| probes `reevaluation_probe`, `reevaluation_followup` | 0, 0 | |
+| **gate** | **1** | only because of the 7 pre-existing failures |
+
+The 7 rust-suite failures all predate this card. Six panic at
+`crates/qcore-c-gateway/src/legacy_joined_leak_witness.rs:461`, the debug
+assertion in `settle` that main's `fa88eb594` added: `contextual_recursion`
+(2), `handoff_direct_call`, `nullable_lazy_constructor`,
+`parenthesised_callee` and `relational_postconditions`. The seventh is
+`qcore-audit no_build_cli::the_call_boundary_acceptance_fixtures_read_as_recorded`.
+A separate card is fixing them. None of them reads the extern route.
+
+Additional runs:
+
+| Command | Exit | Counts |
+|---|---|---|
+| `gate_slot.py lean -- python3 scripts/check_lean_audits.py` | 0 | 696 Lean audits passed |
+| `cargo clippy -p qcore-core -p qcore-compiler --all-targets --target x86_64-pc-windows-msvc --keep-going -- -D warnings` | 0 | |
+| `cargo test -p qcore-compiler --test scalar_extern_values` | 0 | 11 passed (2 new) |
+| `gate_lean.py --module QCore.ScalarPositions --audit AuditScalarPositions.lean` | 0 | 1 audit, 25 theorems |
+| LLP64 fixture scan over the changed files | 0 | 0 counted |
+| `apply_amendments.py … --check` | 0 | |
+| `check_report_hygiene.py` | 0 | |
