@@ -427,6 +427,7 @@ import QCore.NullLookupEvent
 import QCore.NullMemberPremise
 import QCore.NullMemberQualifier
 import QCore.NullMemberScope
+import QCore.NullMemberWholeObject
 import QCore.NullPointerConstantPremise
 import QCore.NullTriage
 import QCore.NullTriagePaths
@@ -773,6 +774,7 @@ import QCore.Vectors.IndexTraversalVectors
 import QCore.Vectors.LedgerSignednessVectors
 import QCore.Vectors.NonNullArgumentPremiseVectors
 import QCore.Vectors.NullConfigurationTravelVectors
+import QCore.Vectors.NullMemberWholeObjectVectors
 import QCore.Vectors.OtelEncodeFailureWitnessVectors
 import QCore.Vectors.OutSlotCallGlobalReachVectors
 import QCore.Vectors.OutlivingStoreRefusalVectors

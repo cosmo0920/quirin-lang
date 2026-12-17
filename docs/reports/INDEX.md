@@ -329,6 +329,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [confined-exit-precedence](archive/language-and-tooling/confined-exit-precedence/README.md) | Confined process failure precedence |
 
+| [conformance-reconciliation](conformance-reconciliation/README.md) | CONFORMANCE-RECONCILIATION: the r0.3 acceptance record, re-read on 2026-12-17 |
+
 | [connect-adopt-declared-dependencies](connect-adopt-declared-dependencies/README.md) | CONNECT-ADOPT-DECLARED-DEPENDENCIES: every verdict reliance, declared |
 
 | [connect-libc-effect-claims](connect-libc-effect-claims/README.md) | CONNECT-LIBC-EFFECT-CLAIMS: libc effect claims held outside quirin-provider-libc |
@@ -874,7 +876,17 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq-63-w45-subcommand-host-report-trust](fq-63-w45-subcommand-host-report-trust/README.md) | FQ-63: W45-SUBCOMMAND-HOST-REPORT-TRUST |
 
+| [fq-64-null-member-whole-object-writes](fq-64-null-member-whole-object-writes/README.md) | FQ-64: NULL-MEMBER-WHOLE-OBJECT-WRITES |
+
 | [fq-65-release-site-premises-partially-instrume](fq-65-release-site-premises-partially-instrume/README.md) | FQ-65: RELEASE-SITE-PREMISES-PARTIALLY-INSTRUMENTED |
+
+| [fq-66-w45-tsan-quiet-wait-enforced-behavioural](fq-66-w45-tsan-quiet-wait-enforced-behavioural/README.md) | FQ-66 (`W45-TSAN-QUIET-WAIT-ENFORCED-BEHAVIOURALLY`): a shape check for quiet TSan waits |
+
+| [fq-68-return-call-whole-expression-single-witn](fq-68-return-call-whole-expression-single-witn/README.md) | FQ-68: RETURN-CALL-WHOLE-EXPRESSION-SINGLE-WITNESS |
+
+| [fq-69-w47-condvar-join-respawn-collapse](fq-69-w47-condvar-join-respawn-collapse/README.md) | FQ-69 (`W47-CONDVAR-JOIN-RESPAWN-COLLAPSE`): a respawn of a possibly running entry is unresolved |
+
+| [fq-72-w47-configured-reading-multi-command-own](fq-72-w47-configured-reading-multi-command-own/README.md) | FQ-72: an owned macro is undefined only where no command of the file defines it |
 
 | [fq-integration](fq-integration/README.md) | FQ-INTEGRATION: five named follow-ups (FQ batch 1) |
 
@@ -891,6 +903,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [fq15-integration](fq15-integration/README.md) | FQ15-INTEGRATION: FQ-56, the uninitialised-argument census and the out-parameter writers |
 
 | [fq16-integration](fq16-integration/README.md) | FQ16-INTEGRATION: FQ-61, FQ-62, FQ-63, FQ-65 and the log-buffer overrun witness |
+
+| [fq17-integration](fq17-integration/README.md) | FQ17-INTEGRATION: FQ-64, FQ-66, FQ-68, FQ-69, FQ-72 and the r0.3 conformance reconciliation |
 
 | [fq2-integration](fq2-integration/README.md) | FQ2-INTEGRATION: five named follow-ups (FQ batch 2) |
 

@@ -369,6 +369,12 @@ pub fn fold(rows: &mut [Value], evidence: &[Value], environment: &BoundsContract
             "stores_not_proved": failed,
             "failures": failures,
         });
+        // Card FQ-64 (NULL-MEMBER-WHOLE-OBJECT-WRITES): present only when
+        // some analysed unit wrote the whole object, so a record without one
+        // keeps its bytes.
+        if tally.whole_object > 0 {
+            record["whole_object_stores"] = json!(tally.whole_object);
+        }
         // Card NONNULL-MEMBER-UNIFIED-QUALIFIER (USER DECISION 2026-10-16,
         // "Yes, all kinds"): a premised plain member's record lists them.
         crate::null_member_scope_fold::premise_list(
@@ -762,6 +768,13 @@ pub fn fold(rows: &mut [Value], evidence: &[Value], environment: &BoundsContract
     }
     if scope_section.as_object().is_some_and(|o| !o.is_empty()) {
         section["scope_declarations"] = scope_section;
+    }
+    // Card FQ-64 (NULL-MEMBER-WHOLE-OBJECT-WRITES): the fills and copies
+    // through an untyped pointer, sized; present only when some unit
+    // recorded one. They decide nothing.
+    let untyped = crate::null_member_scope_fold::untyped_writes(evidence);
+    if !untyped.is_null() {
+        section["untyped_whole_object_writes"] = untyped;
     }
     section
 }

@@ -2222,12 +2222,15 @@ decided with no identity refusal; every other unknown binding keeps it.
     `FLB_INPUT_CORO` is not dispatched from the entry at all, and one
     registered outside `plugins/` keeps the dispatch. An include guard's
     closing `#endif` after a file's last token closes its group. The census may
-    read under a build configuration (each read `.c` file's compile-command
-    `-D` set, the intersection for other files, `FLB_`-prefixed macros owned):
+    read under a build configuration (each read `.c` file's compile commands'
+    `-D` sets, every command's for other files, `FLB_`-prefixed macros owned):
     an arm is dropped only when its condition (`defined`, `!`, `&&`, `||`) is
-    decided false or an earlier arm is decided true, and an owned macro is
-    undefined only when no command defines it and no read file or generated
-    header `#define`s it. **Do not** take a generic `flb_coro_resume` of a
+    decided false or an earlier arm is decided true, a macro is defined only
+    when every command of the file defines it, and an owned macro is
+    undefined only when no command of the file defines it and no read file or
+    generated header `#define`s it (FQ-72: a file compiled by several
+    commands keeps each command's set, so an arm one command compiles is
+    read). **Do not** take a generic `flb_coro_resume` of a
     handle not tied to its constructor as a derived resumer, treat a body that
     may yield as running on its first resumer, or guess across an undecided
     `#if`. Premises added (trust boundary 28): P-CORO-HANDLE (an input
@@ -2788,6 +2791,22 @@ decided with no identity refusal; every other unknown binding keeps it.
     outputs over `046accf6` are byte-identical before and after.
     `QCore.ThreadSyncRoleBinding`;
     [report](../reports/rust-side-contract-migration/README.md).
+    **Amendment (FQ-69, W47-CONDVAR-JOIN-RESPAWN-COLLAPSE): a respawn of a
+    possibly running entry is unresolved.** The path reader keys a thread by
+    its spawn entry, so a spawn of an entry whose recorded thread may still
+    run would overwrite it and one later checked join would look like it ended
+    both. Such a spawn now leaves the path unresolved (`may_still_run`: only
+    an entry the path never spawned, or one joined with its zero result
+    checked, has no thread that may still run; a live thread, a join whose
+    result is pending, and an unchecked, failed or repeated join do). The
+    release such a path reaches can no longer discharge; nothing moves toward
+    `Safe`. **Do not** overwrite a possibly running entry's record without
+    the mark, or clear the mark because a later join of the entry is checked.
+    `QCore.CondvarJoin` (section `Respawn`: on an unmarked path every running
+    thread is its entry's latest and its record may still run, so an unmarked
+    path recording every entry as never spawned or checked-joined has no
+    running thread);
+    [report](../reports/fq-69-w47-condvar-join-respawn-collapse/README.md).
 
 <a id="constraint-10r"></a>
 
@@ -11130,7 +11149,19 @@ that only when every arriving edge has it.
     carried through in-unit summaries). Every assignment, compound update and
     initializer list (an omitted member is a null store) to the member is a
     store check in `member_stores`; the run's fold (rule 14w) withdraws the
-    declaration when one is not discharged. Its standing is never
+    declaration when one is not discharged. **Whole-object writes** (card
+    FQ-64, follow-up NULL-MEMBER-WHOLE-OBJECT-WRITES): a struct assignment
+    of a `struct TAG` lvalue, and a `memset`, `memcpy`, `memmove`, `bzero`
+    or `explicit_bzero` (or builtin) whose destination names `struct TAG *`
+    at any cast of its chain, are recorded as rule 14x records them (kind
+    `whole-object`, examined, never proved), so one withdraws the
+    declaration and the fold's record counts them (`whole_object_stores`,
+    written only when non-zero). A fill or copy through an untyped pointer
+    (`void *` or a character pointer at every cast, not a member or element
+    sub-object) in a unit completing a record with a declared or stable
+    member is sized in the unit's `untyped_whole_object_writes` and the
+    fold's `untyped_whole_object_writes` section; it decides nothing, and
+    the `construction` premise covers it (`QCore.NullMemberWholeObject`). Its standing is never
     `validated`: the clause `construction` (a zero-initialised or
     indeterminate object's member is never read before its first store) is a
     premise no store covers; `partly-validated` when every examined store is
@@ -11145,7 +11176,12 @@ that only when every arriving edge has it.
     `rd_kafka_transport_s.rktrans_rkb`) name `rk_plugin_callback_closure` by the
     census rule (`docs/reports/nonnull-member-unified-qualifier/`).
     **Do not** read a held or withdrawn member declaration, or label one
-    `validated`. `QCore.NullTriage` (`member_invariant_holds`,
+    `validated`, or count a whole-object write as proved.
+    `QCore.NullMemberWholeObject` (`a_whole_object_write_fails`,
+    `a_whole_object_write_withdraws_a_member`,
+    `a_whole_object_write_can_null_the_member`,
+    `kept_stores_give_the_invariant`, `more_stores_never_unwithdraw`;
+    `storeVectors`, bound to `store_counts`). `QCore.NullTriage` (`member_invariant_holds`,
     `a_member_declaration_is_never_validated`, `a_failed_store_withdraws`;
     `memberVectors`).
 
@@ -11256,8 +11292,9 @@ that only when every arriving edge has it.
     compound update of `E->FIELD` or `E.FIELD` (through typedefs) is an
     examined store (`stable_stores`, kind `assignment`); a struct
     assignment of a `struct TAG` lvalue, and a `memset`, `memcpy`,
-    `memmove`, `bzero` or `explicit_bzero` (or builtin) whose destination,
-    casts stripped, is typed `struct TAG *`, is examined and never proved
+    `memmove`, `bzero` or `explicit_bzero` (or builtin) whose destination
+    is typed `struct TAG *` at any cast of its chain (casts stripped; since
+    card FQ-64 an intermediate cast counts too), is examined and never proved
     (`whole-object`); an initializer list of a declared object or a
     compound literal is counted (`initializer`) and exempt, since it writes
     an object no use held before it. Each store records the declarations
@@ -11269,7 +11306,8 @@ that only when every arriving edge has it.
     publishes `stable_declarations` (and `scope_declarations`) in the
     summary's `fold` section only when some are declared. The standing is
     `partly-validated` at best: a whole-object write through an untyped
-    pointer is the premise `whole-object`. A member with an exit store
+    pointer is the premise `whole-object` (sized since card FQ-64 in
+    `untyped_whole_object_writes`, deciding nothing; rule 14t). A member with an exit store
     (NULL stored into an existing object: `rd_kafka_buf_s.rkbuf_rkb`'s
     reset in `rd_kafka_recv`, `mk_list_del`, `cfl_list_del`) has no stable
     reading and is not declared. An allocator's zeroed object (`calloc`,

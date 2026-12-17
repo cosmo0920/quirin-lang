@@ -1,0 +1,27 @@
+# FQ-68 per-body probe (temporary probe test, removed before commit), base f1d65b9b5
+## unmutated
+PROBE void *subject(void) { return q_alloc(), (void *) 0; } => Unknown cert=false leaks=0 refuses=true uns=["unmodeled call, aggregate or indirect access in return expression"]
+PROBE int subject(void) { return q_alloc(), 0; } => Unknown cert=false leaks=0 refuses=true uns=["unmodeled call, aggregate or indirect access in return expression"]
+PROBE int subject(void) { return q_alloc(), 1; } => Unknown cert=false leaks=0 refuses=true uns=["unmodeled call, aggregate or indirect access in return expression"]
+PROBE void *subject(void) { return q_alloc() ? 0 : 0; } => PANIC
+PROBE int subject(void) { return q_alloc() == 0; } => Unknown cert=false leaks=0 refuses=true uns=["unmodeled call, aggregate or indirect access in return expression"]
+PROBE int subject(void) { return q_alloc() != 0; } => Unknown cert=false leaks=0 refuses=true uns=["unmodeled call, aggregate or indirect access in return expression"]
+PROBE void *subject(void *p) { return q_alloc(), p; } => Unknown cert=false leaks=0 refuses=true uns=["unmodeled call, aggregate or indirect access in return expression"]
+PROBE void *subject(void) { void *p = q_alloc(); return q_alloc(), p; } => Unknown cert=false leaks=0 refuses=true uns=["unmodeled call, aggregate or indirect access in return expression"]
+PROBE void *subject(void) { void *p = q_alloc(); return q_alloc() ? p : p; } => Unknown cert=false leaks=0 refuses=true uns=["unmodeled call, aggregate or indirect access in return expression"]
+PROBE int subject(void) { return q_alloc() + 0 == 0; } => Unknown cert=false leaks=0 refuses=true uns=["unmodeled call, aggregate or indirect access in return expression"]
+PROBE void *subject(void) { return q_alloc() ? q_alloc() : 0; } => Unknown cert=false leaks=0 refuses=true uns=["unmodeled call, aggregate or indirect access in return expression"]
+PROBE void *subject(void) { void *other = 0; return q_alloc(), other; } => Unknown cert=false leaks=0 refuses=true uns=["unmodeled call, aggregate or indirect access in return expression"]
+## whole_expression_call extent check removed
+PROBE void *subject(void) { return q_alloc(), (void *) 0; } => Safe cert=true leaks=0 refuses=false uns=[]
+PROBE int subject(void) { return q_alloc(), 0; } => Safe cert=true leaks=0 refuses=false uns=[]
+PROBE int subject(void) { return q_alloc(), 1; } => Safe cert=true leaks=0 refuses=false uns=[]
+PROBE void *subject(void) { return q_alloc() ? 0 : 0; } => PANIC
+PROBE int subject(void) { return q_alloc() == 0; } => Safe cert=true leaks=0 refuses=false uns=[]
+PROBE int subject(void) { return q_alloc() != 0; } => Safe cert=true leaks=0 refuses=false uns=[]
+PROBE void *subject(void *p) { return q_alloc(), p; } => Safe cert=true leaks=0 refuses=false uns=[]
+PROBE void *subject(void) { void *p = q_alloc(); return q_alloc(), p; } => Unsafe cert=false leaks=1 refuses=false uns=[]
+PROBE void *subject(void) { void *p = q_alloc(); return q_alloc() ? p : p; } => Unsafe cert=false leaks=1 refuses=false uns=[]
+PROBE int subject(void) { return q_alloc() + 0 == 0; } => Safe cert=true leaks=0 refuses=false uns=[]
+PROBE void *subject(void) { return q_alloc() ? q_alloc() : 0; } => Unknown cert=false leaks=0 refuses=false uns=["nested call `q_alloc` inside a modeled call is outside the resource projection"]
+PROBE void *subject(void) { void *other = 0; return q_alloc(), other; } => Safe cert=true leaks=0 refuses=false uns=[]

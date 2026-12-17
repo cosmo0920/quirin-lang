@@ -330,6 +330,58 @@ void test_r2(void)
     not_discharged_with(&unlink.verdict, "is not checked");
 }
 
+/// Card FQ-69 (W47-CONDVAR-JOIN-RESPAWN-COLLAPSE): the reader keys a thread
+/// by its spawn entry, so a test that starts the engine twice would collapse
+/// two engine threads into one. `between` runs after the first start.
+fn respawn_unlink(name: &str, between: &str) -> SyncVerdict {
+    let test = format!(
+        "\nvoid test_{name}(void)\n{{\n    int ret;\n    struct engine e;\n\n    \
+         ret = start(&e, 0);\n{between}    ret = start(&e, 0);\n    ret = stop(&e);\n    \
+         if (ret != 0) {{\n        exit(1);\n    }}\n    unlink(\"fixture.log\");\n}}\n"
+    );
+    let table = format!("    {{ \"{name}\", test_{name} }},");
+    let census = program(&[&test], &table, &[]);
+    releases(&census, &format!("test_{name}"))
+        .into_iter()
+        .find(|r| r.reading.what == "`unlink`")
+        .expect("the unlink is a release")
+        .verdict
+        .clone()
+}
+
+fn unresolved_by_respawn(verdict: &SyncVerdict) {
+    match verdict {
+        SyncVerdict::Unresolved { reasons } => assert!(
+            reasons
+                .iter()
+                .any(|r| r.contains("`engine_worker` is spawned again")),
+            "{reasons:?}"
+        ),
+        other => panic!("expected the respawn to leave the release unresolved, got {other:?}"),
+    }
+}
+
+#[test]
+fn nc_a_second_spawn_of_a_live_entry_is_unresolved() {
+    // Two starts, one checked stop: one engine thread is never joined. Read
+    // by entry, the checked join would look like it ended both.
+    unresolved_by_respawn(&respawn_unlink("twice", ""));
+}
+
+#[test]
+fn nc_a_respawn_after_an_unchecked_join_is_unresolved() {
+    // The first stop's result is dropped, so its thread may still run when
+    // the entry is spawned again.
+    unresolved_by_respawn(&respawn_unlink("unchecked", "    stop(&e);\n"));
+}
+
+#[test]
+fn a_respawn_after_a_checked_join_still_discharges() {
+    // The first thread ended by a checked join: the second spawn is fresh.
+    let between = "    ret = stop(&e);\n    if (ret != 0) {\n        exit(1);\n    }\n";
+    assert_eq!(respawn_unlink("checked", between), SyncVerdict::Discharged);
+}
+
 #[test]
 fn nc8_a_wait_without_its_predicate_loop_makes_no_result_claim() {
     let test = r#"

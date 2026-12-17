@@ -1,0 +1,5 @@
+extent-off: exit 101; passed/failed [('17', '3')]; red ['a_call_that_is_not_the_whole_return_expression_is_refused', 'a_tail_after_the_call_cannot_launder_the_produced_site', 'a_tail_that_is_not_an_untracked_value_cannot_launder_the_produced_site']
+extent-off-without-sole-witness: exit 101; passed/failed [('17', '2')]; red ['a_call_that_is_not_the_whole_return_expression_is_refused', 'a_tail_that_is_not_an_untracked_value_cannot_launder_the_produced_site']
+extent-off-adversarial: exit 101; passed/failed [('5', '1')]; red ['adversarial_corpus_never_safe_default_pipeline']
+baseline: exit 0; passed/failed [('20', '0')]; red []
+baseline-adversarial: exit 0; passed/failed [('6', '0')]; red []

@@ -2270,4 +2270,80 @@ theorem the_old_test_path_is_never_discharged_whatever_the_region {owners : Owne
     siteVerdict owners contexts unresolved ≠ .discharged :=
   the_old_test_path_is_never_discharged hc hl hn
 
+/-! ### Owned macros over several commands (card W47-CONFIGURED-READING-MULTI-COMMAND-OWNED)
+
+A `.c` file compiled into several targets has one compile command, so one
+unit, per target, and their `-D` sets may differ. The earlier configured
+reading keyed the file by the intersection of those sets and used it both
+ways: an owned (`FLB_`) name outside the intersection was decided undefined,
+although a command outside the intersection defines it and compiles the arm
+it guards (`the_intersection_reading_drops_an_arm_a_command_compiles`). The
+owned rule now decides over the file's units as a predefined name is
+decided (`decideOwned`): *defined* only when every unit starts with it and
+none `#undef`s it, *undefined* only when none starts with it and none
+`#define`s it. The decision agrees with the name's definedness at every
+point of every unit (`an_owned_decision_agrees_with_every_command`), a name
+some command defines is never decided undefined
+(`a_name_one_command_defines_is_never_decided_undefined`), a name every
+command defines still decides its arm
+(`a_name_every_command_defines_is_decided_defined`), and a file with one
+command reads as before (`one_command_reads_as_before`). -/
+
+/-- The owned-prefix rule over a file's units (one per compile command). -/
+def decideOwned (units : List PUnit) (n : String) : Truth :=
+  decidePredefined (some units) n
+
+/-- The earlier reading: the intersection of the units' starts decides both
+ways, so a name outside it is undefined (when no directive defines it)
+whatever a single unit starts with. -/
+def decideOwnedIntersection (units : List PUnit) (n : String) : Truth :=
+  if units.isEmpty then .unknown
+  else if units.all (fun u => u.start n && !u.events.contains (.undef n)) then .yes
+  else if !units.all (fun u => u.start n) && units.all (fun u => !u.events.contains (.define n))
+  then .no
+  else .unknown
+
+theorem an_owned_decision_agrees_with_every_command {units : List PUnit} {n : String}
+    {u : PUnit} (hu : u ∈ units) (k : Nat) :
+    agrees (decideOwned units n) (definedAfter u.start (u.events.take k) n) = true :=
+  a_predefined_macro_behaves_as_an_owned_macro hu k
+
+theorem a_name_one_command_defines_is_never_decided_undefined {units : List PUnit}
+    {n : String} {u : PUnit} (hu : u ∈ units) (hs : u.start n = true) :
+    decideOwned units n ≠ .no := by
+  intro hno
+  have h := an_owned_decision_agrees_with_every_command (n := n) hu 0
+  simp [hno, agrees, definedAfter, hs] at h
+
+theorem a_name_every_command_defines_is_decided_defined {units : List PUnit} {n : String}
+    (hne : units ≠ [])
+    (hall : ∀ u ∈ units, u.start n = true ∧ (.undef n) ∉ u.events) :
+    decideOwned units n = .yes := by
+  cases units with
+  | nil => exact absurd rfl hne
+  | cons first rest =>
+    have hall' : (first :: rest).all (fun u => u.start n && !u.events.contains (.undef n))
+        = true := by
+      rw [List.all_eq_true]
+      intro u hu
+      have h := hall u hu
+      simp [h.1, h.2]
+    simp only [decideOwned, decidePredefined, hall', ite_true]
+
+theorem one_command_reads_as_before (u : PUnit) (n : String) :
+    decideOwned [u] n = decideOwnedIntersection [u] n := by
+  cases hs : u.start n <;> simp [decideOwned, decidePredefined, decideOwnedIntersection, hs]
+
+/-- The gap the card closes: two commands, only the second defining the name
+(`FLB_SAMPLING_BENCH`, the benchmark target's command); the intersection
+reading decides it undefined although the second command compiles its arm. -/
+theorem the_intersection_reading_drops_an_arm_a_command_compiles :
+    let n := "FLB_SAMPLING_BENCH"
+    let plain : PUnit := { start := fun _ => false, events := [] }
+    let bench : PUnit := { start := fun m => m == n, events := [] }
+    decideOwnedIntersection [plain, bench] n = .no ∧
+      definedAfter bench.start bench.events n = true ∧
+      decideOwned [plain, bench] n = .unknown := by
+  simp [decideOwnedIntersection, decideOwned, decidePredefined, definedAfter]
+
 end QCore.LoopOwner

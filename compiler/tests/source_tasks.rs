@@ -174,6 +174,29 @@ fn actual_native_copy_worker_matches_reference_and_retains_scalar_extrema() {
     }
 }
 
+/// Card CONFORMANCE-RECONCILIATION (R07): the checked-task scalar operand
+/// (V06 route a3) refuses a literal one past either i32 extremum with its own
+/// range message. The accepting half is pinned natively above; this pins the
+/// refusing half, which no test reached before.
+#[test]
+fn checked_task_scalar_operand_refuses_literals_one_past_the_i32_extrema() {
+    for (value, message) in [
+        ("-2147483649", "negative integer literal is outside i32"),
+        ("2147483648", "integer literal is outside i32"),
+    ] {
+        let source = COPY_TASK.replace("let x = 42", &format!("let x = {value}"));
+        let errors = compile_files(
+            &[SourceFile::new("tasks.qcore", &source)],
+            &CompileOptions::default(),
+        )
+        .unwrap_err();
+        assert!(
+            errors.iter().any(|e| e.message.contains(message)),
+            "{value}: {errors:?}"
+        );
+    }
+}
+
 #[test]
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 fn allocation_and_native_creation_failure_follow_the_checked_error_edge() {

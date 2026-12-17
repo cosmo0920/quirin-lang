@@ -1360,4 +1360,272 @@ theorem the_old_and_fixed_test_shapes_stay_not_discharged (o : LOutcome) :
 
 end Lifecycle
 
+/-! ## A respawn of a possibly running entry (card FQ-69)
+
+`W47-CONDVAR-JOIN-RESPAWN-COLLAPSE`. The C5 path reader keys a thread by its
+spawn entry (`Global::threads` in `condvar_census.rs`), and a join names the
+thread its entry's identifier holds: the one the entry's latest spawn wrote
+(P-JOIN-IDENTITY). A second spawn of an entry whose earlier thread may still
+run overwrites that record, so one checked join would look like it ended both.
+The reader therefore marks the path unresolved whenever it spawns an entry
+whose record may still run (`may_still_run`).
+
+* **The concrete paths.** Threads are distinct; a spawn of `e` starts a new
+  thread and makes it `e`'s latest; a checked join of `e` ends `e`'s latest
+  thread; any other join ends nothing.
+* **Soundness.** On a path the reader leaves unmarked, every running thread of
+  an entry is that entry's latest, and the entry's record says it may still
+  run (`the_reader_bounds_every_running_thread`). So where the record of every
+  entry is "never spawned" or "joined with its zero result checked", no thread
+  is running (`an_unmarked_all_joined_path_has_no_running_thread`).
+* **The collapse.** Without the mark, two spawns and one checked join read as
+  every thread joined while one still runs
+  (`the_unmarked_reading_of_a_double_spawn_collapses`); with the mark the path
+  is unresolved and its release never discharges
+  (`a_double_spawn_never_discharges`). A respawn after a checked join stays
+  unmarked (`a_respawn_after_a_checked_join_is_not_marked`). -/
+
+section Respawn
+
+abbrev Entry := Nat
+
+/-- The reader's record of an entry's thread on a path (`Joined`): live, a join
+whose result is not yet checked, or a decided join. -/
+inductive Slot where
+  | live
+  | pending
+  | done (e : Evidence)
+  deriving DecidableEq, Repr
+
+/-- `may_still_run`: only an entry never spawned on the path, or one whose join
+returned a checked zero, has no thread that may still run. -/
+def mayStillRun : Option Slot → Bool
+  | none => false
+  | some (.done .checkedSuccess) => false
+  | some _ => true
+
+inductive REvent where
+  | spawn (e : Entry)
+  /-- A join of the entry's thread whose zero result the path checked. -/
+  | joinChecked (e : Entry)
+  /-- A join whose result is unchecked, or known to have failed. -/
+  | joinOther (e : Entry)
+  deriving DecidableEq, Repr
+
+def REvent.entry : REvent → Entry
+  | .spawn e | .joinChecked e | .joinOther e => e
+
+/-- The reader's path state: a record per entry and the unresolved mark. -/
+structure RState where
+  slot : Entry → Option Slot
+  unresolved : Bool
+
+def setSlot (f : Entry → Option Slot) (e : Entry) (v : Option Slot) : Entry → Option Slot :=
+  fun x => if x = e then v else f x
+
+/-- The reader's step; `mark` is whether a respawn of a possibly running entry
+marks the path (card FQ-69: it does). A join of a thread the path never
+started changes nothing; a checked join of a live thread ends it; any other
+join of a recorded thread (a repeated one included) leaves it undecided. -/
+def rstepWith (mark : Bool) (r : RState) : REvent → RState
+  | .spawn e => { slot := setSlot r.slot e (some .live),
+                  unresolved := r.unresolved || (mark && mayStillRun (r.slot e)) }
+  | .joinChecked e => match r.slot e with
+      | none => r
+      | some .live => { r with slot := setSlot r.slot e (some (.done .checkedSuccess)) }
+      | some _ => { r with slot := setSlot r.slot e (some (.done .failed)) }
+  | .joinOther e => match r.slot e with
+      | none => r
+      | some _ => { r with slot := setSlot r.slot e (some (.done .unchecked)) }
+
+def rstep : RState → REvent → RState := rstepWith true
+
+def rrunWith (mark : Bool) (r : RState) (evs : List REvent) : RState :=
+  evs.foldl (rstepWith mark) r
+
+def rrun : RState → List REvent → RState := rrunWith true
+
+def rinit : RState := { slot := fun _ => none, unresolved := false }
+
+/-- The concrete path: running threads with their entries, each entry's latest
+thread (the one its identifier holds), and the next fresh thread. -/
+structure CState where
+  running : List (Nat × Entry)
+  latest : Entry → Option Nat
+  fresh : Nat
+
+def cstep (c : CState) : REvent → CState
+  | .spawn e => { running := (c.fresh, e) :: c.running,
+                  latest := fun x => if x = e then some c.fresh else c.latest x,
+                  fresh := c.fresh + 1 }
+  | .joinChecked e => match c.latest e with
+      | none => c
+      | some t => { c with running := c.running.filter (fun p => p != (t, e)) }
+  | .joinOther _ => c
+
+def crun (c : CState) (evs : List REvent) : CState := evs.foldl cstep c
+
+def cinit : CState := { running := [], latest := fun _ => none, fresh := 0 }
+
+/-- The simulation: every running thread is its entry's latest, and the
+entry's record says it may still run. -/
+def Bounds (c : CState) (r : RState) : Prop :=
+  ∀ t e, (t, e) ∈ c.running → mayStillRun (r.slot e) = true ∧ c.latest e = some t
+
+theorem rstep_unresolved_mono (r : RState) (ev : REvent)
+    (h : (rstep r ev).unresolved = false) : r.unresolved = false := by
+  cases ev with
+  | spawn e =>
+    simp only [rstep, rstepWith, Bool.or_eq_false_iff] at h
+    exact h.1
+  | joinChecked e =>
+    simp only [rstep, rstepWith] at h
+    split at h <;> simpa using h
+  | joinOther e =>
+    simp only [rstep, rstepWith] at h
+    split at h <;> simpa using h
+
+theorem rstep_slot_other (r : RState) (ev : REvent) (x : Entry) (hx : x ≠ ev.entry) :
+    (rstep r ev).slot x = r.slot x := by
+  cases ev with
+  | spawn e =>
+    simp only [REvent.entry] at hx
+    simp [rstep, rstepWith, setSlot, hx]
+  | joinChecked e =>
+    simp only [REvent.entry] at hx
+    simp only [rstep, rstepWith]
+    split <;> simp [setSlot, hx]
+  | joinOther e =>
+    simp only [REvent.entry] at hx
+    simp only [rstep, rstepWith]
+    split <;> simp [setSlot, hx]
+
+theorem cstep_join_latest (c : CState) (e : Entry) :
+    (cstep c (.joinChecked e)).latest = c.latest := by
+  simp only [cstep]
+  split <;> rfl
+
+theorem cstep_join_running (c : CState) (e : Entry) (t : Nat) (x : Entry)
+    (h : (t, x) ∈ (cstep c (.joinChecked e)).running) :
+    (t, x) ∈ c.running ∧ (x = e → c.latest e ≠ some t) := by
+  simp only [cstep] at h
+  split at h
+  · rename_i hl
+    exact ⟨h, fun _ => by simp [hl]⟩
+  · rename_i t0 hl
+    simp only [List.mem_filter, bne_iff_ne, ne_eq, Prod.mk.injEq, not_and] at h
+    refine ⟨h.1, fun hxe hlt => ?_⟩
+    rw [hl] at hlt
+    exact h.2 (Option.some.inj hlt).symm hxe
+
+/-- One step keeps the simulation on a path the reader leaves unmarked. -/
+theorem bounds_step (c : CState) (r : RState) (ev : REvent) (hb : Bounds c r)
+    (hu : (rstep r ev).unresolved = false) : Bounds (cstep c ev) (rstep r ev) := by
+  intro t x hm
+  cases ev with
+  | spawn e =>
+    simp only [rstep, rstepWith, Bool.or_eq_false_iff, Bool.true_and] at hu
+    simp only [cstep, List.mem_cons, Prod.mk.injEq] at hm
+    rcases hm with ⟨rfl, rfl⟩ | hm
+    · simp [rstep, rstepWith, cstep, setSlot, mayStillRun]
+    · obtain ⟨hm1, hm2⟩ := hb t x hm
+      have hx : x ≠ e := by
+        intro hxe
+        subst hxe
+        rw [hm1] at hu
+        exact Bool.noConfusion hu.2
+      simp [rstep, rstepWith, cstep, setSlot, hx, hm1, hm2]
+  | joinChecked e =>
+    obtain ⟨hr, hne⟩ := cstep_join_running c e t x hm
+    obtain ⟨hm1, hm2⟩ := hb t x hr
+    have hx : x ≠ e := fun hxe => hne hxe (hxe ▸ hm2)
+    rw [rstep_slot_other r (.joinChecked e) x hx, cstep_join_latest]
+    exact ⟨hm1, hm2⟩
+  | joinOther e =>
+    simp only [cstep] at hm ⊢
+    obtain ⟨hm1, hm2⟩ := hb t x hm
+    refine ⟨?_, hm2⟩
+    by_cases hx : x = e
+    · subst hx
+      simp only [rstep, rstepWith]
+      split
+      · exact hm1
+      · simp [setSlot, mayStillRun]
+    · rw [rstep_slot_other r (.joinOther e) x hx]
+      exact hm1
+
+/-- **Soundness of the entry-keyed reading.** On a path the reader leaves
+unmarked, every running thread is its entry's latest and its entry's record
+may still run. -/
+theorem the_reader_bounds_every_running_thread :
+    ∀ (evs : List REvent) (c : CState) (r : RState), Bounds c r →
+      (rrun r evs).unresolved = false → Bounds (crun c evs) (rrun r evs)
+  | [], _, _, hb, _ => hb
+  | ev :: rest, c, r, hb, hu => by
+    have hu1 : (rstep r ev).unresolved = false := by
+      have mono : ∀ (evs : List REvent) (s : RState),
+          (rrun s evs).unresolved = false → s.unresolved = false := by
+        intro evs
+        induction evs with
+        | nil => intro s h; exact h
+        | cons e es ih =>
+          intro s h
+          exact rstep_unresolved_mono s e (ih (rstep s e) h)
+      exact mono rest (rstep r ev) hu
+    exact the_reader_bounds_every_running_thread rest (cstep c ev) (rstep r ev)
+      (bounds_step c r ev hb hu1) hu
+
+/-- Where the reader leaves a path unmarked and records every entry as never
+spawned or joined with a checked zero, no thread is running: the release the
+reader then discharges (`releaseVerdict` over checked joins, no open premise)
+is not reached by a thread it did not see. -/
+theorem an_unmarked_all_joined_path_has_no_running_thread (evs : List REvent)
+    (hu : (rrun rinit evs).unresolved = false)
+    (hall : ∀ e, mayStillRun ((rrun rinit evs).slot e) = false) :
+    (crun cinit evs).running = [] := by
+  have hb := the_reader_bounds_every_running_thread evs cinit rinit
+    (fun _ _ h => by simp [cinit] at h) hu
+  cases hr : (crun cinit evs).running with
+  | nil => rfl
+  | cons p ps =>
+    obtain ⟨t, e⟩ := p
+    have := (hb t e (by simp [hr])).1
+    rw [hall e] at this
+    exact Bool.noConfusion this
+
+/-- The negative control (`nc_a_second_spawn_of_a_live_entry_is_unresolved`):
+two spawns of one entry and one checked join. -/
+def doubleSpawn : List REvent := [.spawn 0, .spawn 0, .joinChecked 0]
+
+/-- Without the mark the reader records the entry as joined, path unmarked,
+while one thread still runs. -/
+theorem the_unmarked_reading_of_a_double_spawn_collapses :
+    (rrunWith false rinit doubleSpawn).unresolved = false ∧
+      (rrunWith false rinit doubleSpawn).slot 0 = some (.done .checkedSuccess) ∧
+      (crun cinit doubleSpawn).running = [(0, 0)] := by
+  decide
+
+/-- With the mark the path is unresolved, so the release it reaches never
+discharges. -/
+theorem a_double_spawn_never_discharges :
+    (rrun rinit doubleSpawn).unresolved = true ∧
+      releaseVerdict [.checkedSuccess] (rrun rinit doubleSpawn).unresolved ≠ .discharged := by
+  decide
+
+/-- The positive control (`a_respawn_after_a_checked_join_still_discharges`):
+a respawn after a checked join is unmarked. -/
+theorem a_respawn_after_a_checked_join_is_not_marked :
+    (rrun rinit [.spawn 0, .joinChecked 0, .spawn 0, .joinChecked 0]).unresolved = false ∧
+      (rrun rinit [.spawn 0, .joinChecked 0, .spawn 0, .joinChecked 0]).slot 0 =
+        some (.done .checkedSuccess) := by
+  decide
+
+/-- The second negative control (`nc_a_respawn_after_an_unchecked_join_is_unresolved`):
+a respawn after a join whose result was not checked is marked. -/
+theorem a_respawn_after_an_unchecked_join_is_marked :
+    (rrun rinit [.spawn 0, .joinOther 0, .spawn 0, .joinChecked 0]).unresolved = true := by
+  decide
+
+end Respawn
+
 end QCore.CondvarJoin

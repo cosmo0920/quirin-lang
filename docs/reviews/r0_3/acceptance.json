@@ -13,9 +13,10 @@
       "status": "repaired_model",
       "evidence": [
         "docs/reports/r0-3-concurrency-lifetimes/README.md",
-        "docs/reports/remaining-v01/README.md"
+        "docs/reports/remaining-v01/README.md",
+        "docs/reports/archive/early-waves/remaining-f01/README.md"
       ],
-      "remaining_boundary": "Live IDs are unique lifetimes in TrustedExplicitTrace. V01 found no soundness failure and closed four coverage gaps. No arbitrary-source extraction, no source-to-trace refinement and no general callback lifetime proof."
+      "remaining_boundary": "Live IDs are unique lifetimes in TrustedExplicitTrace. V01 found no soundness failure and closed four coverage gaps. F01 added a finite-domain Rust/Lean correspondence for this checker (crates/qcore-core/tests/lifetime_correspondence.rs, proof/AuditLifetimeCorrespondence.lean), which is by its own statement not a source-to-trace or trace-to-native relation. Still open: no source lowering reaches check_concurrent (condvar_join::publication_trace builds a ConcurrentProgram from C condvar shapes in its own unit tests only), no native observation binds the liveness ledger (CT50's proof-bound address-reuse run binds the scoped-task model, not this one), no arbitrary-source extraction and no general callback lifetime proof."
     },
     {
       "id": "R02",
@@ -33,22 +34,32 @@
         "docs/reports/w6-completed-child-custody/README.md",
         "docs/reports/w6-reused-address/README.md",
         "docs/reports/remaining-v02/README.md",
-        "docs/reports/remaining-t00/README.md"
+        "docs/reports/remaining-t00/README.md",
+        "docs/reports/ctp-1-task-failure-alphabet/README.md",
+        "docs/reports/ctp-8-ct24-proof/README.md",
+        "docs/reports/pr-native-partial-rows/README.md",
+        "docs/reports/pr2-ct16-loans/README.md",
+        "docs/reports/mutex-share-cross-emission/README.md"
       ],
-      "remaining_boundary": "ScopedOwnedTasksV1 covers original and worker-fresh Buffer results, worker failure cleanup, handler rethrow, completed-child custody and distinct generations on address reuse, with bounded Linux native evidence. These are model-level regressions over trusted explicit traces and a checked finite task IR: they establish no source-to-trace refinement. Checked mutex invariants now exist as a separate model profile (R03) but are not composed with the task ledger. Per T00, the mapped CT cases' manifest stage labels exceed their executed evidence and no mapped case carries proof or gated sanitized evidence. Loans, fractional shares, general owned graphs and error payloads, nested workers, general control flow, arbitrary native schedules and Rust/Lean/native refinement remain open."
+      "remaining_boundary": "ScopedOwnedTasksV1 covers original and worker-fresh Buffer results, worker failure cleanup, handler rethrow, completed-child custody and distinct generations on address reuse. T00's finding that no mapped case carries proof or gated sanitized evidence is superseded: every mapped CT case is now case-bound to a Lean theorem over its own artifact (50/50; CTP-1..CTP-8, PR-*, PR2-*), and of the task route's 13 natively executed cases, 4 carry gated sanitized runs (CT03, CT07, CT17, CT49), 5 carry recorded_not_gated transcripts (CT14, CT16, CT20, CT37, CT50) and 4 carry no sanitized evidence (CT01, CT12, CT13, CT15). Read-share loans (CT03), disjoint write leases (CT07), owned error payloads (CT17) and loans across the worker error path (CT16) are mapped. The checked mutex route has its own child tasks (T03-F, MUTEX-SHARE-CROSS) but is not composed with ScopedTaskLedger (MUTEX-SHARE-CROSS-TASK-BUFFER). Still open: source-to-trace and Rust/Lean/native refinement (each proof leg binds one fixture's digest), nested workers (refused: spawned workers must be first-order leaf functions), loops inside task scopes (Q500), general owned graphs, fractional shares beyond CT03's complementary halves, general control flow and arbitrary native schedules."
     },
     {
       "id": "R03",
       "requirement": "Explicit mutex and synchronization trust boundary",
       "area": "concurrency",
-      "status": "checked_profile_added_model_only",
+      "status": "checked_profile_source_lowered_bounded",
       "evidence": [
         "docs/reports/r0-3-concurrency-lifetimes/README.md",
         "docs/reports/remaining-t01/README.md",
         "docs/reports/remaining-t02/README.md",
-        "docs/reports/remaining-b02/README.md"
+        "docs/reports/remaining-b02/README.md",
+        "docs/reports/remaining-t03/README.md",
+        "docs/reports/archive/early-waves/remaining-t03-f/README.md",
+        "docs/reports/archive/early-waves/remaining-t03-guard-join/README.md",
+        "docs/reports/ctp-3-mutex-guard/README.md",
+        "docs/reports/mutex-share-cross-emission/README.md"
       ],
-      "remaining_boundary": "The checked profile discharges GuardFootprintAuthority and SynchronizedCustodyEdges only inside CheckedMutexInvariantV1, over supplied traces. TrustedExplicitTrace still issues both premises and is unchanged. The new profile introduces two narrower premises of its own (DeclaredFootprintShape, InvariantPredicateDeclared), and the pointwise-atom refinement of the abstract authority total is a premise, not a theorem. No source lowering (T03), no deadlock freedom, no lock-order analysis, no condition variables/rwlocks/try-locks, no composition with the scoped-task ledger, no CT mapping, no promotion."
+      "remaining_boundary": "The checked profile discharges GuardFootprintAuthority and SynchronizedCustodyEdges only inside CheckedMutexInvariantV1. TrustedExplicitTrace still issues both premises and is unchanged. DeclaredFootprintShape and InvariantPredicateDeclared remain premises, and the pointwise-atom refinement of the abstract authority total is a premise, not a theorem. Source lowering exists (T03 source.mutex.guard.v1, T03-F, T03-GUARD-JOIN, MUTEX-SHARE-CROSS), all eleven mutex CT cases (CT26-CT34, CT46, CT48) are mapped and case-bound to Lean proofs (CTP-3), and CT26, CT34 (on its control) and CT46 carry gated sanitized native runs. Still open: no deadlock freedom (CT33's opt-in rank discipline orders locks and is not a deadlock-freedom proof), condition variables, rwlocks and try/timed locks are refused by this profile (UnsupportedSynchronization), no composition with the scoped-task ledger (MUTEX-SHARE-CROSS-TASK-BUFFER), no contention evidence (the checked trace is a total order), T03-GUARD-JOIN-O's residuals, no source/Rust/native refinement, no promotion."
     },
     {
       "id": "R04",
@@ -63,9 +74,12 @@
         "docs/reports/w6-completed-child-custody/README.md",
         "docs/reports/w6-reused-address/README.md",
         "docs/reports/remaining-v03/README.md",
-        "docs/reports/remaining-b02/README.md"
+        "docs/reports/remaining-b02/README.md",
+        "docs/reports/pr2-lang-stack-and-raw-pointer/README.md",
+        "docs/reports/archive/wave-48/w48-qr-scalar-types-r6/README.md",
+        "docs/reports/archive/wave-48/w48-qr-floating-point/README.md"
       ],
-      "remaining_boundary": "Only i32 and unit are typed in the sequential executable subset; own<Buffer> is added by the task profile and every other result type rejects at Q020. B02's residual flag is superseded: inconsistent exits are guarded by Q202/Q020 and call/result mismatch by Q020/Q013, not only by Q500. Four Q500-only rows remain named (V03 Q500-1..Q500-4). Two acceptance boundaries are recorded rather than repaired: sequential-subset parameter type names are structurally classified and not resolved (V03 B-1) and local type annotations are accepted and not interpreted (V03 B-2); both are inert in that subset and both reject in the task profile."
+      "remaining_boundary": "On the base sequential route only i32 and unit results are typed and every other result type rejects at Q020 (crates/qcore-verification/src/driver.rs, OrdinaryTypes). The source profiles added since widen this per profile: source.scalar-calls.v1 returns any fixed-width, bool or floating SCALAR, unit or a copyable RECORD, and the task routes return SCALAR, own<Buffer[<T>]> or RECORD (implemented grammars; compiler/tests/scalar_types.rs, float_types.rs, source_record.rs, usable_records.rs, closures.rs, task_record_captures.rs; proof/AuditScalarTypes, AuditFloatTypes, AuditUsableRecords, AuditSourceRecord, AuditClosures, AuditTaskRecordCaptures). B02's residual flag is superseded: inconsistent exits are guarded by Q202/Q020 and call/result mismatch by Q020/Q013. Four Q500-only rows remain (V03 Q500-1..Q500-4; Q500-4 narrowed by the read-share and lend capture forms) and no test pins their messages. V03 B-1 and B-2 stand for the base sequential subset. Runtime scalar branches (source.branch.v1; if/else and match on Result in scalar-calls) and copyable record call values are admitted; recursion (refused in qcore-core scalar_calls), indirect and closure-value calls (W48-QR-CLOSURE-VALUES), mutation in scalar-calls (immutable locals; W48-QR-SCALAR-CALLS-FIELD-WRITE) and general cross-profile composition remain outside. No type-checker soundness or whole-compiler refinement theorem."
     },
     {
       "id": "R05",
@@ -77,7 +91,7 @@
         "docs/reports/remaining-v04/README.md",
         "docs/reports/remaining-d01/README.md"
       ],
-      "remaining_boundary": "Axis environment validation is unconditional and the closed index/profile limits remain. V04's F1 (degenerate 0..0 span, cross-file misattribution) and F2 (byte offsets into the reconstructed source) are repaired by D01; V04's F3 (StaticEnvironment::check returns on the first CheckError, so a second bad axis is not named) is retained by decision as fail-closed."
+      "remaining_boundary": "Axis environment validation is unconditional and the closed index/profile limits remain. V04's F1 and F2 are repaired by D01; V04's F3 (StaticEnvironment::check_located returns on the first CheckError, so a second bad axis is not named) is retained by decision as fail-closed. A reduced Lean model states the rule (proof/QCore/SourceValidation.lean: declaration_validation_independent_of_uses, accepted_declarations_are_valid); it is not a parser refinement. The 28-row observation matrix is recorded_not_gated."
     },
     {
       "id": "R06",
@@ -86,9 +100,10 @@
       "status": "repaired_model",
       "evidence": [
         "docs/reports/r03-loop-counts/README.md",
-        "docs/reports/remaining-v05/README.md"
+        "docs/reports/remaining-v05/README.md",
+        "docs/reports/archive/language-and-tooling/loop-v1/README.md"
       ],
-      "remaining_boundary": "Nonzero-net positive maximum counts reject. Exact counts remain supplied premises; the summary API carries no allocation-identity discharge, and scalar ledger balance is not an identity discharge. No source loop is admitted, so no source program reaches this vocabulary. Identity alternatives and arbitrary nonzero-net upper-bound inference remain unimplemented."
+      "remaining_boundary": "Nonzero-net positive maximum counts reject. Exact counts remain supplied premises on the summary API; it carries no allocation-identity discharge, and scalar ledger balance is not an identity discharge. A source loop now exists (source.loop.v1, `for NAME in 0..BOUND` on source.buffer.v1 and source.string.v1; crates/qcore-frontend/src/source_loop.rs, compiler/tests/source_loop.rs, proof/AuditSourceLoop.lean), but it is checked by exact unrolling of a check-time constant bound with identity net custody per iteration (Q099) and never reaches LoopBoundEvidence or summarize_general_loop, so no source program reaches this requirement's Exact/AtMost vocabulary. `while`, early exit (Q097) and loops inside task scopes (Q500) are refused. Identity alternatives and arbitrary nonzero-net upper-bound inference remain unimplemented."
     },
     {
       "id": "R07",
@@ -99,7 +114,7 @@
         "docs/reports/r0-3-source-validation/README.md",
         "docs/reports/remaining-v06/README.md"
       ],
-      "remaining_boundary": "Full i32/i128 literal extrema are checked in every reachable signed route; arbitrary expression and result semantics are not added. Constant arithmetic exists only in the observation route and stays range-checked there. Route (a3) has probe-only coverage and its accepted range was value-checked only at the minimum and zero. No parser/Rust/C refinement proof is claimed."
+      "remaining_boundary": "Full i32/i128 literal extrema are checked in every reachable signed route; arbitrary expression and result semantics are not added. Constant arithmetic exists only in the observation route and stays range-checked there. Route (a3), the checked-task scalar operand, is pinned in both directions: compiler/tests/source_tasks.rs::actual_native_copy_worker_matches_reference_and_retains_scalar_extrema value-checks the minimum, the maximum and 42 natively, and ::checked_task_scalar_operand_refuses_literals_one_past_the_i32_extrema (card CONFORMANCE-RECONCILIATION) pins both out-of-range refusals. A reduced Lean model states the range rule (SourceValidation.signed_literal_is_in_range); no parser/Rust/C refinement proof is claimed. The fixed-width and floating-point literal routes added since are not inventoried under this requirement."
     },
     {
       "id": "R08",
@@ -112,9 +127,12 @@
         "docs/reports/w5-cmetrics-unit-provider/README.md",
         "docs/reports/remaining-e01/README.md",
         "docs/reports/remaining-e02/README.md",
-        "docs/reports/remaining-g03/README.md"
+        "docs/reports/remaining-g03/README.md",
+        "docs/reports/archive/early-waves/remaining-e01-f1/README.md",
+        "docs/reports/archive/early-waves/remaining-e01-f1-raw/README.md",
+        "docs/reports/archive/early-waves/remaining-g03-f/README.md"
       ],
-      "remaining_boundary": "Resource loading, structural retention and observation replay remain separate. Bounded to the audited capability. E01-B1 is open and pinned: a definition visible only after macro expansion, and a K&R-style definition, are absent from the raw function enumeration and therefore from the derived inventory - no obligation and no residual Unknown row; the follow-up is E01-F1. E01-B2 (header definitions are outside the audited scope by construction) is a scope statement carried by the certificate. E02-B1: admission is not evidence that a provider computed anything, so no Safe result on this route may be attributed to provider analysis. E02-B2/B3/B4 and E01-F2/F3/F4 name the capabilities that still need their own audit. G03's F1 (a source set rooted at the checkout root is unrepresentable) and F2 (a second real CMake project's unmodified database is not consumable) bound the configuration-only claim. Arbitrary contract theorem proving and source caller-precondition discharge remain open."
+      "remaining_boundary": "Resource loading, structural retention and observation replay remain separate. Bounded to the audited capability. E01-B1 is repaired by E01-F1 and E01-F1-RAW (crates/qcore-c-gateway/src/legacy_enumeration.rs; tests e01_source_enumeration.rs, e01_f1_raw_tokenizer.rs, e01_denominator_coverage.rs; proof/AuditSourceEnumeration.lean): macro-expanded definitions are enumerated and a K&R definition gets an explicit Unknown row, growing the corpus denominator 4,775 -> 4,921; K&R bodies stay unanalysed (corpus reach 0) and the residuals are E01-F1-O. E01-B2 (header definitions are outside the audited scope) is a scope statement carried by the certificate. E02-B1: admission is not evidence that a provider computed anything, so no Safe result on this route may be attributed to provider analysis. E02-B2/B3/B4 and E01-F2/F3/F4 still name capabilities that need their own audit (CONF-OBLIGATION-AUDITS). G03-F1 and G03-F2 are closed by G03-F, with flag-transport residuals in G03-F-O. Arbitrary contract theorem proving and source caller-precondition discharge remain open."
     },
     {
       "id": "R09",
@@ -126,9 +144,11 @@
         "docs/reports/remaining-d01/README.md",
         "docs/reports/remaining-b00/README.md",
         "docs/reports/remaining-b02/README.md",
-        "docs/reports/remaining-v07/README.md"
+        "docs/reports/remaining-v07/README.md",
+        "docs/reports/archive/early-waves/remaining-reason-codes/README.md",
+        "docs/reports/archive/early-waves/wave9-gen-reason/README.md"
       ],
-      "remaining_boundary": "The spec's Q7xx row was stale and is corrected to the four codes the code emits; AGENTS.md was already accurate. The Q020 (task route) / Q021 (sequential route) split for an unenforced source contract is retained deliberately until a source-contract consumer lands, because the two gates do not have the same rejection coverage (the task gate also refuses an empty `contract { }`). The seven-category reason-code vocabulary is specified prose with a mapping onto today's strings; no field carries it, so no consumer can filter on it. Code-level diagnostic golden tests remain future work, and historical reports retain their original provenance."
+      "remaining_boundary": "The spec's Q7xx row matches the four codes the code emits. The Q020/Q021 split for an unenforced source contract is retained deliberately (spec \u00a7L21) until a source-contract consumer lands, because the gates do not have the same rejection coverage. The \u00a7L21.1 reason-code vocabulary is implemented (REASON-CODES: crates/qcore-schemas/src/reason.rs, now fourteen categories, carried by DerivationIncomplete.category and the audit report's reason_code and bound into the task digest; crates/qcore-schemas/tests/reason_codes.rs; proof/AuditReasonCategory.lean, proof/AuditReasonCarrier.lean), and GEN-REASON closed REASON-CODES-B2 and the reachable B1 surface and implemented B3. Code-level diagnostic golden tests remain future work (CONF-DIAGNOSTIC-GOLDENS), V07's probe matrix is recorded_not_gated, and historical reports retain their original provenance."
     },
     {
       "id": "R10",
@@ -144,89 +164,290 @@
         "docs/reports/remaining-g02/README.md",
         "docs/reports/remaining-e02/README.md",
         "docs/reports/remaining-p01/README.md",
-        "docs/reports/remaining-p02/README.md"
+        "docs/reports/remaining-p02/README.md",
+        "docs/reports/corpus-repin/README.md",
+        "docs/reports/archive/early-waves/remaining-p01-f2/README.md",
+        "docs/reports/archive/early-waves/remaining-p03/README.md",
+        "docs/reports/archive/early-waves/remaining-p03-f/README.md",
+        "docs/reports/provider-launch-isolation/README.md"
       ],
-      "remaining_boundary": "Observation scope/module/bounds substitution rejects; native provenance is declared trusted evidence and whole-program/source-model refinement remains open. Identity is provenance, not attestation: the compiler executable, its environment and the filesystem are trusted. Individual headers are not enumerated - the dependency closure is bound by effect through preprocessed_source_sha256 under -E -P, so a header edit that leaves the token stream unchanged does not change the identity. The declared driver is recorded, never checked for equivalence. The pinned Cycle19 compatibility adapter keeps CSourceInput::HistoricalStdin and its silent choice among 28 units with two or four compile configurations (G01 SS5); its four archived artifacts were not re-measured. Syntax and typed-AST phases still read preprocessed text from standard input, which is why __builtin_FILE/__builtin_FILE_NAME reject rather than being answered. P01-F2 is open: qcorec plugins verify/enable accept schema-valid, digest-intact edits to non-digest manifest declarations. P02 is not an OS sandbox: no namespace, cgroup, seccomp or capability-drop mechanism; no filesystem or network confinement (P03); RLIMIT_NPROC is per-UID and must not be presented as a per-execution child quota; non-Linux refuses rather than partially enforcing; the enforced profile is never selected by default."
+      "remaining_boundary": "Observation scope/module/bounds substitution rejects; native provenance is declared trusted evidence and whole-program/source-model refinement remains open. Identity is provenance, not attestation: the compiler executable, its environment and the filesystem are trusted. Individual headers are not enumerated - the dependency closure is bound by effect through preprocessed_source_sha256 under -E -P. The declared driver is recorded and, on the current route, required to be Clang (require_clang_driver), never checked for equivalence. The pinned Cycle19 compatibility route keeps CSourceInput::HistoricalStdin and still takes the first compile record per file (crates/qcore-audit/src/pinned_route.rs select_exact_unit), a silent choice among multi-configuration units; the generic configured routes refuse that choice and the current route analyses every configuration (CONF-PINNED-ROUTE-CONFIGURATION). The four archived 185-unit artifacts were re-measured and re-pinned (CORPUS-REPIN, then wave-9 and the live landing baselines). Syntax and typed-AST phases still read preprocessed text from standard input, so __builtin_FILE/__builtin_FILE_NAME reject (CONF-GATEWAY-FILE-TRANSPORT). P01-F2 is closed (embedded-template binding); its residuals are P01-F3-O. Confinement exists but is not a general OS sandbox: linux-confined-v1 (Landlock plus user and network namespaces), a cgroup pids quota for a declared max_execution_processes, and linux-admitted-v1 for admitted checkers (seccomp, Landlock ABI 3, descriptor closure); no memory/CPU cgroups, no seccomp on the confined profile, no manifest-declared policy and no confinement of qcore-audit itself (P03-F-O). Non-Linux refuses rather than partially enforcing; unenforced-legacy is still the default, now selectable by configuration."
     }
   ],
   "validation": {
-    "workspace_tests": 997,
-    "python_evidence_validator_tests": 43,
-    "lean_audits": 21,
-    "standing_gate": "passed",
+    "note": "Run metadata mirrored from acceptance_matrix.json `validation` (the integrator-supplied landing gate of integrate/fq15 on 2e11d7902) by card CONFORMANCE-RECONCILIATION. Counts of executed tests, not coverage.",
+    "workspace_tests": 11518,
+    "provider_tests": 228,
+    "python_evidence_validator_tests": 938,
+    "lean_audits": 693,
+    "standing_gate": "passed (full landing gate, docs/reports/fq15-integration/integration/gate.json)",
     "full_language_conformance": false,
-    "latest_integration_evidence": "docs/reports/remaining-d02/README.md",
-    "provider_tests": 47
+    "latest_integration_evidence": "docs/reports/fq15-integration/integration/gate.json"
   },
   "documentation_revision": "0.3",
   "open_followups": [
     {
+      "area": "CONF-PROBE-MATRICES-GATED",
+      "status": "Six observation cells rest on archived probe logs no gate re-runs",
+      "evidence": "docs/reports/conformance-reconciliation/README.md",
+      "rank": 1,
+      "rows": [
+        "R05",
+        "R06",
+        "R07",
+        "R09",
+        "W06",
+        "W07"
+      ],
+      "trackers": [
+        "CONF-PROBE-MATRICES-GATED"
+      ]
+    },
+    {
+      "area": "CONF-CT-SANITIZED-GATING",
+      "status": "Five CT sanitizer transcripts are recorded_not_gated, four natively executed task cases have none, and T00.1/T00.2/T00.6/T00.8 have no tracker",
+      "evidence": "docs/reports/conformance-reconciliation/README.md",
+      "rank": 2,
+      "rows": [
+        "R02"
+      ],
+      "trackers": [
+        "CONF-CT-SANITIZED-GATING"
+      ]
+    },
+    {
+      "area": "CONF-DIAGNOSTIC-GOLDENS",
+      "status": "No code-level diagnostic golden corpus; V03's four Q500-only rows are unpinned",
+      "evidence": "docs/reports/conformance-reconciliation/README.md",
+      "rank": 3,
+      "rows": [
+        "R09",
+        "R04"
+      ],
+      "trackers": [
+        "CONF-DIAGNOSTIC-GOLDENS"
+      ]
+    },
+    {
+      "area": "CONF-R05-ALL-AXIS-ERRORS",
+      "status": "Axis validation reports only the first invalid declaration (V04-F3)",
+      "evidence": "docs/reports/conformance-reconciliation/README.md",
+      "rank": 4,
+      "rows": [
+        "R05",
+        "W06"
+      ],
+      "trackers": [
+        "CONF-R05-ALL-AXIS-ERRORS"
+      ]
+    },
+    {
+      "area": "CONF-Q020-Q021-SPLIT",
+      "status": "An unenforced source contract is Q020 on the task route and Q021 on the sequential route",
+      "evidence": "docs/reports/conformance-reconciliation/README.md",
+      "rank": 5,
+      "rows": [
+        "R09",
+        "W06"
+      ],
+      "trackers": [
+        "CONF-Q020-Q021-SPLIT"
+      ]
+    },
+    {
+      "area": "CONF-PINNED-ROUTE-CONFIGURATION",
+      "status": "The pinned Cycle19 route still takes the first compile record per file",
+      "evidence": "docs/reports/conformance-reconciliation/README.md",
+      "rank": 6,
+      "rows": [
+        "R10",
+        "W05"
+      ],
+      "trackers": [
+        "CONF-PINNED-ROUTE-CONFIGURATION"
+      ]
+    },
+    {
+      "area": "CONF-GATEWAY-FILE-TRANSPORT",
+      "status": "Syntax and typed-AST phases read preprocessed text from standard input",
+      "evidence": "docs/reports/conformance-reconciliation/README.md",
+      "rank": 7,
+      "rows": [
+        "R10"
+      ],
+      "trackers": [
+        "CONF-GATEWAY-FILE-TRANSPORT"
+      ]
+    },
+    {
+      "area": "CONF-OBLIGATION-AUDITS",
+      "status": "E01-F2/F3/F4 and E02-F1/F2/F3 capability audits were never performed or tracked",
+      "evidence": "docs/reports/conformance-reconciliation/README.md",
+      "rank": 8,
+      "rows": [
+        "R08",
+        "W04"
+      ],
+      "trackers": [
+        "CONF-OBLIGATION-AUDITS"
+      ]
+    },
+    {
+      "area": "MUTEX-SHARE-CROSS-TASK-BUFFER",
+      "status": "The task route's own<Buffer> cannot cross under a mutex; the mutex profile is not composed with ScopedTaskLedger",
+      "evidence": "docs/reports/conformance-reconciliation/README.md",
+      "rank": 9,
+      "rows": [
+        "R02",
+        "R03"
+      ],
+      "trackers": [
+        "MUTEX-SHARE-CROSS-TASK-BUFFER"
+      ]
+    },
+    {
+      "area": "CONF-MUTEX-SYNC-KINDS",
+      "status": "CheckedMutexInvariantV1 refuses condition variables, rwlocks and try/timed locks",
+      "evidence": "docs/reports/conformance-reconciliation/README.md",
+      "rank": 10,
+      "rows": [
+        "R03"
+      ],
+      "trackers": [
+        "CONF-MUTEX-SYNC-KINDS"
+      ]
+    },
+    {
+      "area": "CONF-SOURCE-LOOP-BOUNDS",
+      "status": "No source loop reaches the Exact/AtMost loop-summary vocabulary",
+      "evidence": "docs/reports/conformance-reconciliation/README.md",
+      "rank": 11,
+      "rows": [
+        "R06"
+      ],
+      "trackers": [
+        "CONF-SOURCE-LOOP-BOUNDS"
+      ]
+    },
+    {
+      "area": "CONF-NESTED-WORKERS",
+      "status": "Spawned workers must be first-order leaf functions",
+      "evidence": "docs/reports/conformance-reconciliation/README.md",
+      "rank": 12,
+      "rows": [
+        "R02"
+      ],
+      "trackers": [
+        "CONF-NESTED-WORKERS"
+      ]
+    },
+    {
+      "area": "CONF-SCALAR-CALL-RECURSION",
+      "status": "scalar-calls refuses recursion, mutation and closure values",
+      "evidence": "docs/reports/conformance-reconciliation/README.md",
+      "rank": 13,
+      "rows": [
+        "R04"
+      ],
+      "trackers": [
+        "CONF-SCALAR-CALL-RECURSION",
+        "W48-QR-SCALAR-CALLS-FIELD-WRITE",
+        "W48-QR-CLOSURE-VALUES"
+      ]
+    },
+    {
+      "area": "CONF-R07-LITERAL-ROUTES",
+      "status": "The fixed-width and floating-point literal routes are not inventoried under R07",
+      "evidence": "docs/reports/conformance-reconciliation/README.md",
+      "rank": 14,
+      "rows": [
+        "R07"
+      ],
+      "trackers": [
+        "CONF-R07-LITERAL-ROUTES"
+      ]
+    },
+    {
+      "area": "CONF-O00-RECENSUS",
+      "status": "The 38-row constructor-to-caller premise inventory was never re-censused",
+      "evidence": "docs/reports/conformance-reconciliation/README.md",
+      "rank": 15,
+      "rows": [
+        "W07"
+      ],
+      "trackers": [
+        "CONF-O00-RECENSUS"
+      ]
+    },
+    {
+      "area": "P03-F-O",
+      "status": "Confinement is opt-in and partial outside admitted checkers",
+      "evidence": "docs/reports/conformance-reconciliation/README.md",
+      "rank": 16,
+      "rows": [
+        "R10",
+        "W02"
+      ],
+      "trackers": [
+        "P03-F-O"
+      ]
+    },
+    {
+      "area": "CONF-LIFETIME-SOURCE-LOWERING",
+      "status": "No source program reaches TrustedExplicitTrace's generation-liveness checker",
+      "evidence": "docs/reports/conformance-reconciliation/README.md",
+      "rank": 17,
+      "rows": [
+        "R01"
+      ],
+      "trackers": [
+        "CONF-LIFETIME-SOURCE-LOWERING"
+      ]
+    },
+    {
+      "area": "CONF-SOURCE-TRACE-REFINEMENT",
+      "status": "No source-to-trace or Rust/Lean/native refinement theorem (the common terminal blocker)",
+      "evidence": "docs/reports/conformance-reconciliation/README.md",
+      "rank": 18,
+      "rows": [
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05",
+        "R07"
+      ],
+      "trackers": [
+        "CONF-SOURCE-TRACE-REFINEMENT"
+      ]
+    },
+    {
       "area": "unrestricted_c_indirect_access",
-      "status": "unsupported_access_rejects_typed_access_evidence_open",
-      "evidence": "docs/reports/w4-indirect-access/README.md"
+      "status": "narrowed_still_open: typed scalar-field, borrowed field actual, member and chain admissions landed (C02, C02-P, AG1, CG10 rounds 1-4, W42-W44); on the opt-in current route 2,154 Unknown rows still carry the indirect-access reason, 222 of them alone (CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 4 base)",
+      "evidence": "docs/reports/archive/gateway-and-clang/cg10-indirect-access-sole-residuals-r4/README.md",
+      "previous_status": "unsupported_access_rejects_typed_access_evidence_open",
+      "trackers": [
+        "CG10-INDIRECT-ACCESS-SOLE-RESIDUALS",
+        "W44-CALL-ARGUMENT-UNCONTRACTED",
+        "W43-INDIRECT-UNTYPED-SINGLE-ACCESS",
+        "CG10-BOUND-ROOT-NULLABLE-OR-TRACKED"
+      ],
+      "rank": 19
     },
     {
       "area": "unrestricted_c_custody_transfers",
-      "status": "ten_false_safe_patterns_repaired_general_relational_alias_analysis_open",
-      "evidence": "docs/reports/w4-nullable-removal/README.md"
-    },
-    {
-      "area": "CORPUS-REPIN",
-      "status": "Re-measure and re-pin the 185-unit corpus after C02 and G02",
-      "evidence": "docs/reports/remaining-c02/README.md SS6, docs/reports/remaining-g02/README.md SS8"
-    },
-    {
-      "area": "E01-F1",
-      "status": "Complete the source function enumeration (macro-expanded and K&R definitions)",
-      "evidence": "docs/reports/remaining-e01/README.md"
-    },
-    {
-      "area": "C02-P",
-      "status": "Borrowed pointer-field reads as contracted-call actuals",
-      "evidence": "docs/reports/remaining-c02/README.md SS7, docs/reports/remaining-o00/README.md SS8"
-    },
-    {
-      "area": "O04",
-      "status": "Per-arm constructor-to-caller cleanup discharge on the four early-return arms of flb_input_chunk_create",
-      "evidence": "docs/reports/remaining-o00/README.md SS8"
-    },
-    {
-      "area": "T03",
-      "status": "Source lowering for CheckedMutexInvariantV1",
-      "evidence": "docs/reports/remaining-t01/README.md, docs/reports/remaining-t02/README.md"
-    },
-    {
-      "area": "P03",
-      "status": "Filesystem and network confinement for process providers",
-      "evidence": "docs/reports/remaining-p02/README.md SS7"
-    },
-    {
-      "area": "P01-F2",
-      "status": "Bind non-digest manifest declarations to the executable's embedded template at enable time",
-      "evidence": "docs/reports/remaining-p01/README.md SS6"
-    },
-    {
-      "area": "G03-F1",
-      "status": "Represent a source set whose C sources live at the checkout root",
-      "evidence": "docs/reports/remaining-g03/README.md"
-    },
-    {
-      "area": "G03-F2",
-      "status": "Consume a second real CMake C project's unmodified compile database",
-      "evidence": "docs/reports/remaining-g03/README.md"
-    },
-    {
-      "area": "REASON-CODES",
-      "status": "Implement the L21.1 reason-code vocabulary for uncovered obligations",
-      "evidence": "docs/reports/remaining-d01/README.md SS3"
-    },
-    {
-      "area": "T00-CT-SCHEMA",
-      "status": "Make the CT manifest and its summarizer stage-derived (T00.1-T00.9)",
-      "evidence": "docs/reports/remaining-t00/README.md SS4, SS6"
+      "status": "narrowed_still_open: the v1 may-alias rule, ALIAS-LOCALS, BORROW-LIVENESS, AG2 and K4/K5 landed; general relational alias analysis is still absent (corpus unknown_alias 7,440 leaves at the W47 census baseline)",
+      "evidence": "docs/reports/archive/waves-40-47/w47-alias-residuals-census/README.md",
+      "previous_status": "ten_false_safe_patterns_repaired_general_relational_alias_analysis_open",
+      "trackers": [
+        "C02-P-ALIAS-O",
+        "W47-ALIAS-FLOW-RESIDUALS",
+        "W47-ALIAS-CALLEE-BORROWED-CLOSURE"
+      ],
+      "rank": 20
     }
   ],
-  "latest_verified_implementation_revision": "67b1a9a0c538bc3410315516ce50015393dd38d4",
+  "latest_verified_implementation_revision": "2e11d7902",
   "handoff_document": "docs/HANDOFF_2026-09-07.md",
   "acceptance_matrix": "docs/reviews/r0_3/acceptance_matrix.json",
   "counts_are_run_metadata": "Every count in this record is run metadata about executed gates and manifests. It is not proof of specification coverage: projection coverage is not safety coverage, unknowns stay in the denominator, and a provisional Unsafe is never an upstream defect claim.",
@@ -242,12 +463,11 @@
     "source_set_profile_manifest": "v1 (unchanged)",
     "compile_task_identity": "1 (new in G01)",
     "provider_packages": {
-      "qcore.chunkio": "0.4.0",
-      "qcore.cmetrics": "0.2.0",
-      "qcore.ctraces": "0.1.0",
-      "qcore.libevent": "0.1.0",
+      "qcore.chunkio": "0.13.0",
+      "qcore.libevent": "0.2.0",
       "qcore.librdkafka": "0.1.0"
-    }
+    },
+    "provider_packages_note": "Mirrored from acceptance_matrix.json versions.provider_packages, which build_matrix.py derives from providers/*/provider-template.json; the earlier five-package list was stale."
   },
   "ct_evidence": {
     "note": "Card T00-CT-SCHEMA (T00.9): the fields listed in generated_fields are GENERATED from docs/reevaluation/ct_manifest.json's per-case stage evidence and are not hand-kept. compiler/tests/ct_corpus.rs::ct_acceptance_summary_is_derived_from_the_manifest recomputes every one of them in Rust and refuses any drift; scripts/ct_stage_summary.py recomputes the same values in Python for docs/reports/remaining-d02/build_matrix.py and is covered by scripts/tests/test_ct_stage_summary.py. Each manifest stage entry names the executor, the artifact, the invocation count and the exact host gate behind its status, and the CT harness rederives all of that from its own dispatch, so a status here can never be a host-unconditional word. ct_mapped/ct_unmapped are retained for existing readers but are inventory scalars, not coverage: on their own they treat a source-rejection case with zero native runs and a five-scenario sanitized case as one identical unit (T00 finding O7). case_depth is the repair \u2014 it gives each mapped case its deepest executed stage, so CT18 (task_lowering) and CT17 (native_sanitized) are no longer the same number. 10 of 46 mapped cases (CT03, CT07, CT09, CT17, CT22, CT25, CT26, CT34, CT46, CT49) carry GATED sanitized-native evidence, 5 (CT14, CT16, CT20, CT37, CT50) carry recorded_not_gated transcripts that no workspace test re-runs, and 3 of 46 (CT01, CT03, CT37) carry proof evidence (cards CT01-PROOF-LEG, CT-PROOF-LEG-2 and CT03-PROOF-ALPHABET). Both halves of this sentence are RE-READ FROM THE MANIFEST by every card that touches it rather than carried: it read '0 of 42' until card CT-WIRE-LANE-3 refreshed it, then still read '2 of 43 (CT01, CT37)' after the wave-31 integrator flipped CT03's proof stage and still read '7 of 43' after card CT-COMPOSED-NATIVE's runner moved CT22 and CT25 into the gate -- both staleness windows closed by card CT-WIRE-LANE-4 -- and still read '9 of 45' and '3 of 45' after card CT-CTWIN-LANE mapped CT46 and grew the denominator to 46, a THIRD staleness window, closed here by card MUTEX-SHARE-CROSS-EMISSION. That card is also what moves the gated numerator to 10: the checked mutex backend learned to render a non-nested fork/join trace with real C11 children, so CT46's mutex_reference_execution, c_emission, native_execution and native_sanitized stages move from unassessed to executed on the case's own artifact, driven by compiler/tests/ct_corpus.rs::run_mutex_crossing. A moved numerator is evidence about one case's artifact and not conformance, the denominator does not move, and the card claims no contention or data-race evidence: the checked trace is a total order whose child segment is contiguous, so the creator performs no trace event while the child runs (MUTEX-SHARE-CROSS-EMISSION-NO-CONTENTION). The wave-17 denominator grew by a C twin (CT40), which has no c_emission stage and therefore contributes to neither of those counts by construction; the wave-26 denominator grew by two sequential-route refusals that emit nothing (CT06, CT11) and by CT49, which is the one case of the three that does carry sanitized evidence - sixteen runs of its own emitted C, compared up to the declared qcore.obs-reordering.v1 relation rather than byte for byte, which is what that case's expectation asks for. The wave-28 denominator (card CT-WIRE-LANE-2) grew by two sequential-route refusals that emit nothing (CT08, CT21), one composed_epoch refusal (CT23), and the sequential route's first two ACCEPTED cases (CT07, CT09), each carrying one sanitized run of its own emitted C compared per stream with the route's checked observation - the two that moved the gated count to 7 of 41. The wave-29 denominator (card CT22-WIRE) grew by one composed_epoch ACCEPTED case, CT22 \u2014 card REGION-CREDIT-JOINS's parent-local error region after every join, mapped under the epoch_credit_split verdict mode widened for the accepting shape, its published abandoned/restored/spent quantities compared wholesale \u2014 whose admitted module emits the task route's own C that no harness runner executes, so its emission and native stages read unassessed and it moves neither the gated count (7 of 42) nor proof (0 of 42). Mapping, not conformance. The wave-31 denominator (card CT-WIRE-LANE-3) grew by one more composed_epoch ACCEPTED case, CT25 \u2014 cards REGION-JOINS-DUTIES' and REGION-JOINS-LOAN's lending parent whose region adopts the owner after every join and whose discharge destroys it after the loan's expiry, mapped under the epoch_credit_split verdict mode widened for the adopting shape (the pinned evidence gains the released duty list and the derived capture list, compared wholesale) \u2014 on exactly CT22's emission footing, so the gated count is 7 of 43 and proof 2 of 43. Mapping, not conformance. The wave-32 denominator (card CT-WIRE-LANE-4) grew by two task-route REFUSALS that emit nothing, CT44 and CT47, so neither the gated count nor proof moved. Both are mapped on the nearest expressible shape with the scenario's one inexpressible word published as a boundary in its own semantic profile -- the CT06 precedent. CT47 ('Raw pointer is Copy but no transfer/share contract exists') is refused by the transferability judgment at the crossing construct, naming the missing contract and enumerating the three this kind carries, with ALL THREE supplied by accepted controls that each admit the program and the automatic half pinned as the grammar's own Q000; its boundary is that no pointer type exists and no QCore type is both freely duplicable and resource-bearing, so the combination the scenario names is prevented by the type system. CT44 ('Stack capture expires or environment moves before join') is refused by the checked task ledger's LoanOutstanding naming the borrowing task, attributed to a written `drop buffer;` whose executed meaning the admitting control demonstrates, with both disjuncts pinned and the construct separated from its position in both directions; its boundary is that the captured storage is a heap buffer bound to a parent-frame local, there being no stack-allocated capturable resource. Two of card T00's archived blockers for CT44 are measured obsolete and said so: the available rejection is now about the capture rather than the handle, and 'environment moves before join' has the source form T00 recorded it lacked (true at that checkpoint, where share captures did not lower at all). NO RETIREMENT is declared for either, and that is the mechanism working: both were archive-held, so no lane record carries a row to retire. Mapping, not conformance. Counting rules: a stage is `executed` for a case when a named CT harness runner runs it on that case's own fixture; a stage the case's route does not have, or that its own refusal provably never reaches, is `not_applicable` (CT18 is refused during task lowering, so it never reaches the task ledger); `proof` is never `not_applicable`, because a theorem could be bound to any case, while `native_sanitized` is `not_applicable` on a route with no `c_emission` stage and `unassessed` everywhere else (narrowed deliberately by card T08-SRC-CT when the check-only epoch route landed, and applying again to card CT-CTWIN's `legacy_c` route, which analyzes C rather than emitting any); observation_counts count runner invocations, not cases; host_scope reports `any` for a stage that runs on every host and the exact target_os list otherwise; tool_scope is the separate axis a `legacy_c` stage needs, reporting `none` for a stage that needs no external tool and the exact tool list otherwise, because a C-twin stage runs on any target and only where Clang exists; and a case's accepted control is never counted as that case's own stage, with two recorded exceptions \u2014 a control that varies only the declared contracts re-analyzes the case's own artifact, so it counts as a second observation of that case (card CT-CTWIN, CT45); and a control the harness itself compiles and runs under the sanitizers carries its case's four native stages, which then name that CONTROL's file as their artifact rather than the case's fixture, because a mutex rejection's own fixture is a refusal no compiler ever sees (card CT34-SANITIZED, CT34). The harness derives the artifact rather than assuming it, so the manifest must name the exact file the runner executed. The per-CT rows live in the acceptance matrix. The triage fields are the exception to 'generated from stage evidence': the manifest carries no blocker field for an unmapped case, so their second input is the per-case bucket labels. Card HYGIENE-14 derived the COUNTED SET from the manifest's own mapping_status (finding D02-BUCKETS-STALE, where the hand-kept mirror had drifted to a sum of 22 against ct_unmapped 18), and left this sentence still calling unmapped_bucket_counts hand-maintained; card CT-LABELS corrects that and derives the LABEL as well (finding D02-BUCKETS-LABELS). A CT lane that examines a case and leaves it unmapped now records the bucket it measured in its own ct_stage_evidence.json under unmapped_reasons, the newest such record wins over card T00's archived triage, and unmapped_label_sources publishes which of the two decided each case: currently 3 of the 7 measured (CT41/CT42 by wave 17, CT46 by wave 13) and the other 4 (CT10, CT24, CT44, CT47) still t00-archive, which is card T00's 2026-09-07 analysis rather than a current measurement. Both derivations refuse a bucket naming a mapped case, two records labelling one case differently with no supersession, and a label_source the evidence-file set cannot support. The wave-17 CT lane added the one admitted exception to the first of those: a lane that MAPS a case whose bucket an earlier lane recorded declares the retirement in its own record, under retired_unmapped_reasons as {CASE: {retires, mapped_by}}, so the earlier record stays byte-identical instead of being edited \u2014 the in-place rewrite of a frozen archive that card CT-LABELS built this mechanism to replace and card HYGIENE-16 reverted. Both derivations refuse a retirement of a still unmapped case, one naming a record that carries no row for that case or is not the newest that does, one naming a record that is not strictly earlier, and two records retiring one case; a row for a mapped case with no retirement at all still fails closed. CT40's wave-9 row is retired that way, and so are CT11's wave-3 row (wave-26 CT lane), CT07's and CT08's wave-26 rows (wave-28 CT lane), and CT22's wave-28 row (wave-29 CT lane, card CT22-WIRE). newly_decidable_not_mapped and its reasons remain hand-maintained analysis; only their 'still unmapped' half is checked.",
@@ -648,5 +868,249 @@
     },
     "rows_unchanged": [],
     "not_re_measured": "closed on 2026-09-08 by card CORPUS-REPIN (docs/reports/corpus-repin/README.md). The four archived 185-unit Cycle 19 artifacts were re-measured at the pin 66910c10 through the pinned compatibility route over an independent Clang CMake preparation, and re-pinned deliberately at docs/reports/corpus-repin/artifacts/ with the complete diff archived. Raw units are unchanged and remain 2 Safe / 42 provisional Unsafe / 137 Unknown plus four data-only units, unpromoted: no unit changed verdict in either direction, and no unit was promoted. Twenty-three functions move Unknown to Safe under C02's typed direct scalar-field access whitelist, which is a function-level precision gain, not a unit promotion. The archived 42 and the explicit-Clang route's 43 are reconciled: the pinned route emits one row per source file (185) and the current route one row per accepted compile configuration (186), and src/flb_input_chunk.c has two configurations that are both provisional Unsafe. Still open, unchanged by that card: G01's silent choice between those two configurations, G02's compatibility-route migration, and REASON-CODES-B3, which also covers source-effects.json."
+  },
+  "closed_followups": [
+    {
+      "area": "CORPUS-REPIN",
+      "closed_by": [
+        "CORPUS-REPIN",
+        "O04-ARMS",
+        "wave-9 corpus"
+      ],
+      "evidence": [
+        "docs/reports/corpus-repin/README.md",
+        "docs/reports/archive/early-waves/wave9-corpus/README.md"
+      ],
+      "discharge": "The four archived 185-unit artifacts were re-measured and deliberately re-pinned (2026-09-08), re-pinned again in wave 9, and the corpus is now measured by the live landing baselines in docs/STATUS.md.",
+      "residual_trackers": [],
+      "recorded_by": "CONFORMANCE-RECONCILIATION"
+    },
+    {
+      "area": "E01-F1",
+      "closed_by": [
+        "E01-F1",
+        "E01-F1-RAW",
+        "E01-TAIL"
+      ],
+      "evidence": [
+        "docs/reports/archive/early-waves/remaining-e01-f1/README.md",
+        "docs/reports/archive/early-waves/remaining-e01-f1-raw/README.md"
+      ],
+      "discharge": "Macro-expanded definitions are enumerated from an enumeration-only preprocessing and K&R definitions receive an explicit Unknown row (crates/qcore-c-gateway/src/legacy_enumeration.rs; tests/e01_source_enumeration.rs; proof/AuditSourceEnumeration.lean).",
+      "residual_trackers": [
+        "E01-F1-O"
+      ],
+      "recorded_by": "CONFORMANCE-RECONCILIATION"
+    },
+    {
+      "area": "C02-P",
+      "closed_by": [
+        "O04",
+        "C02-P"
+      ],
+      "evidence": [
+        "docs/reports/archive/early-waves/remaining-c02-p/README.md"
+      ],
+      "discharge": "Borrowed pointer-field reads are admitted as contracted-call actuals (crates/qcore-c-gateway/src/borrowed_actual.rs; tests/borrowed_field_actuals.rs; proof/QCore/BorrowedActual.lean audited in proof/AuditW4.lean).",
+      "residual_trackers": [
+        "C02-P-ALIAS-O"
+      ],
+      "recorded_by": "CONFORMANCE-RECONCILIATION"
+    },
+    {
+      "area": "O04",
+      "closed_by": [
+        "O04",
+        "O04-ARMS",
+        "O04-TRACE"
+      ],
+      "evidence": [
+        "docs/reports/archive/early-waves/remaining-o04/README.md",
+        "docs/reports/archive/early-waves/remaining-o04-arms/README.md",
+        "docs/reports/archive/early-waves/remaining-o04-trace/README.md"
+      ],
+      "discharge": "The per-arm constructor-to-caller cleanup discharge was measured on the real bodies (crates/qcore-c-gateway/tests/o04_constructor_caller.rs, o04_arms.rs, o04_trace.rs) and later extended past the four early-return arms.",
+      "residual_trackers": [
+        "O04-ARMS-O"
+      ],
+      "recorded_by": "CONFORMANCE-RECONCILIATION"
+    },
+    {
+      "area": "T03",
+      "closed_by": [
+        "T03",
+        "T03-F",
+        "T03-GUARD-JOIN",
+        "CTP-3"
+      ],
+      "evidence": [
+        "docs/reports/remaining-t03/README.md",
+        "docs/reports/archive/early-waves/remaining-t03-f/README.md",
+        "docs/reports/archive/early-waves/remaining-t03-guard-join/README.md"
+      ],
+      "discharge": "source.mutex.guard.v1 lowers onto CheckedMutexInvariantV1 (crates/qcore-frontend/src/source_mutex.rs; tests/source_mutex.rs, compiler/tests/checked_mutex_guards.rs); the eleven mutex CT cases are mapped and proof-bound.",
+      "residual_trackers": [
+        "T03-GUARD-JOIN-O",
+        "MUTEX-SHARE-CROSS-TASK-BUFFER",
+        "CONF-MUTEX-SYNC-KINDS"
+      ],
+      "recorded_by": "CONFORMANCE-RECONCILIATION"
+    },
+    {
+      "area": "P03",
+      "closed_by": [
+        "P03",
+        "P03-F",
+        "PROVIDER-LAUNCH-ISOLATION"
+      ],
+      "evidence": [
+        "docs/reports/archive/early-waves/remaining-p03/README.md",
+        "docs/reports/archive/early-waves/remaining-p03-f/README.md",
+        "docs/reports/provider-launch-isolation/README.md"
+      ],
+      "discharge": "linux-confined-v1 enforces filesystem and network confinement (crates/qcore-verifier-host/src/confinement.rs; tests/confined_process_execution.rs) and a declared cgroup pids quota bounds one execution (tests/execution_quota.rs).",
+      "residual_trackers": [
+        "P03-F-O"
+      ],
+      "recorded_by": "CONFORMANCE-RECONCILIATION"
+    },
+    {
+      "area": "P01-F2",
+      "closed_by": [
+        "P01-F2"
+      ],
+      "evidence": [
+        "docs/reports/archive/early-waves/remaining-p01-f2/README.md"
+      ],
+      "discharge": "Installed manifests are bound to the executable's embedded template without executing it (crates/qcore-verifier-host/src/embedded_template.rs; tests/package_identity.rs::a_differently_templated_but_valid_package_is_refused_at_spawn).",
+      "residual_trackers": [
+        "P01-F3-O"
+      ],
+      "recorded_by": "CONFORMANCE-RECONCILIATION"
+    },
+    {
+      "area": "G03-F1",
+      "closed_by": [
+        "G03-F"
+      ],
+      "evidence": [
+        "docs/reports/archive/early-waves/remaining-g03-f/README.md"
+      ],
+      "discharge": "PROFILE_MANIFEST_VERSION 2 admits the checkout root (crates/qcore-schemas/src/profile.rs; crates/qcore-audit/tests/root_source_set.rs; proof/AuditSourceRootAdmission.lean).",
+      "residual_trackers": [],
+      "recorded_by": "CONFORMANCE-RECONCILIATION"
+    },
+    {
+      "area": "G03-F2",
+      "closed_by": [
+        "G03-F"
+      ],
+      "evidence": [
+        "docs/reports/archive/early-waves/remaining-g03-f/README.md"
+      ],
+      "discharge": "contract/profiles/libevent-core audits Libevent's unmodified CMake database narrowed by a declared object prefix (crates/qcore-audit/tests/root_source_set.rs).",
+      "residual_trackers": [
+        "G03-F-O"
+      ],
+      "recorded_by": "CONFORMANCE-RECONCILIATION"
+    },
+    {
+      "area": "REASON-CODES",
+      "closed_by": [
+        "REASON-CODES",
+        "GEN-REASON"
+      ],
+      "evidence": [
+        "docs/reports/archive/early-waves/remaining-reason-codes/README.md",
+        "docs/reports/archive/early-waves/wave9-gen-reason/README.md"
+      ],
+      "discharge": "The closed reason vocabulary is a typed field on both carriers and bound into the task digest (crates/qcore-schemas/src/reason.rs; crates/qcore-schemas/tests/reason_codes.rs; proof/AuditReasonCategory.lean, proof/AuditReasonCarrier.lean).",
+      "residual_trackers": [],
+      "recorded_by": "CONFORMANCE-RECONCILIATION"
+    },
+    {
+      "area": "T00-CT-SCHEMA",
+      "closed_by": [
+        "T00-CT-SCHEMA",
+        "CTP-1..CTP-8",
+        "PR-*",
+        "PR2-*"
+      ],
+      "evidence": [
+        "docs/reports/archive/early-waves/remaining-t00-ct-schema/README.md",
+        "docs/reports/ctp-8-ct24-proof/README.md"
+      ],
+      "discharge": "The CT manifest and acceptance summary are stage-derived and refused on drift (compiler/tests/ct_corpus.rs::ct_acceptance_summary_is_derived_from_the_manifest; scripts/ct_stage_summary.py); T00.3/.4/.5/.9 were done by T00-CT-SCHEMA and T00.7 (proof stage) by the CT proof-leg cards, now 50/50. T00.1, T00.2, T00.6 and T00.8 were left named open with no ledger entry and are carried by CONF-CT-SANITIZED-GATING.",
+      "residual_trackers": [
+        "CONF-CT-SANITIZED-GATING"
+      ],
+      "recorded_by": "CONFORMANCE-RECONCILIATION"
+    }
+  ],
+  "reconciliation_2026_12_17": {
+    "card": "CONFORMANCE-RECONCILIATION",
+    "report": "docs/reports/conformance-reconciliation/README.md",
+    "base": "f1d65b9b5",
+    "full_conformance": false,
+    "rows_status_changed": [
+      "R03"
+    ],
+    "rows_boundary_changed": [
+      "R01",
+      "R02",
+      "R03",
+      "R04",
+      "R05",
+      "R06",
+      "R07",
+      "R08",
+      "R09",
+      "R10",
+      "W01",
+      "W02",
+      "W03",
+      "W04",
+      "W05",
+      "W06",
+      "W07"
+    ],
+    "followups_closed": [
+      "CORPUS-REPIN",
+      "E01-F1",
+      "C02-P",
+      "O04",
+      "T03",
+      "P03",
+      "P01-F2",
+      "G03-F1",
+      "G03-F2",
+      "REASON-CODES",
+      "T00-CT-SCHEMA"
+    ],
+    "followups_narrowed": [
+      "unrestricted_c_custody_transfers",
+      "unrestricted_c_indirect_access"
+    ],
+    "followups_added": [
+      "CONF-PROBE-MATRICES-GATED",
+      "CONF-CT-SANITIZED-GATING",
+      "CONF-DIAGNOSTIC-GOLDENS",
+      "CONF-R05-ALL-AXIS-ERRORS",
+      "CONF-Q020-Q021-SPLIT",
+      "CONF-PINNED-ROUTE-CONFIGURATION",
+      "CONF-GATEWAY-FILE-TRANSPORT",
+      "CONF-OBLIGATION-AUDITS",
+      "MUTEX-SHARE-CROSS-TASK-BUFFER",
+      "CONF-MUTEX-SYNC-KINDS",
+      "CONF-SOURCE-LOOP-BOUNDS",
+      "CONF-NESTED-WORKERS",
+      "CONF-SCALAR-CALL-RECURSION",
+      "CONF-R07-LITERAL-ROUTES",
+      "CONF-O00-RECENSUS",
+      "P03-F-O",
+      "CONF-LIFETIME-SOURCE-LOWERING",
+      "CONF-SOURCE-TRACE-REFINEMENT"
+    ],
+    "note": "No requirement row is full and full_conformance stays false. A closed follow-up names its discharging cards and evidence; its residuals stay in named_followups. Projection coverage is not safety coverage and Unknowns stay in the denominator."
   }
 }
