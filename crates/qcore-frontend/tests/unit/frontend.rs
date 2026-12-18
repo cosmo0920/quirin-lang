@@ -524,3 +524,356 @@ fn retains_formal_proposition_kind_and_source_without_reserving_relation_names()
     assert_eq!(clause.expression_source, "#p(#r: predicate<>) = #r()");
     assert_eq!(program.to_string(), format!("{source}\n"));
 }
+
+/// Card `CONF-04` (V04-F3): the base revision's first-error validator, kept
+/// verbatim as the differential reference for `StaticEnvironment::check_all`.
+fn first_error_reference(
+    program: &qcore_core::ast::Program,
+) -> Result<crate::check::StaticEnvironment, (crate::check::CheckError, usize)> {
+    use crate::check::{CheckError, StaticEnvironment};
+    use qcore_core::ast::{Declaration, DimensionRef};
+    let mut environment = StaticEnvironment::default();
+    for (index, declaration) in program.declarations.iter().enumerate() {
+        if let Declaration::Dimension(decl) = declaration
+            && !environment.dimensions.insert(decl.name.clone())
+        {
+            return Err((CheckError::DuplicateDimension(decl.name.clone()), index));
+        }
+    }
+    for (index, declaration) in program.declarations.iter().enumerate() {
+        if let Declaration::Axis(decl) = declaration {
+            if let DimensionRef::Named(name) = &decl.dimension
+                && !environment.dimensions.contains(name)
+            {
+                return Err((CheckError::UnknownDimension(name.clone()), index));
+            }
+            if environment
+                .axes
+                .insert(decl.name.clone(), decl.clone())
+                .is_some()
+            {
+                return Err((CheckError::DuplicateAxis(decl.name.clone()), index));
+            }
+        }
+    }
+    Ok(environment)
+}
+
+/// V04's 28-row axis matrix (docs/reports/remaining-v04/probes), each with
+/// the declaration-validation `Q016` messages and the source text of their
+/// spans that the collected pass reports. Rows whose recorded outcome is a
+/// rejection stay rejected and accepting rows stay accepted.
+const V04_MATRIX: &[(&str, &str, bool, &[(&str, &str)])] = &[
+    (
+        "P01",
+        include_str!("../../../../docs/reports/remaining-v04/probes/P01-unknown-dim-nouse.qr"),
+        false,
+        &[(
+            "unknown dimension `Missing`",
+            "quant axis bad : credit<Missing>;",
+        )],
+    ),
+    (
+        "P02",
+        include_str!("../../../../docs/reports/remaining-v04/probes/P02-unknown-dim-use.qr"),
+        false,
+        &[(
+            "unknown dimension `Missing`",
+            "quant axis bad : credit<Missing>;",
+        )],
+    ),
+    (
+        "P03",
+        include_str!("../../../../docs/reports/remaining-v04/probes/P03-dup-axis-nouse.qr"),
+        false,
+        &[("duplicate quant axis `x`", "quant axis x : credit<Bytes>;")],
+    ),
+    (
+        "P04",
+        include_str!("../../../../docs/reports/remaining-v04/probes/P04-dup-axis-use.qr"),
+        false,
+        &[("duplicate quant axis `x`", "quant axis x : credit<Bytes>;")],
+    ),
+    (
+        "P05",
+        include_str!("../../../../docs/reports/remaining-v04/probes/P05-nominal-count-nouse.qr"),
+        true,
+        &[],
+    ),
+    (
+        "P06",
+        include_str!("../../../../docs/reports/remaining-v04/probes/P06-nominal-count-use.qr"),
+        true,
+        &[],
+    ),
+    (
+        "P07",
+        include_str!("../../../../docs/reports/remaining-v04/probes/P07-valid-named-nouse.qr"),
+        true,
+        &[],
+    ),
+    (
+        "P08",
+        include_str!("../../../../docs/reports/remaining-v04/probes/P08-valid-named-use.qr"),
+        true,
+        &[],
+    ),
+    (
+        "P09",
+        include_str!("../../../../docs/reports/remaining-v04/probes/P09-forward-dim-ref.qr"),
+        true,
+        &[],
+    ),
+    (
+        "P10",
+        include_str!("../../../../docs/reports/remaining-v04/probes/P10-decl-after-use-site.qr"),
+        true,
+        &[],
+    ),
+    (
+        "P11",
+        include_str!("../../../../docs/reports/remaining-v04/probes/P11-dup-dimension-nouse.qr"),
+        false,
+        &[(
+            "duplicate dimension `Bytes`",
+            "dimension Bytes : Idx + Ordered;",
+        )],
+    ),
+    (
+        "P12",
+        include_str!("../../../../docs/reports/remaining-v04/probes/P12-dup-dimension-use.qr"),
+        false,
+        &[(
+            "duplicate dimension `Bytes`",
+            "dimension Bytes : Idx + Ordered;",
+        )],
+    ),
+    (
+        "P13",
+        include_str!("../../../../docs/reports/remaining-v04/probes/P13-axis-self-reference.qr"),
+        false,
+        &[("unknown dimension `bad`", "quant axis bad : credit<bad>;")],
+    ),
+    (
+        "P14",
+        include_str!("../../../../docs/reports/remaining-v04/probes/P14-axis-refs-other-axis.qr"),
+        false,
+        &[(
+            "unknown dimension `memory`",
+            "quant axis other : credit<memory>;",
+        )],
+    ),
+    (
+        "P15",
+        include_str!("../../../../docs/reports/remaining-v04/probes/P15-count-of-unknown.qr"),
+        true,
+        &[],
+    ),
+    (
+        "P16",
+        include_str!("../../../../docs/reports/remaining-v04/probes/P16-unknown-mechanism.qr"),
+        false,
+        &[],
+    ),
+    (
+        "P17",
+        include_str!("../../../../docs/reports/remaining-v04/probes/P17-cost-profile-unknown.qr"),
+        false,
+        &[(
+            "unknown dimension `Missing`",
+            "quant axis alloc : cost.total<Missing>;",
+        )],
+    ),
+    (
+        "P18",
+        include_str!("../../../../docs/reports/remaining-v04/probes/P18-library-mode-unused.qr"),
+        false,
+        &[(
+            "unknown dimension `Missing`",
+            "quant axis bad : credit<Missing>;",
+        )],
+    ),
+    (
+        "P19",
+        include_str!("../../../../docs/reports/remaining-v04/probes/P19-contract-mode-unused.qv"),
+        false,
+        &[(
+            "unknown dimension `Missing`",
+            "quant axis bad : credit<Missing>;",
+        )],
+    ),
+    // V04-F3 itself: the second bad axis is now named too.
+    (
+        "P20",
+        include_str!("../../../../docs/reports/remaining-v04/probes/P20-two-bad-axes.qr"),
+        false,
+        &[
+            ("unknown dimension `M1`", "quant axis a : credit<M1>;"),
+            ("unknown dimension `M2`", "quant axis b : credit<M2>;"),
+        ],
+    ),
+    (
+        "P21",
+        include_str!("../../../../docs/reports/remaining-v04/probes/P21-span-line4.qr"),
+        false,
+        &[(
+            "unknown dimension `Missing`",
+            "quant axis bad : credit<Missing>;",
+        )],
+    ),
+    (
+        "P22",
+        include_str!("../../../../docs/reports/remaining-v04/probes/P22-span-line4-dupaxis.qr"),
+        false,
+        &[("duplicate quant axis `x`", "quant axis x : credit<Bytes>;")],
+    ),
+    (
+        "P23",
+        include_str!("../../../../docs/reports/remaining-v04/probes/P23-parse-error-later-line.qr"),
+        false,
+        &[],
+    ),
+    (
+        "P24",
+        include_str!("../../../../docs/reports/remaining-v04/probes/P24-no-axis-declarations.qr"),
+        true,
+        &[],
+    ),
+    (
+        "P25",
+        include_str!("../../../../docs/reports/remaining-v04/probes/P25-multifile-a.qr"),
+        true,
+        &[],
+    ),
+    (
+        "P26",
+        include_str!("../../../../docs/reports/remaining-v04/probes/P26-multifile-b-badaxis.qr"),
+        false,
+        &[(
+            "unknown dimension `Missing`",
+            "quant axis bad : credit<Missing>;",
+        )],
+    ),
+    (
+        "P27",
+        include_str!("../../../../docs/reports/remaining-v04/probes/P27-multifile-b-splitdim.qr"),
+        false,
+        &[(
+            "unknown dimension `Bytes`",
+            "quant axis memory : credit<Bytes>;",
+        )],
+    ),
+    (
+        "P28",
+        include_str!("../../../../docs/reports/remaining-v04/probes/P28-byte-offset-divergence.qr"),
+        false,
+        &[],
+    ),
+];
+
+/// The dimension/axis declarations of `source`, reconstructed exactly as
+/// `elaborate_source` does, or `None` when that buffer does not parse (a
+/// parse-path `Q016`, which `check_all` never sees).
+fn declaration_program(source: &SourceProgram) -> Option<qcore_core::ast::Program> {
+    let text = source
+        .declarations
+        .iter()
+        .filter(|declaration| {
+            matches!(
+                declaration.value.kind,
+                DeclarationKind::Dimension | DeclarationKind::Axis
+            )
+        })
+        .map(|declaration| &source.source[declaration.span.start..declaration.span.end])
+        .collect::<Vec<_>>()
+        .join("\n");
+    crate::parser::parse_program(&text).ok()
+}
+
+/// Card `CONF-04` (V04-F3): differential over V04's matrix. On every row the
+/// collected validator accepts exactly when the base first-error validator
+/// does, with the identical environment, and its first error is the base
+/// error; the frontend reports every collected error as its own `Q016` at the
+/// offending declaration's span.
+#[test]
+fn axis_validation_collects_every_error_over_the_v04_matrix() {
+    use crate::check::StaticEnvironment;
+    let mut sources = V04_MATRIX
+        .iter()
+        .map(|(name, source, _, _)| ((*name).to_string(), (*source).to_string()))
+        .collect::<Vec<_>>();
+    // V04's multi-file rows, combined as the driver does once it has
+    // stripped each file's `module library;` header.
+    for (first, second) in [("P25", "P26"), ("P26", "P25"), ("P25", "P27")] {
+        let text = |name| {
+            V04_MATRIX
+                .iter()
+                .find(|row| row.0 == name)
+                .unwrap()
+                .1
+                .replace("module library;", "")
+        };
+        sources.push((
+            format!("{first}+{second}"),
+            format!("{}\n{}", text(first), text(second)),
+        ));
+    }
+    let mut compared = 0;
+    for (name, source) in &sources {
+        let parsed =
+            parse_source_program(source).unwrap_or_else(|error| panic!("{name}: {error:?}"));
+        let Some(program) = declaration_program(&parsed) else {
+            continue;
+        };
+        let collected = StaticEnvironment::check_all(&program);
+        let reference = first_error_reference(&program);
+        match (&collected, &reference) {
+            (Ok(collected), Ok(reference)) => assert_eq!(collected, reference, "{name}"),
+            (Err(collected), Err(reference)) => {
+                assert_eq!(&collected[0], reference, "{name}");
+                assert_eq!(
+                    StaticEnvironment::check_located(&program).as_ref(),
+                    Err(reference),
+                    "{name}"
+                );
+            }
+            _ => panic!("{name}: accepted set moved: {collected:?} vs {reference:?}"),
+        }
+        compared += 1;
+    }
+    // Every row except the three parse-path rows (P16, P23, P28) reaches it.
+    assert_eq!(compared, sources.len() - 3);
+
+    for (name, source, accepted, expected) in V04_MATRIX {
+        let parsed =
+            parse_source_program(source).unwrap_or_else(|error| panic!("{name}: {error:?}"));
+        let result = elaborate_source(&parsed);
+        assert_eq!(result.is_ok(), *accepted, "{name}: {result:?}");
+        let reported = result
+            .err()
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|error| {
+                error.code == "Q016"
+                    && [
+                        "unknown dimension",
+                        "duplicate dimension",
+                        "duplicate quant axis",
+                    ]
+                    .iter()
+                    .any(|prefix| error.message.starts_with(prefix))
+            })
+            .map(|error| {
+                (
+                    error.message,
+                    source[error.span.start..error.span.end].to_string(),
+                )
+            })
+            .collect::<Vec<_>>();
+        let expected = expected
+            .iter()
+            .map(|(message, text)| ((*message).to_string(), (*text).to_string()))
+            .collect::<Vec<_>>();
+        assert_eq!(reported, expected, "{name}");
+    }
+}

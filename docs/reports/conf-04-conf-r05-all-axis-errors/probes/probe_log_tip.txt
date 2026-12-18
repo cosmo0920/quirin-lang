@@ -1,0 +1,31 @@
+# CONF-04 CLI probes at the card tip (target/debug/quirin check)
+===== docs/reports/remaining-v04/probes/P20-two-bad-axes.qr
+docs/reports/remaining-v04/probes/P20-two-bad-axes.qr:1:1: Q016: unknown dimension `M1`
+quant axis a : credit<M1>; quant axis b : credit<M2>; fn main() -> i32 { return 0; }
+^
+docs/reports/remaining-v04/probes/P20-two-bad-axes.qr:1:28: Q016: unknown dimension `M2`
+quant axis a : credit<M1>; quant axis b : credit<M2>; fn main() -> i32 { return 0; }
+                           ^
+--- exit: 1
+===== docs/reports/remaining-v04/probes/P03-dup-axis-nouse.qr
+docs/reports/remaining-v04/probes/P03-dup-axis-nouse.qr:1:64: Q010: duplicate declaration `x`
+dimension Bytes : Idx + Ordered; quant axis x : credit<Bytes>; quant axis x : credit<Bytes>; fn main() -> i32 { return 0; }
+                                                               ^
+docs/reports/remaining-v04/probes/P03-dup-axis-nouse.qr:1:64: Q016: duplicate quant axis `x`
+dimension Bytes : Idx + Ordered; quant axis x : credit<Bytes>; quant axis x : credit<Bytes>; fn main() -> i32 { return 0; }
+                                                               ^
+--- exit: 1
+===== docs/reports/conf-04-conf-r05-all-axis-errors/probes/mixed-errors.qr
+docs/reports/conf-04-conf-r05-all-axis-errors/probes/mixed-errors.qr:3:1: Q010: duplicate declaration `x`
+quant axis x : credit<Gone>;
+^
+docs/reports/conf-04-conf-r05-all-axis-errors/probes/mixed-errors.qr:1:1: Q016: unknown dimension `Missing`
+quant axis x : credit<Missing>;
+^
+docs/reports/conf-04-conf-r05-all-axis-errors/probes/mixed-errors.qr:3:1: Q016: unknown dimension `Gone`
+quant axis x : credit<Gone>;
+^
+docs/reports/conf-04-conf-r05-all-axis-errors/probes/mixed-errors.qr:3:1: Q016: duplicate quant axis `x`
+quant axis x : credit<Gone>;
+^
+--- exit: 1
