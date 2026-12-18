@@ -479,6 +479,7 @@ fn run(arguments: &[String]) -> Result<ExitCode, String> {
                 output: options.output.as_deref(),
                 tools: &tools,
                 build_jobs: build_jobs(&options),
+                skip_native_build: false,
             })?;
             println!("{}", prepared.config_path.display());
             if options.link {
@@ -595,6 +596,10 @@ struct ClangBuildRequest<'a> {
     tools: &'a Tools,
     /// Card AUDIT-WALL-TIME-MEASURE: `-jN` of both `cmake --build` steps.
     build_jobs: usize,
+    /// Skip the POSIX `cmetrics-static` native compile and Make target-help
+    /// scan (used on Windows `clang-cl` `--fb-windows-plugin` runs where CMake
+    /// configure already emits `compile_commands.json` and generated headers).
+    skip_native_build: bool,
 }
 
 struct ClangBuildPrepared {
@@ -676,10 +681,18 @@ fn prepare_clang_build(request: &ClangBuildRequest) -> Result<ClangBuildPrepared
             ],
         )?;
         #[cfg(windows)]
-        capture(
-            "git",
-            &["-C", text(&source)?, "config", "core.longpaths", "true"],
-        )?;
+        {
+            capture(
+                "git",
+                &["-C", text(&source)?, "config", "core.longpaths", "true"],
+            )?;
+            // Preserve exact Git blob LF bytes on disk so pinned-byte checks
+            // match `git show HEAD:<path>` on Windows hosts with autocrlf=true.
+            capture(
+                "git",
+                &["-C", text(&source)?, "config", "core.autocrlf", "false"],
+            )?;
+        }
         capture("git", &["-C", text(&source)?, "checkout", "--detach", &pin])?;
     }
     eprintln!("prepare: validating source {}", source.display());
@@ -711,7 +724,8 @@ fn prepare_clang_build(request: &ClangBuildRequest) -> Result<ClangBuildPrepared
     let cache = build.join("CMakeCache.txt");
     if cache.exists() {
         let values = cmake_cache(&read_text(&cache)?);
-        if lookup_exact(&values, "CMAKE_HOME_DIRECTORY:INTERNAL") != Some(text(&source)?) {
+        let home = lookup_exact(&values, "CMAKE_HOME_DIRECTORY:INTERNAL");
+        if !home.is_some_and(|cached| same_file(cached, text(&source).unwrap_or(""))) {
             return Err("build cache belongs to another source; choose a fresh output".into());
         }
         let cached = lookup_typed(&values, "CMAKE_C_COMPILER");
@@ -733,6 +747,11 @@ fn prepare_clang_build(request: &ClangBuildRequest) -> Result<ClangBuildPrepared
         configure.push(format!("-DCMAKE_CXX_COMPILER={clangxx}"));
         configure.push("-DCMAKE_C_STANDARD=17".into());
         configure.push("-DCMAKE_C_FLAGS:STRING=/std:c17".into());
+        if let Ok(openssl_root) = std::env::var("OPENSSL_ROOT_DIR")
+            && !openssl_root.is_empty()
+        {
+            configure.push(format!("-DOPENSSL_ROOT_DIR={openssl_root}"));
+        }
     } else {
         configure.push(format!("-DCMAKE_C_COMPILER={clang}"));
         configure.push(format!("-DCMAKE_CXX_COMPILER={clangxx}"));
@@ -745,32 +764,37 @@ fn prepare_clang_build(request: &ClangBuildRequest) -> Result<ClangBuildPrepared
         "-DFLB_EXAMPLES=ON".into(),
     ]);
     logged(&configure, &build.join("configure.log"))?;
-    let native = cmake_build_command(
-        &request.tools.cmake,
-        text(&build)?,
-        &["cmetrics-static"],
-        request.build_jobs,
-    );
-    logged(&native, &build.join("native-build.log"))?;
-    // Card CURRENT-RUN-DEFECTS: the build-time generated inputs, so every
-    // unit of the database preprocesses under its own command.
-    let build_text = text(&build)?;
-    let help = capture(
-        &request.tools.cmake,
-        &["--build", build_text, "--target", "help"],
-    )?;
-    let generated_targets = generated_input_targets(&help);
-    let generated = (!generated_targets.is_empty()).then(|| {
-        cmake_build_command(
+    let (native, generated) = if request.skip_native_build {
+        (Vec::new(), None)
+    } else {
+        let native = cmake_build_command(
             &request.tools.cmake,
-            build_text,
-            &generated_targets,
+            text(&build)?,
+            &["cmetrics-static"],
             request.build_jobs,
-        )
-    });
-    if let Some(command) = &generated {
-        logged(command, &build.join("generated-inputs-build.log"))?;
-    }
+        );
+        logged(&native, &build.join("native-build.log"))?;
+        // Card CURRENT-RUN-DEFECTS: the build-time generated inputs, so every
+        // unit of the database preprocesses under its own command.
+        let build_text = text(&build)?;
+        let help = capture(
+            &request.tools.cmake,
+            &["--build", build_text, "--target", "help"],
+        )?;
+        let generated_targets = generated_input_targets(&help);
+        let generated = (!generated_targets.is_empty()).then(|| {
+            cmake_build_command(
+                &request.tools.cmake,
+                build_text,
+                &generated_targets,
+                request.build_jobs,
+            )
+        });
+        if let Some(command) = &generated {
+            logged(command, &build.join("generated-inputs-build.log"))?;
+        }
+        (native, generated)
+    };
     let database = build.join("compile_commands.json");
     let entries = PyJson::parse(&read_text(&database)?)
         .map_err(|error| format!("{}: {error}", database.display()))?;
@@ -790,6 +814,27 @@ fn prepare_clang_build(request: &ClangBuildRequest) -> Result<ClangBuildPrepared
     }
     if selected.len() != 1 {
         return Err("expected exactly one compiled cmt_counter.c entry".into());
+    }
+    #[cfg(windows)]
+    {
+        // CMake's `configure_file` in `lib/msgpack-c` rewrites tracked headers
+        // with CRLF on Windows. Restore them only when the diff is strictly
+        // line-ending-only (`git diff --ignore-cr-at-eol --quiet` exits 0).
+        if !tracked_changes()?.is_empty() {
+            let eol_only = Command::new("git")
+                .args([
+                    "-C",
+                    text(&source)?,
+                    "diff",
+                    "--ignore-cr-at-eol",
+                    "--quiet",
+                ])
+                .status()
+                .is_ok_and(|s| s.success());
+            if eol_only {
+                capture("git", &["-C", text(&source)?, "checkout", "--", "."])?;
+            }
+        }
     }
     if !tracked_changes()?.is_empty() {
         return Err("native build changed tracked source files".into());
@@ -864,7 +909,11 @@ fn prepare_clang_build(request: &ClangBuildRequest) -> Result<ClangBuildPrepared
         ("cmake_cache_sha256".into(), PyJson::string(digest(&cache)?)),
         (
             "static_library_sha256".into(),
-            PyJson::string(digest(&build.join("library/libcmetrics.a"))?),
+            if request.skip_native_build {
+                PyJson::Null
+            } else {
+                PyJson::string(digest(&build.join("library/libcmetrics.a"))?)
+            },
         ),
         ("scope".into(), PyJson::string(CLANG_BUILD_SCOPE)),
     ]);
@@ -1182,7 +1231,8 @@ fn prepare_all(
     } else {
         None
     };
-    if options.checker_selection().is_some() {
+    let windows_plugin_mode = options.preset == Some(CheckerPreset::WindowsPlugin);
+    if options.checker_selection().is_some() && !windows_plugin_mode {
         let audit_bin = executable.as_deref().ok_or(
             "--fluent-bit-core / --fb-core / --fluent-bit-plugin / --fb-plugin requires --run",
         )?;
@@ -1202,6 +1252,8 @@ fn prepare_all(
         output: Some(&output),
         tools,
         build_jobs: jobs,
+        skip_native_build: windows_plugin_mode
+            && crate::compile_db::is_clang_cl_driver(&tools.clang),
     })?;
     if clang_build.pin != pin {
         return Err("the Fluent Bit revision moved during preparation".into());
@@ -1215,27 +1267,32 @@ fn prepare_all(
     }
     println!("{}", clang_build.config_path.display());
     let monkey_output = clang_build.output.join("monkey");
-    let monkey_started = Instant::now();
-    if options.verbose {
-        eprintln!(
-            "[prepare] step 2/3: monkey inputs output={}",
-            monkey_output.display()
-        );
-    }
-    let monkey = prepare_monkey(&MonkeyRequest {
-        repository,
-        fluent_bit: &clang_build.source,
-        output: Some(&monkey_output),
-        tools,
-    })?;
-    if options.verbose {
-        eprintln!(
-            "[prepare] step 2/3 complete ({} ms): database={}",
-            monkey_started.elapsed().as_millis(),
-            monkey.database.display()
-        );
-    }
-    println!("{}", monkey.database.display());
+    let monkey = if windows_plugin_mode {
+        None
+    } else {
+        let monkey_started = Instant::now();
+        if options.verbose {
+            eprintln!(
+                "[prepare] step 2/3: monkey inputs output={}",
+                monkey_output.display()
+            );
+        }
+        let monkey = prepare_monkey(&MonkeyRequest {
+            repository,
+            fluent_bit: &clang_build.source,
+            output: Some(&monkey_output),
+            tools,
+        })?;
+        if options.verbose {
+            eprintln!(
+                "[prepare] step 2/3 complete ({} ms): database={}",
+                monkey_started.elapsed().as_millis(),
+                monkey.database.display()
+            );
+        }
+        println!("{}", monkey.database.display());
+        Some(monkey)
+    };
     let linked = if options.link {
         let link_started = Instant::now();
         if options.verbose {
@@ -1260,7 +1317,7 @@ fn prepare_all(
         repository,
         &clang_build.source,
         &clang_build.database,
-        &monkey.database,
+        monkey.as_ref().map(|m| m.database.as_path()),
         &clang_build.output,
         &reports,
         options,
@@ -1336,13 +1393,16 @@ fn prepare_all(
             "compile_database": clang_build.database,
             "compile_database_sha256": sha(&clang_build.database)?,
         },
-        "monkey": {
-            "output": monkey_output,
-            "cmake_command": monkey.command,
-            "marker": monkey.marker,
-            "marker_sha256": sha(&monkey.marker)?,
-            "compile_database": monkey.database,
-            "compile_database_sha256": sha(&monkey.database)?,
+        "monkey": match &monkey {
+            Some(monkey) => json!({
+                "output": monkey_output,
+                "cmake_command": monkey.command,
+                "marker": monkey.marker,
+                "marker_sha256": sha(&monkey.marker)?,
+                "compile_database": monkey.database,
+                "compile_database_sha256": sha(&monkey.database)?,
+            }),
+            None => Value::Null,
         },
         "run": {
             "requested": options.run,
@@ -1448,7 +1508,7 @@ fn chained_current_arguments(
     repository: &Path,
     source: &Path,
     compile_database: &Path,
-    monkey_database: &Path,
+    monkey_database: Option<&Path>,
     output: &Path,
     reports: &Path,
     options: &Options,
@@ -1461,19 +1521,33 @@ fn chained_current_arguments(
         text(&repository.join("contract/profiles/fluent-bit"))?.into(),
         "--compile-database".into(),
         text(compile_database)?.into(),
-        "--monkey-database".into(),
-        text(monkey_database)?.into(),
-        // Card CURRENT-MONKEY-LINKED-CONFIGURATION (user decision
-        // 2026-11-08, "Analyse linked config"): Monkey is analysed as the
-        // compile database configures it, the configuration linked into
-        // fluent-bit; the standalone database above is only accounted for.
-        "--monkey-linked".into(),
-        "--monkey-source-report".into(),
-        text(&reports.join("monkey-source.json"))?.into(),
+    ];
+    if let Some(monkey_database) = monkey_database {
+        current.extend([
+            "--monkey-database".into(),
+            text(monkey_database)?.into(),
+            // Card CURRENT-MONKEY-LINKED-CONFIGURATION (user decision
+            // 2026-11-08, "Analyse linked config"): Monkey is analysed as the
+            // compile database configures it, the configuration linked into
+            // fluent-bit; the standalone database above is only accounted for.
+            "--monkey-linked".into(),
+            "--monkey-source-report".into(),
+            text(&reports.join("monkey-source.json"))?.into(),
+        ]);
+    }
+    current.extend([
         "--report".into(),
         text(&reports.join("resource-diagnostics.json"))?.into(),
-    ];
-    if let Some(selection) = options.checker_selection() {
+    ]);
+    if options.preset == Some(CheckerPreset::WindowsPlugin) {
+        current.extend([
+            "--selection".into(),
+            text(&repository.join(FLUENT_BIT_WINDOWS_PLUGIN_SELECTION))?.into(),
+            "--contracts-only".into(),
+            "--load-path".into(),
+            text(&repository.join("providers/contract-load-path.json"))?.into(),
+        ]);
+    } else if let Some(selection) = options.checker_selection() {
         current.extend([
             "--selection".into(),
             text(&repository.join(selection))?.into(),
@@ -1985,7 +2059,8 @@ mod tests {
         let repo = Path::new("/repo");
         let out = Path::new("/out");
         let argv = |options: &Options| {
-            chained_current_arguments(repo, out, out, out, out, out, options).unwrap()
+            let monkey = (options.preset != Some(CheckerPreset::WindowsPlugin)).then_some(out);
+            chained_current_arguments(repo, out, out, monkey, out, out, options).unwrap()
         };
         for (flag, selection) in [
             ("--fb-core", FLUENT_BIT_CORE_SELECTION),
@@ -2017,10 +2092,18 @@ mod tests {
             let value =
                 |key: &str| &current[current.iter().position(|arg| arg == key).unwrap() + 1];
             assert_eq!(Path::new(value("--selection")), repo.join(selection));
-            assert_eq!(
-                Path::new(value("--library-providers")),
-                repo.join(FLUENT_BIT_CORE_LIBRARY_PROVIDERS)
-            );
+            if options.preset == Some(CheckerPreset::WindowsPlugin) {
+                assert!(current.iter().any(|arg| arg == "--contracts-only"));
+                assert_eq!(
+                    Path::new(value("--load-path")),
+                    repo.join("providers/contract-load-path.json")
+                );
+            } else {
+                assert_eq!(
+                    Path::new(value("--library-providers")),
+                    repo.join(FLUENT_BIT_CORE_LIBRARY_PROVIDERS)
+                );
+            }
             assert_eq!(value("--jobs"), "8");
             assert!(current.iter().any(|arg| arg == "--verbose"));
             assert_eq!(
@@ -2071,7 +2154,7 @@ mod tests {
 
         let default_opts = parse(&args(&["--run"])).unwrap().1;
         let default_argv =
-            chained_current_arguments(repo, source, db, monkey, out, reports, &default_opts)
+            chained_current_arguments(repo, source, db, Some(monkey), out, reports, &default_opts)
                 .unwrap();
         assert!(!default_argv.iter().any(|arg| arg == "--selection"));
         assert!(!default_argv.iter().any(|arg| arg == "--library-providers"));
@@ -2079,7 +2162,7 @@ mod tests {
 
         let opts = parse(&args(&["--run", "--no-function-linker"])).unwrap().1;
         let current =
-            chained_current_arguments(repo, source, db, monkey, out, reports, &opts).unwrap();
+            chained_current_arguments(repo, source, db, Some(monkey), out, reports, &opts).unwrap();
         assert!(!current.iter().any(|arg| arg == "--function-linker"));
 
         // Verify the tracked selection and library-providers documents exist and parse.

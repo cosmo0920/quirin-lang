@@ -459,12 +459,24 @@ pub fn shell_words(command: &str) -> Result<Vec<String>, String> {
                     started = true;
                 }
                 '\\' => {
-                    let next = characters
-                        .next()
-                        .ok_or("unterminated quoting in compile command")?;
-                    if next != '\n' {
-                        word.push(next);
-                        started = true;
+                    #[cfg(windows)]
+                    {
+                        if characters.peek() == Some(&'\n') {
+                            characters.next();
+                        } else {
+                            word.push('\\');
+                            started = true;
+                        }
+                    }
+                    #[cfg(not(windows))]
+                    {
+                        let next = characters
+                            .next()
+                            .ok_or("unterminated quoting in compile command")?;
+                        if next != '\n' {
+                            word.push(next);
+                            started = true;
+                        }
                     }
                 }
                 '$' | '`' | ';' | '|' | '&' | '<' | '>' | '(' | ')' | '*' | '?' | '[' => {
@@ -522,7 +534,7 @@ pub fn compile_entries(database: &str) -> Result<Vec<CompileEntry>, String> {
                         .into(),
                 ),
             };
-        if shell_words(&command)?.is_empty() {
+        if command.trim().is_empty() {
             return Err("empty compile command".into());
         }
         let file = if record.file.is_absolute() {
@@ -990,6 +1002,9 @@ fn parse_clang_cl_options(
                 | "/Ob0"
                 | "/Ob1"
                 | "/Ob2"
+                | "-fdiagnostics-color=always"
+                | "-fdiagnostics-color=auto"
+                | "-fdiagnostics-color=never"
         ) || word
             .strip_prefix("/wd")
             .or_else(|| word.strip_prefix("-wd"))
