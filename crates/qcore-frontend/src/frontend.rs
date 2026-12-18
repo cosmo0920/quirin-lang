@@ -3863,16 +3863,22 @@ pub fn elaborate_source(
                     message: format!("{} at bytes {}..{}", error.message, span.start, span.end),
                 });
             }
-            Ok(parsed) => match crate::check::StaticEnvironment::check_located(&parsed) {
+            // Card `CONF-04` (V04-F3): every invalid declaration is named,
+            // each at its own span; the accepted set is `check_located`'s.
+            Ok(parsed) => match crate::check::StaticEnvironment::check_all(&parsed) {
                 Ok(environment) => index_environment = environment,
-                Err((error, index)) => diagnostics.push(SourceDiagnostic {
-                    code: "Q016",
-                    pass: SemanticPass::Index,
-                    span: slices
-                        .get(index)
-                        .map_or(Span { start: 0, end: 0 }, |slice| slice.origin),
-                    message: error.to_string(),
-                }),
+                Err(errors) => {
+                    for (error, index) in errors {
+                        diagnostics.push(SourceDiagnostic {
+                            code: "Q016",
+                            pass: SemanticPass::Index,
+                            span: slices
+                                .get(index)
+                                .map_or(Span { start: 0, end: 0 }, |slice| slice.origin),
+                            message: error.to_string(),
+                        });
+                    }
+                }
             },
         }
     }

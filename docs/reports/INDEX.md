@@ -325,6 +325,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [composed-window-reach](archive/language-and-tooling/composed-window-reach/README.md) | `COMPOSED-WINDOW-REACH` (wave 41) — the composed route's window function, measured |
 
+| [conf-04-conf-r05-all-axis-errors](conf-04-conf-r05-all-axis-errors/README.md) | CONF-04: axis validation names every invalid declaration (V04-F3) |
+
 | [configured-route-plugin-bindings](archive/language-and-tooling/configured-route-plugin-bindings/README.md) | CONFIGURED-ROUTE-PLUGIN-BINDINGS |
 
 | [confined-exit-precedence](archive/language-and-tooling/confined-exit-precedence/README.md) | Confined process failure precedence |

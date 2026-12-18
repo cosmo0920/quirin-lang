@@ -856,7 +856,9 @@ tag (`Owned`, `Borrow`, `Quant`, `AccessQuant`, `Result`, `Task`, `Mutex`,
 - **Unconditional declaration validation (`R05` and Wave 48).** Axis and
   dimension declarations are validated unconditionally in `elaborate_source`
   (`Q016`), even in modules where no function references a `quant<...>` type
-  (`R05` repaired). Likewise, across executable and library modules:
+  (`R05` repaired). Every invalid declaration (duplicate dimension, unknown
+  dimension, duplicate axis) is reported, each at its own declaration span,
+  not only the first; the accepted set is unchanged (card `CONF-04`). Likewise, across executable and library modules:
   - Sequential parameter annotations are checked against the fixed-width scalar
     table (`Q020`, card `W48-QR-SCALAR-TYPES-R2`);
   - Every `extern fn` declaration is checked against the `§C04.1` ABI vocabulary
