@@ -156,6 +156,9 @@ def sources(repository, tracked=None):
 
 LIBC_CRATE = "providers/quirin-provider-libc"
 LIBC_NAMES = LIBC_CRATE + "/libc-names.txt"
+# Hand-maintained Win32 OS API names the libc crate owns beside the generated
+# glibc list (libc/win32/, `[[quant #platform Windows]]`).
+WIN32_NAMES = LIBC_CRATE + "/win32-names.txt"
 _EXTERN_FN = re.compile(r"^\s*(?:unsafe\s+)?extern\s+fn\s+([A-Za-z_][A-Za-z0-9_]*)", re.MULTILINE)
 
 
@@ -166,11 +169,16 @@ def declared_functions(path):
 
 
 def libc_names(repository):
-    """The libc/POSIX name list owned by the libc crate; fail closed if absent or empty."""
+    """The libc/POSIX name list owned by the libc crate, with its Win32 OS API
+    names when that list exists; fail closed if the libc list is absent or empty."""
     path = Path(repository).resolve() / LIBC_NAMES
     names = {line.strip() for line in path.read_text().split("\n") if line.strip() and not line.startswith("#")}
     if not names:
         raise ValueError(f"empty libc name list: {path}")
+    win32 = Path(repository).resolve() / WIN32_NAMES
+    if win32.is_file():
+        names |= {line.strip() for line in win32.read_text().split("\n")
+                  if line.strip() and not line.startswith("#")}
     return names
 
 
