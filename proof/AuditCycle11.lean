@@ -31,6 +31,8 @@ import QCore.WholeProgram
 
 #print axioms QCore.WholeProgram.accepted_function_has_no_unchecked_source_contract
 #print axioms QCore.WholeProgram.unchecked_source_contract_rejects
+#print axioms QCore.WholeProgram.accepted_function_has_no_source_contract_block
+#print axioms QCore.WholeProgram.empty_source_contract_block_rejects
 #print axioms QCore.Frontend.BodyScope.binder_resolves_in_body
 #print axioms QCore.Frontend.BodyScope.leaving_body_restores_outer
 #print axioms QCore.Frontend.BodyScope.binder_cannot_escape

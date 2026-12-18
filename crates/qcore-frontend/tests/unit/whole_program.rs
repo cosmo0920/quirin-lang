@@ -391,20 +391,39 @@ fn source_contract_clauses_cannot_be_bypassed_by_supplied_semantics() {
             && error.message.contains("refusing unchecked contract")
             && text[error.span.start..error.span.end].contains(clause.trim_end_matches(';'))));
     }
-    for contract in ["", "contract {}"] {
-        let source = typed(&format!("fn main() -> i32 {contract} {{ return 0; }}"));
-        assert!(
-            check_whole_program(
-                &source,
-                &ErrorDeclarations::new(["Failure".into()]),
-                vec![semantics(
-                    source.globals["main"],
-                    "main",
-                    Vec::new(),
-                    Vec::new()
-                )],
-            )
-            .is_ok()
-        );
-    }
+    let source = typed("fn main() -> i32 { return 0; }");
+    assert!(
+        check_whole_program(
+            &source,
+            &ErrorDeclarations::new(["Failure".into()]),
+            vec![semantics(
+                source.globals["main"],
+                "main",
+                Vec::new(),
+                Vec::new()
+            )],
+        )
+        .is_ok()
+    );
+    // Card `CONF-Q020-Q021-SPLIT`: the empty block refuses, at the block, as
+    // on every other route; a supplied bundle cannot bypass it either.
+    let text = "fn main() -> i32 contract {} { return 0; }";
+    let source = typed(text);
+    let errors = check_whole_program(
+        &source,
+        &ErrorDeclarations::new(["Failure".into()]),
+        vec![semantics(
+            source.globals["main"],
+            "main",
+            Vec::new(),
+            Vec::new(),
+        )],
+    )
+    .unwrap_err();
+    assert!(
+        errors.iter().any(|error| error.code == "Q021"
+            && error.message.contains("refusing unchecked contract")
+            && &text[error.span.start..error.span.end] == "contract {}"),
+        "{errors:?}"
+    );
 }

@@ -327,6 +327,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [conf-04-conf-r05-all-axis-errors](conf-04-conf-r05-all-axis-errors/README.md) | CONF-04: axis validation names every invalid declaration (V04-F3) |
 
+| [conf-05-conf-q020-q021-split](conf-05-conf-q020-q021-split/README.md) | CONF-05 — One code for an unenforced source contract on every route |
+
 | [configured-route-plugin-bindings](archive/language-and-tooling/configured-route-plugin-bindings/README.md) | CONFIGURED-ROUTE-PLUGIN-BINDINGS |
 
 | [confined-exit-precedence](archive/language-and-tooling/confined-exit-precedence/README.md) | Confined process failure precedence |

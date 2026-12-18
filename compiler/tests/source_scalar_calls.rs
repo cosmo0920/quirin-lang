@@ -199,10 +199,14 @@ fn every_function_is_checked_including_uncalled_bodies() {
 #[test]
 fn unit_calls_and_empty_annotations_are_explicit() {
     assert_eq!(
-        value(
-            "fn f(x:i32)->unit effects {} contract {} {let y=x+1;return;} fn main()->unit {f(4);return;}"
-        ),
+        value("fn f(x:i32)->unit effects {} {let y=x+1;return;} fn main()->unit {f(4);return;}"),
         0
+    );
+    // Card `CONF-Q020-Q021-SPLIT`: an empty `contract {}` refuses at `Q021`,
+    // as on every route.
+    refuse(
+        "fn f(x:i32)->unit effects {} contract {} {let y=x+1;return;} fn main()->unit {f(4);return;}",
+        "refusing unchecked contract",
     );
     refuse(
         "fn f(x:i32)->i32 effects {alloc} {return x;} fn main()->i32{return f(0);}",
@@ -210,7 +214,7 @@ fn unit_calls_and_empty_annotations_are_explicit() {
     );
     refuse(
         "fn f(x:i32)->i32 contract {ensures normal true;} {return x;} fn main()->i32{return f(0);}",
-        "no scalar-call consumer",
+        "refusing unchecked contract",
     );
 }
 #[test]

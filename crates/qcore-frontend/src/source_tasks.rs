@@ -496,10 +496,12 @@ fn signature(
         .body
         .as_ref()
         .ok_or_else(|| bad("task functions require source bodies"))?;
-    if declaration.value.function_contract.is_some() {
-        return Err(bad(
-            "source contracts require an implemented consumer for task execution",
-        ));
+    // Card `CONF-Q020-Q021-SPLIT`: `Q021`, the code every route refuses an
+    // unenforced source contract at (it was `Q020` on this route).
+    if let Some(refusal) =
+        crate::source_contract_gate::first_refusal(declaration.value.function_contract.as_ref())
+    {
+        return Err(refusal);
     }
     let header_span = Span {
         start: declaration.span.start,

@@ -66,3 +66,13 @@ pub mod library_import;
 pub mod research_extensions;
 
 pub mod source_imports;
+
+// Card TA-3's shared harness for single-source decision vectors, and card
+// `CONF-Q020-Q021-SPLIT`'s binding of the source-contract gate to
+// `QCore.SourceContractGate`.
+#[cfg(test)]
+#[path = "../../qcore-c-gateway/tests/support/decision_vectors.rs"]
+mod decision_vectors;
+#[cfg(test)]
+#[path = "../tests/unit/source_contract_gate.rs"]
+mod source_contract_gate_vectors;
