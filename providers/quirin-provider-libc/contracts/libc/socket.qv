@@ -485,6 +485,8 @@ contract {
     ensures normal resource_return_none();
 };
 
+// ## Address lookup: `getaddrinfo` and `freeaddrinfo`
+//
 // POSIX `getaddrinfo` / `freeaddrinfo` (`<netdb.h>`):
 //   int getaddrinfo(const char *node, const char *service,
 //                   const struct addrinfo *hints, struct addrinfo **res);
