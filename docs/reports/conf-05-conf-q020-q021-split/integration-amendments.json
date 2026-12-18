@@ -1,0 +1,25 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "CONF-05",
+ "base": "243d6bb1b",
+ "measured_tip": "243d6bb1b",
+ "increment_paragraph": "**One code for an unenforced source contract on every route (2026-12-18).** [CONF-05](../../reports/conf-05-conf-q020-q021-split/README.md) retires the Q020/Q021 split: the driver applies one gate (`qcore_frontend::source_contract_gate`) after route selection and before any route lowers the module, so every `contract { … }` block on a source function refuses at `Q021` on all 24 routes, one diagnostic per clause or one at an empty block. The empty `contract { }` is decided explicitly and refuses: it still declares a contract that no route checks, and the task, resource-call, mutex, epoch and extern routes already refused it. A per-route probe at base found nine routes (ffi, bitfield-concurrency, socket, event, string, rc, buffer, http, std-io) that admitted even a nonempty block unread; all now refuse. Twelve route rows move from admission to refusal and six change code only (Q020 or Q600 to Q021), and no module is admitted that was refused before. Lean `QCore.SourceContractGate` (11 theorems plus the single-source vectors) proves the refusal route-independent and the gate admission-removing only; `QCore.WholeProgram` distinguishes a block from its clause count. Constraint 2 and rule 15v are restated; three tests that admitted `contract {}` are re-pinned to `Q021`.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "CONF-Q020-Q021-SPLIT",
+   "operation": "retire",
+   "why": "DISCHARGED by CONF-05 (first alternative: one code on every route with identical rejection coverage, the empty block decided explicitly). qcore_frontend::source_contract_gate::module_refusals runs in compile_elaborated_source after Selection::Refused and before route.lower, refusing every contract block on a source function (DeclarationKind::Function) at Q021, the empty contract { } included; whole_program, source_tasks, source_mutex, source_epoch, source_scalar_calls and source_resource_calls use the same helper at their own entry points. compiler/tests/source_contract_gate.rs pins 20 route rows (every control admitted on its profile; contract { } -> one Q021, two clauses -> two Q021) plus multi-file attribution and the extern-fn exclusion. Lean QCore.SourceContractGate: refusal_is_route_independent, identical_rejection_coverage, empty_block_refuses_on_every_route, admitted_module_has_no_block, gate_admits_nothing_new (AuditSourceContractGate.lean), vectors crates/qcore-verification/tests/vectors/source_contract_gate.vectors.json; QCore.WholeProgram.empty_source_contract_block_rejects. Base probe found nine routes admitting an unenforced nonempty block unread; repaired. R09 and W06 boundary edits (drop the Q020/Q021 split and the V07 sentence) are listed in the report for the integrator.",
+   "source": "docs/reports/conf-05-conf-q020-q021-split/README.md"
+  },
+  {
+   "id": "LOAD-PATH-CRLF-PINNED-DIGEST",
+   "operation": "register",
+   "title": "providers/contract-load-path.json pins fluent_bit/instance_registry.qv at its CRLF digest, so every load-path test refuses at QI014 on Linux",
+   "text": "Measured by CONF-05 on base 243d6bb1b (unrelated to that card): main commit fe9087ae6 (Windows LLP64 support) rewrote the `published` digest of quirin-provider-fluent-bit's fluent_bit/instance_registry.qv in providers/contract-load-path.json from 10e292683be549bb062f3561f503082f502eeef7ee775dbc2f4b3936133a6842 (the committed LF blob) to 816edd2816f196c593ca020c5e12bbe58d5636a11bb9a1d1bf45b173a74852b7, which is the SHA-256 of the same text with CRLF line endings. Every reader of the load-path manifest refuses with QI014 (`published module ... differs from its pinned SHA-256`): `cargo test -p qcore-compiler` fails 27 tests across contract_inherit_adoption, contract_inherit_qcore_provider, the contract corpus/census/inventory tests and the chunkio-core manifest test, all with that message. DISCHARGE: regenerate the manifest on an LF checkout (`python3 providers/contracts.py sync`), review that only this digest moves, and make the sync digest line-ending independent or refuse a CRLF working tree, so a Windows checkout cannot repin it again.",
+   "source": "docs/reports/conf-05-conf-q020-q021-split/README.md",
+   "recorded_by": "CONF-05"
+  }
+ ],
+ "profiles": []
+}

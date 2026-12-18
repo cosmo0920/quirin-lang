@@ -207,16 +207,11 @@ pub fn check_whole_program_with_externs(
         }
     }
     for (symbol, declaration) in &source_functions {
-        if let Some(contract) = &declaration.function_contract {
-            for clause in &contract.clauses {
-                diagnostics.push(SourceDiagnostic {
-                    code: "Q021",
-                    pass: SemanticPass::OrdinaryTypes,
-                    span: clause.span,
-                    message: "source function contract clauses are not yet enforced; refusing unchecked contract".into(),
-                });
-            }
-        }
+        // Card `CONF-Q020-Q021-SPLIT`: the shared gate, so an empty block
+        // refuses here as on every other route.
+        diagnostics.extend(crate::source_contract_gate::refusals(
+            declaration.function_contract.as_ref(),
+        ));
         if !supplied.contains_key(symbol) {
             diagnostics.push(diagnostic(
                 SemanticPass::NameResolution,

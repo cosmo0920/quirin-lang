@@ -325,6 +325,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [composed-window-reach](archive/language-and-tooling/composed-window-reach/README.md) | `COMPOSED-WINDOW-REACH` (wave 41) — the composed route's window function, measured |
 
+| [conf-05-conf-q020-q021-split](conf-05-conf-q020-q021-split/README.md) | CONF-05 — One code for an unenforced source contract on every route |
+
 | [configured-route-plugin-bindings](archive/language-and-tooling/configured-route-plugin-bindings/README.md) | CONFIGURED-ROUTE-PLUGIN-BINDINGS |
 
 | [confined-exit-precedence](archive/language-and-tooling/confined-exit-precedence/README.md) | Confined process failure precedence |

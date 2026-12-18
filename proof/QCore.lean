@@ -658,6 +658,7 @@ import QCore.SocketEventCompose
 import QCore.SocketFootprint
 import QCore.SocketInetAddresses
 import QCore.SourceAnnotation
+import QCore.SourceContractGate
 import QCore.SourceCoordinate
 import QCore.SourceEnumeration
 import QCore.SourceExtensions
@@ -805,6 +806,7 @@ import QCore.Vectors.ScalarGlobalAndMemberAddrVectors
 import QCore.Vectors.ScalarNoOpAliasReadVectors
 import QCore.Vectors.ScalarRouteBranchPruningVectors
 import QCore.Vectors.ScalarStatementFormsVectors
+import QCore.Vectors.SourceContractGateVectors
 import QCore.Vectors.SourceReviewForIncrementOrderVectors
 import QCore.Vectors.SourceReviewObservationsVectors
 import QCore.Vectors.SourceReviewStatusWitnessVectors

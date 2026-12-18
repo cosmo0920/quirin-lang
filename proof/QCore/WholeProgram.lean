@@ -112,13 +112,18 @@ structure FunctionSpec where
   declaredSummary : Option Summary
   passes : PassInterfaces
   sourceContractClauses : Nat := 0
+  /-- Card CONF-Q020-Q021-SPLIT: whether the function carries a `contract`
+  block at all. An empty block has zero clauses and is still a block, and it
+  refuses (`qcore_frontend::source_contract_gate`). -/
+  sourceContractBlock : Bool := false
   deriving DecidableEq, Repr
 
 def FunctionSpec.ValidIn (function : FunctionSpec) (names : List FunctionId) : Prop :=
   function.passes.Accepts ∧
   (function.recursive = true → function.declaredSummary.isSome = true) ∧
   function.calls.all (fun call => decide (call.callee ∈ names)) = true ∧
-  function.sourceContractClauses = 0
+  function.sourceContractClauses = 0 ∧
+  function.sourceContractBlock = false
 
 instance (function : FunctionSpec) (names : List FunctionId) :
     Decidable (function.ValidIn names) := by
@@ -209,7 +214,7 @@ theorem accepted_function_has_no_unchecked_source_contract
     function.sourceContractClauses = 0 := by
   have decisions := List.all_eq_true.mp (checkProgram_implies_accepts result).2
   exact (of_decide_eq_true (decisions function member) :
-    function.ValidIn program.names).2.2.2
+    function.ValidIn program.names).2.2.2.1
 
 theorem unchecked_source_contract_rejects {program : Program}
     {function : FunctionSpec} (member : function ∈ program.functions)
@@ -218,6 +223,29 @@ theorem unchecked_source_contract_rejects {program : Program}
   | none => rfl
   | some checked =>
       exact False.elim (unchecked (accepted_function_has_no_unchecked_source_contract result member))
+
+/-- Card CONF-Q020-Q021-SPLIT: no accepted function carries a source
+`contract` block, the empty block included. -/
+theorem accepted_function_has_no_source_contract_block
+    {program : Program} {checked : CheckedProgram}
+    (result : checkProgram program = some checked)
+    {function : FunctionSpec} (member : function ∈ program.functions) :
+    function.sourceContractBlock = false := by
+  have decisions := List.all_eq_true.mp (checkProgram_implies_accepts result).2
+  exact (of_decide_eq_true (decisions function member) :
+    function.ValidIn program.names).2.2.2.2
+
+/-- Card CONF-Q020-Q021-SPLIT: an empty `contract { }` (a block with zero
+clauses) refuses the whole program; it is not a wildcard. -/
+theorem empty_source_contract_block_rejects {program : Program}
+    {function : FunctionSpec} (member : function ∈ program.functions)
+    (block : function.sourceContractBlock = true) : checkProgram program = none := by
+  cases result : checkProgram program with
+  | none => rfl
+  | some checked =>
+      have absent := accepted_function_has_no_source_contract_block result member
+      rw [block] at absent
+      exact Bool.noConfusion absent
 
 theorem recursive_function_has_declared_summary
     {program : Program} {checked : CheckedProgram}

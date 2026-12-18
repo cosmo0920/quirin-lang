@@ -40,7 +40,7 @@ the index below is navigation only. Backticked code paths throughout these pages
 | Rule | Full text | Opening sentence (navigation only) |
 |---|---|---|
 | 1 | [diagnostics](diagnostics.md#constraint-1) | docs/QCORE_SPEC_r0_3.md §L21 is the canonical per-code ownership table. A… |
-| 2 | [diagnostics](diagnostics.md#constraint-2) | Q020 (task route) and Q021 (sequential route) both refuse an unenforced… |
+| 2 | [diagnostics](diagnostics.md#constraint-2) | Every route refuses an unenforced source contract block, the empty one included, at Q021… |
 | 3 | [diagnostics](diagnostics.md#constraint-3) | §L21.1's reason vocabulary is implemented as qcore_schemas::reason, but… |
 | 4 | [gateway](gateway.md#constraint-4) | A call into an internal C function is modeled only through a declared… |
 | 4a | [gateway](gateway.md#constraint-4a) | The W4 derivation scope is not the reported scope, and linkage decides what it may add. |

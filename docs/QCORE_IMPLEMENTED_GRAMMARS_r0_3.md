@@ -632,7 +632,7 @@ region_stmt = "error", "region", IDENT, "{",
 - **Direct calls and C11 emission:**
   - `direct_call` must resolve to an unshadowed, zero-parameter source function in an acyclic call graph.
   - For C emission, every reachable callee must be observationally pure in the reduced model: empty resource trace, normal exit, and no moved custody payload (net-zero aggregate resource flow alone is insufficient).
-- **Excluded forms:** General arithmetic expressions, argument-passing calls, indirect calls, extern calls (routed to [G02d](#g02d-bounded-extern-calls) ahead of `G02`), loops, lambdas, threading, and non-empty inline `contract { ... }` blocks (`Q021`; empty `contract {}` is accepted).
+- **Excluded forms:** General arithmetic expressions, argument-passing calls, indirect calls, extern calls (routed to [G02d](#g02d-bounded-extern-calls) ahead of `G02`), loops, lambdas, threading, and inline `contract { ... }` blocks, empty or not (`Q021`, card `CONF-Q020-Q021-SPLIT`).
 
 ### Example
 
@@ -1156,7 +1156,7 @@ OPERAND     = [ "-" ], INTEGER | NAME ;
   - Loans exist for one call only and cannot be returned, stored, subloaned, or relended. One owner may appear multiple times in a single call's argument list **only** when every occurrence is `borrow NAME` (`Q054` if combined with `move` or `lend`).
 - **Derived minimum extents and zero-owner allocation safety:**
   - Each helper derives the minimum byte extent required of every `bytes` parameter from its checked indices and transitive calls; every call site must prove the passed buffer's actual extent meets that minimum (`Q053`).
-  - Transitive `alloc` and `mut` effects are inferred when `effects { ... }` is omitted and checked when written (`Q057`; no trailing comma, at most one `effects` clause, empty/nonempty `contract` blocks refuse at `Q020`/`Q021`).
+  - Transitive `alloc` and `mut` effects are inferred when `effects { ... }` is omitted and checked when written (`Q057`; no trailing comma, at most one `effects` clause, empty or nonempty `contract` blocks refuse at `Q021`).
   - Because `calloc` failure exits with status `86` without unwinding, `bytes(N)` or any `alloc`-performing helper call is admitted **only** when zero other live owners exist in the caller or callee at that point (`Q054`).
 - **Excluded forms:** Branches, loops, records, extern calls, concurrent `Buffer`, local `use` grades, borrowed return types, computed extents/indices, and cross-profile calls.
 

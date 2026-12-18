@@ -1805,6 +1805,20 @@ fn compile_elaborated_source(
     if let source_routes::Selection::Refused(refusal) = selection {
         return Err(vec![map_diagnostic(refusal, ranges)]);
     }
+    // Card `CONF-Q020-Q021-SPLIT`: no route consumes a source function's
+    // inline `contract { … }` block, so every block (the empty one included)
+    // refuses here, at `Q021`, before the selected route reads the module.
+    // Nine routes admitted a nonempty block unread before this gate, and the
+    // rest refused at `Q020`, `Q021` or `Q600` by route
+    // (`qcore_frontend::source_contract_gate`; Lean
+    // `QCore.SourceContractGate`).
+    let unenforced = qcore_frontend::source_contract_gate::module_refusals(parsed);
+    if !unenforced.is_empty() {
+        return Err(unenforced
+            .into_iter()
+            .map(|refusal| map_diagnostic(refusal, ranges))
+            .collect());
+    }
     (route.lower)(&source_routes::RouteInput {
         parsed,
         typed,
