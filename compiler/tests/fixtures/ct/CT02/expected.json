@@ -15,7 +15,18 @@
     "elaborate",
     "task_lowering",
     "task_ledger_check",
+    "task_reference_execution",
+    "c_emission",
+    "native_execution",
+    "native_sanitized",
     "proof"
   ],
-  "notes": "Actual own<Buffer> move capture rejects a parent read in the successful-spawn arm. CT01 executes the corresponding joined-return control; the creation-failure arm may still read and drop the restored original buffer."
+  "evidence_target": "linux",
+  "positive_control": {
+    "source": "read_before_move.qr",
+    "evidence_target": "linux",
+    "expected_i32": 42,
+    "joined_children": 1
+  },
+  "notes": "Actual own<Buffer> move capture rejects a parent read in the successful-spawn arm. The separately named read_before_move.qr control reads the same buffer before the move capture and is accepted: the harness runs its reference execution, threaded C emission, a native run compared byte for byte with the reference, and the same run under ASan/UBSan/LSan on Linux (card CONF-02, T00.1). CT01 remains the corresponding joined-return case; the creation-failure arm may still read and drop the restored original buffer."
 }

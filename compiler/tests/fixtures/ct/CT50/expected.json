@@ -13,6 +13,7 @@
     "task_reference_execution",
     "c_emission",
     "native_execution",
+    "native_sanitized",
     "proof"
   ],
   "evidence_target": "linux",

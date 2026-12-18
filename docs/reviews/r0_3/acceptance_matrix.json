@@ -342,7 +342,7 @@
     "observation": {
      "status": "executed",
      "test_stage": "ct_corpus native task runners (Linux-gated)",
-     "note": "13 task-route cases execute natively (CT01, CT03, CT07, CT12, CT13, CT14, CT15, CT16, CT17, CT20, CT37, CT49, CT50); CT03/CT07/CT17/CT49's sanitized runs are in the gate (ct_corpus.rs SANITIZED_GATED_CASES), CT14/CT16/CT20/CT37/CT50's transcripts remain recorded_not_gated, CT01/CT12/CT13/CT15 have none."
+     "note": "13 task-route cases execute natively (CT01, CT03, CT07, CT12, CT13, CT14, CT15, CT16, CT17, CT20, CT37, CT49, CT50) and all 13 carry gated sanitized runs (ct_corpus.rs SANITIZED_GATED_CASES; card CONF-02 gated CT01/CT12/CT13/CT14/CT15/CT16/CT20/CT37/CT50 through native_task_run); the task refusals CT02 and CT19 carry harness-run positive controls through native and sanitized runs on the control's artifact. No recorded_not_gated transcript remains."
     },
     "mechanized": {
      "status": "executed",
