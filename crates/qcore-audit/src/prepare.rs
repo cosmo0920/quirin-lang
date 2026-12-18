@@ -567,9 +567,7 @@ fn cmake_build_command(cmake: &str, build: &str, targets: &[&str], jobs: usize) 
 /// working directory, and refuses a directory without the CMetrics profile.
 fn repository_root(flag: Option<&Path>, cwd: &Path) -> Result<PathBuf, String> {
     let candidate = flag.map_or_else(|| cwd.to_owned(), |path| cwd.join(path));
-    let root = candidate
-        .canonicalize()
-        .map_err(|error| format!("{}: {error}", candidate.display()))?;
+    let root = strict_resolve(&candidate)?;
     if !root
         .join("contract/profiles/cmetrics-counter/profile.json")
         .is_file()
@@ -1646,9 +1644,27 @@ fn logged_with_order(command: &[String], path: &Path, separate_stderr: bool) -> 
     Ok(())
 }
 
+/// Strip Windows' `\\?\` verbatim path prefix returned by `fs::canonicalize` so
+/// external tools (`git clone`, `cmake`) accept the resolved path.
+fn strip_windows_verbatim(path: PathBuf) -> PathBuf {
+    #[cfg(windows)]
+    {
+        if let Some(s) = path.to_str() {
+            if let Some(unc) = s.strip_prefix(r"\\?\UNC\") {
+                return PathBuf::from(format!(r"\\{unc}"));
+            }
+            if let Some(rest) = s.strip_prefix(r"\\?\") {
+                return PathBuf::from(rest);
+            }
+        }
+    }
+    path
+}
+
 /// `Path.resolve(strict=True)`.
 fn strict_resolve(path: &Path) -> Result<PathBuf, String> {
     path.canonicalize()
+        .map(strip_windows_verbatim)
         .map_err(|error| format!("{}: {error}", path.display()))
 }
 
@@ -1673,7 +1689,10 @@ fn resolve(path: &Path) -> Result<PathBuf, String> {
             }
             Component::Normal(name) => {
                 let candidate = resolved.join(name);
-                resolved = candidate.canonicalize().unwrap_or(candidate);
+                resolved = candidate
+                    .canonicalize()
+                    .map(strip_windows_verbatim)
+                    .unwrap_or(candidate);
             }
         }
     }
