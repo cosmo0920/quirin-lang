@@ -714,6 +714,30 @@ fn prepare_clang_build(request: &ClangBuildRequest) -> Result<ClangBuildPrepared
             ],
         )
     };
+    #[cfg(windows)]
+    let restore_eol_only = || -> Result<(), String> {
+        // CMake's `configure_file` in `lib/msgpack-c` rewrites tracked headers
+        // with CRLF on Windows. Restore them only when the diff is strictly
+        // line-ending-only (`git diff --ignore-cr-at-eol --quiet` exits 0).
+        if !tracked_changes()?.is_empty() {
+            let eol_only = Command::new("git")
+                .args([
+                    "-C",
+                    text(&source)?,
+                    "diff",
+                    "--ignore-cr-at-eol",
+                    "--quiet",
+                ])
+                .status()
+                .is_ok_and(|s| s.success());
+            if eol_only {
+                capture("git", &["-C", text(&source)?, "checkout", "--", "."])?;
+            }
+        }
+        Ok(())
+    };
+    #[cfg(windows)]
+    restore_eol_only()?;
     if !tracked_changes()?.is_empty() {
         return Err("existing source has tracked changes; choose a fresh output".into());
     }
@@ -816,26 +840,7 @@ fn prepare_clang_build(request: &ClangBuildRequest) -> Result<ClangBuildPrepared
         return Err("expected exactly one compiled cmt_counter.c entry".into());
     }
     #[cfg(windows)]
-    {
-        // CMake's `configure_file` in `lib/msgpack-c` rewrites tracked headers
-        // with CRLF on Windows. Restore them only when the diff is strictly
-        // line-ending-only (`git diff --ignore-cr-at-eol --quiet` exits 0).
-        if !tracked_changes()?.is_empty() {
-            let eol_only = Command::new("git")
-                .args([
-                    "-C",
-                    text(&source)?,
-                    "diff",
-                    "--ignore-cr-at-eol",
-                    "--quiet",
-                ])
-                .status()
-                .is_ok_and(|s| s.success());
-            if eol_only {
-                capture("git", &["-C", text(&source)?, "checkout", "--", "."])?;
-            }
-        }
-    }
+    restore_eol_only()?;
     if !tracked_changes()?.is_empty() {
         return Err("native build changed tracked source files".into());
     }
