@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Card CONF-01 (CONF-PROBE-MATRICES-GATED): card O00's scratchpad-only
+// hypothetical module, reproduced verbatim from the frozen
+// docs/reports/remaining-o00/logs/gateway_probe.log so the O-F and O-H cases
+// replay as a workspace test. It is a test input, not a repository contract:
+// no provider loads it.
+
+module contract;
+
+// SCRATCHPAD-ONLY probe input for card O00. Not a repository contract.
+// Hypothetical borrowed-chunk declarations for the intervening callees of
+// flb_input_chunk_create, used to measure what the cleanup arms would need.
+
+extern fn up_force(ch: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_return_none();
+};
+
+extern fn write_header(ch: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_return_none();
+};
+
+extern fn ic_bind_chunk(ic: ptr<mut, u8>, ch: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_owned(ic, nonnull);
+    ensures normal resource_stored(ch, ic, nonnull);
+    ensures normal resource_return_none();
+};

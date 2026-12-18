@@ -1,0 +1,37 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "CONF-01",
+ "base": "243d6bb1b",
+ "measured_tip": "243d6bb1b",
+ "increment_paragraph": "**Archived probe matrices gated (CONF-01).** [CONF-01](../../reports/conf-01-conf-probe-matrices-gated/README.md) discharges CONF-PROBE-MATRICES-GATED: V04's 28-row axis matrix, V05's four loop probes, V06's 130 literal rows, V07's 41 CLI probes and D01's seven attribution rows now replay through the quirin binary or qcore-contract's public observation API (crates/qcorec/tests/conformance_probe_matrices.rs, rows in probe-matrices.json), and O00's eight gateway cases through analyze_legacy_c_translation_unit (o00_gateway_probe_replay.rs), pinning exit, stdout and each diagnostic's file, line, column, code and message. 51 import-adapted rows replay the V06/V07 concurrency probes that rule 14's Q015 now stops first. 77 CLI/API rows and three gateway cases whose recorded outcome no longer reproduces each name the card that moved them (D01, W48-QR-SCALAR-TYPES-R3, source.scalar-calls.v1, W48-QR-FLOATING-POINT, rule 14, C02-P, O04-B08, MEMBER-EFFECT-SUMMARY); the test refuses an unattributed move. No source, verdict, lock or Lean changed. The six observation-cell edits are carried by the report's observation_cells.py, not applied; base 243d6bb1b fails providers/contracts.py check (stale instance_registry.qv pin), registered.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "CONF-PROBE-MATRICES-GATED",
+   "operation": "retire",
+   "why": "CONF-01: V04 (28), V05 (4), V06 (130, plus 28 import-adapted), V07 (41, plus 23 import-adapted), D01 (7) and O00 (8) run as workspace tests pinning code, message and span (crates/qcorec/tests/conformance_probe_matrices.rs, crates/qcore-c-gateway/tests/o00_gateway_probe_replay.rs); every row whose recorded outcome no longer reproduces names the card that moved it, and the test refuses an unattributed move. The six observation-cell edits are in docs/reports/conf-01-conf-probe-matrices-gated/scripts/observation_cells.py.",
+   "source": "docs/reports/conf-01-conf-probe-matrices-gated/README.md"
+  },
+  {
+   "id": "CONF-R07-LITERAL-ROUTES",
+   "operation": "amend",
+   "text": "CONF-01 measured a third route the R07 inventory omits: since source.scalar-calls.v1 (93a95f4c9) the source return route admits checked i32 arithmetic, so V06 rows A10 `-(-1)`, A11 `(1)` and A25 `1 + 1` now accept while A23/A24 (leaving i32) still refuse; R07's 'constant arithmetic exists only in the observation route' is stale (corrected by CONF-01's observation_cells.py).",
+   "source": "docs/reports/conf-01-conf-probe-matrices-gated/README.md"
+  },
+  {
+   "id": "CONF-O00-RECENSUS",
+   "operation": "amend",
+   "text": "CONF-01's replay of O00's eight gateway cases measures two blockers gone on their probe shapes: O-A (member-read constructor actuals, B01) is Safe by C02-P (12103a8e4) and O-G (`ic->chunk = chunk`, B08) is Safe by O04-B08 (2718e6f24); O-E stays Unknown under MEMBER-EFFECT-SUMMARY's member-release-through-formal refusal.",
+   "source": "docs/reports/conf-01-conf-probe-matrices-gated/README.md"
+  },
+  {
+   "id": "PROVIDERS-LOAD-PATH-STALE-INSTANCE-REGISTRY",
+   "operation": "register",
+   "title": "providers/contract-load-path.json pins a stale instance_registry.qv digest at 243d6bb1b",
+   "text": "At main 243d6bb1b, `python3 providers/contracts.py check` reports a stale contract load-path manifest: it pins quirin-provider-fluent-bit's fluent_bit/instance_registry.qv at 816edd28... while the file (last changed by e8ed92267) hashes 10e29268..., so any load through the published load path refuses with QI014. DISCHARGE: run `providers/contracts.py sync`, review and commit the lock/manifest diff, and confirm `providers/contracts.py check` exits 0; find why the landing gate's provider step did not refuse it.",
+   "source": "docs/reports/conf-01-conf-probe-matrices-gated/README.md",
+   "recorded_by": "CONF-01"
+  }
+ ],
+ "profiles": []
+}
