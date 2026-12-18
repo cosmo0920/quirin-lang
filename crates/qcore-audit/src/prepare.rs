@@ -675,6 +675,11 @@ fn prepare_clang_build(request: &ClangBuildRequest) -> Result<ClangBuildPrepared
                 text(&source)?,
             ],
         )?;
+        #[cfg(windows)]
+        capture(
+            "git",
+            &["-C", text(&source)?, "config", "core.longpaths", "true"],
+        )?;
         capture("git", &["-C", text(&source)?, "checkout", "--detach", &pin])?;
     }
     eprintln!("prepare: validating source {}", source.display());
