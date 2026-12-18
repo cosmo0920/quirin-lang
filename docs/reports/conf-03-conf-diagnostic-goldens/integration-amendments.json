@@ -1,0 +1,33 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "CONF-03",
+ "base": "243d6bb1b",
+ "measured_tip": "243d6bb1b",
+ "increment_paragraph": "**CONF-03 / CONF-DIAGNOSTIC-GOLDENS** ([report](../../reports/conf-03-conf-diagnostic-goldens/README.md)): `compiler/tests/diagnostic_goldens.rs` pins 133 driver refusals (code, file, line, column, message and selected route) covering 122 of the 167 spec §L21 `Q` codes and all 20 source routes, and checks the emission sites, the §L21 master table and the new Lean model `QCore.DiagnosticOwnership` (one owner per code, unlisted codes unowned) as one set in both directions; the other 45 codes are a reasoned ledger (7 self-certificate backstops, 38 open as `CONF-DIAGNOSTIC-GOLDENS-OPEN-CODES`). V03's four `Q500`-only rows are pinned, and three of them now refuse at precise codes (`Q020`, `Q044`, `Q600`); only Q500-3 remains `Q500`-only. No verdict or pin moved; the one `src` change is a read-only route-name accessor.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "CONF-DIAGNOSTIC-GOLDENS",
+   "operation": "retire",
+   "why": "DISCHARGED in part by CONF-03 and succeeded by CONF-DIAGNOSTIC-GOLDENS-OPEN-CODES: compiler/tests/diagnostic_goldens.rs pins (code, message, primary span) for 122/167 table codes with every one of the 20 source routes exercised, including V03 Q500-1..Q500-4 (Q500-1/2/4 now refuse at Q020/Q044/Q600); emitted_codes_are_exactly_the_section_l21_table_and_the_lean_model refuses an emitted code absent from the §L21 table and a table code nothing emits, and binds QCore.DiagnosticOwnership; 11 mutations, all rejected.",
+   "source": "docs/reports/conf-03-conf-diagnostic-goldens/README.md"
+  },
+  {
+   "id": "CONF-DIAGNOSTIC-GOLDENS-OPEN-CODES",
+   "operation": "register",
+   "title": "38 §L21 codes have no diagnostic golden; the (route, code) pair matrix is unpinned",
+   "text": "Rows R09, R04. compiler/tests/fixtures/diagnostic_goldens/goldens.json `not_golden` lists 38 `open` codes no driver-level workspace input reaches: Q001, Q307-Q309, CheckedMutexInvariantV1 Q610/Q618/Q620-Q623/Q625-Q627, DisjointFootprintsV1 Q650-Q656/Q658-Q660/Q662/Q663/Q665-Q667, region/task credit Q670-Q677, and PluginVerification Q702/Q703 (needs a test verifier registry). DISCHARGE: each gains a source golden or is reclassified with a measured reason (model-API-only or backstop) in the ledger; and either one golden per reachable (route, code) pair or a recorded scope decision that one golden per code and per route suffices.",
+   "source": "docs/reports/conf-03-conf-diagnostic-goldens/README.md",
+   "recorded_by": "CONF-03"
+  },
+  {
+   "id": "LOAD-PATH-INSTANCE-REGISTRY-DIGEST",
+   "operation": "register",
+   "title": "contract-load-path.json pins a digest instance_registry.qv does not have",
+   "text": "At 243d6bb1b, `providers/contracts.py check` reports a stale contract load-path manifest and qcore_contract_corpus plus the contract_inherit_* suites fail with QI014 on `fluent_bit/instance_registry.qv`: fe9087ae6 changed that file's pinned SHA-256 in providers/contract-load-path.json without changing the file. DISCHARGE: `providers/contracts.py sync` with the reviewed lock diff (hard invariant 5), or restore the file the digest names; the affected suites pass.",
+   "source": "docs/reports/conf-03-conf-diagnostic-goldens/README.md",
+   "recorded_by": "CONF-03"
+  }
+ ],
+ "profiles": []
+}

@@ -1,0 +1,9 @@
+#import std.concurrency;
+fn main() -> unit {
+thread scope e epoch {
+let page = share 4096;
+bound 4200 effort 1000;
+overhead scope 0 thread 0;
+thread scope w { read page; peak 128; credit 128 effort 0; join(drop); }
+}
+}

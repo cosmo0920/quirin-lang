@@ -1,0 +1,8 @@
+import QCore.DiagnosticOwnership
+
+#print axioms QCore.DiagnosticOwnership.table_lists_167_codes
+#print axioms QCore.DiagnosticOwnership.every_table_code_has_one_owner
+#print axioms QCore.DiagnosticOwnership.every_band_is_well_formed
+#print axioms QCore.DiagnosticOwnership.unlisted_codes_have_no_owner
+#print axioms QCore.DiagnosticOwnership.sample_owners
+#print axioms QCore.DiagnosticOwnership.listed_code_owner_contains

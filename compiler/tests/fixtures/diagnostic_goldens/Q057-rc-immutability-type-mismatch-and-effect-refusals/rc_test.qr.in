@@ -1,0 +1,7 @@
+
+#import std.rc;
+fn main() -> unit {
+    let r = rc_new(1);
+    drop r;
+    return;
+}

@@ -1,0 +1,1 @@
+#import std.extern; #import std.extern.unsafe; unsafe extern fn c() -> i32;

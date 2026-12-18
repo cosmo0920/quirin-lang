@@ -1,0 +1,9 @@
+#import std.event;
+
+fn main() -> i32 effects { io } {
+    event open;
+    endpoints a b;
+    watch reader a read;
+    dispatch ready reader;
+    return 0;
+}

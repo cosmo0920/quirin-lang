@@ -1,0 +1,10 @@
+#import std.extern;
+#import std.extern.unsafe;
+extern library qcore_buffer_demo;
+
+unsafe extern fn k_unchecked_add(a: i32, b: i32) -> i32;
+
+fn main() -> unit effects { io, alloc, mut } {
+    k_unchecked_add(2, 40);
+    return;
+}

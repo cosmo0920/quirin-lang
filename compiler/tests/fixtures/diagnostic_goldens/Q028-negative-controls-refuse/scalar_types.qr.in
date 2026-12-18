@@ -1,0 +1,4 @@
+#import std.fmt;
+#import std.io;
+#import std.logger;
+fn main() -> unit { let a: u8 = 1; print dec borrow a; return; }

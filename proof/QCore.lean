@@ -233,6 +233,7 @@ import QCore.DescriptorNativeObservation
 import QCore.DescriptorObservation
 import QCore.DestroyerHelperComposition
 import QCore.DetachSameItem
+import QCore.DiagnosticOwnership
 import QCore.DialectTargetIdentity
 import QCore.DisjointFootprint
 import QCore.DuplicateTypedefReading

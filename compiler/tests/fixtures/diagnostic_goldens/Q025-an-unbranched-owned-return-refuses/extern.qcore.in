@@ -1,0 +1,7 @@
+#import std.extern;
+error Failure { Failed; }
+extern fn qcore_extern_alloc(size: usize) -> ptr<mut, u8>;
+fn main() -> unit effects { io, alloc } {
+    qcore_extern_alloc(8);
+    return;
+}

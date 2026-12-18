@@ -1,0 +1,6 @@
+error Failure { Failed; }
+fn main() -> i32 {
+  let a = qcore_acquire(1, true, Failure);
+  if (true) { drop a; }
+  return 0;
+}

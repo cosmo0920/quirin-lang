@@ -1,0 +1,9 @@
+#import std.string;
+#import std.fmt;
+#import std.io;
+#import std.logger;
+
+fn main() -> unit effects { io } {
+    print "\q";
+    return;
+}

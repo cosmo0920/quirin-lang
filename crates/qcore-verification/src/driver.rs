@@ -1456,6 +1456,44 @@ fn compile_source_bundle_for_target(
     })
 }
 
+/// The name of the [`source_routes::SOURCE_ROUTES`] entry that
+/// [`compile_files_with_registry`] selects for `files`, or `None` when the bundle does not
+/// resolve or its combined text does not parse (card
+/// `CONF-DIAGNOSTIC-GOLDENS`, which labels each diagnostic golden with the
+/// route it exercises). It reads the same staging, mode and first-match
+/// selection as the compile path and decides nothing: no route lowers, checks
+/// or publishes here.
+pub fn selected_source_route(files: &[SourceFile]) -> Option<&'static str> {
+    let roots = files
+        .iter()
+        .map(|file| file.path.clone())
+        .collect::<Vec<_>>();
+    let bundle = resolve_source_bundle(
+        &roots,
+        files,
+        SourceLoading::SnapshotsOnly,
+        ImportLimits::default(),
+    )
+    .ok()?;
+    let (combined, _) = combine_files(&bundle.staged());
+    let mut parsed = parse_source_program(&combined).ok()?;
+    parsed.mode = bundle.mode();
+    Some(source_routes::select(&parsed).0.name)
+}
+
+/// Every distinct route name of [`source_routes::SOURCE_ROUTES`], in table
+/// order of first appearance (card `CONF-DIAGNOSTIC-GOLDENS`). Several table
+/// entries lower on one named route, so this lists fewer names than entries.
+pub fn source_route_names() -> Vec<&'static str> {
+    let mut names = Vec::new();
+    for route in &source_routes::SOURCE_ROUTES {
+        if !names.contains(&route.name) {
+            names.push(route.name);
+        }
+    }
+    names
+}
+
 fn compile_files_with_registry_inner(
     bundle: &ResolvedSourceBundle,
     options: &CompileOptions,

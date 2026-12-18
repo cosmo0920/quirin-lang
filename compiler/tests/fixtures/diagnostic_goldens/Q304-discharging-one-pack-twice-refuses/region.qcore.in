@@ -1,0 +1,12 @@
+error Failure { Failed; }
+error Other { Bad; }
+fn main() -> i32 {
+error region R {
+let a = qcore_acquire(1, true, Failure);
+qcore_check(false, Failure);
+} catch (Failure) quant open R as pack {
+discharge pack;
+discharge pack;
+}
+return 0;
+}

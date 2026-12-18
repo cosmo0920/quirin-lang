@@ -1,0 +1,18 @@
+#import std.http;
+#import std.socket;
+#import std.fmt;
+#import std.io;
+
+fn main() -> unit effects { io, alloc } {
+    let rq = request "GET" "/" "HTTP/2";
+    let listener = tcp;
+    bind listener;
+    listen listener;
+    let client = tcp;
+    connect client listener;
+    let server = accept listener;
+    close server;
+    close client;
+    close listener;
+    return;
+}

@@ -1,0 +1,21 @@
+#import std.concurrency;
+concurrency checked;
+fn main() -> i32 effects { alloc, throws<AllocError>, throws<SpawnError>, spawn, join, may_block } {
+    thread scope plan epoch {
+        bound 65536 effort 1000;
+        overhead scope 512 thread 128;
+        thread scope worker {
+            copy;
+            peak 1024;
+            effort 10;
+            retained 64;
+            join(drop);
+        }
+    }
+    let value = 42;
+    thread scope s {
+        let handle = spawn s |copy value| -> i32 { return value; }?;
+        let r = join move handle?;
+        return r;
+    }
+}

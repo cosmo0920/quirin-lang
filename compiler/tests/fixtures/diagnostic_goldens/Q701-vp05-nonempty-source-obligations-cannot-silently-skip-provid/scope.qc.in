@@ -1,0 +1,1 @@
+verify scope check { plugin qcore.libevent profile default capabilities { resource_contracts }; } fn main() -> i64 { return 7; }

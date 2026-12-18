@@ -1,0 +1,33 @@
+
+running 4 tests
+the_table_and_emission_readers_fail_closed --- FAILED
+every_table_code_and_route_is_golden_or_named_as_exempt --- FAILED
+emitted_codes_are_exactly_the_section_l21_table_and_the_lean_model --- FAILED
+.
+failures:
+
+---- the_table_and_emission_readers_fail_closed stdout ----
+
+thread 'the_table_and_emission_readers_fail_closed' (2987487) panicked at compiler/tests/diagnostic_goldens.rs:392:9:
+Q704
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- every_table_code_and_route_is_golden_or_named_as_exempt stdout ----
+
+thread 'every_table_code_and_route_is_golden_or_named_as_exempt' (2987486) panicked at compiler/tests/diagnostic_goldens.rs:471:5:
+table codes neither golden nor exempt: ["Q704"]
+
+---- emitted_codes_are_exactly_the_section_l21_table_and_the_lean_model stdout ----
+
+thread 'emitted_codes_are_exactly_the_section_l21_table_and_the_lean_model' (2987484) panicked at compiler/tests/diagnostic_goldens.rs:372:5:
+§L21 table codes that no emission site names: ["Q704"]
+
+
+failures:
+    emitted_codes_are_exactly_the_section_l21_table_and_the_lean_model
+    every_table_code_and_route_is_golden_or_named_as_exempt
+    the_table_and_emission_readers_fail_closed
+
+test result: FAILED. 1 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.56s
+
+error: test failed, to rerun pass `-p qcore-compiler --test diagnostic_goldens`

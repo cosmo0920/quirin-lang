@@ -1,0 +1,27 @@
+
+running 4 tests
+. 1/4
+every_table_code_and_route_is_golden_or_named_as_exempt --- FAILED
+emitted_codes_are_exactly_the_section_l21_table_and_the_lean_model --- FAILED
+.
+failures:
+
+---- every_table_code_and_route_is_golden_or_named_as_exempt stdout ----
+
+thread 'every_table_code_and_route_is_golden_or_named_as_exempt' (2990083) panicked at compiler/tests/diagnostic_goldens.rs:452:9:
+golden for unallocated Q500
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- emitted_codes_are_exactly_the_section_l21_table_and_the_lean_model stdout ----
+
+thread 'emitted_codes_are_exactly_the_section_l21_table_and_the_lean_model' (2990078) panicked at compiler/tests/diagnostic_goldens.rs:364:5:
+emitted codes absent from the spec §L21 ownership table: [("Q500", {"crates/qcore-frontend/src/frontend.rs", "crates/qcore-frontend/src/source_extern.rs", "crates/qcore-frontend/src/source_tasks.rs", "crates/qcore-verification/src/driver.rs", "crates/qcore-verification/src/driver/source_routes.rs"})]
+
+
+failures:
+    emitted_codes_are_exactly_the_section_l21_table_and_the_lean_model
+    every_table_code_and_route_is_golden_or_named_as_exempt
+
+test result: FAILED. 2 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.38s
+
+error: test failed, to rerun pass `-p qcore-compiler --test diagnostic_goldens`

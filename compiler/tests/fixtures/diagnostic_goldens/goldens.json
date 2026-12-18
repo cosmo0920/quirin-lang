@@ -1,0 +1,3681 @@
+{
+ "schema": "qcore-diagnostic-goldens/1",
+ "cases": [
+  {
+   "id": "Q000-case",
+   "code": "Q000",
+   "files": [
+    {
+     "path": "source_record.qcore",
+     "fixture": "Q000-case/source_record.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from a workspace test run (the test thread was unnamed)",
+   "route": null,
+   "expected": [
+    {
+     "code": "Q000",
+     "path": "source_record.qcore",
+     "line": 1,
+     "column": 1,
+     "message": "expected a QCore declaration"
+    }
+   ]
+  },
+  {
+   "id": "Q010-driver-tests-attributes-diagnostics-at-a-file-boundary-to-th",
+   "code": "Q010",
+   "files": [
+    {
+     "path": "first.qcore",
+     "fixture": "Q010-driver-tests-attributes-diagnostics-at-a-file-boundary-to-th/first.qcore.in"
+    },
+    {
+     "path": "second.qcore",
+     "fixture": "Q010-driver-tests-attributes-diagnostics-at-a-file-boundary-to-th/second.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `driver::tests::attributes_diagnostics_at_a_file_boundary_to_the_offending_file`",
+   "route": "the sequential cleanup route",
+   "expected": [
+    {
+     "code": "Q010",
+     "path": "second.qcore",
+     "line": 1,
+     "column": 1,
+     "message": "duplicate declaration `main`"
+    }
+   ]
+  },
+  {
+   "id": "Q011-a-duplicate-capture-is-refused",
+   "code": "Q011",
+   "files": [
+    {
+     "path": "closures.qr",
+     "fixture": "Q011-a-duplicate-capture-is-refused/closures.qr.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_duplicate_capture_is_refused`",
+   "route": "the scoped-task route",
+   "expected": [
+    {
+     "code": "Q011",
+     "path": "closures.qr",
+     "line": 7,
+     "column": 34,
+     "message": "the closure captures `x` twice; a capture list names each place once"
+    }
+   ]
+  },
+  {
+   "id": "Q012-a-duplicate-constant-binding-refuses-at-name-resolution",
+   "code": "Q012",
+   "files": [
+    {
+     "path": "bitwise.qcore",
+     "fixture": "Q012-a-duplicate-constant-binding-refuses-at-name-resolution/bitwise.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_duplicate_constant_binding_refuses_at_name_resolution`",
+   "route": "the sequential cleanup route",
+   "expected": [
+    {
+     "code": "Q012",
+     "path": "bitwise.qcore",
+     "line": 4,
+     "column": 3,
+     "message": "duplicate local binding `n`"
+    }
+   ]
+  },
+  {
+   "id": "Q013-missing-names-and-boolean-operands-refuse",
+   "code": "Q013",
+   "files": [
+    {
+     "path": "scalar.qcore",
+     "fixture": "Q013-missing-names-and-boolean-operands-refuse/scalar.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `missing_names_and_boolean_operands_refuse`",
+   "route": "source.scalar-calls.v1",
+   "expected": [
+    {
+     "code": "Q013",
+     "path": "scalar.qcore",
+     "line": 1,
+     "column": 16,
+     "message": "unknown name `missing`"
+    }
+   ]
+  },
+  {
+   "id": "Q014-case",
+   "code": "Q014",
+   "files": [
+    {
+     "path": "a.qr",
+     "fixture": "Q014-case/a.qr.in"
+    },
+    {
+     "path": "./a.qr",
+     "fixture": "Q014-case/.__a.qr.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from a workspace test run (the test thread was unnamed)",
+   "route": null,
+   "expected": [
+    {
+     "code": "Q014",
+     "path": "a.qr",
+     "line": 1,
+     "column": 1,
+     "message": "ambiguous source snapshots `a.qr` and `./a.qr` have the same lookup identity"
+    }
+   ]
+  },
+  {
+   "id": "Q015-print-requires-std-io-and-an-i32-operand",
+   "code": "Q015",
+   "files": [
+    {
+     "path": "scalar.qcore",
+     "fixture": "Q015-print-requires-std-io-and-an-i32-operand/scalar.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `print_requires_std_io_and_an_i32_operand`",
+   "route": "source.scalar-calls.v1",
+   "expected": [
+    {
+     "code": "Q015",
+     "path": "scalar.qcore",
+     "line": 1,
+     "column": 25,
+     "message": "`print` requires an explicit `#import std.io;` in this source file"
+    }
+   ]
+  },
+  {
+   "id": "Q016-driver-tests-attributes-diagnostics-at-a-file-boundary-to-th",
+   "code": "Q016",
+   "files": [
+    {
+     "path": "dimensions.qcore",
+     "fixture": "Q016-driver-tests-attributes-diagnostics-at-a-file-boundary-to-th/dimensions.qcore.in"
+    },
+    {
+     "path": "axis.qcore",
+     "fixture": "Q016-driver-tests-attributes-diagnostics-at-a-file-boundary-to-th/axis.qcore.in"
+    },
+    {
+     "path": "main.qcore",
+     "fixture": "Q016-driver-tests-attributes-diagnostics-at-a-file-boundary-to-th/main.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `driver::tests::attributes_diagnostics_at_a_file_boundary_to_the_offending_file`",
+   "route": "the sequential cleanup route",
+   "expected": [
+    {
+     "code": "Q016",
+     "path": "axis.qcore",
+     "line": 1,
+     "column": 1,
+     "message": "unknown dimension `Missing`"
+    }
+   ]
+  },
+  {
+   "id": "Q020-driver-tests-review-r04-checks-declared-results-before-lower",
+   "code": "Q020",
+   "files": [
+    {
+     "path": "result.qcore",
+     "fixture": "Q020-driver-tests-review-r04-checks-declared-results-before-lower/result.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `driver::tests::review_r04_checks_declared_results_before_lowering`",
+   "route": "the sequential cleanup route",
+   "expected": [
+    {
+     "code": "Q020",
+     "path": "result.qcore",
+     "line": 1,
+     "column": 20,
+     "message": "an i32 result requires a signed 32-bit integer literal return"
+    }
+   ]
+  },
+  {
+   "id": "Q021-explicit-registry-never-skips-requested-verification-or-unch",
+   "code": "Q021",
+   "files": [
+    {
+     "path": "rejected.qcore",
+     "fixture": "Q021-explicit-registry-never-skips-requested-verification-or-unch/rejected.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `explicit_registry_never_skips_requested_verification_or_unchecked_contracts`",
+   "route": "the sequential cleanup route",
+   "expected": [
+    {
+     "code": "Q021",
+     "path": "rejected.qcore",
+     "line": 1,
+     "column": 27,
+     "message": "source function contract clauses are not yet enforced; refusing unchecked contract"
+    }
+   ]
+  },
+  {
+   "id": "Q022-extern-calls-require-callers-own-import-even-with-foreign-de",
+   "code": "Q022",
+   "files": [
+    {
+     "path": "main.qr",
+     "fixture": "Q022-extern-calls-require-callers-own-import-even-with-foreign-de/main.qr.in"
+    },
+    {
+     "path": "helper.qr",
+     "fixture": "Q022-extern-calls-require-callers-own-import-even-with-foreign-de/helper.qr.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `extern_calls_require_callers_own_import_even_with_foreign_declarations`",
+   "route": "source.extern-call.v1",
+   "expected": [
+    {
+     "code": "Q022",
+     "path": "main.qr",
+     "line": 1,
+     "column": 21,
+     "message": "calling a declared extern function requires an explicit `#import std.extern;` in this source file"
+    }
+   ]
+  },
+  {
+   "id": "Q023-an-uncontracted-callee-without-the-waiver-still-refuses-at-q",
+   "code": "Q023",
+   "files": [
+    {
+     "path": "unsafe.qcore",
+     "fixture": "Q023-an-uncontracted-callee-without-the-waiver-still-refuses-at-q/unsafe.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `an_uncontracted_callee_without_the_waiver_still_refuses_at_q023`",
+   "route": "source.extern-call.v1",
+   "expected": [
+    {
+     "code": "Q023",
+     "path": "unsafe.qcore",
+     "line": 4,
+     "column": 5,
+     "message": "calling a declared extern function requires an explicit extern contract selection; there is no default environment"
+    }
+   ]
+  },
+  {
+   "id": "Q024-a-spelling-outside-the-abi-vocabulary-refuses",
+   "code": "Q024",
+   "files": [
+    {
+     "path": "unsafe.qcore",
+     "fixture": "Q024-a-spelling-outside-the-abi-vocabulary-refuses/unsafe.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_spelling_outside_the_abi_vocabulary_refuses`",
+   "route": "source.extern-call.v1",
+   "expected": [
+    {
+     "code": "Q024",
+     "path": "unsafe.qcore",
+     "line": 9,
+     "column": 5,
+     "message": "an integer literal is not a `f32`; an integer is never implicitly a float, so write a float literal (`1.0`) or convert with `as`"
+    }
+   ]
+  },
+  {
+   "id": "Q025-an-unbranched-owned-return-refuses",
+   "code": "Q025",
+   "files": [
+    {
+     "path": "extern.qcore",
+     "fixture": "Q025-an-unbranched-owned-return-refuses/extern.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null,
+    "extern_contracts": {
+     "fixtures/extern_calls/contracts/buffer_api.qcore": "../extern_calls/contracts/buffer_api.qv"
+    }
+   },
+   "note": "harvested from the workspace test `an_unbranched_owned_return_refuses`",
+   "route": "source.extern-call.v1",
+   "expected": [
+    {
+     "code": "Q025",
+     "path": "extern.qcore",
+     "line": 5,
+     "column": 5,
+     "message": "`qcore_extern_alloc` establishes fresh custody; its failure arm must be branched with `let NAME = … succeeds BOOL else raise ERROR;`"
+    }
+   ]
+  },
+  {
+   "id": "Q026-an-extern-call-inside-a-nested-block-refuses",
+   "code": "Q026",
+   "files": [
+    {
+     "path": "extern.qcore",
+     "fixture": "Q026-an-extern-call-inside-a-nested-block-refuses/extern.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null,
+    "extern_contracts": {
+     "fixtures/extern_calls/contracts/buffer_api.qcore": "../extern_calls/contracts/buffer_api.qv"
+    }
+   },
+   "note": "harvested from the workspace test `an_extern_call_inside_a_nested_block_refuses`",
+   "route": "source.extern-call.v1",
+   "expected": [
+    {
+     "code": "Q026",
+     "path": "extern.qcore",
+     "line": 12,
+     "column": 5,
+     "message": "extern calls are admitted in a flat sequential entry body only; nested blocks, task workers, `with lock` bodies and error regions keep their existing refusals"
+    }
+   ]
+  },
+  {
+   "id": "Q027-a-renamed-parameter-refuses",
+   "code": "Q027",
+   "files": [
+    {
+     "path": "extern.qcore",
+     "fixture": "Q027-a-renamed-parameter-refuses/extern.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null,
+    "extern_contracts": {
+     "fixtures/extern_calls/contracts/buffer_api.qcore": "../extern_calls/contracts/buffer_api.qv"
+    }
+   },
+   "note": "harvested from the workspace test `a_renamed_parameter_refuses`",
+   "route": "source.extern-call.v1",
+   "expected": [
+    {
+     "code": "Q027",
+     "path": "extern.qcore",
+     "line": 8,
+     "column": 1,
+     "message": "`qcore_extern_release` is declared `(ptr<mut,u8>) -> unit` here but `(ptr<mut,u8>) -> unit` in fixtures/extern_calls/contracts/buffer_api.qcore"
+    }
+   ]
+  },
+  {
+   "id": "Q028-negative-controls-refuse",
+   "code": "Q028",
+   "files": [
+    {
+     "path": "scalar_types.qr",
+     "fixture": "Q028-negative-controls-refuse/scalar_types.qr.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `negative_controls_refuse`",
+   "route": "source.std-io.v1",
+   "expected": [
+    {
+     "code": "Q028",
+     "path": "scalar_types.qr",
+     "line": 4,
+     "column": 36,
+     "message": "`borrow a` renders the model identity of a live resource, and no checked custody model published one here; `source.scalar-calls.v1` has no custody model"
+    }
+   ]
+  },
+  {
+   "id": "Q029-writing-with-no-effect-row-refuses",
+   "code": "Q029",
+   "files": [
+    {
+     "path": "std_modules.qcore",
+     "fixture": "Q029-writing-with-no-effect-row-refuses/std_modules.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `writing_with_no_effect_row_refuses`",
+   "route": "source.std-io.v1",
+   "expected": [
+    {
+     "code": "Q029",
+     "path": "std_modules.qcore",
+     "line": 11,
+     "column": 1,
+     "message": "this entry performs `Io` but its declared `effects { … }` row does not admit it"
+    }
+   ]
+  },
+  {
+   "id": "Q030-log-level-is-import-gated-unique-and-rechecked",
+   "code": "Q030",
+   "files": [
+    {
+     "path": "std_modules.qcore",
+     "fixture": "Q030-log-level-is-import-gated-unique-and-rechecked/std_modules.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `log_level_is_import_gated_unique_and_rechecked`",
+   "route": "source.std-io.v1",
+   "expected": [
+    {
+     "code": "Q030",
+     "path": "std_modules.qcore",
+     "line": 4,
+     "column": 5,
+     "message": "`source.std-io.v1` accepts at most one `log_level LEVEL;` declaration"
+    }
+   ]
+  },
+  {
+   "id": "Q032-capabilities-never-flow-in-either-import-direction",
+   "code": "Q032",
+   "files": [
+    {
+     "path": "main.qr",
+     "fixture": "Q032-capabilities-never-flow-in-either-import-direction/main.qr.in"
+    },
+    {
+     "path": "helper.qr",
+     "fixture": "Q032-capabilities-never-flow-in-either-import-direction/helper.qr.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `capabilities_never_flow_in_either_import_direction`",
+   "route": "the sequential cleanup route",
+   "expected": [
+    {
+     "code": "Q032",
+     "path": "main.qr",
+     "line": 1,
+     "column": 19,
+     "message": "declaring an extern function with no contract requires an explicit `#import std.extern.unsafe;` in this source file"
+    }
+   ]
+  },
+  {
+   "id": "Q033-a-unit-parameter-refuses",
+   "code": "Q033",
+   "files": [
+    {
+     "path": "unsafe.qcore",
+     "fixture": "Q033-a-unit-parameter-refuses/unsafe.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_unit_parameter_refuses`",
+   "route": "source.extern-call.v1",
+   "expected": [
+    {
+     "code": "Q033",
+     "path": "unsafe.qcore",
+     "line": 4,
+     "column": 1,
+     "message": "`k_unchecked_add` is not callable through unchecked linkage: parameter 0 is declared `unit`"
+    }
+   ]
+  },
+  {
+   "id": "Q034-an-inline-contract-on-a-waived-declaration-refuses",
+   "code": "Q034",
+   "files": [
+    {
+     "path": "unsafe.qcore",
+     "fixture": "Q034-an-inline-contract-on-a-waived-declaration-refuses/unsafe.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `an_inline_contract_on_a_waived_declaration_refuses`",
+   "route": "source.extern-call.v1",
+   "expected": [
+    {
+     "code": "Q034",
+     "path": "unsafe.qcore",
+     "line": 4,
+     "column": 1,
+     "message": "`k_unchecked_add` is declared `unsafe extern fn` and also carries an inline `contract { … }` block; a waiver and an unenforced contract cannot stand together"
+    }
+   ]
+  },
+  {
+   "id": "Q036-the-sequential-route-reads-the-desugared-stream-not-the-sour",
+   "code": "Q036",
+   "files": [
+    {
+     "path": "intrinsic.qcore",
+     "fixture": "Q036-the-sequential-route-reads-the-desugared-stream-not-the-sour/intrinsic.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `the_sequential_route_reads_the_desugared_stream_not_the_source_bytes`",
+   "route": "source.scalar-calls.v1",
+   "expected": [
+    {
+     "code": "Q036",
+     "path": "intrinsic.qcore",
+     "line": 3,
+     "column": 13,
+     "message": "`|>` needs a stage on its right; this pipeline pipes into nothing"
+    }
+   ]
+  },
+  {
+   "id": "Q037-the-documented-pipe-refusal-is-the-refusal-the-compiler-give",
+   "code": "Q037",
+   "files": [
+    {
+     "path": "refusal.qr",
+     "fixture": "Q037-the-documented-pipe-refusal-is-the-refusal-the-compiler-give/refusal.qr.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `the_documented_pipe_refusal_is_the_refusal_the_compiler_gives`",
+   "route": "the sequential cleanup route",
+   "expected": [
+    {
+     "code": "Q037",
+     "path": "refusal.qr",
+     "line": 7,
+     "column": 14,
+     "message": "`print` produces no value, so it cannot feed a later stage: it is a sink, and only a call stage binds a result. Make it the pipeline's last stage"
+    }
+   ]
+  },
+  {
+   "id": "Q038-a-bitwise-operator-in-a-contract-or-library-module-refuses",
+   "code": "Q038",
+   "files": [
+    {
+     "path": "bitwise.qcore",
+     "fixture": "Q038-a-bitwise-operator-in-a-contract-or-library-module-refuses/bitwise.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_bitwise_operator_in_a_contract_or_library_module_refuses`",
+   "route": "source.scalar-calls.v1",
+   "expected": [
+    {
+     "code": "Q038",
+     "path": "bitwise.qcore",
+     "line": 1,
+     "column": 31,
+     "message": "`|` is the bitwise-or operator. It is admitted only inside an `if` condition, as a parenthesized comparison operand; there is no integer expression tier to hold its value anywhere else"
+    }
+   ]
+  },
+  {
+   "id": "Q039-a-manifest-that-does-not-load-refuses-rather-than-being-igno",
+   "code": "Q039",
+   "files": [
+    {
+     "path": "unsafe.qcore",
+     "fixture": "../unsafe_linkage/round_trip.qr"
+    }
+   ],
+   "options": {
+    "entry": null,
+    "native_libraries": {
+     "fixtures/native_library/unchecked_demo.qrlib": "Q039-a-manifest-that-does-not-load-refuses-rather-than-being-igno/opt__fixtures__native_library__unchecked_demo.qrlib.in"
+    }
+   },
+   "note": "harvested from the workspace test `a_manifest_that_does_not_load_refuses_rather_than_being_ignored`",
+   "route": "source.extern-call.v1",
+   "expected": [
+    {
+     "code": "Q039",
+     "path": "unsafe.qcore",
+     "line": 9,
+     "column": 5,
+     "message": "the selected native-library manifests do not load: the manifest `fixtures/native_library/unchecked_demo.qrlib` does not load: the mandatory field `library` is absent"
+    }
+   ]
+  },
+  {
+   "id": "Q040-two-manifests-may-not-bind-the-same-symbol",
+   "code": "Q040",
+   "files": [
+    {
+     "path": "unsafe.qcore",
+     "fixture": "../unsafe_linkage/round_trip.qr"
+    }
+   ],
+   "options": {
+    "entry": null,
+    "native_libraries": {
+     "fixtures/native_library/unchecked_demo.qrlib": "../native_library/unchecked_demo.qrlib",
+     "twin.qrlib": "Q040-two-manifests-may-not-bind-the-same-symbol/opt__twin.qrlib.in"
+    }
+   },
+   "note": "harvested from the workspace test `two_manifests_may_not_bind_the_same_symbol`",
+   "route": "source.extern-call.v1",
+   "expected": [
+    {
+     "code": "Q040",
+     "path": "unsafe.qcore",
+     "line": 9,
+     "column": 5,
+     "message": "the selected native-library manifests do not load: the symbol `k_unchecked_add` is bound by both `fixtures/native_library/unchecked_demo.qrlib` and `twin.qrlib`; a manifest binding must be a function"
+    }
+   ]
+  },
+  {
+   "id": "Q041-a-manifest-signature-the-declaration-contradicts-refuses",
+   "code": "Q041",
+   "files": [
+    {
+     "path": "unsafe.qcore",
+     "fixture": "../unsafe_linkage/round_trip.qr"
+    }
+   ],
+   "options": {
+    "entry": null,
+    "native_libraries": {
+     "fixtures/native_library/unchecked_demo.qrlib": "Q041-a-manifest-signature-the-declaration-contradicts-refuses/opt__fixtures__native_library__unchecked_demo.qrlib.in"
+    }
+   },
+   "note": "harvested from the workspace test `a_manifest_signature_the_declaration_contradicts_refuses`",
+   "route": "source.extern-call.v1",
+   "expected": [
+    {
+     "code": "Q041",
+     "path": "unsafe.qcore",
+     "line": 4,
+     "column": 1,
+     "message": "`k_unchecked_add` is declared `unsafe extern fn` here but `fixtures/native_library/unchecked_demo.qrlib` declares it otherwise: the declaration takes 2 parameter(s) and the manifest declares 1"
+    }
+   ]
+  },
+  {
+   "id": "Q042-a-contract-may-not-be-asserted-about-a-manifest-declared-con",
+   "code": "Q042",
+   "files": [
+    {
+     "path": "contracted.qcore",
+     "fixture": "../extern_calls/round_trip.qr"
+    }
+   ],
+   "options": {
+    "entry": null,
+    "extern_contracts": {
+     "fixtures/extern_calls/contracts/buffer_api.qcore": "../extern_calls/contracts/buffer_api.qv"
+    },
+    "native_libraries": {
+     "fixtures/native_library/unchecked_demo.qrlib": "Q042-a-contract-may-not-be-asserted-about-a-manifest-declared-con/opt__fixtures__native_library__unchecked_demo.qrlib.in"
+    }
+   },
+   "note": "harvested from the workspace test `a_contract_may_not_be_asserted_about_a_manifest_declared_contract_less_symbol`",
+   "route": "source.extern-call.v1",
+   "expected": [
+    {
+     "code": "Q042",
+     "path": "contracted.qcore",
+     "line": 7,
+     "column": 1,
+     "message": "`qcore_extern_sum` is declared `extern fn` here, but `fixtures/native_library/unchecked_demo.qrlib` declares it a contract-less symbol of `qcore_unchecked_demo`; a contract may not be asserted about a build whose manifest states none"
+    }
+   ]
+  },
+  {
+   "id": "Q043-rendering-a-value-whose-number-no-model-determines-refuses-a",
+   "code": "Q043",
+   "files": [
+    {
+     "path": "compose.qcore",
+     "fixture": "Q043-rendering-a-value-whose-number-no-model-determines-refuses-a/compose.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null,
+    "extern_contracts": {
+     "fixtures/extern_calls/contracts/buffer_api.qcore": "../extern_calls/contracts/buffer_api.qv"
+    }
+   },
+   "note": "harvested from the workspace test `rendering_a_value_whose_number_no_model_determines_refuses_at_q043`",
+   "route": "source.std-io-extern.v1",
+   "expected": [
+    {
+     "code": "Q043",
+     "path": "compose.qcore",
+     "line": 18,
+     "column": 5,
+     "message": "`n` is bound to a call result this module models no number for, so rendering it would publish a line no model computed; write `let n = CALLEE(ARGS) succeeds INTEGER;` to declare the result, or render a value this entry determines"
+    }
+   ]
+  },
+  {
+   "id": "Q044-an-early-return-from-a-branch-arm-keeps-this-programs-refusa",
+   "code": "Q044",
+   "files": [
+    {
+     "path": "branch.qcore",
+     "fixture": "Q044-an-early-return-from-a-branch-arm-keeps-this-programs-refusa/branch.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `an_early_return_from_a_branch_arm_keeps_this_programs_refusal`",
+   "route": "the sequential cleanup route",
+   "expected": [
+    {
+     "code": "Q044",
+     "path": "branch.qcore",
+     "line": 1,
+     "column": 20,
+     "message": "one arm of this branch returns and the other falls through, but there are no statements after the branch for the surviving arm to continue into — every path must reach a `return` (follow-on `IF-ARM-RETURN-NESTED`)"
+    }
+   ]
+  },
+  {
+   "id": "Q045-an-empty-condition-is-outside-the-tier",
+   "code": "Q045",
+   "files": [
+    {
+     "path": "branch.qcore",
+     "fixture": "Q045-an-empty-condition-is-outside-the-tier/branch.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `an_empty_condition_is_outside_the_tier`",
+   "route": "the sequential cleanup route",
+   "expected": [
+    {
+     "code": "Q045",
+     "path": "branch.qcore",
+     "line": 3,
+     "column": 6,
+     "message": "`source.branch.v1` admits `true`, `false` and comparisons of two signed 32-bit integer literals (`==`, `!=`, `<`, `<=`, `>`, `>=`), combined with the connectives `&&` and `||`, negated with `!` and grouped with parentheses, as a condition. A comparison operand may be a bitwise expression over `|`, `^` and `&` when it is parenthesized, or a name bound to an integer literal earlier in this body. A call, a pipeline or any other operator is outside the decidable tier"
+    }
+   ]
+  },
+  {
+   "id": "Q046-a-conditional-leak-refuses",
+   "code": "Q046",
+   "files": [
+    {
+     "path": "branch.qcore",
+     "fixture": "Q046-a-conditional-leak-refuses/branch.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_conditional_leak_refuses`",
+   "route": "the sequential cleanup route",
+   "expected": [
+    {
+     "code": "Q046",
+     "path": "branch.qcore",
+     "line": 4,
+     "column": 3,
+     "message": "the arms of this branch do not join in the resource-flow model: conditional branches have different net resource changes"
+    }
+   ]
+  },
+  {
+   "id": "Q047-a-slice-that-can-acquire-and-never-discharge-rejects",
+   "code": "Q047",
+   "files": [
+    {
+     "path": "extern.qcore",
+     "fixture": "Q047-a-slice-that-can-acquire-and-never-discharge-rejects/extern.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null,
+    "extern_contracts": {
+     "lib.qcore": "Q047-a-slice-that-can-acquire-and-never-discharge-rejects/opt__lib.qcore.in"
+    },
+    "native_libraries": {
+     "fixtures/native_library/buffer_lib.qrlib": "Q047-a-slice-that-can-acquire-and-never-discharge-rejects/opt__fixtures__native_library__buffer_lib.qrlib.in"
+    }
+   },
+   "note": "harvested from the workspace test `a_slice_that_can_acquire_and_never_discharge_rejects`",
+   "route": "source.extern-call.v1",
+   "expected": [
+    {
+     "code": "Q047",
+     "path": "extern.qcore",
+     "line": 8,
+     "column": 1,
+     "message": "the selected manifest contract slice does not bind: the manifest `fixtures/native_library/buffer_lib.qrlib` declares `allocator_custody closed` and binds `k_alloc`, which establishes fresh custody, but binds no contract that consumes or releases it; such a slice could only leak or lie"
+    }
+   ]
+  },
+  {
+   "id": "Q048-a-withdrawal-is-monotone-in-the-refusing-direction",
+   "code": "Q048",
+   "files": [
+    {
+     "path": "extern.qcore",
+     "fixture": "../extern_calls/round_trip.qr"
+    }
+   ],
+   "options": {
+    "entry": null,
+    "extern_contracts": {
+     "fixtures/native_library/contracts/buffer_lib.qv": "../native_library/contracts/buffer_lib.qv"
+    },
+    "native_libraries": {
+     "fixtures/native_library/buffer_lib.qrlib": "Q048-a-withdrawal-is-monotone-in-the-refusing-direction/opt__fixtures__native_library__buffer_lib.qrlib.in"
+    }
+   },
+   "note": "harvested from the workspace test `a_withdrawal_is_monotone_in_the_refusing_direction`",
+   "route": "source.extern-call.v1",
+   "expected": [
+    {
+     "code": "Q048",
+     "path": "extern.qcore",
+     "line": 6,
+     "column": 1,
+     "message": "the contract `qcore_extern_fill` selected from `fixtures/native_library/contracts/buffer_lib.qv` is withdrawn for this unit: `fixtures/native_library/buffer_lib.qrlib` declares the exported symbol otherwise (the declaration takes 2 parameter(s) and the manifest declares 1); every call site becomes an uncontracted callee"
+    },
+    {
+     "code": "Q023",
+     "path": "extern.qcore",
+     "line": 12,
+     "column": 5,
+     "message": "`qcore_extern_fill` has no admitted declared contract in the selected extern contract environment"
+    }
+   ]
+  },
+  {
+   "id": "Q050-a-piped-sink-inside-a-thread-scope-keeps-the-task-routes-ref",
+   "code": "Q050",
+   "files": [
+    {
+     "path": "pipe.qcore",
+     "fixture": "Q050-a-piped-sink-inside-a-thread-scope-keeps-the-task-routes-ref/pipe.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_piped_sink_inside_a_thread_scope_keeps_the_task_routes_refusal`",
+   "route": "source.std-io-tasks.v1",
+   "expected": [
+    {
+     "code": "Q050",
+     "path": "pipe.qcore",
+     "line": 5,
+     "column": 1,
+     "message": "this entry writes a line but its declared `effects { … }` row does not admit `io`"
+    }
+   ]
+  },
+  {
+   "id": "Q051-no-declaration-name-moves-a-selection",
+   "code": "Q051",
+   "files": [
+    {
+     "path": "census.qr",
+     "fixture": "Q051-no-declaration-name-moves-a-selection/census.qr.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `no_declaration_name_moves_a_selection`",
+   "route": "source.buffer.v1",
+   "expected": [
+    {
+     "code": "Q051",
+     "path": "census.qr",
+     "line": 4,
+     "column": 5,
+     "message": "`source.buffer.v1` models `return;` from a `unit` entry"
+    }
+   ]
+  },
+  {
+   "id": "Q052-rc-immutability-type-mismatch-and-effect-refusals",
+   "code": "Q052",
+   "files": [
+    {
+     "path": "rc_test.qr",
+     "fixture": "Q052-rc-immutability-type-mismatch-and-effect-refusals/rc_test.qr.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `rc_immutability_type_mismatch_and_effect_refusals`",
+   "route": "source.rc.v1",
+   "expected": [
+    {
+     "code": "Q052",
+     "path": "rc_test.qr",
+     "line": 4,
+     "column": 1,
+     "message": "integer literal `300` is out of range for `u8`"
+    }
+   ]
+  },
+  {
+   "id": "Q053-a-zero-extent-refuses-and-so-does-one-past-the-maximum",
+   "code": "Q053",
+   "files": [
+    {
+     "path": "std_buffer.qcore",
+     "fixture": "Q053-a-zero-extent-refuses-and-so-does-one-past-the-maximum/std_buffer.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_zero_extent_refuses_and_so_does_one_past_the_maximum`",
+   "route": "source.buffer.v1",
+   "expected": [
+    {
+     "code": "Q053",
+     "path": "std_buffer.qcore",
+     "line": 7,
+     "column": 5,
+     "message": "0 is not an extent `source.buffer.v1` models; a buffer is 1 to 4096 bytes, and a larger request is refused rather than truncated"
+    }
+   ]
+  },
+  {
+   "id": "Q054-rc-custody-violations-refuse-q054",
+   "code": "Q054",
+   "files": [
+    {
+     "path": "rc_test.qr",
+     "fixture": "Q054-rc-custody-violations-refuse-q054/rc_test.qr.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `rc_custody_violations_refuse_q054`",
+   "route": "source.rc.v1",
+   "expected": [
+    {
+     "code": "Q054",
+     "path": "rc_test.qr",
+     "line": 5,
+     "column": 1,
+     "message": "CopyOfOwned: `r` of type `Rc<i32>` cannot be copied by `let`; use `rc_clone(r)` for `Rc` handles"
+    }
+   ]
+  },
+  {
+   "id": "Q055-rendering-a-buffer-refuses-as-a-boundary-crossing",
+   "code": "Q055",
+   "files": [
+    {
+     "path": "std_buffer.qcore",
+     "fixture": "Q055-rendering-a-buffer-refuses-as-a-boundary-crossing/std_buffer.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `rendering_a_buffer_refuses_as_a_boundary_crossing`",
+   "route": "source.buffer.v1",
+   "expected": [
+    {
+     "code": "Q055",
+     "path": "std_buffer.qcore",
+     "line": 8,
+     "column": 5,
+     "message": "`b` is an owned buffer and cannot cross here; a rendering operand is a scalar, and `source.buffer.v1` publishes no custody identity for a borrowed render. Passing a buffer to a declared extern callee is refused for a separate reason: a C04 pointer is an extentless `u8` projection, so the extent this route carries would be discarded and replaced by a premise"
+    }
+   ]
+  },
+  {
+   "id": "Q057-rc-immutability-type-mismatch-and-effect-refusals",
+   "code": "Q057",
+   "files": [
+    {
+     "path": "rc_test.qr",
+     "fixture": "Q057-rc-immutability-type-mismatch-and-effect-refusals/rc_test.qr.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `rc_immutability_type_mismatch_and_effect_refusals`",
+   "route": "source.rc.v1",
+   "expected": [
+    {
+     "code": "Q057",
+     "path": "rc_test.qr",
+     "line": 3,
+     "column": 1,
+     "message": "function `main` derives `alloc` but does not declare it in `effects { ... }`"
+    }
+   ]
+  },
+  {
+   "id": "Q058-no-declaration-name-moves-a-selection",
+   "code": "Q058",
+   "files": [
+    {
+     "path": "census.qr",
+     "fixture": "Q058-no-declaration-name-moves-a-selection/census.qr.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `no_declaration_name_moves_a_selection`",
+   "route": "source.buffer.v1",
+   "expected": [
+    {
+     "code": "Q058",
+     "path": "<command-line>",
+     "line": 1,
+     "column": 1,
+     "message": "entry-free `source.buffer.v1` modules require additional source lowering"
+    }
+   ]
+  },
+  {
+   "id": "Q059-a-registration-on-an-endpoint-this-entry-did-not-bind-is-ref",
+   "code": "Q059",
+   "files": [
+    {
+     "path": "std_event.qcore",
+     "fixture": "Q059-a-registration-on-an-endpoint-this-entry-did-not-bind-is-ref/std_event.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_registration_on_an_endpoint_this_entry_did_not_bind_is_refused`",
+   "route": "source.event.v1",
+   "expected": [
+    {
+     "code": "Q059",
+     "path": "std_event.qcore",
+     "line": 7,
+     "column": 5,
+     "message": "`a` is not a live endpoint of this entry; a registration watches an endpoint bound by `endpoints A B;` and not yet closed"
+    }
+   ]
+  },
+  {
+   "id": "Q060-a-leaked-endpoint-is-refused-with-the-reactor-models-own-dia",
+   "code": "Q060",
+   "files": [
+    {
+     "path": "std_event.qcore",
+     "fixture": "Q060-a-leaked-endpoint-is-refused-with-the-reactor-models-own-dia/std_event.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_leaked_endpoint_is_refused_with_the_reactor_models_own_diagnostic`",
+   "route": "source.event.v1",
+   "expected": [
+    {
+     "code": "Q060",
+     "path": "std_event.qcore",
+     "line": 8,
+     "column": 5,
+     "message": "the checked reactor model refuses this program: L03DescriptorCustody { operation: 4, descriptor: 1 }"
+    }
+   ]
+  },
+  {
+   "id": "Q061-waiting-on-readiness-the-program-did-not-induce-is-refused",
+   "code": "Q061",
+   "files": [
+    {
+     "path": "std_event.qcore",
+     "fixture": "Q061-waiting-on-readiness-the-program-did-not-induce-is-refused/std_event.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `waiting_on_readiness_the_program_did_not_induce_is_refused`",
+   "route": "source.event.v1",
+   "expected": [
+    {
+     "code": "Q061",
+     "path": "std_event.qcore",
+     "line": 7,
+     "column": 5,
+     "message": "`dispatch ready reader` declares that this turn reports that registration, but this program induced no readiness on the endpoint it watches; `source.event.v1` waits only on readiness the program itself induced with `wake D;`, so that a turn has one well-defined observation"
+    },
+    {
+     "code": "Q058",
+     "path": "std_event.qcore",
+     "line": 3,
+     "column": 1,
+     "message": "this entry leaves its event context open; `source.event.v1` requires `event close;`"
+    }
+   ]
+  },
+  {
+   "id": "Q062-an-entry-without-the-io-effect-is-refused",
+   "code": "Q062",
+   "files": [
+    {
+     "path": "std_event.qcore",
+     "fixture": "Q062-an-entry-without-the-io-effect-is-refused/std_event.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `an_entry_without_the_io_effect_is_refused`",
+   "route": "source.event.v1",
+   "expected": [
+    {
+     "code": "Q062",
+     "path": "std_event.qcore",
+     "line": 25,
+     "column": 1,
+     "message": "this entry performs `Io` but its declared `effects { … }` row does not admit it"
+    }
+   ]
+  },
+  {
+   "id": "Q063-a-header-the-manifest-names-and-nobody-supplied-refuses",
+   "code": "Q063",
+   "files": [
+    {
+     "path": "extern.qcore",
+     "fixture": "../extern_calls/round_trip.qr"
+    }
+   ],
+   "options": {
+    "entry": null,
+    "extern_contracts": {
+     "fixtures/native_library/contracts/buffer_lib.qv": "../native_library/contracts/buffer_lib.qv"
+    },
+    "native_libraries": {
+     "fixtures/native_library/buffer_lib_header.qrlib": "../native_library/buffer_lib_header.qrlib"
+    }
+   },
+   "note": "harvested from the workspace test `a_header_the_manifest_names_and_nobody_supplied_refuses`",
+   "route": "source.extern-call.v1",
+   "expected": [
+    {
+     "code": "Q063",
+     "path": "extern.qcore",
+     "line": 11,
+     "column": 5,
+     "message": "the selected manifest header binding does not load: the manifest `fixtures/native_library/buffer_lib_header.qrlib` names the exported header `include/qcore_buffer_demo.h`, for which no text was supplied"
+    }
+   ]
+  },
+  {
+   "id": "Q064-a-disagreement-refuses-rather-than-withdrawing-to-the-header",
+   "code": "Q064",
+   "files": [
+    {
+     "path": "extern.qcore",
+     "fixture": "../extern_calls/round_trip.qr"
+    }
+   ],
+   "options": {
+    "entry": null,
+    "extern_contracts": {
+     "fixtures/native_library/contracts/buffer_lib.qv": "../native_library/contracts/buffer_lib.qv"
+    },
+    "native_libraries": {
+     "fixtures/native_library/buffer_lib_header.qrlib": "Q064-a-disagreement-refuses-rather-than-withdrawing-to-the-header/opt__fixtures__native_library__buffer_lib_header.qrlib.in"
+    },
+    "native_library_headers": {
+     "include/qcore_buffer_demo.h": "../native_library/include/qcore_buffer_demo_mismatched.h"
+    }
+   },
+   "note": "harvested from the workspace test `a_disagreement_refuses_rather_than_withdrawing_to_the_headerless_reading`",
+   "route": "source.extern-call.v1",
+   "expected": [
+    {
+     "code": "Q064",
+     "path": "extern.qcore",
+     "line": 11,
+     "column": 5,
+     "message": "the manifest `fixtures/native_library/buffer_lib_header.qrlib` declares `qcore_extern_sum` otherwise than its exported header `include/qcore_buffer_demo.h` does: parameter 0 is declared `uint8_t *` in the header and `const uint8_t *` in the manifest"
+    }
+   ]
+  },
+  {
+   "id": "Q065-a-binding-in-a-module-with-no-extern-surface-is-still-resolv",
+   "code": "Q065",
+   "files": [
+    {
+     "path": "extern.qcore",
+     "fixture": "Q065-a-binding-in-a-module-with-no-extern-surface-is-still-resolv/extern.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null,
+    "native_libraries": {
+     "fixtures/native_library/buffer_lib.qrlib": "../native_library/buffer_lib.qrlib"
+    }
+   },
+   "note": "harvested from the workspace test `a_binding_in_a_module_with_no_extern_surface_is_still_resolved`",
+   "route": "the sequential cleanup route",
+   "expected": [
+    {
+     "code": "Q065",
+     "path": "extern.qcore",
+     "line": 1,
+     "column": 1,
+     "message": "this file's library binding does not resolve: this file binds the library `qcore_absent_demo`, which no selected manifest declares; the selection declares `qcore_buffer_demo`"
+    }
+   ]
+  },
+  {
+   "id": "Q066-a-waived-symbol-of-a-manifest-this-file-did-not-bind-refuses",
+   "code": "Q066",
+   "files": [
+    {
+     "path": "extern.qcore",
+     "fixture": "Q066-a-waived-symbol-of-a-manifest-this-file-did-not-bind-refuses/extern.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null,
+    "extern_contracts": {
+     "fixtures/native_library/contracts/buffer_lib.qv": "../native_library/contracts/buffer_lib.qv"
+    },
+    "native_libraries": {
+     "fixtures/native_library/buffer_lib.qrlib": "../native_library/buffer_lib.qrlib",
+     "fixtures/native_library/unchecked_demo.qrlib": "../native_library/unchecked_demo.qrlib"
+    }
+   },
+   "note": "harvested from the workspace test `a_waived_symbol_of_a_manifest_this_file_did_not_bind_refuses`",
+   "route": "source.extern-call.v1",
+   "expected": [
+    {
+     "code": "Q066",
+     "path": "extern.qcore",
+     "line": 5,
+     "column": 1,
+     "message": "`k_unchecked_add` is declared here and bound by the manifest `fixtures/native_library/unchecked_demo.qrlib`, which this file did not bind; this file bound `qcore_buffer_demo`. Bind that library or declare neither — a foreign symbol is not silently unresident"
+    }
+   ]
+  },
+  {
+   "id": "Q068-an-entry-that-never-returns-refuses",
+   "code": "Q068",
+   "files": [
+    {
+     "path": "std_string.qcore",
+     "fixture": "Q068-an-entry-that-never-returns-refuses/std_string.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `an_entry_that_never_returns_refuses`",
+   "route": "source.string.v1",
+   "expected": [
+    {
+     "code": "Q068",
+     "path": "std_string.qcore",
+     "line": 6,
+     "column": 1,
+     "message": "this entry never returns; `source.string.v1` requires exactly one return"
+    }
+   ]
+  },
+  {
+   "id": "Q069-a-length-of-something-that-is-not-a-string-refuses",
+   "code": "Q069",
+   "files": [
+    {
+     "path": "std_string.qcore",
+     "fixture": "Q069-a-length-of-something-that-is-not-a-string-refuses/std_string.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_length_of_something_that_is_not_a_string_refuses`",
+   "route": "source.string.v1",
+   "expected": [
+    {
+     "code": "Q069",
+     "path": "std_string.qcore",
+     "line": 8,
+     "column": 5,
+     "message": "`n` is not a string this entry bound; `source.string.v1` names a string only at a slice's source and a `len`'s argument, and every such position must name one"
+    }
+   ]
+  },
+  {
+   "id": "Q070-a-rendered-literal-that-does-not-decode-keeps-the-base-route",
+   "code": "Q070",
+   "files": [
+    {
+     "path": "string_slice_io.qcore",
+     "fixture": "Q070-a-rendered-literal-that-does-not-decode-keeps-the-base-route/string_slice_io.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_rendered_literal_that_does_not_decode_keeps_the_base_routes_code`",
+   "route": "source.string.v1",
+   "expected": [
+    {
+     "code": "Q070",
+     "path": "string_slice_io.qcore",
+     "line": 7,
+     "column": 5,
+     "message": "`\\q` at byte 0 is not an escape `source.string.v1` defines; v1 defines `\\\\`, `\\\"`, `\\n`, `\\t`, `\\r`, `\\0` and `\\xHH`, and refuses anything else rather than guessing what its bytes were meant to be"
+    }
+   ]
+  },
+  {
+   "id": "Q071-a-slice-off-a-code-point-boundary-still-refuses-where-it-is-",
+   "code": "Q071",
+   "files": [
+    {
+     "path": "string_slice_io.qcore",
+     "fixture": "Q071-a-slice-off-a-code-point-boundary-still-refuses-where-it-is-/string_slice_io.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_slice_off_a_code_point_boundary_still_refuses_where_it_is_rendered`",
+   "route": "source.string.v1",
+   "expected": [
+    {
+     "code": "Q071",
+     "path": "string_slice_io.qcore",
+     "line": 8,
+     "column": 5,
+     "message": "`s[0:9]` is not a slice of a 2-byte string; `source.string.v1` admits a slice only when `0 <= low <= high <= len(s)`, and decides it at check time, so this is a refusal and not a run-time trap"
+    }
+   ]
+  },
+  {
+   "id": "Q072-a-rendering-selector-in-front-of-a-string-keeps-refusing-at-",
+   "code": "Q072",
+   "files": [
+    {
+     "path": "string_slice_io.qcore",
+     "fixture": "Q072-a-rendering-selector-in-front-of-a-string-keeps-refusing-at-/string_slice_io.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_rendering_selector_in_front_of_a_string_keeps_refusing_at_its_old_code`",
+   "route": "source.string.v1",
+   "expected": [
+    {
+     "code": "Q072",
+     "path": "string_slice_io.qcore",
+     "line": 8,
+     "column": 5,
+     "message": "`s` is a string and cannot cross here; a rendering operand is a scalar, and this amendment does not make `std.io` or `std.logger` accept text (`STRING-SLICE-IO`). Passing a string to a declared extern callee is refused for a separate reason: no C04 pointer contract transports this aggregate or its extent, so the crossing would discard the length and provenance the view carries (`STRING-SLICE-ABI`)"
+    }
+   ]
+  },
+  {
+   "id": "Q073-a-text-render-derives-io-and-nothing-else",
+   "code": "Q073",
+   "files": [
+    {
+     "path": "string_slice_io.qcore",
+     "fixture": "Q073-a-text-render-derives-io-and-nothing-else/string_slice_io.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_text_render_derives_io_and_nothing_else`",
+   "route": "source.string.v1",
+   "expected": [
+    {
+     "code": "Q073",
+     "path": "string_slice_io.qcore",
+     "line": 4,
+     "column": 1,
+     "message": "this entry performs `Io` but its declared `effects { … }` row does not admit it"
+    }
+   ]
+  },
+  {
+   "id": "Q074-an-idle-turn-binds-nothing-and-no-other-let-has-a-spelling",
+   "code": "Q074",
+   "files": [
+    {
+     "path": "compose_event_lines.qcore",
+     "fixture": "Q074-an-idle-turn-binds-nothing-and-no-other-let-has-a-spelling/compose_event_lines.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `an_idle_turn_binds_nothing_and_no_other_let_has_a_spelling`",
+   "route": "source.event.v1",
+   "expected": [
+    {
+     "code": "Q074",
+     "path": "compose_event_lines.qcore",
+     "line": 8,
+     "column": 5,
+     "message": "`let NAME = dispatch ready E;` is the one binding `source.event.v1` models: it names the byte that turn's callback drained off the endpoint"
+    }
+   ]
+  },
+  {
+   "id": "Q075-a-malformed-text-line-refuses-at-this-compositions-shape-cod",
+   "code": "Q075",
+   "files": [
+    {
+     "path": "string_slice_io.qcore",
+     "fixture": "Q075-a-malformed-text-line-refuses-at-this-compositions-shape-cod/string_slice_io.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_malformed_text_line_refuses_at_this_compositions_shape_code`",
+   "route": "source.string.v1",
+   "expected": [
+    {
+     "code": "Q075",
+     "path": "string_slice_io.qcore",
+     "line": 8,
+     "column": 5,
+     "message": "a rendering operand is a `std.fmt` rendering and a scalar (`print dec n;`), or a string this entry bound, a quoted literal, or one slice of a string"
+    }
+   ]
+  },
+  {
+   "id": "Q076-a-bare-operand-that-is-a-scalar-refuses-at-this-compositions",
+   "code": "Q076",
+   "files": [
+    {
+     "path": "string_slice_io.qcore",
+     "fixture": "Q076-a-bare-operand-that-is-a-scalar-refuses-at-this-compositions/string_slice_io.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_bare_operand_that_is_a_scalar_refuses_at_this_compositions_own_code`",
+   "route": "source.string.v1",
+   "expected": [
+    {
+     "code": "Q076",
+     "path": "string_slice_io.qcore",
+     "line": 9,
+     "column": 5,
+     "message": "`n` is not a string this entry bound, and a bare rendering operand renders a string's own bytes; name a `std.fmt` rendering (`print dec n;`) to render a scalar, or bind `n` to a string literal or a slice"
+    }
+   ]
+  },
+  {
+   "id": "Q077-a-composition-of-one-piece-refuses",
+   "code": "Q077",
+   "files": [
+    {
+     "path": "string_concat.qcore",
+     "fixture": "Q077-a-composition-of-one-piece-refuses/string_concat.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_composition_of_one_piece_refuses`",
+   "route": "source.string.v1",
+   "expected": [
+    {
+     "code": "Q077",
+     "path": "string_concat.qcore",
+     "line": 8,
+     "column": 5,
+     "message": "`concat` composes two or more pieces; a composition of one is that piece, and `source.string.v1` refuses a spelling whose result is a view it already has"
+    }
+   ]
+  },
+  {
+   "id": "Q078-a-leaked-buffer-in-a-composed-module-refuses-from-the-same-c",
+   "code": "Q078",
+   "files": [
+    {
+     "path": "string_concat.qcore",
+     "fixture": "Q078-a-leaked-buffer-in-a-composed-module-refuses-from-the-same-c/string_concat.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_leaked_buffer_in_a_composed_module_refuses_from_the_same_checker`",
+   "route": "source.string.v1",
+   "expected": [
+    {
+     "code": "Q078",
+     "path": "string_concat.qcore",
+     "line": 7,
+     "column": 1,
+     "message": "the checked ownership discipline refuses this program: live resources escape normal exit: b"
+    }
+   ]
+  },
+  {
+   "id": "Q079-a-buffer-holding-bytes-that-are-not-utf8-refuses-at-check-ti",
+   "code": "Q079",
+   "files": [
+    {
+     "path": "string_concat.qcore",
+     "fixture": "Q079-a-buffer-holding-bytes-that-are-not-utf8-refuses-at-check-ti/string_concat.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_buffer_holding_bytes_that_are_not_utf8_refuses_at_check_time`",
+   "route": "source.string.v1",
+   "expected": [
+    {
+     "code": "Q079",
+     "path": "string_concat.qcore",
+     "line": 10,
+     "column": 5,
+     "message": "the bytes of `b` are not well-formed UTF-8 from byte 0; `borrow_utf8(NAME)` yields a `string`, which is a sequence of bytes known to be well-formed UTF-8 for the whole lifetime of every view of it, and this route decides that at check time out of the buffer's own write history rather than scanning at run time"
+    }
+   ]
+  },
+  {
+   "id": "Q080-a-context-left-open-refuses",
+   "code": "Q080",
+   "files": [
+    {
+     "path": "socket_event.qcore",
+     "fixture": "Q080-a-context-left-open-refuses/socket_event.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_context_left_open_refuses`",
+   "route": "source.socket.v1",
+   "expected": [
+    {
+     "code": "Q080",
+     "path": "socket_event.qcore",
+     "line": 6,
+     "column": 1,
+     "message": "this entry leaves its reactor context open; `source.socket.v1` requires `event close;`"
+    },
+    {
+     "code": "Q083",
+     "path": "socket_event.qcore",
+     "line": 10,
+     "column": 5,
+     "message": "the checked reactor model refuses this program: L11LoopExitCustody { operation: 1 }"
+    }
+   ]
+  },
+  {
+   "id": "Q081-naming-something-that-is-not-a-socket-refuses",
+   "code": "Q081",
+   "files": [
+    {
+     "path": "std_socket.qcore",
+     "fixture": "Q081-naming-something-that-is-not-a-socket-refuses/std_socket.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `naming_something_that_is_not_a_socket_refuses`",
+   "route": "source.socket.v1",
+   "expected": [
+    {
+     "code": "Q081",
+     "path": "std_socket.qcore",
+     "line": 8,
+     "column": 5,
+     "message": "`n` is not a socket this entry created; `source.socket.v1` names a socket only at a custody position, and every such position must name one"
+    }
+   ]
+  },
+  {
+   "id": "Q082-listening-before-binding-refuses",
+   "code": "Q082",
+   "files": [
+    {
+     "path": "std_socket.qcore",
+     "fixture": "Q082-listening-before-binding-refuses/std_socket.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `listening_before_binding_refuses`",
+   "route": "source.socket.v1",
+   "expected": [
+    {
+     "code": "Q082",
+     "path": "std_socket.qcore",
+     "line": 8,
+     "column": 5,
+     "message": "`s` must be bound before it can listen"
+    }
+   ]
+  },
+  {
+   "id": "Q083-a-leak-refuses-and-the-refusal-comes-from-the-unedited-owner",
+   "code": "Q083",
+   "files": [
+    {
+     "path": "std_socket.qcore",
+     "fixture": "Q083-a-leak-refuses-and-the-refusal-comes-from-the-unedited-owner/std_socket.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_leak_refuses_and_the_refusal_comes_from_the_unedited_ownership_checker`",
+   "route": "source.socket.v1",
+   "expected": [
+    {
+     "code": "Q083",
+     "path": "std_socket.qcore",
+     "line": 6,
+     "column": 1,
+     "message": "the checked ownership discipline refuses this program: live resources escape normal exit: client"
+    }
+   ]
+  },
+  {
+   "id": "Q084-a-port-literal-out-of-range-refuses",
+   "code": "Q084",
+   "files": [
+    {
+     "path": "std_socket_inet.qcore",
+     "fixture": "Q084-a-port-literal-out-of-range-refuses/std_socket_inet.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_port_literal_out_of_range_refuses`",
+   "route": "source.socket.v1",
+   "expected": [
+    {
+     "code": "Q084",
+     "path": "std_socket_inet.qcore",
+     "line": 7,
+     "column": 5,
+     "message": "`65536` is not a port `source.socket.v1` models; a port is 0 through 65535, and 0 is the explicit spelling of a kernel-chosen port"
+    }
+   ]
+  },
+  {
+   "id": "Q085-an-accept-with-nothing-queued-refuses",
+   "code": "Q085",
+   "files": [
+    {
+     "path": "std_socket.qcore",
+     "fixture": "Q085-an-accept-with-nothing-queued-refuses/std_socket.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `an_accept_with_nothing_queued_refuses`",
+   "route": "source.socket.v1",
+   "expected": [
+    {
+     "code": "Q085",
+     "path": "std_socket.qcore",
+     "line": 10,
+     "column": 5,
+     "message": "no connection is waiting on `listener`; an accept with nothing queued would block on an event this program never causes, so `source.socket.v1` refuses it here rather than deadlocking at run time"
+    }
+   ]
+  },
+  {
+   "id": "Q086-a-socket-at-a-port-position-refuses-as-a-boundary-crossing",
+   "code": "Q086",
+   "files": [
+    {
+     "path": "std_socket_inet.qcore",
+     "fixture": "Q086-a-socket-at-a-port-position-refuses-as-a-boundary-crossing/std_socket_inet.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_socket_at_a_port_position_refuses_as_a_boundary_crossing`",
+   "route": "source.socket.v1",
+   "expected": [
+    {
+     "code": "Q086",
+     "path": "std_socket_inet.qcore",
+     "line": 7,
+     "column": 5,
+     "message": "`listener` is an owned socket and cannot cross here; a payload byte and a rendering operand are scalars, and `source.socket.v1` publishes no custody identity for a borrowed render"
+    }
+   ]
+  },
+  {
+   "id": "Q087-a-module-that-declares-too-little-is-refused",
+   "code": "Q087",
+   "files": [
+    {
+     "path": "socket_event.qcore",
+     "fixture": "Q087-a-module-that-declares-too-little-is-refused/socket_event.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_module_that_declares_too_little_is_refused`",
+   "route": "source.socket.v1",
+   "expected": [
+    {
+     "code": "Q087",
+     "path": "socket_event.qcore",
+     "line": 6,
+     "column": 1,
+     "message": "this entry performs `Io` but its declared `effects { … }` row does not admit it"
+    }
+   ]
+  },
+  {
+   "id": "Q090-a-statement-neither-route-models-refuses",
+   "code": "Q090",
+   "files": [
+    {
+     "path": "std_http.qcore",
+     "fixture": "Q090-a-statement-neither-route-models-refuses/std_http.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_statement_neither_route_models_refuses`",
+   "route": "source.http.v1",
+   "expected": [
+    {
+     "code": "Q090",
+     "path": "std_http.qcore",
+     "line": 9,
+     "column": 5,
+     "message": "`drop` is not a statement `source.http.v1` or its transport models"
+    }
+   ]
+  },
+  {
+   "id": "Q091-a-declared-message-never-transferred-is-checked-exactly-as-h",
+   "code": "Q091",
+   "files": [
+    {
+     "path": "std_http.qcore",
+     "fixture": "Q091-a-declared-message-never-transferred-is-checked-exactly-as-h/std_http.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_declared_message_never_transferred_is_checked_exactly_as_hard`",
+   "route": "source.http.v1",
+   "expected": [
+    {
+     "code": "Q091",
+     "path": "std_http.qcore",
+     "line": 6,
+     "column": 1,
+     "message": "`HTTP/2` is not `HTTP/1.1`; `source.http.v1` models exactly one protocol version and refuses another rather than emitting a message whose framing rules it did not check"
+    },
+    {
+     "code": "Q092",
+     "path": "std_http.qcore",
+     "line": 6,
+     "column": 1,
+     "message": "this request carries 0 `Host` field(s); RFC 9112 §3.2 requires exactly one in every HTTP/1.1 request, and a server that receives a request without one must respond 400"
+    }
+   ]
+  },
+  {
+   "id": "Q092-a-request-without-a-host-field-refuses",
+   "code": "Q092",
+   "files": [
+    {
+     "path": "std_http.qcore",
+     "fixture": "Q092-a-request-without-a-host-field-refuses/std_http.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_request_without_a_host_field_refuses`",
+   "route": "source.http.v1",
+   "expected": [
+    {
+     "code": "Q092",
+     "path": "std_http.qcore",
+     "line": 14,
+     "column": 5,
+     "message": "this request carries 0 `Host` field(s); RFC 9112 §3.2 requires exactly one in every HTTP/1.1 request, and a server that receives a request without one must respond 400"
+    }
+   ]
+  },
+  {
+   "id": "Q093-a-declared-message-with-a-wrong-computed-length-is-refused-e",
+   "code": "Q093",
+   "files": [
+    {
+     "path": "http_computed_length.qcore",
+     "fixture": "Q093-a-declared-message-with-a-wrong-computed-length-is-refused-e/http_computed_length.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_declared_message_with_a_wrong_computed_length_is_refused_even_untransferred`",
+   "route": "source.http.v1",
+   "expected": [
+    {
+     "code": "Q093",
+     "path": "http_computed_length.qcore",
+     "line": 7,
+     "column": 1,
+     "message": "`rs`: this message declares `Content-Length: 5` and carries 6 byte(s) of content. Both numbers are known at check time — whether each component was written as a quoted token or composed from values this entry computed — so `source.http.v1` decides the equality here rather than emitting a message whose own framing contradicts it"
+    }
+   ]
+  },
+  {
+   "id": "Q094-a-transfer-naming-something-that-is-not-a-message-refuses",
+   "code": "Q094",
+   "files": [
+    {
+     "path": "std_http.qcore",
+     "fixture": "Q094-a-transfer-naming-something-that-is-not-a-message-refuses/std_http.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_transfer_naming_something_that_is_not_a_message_refuses`",
+   "route": "source.http.v1",
+   "expected": [
+    {
+     "code": "Q094",
+     "path": "std_http.qcore",
+     "line": 15,
+     "column": 5,
+     "message": "`listener` is not an HTTP message or a string view this entry bound; `source.http.v1` transfers a declared message or a bound view, so that every byte on the wire is decided before emission"
+    }
+   ]
+  },
+  {
+   "id": "Q095-a-leak-refuses-and-the-refusal-comes-from-the-inherited-sock",
+   "code": "Q095",
+   "files": [
+    {
+     "path": "std_http.qcore",
+     "fixture": "Q095-a-leak-refuses-and-the-refusal-comes-from-the-inherited-sock/std_http.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_leak_refuses_and_the_refusal_comes_from_the_inherited_socket_checker`",
+   "route": "source.http.v1",
+   "expected": [
+    {
+     "code": "Q095",
+     "path": "std_http.qcore",
+     "line": 6,
+     "column": 1,
+     "message": "the checked socket discipline refuses this program: the checked ownership discipline refuses this program: live resources escape normal exit: client"
+    }
+   ]
+  },
+  {
+   "id": "Q096-a-module-that-declares-too-little-is-refused",
+   "code": "Q096",
+   "files": [
+    {
+     "path": "std_http.qcore",
+     "fixture": "Q096-a-module-that-declares-too-little-is-refused/std_http.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_module_that_declares_too_little_is_refused`",
+   "route": "source.http.v1",
+   "expected": [
+    {
+     "code": "Q096",
+     "path": "std_http.qcore",
+     "line": 6,
+     "column": 1,
+     "message": "this entry performs `Alloc` but its declared `effects { … }` row does not admit it"
+    }
+   ]
+  },
+  {
+   "id": "Q097-the-loop-refusals-the-page-names-beside-it-hold",
+   "code": "Q097",
+   "files": [
+    {
+     "path": "refusal.qr",
+     "fixture": "Q097-the-loop-refusals-the-page-names-beside-it-hold/refusal.qr.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `the_loop_refusals_the_page_names_beside_it_hold`",
+   "route": "source.buffer.v1",
+   "expected": [
+    {
+     "code": "Q097",
+     "path": "refusal.qr",
+     "line": 6,
+     "column": 9,
+     "message": "`break` is an early exit from a loop and `source.loop.v1` models none; the per-exit cleanup discharge it needs is the capability `IF-ARM-RETURN` names and no lowering on this route has (`LOOP-BREAK`)"
+    }
+   ]
+  },
+  {
+   "id": "Q098-the-documented-zero-bound-refusal-is-the-refusal-the-compile",
+   "code": "Q098",
+   "files": [
+    {
+     "path": "refusal.qr",
+     "fixture": "Q098-the-documented-zero-bound-refusal-is-the-refusal-the-compile/refusal.qr.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `the_documented_zero_bound_refusal_is_the_refusal_the_compiler_gives`",
+   "route": "source.buffer.v1",
+   "expected": [
+    {
+     "code": "Q098",
+     "path": "refusal.qr",
+     "line": 5,
+     "column": 5,
+     "message": "a bound of 0 runs no iteration, so this body would never be checked; `source.loop.v1` refuses it rather than admitting an unchecked statement"
+    }
+   ]
+  },
+  {
+   "id": "Q099-the-loop-refusals-the-page-names-beside-it-hold",
+   "code": "Q099",
+   "files": [
+    {
+     "path": "refusal.qr",
+     "fixture": "Q099-the-loop-refusals-the-page-names-beside-it-hold/refusal.qr.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `the_loop_refusals_the_page_names_beside_it_hold`",
+   "route": "source.buffer.v1",
+   "expected": [
+    {
+     "code": "Q099",
+     "path": "refusal.qr",
+     "line": 5,
+     "column": 5,
+     "message": "one iteration of `for i in …` does not leave the custody state it found: it acquires `t` (std.buffer.Bytes) and does not release it. `source.loop.v1` runs a body a known number of times, so a body whose net custody effect is not the identity would owe a different obligation on every iteration"
+    },
+    {
+     "code": "Q054",
+     "path": "refusal.qr",
+     "line": 3,
+     "column": 1,
+     "message": "the checked ownership discipline refuses this program: live resources escape normal exit: t#0, t#1, t#2, t#3"
+    }
+   ]
+  },
+  {
+   "id": "Q100-pure-extension-does-not-claim-existing-branch-or-usage-synta",
+   "code": "Q100",
+   "files": [
+    {
+     "path": "scalar.qcore",
+     "fixture": "Q100-pure-extension-does-not-claim-existing-branch-or-usage-synta/scalar.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `pure_extension_does_not_claim_existing_branch_or_usage_syntax`",
+   "route": "the sequential cleanup route",
+   "expected": [
+    {
+     "code": "Q100",
+     "path": "scalar.qcore",
+     "line": 1,
+     "column": 1,
+     "message": "variable `x` requires usage [1,1], but has demand [0,0]"
+    }
+   ]
+  },
+  {
+   "id": "Q103-a-constant-binding-gains-no-other-position",
+   "code": "Q103",
+   "files": [
+    {
+     "path": "bitwise.qcore",
+     "fixture": "Q103-a-constant-binding-gains-no-other-position/bitwise.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_constant_binding_gains_no_other_position`",
+   "route": "the sequential cleanup route",
+   "expected": [
+    {
+     "code": "Q103",
+     "path": "bitwise.qcore",
+     "line": 4,
+     "column": 3,
+     "message": "unknown resource binding `n`"
+    }
+   ]
+  },
+  {
+   "id": "Q200-driver-tests-review-r04-does-not-emit-unencoded-callee-paylo",
+   "code": "Q200",
+   "files": [
+    {
+     "path": "payload.qcore",
+     "fixture": "Q200-driver-tests-review-r04-does-not-emit-unencoded-callee-paylo/payload.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `driver::tests::review_r04_does_not_emit_unencoded_callee_payloads`",
+   "route": "the sequential cleanup route",
+   "expected": [
+    {
+     "code": "Q200",
+     "path": "payload.qcore",
+     "line": 1,
+     "column": 107,
+     "message": "whole-function summary exceeds its declared resource bounds"
+    }
+   ]
+  },
+  {
+   "id": "Q202-driver-tests-review-r04-checks-declared-results-before-lower",
+   "code": "Q202",
+   "files": [
+    {
+     "path": "result.qcore",
+     "fixture": "Q202-driver-tests-review-r04-checks-declared-results-before-lower/result.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `driver::tests::review_r04_checks_declared_results_before_lowering`",
+   "route": "the sequential cleanup route",
+   "expected": [
+    {
+     "code": "Q202",
+     "path": "result.qcore",
+     "line": 1,
+     "column": 1,
+     "message": "MissingReturn"
+    }
+   ]
+  },
+  {
+   "id": "Q300-an-undeclared-caught-error-refuses-in-the-typed-error-band",
+   "code": "Q300",
+   "files": [
+    {
+     "path": "region.qcore",
+     "fixture": "Q300-an-undeclared-caught-error-refuses-in-the-typed-error-band/region.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `an_undeclared_caught_error_refuses_in_the_typed_error_band`",
+   "route": "the sequential cleanup route",
+   "expected": [
+    {
+     "code": "Q300",
+     "path": "region.qcore",
+     "line": 6,
+     "column": 3,
+     "message": "unknown error type `Missing`"
+    }
+   ]
+  },
+  {
+   "id": "Q302-an-uncaught-raise-is-refused-by-name",
+   "code": "Q302",
+   "files": [
+    {
+     "path": "region.qcore",
+     "fixture": "Q302-an-uncaught-raise-is-refused-by-name/region.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `an_uncaught_raise_is_refused_by_name`",
+   "route": "the sequential cleanup route",
+   "expected": [
+    {
+     "code": "Q302",
+     "path": "region.qcore",
+     "line": 4,
+     "column": 1,
+     "message": "the region raises `Other` and its one catch clause names `Failure`, so the raise is uncaught; `source.region.v1` admits no error leaving a region in this revision, because a propagated pack is a second emission shape (follow-on `REGION-PROPAGATE`)"
+    }
+   ]
+  },
+  {
+   "id": "Q303-opening-another-region-refuses",
+   "code": "Q303",
+   "files": [
+    {
+     "path": "region.qcore",
+     "fixture": "Q303-opening-another-region-refuses/region.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `opening_another_region_refuses`",
+   "route": "the sequential cleanup route",
+   "expected": [
+    {
+     "code": "Q303",
+     "path": "region.qcore",
+     "line": 4,
+     "column": 1,
+     "message": "quant open refers to `S`, expected region `R`"
+    }
+   ]
+  },
+  {
+   "id": "Q304-discharging-one-pack-twice-refuses",
+   "code": "Q304",
+   "files": [
+    {
+     "path": "region.qcore",
+     "fixture": "Q304-discharging-one-pack-twice-refuses/region.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `discharging_one_pack_twice_refuses`",
+   "route": "the sequential cleanup route",
+   "expected": [
+    {
+     "code": "Q304",
+     "path": "region.qcore",
+     "line": 4,
+     "column": 1,
+     "message": "cleanup pack `pack` is consumed more than once"
+    }
+   ]
+  },
+  {
+   "id": "Q305-an-opened-pack-that-is-never-discharged-refuses",
+   "code": "Q305",
+   "files": [
+    {
+     "path": "region.qcore",
+     "fixture": "Q305-an-opened-pack-that-is-never-discharged-refuses/region.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `an_opened_pack_that_is_never_discharged_refuses`",
+   "route": "the sequential cleanup route",
+   "expected": [
+    {
+     "code": "Q305",
+     "path": "region.qcore",
+     "line": 4,
+     "column": 1,
+     "message": "cleanup pack is not discharged"
+    }
+   ]
+  },
+  {
+   "id": "Q306-a-nonempty-pack-caught-without-opening-it-refuses",
+   "code": "Q306",
+   "files": [
+    {
+     "path": "region.qcore",
+     "fixture": "Q306-a-nonempty-pack-caught-without-opening-it-refuses/region.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_nonempty_pack_caught_without_opening_it_refuses`",
+   "route": "the sequential cleanup route",
+   "expected": [
+    {
+     "code": "Q306",
+     "path": "region.qcore",
+     "line": 4,
+     "column": 1,
+     "message": "catch for `Failure` requires quant open of region `R`"
+    }
+   ]
+  },
+  {
+   "id": "Q400-empty-input",
+   "code": "Q400",
+   "note": "no input files at all (driver invocation)",
+   "files": [],
+   "options": {
+    "entry": null
+   },
+   "route": null,
+   "expected": [
+    {
+     "code": "Q400",
+     "path": "<command-line>",
+     "line": 1,
+     "column": 1,
+     "message": "no input files were provided"
+    }
+   ]
+  },
+  {
+   "id": "Q401-mode-is-explicit-and-entry-cannot-silently-override-it",
+   "code": "Q401",
+   "files": [
+    {
+     "path": "api.qcore",
+     "fixture": "Q401-mode-is-explicit-and-entry-cannot-silently-override-it/api.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `mode_is_explicit_and_entry_cannot_silently_override_it`",
+   "route": "the sequential cleanup route",
+   "expected": [
+    {
+     "code": "Q401",
+     "path": "<command-line>",
+     "line": 1,
+     "column": 1,
+     "message": "module has no unambiguous entry function; pass `--entry NAME`"
+    }
+   ]
+  },
+  {
+   "id": "Q403-case",
+   "code": "Q403",
+   "files": [
+    {
+     "path": "input.qv",
+     "fixture": "Q403-case/input.qv.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from a workspace test run (the test thread was unnamed)",
+   "route": null,
+   "expected": [
+    {
+     "code": "Q403",
+     "path": "input.qv",
+     "line": 1,
+     "column": 1,
+     "message": "input.qv: extension is incompatible with executable source mode; use .qr"
+    }
+   ]
+  },
+  {
+   "id": "Q500-pure-extension-does-not-claim-existing-branch-or-usage-synta",
+   "code": "Q500",
+   "files": [
+    {
+     "path": "scalar.qcore",
+     "fixture": "Q500-pure-extension-does-not-claim-existing-branch-or-usage-synta/scalar.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `pure_extension_does_not_claim_existing_branch_or_usage_syntax`",
+   "route": "the sequential cleanup route",
+   "expected": [
+    {
+     "code": "Q500",
+     "path": "scalar.qcore",
+     "line": 1,
+     "column": 16,
+     "message": "structured control flow is not in the Cycle 12 executable subset"
+    }
+   ]
+  },
+  {
+   "id": "Q600-no-declaration-name-moves-a-selection",
+   "code": "Q600",
+   "files": [
+    {
+     "path": "census.qr",
+     "fixture": "Q600-no-declaration-name-moves-a-selection/census.qr.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `no_declaration_name_moves_a_selection`",
+   "route": "source.epoch.bound.v1",
+   "expected": [
+    {
+     "code": "Q600",
+     "path": "census.qr",
+     "line": 1,
+     "column": 1,
+     "message": "source.epoch.bound.v1 admits one entry function only; `epoch` is outside the profile"
+    }
+   ]
+  },
+  {
+   "id": "Q611-an-unguarded-write-to-a-protected-footprint-is-located-and-r",
+   "code": "Q611",
+   "files": [
+    {
+     "path": "guarded.qcore",
+     "fixture": "Q611-an-unguarded-write-to-a-protected-footprint-is-located-and-r/guarded.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `an_unguarded_write_to_a_protected_footprint_is_located_and_refused`",
+   "route": "source.mutex.guard.v1",
+   "expected": [
+    {
+     "code": "Q611",
+     "path": "guarded.qcore",
+     "line": 5,
+     "column": 1,
+     "message": "UnguardedProtectedAccess { event: 1, mutex: 1 }"
+    }
+   ]
+  },
+  {
+   "id": "Q612-the-composed-refusals-are-located-on-their-own-statements",
+   "code": "Q612",
+   "files": [
+    {
+     "path": "guarded.qcore",
+     "fixture": "Q612-the-composed-refusals-are-located-on-their-own-statements/guarded.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `the_composed_refusals_are_located_on_their_own_statements`",
+   "route": "source.mutex.guard.v1",
+   "expected": [
+    {
+     "code": "Q612",
+     "path": "guarded.qcore",
+     "line": 6,
+     "column": 18,
+     "message": "WrongGuardAffinity { event: 3, guard: 1, task: 1 }"
+    },
+    {
+     "code": "Q600",
+     "path": "guarded.qcore",
+     "line": 6,
+     "column": 35,
+     "message": "JoinWhileGuardHeld { event: 4, task: 0 }"
+    }
+   ]
+  },
+  {
+   "id": "Q613-a-broken-invariant-at-the-section-exit-is-located-and-refuse",
+   "code": "Q613",
+   "files": [
+    {
+     "path": "guarded.qcore",
+     "fixture": "Q613-a-broken-invariant-at-the-section-exit-is-located-and-refuse/guarded.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_broken_invariant_at_the_section_exit_is_located_and_refused`",
+   "route": "source.mutex.guard.v1",
+   "expected": [
+    {
+     "code": "Q613",
+     "path": "guarded.qcore",
+     "line": 5,
+     "column": 46,
+     "message": "InvariantOpenAtUnlock { event: 4, guard: 1 }"
+    },
+    {
+     "code": "Q619",
+     "path": "guarded.qcore",
+     "line": 6,
+     "column": 1,
+     "message": "NonquiescentMutexDestruction { event: 5, mutex: 1 }"
+    },
+    {
+     "code": "Q600",
+     "path": "guarded.qcore",
+     "line": 6,
+     "column": 1,
+     "message": "NonquiescentDestruction { event: 6, resource: 1 }"
+    },
+    {
+     "code": "Q600",
+     "path": "guarded.qcore",
+     "line": 2,
+     "column": 1,
+     "message": "OutstandingGuard { guard: 1 }"
+    },
+    {
+     "code": "Q600",
+     "path": "guarded.qcore",
+     "line": 2,
+     "column": 1,
+     "message": "OutstandingMutex { mutex: 1 }"
+    }
+   ]
+  },
+  {
+   "id": "Q614-ct-manifest-and-fixture-set-agree-and-mapped-cases-execute",
+   "code": "Q614",
+   "files": [
+    {
+     "path": "compiler/tests/fixtures/ct/CT29/case.qr",
+     "fixture": "../ct/CT29/case.qr"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `ct_manifest_and_fixture_set_agree_and_mapped_cases_execute`",
+   "route": "source.mutex.guard.v1",
+   "expected": [
+    {
+     "code": "Q614",
+     "path": "compiler/tests/fixtures/ct/CT29/case.qr",
+     "line": 11,
+     "column": 13,
+     "message": "InvariantOpenAtErrorExit { event: 4, guard: 1 }"
+    },
+    {
+     "code": "Q619",
+     "path": "compiler/tests/fixtures/ct/CT29/case.qr",
+     "line": 13,
+     "column": 5,
+     "message": "NonquiescentMutexDestruction { event: 5, mutex: 1 }"
+    },
+    {
+     "code": "Q600",
+     "path": "compiler/tests/fixtures/ct/CT29/case.qr",
+     "line": 13,
+     "column": 5,
+     "message": "NonquiescentDestruction { event: 6, resource: 1 }"
+    },
+    {
+     "code": "Q600",
+     "path": "compiler/tests/fixtures/ct/CT29/case.qr",
+     "line": 5,
+     "column": 5,
+     "message": "OutstandingGuard { guard: 1 }"
+    },
+    {
+     "code": "Q600",
+     "path": "compiler/tests/fixtures/ct/CT29/case.qr",
+     "line": 5,
+     "column": 5,
+     "message": "OutstandingMutex { mutex: 1 }"
+    }
+   ]
+  },
+  {
+   "id": "Q615-ct-manifest-and-fixture-set-agree-and-mapped-cases-execute",
+   "code": "Q615",
+   "files": [
+    {
+     "path": "compiler/tests/fixtures/ct/CT30/case.qr",
+     "fixture": "../ct/CT30/case.qr"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `ct_manifest_and_fixture_set_agree_and_mapped_cases_execute`",
+   "route": "source.mutex.guard.v1",
+   "expected": [
+    {
+     "code": "Q615",
+     "path": "compiler/tests/fixtures/ct/CT30/case.qr",
+     "line": 8,
+     "column": 9,
+     "message": "GuardBorrowEscape { event: 3, guard: 1, borrow: 1 }"
+    },
+    {
+     "code": "Q619",
+     "path": "compiler/tests/fixtures/ct/CT30/case.qr",
+     "line": 9,
+     "column": 5,
+     "message": "NonquiescentMutexDestruction { event: 4, mutex: 1 }"
+    },
+    {
+     "code": "Q600",
+     "path": "compiler/tests/fixtures/ct/CT30/case.qr",
+     "line": 9,
+     "column": 5,
+     "message": "NonquiescentDestruction { event: 5, resource: 1 }"
+    },
+    {
+     "code": "Q600",
+     "path": "compiler/tests/fixtures/ct/CT30/case.qr",
+     "line": 3,
+     "column": 5,
+     "message": "OutstandingGuard { guard: 1 }"
+    },
+    {
+     "code": "Q600",
+     "path": "compiler/tests/fixtures/ct/CT30/case.qr",
+     "line": 3,
+     "column": 5,
+     "message": "OutstandingMutex { mutex: 1 }"
+    }
+   ]
+  },
+  {
+   "id": "Q616-the-composed-refusals-are-located-on-their-own-statements",
+   "code": "Q616",
+   "files": [
+    {
+     "path": "guarded.qcore",
+     "fixture": "Q616-the-composed-refusals-are-located-on-their-own-statements/guarded.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `the_composed_refusals_are_located_on_their_own_statements`",
+   "route": "source.mutex.guard.v1",
+   "expected": [
+    {
+     "code": "Q616",
+     "path": "guarded.qcore",
+     "line": 7,
+     "column": 20,
+     "message": "StaleProtectedFact { event: 5, fact: 2 }"
+    }
+   ]
+  },
+  {
+   "id": "Q617-ct-manifest-and-fixture-set-agree-and-mapped-cases-execute",
+   "code": "Q617",
+   "files": [
+    {
+     "path": "compiler/tests/fixtures/ct/CT27/case.qr",
+     "fixture": "../ct/CT27/case.qr"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `ct_manifest_and_fixture_set_agree_and_mapped_cases_execute`",
+   "route": "source.mutex.guard.v1",
+   "expected": [
+    {
+     "code": "Q617",
+     "path": "compiler/tests/fixtures/ct/CT27/case.qr",
+     "line": 6,
+     "column": 9,
+     "message": "FootprintAlreadyProtected { event: 1, mutex: 2 }"
+    },
+    {
+     "code": "Q600",
+     "path": "compiler/tests/fixtures/ct/CT27/case.qr",
+     "line": 7,
+     "column": 5,
+     "message": "UnknownMutex { event: 2, mutex: 2 }"
+    }
+   ]
+  },
+  {
+   "id": "Q619-the-composed-refusals-are-located-on-their-own-statements",
+   "code": "Q619",
+   "files": [
+    {
+     "path": "guarded.qcore",
+     "fixture": "Q619-the-composed-refusals-are-located-on-their-own-statements/guarded.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `the_composed_refusals_are_located_on_their_own_statements`",
+   "route": "source.mutex.guard.v1",
+   "expected": [
+    {
+     "code": "Q619",
+     "path": "guarded.qcore",
+     "line": 6,
+     "column": 1,
+     "message": "NonquiescentMutexDestruction { event: 4, mutex: 1 }"
+    },
+    {
+     "code": "Q600",
+     "path": "guarded.qcore",
+     "line": 6,
+     "column": 1,
+     "message": "NonquiescentDestruction { event: 5, resource: 1 }"
+    },
+    {
+     "code": "Q600",
+     "path": "guarded.qcore",
+     "line": 2,
+     "column": 1,
+     "message": "OutstandingMutex { mutex: 1 }"
+    },
+    {
+     "code": "Q600",
+     "path": "guarded.qcore",
+     "line": 2,
+     "column": 1,
+     "message": "OutstandingWaiter { mutex: 1, task: 1 }"
+    }
+   ]
+  },
+  {
+   "id": "Q624-ct-manifest-and-fixture-set-agree-and-mapped-cases-execute",
+   "code": "Q624",
+   "files": [
+    {
+     "path": "compiler/tests/fixtures/ct/CT33/case.qr",
+     "fixture": "../ct/CT33/case.qr"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `ct_manifest_and_fixture_set_agree_and_mapped_cases_execute`",
+   "route": "source.mutex.guard.v1",
+   "expected": [
+    {
+     "code": "Q624",
+     "path": "compiler/tests/fixtures/ct/CT33/case.qr",
+     "line": 9,
+     "column": 29,
+     "message": "LockRankViolation { event: 7, mutex: 1, rank: 1, held_guard: 3, held_mutex: 2, held_rank: 2 }"
+    },
+    {
+     "code": "Q612",
+     "path": "compiler/tests/fixtures/ct/CT33/case.qr",
+     "line": 9,
+     "column": 49,
+     "message": "DeadGuard { event: 8, guard: 4 }"
+    }
+   ]
+  },
+  {
+   "id": "Q630-structural-epoch-refusals-precede-every-accounting-figure",
+   "code": "Q630",
+   "files": [
+    {
+     "path": "epoch.qcore",
+     "fixture": "Q630-structural-epoch-refusals-precede-every-accounting-figure/epoch.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `structural_epoch_refusals_precede_every_accounting_figure`",
+   "route": "source.epoch.bound.v1",
+   "expected": [
+    {
+     "code": "Q630",
+     "path": "epoch.qcore",
+     "line": 3,
+     "column": 1,
+     "message": "EmptyEpoch"
+    }
+   ]
+  },
+  {
+   "id": "Q631-structural-epoch-refusals-precede-every-accounting-figure",
+   "code": "Q631",
+   "files": [
+    {
+     "path": "epoch.qcore",
+     "fixture": "Q631-structural-epoch-refusals-precede-every-accounting-figure/epoch.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `structural_epoch_refusals_precede_every_accounting_figure`",
+   "route": "source.epoch.bound.v1",
+   "expected": [
+    {
+     "code": "Q631",
+     "path": "epoch.qcore",
+     "line": 7,
+     "column": 18,
+     "message": "UnknownSharedCell { task: 1, cell: 2 }"
+    }
+   ]
+  },
+  {
+   "id": "Q632-an-unsupported-epoch-shape-is-a-represented-refusal-not-a-si",
+   "code": "Q632",
+   "files": [
+    {
+     "path": "epoch.qcore",
+     "fixture": "Q632-an-unsupported-epoch-shape-is-a-represented-refusal-not-a-si/epoch.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `an_unsupported_epoch_shape_is_a_represented_refusal_not_a_silent_omission`",
+   "route": "source.epoch.bound.v1",
+   "expected": [
+    {
+     "code": "Q632",
+     "path": "epoch.qcore",
+     "line": 3,
+     "column": 1,
+     "message": "UnsupportedEpochShape { construct: SharedMutation }"
+    }
+   ]
+  },
+  {
+   "id": "Q633-a-result-that-outlives-its-task-must-fit-the-peak-it-was-acc",
+   "code": "Q633",
+   "files": [
+    {
+     "path": "epoch.qcore",
+     "fixture": "Q633-a-result-that-outlives-its-task-must-fit-the-peak-it-was-acc/epoch.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_result_that_outlives_its_task_must_fit_the_peak_it_was_accounted_for`",
+   "route": "source.epoch.bound.v1",
+   "expected": [
+    {
+     "code": "Q633",
+     "path": "epoch.qcore",
+     "line": 7,
+     "column": 1,
+     "message": "RetainedResultExceedsTaskPeak { task: 1, axis: \"memory\", result: 256, task_peak: 128 }"
+    }
+   ]
+  },
+  {
+   "id": "Q634-a-completed-child-result-stays-live-until-the-creator-actual",
+   "code": "Q634",
+   "files": [
+    {
+     "path": "epoch.qcore",
+     "fixture": "Q634-a-completed-child-result-stays-live-until-the-creator-actual/epoch.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_completed_child_result_stays_live_until_the_creator_actually_takes_it`",
+   "route": "source.epoch.bound.v1",
+   "expected": [
+    {
+     "code": "Q634",
+     "path": "epoch.qcore",
+     "line": 7,
+     "column": 1,
+     "message": "ResultDiscardedAtCompletion { task: 1 }"
+    }
+   ]
+  },
+  {
+   "id": "Q635-a-completed-child-result-stays-live-until-the-creator-actual",
+   "code": "Q635",
+   "files": [
+    {
+     "path": "epoch.qcore",
+     "fixture": "Q635-a-completed-child-result-stays-live-until-the-creator-actual/epoch.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_completed_child_result_stays_live_until_the_creator_actually_takes_it`",
+   "route": "source.epoch.bound.v1",
+   "expected": [
+    {
+     "code": "Q635",
+     "path": "epoch.qcore",
+     "line": 7,
+     "column": 1,
+     "message": "UnjoinedTask { task: 1 }"
+    }
+   ]
+  },
+  {
+   "id": "Q636-a-task-beyond-its-own-credit-is-refused-on-the-axis-it-excee",
+   "code": "Q636",
+   "files": [
+    {
+     "path": "epoch.qcore",
+     "fixture": "Q636-a-task-beyond-its-own-credit-is-refused-on-the-axis-it-excee/epoch.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_task_beyond_its_own_credit_is_refused_on_the_axis_it_exceeds`",
+   "route": "source.epoch.bound.v1",
+   "expected": [
+    {
+     "code": "Q636",
+     "path": "epoch.qcore",
+     "line": 7,
+     "column": 1,
+     "message": "TaskExceedsItsCredit { task: 1, axis: \"memory\", demand: 1152, credit: 1024 }"
+    }
+   ]
+  },
+  {
+   "id": "Q637-ct36-artifact-is-the-lean-proved-summed-peaks-epoch-shape",
+   "code": "Q637",
+   "files": [
+    {
+     "path": "maximized_allocation.qr",
+     "fixture": "../ct/CT36/maximized_allocation.qr"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `ct36_artifact_is_the_lean_proved_summed_peaks_epoch_shape`",
+   "route": "source.epoch.bound.v1",
+   "expected": [
+    {
+     "code": "Q637",
+     "path": "maximized_allocation.qr",
+     "line": 3,
+     "column": 5,
+     "message": "CreditsExceedAllocation { axis: \"memory\", granted: 8192, allocation: 8191 }"
+    },
+    {
+     "code": "Q638",
+     "path": "maximized_allocation.qr",
+     "line": 3,
+     "column": 5,
+     "message": "EpochExceedsAllocation { axis: \"memory\", required: 8192, allocation: 8191 }"
+    }
+   ]
+  },
+  {
+   "id": "Q638-an-epoch-beyond-its-allocation-is-refused-even-when-every-cr",
+   "code": "Q638",
+   "files": [
+    {
+     "path": "epoch.qcore",
+     "fixture": "Q638-an-epoch-beyond-its-allocation-is-refused-even-when-every-cr/epoch.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `an_epoch_beyond_its_allocation_is_refused_even_when_every_credit_fits`",
+   "route": "source.epoch.bound.v1",
+   "expected": [
+    {
+     "code": "Q638",
+     "path": "epoch.qcore",
+     "line": 3,
+     "column": 1,
+     "message": "EpochExceedsAllocation { axis: \"memory\", required: 4224, allocation: 4200 }"
+    }
+   ]
+  },
+  {
+   "id": "Q639-ct39-artifact-is-the-lean-proved-wall-clock-unavailable-refu",
+   "code": "Q639",
+   "files": [
+    {
+     "path": "case.qr",
+     "fixture": "../ct/CT39/case.qr"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `ct39_artifact_is_the_lean_proved_wall_clock_unavailable_refusal`",
+   "route": "source.epoch.bound.v1",
+   "expected": [
+    {
+     "code": "Q639",
+     "path": "case.qr",
+     "line": 6,
+     "column": 9,
+     "message": "WallClockUnavailable"
+    }
+   ]
+  },
+  {
+   "id": "Q640-a-measured-run-offered-as-the-declared-overhead-is-refused",
+   "code": "Q640",
+   "files": [
+    {
+     "path": "epoch.qcore",
+     "fixture": "Q640-a-measured-run-offered-as-the-declared-overhead-is-refused/epoch.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `a_measured_run_offered_as_the_declared_overhead_is_refused`",
+   "route": "source.epoch.bound.v1",
+   "expected": [
+    {
+     "code": "Q640",
+     "path": "epoch.qcore",
+     "line": 3,
+     "column": 1,
+     "message": "MeasuredOverheadIsNotADeclaredBound { runs: 30 }"
+    }
+   ]
+  },
+  {
+   "id": "Q641-quantitative-overflow-is-refused-rather-than-wrapped",
+   "code": "Q641",
+   "files": [
+    {
+     "path": "epoch.qcore",
+     "fixture": "Q641-quantitative-overflow-is-refused-rather-than-wrapped/epoch.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `quantitative_overflow_is_refused_rather_than_wrapped`",
+   "route": "source.epoch.bound.v1",
+   "expected": [
+    {
+     "code": "Q641",
+     "path": "epoch.qcore",
+     "line": 3,
+     "column": 1,
+     "message": "Arithmetic { detail: Overflow }"
+    }
+   ]
+  },
+  {
+   "id": "Q657-inconsistent-declared-layout-arithmetic-is-refused-by-the-co",
+   "code": "Q657",
+   "files": [
+    {
+     "path": "bitfield_concurrency.qcore",
+     "fixture": "Q657-inconsistent-declared-layout-arithmetic-is-refused-by-the-co/bitfield_concurrency.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `inconsistent_declared_layout_arithmetic_is_refused_by_the_core_checker`",
+   "route": "source.bitfield-concurrency.v1",
+   "expected": [
+    {
+     "code": "Q657",
+     "path": "bitfield_concurrency.qcore",
+     "line": 16,
+     "column": 5,
+     "message": "Q657: InconsistentLayoutContract { record: 0, reason: BitfieldBitsOutsideStorage }"
+    },
+    {
+     "code": "Q656",
+     "path": "bitfield_concurrency.qcore",
+     "line": 16,
+     "column": 5,
+     "message": "Q656: LayoutContractMissing { event: 0, record: 0 }"
+    },
+    {
+     "code": "Q651",
+     "path": "bitfield_concurrency.qcore",
+     "line": 16,
+     "column": 5,
+     "message": "Q651: UnknownAllocation { event: 1, alloc: 1 }"
+    },
+    {
+     "code": "Q655",
+     "path": "bitfield_concurrency.qcore",
+     "line": 16,
+     "column": 5,
+     "message": "Q655: UnknownHandle { event: 2, handle: 1 }"
+    },
+    {
+     "code": "Q651",
+     "path": "bitfield_concurrency.qcore",
+     "line": 16,
+     "column": 5,
+     "message": "Q651: UnknownAllocation { event: 3, alloc: 1 }"
+    },
+    {
+     "code": "Q655",
+     "path": "bitfield_concurrency.qcore",
+     "line": 16,
+     "column": 5,
+     "message": "Q655: UnknownHandle { event: 4, handle: 3 }"
+    },
+    {
+     "code": "Q655",
+     "path": "bitfield_concurrency.qcore",
+     "line": 16,
+     "column": 5,
+     "message": "Q655: UnknownHandle { event: 5, handle: 2 }"
+    },
+    {
+     "code": "Q655",
+     "path": "bitfield_concurrency.qcore",
+     "line": 16,
+     "column": 5,
+     "message": "Q655: UnknownHandle { event: 5, handle: 4 }"
+    }
+   ]
+  },
+  {
+   "id": "Q661-adjacent-bitfields-cannot-be-written-by-independent-workers",
+   "code": "Q661",
+   "files": [
+    {
+     "path": "bitfield_concurrency.qcore",
+     "fixture": "../bitfield_concurrency/adjacent.qr"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `adjacent_bitfields_cannot_be_written_by_independent_workers`",
+   "route": "source.bitfield-concurrency.v1",
+   "expected": [
+    {
+     "code": "Q661",
+     "path": "bitfield_concurrency.qcore",
+     "line": 16,
+     "column": 5,
+     "message": "Q661: SharedBitfieldUnit { event: 5, left: 2, right: 4, unit: 0 }"
+    }
+   ]
+  },
+  {
+   "id": "Q664-the-ends-of-two-different-connections-are-admitted",
+   "code": "Q664",
+   "files": [
+    {
+     "path": "socket_cell_route.qcore",
+     "fixture": "Q664-the-ends-of-two-different-connections-are-admitted/socket_cell_route.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `the_ends_of_two_different_connections_are_admitted`",
+   "route": "source.socket.v1",
+   "expected": [
+    {
+     "code": "Q664",
+     "path": "socket_cell_route.qcore",
+     "line": 13,
+     "column": 5,
+     "message": "`client_two` and `server_two` are the two custodians of one accepted connection's protocol cell (cell 3): a send through one is decided by state the other established, so `source.socket.v1` refuses to call them disjoint (`DisjointFootprintsV1` SharedProtocolCell)"
+    }
+   ]
+  },
+  {
+   "id": "Q700-explicit-registry-never-skips-requested-verification-or-unch",
+   "code": "Q700",
+   "files": [
+    {
+     "path": "rejected.qcore",
+     "fixture": "Q700-explicit-registry-never-skips-requested-verification-or-unch/rejected.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `explicit_registry_never_skips_requested_verification_or_unchecked_contracts`",
+   "route": "the sequential cleanup route",
+   "expected": [
+    {
+     "code": "Q700",
+     "path": "rejected.qcore",
+     "line": 1,
+     "column": 1,
+     "message": "verifier scope `check` plugin `example.absent`: plugin is not installed"
+    }
+   ]
+  },
+  {
+   "id": "Q701-vp05-nonempty-source-obligations-cannot-silently-skip-provid",
+   "code": "Q701",
+   "files": [
+    {
+     "path": "scope.qc",
+     "fixture": "Q701-vp05-nonempty-source-obligations-cannot-silently-skip-provid/scope.qc.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "harvested from the workspace test `vp05_nonempty_source_obligations_cannot_silently_skip_providers`",
+   "route": "the sequential cleanup route",
+   "expected": [
+    {
+     "code": "Q701",
+     "path": "scope.qc",
+     "line": 1,
+     "column": 1,
+     "message": "verify scope is unverified: one or more core-derived obligations were not discharged by core-checked evidence [QP011: a required plugin result is unknown; QP016: the core derivation is incomplete for `resource_contracts`: per-allocation-site custody derivation runs in the unrestricted-C gateway; the QCore verify-scope path derives call-effect and parameter-mode obligations only (gateway summaries are not imported here); qcore.libevent.semantic_evidence_unavailable: protocol v1 facts lack core-derived obligations and semantic witnesses]"
+    }
+   ]
+  },
+  {
+   "id": "V03-Q500-1-s10",
+   "code": "Q020",
+   "note": "Q500-1 (V03 probe S10): a `let` bound to a call, not `qcore_acquire(...)`, on the sequential route",
+   "files": [
+    {
+     "path": "s10.qr",
+     "fixture": "V03-Q500-1-s10/s10.qr.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "route": "source.scalar-calls.v1",
+   "expected": [
+    {
+     "code": "Q020",
+     "path": "s10.qr",
+     "line": 2,
+     "column": 1,
+     "message": "source.scalar-calls.v1: immutable locals require i32"
+    }
+   ]
+  },
+  {
+   "id": "V03-Q500-2-s21",
+   "code": "Q044",
+   "note": "Q500-2 (V03 probe S21): structured control flow outside the Cycle 12 executable subset",
+   "files": [
+    {
+     "path": "s21.qr",
+     "fixture": "V03-Q500-2-s21/s21.qr.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "route": "the sequential cleanup route",
+   "expected": [
+    {
+     "code": "Q044",
+     "path": "s21.qr",
+     "line": 1,
+     "column": 20,
+     "message": "one arm of this branch returns and the other falls through, but there are no statements after the branch for the surviving arm to continue into — every path must reach a `return` (follow-on `IF-ARM-RETURN-NESTED`)"
+    }
+   ]
+  },
+  {
+   "id": "V03-Q500-3-t17",
+   "code": "Q500",
+   "note": "Q500-3 (V03 probe T17): an unresolved task local type, CT01 with `let buffer: Widget`",
+   "files": [
+    {
+     "path": "t17.qr",
+     "fixture": "V03-Q500-3-t17/t17.qr.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "route": "the scoped-task route",
+   "expected": [
+    {
+     "code": "Q500",
+     "path": "t17.qr",
+     "line": 5,
+     "column": 5,
+     "message": "unsupported task local type"
+    }
+   ]
+  },
+  {
+   "id": "V03-Q500-4-t20",
+   "code": "Q600",
+   "note": "Q500-4 (V03 probe T20): a `copy` capture into an `own<Buffer> use one` parameter, CT01 with `copy buffer`",
+   "files": [
+    {
+     "path": "t20.qr",
+     "fixture": "V03-Q500-4-t20/t20.qr.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "route": "the scoped-task route",
+   "expected": [
+    {
+     "code": "Q600",
+     "path": "t20.qr",
+     "line": 7,
+     "column": 30,
+     "message": "the transferability judgment refuses this capture: no transfer or share contract admits `copy` of `own<Buffer>` across a spawn boundary; `own<Buffer>` crosses only under `move` (custody transferred to the worker), `read PLACE share N` (a counted read share), or `lend PLACE LOW..HIGH` (a disjoint range write lease)"
+    }
+   ]
+  },
+  {
+   "id": "route-et2-Q600",
+   "code": "Q600",
+   "note": "harvested from the workspace test `a_closure_off_the_scoped_task_routes_is_refused_by_name`",
+   "files": [
+    {
+     "path": "closures.qr",
+     "fixture": "route-et2-Q600/closures.qr.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "route": "source.epoch.tasks.v1",
+   "expected": [
+    {
+     "code": "Q600",
+     "path": "closures.qr",
+     "line": 17,
+     "column": 30,
+     "message": "a closure on an epoch route: an epoch task's worker is a named function the epoch ledger reads by name, and a closure's hidden worker is not lowered there yet (W48-QR-CLOSURE-EPOCH)"
+    }
+   ]
+  },
+  {
+   "id": "route-et5-Q635",
+   "code": "Q635",
+   "note": "harvested from the workspace test `ct23_artifact_is_the_lean_proved_abandoned_credit_error_arm_refusal`",
+   "files": [
+    {
+     "path": "case.qr",
+     "fixture": "../ct/CT23/case.qr"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "route": "source.epoch.tasks.v1",
+   "expected": [
+    {
+     "code": "Q635",
+     "path": "case.qr",
+     "line": 18,
+     "column": 13,
+     "message": "CreditAbandonedAtErrorArm { task: 1, axis: \"effort\", abandoned: 100 }"
+    }
+   ]
+  },
+  {
+   "id": "route-ffi1-Q600",
+   "code": "Q600",
+   "note": "harvested from the workspace test `a_closure_on_the_ffi_route_meets_that_entry_rule`",
+   "files": [
+    {
+     "path": "table.qr",
+     "fixture": "route-ffi1-Q600/table.qr.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "route": "source.ffi.v1",
+   "expected": [
+    {
+     "code": "Q600",
+     "path": "table.qr",
+     "line": 8,
+     "column": 25,
+     "message": "a closure on the FFI route: `source.ffi.v1` hosts no task, so a closure — and an imported struct it would capture — stays refused (W48-QR-TASK-FFI-STRUCT-WORKER)"
+    }
+   ]
+  },
+  {
+   "id": "route-qv1-Q023",
+   "code": "Q023",
+   "note": "harvested from the workspace test `the_adapter_requires_the_selected_abi_and_all_declared_dispositions`",
+   "files": [
+    {
+     "path": "delayed.qr",
+     "fixture": "../quant_variant/delayed.qr"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "route": "source.quant-variant.v1",
+   "expected": [
+    {
+     "code": "Q023",
+     "path": "delayed.qr",
+     "line": 5,
+     "column": 1,
+     "message": "quant variant adapters require an explicit return-code contract selection"
+    }
+   ]
+  },
+  {
+   "id": "route-rc1-Q020",
+   "code": "Q020",
+   "note": "harvested from the workspace test `a_parameter_shadowing_a_helper_cannot_be_called_indirectly`",
+   "files": [
+    {
+     "path": "resource_helpers.qcore",
+     "fixture": "route-rc1-Q020/resource_helpers.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "route": "source.resource-calls.v1",
+   "expected": [
+    {
+     "code": "Q020",
+     "path": "resource_helpers.qcore",
+     "line": 5,
+     "column": 5,
+     "message": "source.resource-calls.v1: a local or parameter shadows this helper; indirect calls are unsupported"
+    }
+   ]
+  },
+  {
+   "id": "route-rc2-Q057",
+   "code": "Q057",
+   "note": "harvested from the workspace test `indirect_mutation_requires_the_callers_explicit_effect_row`",
+   "files": [
+    {
+     "path": "resource_helpers.qcore",
+     "fixture": "route-rc2-Q057/resource_helpers.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "route": "source.resource-calls.v1",
+   "expected": [
+    {
+     "code": "Q057",
+     "path": "resource_helpers.qcore",
+     "line": 19,
+     "column": 1,
+     "message": "source.resource-calls.v1: derived helper effects are not contained in the explicit effect row"
+    }
+   ]
+  },
+  {
+   "id": "route-rc4-Q053",
+   "code": "Q053",
+   "note": "harvested from the workspace test `call_site_extent_obligation_is_checked`",
+   "files": [
+    {
+     "path": "resource_helpers.qcore",
+     "fixture": "route-rc4-Q053/resource_helpers.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "route": "source.resource-calls.v1",
+   "expected": [
+    {
+     "code": "Q053",
+     "path": "resource_helpers.qcore",
+     "line": 20,
+     "column": 5,
+     "message": "source.resource-calls.v1: bytes acquisition extent is outside 1..=MAX_EXTENT"
+    }
+   ]
+  }
+ ],
+ "not_golden": {
+  "Q001": {
+   "class": "open",
+   "reason": "`Index`'s generic presentation code (`source_diagnostic`); the specific index refusals the harvest reached are `Q016`, and no compiler-suite input reached a generic `Index` refusal"
+  },
+  "Q031": {
+   "class": "backstop",
+   "reason": "`std_io::recheck_std_io_certificate` refusing the certificate the driver itself just derived from the same lowered program (driver.rs, standard-IO route): reachable only through a checker defect, not a source input"
+  },
+  "Q035": {
+   "class": "backstop",
+   "reason": "the unsafe-FFI premise tripwire: a published extern/FFI certificate that lost its `unsafe-ffi` linkage premise (driver.rs `certificate_carries_unchecked_linkage`); the driver's own derivation always stamps it, so no source input reaches it"
+  },
+  "Q049": {
+   "class": "backstop",
+   "reason": "the residence-premise tripwire: a certificate that lost a `.qrlib` artifact or declared-contract premise (driver.rs `certificate_carries_residence_premises`); unreachable without a derivation defect"
+  },
+  "Q056": {
+   "class": "backstop",
+   "reason": "buffer-certificate rederivation and reference-interpreter disagreement (driver.rs `recheck_buffer_certificate_for_target`, `interpret_buffer_program`, resource-calls `RefusalCategory::Certificate`): refuses only a certificate the driver derived itself"
+  },
+  "Q067": {
+   "class": "backstop",
+   "reason": "the source-binding tripwire: a certificate that lost a `linked:NAME` binding premise (driver.rs `certificate_carries_source_bindings`, `ffi::certificate_carries_linkage`); unreachable without a derivation defect"
+  },
+  "Q088": {
+   "class": "backstop",
+   "reason": "socket and socket-cell certificate rederivation (driver.rs `recheck_socket_certificate`, `recheck_socket_cell_certificate`): refuses only a certificate the driver derived itself"
+  },
+  "Q089": {
+   "class": "backstop",
+   "reason": "the socket reference execution or C backend refusing a trace the socket checker admitted (driver.rs `interpret_socket_program`, `emit_socket_c11`): a checker/backend disagreement, not a source condition"
+  },
+  "Q307": {
+   "class": "open",
+   "reason": "an `ErrorRegionError` condition (`source_region.rs` code map: rethrow with an undischarged cleanup pack, fallible cleanup, a resource in both payload and pack) that no qcore-compiler or qcore-verification test input reached; a source input has not been constructed"
+  },
+  "Q308": {
+   "class": "open",
+   "reason": "an `ErrorRegionError` condition (`source_region.rs` code map: rethrow with an undischarged cleanup pack, fallible cleanup, a resource in both payload and pack) that no qcore-compiler or qcore-verification test input reached; a source input has not been constructed"
+  },
+  "Q309": {
+   "class": "open",
+   "reason": "an `ErrorRegionError` condition (`source_region.rs` code map: rethrow with an undischarged cleanup pack, fallible cleanup, a resource in both payload and pack) that no qcore-compiler or qcore-verification test input reached; a source input has not been constructed"
+  },
+  "Q610": {
+   "class": "open",
+   "reason": "a `CheckedMutexInvariantV1` model refusal (`qcore-core` `mutex_invariant.rs`) that no driver-level test input reached; it is exercised by the model's own tests, and a source input through `source.mutex.guard.v1` has not been constructed"
+  },
+  "Q618": {
+   "class": "open",
+   "reason": "a `CheckedMutexInvariantV1` model refusal (`qcore-core` `mutex_invariant.rs`) that no driver-level test input reached; it is exercised by the model's own tests, and a source input through `source.mutex.guard.v1` has not been constructed"
+  },
+  "Q620": {
+   "class": "open",
+   "reason": "a `CheckedMutexInvariantV1` model refusal (`qcore-core` `mutex_invariant.rs`) that no driver-level test input reached; it is exercised by the model's own tests, and a source input through `source.mutex.guard.v1` has not been constructed"
+  },
+  "Q621": {
+   "class": "open",
+   "reason": "a `CheckedMutexInvariantV1` model refusal (`qcore-core` `mutex_invariant.rs`) that no driver-level test input reached; it is exercised by the model's own tests, and a source input through `source.mutex.guard.v1` has not been constructed"
+  },
+  "Q622": {
+   "class": "open",
+   "reason": "a `CheckedMutexInvariantV1` model refusal (`qcore-core` `mutex_invariant.rs`) that no driver-level test input reached; it is exercised by the model's own tests, and a source input through `source.mutex.guard.v1` has not been constructed"
+  },
+  "Q623": {
+   "class": "open",
+   "reason": "a `CheckedMutexInvariantV1` model refusal (`qcore-core` `mutex_invariant.rs`) that no driver-level test input reached; it is exercised by the model's own tests, and a source input through `source.mutex.guard.v1` has not been constructed"
+  },
+  "Q625": {
+   "class": "open",
+   "reason": "a `CheckedMutexInvariantV1` model refusal (`qcore-core` `mutex_invariant.rs`) that no driver-level test input reached; it is exercised by the model's own tests, and a source input through `source.mutex.guard.v1` has not been constructed"
+  },
+  "Q626": {
+   "class": "open",
+   "reason": "a `CheckedMutexInvariantV1` model refusal (`qcore-core` `mutex_invariant.rs`) that no driver-level test input reached; it is exercised by the model's own tests, and a source input through `source.mutex.guard.v1` has not been constructed"
+  },
+  "Q627": {
+   "class": "open",
+   "reason": "a `CheckedMutexInvariantV1` model refusal (`qcore-core` `mutex_invariant.rs`) that no driver-level test input reached; it is exercised by the model's own tests, and a source input through `source.mutex.guard.v1` has not been constructed"
+  },
+  "Q650": {
+   "class": "open",
+   "reason": "a `DisjointFootprintsV1` model refusal (`qcore-core` `disjoint_footprint.rs`) that no driver-level test input reached; a source input through `source.bitfield-concurrency.v1` or the socket cell route has not been constructed"
+  },
+  "Q651": {
+   "class": "open",
+   "reason": "a `DisjointFootprintsV1` model refusal (`qcore-core` `disjoint_footprint.rs`) that no driver-level test input reached; a source input through `source.bitfield-concurrency.v1` or the socket cell route has not been constructed"
+  },
+  "Q652": {
+   "class": "open",
+   "reason": "a `DisjointFootprintsV1` model refusal (`qcore-core` `disjoint_footprint.rs`) that no driver-level test input reached; a source input through `source.bitfield-concurrency.v1` or the socket cell route has not been constructed"
+  },
+  "Q653": {
+   "class": "open",
+   "reason": "a `DisjointFootprintsV1` model refusal (`qcore-core` `disjoint_footprint.rs`) that no driver-level test input reached; a source input through `source.bitfield-concurrency.v1` or the socket cell route has not been constructed"
+  },
+  "Q654": {
+   "class": "open",
+   "reason": "a `DisjointFootprintsV1` model refusal (`qcore-core` `disjoint_footprint.rs`) that no driver-level test input reached; a source input through `source.bitfield-concurrency.v1` or the socket cell route has not been constructed"
+  },
+  "Q655": {
+   "class": "open",
+   "reason": "a `DisjointFootprintsV1` model refusal (`qcore-core` `disjoint_footprint.rs`) that no driver-level test input reached; a source input through `source.bitfield-concurrency.v1` or the socket cell route has not been constructed"
+  },
+  "Q656": {
+   "class": "open",
+   "reason": "a `DisjointFootprintsV1` model refusal (`qcore-core` `disjoint_footprint.rs`) that no driver-level test input reached; a source input through `source.bitfield-concurrency.v1` or the socket cell route has not been constructed"
+  },
+  "Q658": {
+   "class": "open",
+   "reason": "a `DisjointFootprintsV1` model refusal (`qcore-core` `disjoint_footprint.rs`) that no driver-level test input reached; a source input through `source.bitfield-concurrency.v1` or the socket cell route has not been constructed"
+  },
+  "Q659": {
+   "class": "open",
+   "reason": "a `DisjointFootprintsV1` model refusal (`qcore-core` `disjoint_footprint.rs`) that no driver-level test input reached; a source input through `source.bitfield-concurrency.v1` or the socket cell route has not been constructed"
+  },
+  "Q660": {
+   "class": "open",
+   "reason": "a `DisjointFootprintsV1` model refusal (`qcore-core` `disjoint_footprint.rs`) that no driver-level test input reached; a source input through `source.bitfield-concurrency.v1` or the socket cell route has not been constructed"
+  },
+  "Q662": {
+   "class": "open",
+   "reason": "a `DisjointFootprintsV1` model refusal (`qcore-core` `disjoint_footprint.rs`) that no driver-level test input reached; a source input through `source.bitfield-concurrency.v1` or the socket cell route has not been constructed"
+  },
+  "Q663": {
+   "class": "open",
+   "reason": "a `DisjointFootprintsV1` model refusal (`qcore-core` `disjoint_footprint.rs`) that no driver-level test input reached; a source input through `source.bitfield-concurrency.v1` or the socket cell route has not been constructed"
+  },
+  "Q665": {
+   "class": "open",
+   "reason": "a `DisjointFootprintsV1` model refusal (`qcore-core` `disjoint_footprint.rs`) that no driver-level test input reached; a source input through `source.bitfield-concurrency.v1` or the socket cell route has not been constructed"
+  },
+  "Q666": {
+   "class": "open",
+   "reason": "a `DisjointFootprintsV1` model refusal (`qcore-core` `disjoint_footprint.rs`) that no driver-level test input reached; a source input through `source.bitfield-concurrency.v1` or the socket cell route has not been constructed"
+  },
+  "Q667": {
+   "class": "open",
+   "reason": "a `DisjointFootprintsV1` model refusal (`qcore-core` `disjoint_footprint.rs`) that no driver-level test input reached; a source input through `source.bitfield-concurrency.v1` or the socket cell route has not been constructed"
+  },
+  "Q670": {
+   "class": "open",
+   "reason": "a region/task error-credit model refusal (`qcore-core` `region_task_credit.rs`) that no driver-level test input reached; a source input has not been constructed"
+  },
+  "Q671": {
+   "class": "open",
+   "reason": "a region/task error-credit model refusal (`qcore-core` `region_task_credit.rs`) that no driver-level test input reached; a source input has not been constructed"
+  },
+  "Q672": {
+   "class": "open",
+   "reason": "a region/task error-credit model refusal (`qcore-core` `region_task_credit.rs`) that no driver-level test input reached; a source input has not been constructed"
+  },
+  "Q673": {
+   "class": "open",
+   "reason": "a region/task error-credit model refusal (`qcore-core` `region_task_credit.rs`) that no driver-level test input reached; a source input has not been constructed"
+  },
+  "Q674": {
+   "class": "open",
+   "reason": "a region/task error-credit model refusal (`qcore-core` `region_task_credit.rs`) that no driver-level test input reached; a source input has not been constructed"
+  },
+  "Q675": {
+   "class": "open",
+   "reason": "a region/task error-credit model refusal (`qcore-core` `region_task_credit.rs`) that no driver-level test input reached; a source input has not been constructed"
+  },
+  "Q676": {
+   "class": "open",
+   "reason": "a region/task error-credit model refusal (`qcore-core` `region_task_credit.rs`) that no driver-level test input reached; a source input has not been constructed"
+  },
+  "Q677": {
+   "class": "open",
+   "reason": "a region/task error-credit model refusal (`qcore-core` `region_task_credit.rs`) that no driver-level test input reached; a source input has not been constructed"
+  },
+  "Q702": {
+   "class": "open",
+   "reason": "a `PluginVerification` refusal (`verify_dispatch.rs`: conflicting provider evidence, an unvalidatable provider allegation). The driver reaches it from a source `verify scope` only through the verifier registry's providers; no driver-level input under the first-party registry reached it (its existing coverage, `qcore-verification/tests/composition_relation.rs`, calls `verify_dispatch` directly), so a golden needs a test registry"
+  },
+  "Q703": {
+   "class": "open",
+   "reason": "a `PluginVerification` refusal (`verify_dispatch.rs`: conflicting provider evidence, an unvalidatable provider allegation). The driver reaches it from a source `verify scope` only through the verifier registry's providers; no driver-level input under the first-party registry reached it (its existing coverage, `qcore-verification/tests/composition_relation.rs`, calls `verify_dispatch` directly), so a golden needs a test registry"
+  }
+ },
+ "routes_not_golden": {}
+}
