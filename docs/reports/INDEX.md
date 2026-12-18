@@ -738,6 +738,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fba-integration](fba-integration/README.md) | FBA-INTEGRATION: FT-4 Batch A, immediate soundness fixes |
 
+| [fix-main-tests](fix-main-tests/README.md) | FIX-MAIN-TESTS: main's suites pass again after the owner's ADDRINFO commits |
+
 | [fix-scalar-flag-loop-replay](fix-scalar-flag-loop-replay/README.md) | FIX-SCALAR-FLAG-LOOP-REPLAY: rule 84's replay applies the scalar-flag correlation |
 
 | [fix-win-ucrt-gate](fix-win-ucrt-gate/README.md) | FIX-WIN-UCRT-GATE: the standing gate at base 243d6bb1b |
