@@ -202,8 +202,10 @@ Scoped card gate: `scripts/gate_scope.py --base 243d6bb1b` on `741f4c37a`
 The failures are base breakage that this card does not touch. At `243d6bb1b`,
 `providers/contracts.py check` reports "stale contract load-path manifest"
 (`fluent_bit/instance_registry.qv` differs from its pinned SHA-256, QI014). All
-30 failing rust units fail on that QI014 load-path check or on the Win32 libc
-contracts of `243d6bb1b`. The four python failures have the same causes:
+30 failing rust units fail on that QI014 load-path check or on the UCRT ABI,
+clang-cl and Win32 libc changes of `243d6bb1b`: `__stdcall` admission
+(loader_abi), ILP32 refusal wording (cg30), and the getaddrinfo/freeaddrinfo
+contracts (libc_gap_declarations, descriptor_contract_binding). The four python failures have the same causes:
 `test_libc_functions_are_declared_only_in_the_libc_crate` names the Win32
 functions, and three `test_gateway_verdicts` tests check gateway-test
 enrollment. This branch changes no file under `providers/`, `contract/` or
