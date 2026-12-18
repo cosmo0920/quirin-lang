@@ -1,0 +1,1 @@
+#import "helper"; unsafe extern fn c() -> i32;

@@ -1,0 +1,6 @@
+error Failure { Failed; }
+fn main() -> i32 {
+  let n = 3;
+  drop n;
+  return 0;
+}

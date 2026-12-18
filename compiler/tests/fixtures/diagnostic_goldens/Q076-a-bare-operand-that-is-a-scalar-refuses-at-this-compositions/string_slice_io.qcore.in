@@ -1,0 +1,11 @@
+#import std.string;
+#import std.fmt;
+#import std.io;
+#import std.logger;
+
+fn main() -> unit effects { io } {
+    let s = "hi";
+    let n = 12;
+    print n;
+    return;
+}

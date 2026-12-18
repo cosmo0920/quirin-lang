@@ -1,0 +1,14 @@
+#import std.http;
+#import std.socket;
+#import std.string;
+#import std.fmt;
+#import std.io;
+
+fn main() -> unit effects {  } {
+    let body = concat("hell", "o\n");
+    let wrong = 5;
+    let rs = response "HTTP/1.1" 200 "OK";
+    header rs "Content-Length" dec(wrong);
+    content rs body;
+    return;
+}

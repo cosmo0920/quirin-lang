@@ -1,0 +1,13 @@
+#import std.socket;
+#import std.fmt;
+#import std.io;
+#import std.logger;
+
+fn main() -> unit effects { io, alloc } {
+    let client = udp;
+    bind client;
+    let server = udp;
+    bind server;
+    close server;
+    return;
+}

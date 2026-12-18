@@ -1,0 +1,7 @@
+#import std.logger;
+fn main() -> unit effects { io } {
+log_level debug;
+    log_level trace;
+flush;
+return;
+}

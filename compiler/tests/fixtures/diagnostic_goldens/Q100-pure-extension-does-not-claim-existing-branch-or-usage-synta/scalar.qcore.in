@@ -1,0 +1,1 @@
+fn discard(x:i32 use one)->i32{return 0;} fn main()->i32{return 0;}

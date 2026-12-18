@@ -960,6 +960,30 @@
    "literal": "third_party",
    "reads": [],
    "why": "a path component inside the test's scratch directory under std::env::temp_dir() (refuses_third_party_user_provider_in_composable_settings writes a provider there); the repository's third_party/ is never opened"
+  },
+  {
+   "source": "compiler/tests/diagnostic_goldens.rs",
+   "literal": "crates/qcore-core/src",
+   "reads": [
+    "crates/qcore-core/src/**/*.rs"
+   ],
+   "why": "the CONF-DIAGNOSTIC-GOLDENS emission census: tracked_files of the crate's src tree, filtered to .rs, scanned for \"Qnnn\" literals outside inline #[cfg(test)] modules"
+  },
+  {
+   "source": "compiler/tests/diagnostic_goldens.rs",
+   "literal": "crates/qcore-frontend/src",
+   "reads": [
+    "crates/qcore-frontend/src/**/*.rs"
+   ],
+   "why": "the CONF-DIAGNOSTIC-GOLDENS emission census: tracked_files of the crate's src tree, filtered to .rs, scanned for \"Qnnn\" literals outside inline #[cfg(test)] modules"
+  },
+  {
+   "source": "compiler/tests/diagnostic_goldens.rs",
+   "literal": "crates/qcore-verification/src",
+   "reads": [
+    "crates/qcore-verification/src/**/*.rs"
+   ],
+   "why": "the CONF-DIAGNOSTIC-GOLDENS emission census: tracked_files of the crate's src tree, filtered to .rs, scanned for \"Qnnn\" literals outside inline #[cfg(test)] modules"
   }
  ],
  "expansions": [

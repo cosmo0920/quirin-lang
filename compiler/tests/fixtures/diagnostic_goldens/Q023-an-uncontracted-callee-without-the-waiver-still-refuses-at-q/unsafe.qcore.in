@@ -1,0 +1,6 @@
+#import std.extern;
+extern fn k_unchecked_add(a: i32, b: i32) -> i32;
+fn main() -> unit effects { io } {
+    k_unchecked_add(2, 40);
+    return;
+}

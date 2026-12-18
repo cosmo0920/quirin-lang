@@ -1,0 +1,10 @@
+#import std.buffer;
+
+fn main() -> unit effects { alloc, mut } {
+    let b = bytes(4);
+    for i in 0..4 {
+        break;
+    }
+    drop b;
+    return;
+}

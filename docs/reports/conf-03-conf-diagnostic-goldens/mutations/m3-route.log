@@ -1,0 +1,136 @@
+
+running 4 tests
+... 3/4
+every_golden_reproduces_its_pinned_code_message_and_span --- FAILED
+
+failures:
+
+---- every_golden_reproduces_its_pinned_code_message_and_span stdout ----
+warning[legacy-source-extension]: source_record.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: first.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: second.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: bitwise.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: scalar.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: scalar.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: dimensions.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: axis.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: main.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: result.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: rejected.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: unsafe.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: unsafe.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: extern.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: fixtures/extern_calls/contracts/buffer_api.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: fixtures/extern_calls/contracts/buffer_api.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: extern.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: fixtures/extern_calls/contracts/buffer_api.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: fixtures/extern_calls/contracts/buffer_api.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: extern.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: fixtures/extern_calls/contracts/buffer_api.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: fixtures/extern_calls/contracts/buffer_api.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: std_modules.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: std_modules.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: unsafe.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: unsafe.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: intrinsic.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: bitwise.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: unsafe.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: unsafe.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: unsafe.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: contracted.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: fixtures/extern_calls/contracts/buffer_api.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: fixtures/extern_calls/contracts/buffer_api.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: compose.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: fixtures/extern_calls/contracts/buffer_api.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: fixtures/extern_calls/contracts/buffer_api.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: branch.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: branch.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: branch.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: extern.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: lib.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: lib.qcore: outdated extension (contract mode); use .qv
+warning[legacy-source-extension]: extern.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: pipe.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: std_buffer.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: std_buffer.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: std_event.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: std_event.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: std_event.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: std_event.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: extern.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: extern.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: extern.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: extern.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: std_string.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: std_string.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: string_slice_io.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: string_slice_io.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: string_slice_io.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: string_slice_io.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: compose_event_lines.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: string_slice_io.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: string_slice_io.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: string_concat.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: string_concat.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: string_concat.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: socket_event.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: std_socket.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: std_socket.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: std_socket.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: std_socket_inet.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: std_socket.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: std_socket_inet.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: socket_event.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: std_http.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: std_http.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: std_http.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: http_computed_length.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: std_http.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: std_http.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: std_http.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: scalar.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: bitwise.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: payload.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: result.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: region.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: region.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: region.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: region.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: region.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: region.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: api.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: scalar.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: guarded.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: guarded.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: guarded.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: guarded.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: guarded.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: epoch.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: epoch.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: epoch.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: epoch.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: epoch.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: epoch.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: epoch.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: epoch.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: epoch.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: epoch.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: bitfield_concurrency.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: bitfield_concurrency.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: socket_cell_route.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: rejected.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: resource_helpers.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: resource_helpers.qcore: outdated extension (executable mode); use .qr
+warning[legacy-source-extension]: resource_helpers.qcore: outdated extension (executable mode); use .qr
+
+thread 'every_golden_reproduces_its_pinned_code_message_and_span' (2971428) panicked at compiler/tests/diagnostic_goldens.rs:436:5:
+Q016-driver-tests-attributes-diagnostics-at-a-file-boundary-to-th: pinned route Some("source.std-io.v1"), observed Some("the sequential cleanup route")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    every_golden_reproduces_its_pinned_code_message_and_span
+
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.52s
+
+error: test failed, to rerun pass `-p qcore-compiler --test diagnostic_goldens`

@@ -1,0 +1,13 @@
+
+#import std.buffer;
+fn target(value: borrow<bytes>) -> unit { return; }
+fn caller(target: i32, value: borrow<bytes>) -> unit {
+    target();
+    return;
+}
+fn main() -> unit effects { alloc } {
+    let value = bytes(1);
+    caller(0, borrow value);
+    drop value;
+    return;
+}

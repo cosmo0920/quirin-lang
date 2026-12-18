@@ -1,0 +1,13 @@
+#import std.string;
+#import std.buffer;
+#import std.fmt;
+#import std.io;
+#import std.logger;
+
+fn main() -> unit effects { io, alloc, mut } {
+    let b = bytes(1);
+    b[0] = 97;
+    let s = borrow_utf8(b);
+    print s;
+    return;
+}

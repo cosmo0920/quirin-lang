@@ -1,0 +1,11 @@
+#import std.socket;
+#import std.event;
+#import std.fmt;
+#import std.io;
+
+fn main() -> unit effects { io, alloc } {
+    event open;
+    let a = udp;
+    close a;
+    return;
+}

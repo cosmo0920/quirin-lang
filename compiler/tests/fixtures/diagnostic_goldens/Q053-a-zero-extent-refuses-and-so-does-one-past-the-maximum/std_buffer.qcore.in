@@ -1,0 +1,10 @@
+#import std.buffer;
+#import std.fmt;
+#import std.io;
+#import std.logger;
+
+fn main() -> unit effects { alloc } {
+    let b = bytes(0);
+    drop b;
+    return;
+}

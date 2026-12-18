@@ -1,0 +1,7 @@
+
+#import std.rc;
+fn main() -> unit effects { alloc } {
+    let r = rc_new(1);
+    let r2 = r;
+    return;
+}

@@ -1,0 +1,9 @@
+#import std.concurrency;
+fn main() -> unit {
+thread scope e epoch {
+bound 18446744073709551615 effort 18446744073709551615;
+overhead scope 0 thread 0;
+thread scope a { peak 18446744073709551615; credit 18446744073709551615 effort 0; join(drop); }
+thread scope b { peak 18446744073709551615; credit 18446744073709551615 effort 0; join(drop); }
+}
+}

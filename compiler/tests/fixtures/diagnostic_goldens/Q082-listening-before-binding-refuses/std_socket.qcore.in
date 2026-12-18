@@ -1,0 +1,11 @@
+#import std.socket;
+#import std.fmt;
+#import std.io;
+#import std.logger;
+
+fn main() -> unit effects { io, alloc } {
+    let s = tcp;
+    listen s;
+    close s;
+    return;
+}
