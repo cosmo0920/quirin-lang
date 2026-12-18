@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "name": "fluent-bit-windows-plugin",
+  "description": "Windows-specific Fluent Bit plugins (in_winevtlog, in_winlog, in_winstat, in_windows_exporter_metrics, in_etw) audited via --fb-windows-plugin.",
+  "groups": [
+    {
+      "library": "fluent_bit",
+      "label": "fluent-bit-windows-plugin",
+      "files": [
+        "plugins/in_etw/etw.c",
+        "plugins/in_windows_exporter_metrics/we.c",
+        "plugins/in_windows_exporter_metrics/we_cache.c",
+        "plugins/in_windows_exporter_metrics/we_config.c",
+        "plugins/in_windows_exporter_metrics/we_cpu.c",
+        "plugins/in_windows_exporter_metrics/we_cs.c",
+        "plugins/in_windows_exporter_metrics/we_logical_disk.c",
+        "plugins/in_windows_exporter_metrics/we_metric.c",
+        "plugins/in_windows_exporter_metrics/we_net.c",
+        "plugins/in_windows_exporter_metrics/we_os.c",
+        "plugins/in_windows_exporter_metrics/we_perflib.c",
+        "plugins/in_windows_exporter_metrics/we_performancecounter.c",
+        "plugins/in_windows_exporter_metrics/we_util.c",
+        "plugins/in_windows_exporter_metrics/we_wmi.c",
+        "plugins/in_windows_exporter_metrics/we_wmi_cpu_info.c",
+        "plugins/in_windows_exporter_metrics/we_wmi_logon.c",
+        "plugins/in_windows_exporter_metrics/we_wmi_memory.c",
+        "plugins/in_windows_exporter_metrics/we_wmi_paging_file.c",
+        "plugins/in_windows_exporter_metrics/we_wmi_process.c",
+        "plugins/in_windows_exporter_metrics/we_wmi_service.c",
+        "plugins/in_windows_exporter_metrics/we_wmi_system.c",
+        "plugins/in_windows_exporter_metrics/we_wmi_tcp.c",
+        "plugins/in_windows_exporter_metrics/we_wmi_thermalzone.c",
+        "plugins/in_winevtlog/in_winevtlog.c",
+        "plugins/in_winevtlog/pack.c",
+        "plugins/in_winevtlog/winevtlog.c",
+        "plugins/in_winlog/in_winlog.c",
+        "plugins/in_winlog/pack.c",
+        "plugins/in_winlog/winlog.c",
+        "plugins/in_winstat/winstat.c"
+      ]
+    }
+  ]
+}

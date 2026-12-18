@@ -31,7 +31,7 @@ proof about the Rust readers (trust boundary 28). -/
 #print axioms QCore.DialectTargetIdentity.no_reuse_across_targets
 #print axioms QCore.DialectTargetIdentity.admit_iff
 #print axioms QCore.DialectTargetIdentity.ilp32_abi_refused
-#print axioms QCore.DialectTargetIdentity.llp64_target_refused
+#print axioms QCore.DialectTargetIdentity.llp64_target_admitted
 #print axioms QCore.DialectTargetIdentity.withdrawn_is_unknown
 #print axioms QCore.DialectTargetIdentity.refusal_never_safe
 #print axioms QCore.DialectTargetIdentity.refusal_keeps_unsafe

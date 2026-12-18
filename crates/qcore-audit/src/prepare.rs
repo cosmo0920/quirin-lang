@@ -81,7 +81,7 @@ use crate::prepare_json::PyJson;
 /// Usage text of `quirin-audit prepare`.
 pub const USAGE: &str = "usage: quirin-audit prepare [--fluent-bit DIR] [--revision REV] \
 [--output DIR] [--clang PATH] [--clangxx PATH] [--cmake PATH] [--repository DIR] \
-[--build-jobs N] [--link] [--verbose] [--run [--jobs N] [--no-function-linker] [--clear-cache] [--fluent-bit-core | --fb-core | --fluent-bit-plugin | --fb-plugin | --fb-input-plugin | --fb-output-plugin | --fb-filter-plugin | --fb-other-plugin] [-- CURRENT-ARGUMENTS...]]
+[--build-jobs N] [--link] [--verbose] [--run [--jobs N] [--no-function-linker] [--clear-cache] [--fluent-bit-core | --fb-core | --fluent-bit-plugin | --fb-plugin | --fb-input-plugin | --fb-output-plugin | --fb-filter-plugin | --fb-other-plugin | --fb-windows-plugin] [-- CURRENT-ARGUMENTS...]]
        quirin-audit prepare clang-build [--fluent-bit DIR] [--revision REV] [--output DIR] \
 [--clang PATH] [--clangxx PATH] [--cmake PATH] [--repository DIR] [--build-jobs N] [--link] [--verbose]
        quirin-audit prepare monkey --fluent-bit DIR [--output DIR] [--clang PATH] \
@@ -110,6 +110,10 @@ const FLUENT_BIT_FILTER_PLUGIN_SELECTION: &str =
 /// `--fb-other-plugin`.
 const FLUENT_BIT_OTHER_PLUGIN_SELECTION: &str =
     "contract/profiles/fluent-bit/plugin-other-selection.json";
+
+/// Windows-specific Fluent Bit plugin selection wired by `--fb-windows-plugin`.
+const FLUENT_BIT_WINDOWS_PLUGIN_SELECTION: &str =
+    "contract/profiles/fluent-bit/plugin-windows-selection.json";
 
 /// The core and plugin presets share a library table with user checker bindings.
 const FLUENT_BIT_CORE_LIBRARY_PROVIDERS: &str =
@@ -178,6 +182,7 @@ enum CheckerPreset {
     OutputPlugin,
     FilterPlugin,
     OtherPlugin,
+    WindowsPlugin,
 }
 
 impl CheckerPreset {
@@ -189,6 +194,7 @@ impl CheckerPreset {
             "--fluent-bit-output-plugin" | "--fb-output-plugin" => Some(Self::OutputPlugin),
             "--fluent-bit-filter-plugin" | "--fb-filter-plugin" => Some(Self::FilterPlugin),
             "--fluent-bit-other-plugin" | "--fb-other-plugin" => Some(Self::OtherPlugin),
+            "--fluent-bit-windows-plugin" | "--fb-windows-plugin" => Some(Self::WindowsPlugin),
             _ => None,
         }
     }
@@ -201,6 +207,7 @@ impl CheckerPreset {
             Self::OutputPlugin => FLUENT_BIT_OUTPUT_PLUGIN_SELECTION,
             Self::FilterPlugin => FLUENT_BIT_FILTER_PLUGIN_SELECTION,
             Self::OtherPlugin => FLUENT_BIT_OTHER_PLUGIN_SELECTION,
+            Self::WindowsPlugin => FLUENT_BIT_WINDOWS_PLUGIN_SELECTION,
         }
     }
 
@@ -212,6 +219,7 @@ impl CheckerPreset {
             Self::OutputPlugin => "--fb-output-plugin",
             Self::FilterPlugin => "--fluent-bit-filter-plugin / --fb-filter-plugin",
             Self::OtherPlugin => "--fluent-bit-other-plugin / --fb-other-plugin",
+            Self::WindowsPlugin => "--fluent-bit-windows-plugin / --fb-windows-plugin",
         }
     }
 
@@ -708,20 +716,31 @@ fn prepare_clang_build(request: &ClangBuildRequest) -> Result<ClangBuildPrepared
             return Err("build cache uses another compiler; choose a fresh output".into());
         }
     }
-    let configure: Vec<String> = vec![
+    let mut configure: Vec<String> = vec![
         request.tools.cmake.clone(),
         "-S".into(),
         text(&source)?.into(),
         "-B".into(),
         text(&build)?.into(),
-        format!("-DCMAKE_C_COMPILER={clang}"),
-        format!("-DCMAKE_CXX_COMPILER={clangxx}"),
-        "-DCMAKE_C_STANDARD=17".into(),
-        "-DCMAKE_C_FLAGS:STRING=-std=gnu17".into(),
+    ];
+    if crate::compile_db::is_clang_cl_driver(&clang) {
+        configure.push("-G".into());
+        configure.push("Ninja".into());
+        configure.push(format!("-DCMAKE_C_COMPILER={clang}"));
+        configure.push(format!("-DCMAKE_CXX_COMPILER={clangxx}"));
+        configure.push("-DCMAKE_C_STANDARD=17".into());
+        configure.push("-DCMAKE_C_FLAGS:STRING=/std:c17".into());
+    } else {
+        configure.push(format!("-DCMAKE_C_COMPILER={clang}"));
+        configure.push(format!("-DCMAKE_CXX_COMPILER={clangxx}"));
+        configure.push("-DCMAKE_C_STANDARD=17".into());
+        configure.push("-DCMAKE_C_FLAGS:STRING=-std=gnu17".into());
+    }
+    configure.extend([
         "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON".into(),
         "-DFLB_DEV=ON".into(),
         "-DFLB_EXAMPLES=ON".into(),
-    ];
+    ]);
     logged(&configure, &build.join("configure.log"))?;
     let native = cmake_build_command(
         &request.tools.cmake,
@@ -1953,6 +1972,11 @@ mod tests {
             ("--fb-output-plugin", FLUENT_BIT_OUTPUT_PLUGIN_SELECTION),
             ("--fb-filter-plugin", FLUENT_BIT_FILTER_PLUGIN_SELECTION),
             ("--fb-other-plugin", FLUENT_BIT_OTHER_PLUGIN_SELECTION),
+            ("--fb-windows-plugin", FLUENT_BIT_WINDOWS_PLUGIN_SELECTION),
+            (
+                "--fluent-bit-windows-plugin",
+                FLUENT_BIT_WINDOWS_PLUGIN_SELECTION,
+            ),
         ] {
             let options = parse(&args(&[
                 "--run",
@@ -2121,6 +2145,8 @@ mod tests {
             ("--fb-output-plugin", CheckerPreset::OutputPlugin),
             ("--fb-filter-plugin", CheckerPreset::FilterPlugin),
             ("--fb-other-plugin", CheckerPreset::OtherPlugin),
+            ("--fb-windows-plugin", CheckerPreset::WindowsPlugin),
+            ("--fluent-bit-windows-plugin", CheckerPreset::WindowsPlugin),
         ] {
             let (step, options) = parse(&args(&["--run", flag])).unwrap();
             assert_eq!(step, Step::All);
@@ -2131,6 +2157,12 @@ mod tests {
         assert!(parse(&args(&["--fb-output-plugin"])).is_err());
         assert!(parse(&args(&["--fb-filter-plugin"])).is_err());
         assert!(parse(&args(&["--fb-other-plugin"])).is_err());
+        assert!(parse(&args(&["--fb-windows-plugin"])).is_err());
+        let win_selection = crate::unit_selection::UnitSelection::load(
+            &root.join(FLUENT_BIT_WINDOWS_PLUGIN_SELECTION),
+        )
+        .expect("plugin-windows-selection.json must parse");
+        assert_eq!(win_selection.groups[0].files.len(), 30);
         assert!(parse(&args(&["--run", "--fb-core", "--fb-plugin"])).is_err());
         assert!(parse(&args(&["--run", "--fb-plugin", "--fb-core"])).is_err());
         assert!(parse(&args(&["--run", "--fb-plugin", "--fluent-bit-plugin"])).is_err());

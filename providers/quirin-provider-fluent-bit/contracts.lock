@@ -24062,6 +24062,261 @@
       ]
     },
     {
+      "function": "winevtlog_close",
+      "module": "fluent_bit/plugins/win32/in_winevtlog.qv",
+      "contract_sha256": "fe56026053e0ec8d65c9af76977da1f02f5a7aaf2d8bf1c0082ad928e05cf559",
+      "pinned_at": "2026-12-18T06:48:23Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
+            }
+          ],
+          "sites": [
+            {
+              "path": "plugins/in_winevtlog/winevtlog.c",
+              "kind": "definition",
+              "declaration_sha256": "b3b03626f615e18703346ce7b9c65cef59e3ba0aec90d9b8768ec26b48d9f36f",
+              "body_sha256": "d7ac6116b0ad478008922279e2bce3fa8e97f7da88169e38b03cba56600d0e51"
+            },
+            {
+              "path": "plugins/in_winevtlog/winevtlog.h",
+              "kind": "declaration",
+              "declaration_sha256": "b3b03626f615e18703346ce7b9c65cef59e3ba0aec90d9b8768ec26b48d9f36f"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "winevtlog_close_all",
+      "module": "fluent_bit/plugins/win32/in_winevtlog.qv",
+      "contract_sha256": "a93bf059bd3e0a4f25ba2e876bef7683808a4a4cdaf7e2002ba9a4f94611b888",
+      "pinned_at": "2026-12-18T06:48:23Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
+            }
+          ],
+          "sites": [
+            {
+              "path": "plugins/in_winevtlog/winevtlog.c",
+              "kind": "definition",
+              "declaration_sha256": "ac5adb89e9348aca33956408c47ba226ae28c84836e324de3e251f68188235da",
+              "body_sha256": "152dcd26252609e89233828b4e225bc605c3aa014d69700977ecc7ab8317315d"
+            },
+            {
+              "path": "plugins/in_winevtlog/winevtlog.h",
+              "kind": "declaration",
+              "declaration_sha256": "ac5adb89e9348aca33956408c47ba226ae28c84836e324de3e251f68188235da"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "winevtlog_event_template_cache_destroy",
+      "module": "fluent_bit/plugins/win32/in_winevtlog.qv",
+      "contract_sha256": "35c4678eba826f92a3e241862e52d912d04c695a45e42e766f0f2dd297d46ad7",
+      "pinned_at": "2026-12-18T06:48:23Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
+            }
+          ],
+          "sites": [
+            {
+              "path": "plugins/in_winevtlog/winevtlog.c",
+              "kind": "definition",
+              "declaration_sha256": "6fb0a4799d29887a4983d8b0fcb9e9ce37c7c36453c4243b89f166d6fc92fbb4",
+              "body_sha256": "5c79b93f3d6cf7c4858cdee6e94ce1097b24521f0759c5c0499d9936aaa43173"
+            },
+            {
+              "path": "plugins/in_winevtlog/winevtlog.h",
+              "kind": "declaration",
+              "declaration_sha256": "6fb0a4799d29887a4983d8b0fcb9e9ce37c7c36453c4243b89f166d6fc92fbb4"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "winevtlog_open",
+      "module": "fluent_bit/plugins/win32/in_winevtlog.qv",
+      "contract_sha256": "b2bb583f8cd2054e64d6d9246ed967f0c4cadec1ba76a4cb28cf02b39cfe17af",
+      "pinned_at": "2026-12-18T06:48:23Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
+            }
+          ],
+          "sites": [
+            {
+              "path": "plugins/in_winevtlog/winevtlog.h",
+              "kind": "declaration",
+              "declaration_sha256": "7afaae0ca4de2cfb6e66aebc64db182b006e0bdf2fe8a28bfde6dfb3ef931abe"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "winevtlog_open_all",
+      "module": "fluent_bit/plugins/win32/in_winevtlog.qv",
+      "contract_sha256": "b176f72d6c2fc1cf511f47a4f3cb3a0585fe522e9de08360d5ee0c14d7db948b",
+      "pinned_at": "2026-12-18T06:48:23Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
+            }
+          ],
+          "sites": [
+            {
+              "path": "plugins/in_winevtlog/winevtlog.c",
+              "kind": "definition",
+              "declaration_sha256": "52c5ab3d07886109ceb9ecdf42210a07eca51434f476389a17819fd0ea760867",
+              "body_sha256": "3f49ba27735884dfbce5fe5a51d6ace2a77a609c3b06b810d994fb874b5d8b5f"
+            },
+            {
+              "path": "plugins/in_winevtlog/winevtlog.h",
+              "kind": "declaration",
+              "declaration_sha256": "52c5ab3d07886109ceb9ecdf42210a07eca51434f476389a17819fd0ea760867"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "winevtlog_read",
+      "module": "fluent_bit/plugins/win32/in_winevtlog.qv",
+      "contract_sha256": "dd9c4d6e10c5b21f1c6edd17909aa32fe73352a192b5433ddbbfdd26b68e4f2d",
+      "pinned_at": "2026-12-18T06:48:23Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
+            }
+          ],
+          "sites": [
+            {
+              "path": "plugins/in_winevtlog/winevtlog.c",
+              "kind": "definition",
+              "declaration_sha256": "4c942a53fb24683e3253d496da3d8a98a6b960aa565116752af7dd8ad083fc42",
+              "body_sha256": "d719c12a77807f412ac913f5df2c9a7dc9bed997774ef4d72de20759f1799a41"
+            },
+            {
+              "path": "plugins/in_winevtlog/winevtlog.h",
+              "kind": "declaration",
+              "declaration_sha256": "4c942a53fb24683e3253d496da3d8a98a6b960aa565116752af7dd8ad083fc42"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "winevtlog_sqlite_load",
+      "module": "fluent_bit/plugins/win32/in_winevtlog.qv",
+      "contract_sha256": "abb904a70390b68576b94f8d8e4dc9ace1d856eee0f212d88f76149fad13192d",
+      "pinned_at": "2026-12-18T06:48:23Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
+            }
+          ],
+          "sites": [
+            {
+              "path": "plugins/in_winevtlog/winevtlog.c",
+              "kind": "definition",
+              "declaration_sha256": "cb2a9159976b322e360b66bf4c973662db47bfb7cae1ba001e37eface6a2187b",
+              "body_sha256": "943f3ac7c1c9cc9c9e1ea310929526c8a181eed7ff9312a71babdd0a33cd9b10"
+            },
+            {
+              "path": "plugins/in_winevtlog/winevtlog.h",
+              "kind": "declaration",
+              "declaration_sha256": "cb2a9159976b322e360b66bf4c973662db47bfb7cae1ba001e37eface6a2187b"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "winevtlog_sqlite_save",
+      "module": "fluent_bit/plugins/win32/in_winevtlog.qv",
+      "contract_sha256": "dc7e0cd3f412660256c415f4ac12fc6df2a88e5299d82c4536a721fdf1b05c9c",
+      "pinned_at": "2026-12-18T06:48:23Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
+            }
+          ],
+          "sites": [
+            {
+              "path": "plugins/in_winevtlog/winevtlog.c",
+              "kind": "definition",
+              "declaration_sha256": "a11c6c1201d304c54aab139767023373e6d56134752b805c49ef5c8b7db8ffc2",
+              "body_sha256": "8a5c4b38f3c55d80ab685be74f7802f598fbec0a94d39623783a95cc384a1fff"
+            },
+            {
+              "path": "plugins/in_winevtlog/winevtlog.h",
+              "kind": "declaration",
+              "declaration_sha256": "a11c6c1201d304c54aab139767023373e6d56134752b805c49ef5c8b7db8ffc2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "winevtlog_try_reconnect",
+      "module": "fluent_bit/plugins/win32/in_winevtlog.qv",
+      "contract_sha256": "19fe6558ebcbfa6fb30670ff9841a63a5fd8339bfd7305474a97f8fd0bb28727",
+      "pinned_at": "2026-12-18T06:48:23Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
+            }
+          ],
+          "sites": [
+            {
+              "path": "plugins/in_winevtlog/winevtlog.c",
+              "kind": "definition",
+              "declaration_sha256": "dda03bd929bb0497eab15d94c03fe39e7a36c76a2d87f201966099c412cf5c3a",
+              "body_sha256": "cd217e3b524d9844d513dfb8605a24555555f74b253eaaff43046aa81ceb02c4"
+            },
+            {
+              "path": "plugins/in_winevtlog/winevtlog.h",
+              "kind": "declaration",
+              "declaration_sha256": "dda03bd929bb0497eab15d94c03fe39e7a36c76a2d87f201966099c412cf5c3a"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "yyjson_val_to_msgpack",
       "module": "fluent_bit/pack_json_utils.qv",
       "contract_sha256": "64a69f3891972ab1bea06c45294348b603cd5aa17677c03a988b4461512abfea",

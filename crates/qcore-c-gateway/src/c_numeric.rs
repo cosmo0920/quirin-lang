@@ -439,6 +439,80 @@ pub fn default_target_model() -> Result<TargetIntegerModel, String> {
     model
 }
 
+/// The analysing Clang's model for the target flags in `options` (`--target`,
+/// `-mabi`, `-arch`), or its default target when `options` carries none.
+/// Queried once per `(Clang executable, target flags)` pair and process.
+pub fn target_model_for_options(
+    options: &[crate::legacy_c::CPreprocessorOption],
+) -> Result<TargetIntegerModel, String> {
+    use crate::legacy_c::{CFrontendFlag, CPreprocessorOption};
+    use std::sync::{Mutex, OnceLock};
+
+    let mut target_args = Vec::<String>::new();
+    for option in options {
+        if let CPreprocessorOption::FrontendFlag(flag) = option {
+            match flag {
+                CFrontendFlag::Target(triple) => {
+                    target_args.push(format!("--target={}", triple.spelled()));
+                }
+                CFrontendFlag::Abi(abi) => {
+                    target_args.push(format!("-mabi={}", abi.name()));
+                }
+                CFrontendFlag::Architecture(arch) => {
+                    target_args.push("-arch".into());
+                    target_args.push(arch.clone());
+                }
+                _ => {}
+            }
+        }
+    }
+    if target_args.is_empty() {
+        return default_target_model();
+    }
+    type TargetModelCache =
+        BTreeMap<(std::ffi::OsString, Vec<String>), Result<TargetIntegerModel, String>>;
+    static TARGET_MODELS: OnceLock<Mutex<TargetModelCache>> = OnceLock::new();
+    let mut command = crate::clang::command()?;
+    let key = (command.get_program().to_owned(), target_args.clone());
+    let models = TARGET_MODELS.get_or_init(Default::default);
+    if let Some(found) = models
+        .lock()
+        .map_err(|_| "target model cache poisoned")?
+        .get(&key)
+    {
+        return found.clone();
+    }
+    command.args(&target_args);
+    let model = TargetIntegerModel::query(command, None);
+    models
+        .lock()
+        .map_err(|_| "target model cache poisoned")?
+        .insert(key, model.clone());
+    model
+}
+
+/// The bit width of plain `long` under the target fixed by `options` when the
+/// target is an admitted 64-bit model (`64` for LP64, `32` for LLP64); `None`
+/// for ILP32, other models, or a failed query.
+pub fn plain_long_width_for_options(
+    options: &[crate::legacy_c::CPreprocessorOption],
+) -> Option<u32> {
+    let model = target_model_for_options(options).ok()?;
+    match (model.long_width, model.pointer_width) {
+        (64, 64) => Some(64),
+        (32, 64) => Some(32),
+        _ => None,
+    }
+}
+
+/// Plain `long` width for the active analysed unit (or the host Clang's default
+/// target outside an analysed unit).
+pub fn active_plain_long_width() -> Option<u32> {
+    let options =
+        crate::typed_access_path::analysed_unit_preprocessor_options().unwrap_or_default();
+    plain_long_width_for_options(&options)
+}
+
 /// Whether plain `long` has the LP64 reading (64 bits, the pointer's width)
 /// under the analysing Clang's default target: the lexical ABI reader's
 /// question (`legacy_declared_abi`). A failed query answers `false`, so the

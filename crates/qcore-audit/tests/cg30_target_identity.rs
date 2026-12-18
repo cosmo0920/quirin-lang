@@ -108,6 +108,16 @@ fn structured_selections_are_transported() {
         ..Default::default()
     };
     validate_unrestricted_c11(&unit).expect("Clang preprocesses under the target");
+    // LLP64 Windows targets are admitted with per-target integer widths.
+    let win_options = compiler_options(&entry(
+        &driver,
+        "-std=gnu17 --target=x86_64-pc-windows-msvc",
+    ))
+    .expect("LLP64 target admitted");
+    assert_eq!(
+        targets(&win_options.preprocessor_options),
+        vec!["target x86_64-pc-windows-msvc"]
+    );
 }
 
 #[test]
@@ -115,10 +125,6 @@ fn selections_are_refused_by_name() {
     let Some(driver) = driver() else { return };
     for (extra, fragment) in [
         ("-std=gnu17 --target=i686-pc-linux-gnu", "data model ILP32"),
-        (
-            "-std=gnu17 --target=x86_64-pc-windows-msvc",
-            "data model LLP64",
-        ),
         (
             "-std=gnu17 --target=x86_64-pc-linux-gnux32",
             "data model ILP32",

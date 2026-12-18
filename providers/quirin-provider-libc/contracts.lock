@@ -8,6 +8,72 @@
   "pinned": [],
   "flexible": [
     {
+      "function": "CloseEventLog",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "d97000ebc987e25f6e8318a9c803a418666f5a180c72fa31306e3af45c439557",
+      "pinned_at": "2026-12-18T06:47:56Z"
+    },
+    {
+      "function": "CloseHandle",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "616515c4888fe202bfa83831761963608ed2d45e5d26af79dea37cd0bb3e5f10",
+      "pinned_at": "2026-12-18T06:47:56Z"
+    },
+    {
+      "function": "EvtClose",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "a4352f11fd161524aba7bcd79003be20524aa835922039dd4d8431afa78bf070",
+      "pinned_at": "2026-12-18T06:47:56Z"
+    },
+    {
+      "function": "GetLastError",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "d5f913e27b42115742984950074cfd61b304806aa23a105804a580238a8bf568",
+      "pinned_at": "2026-12-18T06:47:56Z"
+    },
+    {
+      "function": "HeapAlloc",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "6f8adf0e1c5c12c372bfd092c04cbfad25f56209a676829c5d54dfb53525fd53",
+      "pinned_at": "2026-12-18T06:47:56Z"
+    },
+    {
+      "function": "HeapFree",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "2f6210b7fff8f711078644bfb89ebfc74c56e9226af263daec8d010d509ec468",
+      "pinned_at": "2026-12-18T06:47:56Z"
+    },
+    {
+      "function": "LocalFree",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "54f8d44b669605315efa83ab6d96f235f456f28f1e1f6b98d201c960af35a019",
+      "pinned_at": "2026-12-18T06:47:56Z"
+    },
+    {
+      "function": "PdhCloseQuery",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "05f0c7a98a542db9826dd5535da85049b2ba300237e61915bb86a7e0d4e3e19a",
+      "pinned_at": "2026-12-18T06:47:56Z"
+    },
+    {
+      "function": "RegCloseKey",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "7aea4ddcbd08542a45d0c20dcc9b2291e50f376d4e41b4a1ee2bd02d6fffe946",
+      "pinned_at": "2026-12-18T06:47:56Z"
+    },
+    {
+      "function": "SetLastError",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "82c9e5d53f17a93911f93e1d70bcb88b3b4180ec27c7afcabc8ca0126a7c7970",
+      "pinned_at": "2026-12-18T06:47:56Z"
+    },
+    {
+      "function": "WaitForSingleObject",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "8253523b736c4245676c68df1b6b78fd9ca1f6660201145e5785a4bc0a9eb126",
+      "pinned_at": "2026-12-18T06:47:56Z"
+    },
+    {
       "function": "__assert_fail",
       "module": "libc/stdlib.qv",
       "contract_sha256": "cc7263baa62dd92251d87e0a339acc3f7f25f0292ac4b985f9f30b4de5d728df",

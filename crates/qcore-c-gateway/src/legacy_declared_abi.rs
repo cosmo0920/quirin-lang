@@ -2264,12 +2264,17 @@ fn project_arithmetic(core: &[&str], result: bool) -> Option<BTreeSet<&'static s
             }
         }
         (0, 0, 0, 0, 0, 1, 0, 0 | 1) => integer(&["i16"], &["u16"]),
-        // Card CG20-NUMERIC-DOMAIN (rule 11q): plain `long` is read as the
-        // 64-bit, pointer-width projection only when the analysing Clang's
-        // target is LP64; under LLP64 (`x86_64-pc-windows-msvc`), ILP32 or a
-        // failed query it is unreadable, never the LP64 reading.
-        (0, 0, 0, 0, 0, 0, 1, 0 | 1) if !crate::c_numeric::plain_long_is_lp64() => None,
-        (0, 0, 0, 0, 0, 0, 1 | 2, 0 | 1) => integer(&["i64", "isize"], &["u64", "usize"]),
+        // Plain `long` is read per the analysing unit's Clang target model:
+        // 64-bit (`i64`/`isize`, `u64`/`usize`) under LP64, 32-bit
+        // (`i32`, `u32`) under LLP64 (`x86_64-pc-windows-msvc`, where Win32
+        // `DWORD` is `unsigned long` and `LONG` is `long`), and unreadable
+        // under ILP32 or a failed query.
+        (0, 0, 0, 0, 0, 0, 1, 0 | 1) => match crate::c_numeric::active_plain_long_width() {
+            Some(64) => integer(&["i64", "isize"], &["u64", "usize"]),
+            Some(32) => integer(&["i32"], &["u32"]),
+            _ => None,
+        },
+        (0, 0, 0, 0, 0, 0, 2, 0 | 1) => integer(&["i64", "isize"], &["u64", "usize"]),
         (0, 0, 0, 0, 0, 0, 0, 1) => integer(&["i32"], &["u32"]),
         (0, 0, 0, 0, 0, 0, 0, 0) if signed + unsigned == 1 => integer(&["i32"], &["u32"]),
         _ => None,

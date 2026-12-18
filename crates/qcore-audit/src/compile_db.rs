@@ -578,6 +578,27 @@ fn executable_path(program: &str, directory: &Path) -> Result<PathBuf, String> {
     selected.canonicalize().map_err(|error| error.to_string())
 }
 
+/// Whether `driver` names Clang's MSVC-compatible `clang-cl` driver.
+pub fn is_clang_cl_driver(driver: &str) -> bool {
+    let name = Path::new(driver)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let stem = name.strip_suffix(".exe").unwrap_or(&name);
+    stem == "clang-cl"
+}
+
+fn is_clang_c_binary(path: &Path) -> bool {
+    let name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let stem = name.strip_suffix(".exe").unwrap_or(&name);
+    stem == "clang" || stem == "clang-cl" || stem.starts_with("clang-")
+}
+
 /// Check driver identity without executing the program named by the database.
 pub fn require_clang_driver(entry: &CompileEntry) -> Result<(), String> {
     let words = shell_words(&entry.command)?;
@@ -589,10 +610,8 @@ pub fn require_clang_driver(entry: &CompileEntry) -> Result<(), String> {
         .file_name()
         .and_then(|name| name.to_str())
         .unwrap_or("");
-    if name.contains("++") || name.starts_with("clang-cl") {
-        return Err(
-            "frontend build flags require the Clang C driver, not a C++ or CL driver".into(),
-        );
+    if name.contains("++") {
+        return Err("frontend build flags require the Clang C driver, not a C++ driver".into());
     }
     let command = qcore_c_gateway::clang_command()?;
     let actual = command
@@ -600,7 +619,12 @@ pub fn require_clang_driver(entry: &CompileEntry) -> Result<(), String> {
         .to_str()
         .ok_or("non-UTF-8 Clang executable")?;
     let actual = executable_path(actual, &std::env::current_dir().map_err(|e| e.to_string())?)?;
-    if executable_path(driver, &entry.directory)? != actual {
+    let declared = executable_path(driver, &entry.directory)?;
+    let same_toolchain_clang_cl = is_clang_cl_driver(driver)
+        && is_clang_c_binary(&actual)
+        && declared.parent().is_some()
+        && declared.parent() == actual.parent();
+    if declared != actual && !same_toolchain_clang_cl {
         return Err(format!(
             "audit requires the configured Clang executable ({}); compilation database selects {driver}. Prepare an explicit Clang build with quirin-audit prepare and run quirin-audit current over it (prepare --run chains both); GCC compiler equivalence is unproven",
             actual.display()
@@ -712,13 +736,19 @@ pub fn select_object_prefix(
     let mut kept = Vec::new();
     for entry in entries {
         let words = shell_words(&entry.command)?;
-        // Only the two-word `-o PATH` form is recognised. A record whose output
-        // this cannot read does not match, so it is dropped rather than kept on
-        // an assumption about its target.
+        // Recognise GNU `-o PATH` and `clang-cl` `/FoPATH` / `-FoPATH` / `/Fo PATH`.
         let output = words
             .windows(2)
-            .find(|pair| pair[0] == "-o")
-            .map(|pair| pair[1].clone());
+            .find(|pair| pair[0] == "-o" || pair[0] == "/Fo" || pair[0] == "-Fo")
+            .map(|pair| pair[1].clone())
+            .or_else(|| {
+                words.iter().find_map(|word| {
+                    word.strip_prefix("/Fo")
+                        .or_else(|| word.strip_prefix("-Fo"))
+                        .filter(|rest| !rest.is_empty())
+                        .map(str::to_owned)
+                })
+            });
         if output.is_some_and(|output| output.starts_with(prefix)) {
             kept.push(entry);
         }
@@ -788,6 +818,288 @@ impl TargetSelection {
     }
 }
 
+/// Parse a `clang-cl` compile command into bounded gateway options, fail-closed
+/// on any MSVC/CL flag whose preprocessing or semantic effect is not explicitly
+/// modeled here.
+fn parse_clang_cl_options(
+    entry: &CompileEntry,
+    words: &[String],
+) -> Result<CompilerOptions, String> {
+    use qcore_c_gateway::legacy_c::COptimizationLevel as Level;
+
+    let mut options = CompilerOptions {
+        include_paths: Vec::new(),
+        definitions: Vec::new(),
+        dialect: CCompilerDialect::C17,
+        preprocessor_options: Vec::new(),
+        input: CSourceInput::AnonymousText,
+    };
+    let mut cursor = 1;
+    let mut spelled_input = None;
+    let mut inputs = 0;
+    let mut compile = 0;
+    let mut outputs = 0;
+    let mut after_double_dash = false;
+    let mut target = TargetSelection::default();
+
+    while cursor < words.len() {
+        let word = &words[cursor];
+        if !after_double_dash && word == "--" {
+            after_double_dash = true;
+            cursor += 1;
+            continue;
+        }
+        if after_double_dash {
+            if same_existing_path(
+                Path::new(&resolve_path(&entry.directory, word)),
+                &entry.file,
+            ) {
+                inputs += 1;
+                spelled_input = Some(word.clone());
+                cursor += 1;
+                continue;
+            }
+            return Err(format!(
+                "compiler option `{word}` cannot be preserved by the bounded gateway"
+            ));
+        }
+
+        let pp_split = [
+            ("/imsvc", "isystem"),
+            ("-imsvc", "isystem"),
+            ("-isystem", "isystem"),
+            ("-iquote", "iquote"),
+            ("/I", "I"),
+            ("-I", "I"),
+            ("/D", "D"),
+            ("-D", "D"),
+            ("/U", "U"),
+            ("-U", "U"),
+        ]
+        .into_iter()
+        .find_map(|(flag, kind)| word.strip_prefix(flag).map(|suffix| (kind, suffix)));
+
+        if let Some((kind, suffix)) = pp_split {
+            let value = if suffix.is_empty() {
+                cursor += 1;
+                words
+                    .get(cursor)
+                    .ok_or("missing compile option argument")?
+                    .as_str()
+            } else {
+                suffix
+            };
+            if value.is_empty()
+                || (value.contains('$') && !(kind == "D" && literal_string_definition(value)))
+                || (kind == "I" && value == "-")
+            {
+                return Err("empty or unexpanded compiler option is unsupported".into());
+            }
+            if matches!(kind, "I" | "isystem" | "iquote") && value.starts_with('=') {
+                return Err("sysroot-relative include paths are unsupported".into());
+            }
+            let option = match kind {
+                "I" => CPreprocessorOption::Include(resolve_path(&entry.directory, value)),
+                "isystem" => {
+                    CPreprocessorOption::SystemInclude(resolve_path(&entry.directory, value))
+                }
+                "iquote" => {
+                    CPreprocessorOption::QuoteInclude(resolve_path(&entry.directory, value))
+                }
+                "D" => CPreprocessorOption::Define(value.into()),
+                "U" => CPreprocessorOption::Undefine(value.into()),
+                _ => unreachable!(),
+            };
+            options.preprocessor_options.push(option);
+        } else if let Some(std_arg) = word
+            .strip_prefix("/std:")
+            .or_else(|| word.strip_prefix("-std:"))
+            .or_else(|| word.strip_prefix("-std="))
+        {
+            options.dialect = CCompilerDialect::from_std_name(std_arg)
+                .ok_or_else(|| format!("unsupported compilation dialect `{std_arg}`"))?;
+        } else if let Some(triple) = word.strip_prefix("--target=") {
+            target.select_triple(triple)?;
+        } else if word == "-target" {
+            cursor += 1;
+            let triple = words.get(cursor).ok_or("missing -target argument")?;
+            target.select_triple(triple)?;
+        } else if let Some(abi) = word.strip_prefix("-mabi=") {
+            target.select_abi(abi)?;
+        } else if word == "/c" || word == "-c" {
+            compile += 1;
+        } else if let Some(out) = word
+            .strip_prefix("/Fo")
+            .or_else(|| word.strip_prefix("-Fo"))
+        {
+            let value = if out.is_empty() {
+                cursor += 1;
+                words
+                    .get(cursor)
+                    .ok_or("missing compile output argument")?
+                    .as_str()
+            } else {
+                out
+            };
+            if value.is_empty() || value.contains('$') {
+                return Err("invalid compile output argument".into());
+            }
+            outputs += 1;
+        } else if word == "-o" {
+            cursor += 1;
+            let value = words.get(cursor).ok_or("missing compile output argument")?;
+            if value.is_empty() || value.starts_with('-') || value.contains('$') {
+                return Err("invalid compile output argument".into());
+            }
+            outputs += 1;
+        } else if let Some(pdb) = word
+            .strip_prefix("/Fd")
+            .or_else(|| word.strip_prefix("-Fd"))
+        {
+            let value = if pdb.is_empty() {
+                cursor += 1;
+                words
+                    .get(cursor)
+                    .ok_or("missing debug output argument")?
+                    .as_str()
+            } else {
+                pdb
+            };
+            if value.is_empty() || value.contains('$') {
+                return Err("invalid debug output argument".into());
+            }
+        } else if matches!(
+            word.as_str(),
+            "/nologo"
+                | "-nologo"
+                | "/showIncludes"
+                | "-showIncludes"
+                | "/FS"
+                | "/TC"
+                | "-TC"
+                | "/utf-8"
+                | "/Zc:preprocessor"
+                | "/W0"
+                | "/W1"
+                | "/W2"
+                | "/W3"
+                | "/W4"
+                | "/Wall"
+                | "/WX"
+                | "/w"
+                | "/Ob0"
+                | "/Ob1"
+                | "/Ob2"
+        ) || word
+            .strip_prefix("/wd")
+            .or_else(|| word.strip_prefix("-wd"))
+            .is_some_and(|digits| !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
+        {
+            // Recorded in `CompileTaskIdentity.arguments`; no preprocessing change.
+        } else if word == "/Zc:__STDC__" {
+            options
+                .preprocessor_options
+                .push(CPreprocessorOption::Define("__STDC__=1".into()));
+        } else if word == "/MD" || word == "-MD" {
+            options
+                .preprocessor_options
+                .push(CPreprocessorOption::Define("_MT".into()));
+            options
+                .preprocessor_options
+                .push(CPreprocessorOption::Define("_DLL".into()));
+        } else if word == "/MDd" || word == "-MDd" {
+            options
+                .preprocessor_options
+                .push(CPreprocessorOption::Define("_MT".into()));
+            options
+                .preprocessor_options
+                .push(CPreprocessorOption::Define("_DLL".into()));
+            options
+                .preprocessor_options
+                .push(CPreprocessorOption::Define("_DEBUG".into()));
+        } else if word == "/MT" || word == "-MT" {
+            options
+                .preprocessor_options
+                .push(CPreprocessorOption::Define("_MT".into()));
+        } else if word == "/MTd" || word == "-MTd" {
+            options
+                .preprocessor_options
+                .push(CPreprocessorOption::Define("_MT".into()));
+            options
+                .preprocessor_options
+                .push(CPreprocessorOption::Define("_DEBUG".into()));
+        } else if matches!(word.as_str(), "/Zi" | "/Z7" | "/Zd" | "-Zi" | "-Z7") {
+            options
+                .preprocessor_options
+                .push(CPreprocessorOption::FrontendFlag(
+                    CFrontendFlag::DebugInformation,
+                ));
+        } else if matches!(word.as_str(), "/Od" | "/O0" | "-Od") {
+            options
+                .preprocessor_options
+                .push(CPreprocessorOption::FrontendFlag(
+                    CFrontendFlag::Optimization(Level::None),
+                ));
+        } else if word == "/O1" {
+            options
+                .preprocessor_options
+                .push(CPreprocessorOption::FrontendFlag(
+                    CFrontendFlag::Optimization(Level::Level1),
+                ));
+        } else if matches!(word.as_str(), "/O2" | "/Ox") {
+            options
+                .preprocessor_options
+                .push(CPreprocessorOption::FrontendFlag(
+                    CFrontendFlag::Optimization(Level::Level2),
+                ));
+        } else if word == "/Os" {
+            options
+                .preprocessor_options
+                .push(CPreprocessorOption::FrontendFlag(
+                    CFrontendFlag::Optimization(Level::Size),
+                ));
+        } else if let Some(flag) = frontend_flag(word) {
+            options
+                .preprocessor_options
+                .push(CPreprocessorOption::FrontendFlag(flag));
+        } else if !word.starts_with('-')
+            && !word.starts_with('/')
+            && same_existing_path(
+                Path::new(&resolve_path(&entry.directory, word)),
+                &entry.file,
+            )
+        {
+            inputs += 1;
+            spelled_input = Some(word.clone());
+        } else {
+            return Err(format!(
+                "compiler option `{word}` cannot be preserved by the bounded gateway"
+            ));
+        }
+        cursor += 1;
+    }
+
+    if inputs != 1 || compile != 1 || outputs > 1 {
+        return Err(
+            "compile command requires one -c, one source input and at most one output".into(),
+        );
+    }
+    options.input = CSourceInput::DeclaredFile {
+        spelled: spelled_input.ok_or("compile command has no recorded source input")?,
+        directory: entry.directory.clone(),
+    };
+    let target_flags = target.admit()?;
+    if !target_flags.is_empty() {
+        options.preprocessor_options.extend(
+            target_flags
+                .into_iter()
+                .map(CPreprocessorOption::FrontendFlag),
+        );
+    }
+    require_clang_driver(entry)?;
+    Ok(options)
+}
+
 /// The configurable driver accepts only options whose preprocessing effects
 /// this gateway can preserve. Existing pinned adapters retain their explicitly
 /// bounded historical projection via `compiler_options_compatibility`.
@@ -796,8 +1108,11 @@ pub fn compiler_options(entry: &CompileEntry) -> Result<CompilerOptions, String>
         return Err("compile directory and source must be absolute".into());
     }
     let words = shell_words(&entry.command)?;
-    if words.first().is_none_or(String::is_empty) {
+    let Some(driver) = words.first().filter(|word| !word.is_empty()) else {
         return Err("empty compiler executable".into());
+    };
+    if is_clang_cl_driver(driver) {
+        return parse_clang_cl_options(entry, &words);
     }
     // Clang is given this entry's own input word, run from this entry's own
     // directory, so `__FILE__` and the includer-directory rule for quoted

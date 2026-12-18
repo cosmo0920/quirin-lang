@@ -857,6 +857,15 @@ pub(crate) fn current_lifetime_source(
     })
 }
 
+pub(crate) fn analysed_unit_preprocessor_options()
+-> Option<Vec<crate::legacy_c::CPreprocessorOption>> {
+    ANALYSED_SOURCE.with(|cell| {
+        cell.borrow()
+            .as_ref()
+            .map(|context| context.request.preprocessor_options.clone())
+    })
+}
+
 /// Card **W43-ABI-ENUM-AND-CONST-PP** (rule 12u): Clang's declarations named
 /// by `filter` (its substring name filter) after `suffix` is appended to the
 /// analysed translation unit, read with the unit's own frontend request.

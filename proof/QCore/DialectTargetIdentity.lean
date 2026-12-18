@@ -169,15 +169,16 @@ def effectiveModel (triple abi : Option DataModel) : Option DataModel :=
   | some model => some model
   | none => triple
 
-/-- `CTargetIdentity::admit`: no explicit model (the default target, the
-readers' standing premise) or LP64. -/
+/-- `CTargetIdentity::admit`: no explicit model (the default target) or an
+admitted 64-bit model (LP64 or LLP64). ILP32 remains refused. -/
 def admitDataModel : Option DataModel → Bool
   | none => true
   | some .lp64 => true
-  | some _ => false
+  | some .llp64 => true
+  | some .ilp32 => false
 
 theorem admit_iff (m : Option DataModel) :
-    admitDataModel m = true ↔ m = none ∨ m = some .lp64 := by
+    admitDataModel m = true ↔ m = none ∨ m = some .lp64 ∨ m = some .llp64 := by
   cases m with
   | none => simp [admitDataModel]
   | some model => cases model <;> simp [admitDataModel]
@@ -185,8 +186,8 @@ theorem admit_iff (m : Option DataModel) :
 theorem ilp32_abi_refused (triple : Option DataModel) :
     admitDataModel (effectiveModel triple (some .ilp32)) = false := rfl
 
-theorem llp64_target_refused :
-    admitDataModel (effectiveModel (some .llp64) none) = false := rfl
+theorem llp64_target_admitted :
+    admitDataModel (effectiveModel (some .llp64) none) = true := rfl
 
 -- ---------------------------------------------------------------------------
 -- Withdrawal of a definition spelling a registered difference

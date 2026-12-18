@@ -444,6 +444,7 @@
         "fluent_bit/plugins/processor_sampling.qv",
         "fluent_bit/plugins/processor_sql.qv",
         "fluent_bit/plugins/storage_backlog.qv",
+        "fluent_bit/plugins/win32/in_winevtlog.qv",
         "fluent_bit/ra_decoder_regex.qv",
         "fluent_bit/record_accessor/cf_ra_cond_ext.qv",
         "fluent_bit/resource_busy_state.qv",
@@ -469,7 +470,7 @@
         "fluent_bit/wasm.qv"
       ],
       "published": {
-        "fluent_bit/instance_registry.qv": "10e292683be549bb062f3561f503082f502eeef7ee775dbc2f4b3936133a6842"
+        "fluent_bit/instance_registry.qv": "816edd2816f196c593ca020c5e12bbe58d5636a11bb9a1d1bf45b173a74852b7"
       },
       "contract_dependencies": [
         {
@@ -907,6 +908,7 @@
         "fluent_bit/plugins/processor_sampling.qv",
         "fluent_bit/plugins/processor_sql.qv",
         "fluent_bit/plugins/storage_backlog.qv",
+        "fluent_bit/plugins/win32/in_winevtlog.qv",
         "fluent_bit/ra_decoder_regex.qv",
         "fluent_bit/record_accessor/cf_ra_cond_ext.qv",
         "fluent_bit/resource_busy_state.qv",
@@ -989,6 +991,7 @@
         "libc/threads.qv",
         "libc/time.qv",
         "libc/unistd.qv",
+        "libc/win32/win32_handles.qv",
         "libc/zero_filled.qv"
       ],
       "published": {
@@ -1013,7 +1016,8 @@
         "libc/sys_stat.qv",
         "libc/threads.qv",
         "libc/time.qv",
-        "libc/unistd.qv"
+        "libc/unistd.qv",
+        "libc/win32/win32_handles.qv"
       ],
       "bounds_view": [
         "libc/null_deref.qv",

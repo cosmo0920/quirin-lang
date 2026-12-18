@@ -879,13 +879,15 @@ impl CTargetIdentity {
         Ok(model)
     }
 
-    /// Admit the selections only under the LP64 premise every reader takes.
+    /// Admit the selections under the 64-bit models (LP64 and LLP64) whose
+    /// per-target integer widths are keyed by `c_numeric`. ILP32 remains
+    /// refused.
     pub fn admit(&self) -> Result<(), String> {
         match self.data_model()? {
-            None | Some(CDataModel::Lp64) => Ok(()),
+            None | Some(CDataModel::Lp64 | CDataModel::Llp64) => Ok(()),
             Some(model) => Err(format!(
-                "unsupported compilation target: data model {} is not the readers' LP64 premise; \
-                 integer widths per target are card CG20's (rule 11q)",
+                "unsupported compilation target: data model {} is not an admitted 64-bit model \
+                 (LP64 or LLP64); integer widths per target are card CG20's (rule 11q)",
                 model.name()
             )),
         }

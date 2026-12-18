@@ -245,7 +245,12 @@ fn targets_are_admitted_only_under_the_lp64_premise() {
     assert!(
         identity(Some("x86_64-pc-windows-msvc"), None)
             .admit()
-            .is_err()
+            .is_ok()
+    );
+    assert!(
+        identity(Some("x86_64-w64-windows-gnu"), None)
+            .admit()
+            .is_ok()
     );
     assert!(identity(Some("i686-pc-linux-gnu"), None).admit().is_err());
     assert!(

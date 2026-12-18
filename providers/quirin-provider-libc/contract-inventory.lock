@@ -1039,7 +1039,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "7ac4de3282f9d89609debb08440fbc8c735383fe766997bab5c81da512e01caa"
+      "sha256": "f9ed3d28e849171222069afd44eb8fb5c7ff4f151accd038698066c09e2db3e2"
     },
     "libc/stdio.qv": {
       "clause_count": 81,
@@ -1604,7 +1604,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "92558bd3cb7030f5f0a3f31f84c34eda5c0ce274877cdca07febe708bf9cf580"
+      "sha256": "b4bfef92ff63e8fe2d6c2aa7c0916e5454117bc100e00e275c7a47472210afd6"
     },
     "libc/string.qv": {
       "clause_count": 107,
@@ -2898,7 +2898,174 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "403a9d99859675f5d876b0bdec4a750ca057bb0a638ccb927c05674662204eac"
+      "sha256": "9bdc2d2a5ca58f1d7ef65238f662bc19577fc1051c84f5b40899c20dcc232b2b"
+    },
+    "libc/win32/win32_handles.qv": {
+      "clause_count": 48,
+      "declaration_count": 11,
+      "declarations": [
+        {
+          "clauses": 4,
+          "name": "CloseHandle",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": true
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "LocalFree",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": true
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "HeapAlloc",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "HeapFree",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              {
+                "released": {
+                  "nullable": true
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "EvtClose",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": true
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "PdhCloseQuery",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": true
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "RegCloseKey",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": true
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "CloseEventLog",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": true
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "GetLastError",
+          "resource_mode": {
+            "parameters": [],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "SetLastError",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "WaitForSingleObject",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "f7da7d72c6b1e1a47a17b29c20d87e64210e98f538d665909485c36bf441bac8"
     },
     "libc/zero_filled.qv": {
       "clause_count": 2,
@@ -2938,7 +3105,8 @@
     "libc/sys_stat.qv",
     "libc/threads.qv",
     "libc/time.qv",
-    "libc/unistd.qv"
+    "libc/unistd.qv",
+    "libc/win32/win32_handles.qv"
   ],
   "schema_version": 2
 }

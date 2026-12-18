@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit `in_winevtlog` Windows-only plugin external-linkage helpers
+// (`plugins/in_winevtlog/winevtlog.h`, `winevtlog.c`) — resource-projection
+// vocabulary version 1 (`resource_view`). Every declaration is scoped with
+// `[[quant #platform Windows]]`.
+
+[[quant #platform Windows]]
+extern fn winevtlog_open(channel: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(channel);
+    ensures normal resource_return_owned(nullable);
+};
+
+[[quant #platform Windows]]
+extern fn winevtlog_close(ch: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ch, nullable);
+    ensures normal resource_return_none();
+};
+
+[[quant #platform Windows]]
+extern fn winevtlog_open_all(channels: ptr<const, u8>, ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(channels);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_owned(nullable);
+};
+
+[[quant #platform Windows]]
+extern fn winevtlog_close_all(list: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(list, nullable);
+    ensures normal resource_return_none();
+};
+
+[[quant #platform Windows]]
+extern fn winevtlog_read(ch: ptr<mut, u8>, ctx: ptr<mut, u8>, out_read: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(out_read);
+    ensures normal resource_return_none();
+};
+
+[[quant #platform Windows]]
+extern fn winevtlog_sqlite_load(ch: ptr<mut, u8>, ctx: ptr<mut, u8>, db: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(db);
+    ensures normal resource_return_none();
+};
+
+[[quant #platform Windows]]
+extern fn winevtlog_sqlite_save(ch: ptr<mut, u8>, ctx: ptr<mut, u8>, db: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(db);
+    ensures normal resource_return_none();
+};
+
+[[quant #platform Windows]]
+extern fn winevtlog_try_reconnect(ch: ptr<mut, u8>, ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+[[quant #platform Windows]]
+extern fn winevtlog_event_template_cache_destroy(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

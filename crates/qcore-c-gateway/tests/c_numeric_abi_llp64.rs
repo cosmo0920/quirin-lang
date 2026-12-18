@@ -95,7 +95,8 @@ fn plain_long_is_refused_under_an_llp64_clang() {
     let model = c_numeric::default_target_model().expect("the wrapper's model");
     assert_eq!(model.data_model(), c_numeric::DataModel::Llp64);
     assert!(!c_numeric::plain_long_is_lp64());
-    // Plain `long`, in any spelling, is unreadable: never the LP64 reading.
+    // Plain `long`, in any spelling, is 32-bit under LLP64: never the LP64
+    // 64-bit `usize` reading (so `usize` disagrees on parameter type).
     for declaration in [
         "void k_len(unsigned long size);",
         "void k_len(long unsigned int size);",
@@ -103,7 +104,7 @@ fn plain_long_is_refused_under_an_llp64_clang() {
     ] {
         assert_eq!(
             outcome(declaration),
-            AbiOutcome::Withdrawn(AbiRefusal::UnreadableDeclaration),
+            AbiOutcome::Withdrawn(AbiRefusal::ParameterTypeDisagreement),
             "{declaration}"
         );
     }
