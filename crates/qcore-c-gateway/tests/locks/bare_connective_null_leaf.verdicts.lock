@@ -2,7 +2,7 @@
   "cases": {
     "control_01_or_non_null_leaks": {
       "contracts": "resource_kinds_generic",
-      "contracts_sha256": "1d166e0a70ca6020e77b6b961a279765c238e4f4cc03f0e7fe9e868b58ccd741",
+      "contracts_sha256": "3f8875d63e5e4f2c0a40b311598965148fa676636c8274fdb51509e2cf8cf13b",
       "diagnostics": [
         "leak"
       ],
@@ -13,7 +13,7 @@
     },
     "control_02_false_edge_leaks": {
       "contracts": "resource_kinds_generic",
-      "contracts_sha256": "1d166e0a70ca6020e77b6b961a279765c238e4f4cc03f0e7fe9e868b58ccd741",
+      "contracts_sha256": "3f8875d63e5e4f2c0a40b311598965148fa676636c8274fdb51509e2cf8cf13b",
       "diagnostics": [
         "leak"
       ],
@@ -24,7 +24,7 @@
     },
     "control_03_assignment_older_route": {
       "contracts": "resource_kinds_generic",
-      "contracts_sha256": "1d166e0a70ca6020e77b6b961a279765c238e4f4cc03f0e7fe9e868b58ccd741",
+      "contracts_sha256": "3f8875d63e5e4f2c0a40b311598965148fa676636c8274fdb51509e2cf8cf13b",
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
@@ -33,7 +33,7 @@
     },
     "control_04_increment_older_route": {
       "contracts": "resource_kinds_generic",
-      "contracts_sha256": "1d166e0a70ca6020e77b6b961a279765c238e4f4cc03f0e7fe9e868b58ccd741",
+      "contracts_sha256": "3f8875d63e5e4f2c0a40b311598965148fa676636c8274fdb51509e2cf8cf13b",
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
@@ -42,7 +42,7 @@
     },
     "control_05_no_null_leaf": {
       "contracts": "resource_kinds_generic",
-      "contracts_sha256": "1d166e0a70ca6020e77b6b961a279765c238e4f4cc03f0e7fe9e868b58ccd741",
+      "contracts_sha256": "3f8875d63e5e4f2c0a40b311598965148fa676636c8274fdb51509e2cf8cf13b",
       "diagnostics": [
         "leak"
       ],
@@ -53,7 +53,7 @@
     },
     "control_06_call_bearing_refused": {
       "contracts": "resource_kinds_generic",
-      "contracts_sha256": "1d166e0a70ca6020e77b6b961a279765c238e4f4cc03f0e7fe9e868b58ccd741",
+      "contracts_sha256": "3f8875d63e5e4f2c0a40b311598965148fa676636c8274fdb51509e2cf8cf13b",
       "diagnostics": [
         "unsupported:call to uncontracted function `opaque` in branch condition"
       ],
@@ -64,7 +64,7 @@
     },
     "control_07_single_null_test": {
       "contracts": "resource_kinds_generic",
-      "contracts_sha256": "1d166e0a70ca6020e77b6b961a279765c238e4f4cc03f0e7fe9e868b58ccd741",
+      "contracts_sha256": "3f8875d63e5e4f2c0a40b311598965148fa676636c8274fdb51509e2cf8cf13b",
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
@@ -73,7 +73,7 @@
     },
     "refined_01_and_null_left": {
       "contracts": "resource_kinds_generic",
-      "contracts_sha256": "1d166e0a70ca6020e77b6b961a279765c238e4f4cc03f0e7fe9e868b58ccd741",
+      "contracts_sha256": "3f8875d63e5e4f2c0a40b311598965148fa676636c8274fdb51509e2cf8cf13b",
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
@@ -82,7 +82,7 @@
     },
     "refined_02_and_null_right": {
       "contracts": "resource_kinds_generic",
-      "contracts_sha256": "1d166e0a70ca6020e77b6b961a279765c238e4f4cc03f0e7fe9e868b58ccd741",
+      "contracts_sha256": "3f8875d63e5e4f2c0a40b311598965148fa676636c8274fdb51509e2cf8cf13b",
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
@@ -91,7 +91,7 @@
     },
     "refined_03_and_null_comparison": {
       "contracts": "resource_kinds_generic",
-      "contracts_sha256": "1d166e0a70ca6020e77b6b961a279765c238e4f4cc03f0e7fe9e868b58ccd741",
+      "contracts_sha256": "3f8875d63e5e4f2c0a40b311598965148fa676636c8274fdb51509e2cf8cf13b",
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
@@ -100,7 +100,7 @@
     },
     "refined_04_conditional_of_null_tests": {
       "contracts": "resource_kinds_generic",
-      "contracts_sha256": "1d166e0a70ca6020e77b6b961a279765c238e4f4cc03f0e7fe9e868b58ccd741",
+      "contracts_sha256": "3f8875d63e5e4f2c0a40b311598965148fa676636c8274fdb51509e2cf8cf13b",
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
@@ -109,7 +109,7 @@
     },
     "refined_05_negated_or": {
       "contracts": "resource_kinds_generic",
-      "contracts_sha256": "1d166e0a70ca6020e77b6b961a279765c238e4f4cc03f0e7fe9e868b58ccd741",
+      "contracts_sha256": "3f8875d63e5e4f2c0a40b311598965148fa676636c8274fdb51509e2cf8cf13b",
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
@@ -118,7 +118,7 @@
     },
     "refined_06_beside_a_neutral_comparison": {
       "contracts": "resource_kinds_generic",
-      "contracts_sha256": "1d166e0a70ca6020e77b6b961a279765c238e4f4cc03f0e7fe9e868b58ccd741",
+      "contracts_sha256": "3f8875d63e5e4f2c0a40b311598965148fa676636c8274fdb51509e2cf8cf13b",
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
