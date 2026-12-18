@@ -2,7 +2,7 @@
   "cases": {
     "do_alias_release": {
       "contracts": "resource_kinds_generic",
-      "contracts_sha256": "929bd51f5d213d1019982a60e256070c95aba00e47c6ccca39dd150bd8bced2e",
+      "contracts_sha256": "21180a5d40ba872c936a2f9635109fa3b38b26212b00015286375461ff7234b0",
       "diagnostics": [
         "DoubleRelease { acquisition_line: 2 }@2"
       ],
@@ -13,7 +13,7 @@
     },
     "do_conditional_store": {
       "contracts": "resource_kinds_generic",
-      "contracts_sha256": "929bd51f5d213d1019982a60e256070c95aba00e47c6ccca39dd150bd8bced2e",
+      "contracts_sha256": "21180a5d40ba872c936a2f9635109fa3b38b26212b00015286375461ff7234b0",
       "diagnostics": [
         "DoubleRelease { acquisition_line: 2 }@2"
       ],
@@ -24,7 +24,7 @@
     },
     "do_guarded_store": {
       "contracts": "resource_kinds_generic",
-      "contracts_sha256": "929bd51f5d213d1019982a60e256070c95aba00e47c6ccca39dd150bd8bced2e",
+      "contracts_sha256": "21180a5d40ba872c936a2f9635109fa3b38b26212b00015286375461ff7234b0",
       "diagnostics": [],
       "entry": "subject",
       "rule_citation": null,
@@ -33,7 +33,7 @@
     },
     "do_no_store": {
       "contracts": "resource_kinds_generic",
-      "contracts_sha256": "929bd51f5d213d1019982a60e256070c95aba00e47c6ccca39dd150bd8bced2e",
+      "contracts_sha256": "21180a5d40ba872c936a2f9635109fa3b38b26212b00015286375461ff7234b0",
       "diagnostics": [
         "DoubleRelease { acquisition_line: 2 }@2"
       ],
@@ -44,7 +44,7 @@
     },
     "do_non_null_contract_store": {
       "contracts": "resource_kinds_generic",
-      "contracts_sha256": "929bd51f5d213d1019982a60e256070c95aba00e47c6ccca39dd150bd8bced2e",
+      "contracts_sha256": "21180a5d40ba872c936a2f9635109fa3b38b26212b00015286375461ff7234b0",
       "diagnostics": [
         "UnknownAlias { variable: \"h\" }@2",
         "Unsupported { description: \"nullable resource `h` used by a non-null contract\" }@2"
@@ -56,7 +56,7 @@
     },
     "do_non_null_no_store": {
       "contracts": "resource_kinds_generic",
-      "contracts_sha256": "929bd51f5d213d1019982a60e256070c95aba00e47c6ccca39dd150bd8bced2e",
+      "contracts_sha256": "21180a5d40ba872c936a2f9635109fa3b38b26212b00015286375461ff7234b0",
       "diagnostics": [
         "DoubleRelease { acquisition_line: 2 }@2"
       ],
@@ -67,7 +67,7 @@
     },
     "do_untested_store": {
       "contracts": "resource_kinds_generic",
-      "contracts_sha256": "929bd51f5d213d1019982a60e256070c95aba00e47c6ccca39dd150bd8bced2e",
+      "contracts_sha256": "21180a5d40ba872c936a2f9635109fa3b38b26212b00015286375461ff7234b0",
       "diagnostics": [],
       "entry": "subject",
       "rule_citation": null,
@@ -76,7 +76,7 @@
     },
     "for_guarded_store": {
       "contracts": "resource_kinds_generic",
-      "contracts_sha256": "929bd51f5d213d1019982a60e256070c95aba00e47c6ccca39dd150bd8bced2e",
+      "contracts_sha256": "21180a5d40ba872c936a2f9635109fa3b38b26212b00015286375461ff7234b0",
       "diagnostics": [
         "Leak { acquisition_line: 2 }@0"
       ],
@@ -87,7 +87,7 @@
     },
     "for_guarded_store_then_release": {
       "contracts": "resource_kinds_generic",
-      "contracts_sha256": "929bd51f5d213d1019982a60e256070c95aba00e47c6ccca39dd150bd8bced2e",
+      "contracts_sha256": "21180a5d40ba872c936a2f9635109fa3b38b26212b00015286375461ff7234b0",
       "diagnostics": [],
       "entry": "subject",
       "rule_citation": null,
@@ -96,7 +96,7 @@
     },
     "for_no_store": {
       "contracts": "resource_kinds_generic",
-      "contracts_sha256": "929bd51f5d213d1019982a60e256070c95aba00e47c6ccca39dd150bd8bced2e",
+      "contracts_sha256": "21180a5d40ba872c936a2f9635109fa3b38b26212b00015286375461ff7234b0",
       "diagnostics": [
         "DoubleRelease { acquisition_line: 2 }@2",
         "Leak { acquisition_line: 2 }@0"
@@ -108,7 +108,7 @@
     },
     "for_store_then_alias_release": {
       "contracts": "resource_kinds_generic",
-      "contracts_sha256": "929bd51f5d213d1019982a60e256070c95aba00e47c6ccca39dd150bd8bced2e",
+      "contracts_sha256": "21180a5d40ba872c936a2f9635109fa3b38b26212b00015286375461ff7234b0",
       "diagnostics": [
         "DoubleRelease { acquisition_line: 2 }@2"
       ],
@@ -119,7 +119,7 @@
     },
     "for_untested_store": {
       "contracts": "resource_kinds_generic",
-      "contracts_sha256": "929bd51f5d213d1019982a60e256070c95aba00e47c6ccca39dd150bd8bced2e",
+      "contracts_sha256": "21180a5d40ba872c936a2f9635109fa3b38b26212b00015286375461ff7234b0",
       "diagnostics": [
         "Leak { acquisition_line: 2 }@0"
       ],
@@ -130,7 +130,7 @@
     },
     "for_untested_store_then_release": {
       "contracts": "resource_kinds_generic",
-      "contracts_sha256": "929bd51f5d213d1019982a60e256070c95aba00e47c6ccca39dd150bd8bced2e",
+      "contracts_sha256": "21180a5d40ba872c936a2f9635109fa3b38b26212b00015286375461ff7234b0",
       "diagnostics": [],
       "entry": "subject",
       "rule_citation": null,
@@ -139,7 +139,7 @@
     },
     "straight_line_store": {
       "contracts": "resource_kinds_generic",
-      "contracts_sha256": "929bd51f5d213d1019982a60e256070c95aba00e47c6ccca39dd150bd8bced2e",
+      "contracts_sha256": "21180a5d40ba872c936a2f9635109fa3b38b26212b00015286375461ff7234b0",
       "diagnostics": [],
       "entry": "subject",
       "rule_citation": null,
@@ -148,7 +148,7 @@
     },
     "while_tested_store": {
       "contracts": "resource_kinds_generic",
-      "contracts_sha256": "929bd51f5d213d1019982a60e256070c95aba00e47c6ccca39dd150bd8bced2e",
+      "contracts_sha256": "21180a5d40ba872c936a2f9635109fa3b38b26212b00015286375461ff7234b0",
       "diagnostics": [],
       "entry": "subject",
       "rule_citation": null,
@@ -157,7 +157,7 @@
     },
     "while_truth_store": {
       "contracts": "resource_kinds_generic",
-      "contracts_sha256": "929bd51f5d213d1019982a60e256070c95aba00e47c6ccca39dd150bd8bced2e",
+      "contracts_sha256": "21180a5d40ba872c936a2f9635109fa3b38b26212b00015286375461ff7234b0",
       "diagnostics": [],
       "entry": "subject",
       "rule_citation": null,

@@ -2,7 +2,7 @@
   "cases": {
     "flag_break_leak": {
       "contracts": "resource_kinds_generic",
-      "contracts_sha256": "929bd51f5d213d1019982a60e256070c95aba00e47c6ccca39dd150bd8bced2e",
+      "contracts_sha256": "21180a5d40ba872c936a2f9635109fa3b38b26212b00015286375461ff7234b0",
       "diagnostics": [
         "Leak { acquisition_line: 2 }@0",
         "Leak { acquisition_line: 2 }@2"
@@ -14,7 +14,7 @@
     },
     "for_member_store": {
       "contracts": "resource_kinds_generic",
-      "contracts_sha256": "929bd51f5d213d1019982a60e256070c95aba00e47c6ccca39dd150bd8bced2e",
+      "contracts_sha256": "21180a5d40ba872c936a2f9635109fa3b38b26212b00015286375461ff7234b0",
       "diagnostics": [
         "Unsupported { description: \"indirect memory access is outside the resource projection\" }@2"
       ],
@@ -25,7 +25,7 @@
     },
     "for_member_store_flag_break": {
       "contracts": "resource_kinds_generic",
-      "contracts_sha256": "929bd51f5d213d1019982a60e256070c95aba00e47c6ccca39dd150bd8bced2e",
+      "contracts_sha256": "21180a5d40ba872c936a2f9635109fa3b38b26212b00015286375461ff7234b0",
       "diagnostics": [
         "Unsupported { description: \"indirect memory access is outside the resource projection\" }@2"
       ],
@@ -36,7 +36,7 @@
     },
     "for_member_store_flag_break_release": {
       "contracts": "resource_kinds_generic",
-      "contracts_sha256": "929bd51f5d213d1019982a60e256070c95aba00e47c6ccca39dd150bd8bced2e",
+      "contracts_sha256": "21180a5d40ba872c936a2f9635109fa3b38b26212b00015286375461ff7234b0",
       "diagnostics": [
         "Unsupported { description: \"indirect memory access is outside the resource projection\" }@2"
       ],
@@ -47,7 +47,7 @@
     },
     "for_pointer_member_store": {
       "contracts": "resource_kinds_generic",
-      "contracts_sha256": "929bd51f5d213d1019982a60e256070c95aba00e47c6ccca39dd150bd8bced2e",
+      "contracts_sha256": "21180a5d40ba872c936a2f9635109fa3b38b26212b00015286375461ff7234b0",
       "diagnostics": [
         "Unsupported { description: \"indirect memory access is outside the resource projection\" }@2"
       ],
@@ -58,7 +58,7 @@
     },
     "nonzero_counter_release": {
       "contracts": "resource_kinds_generic",
-      "contracts_sha256": "929bd51f5d213d1019982a60e256070c95aba00e47c6ccca39dd150bd8bced2e",
+      "contracts_sha256": "21180a5d40ba872c936a2f9635109fa3b38b26212b00015286375461ff7234b0",
       "diagnostics": [],
       "entry": "subject",
       "rule_citation": null,
