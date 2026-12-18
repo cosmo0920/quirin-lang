@@ -184,7 +184,16 @@ class SummaryTest(unittest.TestCase):
     def test_recorded_transcripts_are_never_counted_as_executed(self):
         derived = summary.summarize(ROOT)
         sanitized = derived["stage_histogram"]["native_sanitized"]
-        self.assertIn("recorded_not_gated", sanitized)
+        mapped = [case for case in load_manifest()["cases"] if case["mapping_status"] == "mapped"]
+        for status in ("executed", "recorded_not_gated"):
+            self.assertEqual(
+                sanitized.get(status, 0),
+                sum(case["stages"]["native_sanitized"]["status"] == status for case in mapped),
+            )
+        # Card CONF-02 (CONF-CT-SANITIZED-GATING) moved the last five
+        # transcript-only cases into the harness gate; the status stays in the
+        # vocabulary, and a reappearance is a deliberate edit seen here.
+        self.assertNotIn("recorded_not_gated", sanitized)
         self.assertEqual(
             derived["observation_counts"].get("native_sanitized"),
             sum(
@@ -199,11 +208,13 @@ class SummaryTest(unittest.TestCase):
     def test_a_promoted_status_is_reported_as_drift(self):
         manifest = load_manifest()
         for case in manifest["cases"]:
-            if case["id"] == "CT50":
+            # Card CONF-02 gated CT50's sanitized run for real, so the promotion
+            # is now staged on CT04, a refusal whose stage is still unassessed.
+            if case["id"] == "CT04":
                 case["stages"]["native_sanitized"] = {
                     "status": "executed",
                     "executor": "compiler/tests/ct_corpus.rs::run_native_task_scenarios",
-                    "artifact": "compiler/tests/fixtures/ct/CT50/case.qr",
+                    "artifact": "compiler/tests/fixtures/ct/CT04/case.qr",
                     "observations": 1,
                     "host_gate": ["linux"],
                 }

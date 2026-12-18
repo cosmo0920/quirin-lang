@@ -15,13 +15,18 @@
     "elaborate",
     "task_lowering",
     "task_ledger_check",
+    "task_reference_execution",
+    "c_emission",
+    "native_execution",
+    "native_sanitized",
     "proof"
   ],
+  "evidence_target": "linux",
   "positive_control": {
     "source": "joined_sibling.qr",
     "evidence_target": "linux",
     "expected_i32": 42,
     "joined_children": 2
   },
-  "notes": "Actual source spawn/join/? syntax replaces the sequential ownership analogy. The second dynamic create failure edge would propagate SpawnError while the first handle is outstanding; source task checking rejects its attempted scope exit as ScopeBusy. The separately named control joins the first task before the second spawn and is accepted, with two explicitly joined reference children and result 42 on Linux. Other hosts check that this valid control reaches only the explicit Linux target gate. The rejected case has no emitted/native execution and claims no resource capture, handler recovery or automatic join behavior."
+  "notes": "Actual source spawn/join/? syntax replaces the sequential ownership analogy. The second dynamic create failure edge would propagate SpawnError while the first handle is outstanding; source task checking rejects its attempted scope exit as ScopeBusy. The separately named control joins the first task before the second spawn and is accepted, with two explicitly joined reference children and result 42; since card CONF-02 (T00.2) the harness also emits its C, runs it natively with stdout compared byte for byte against the reference, and reruns it under ASan/UBSan/LSan on Linux. These stages are credited to the control's own artifact. The rejected case itself has no emitted/native execution and claims no resource capture, handler recovery or automatic join behavior."
 }

@@ -351,7 +351,14 @@
           ]
         },
         "native_sanitized": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_corpus.rs::run_native_owned_transfer",
+          "artifact": "compiler/tests/fixtures/ct/CT01/case.qr",
+          "observations": 1,
+          "host_gate": [
+            "linux",
+            "macos"
+          ]
         },
         "legacy_c_twin": {
           "status": "not_applicable"
@@ -376,7 +383,7 @@
       "mapping_status": "mapped",
       "route": "task",
       "source_fixture": "compiler/tests/fixtures/ct/CT02/case.qr",
-      "semantic_profile": "ScopedOwnedTasksV1: actual own<Buffer> affine move/return with root allocation, immutable i32 payload and payload-free errors. The parent read after successful move rejects at Q600; CT01 supplies the accepted native control. Failed creation retains the original parent binding. Loans, general owned graphs, owned errors and native runtime refinement proofs remain open.",
+      "semantic_profile": "ScopedOwnedTasksV1: actual own<Buffer> affine move/return with root allocation, immutable i32 payload and payload-free errors. The parent read after successful move rejects at Q600; its harness-run positive control read_before_move.qr reads the same buffer before the move capture and is accepted, executed through reference, threaded emission, native and sanitized stages on the control's own artifact (card CONF-02, T00.1); CT01 is the corresponding joined-return case. Failed creation retains the original parent binding. Loans, general owned graphs, owned errors and native runtime refinement proofs remain open.",
       "harness_verdict_mode": "reject",
       "stages": {
         "parse": {
@@ -428,19 +435,50 @@
           "status": "not_applicable"
         },
         "task_reference_execution": {
-          "status": "not_applicable"
+          "status": "executed",
+          "executor": "compiler/tests/ct_corpus.rs::run_positive_control",
+          "artifact": "compiler/tests/fixtures/ct/CT02/read_before_move.qr",
+          "observations": 1,
+          "host_gate": [
+            "linux",
+            "macos",
+            "windows"
+          ]
         },
         "mutex_reference_execution": {
           "status": "not_applicable"
         },
         "c_emission": {
-          "status": "not_applicable"
+          "status": "executed",
+          "executor": "compiler/tests/ct_corpus.rs::run_positive_control",
+          "artifact": "compiler/tests/fixtures/ct/CT02/read_before_move.qr",
+          "observations": 1,
+          "host_gate": [
+            "linux",
+            "macos",
+            "windows"
+          ]
         },
         "native_execution": {
-          "status": "not_applicable"
+          "status": "executed",
+          "executor": "compiler/tests/ct_corpus.rs::run_positive_control",
+          "artifact": "compiler/tests/fixtures/ct/CT02/read_before_move.qr",
+          "observations": 1,
+          "host_gate": [
+            "linux",
+            "macos",
+            "windows"
+          ]
         },
         "native_sanitized": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_corpus.rs::run_positive_control",
+          "artifact": "compiler/tests/fixtures/ct/CT02/read_before_move.qr",
+          "observations": 1,
+          "host_gate": [
+            "linux",
+            "macos"
+          ]
         },
         "legacy_c_twin": {
           "status": "not_applicable"
@@ -454,7 +492,8 @@
         "atomic_publication_check": {
           "status": "not_applicable"
         }
-      }
+      },
+      "evidence_target": "linux"
     },
     {
       "id": "CT03",
@@ -1418,7 +1457,14 @@
           ]
         },
         "native_sanitized": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_corpus.rs::run_native_owned_transfer",
+          "artifact": "compiler/tests/fixtures/ct/CT12/case.qr",
+          "observations": 2,
+          "host_gate": [
+            "linux",
+            "macos"
+          ]
         },
         "legacy_c_twin": {
           "status": "not_applicable"
@@ -1531,7 +1577,14 @@
           ]
         },
         "native_sanitized": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_corpus.rs::run_native_create_recovery",
+          "artifact": "compiler/tests/fixtures/ct/CT13/case.qr",
+          "observations": 3,
+          "host_gate": [
+            "linux",
+            "macos"
+          ]
         },
         "legacy_c_twin": {
           "status": "not_applicable"
@@ -1644,8 +1697,14 @@
           ]
         },
         "native_sanitized": {
-          "status": "recorded_not_gated",
-          "record": "docs/reports/w6-completed-child-custody/README.md"
+          "status": "executed",
+          "executor": "compiler/tests/ct_corpus.rs::run_native_task_scenarios",
+          "artifact": "compiler/tests/fixtures/ct/CT14/case.qr",
+          "observations": 1,
+          "host_gate": [
+            "linux",
+            "macos"
+          ]
         },
         "legacy_c_twin": {
           "status": "not_applicable"
@@ -1758,7 +1817,14 @@
           ]
         },
         "native_sanitized": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_corpus.rs::run_native_join_failure",
+          "artifact": "compiler/tests/fixtures/ct/CT15/case.qr",
+          "observations": 2,
+          "host_gate": [
+            "linux",
+            "macos"
+          ]
         },
         "legacy_c_twin": {
           "status": "not_applicable"
@@ -1871,8 +1937,14 @@
           ]
         },
         "native_sanitized": {
-          "status": "recorded_not_gated",
-          "record": "docs/reports/w6-worker-allocation/README.md"
+          "status": "executed",
+          "executor": "compiler/tests/ct_corpus.rs::run_native_task_scenarios",
+          "artifact": "compiler/tests/fixtures/ct/CT16/case.qr",
+          "observations": 4,
+          "host_gate": [
+            "linux",
+            "macos"
+          ]
         },
         "legacy_c_twin": {
           "status": "not_applicable"
@@ -2153,19 +2225,50 @@
           "status": "not_applicable"
         },
         "task_reference_execution": {
-          "status": "not_applicable"
+          "status": "executed",
+          "executor": "compiler/tests/ct_corpus.rs::run_positive_control",
+          "artifact": "compiler/tests/fixtures/ct/CT19/joined_sibling.qr",
+          "observations": 1,
+          "host_gate": [
+            "linux",
+            "macos",
+            "windows"
+          ]
         },
         "mutex_reference_execution": {
           "status": "not_applicable"
         },
         "c_emission": {
-          "status": "not_applicable"
+          "status": "executed",
+          "executor": "compiler/tests/ct_corpus.rs::run_positive_control",
+          "artifact": "compiler/tests/fixtures/ct/CT19/joined_sibling.qr",
+          "observations": 1,
+          "host_gate": [
+            "linux",
+            "macos",
+            "windows"
+          ]
         },
         "native_execution": {
-          "status": "not_applicable"
+          "status": "executed",
+          "executor": "compiler/tests/ct_corpus.rs::run_positive_control",
+          "artifact": "compiler/tests/fixtures/ct/CT19/joined_sibling.qr",
+          "observations": 1,
+          "host_gate": [
+            "linux",
+            "macos",
+            "windows"
+          ]
         },
         "native_sanitized": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_corpus.rs::run_positive_control",
+          "artifact": "compiler/tests/fixtures/ct/CT19/joined_sibling.qr",
+          "observations": 1,
+          "host_gate": [
+            "linux",
+            "macos"
+          ]
         },
         "legacy_c_twin": {
           "status": "not_applicable"
@@ -2179,7 +2282,8 @@
         "atomic_publication_check": {
           "status": "not_applicable"
         }
-      }
+      },
+      "evidence_target": "linux"
     },
     {
       "id": "CT20",
@@ -2277,8 +2381,14 @@
           ]
         },
         "native_sanitized": {
-          "status": "recorded_not_gated",
-          "record": "docs/reports/w6-handler-rethrow/README.md"
+          "status": "executed",
+          "executor": "compiler/tests/ct_corpus.rs::run_native_task_scenarios",
+          "artifact": "compiler/tests/fixtures/ct/CT20/case.qr",
+          "observations": 4,
+          "host_gate": [
+            "linux",
+            "macos"
+          ]
         },
         "legacy_c_twin": {
           "status": "not_applicable"
@@ -3926,8 +4036,14 @@
           ]
         },
         "native_sanitized": {
-          "status": "recorded_not_gated",
-          "record": "docs/reports/w6-completed-child-custody/README.md"
+          "status": "executed",
+          "executor": "compiler/tests/ct_corpus.rs::run_native_task_scenarios",
+          "artifact": "compiler/tests/fixtures/ct/CT37/case.qr",
+          "observations": 1,
+          "host_gate": [
+            "linux",
+            "macos"
+          ]
         },
         "legacy_c_twin": {
           "status": "not_applicable"
@@ -5166,8 +5282,13 @@
           ]
         },
         "native_sanitized": {
-          "status": "recorded_not_gated",
-          "record": "docs/reports/w6-reused-address/README.md"
+          "status": "executed",
+          "executor": "compiler/tests/ct_corpus.rs::run_native_task_scenarios",
+          "artifact": "compiler/tests/fixtures/ct/CT50/case.qr",
+          "observations": 1,
+          "host_gate": [
+            "linux"
+          ]
         },
         "legacy_c_twin": {
           "status": "not_applicable"

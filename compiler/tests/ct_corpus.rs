@@ -559,6 +559,17 @@ const EPOCH_FIGURE_CASES: &[&str] = &["CT35", "CT36"];
 /// The heap witness carries the same weight in both — a second allocation would
 /// make "two parties, one object" false without changing a single trace line.
 const HEAP_SCENARIO_CASES: &[&str] = &["CT03", "CT07", "CT17"];
+/// Task-route rejections that carry a harness-run positive control: the
+/// nearest admitted program, compiled, referenced, emitted, run natively and
+/// run under the sanitizers by `run_positive_control` (case, control source,
+/// joined children). CT19's joined-sibling control predates card `CONF-02`;
+/// CT02's read-before-move control is that card's T00.1 repair, replacing the
+/// narrative "CT01 supplies the control" (T00 finding O5) with a control the
+/// harness runs beside the refusal it pairs with.
+const POSITIVE_CONTROL_CASES: &[(&str, &str, usize)] = &[
+    ("CT02", "read_before_move.qr", 1),
+    ("CT19", "joined_sibling.qr", 2),
+];
 const TOTAL_CASES: usize = 50;
 
 /// Manifest schema 2 (card T00-CT-SCHEMA, tasks T00.1-T00.9). Schema 1's `cfg`
@@ -722,6 +733,10 @@ const RUNNER_REGISTRY: &[&str] = &[
     // Card `CT34-SANITIZED`: the one runner that executes a stage on a control
     // rather than on the case's own fixture.
     "compiler/tests/ct_corpus.rs::run_mutex_controls",
+    // Card `CONF-02` (T00.1/T00.2): the task-route rejection's positive
+    // control runner, which executes the reference, emission, native and
+    // sanitized stages on the control's own artifact, never the refused case's.
+    "compiler/tests/ct_corpus.rs::run_positive_control",
     // Card `CT-CTWIN-LANE` (wave 35): the declared-crossing runner. It asserts
     // the admitted crossing's whole lowered shape — the spawn/join edge, the
     // child's own lock, and the complete guarded-reach vector rebuilt from the
@@ -834,11 +849,24 @@ const SANITIZED_GATED_CASES: &[&str] = &[
     // moves is evidence about one case's artifact, never conformance
     // (constraint 23).
     "CT03", "CT07", "CT09", "CT17", "CT22", "CT25", "CT26", "CT34", "CT46", "CT49",
+    // Card `CONF-02` (CONF-CT-SANITIZED-GATING): the four task-route native
+    // runners (`run_native_owned_transfer`, `run_native_create_recovery`,
+    // `run_native_join_failure`, `run_native_task_scenarios`) now compile every
+    // native observation a second time under ASan/UBSan (LSan on Linux) and
+    // require the sanitized run to reproduce the ordinary run byte for byte
+    // (`native_task_run`). CT14/CT16/CT20/CT37/CT50 leave the transcript set;
+    // CT01/CT12/CT13/CT15 had no sanitizer evidence at all. CT02 and CT19 are
+    // rejections whose sanitized claim is their harness-run positive control
+    // (`run_positive_control`), on the control's own artifact.
+    "CT01", "CT02", "CT12", "CT13", "CT14", "CT15", "CT16", "CT19", "CT20", "CT37", "CT50",
 ];
 /// Cases whose sanitizer evidence is an archived transcript that no workspace
 /// test re-runs. They must read `recorded_not_gated` with a `record` pointer,
-/// never `executed`.
-const SANITIZER_TRANSCRIPT_CASES: &[&str] = &["CT14", "CT16", "CT20", "CT37", "CT50"];
+/// never `executed`. Empty since card `CONF-02`: the five former members
+/// (CT14, CT16, CT20, CT37, CT50) are re-run by the harness and joined
+/// `SANITIZED_GATED_CASES`. The set and the vocabulary entry stay, so a future
+/// transcript-only claim still has exactly one legal spelling.
+const SANITIZER_TRANSCRIPT_CASES: &[&str] = &[];
 /// Depth rank per stage: the deepest executed stage of a case is the one with
 /// the greatest rank. Ranks are shared across routes so a task-route ledger
 /// check and a mutex-route invariant check sit at the same depth.
@@ -986,6 +1014,13 @@ struct ExpectedCase {
     native_owned_transfer: Option<NativeOwnedTransfer>,
     #[serde(default)]
     positive_control: Option<PositiveControl>,
+    /// Card `CONF-02` (T00.8): every file outside the case directory that a
+    /// fixture reaches through a quoted `#include`, transitively, as a
+    /// repository-relative path. The harness recomputes the set from the
+    /// fixture bytes and refuses any difference, so a shim cannot pull in an
+    /// undeclared adapter from elsewhere in the tree.
+    #[serde(default)]
+    transitive_inputs: Vec<String>,
     #[serde(default)]
     native_task_scenarios: Option<NativeTaskScenarios>,
     #[serde(default)]
@@ -1972,6 +2007,15 @@ fn derive_stage_plan(
     } else {
         deep_gate.clone()
     };
+    // Every sanitized compile-and-run in this harness is Unix-only: a runner
+    // that executes natively on Windows does so without sanitizers (card
+    // `CONF-02`'s `native_task_run`), so the sanitized stage's host gate is the
+    // native gate without Windows.
+    let sanitized_gate: Vec<&str> = native_gate
+        .iter()
+        .copied()
+        .filter(|host| *host != "windows")
+        .collect();
 
     let refused = !observed_codes.is_empty();
     let refused_before_lowering = refused
@@ -2166,11 +2210,27 @@ fn derive_stage_plan(
             StagePlan::executed(control_runner, 1, Some(unix)).on(artifact),
         );
     }
+    // Card `CONF-02` (T00.1/T00.2). A task-route rejection's own fixture emits
+    // nothing; its positive control does, and `run_positive_control` executes
+    // the reference, emission, native and sanitized stages on that control's
+    // own file — credited there, never to the refused case's artifact.
+    let positive_control_runner = "compiler/tests/ct_corpus.rs::run_positive_control";
+    if let Some(control) = &expected.positive_control {
+        let artifact = format!("compiler/tests/fixtures/ct/{case_id}/{}", control.source);
+        let reference = reference.expect("the task route has a reference-execution stage");
+        for stage in [reference, "c_emission", "native_execution"] {
+            plan.insert(
+                stage,
+                StagePlan::executed(positive_control_runner, 1, Some(all_three.clone()))
+                    .on(artifact.clone()),
+            );
+        }
+    }
     plan.insert(
         "native_sanitized",
         if SANITIZED_GATED_CASES.contains(&case_id) {
             match (deep, sanitized_control) {
-                (Some(deep), None) => StagePlan::executed(deep, native_runs, Some(deep_gate)),
+                (Some(deep), None) => StagePlan::executed(deep, native_runs, Some(sanitized_gate)),
                 (None, Some(control)) => {
                     StagePlan::executed(control_runner, 1, Some(vec!["linux", "macos"])).on(
                         format!("compiler/tests/fixtures/ct/{case_id}/{}", control.source),
@@ -2184,6 +2244,13 @@ fn derive_stage_plan(
                     1,
                     Some(vec!["linux", "macos"]),
                 ),
+                (None, None) if expected.positive_control.is_some() => {
+                    StagePlan::executed(positive_control_runner, 1, Some(vec!["linux", "macos"]))
+                        .on(format!(
+                            "compiler/tests/fixtures/ct/{case_id}/{}",
+                            expected.positive_control.as_ref().unwrap().source
+                        ))
+                }
                 _ => panic!(
                     "{case_id}: a gated sanitized case has exactly one runner that compiles \
                      and runs it under the sanitizers"
@@ -2506,16 +2573,29 @@ fn run_mapped_case(case: &ManifestCase) {
             || expected.source_reject.as_ref().is_some_and(|reject| reject
                 .controls
                 .iter()
-                .any(|control| control.expectation == "accept")))
+                .any(|control| control.expectation == "accept"))
+            // Card `CONF-02` (T00.2): a task-route rejection's positive control
+            // is compiled, emitted and run natively by the threaded backend, so
+            // the case carries the same target metadata as every other native
+            // task runner — T00's finding O6, repaired rather than repeated.
+            || expected.positive_control.is_some())
         .then_some("linux"),
         "{}: a case carries target-scoped evidence exactly when a host-gated \
          runner or control executes for it",
         case.id
     );
     assert_eq!(
-        expected.positive_control.is_some(),
-        case.id == "CT19",
-        "CT19 must retain its explicitly named joined-sibling positive control"
+        expected
+            .positive_control
+            .as_ref()
+            .map(|control| (control.source.as_str(), control.joined_children)),
+        POSITIVE_CONTROL_CASES
+            .iter()
+            .find(|(id, _, _)| *id == case.id)
+            .map(|(_, source, children)| (*source, *children)),
+        "{}: a task-route rejection's positive control is pinned to its own case set \
+         (CT02's read-before-move, CT19's joined-sibling)",
+        case.id
     );
     // The route decides what the case's own artifact is: a QCore source on the
     // three source routes, a C twin on `legacy_c`.
@@ -3298,10 +3378,8 @@ fn run_mapped_case(case: &ManifestCase) {
         check_legacy_twin_shape(&case.id, twin, &mut required_files);
     }
     if let Some(control) = &expected.positive_control {
-        assert_eq!(control.source, "joined_sibling.qr");
         assert_eq!(control.evidence_target, "linux");
-        assert_eq!(control.joined_children, 2);
-        required_files.insert(control.source.clone());
+        assert!(required_files.insert(control.source.clone()));
     }
     let actual_files = fs::read_dir(&directory)
         .unwrap()
@@ -3317,6 +3395,25 @@ fn run_mapped_case(case: &ManifestCase) {
     assert_eq!(
         actual_files, required_files,
         "{}: fixture inventory differs from executed inputs",
+        case.id
+    );
+    // Card `CONF-02` (T00.8, T00 finding O9): the inventory above lists the
+    // case directory's own files, and a one-line shim such as CT14/CT37's
+    // `completion_before_join.h` is one of them; the adapter it includes is
+    // not. The declared transitive inputs must be exactly what the fixture
+    // bytes reach.
+    let declared: BTreeSet<String> = expected.transitive_inputs.iter().cloned().collect();
+    assert_eq!(
+        declared.len(),
+        expected.transitive_inputs.len(),
+        "{}: transitive_inputs lists a file twice",
+        case.id
+    );
+    assert_eq!(
+        declared,
+        transitive_fixture_inputs(&case.id, &directory, &actual_files),
+        "{}: declared transitive_inputs differ from the files the fixture's quoted \
+         #include directives reach outside the case directory",
         case.id
     );
 
@@ -4251,7 +4348,7 @@ fn ct_stage_summary(manifest: &Manifest) -> serde_json::Value {
 /// `ct_evidence.derived_from` is asserted against this array below, and the
 /// Python generator asserts the same field against its own list, so neither
 /// derivation can quietly read a different file set (card CT-LABELS).
-const EVIDENCE_FILES: [&str; 37] = [
+const EVIDENCE_FILES: [&str; 38] = [
     "docs/reports/remaining-t00/coverage.json",
     "docs/reports/remaining-t03-ct-integration/ct_stage_evidence.json",
     "docs/reports/remaining-wave3-ct-integration/ct_stage_evidence.json",
@@ -4344,6 +4441,10 @@ const EVIDENCE_FILES: [&str; 37] = [
     // binding (`QCore.Ct50AddressReuse`), superseding CTP-4 (CT09) and
     // CT-PROOF-LEG-3 (CT50) by declaration without editing them (constraint 21).
     "docs/reports/pr-native-partial-rows/ct_stage_evidence.json",
+    // Card `CONF-02` (CONF-CT-SANITIZED-GATING): native_sanitized executed for
+    // the nine task-route native cases and CT02/CT19 positive controls,
+    // superseding each case's previous holder by declaration (constraint 21).
+    "docs/reports/conf-02-conf-ct-sanitized-gating/ct_stage_evidence.json",
 ];
 
 /// The `label_source` of a case no CT lane measured: card T00's frozen archive.
@@ -7781,6 +7882,100 @@ fn sanitized_c_run(
     observation
 }
 
+/// A task-route rejection's positive control: the nearest admitted program,
+/// executed through every stage the refused case cannot reach. Card `CONF-02`
+/// (T00.1/T00.2) extends the pre-existing reference run (CT19 only) with the
+/// threaded C emission, a native run whose standard output must equal the
+/// reference observation, and — through `native_task_run` — the same run under
+/// ASan/UBSan/LSan, required to reproduce it byte for byte.
+/// The quoted `#include` targets of one C file, in order. Angle-bracket
+/// includes name the platform's headers and are not fixture inputs.
+fn quoted_includes(text: &str) -> Vec<String> {
+    text.lines()
+        .filter_map(|line| {
+            let rest = line.trim_start().strip_prefix('#')?.trim_start();
+            let rest = rest.strip_prefix("include")?.trim_start();
+            let rest = rest.strip_prefix('"')?;
+            Some(rest[..rest.find('"')?].to_owned())
+        })
+        .collect()
+}
+
+/// Card `CONF-02` (T00.8): the repository-relative files outside `directory`
+/// that the case's C fixtures reach through quoted `#include` directives,
+/// followed transitively. Fail-closed: an include that does not resolve to a
+/// file, or that leaves the repository, panics rather than being skipped.
+fn transitive_fixture_inputs(
+    case_id: &str,
+    directory: &Path,
+    files: &BTreeSet<String>,
+) -> BTreeSet<String> {
+    let root = repo_root().canonicalize().unwrap();
+    let case_directory = directory.canonicalize().unwrap();
+    let mut pending: Vec<PathBuf> = files
+        .iter()
+        .filter(|name| name.ends_with(".h") || name.ends_with(".c"))
+        .map(|name| case_directory.join(name))
+        .collect();
+    let mut seen: BTreeSet<PathBuf> = pending.iter().cloned().collect();
+    let mut outside = BTreeSet::new();
+    while let Some(file) = pending.pop() {
+        let text = fs::read_to_string(&file)
+            .unwrap_or_else(|error| panic!("{case_id}: cannot read {}: {error}", file.display()));
+        for include in quoted_includes(&text) {
+            let target = file
+                .parent()
+                .unwrap()
+                .join(&include)
+                .canonicalize()
+                .unwrap_or_else(|error| {
+                    panic!(
+                        "{case_id}: `#include \"{include}\"` in {} does not resolve: {error}",
+                        file.display()
+                    )
+                });
+            assert!(
+                target.is_file(),
+                "{case_id}: `#include \"{include}\"` names {}, which is not a file",
+                target.display()
+            );
+            if target.parent() == Some(case_directory.as_path()) {
+                // Inside the case directory: already in the inventory, and
+                // already scanned when it is a C file.
+                continue;
+            }
+            let relative = target.strip_prefix(&root).unwrap_or_else(|_| {
+                panic!(
+                    "{case_id}: `#include \"{include}\"` leaves the repository ({})",
+                    target.display()
+                )
+            });
+            outside.insert(
+                relative
+                    .components()
+                    .map(|component| component.as_os_str().to_string_lossy().into_owned())
+                    .collect::<Vec<_>>()
+                    .join("/"),
+            );
+            if seen.insert(target.clone()) {
+                pending.push(target);
+            }
+        }
+    }
+    outside
+}
+
+#[test]
+fn quoted_include_scan_reads_only_quoted_directives() {
+    assert_eq!(
+        quoted_includes(
+            "#include <stdint.h>\n  #  include \"a.h\"\n#include\"../b/c.h\" // tail\n\
+             /* #include \"x.h\" */\n#define include \"no.h\"\n"
+        ),
+        ["a.h", "../b/c.h"]
+    );
+}
+
 fn run_positive_control(directory: &Path, expected: &PositiveControl) {
     let path = directory.join(&expected.source);
     let source = fs::read_to_string(&path).unwrap();
@@ -7795,12 +7990,24 @@ fn run_positive_control(directory: &Path, expected: &PositiveControl) {
     )) {
         unsupported_target(&result.unwrap_err());
         eprintln!(
-            "CT19 joined-sibling control: source/core checked; threaded reference/native evidence unexecuted on this host"
+            "{}: positive control source/core checked; threaded reference/native evidence \
+             unexecuted on this host",
+            expected.source
         );
         return;
     }
-    let module =
-        result.expect("joined siblings must be accepted, so rejection is not a syntax gate");
+    let module = result.unwrap_or_else(|errors| {
+        panic!(
+            "{}: the positive control must be accepted, so the paired rejection is not a \
+             syntax gate; actual:\n{errors:?}",
+            expected.source
+        )
+    });
+    assert!(
+        module.reference_observation.is_none(),
+        "{}: do not substitute the sequential execution profile",
+        expected.source
+    );
     let reference = qcore_core::task_execution::execute_task_module(
         module
             .checked
@@ -7821,7 +8028,29 @@ fn run_positive_control(directory: &Path, expected: &PositiveControl) {
     assert_eq!(children.len(), expected.joined_children);
     assert!(
         children.iter().all(|task| task.joined),
-        "positive control must explicitly collect both siblings"
+        "positive control must explicitly collect every child"
+    );
+    let c = module
+        .c_source
+        .as_deref()
+        .unwrap_or_else(|| panic!("{}: an admitted task control emits C", expected.source));
+    let output = native_task_run(&diagnostic_sink::instrument(c), None, &[], true);
+    assert!(
+        output.status.success(),
+        "{}: positive control failed natively: {output:?}",
+        expected.source
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        qcore_core::task_execution::render_task_observation(&reference),
+        "{}: native and reference observations must agree byte for byte",
+        expected.source
+    );
+    assert!(
+        output.stderr.is_empty(),
+        "{}: the control's native run writes nothing to standard error: {}",
+        expected.source,
+        String::from_utf8_lossy(&output.stderr)
     );
 }
 
@@ -7899,19 +8128,24 @@ fn run_native_join_failure(
 }
 
 fn native_join_run(source: &str, header: &Path, fail_join: bool) -> std::process::Output {
-    native_fault_run(
+    // The failed-join run deliberately leaves its environment unreclaimed and
+    // leaves via the header's `_Exit(77)` abort policy, which never reaches the
+    // exit handlers LeakSanitizer reports from. Leak detection is requested
+    // only for the successful join, whose whole claim is that it reclaims.
+    native_task_run(
         source,
-        header,
-        if fail_join {
-            "-DQCORE_CT_FAIL_JOIN=1"
+        Some(header),
+        &[if fail_join {
+            "-DQCORE_CT_FAIL_JOIN=1".to_owned()
         } else {
-            "-DQCORE_CT_FAIL_JOIN=0"
-        },
+            "-DQCORE_CT_FAIL_JOIN=0".to_owned()
+        }],
+        !fail_join,
     )
 }
 
 fn native_fault_run(source: &str, header: &Path, define: &str) -> std::process::Output {
-    native_fault_run_defines(source, header, &[define.to_owned()])
+    native_task_run(source, Some(header), &[define.to_owned()], true)
 }
 
 fn native_fault_run_defines(
@@ -7919,61 +8153,218 @@ fn native_fault_run_defines(
     header: &Path,
     defines: &[String],
 ) -> std::process::Output {
-    #[cfg(target_os = "windows")]
-    return windows_c::run(
+    native_task_run(source, Some(header), defines, true)
+}
+
+/// Card `CONF-02` (CONF-CT-SANITIZED-GATING): the sanitizer configuration of
+/// every task-route native runner. It is harness code rather than fixture data
+/// on purpose: no `expected.json` edit can drop `-fsanitize`, and the runner
+/// that reads it is the one the manifest credits with `native_sanitized`.
+#[cfg(not(target_os = "windows"))]
+const TASK_SANITIZER_FLAGS: &[&str] = &[
+    "-std=c11",
+    "-pthread",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-g",
+    "-O0",
+    "-fno-omit-frame-pointer",
+    "-fsanitize=address,undefined",
+];
+#[cfg(not(target_os = "windows"))]
+const TASK_UBSAN_OPTIONS: &str = "halt_on_error=1:print_stacktrace=1";
+
+/// One native observation of a task-route program: the ordinary compile and
+/// run on every host, and — on Linux and macOS — the same source, header and
+/// defines compiled under ASan/UBSan (LSan on Linux where `detect_leaks`) and
+/// run again. The sanitized run must reproduce the ordinary run's exit status,
+/// standard output and standard error byte for byte, so every pinned
+/// assertion the caller makes about the returned output holds of both. A
+/// sanitizer report changes standard error and the exit status, so it can
+/// never pass as agreement.
+///
+/// On Windows the runner compiles through `windows_c::run` without
+/// sanitizers, which is why every `native_sanitized` host gate omits Windows.
+#[cfg(target_os = "windows")]
+fn native_task_run(
+    source: &str,
+    header: Option<&Path>,
+    defines: &[String],
+    _detect_leaks: bool,
+) -> std::process::Output {
+    windows_c::run(
         source,
-        Some(&format!(
-            "#include \"{}\"",
-            header.to_string_lossy().replace('\\', "/")
-        )),
+        header
+            .map(|header| {
+                format!(
+                    "#include \"{}\"",
+                    header.to_string_lossy().replace('\\', "/")
+                )
+            })
+            .as_deref(),
         defines,
+    )
+}
+
+#[cfg(not(target_os = "windows"))]
+fn native_task_run(
+    source: &str,
+    header: Option<&Path>,
+    defines: &[String],
+    detect_leaks: bool,
+) -> std::process::Output {
+    let plain = unix_task_c_run(
+        source,
+        header,
+        defines,
+        &["-std=c11", "-pthread", "-Wall", "-Wextra", "-Werror"],
+        &[],
     );
-    #[cfg(not(target_os = "windows"))]
-    {
-        use std::process::Command;
-        use std::sync::atomic::{AtomicU64, Ordering};
-        static NEXT: AtomicU64 = AtomicU64::new(0);
-        let directory = std::env::temp_dir().join(format!(
-            "qcore-ct-native-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-        fs::create_dir_all(&directory).unwrap();
-        let c_path = directory.join("module.c");
-        let exe_path = directory.join("module");
-        fs::write(&c_path, source).unwrap();
-        let compiler = std::env::var("QCORE_CLANG").unwrap_or_else(|_| "clang".to_owned());
-        let mut command = Command::new(compiler);
-        command
-            .args(["-std=c11", "-pthread", "-Wall", "-Wextra", "-Werror"])
-            .args(defines);
-        if cfg!(target_os = "macos") {
-            // Fault-injection headers are force-included before the generated
-            // source, so make their `<threads.h>` include resolve to the same
-            // pthread-backed compatibility surface used by emitted C.
-            command.arg("-I").arg(concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/tests/fixtures/apple-threads"
-            ));
-        }
-        let compiled = command
-            .arg("-include")
-            .arg(header)
-            .arg(&c_path)
-            .arg("-o")
-            .arg(&exe_path)
-            .output()
-            .unwrap();
-        assert!(
-            compiled.status.success(),
-            "CT emitted C failed: {} (artifact {})",
-            String::from_utf8_lossy(&compiled.stderr),
-            c_path.display()
+    let asan_options = if detect_leaks && cfg!(target_os = "linux") {
+        "detect_leaks=1:halt_on_error=1"
+    } else {
+        // Apple's AddressSanitizer does not implement LeakSanitizer.
+        "detect_leaks=0:halt_on_error=1"
+    };
+    let sanitized = unix_task_c_run(
+        source,
+        header,
+        defines,
+        TASK_SANITIZER_FLAGS,
+        &[
+            ("ASAN_OPTIONS", asan_options),
+            ("UBSAN_OPTIONS", TASK_UBSAN_OPTIONS),
+        ],
+    );
+    assert_eq!(
+        (sanitized.status, &sanitized.stdout, &sanitized.stderr),
+        (plain.status, &plain.stdout, &plain.stderr),
+        "the sanitized run ({asan_options}) must reproduce the ordinary native \
+         run exactly; sanitized stderr:\n{}",
+        String::from_utf8_lossy(&sanitized.stderr)
+    );
+    plain
+}
+
+/// Card `CONF-02`: the controls of `native_task_run` itself. Each program
+/// runs cleanly when compiled plainly and carries one fault the sanitizers
+/// must report — a heap use-after-free (ASan), a signed overflow (UBSan) and,
+/// on Linux, an unreachable allocation (LSan) — so a sanitized run that
+/// silently stopped instrumenting, or an agreement check that stopped
+/// comparing, turns this test red rather than reading as agreement. The last
+/// program is fault-free and must agree.
+#[test]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+fn native_task_run_refuses_a_sanitizer_report_and_admits_a_clean_run() {
+    let faults = [
+        (
+            "heap-use-after-free",
+            "void *malloc(__SIZE_TYPE__);\nvoid free(void *);\n\
+             int main(int argc, char **argv) {\n  (void)argv;\n  \
+             int *p = malloc(4 * sizeof *p);\n  if (!p) return 2;\n  p[0] = argc;\n  \
+             free(p);\n  volatile int *q = p;\n  return q[0] == 12345;\n}\n",
+            true,
+        ),
+        (
+            "signed-integer-overflow",
+            "#include <limits.h>\nint main(int argc, char **argv) {\n  (void)argv;\n  \
+             int x = INT_MAX - 1 + argc;\n  x += argc;\n  return x == 0;\n}\n",
+            true,
+        ),
+        (
+            "LeakSanitizer",
+            "void *malloc(__SIZE_TYPE__);\nstatic void *volatile keep;\nint main(void) {\n  \
+             keep = malloc(32);\n  keep = 0;\n  return 0;\n}\n",
+            cfg!(target_os = "linux"),
+        ),
+    ];
+    for (fault, program, detected_here) in faults {
+        let plain = unix_task_c_run(
+            program,
+            None,
+            &[],
+            &["-std=c11", "-pthread", "-Wall", "-Wextra", "-Werror"],
+            &[],
         );
-        let output = Command::new(&exe_path).output().unwrap();
-        fs::remove_dir_all(directory).unwrap();
-        output
+        assert!(
+            plain.status.success(),
+            "{fault}: the plain control must run: {plain:?}"
+        );
+        let refused = std::panic::catch_unwind(|| native_task_run(program, None, &[], true));
+        assert_eq!(
+            refused.is_err(),
+            detected_here,
+            "{fault}: a sanitizer report must break agreement with the plain run"
+        );
     }
+    let clean = native_task_run(
+        "void *malloc(__SIZE_TYPE__);\nvoid free(void *);\nint puts(const char *);\n\
+         int main(void) {\n  char *p = malloc(2);\n  if (!p) return 2;\n  p[0] = '7';\n  \
+         p[1] = 0;\n  puts(p);\n  free(p);\n  return 0;\n}\n",
+        None,
+        &[],
+        true,
+    );
+    assert!(clean.status.success());
+    assert_eq!(clean.stdout, b"7\n");
+    assert!(clean.stderr.is_empty());
+}
+
+#[cfg(not(target_os = "windows"))]
+fn unix_task_c_run(
+    source: &str,
+    header: Option<&Path>,
+    defines: &[String],
+    flags: &[&str],
+    environment: &[(&str, &str)],
+) -> std::process::Output {
+    use std::process::Command;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let directory = std::env::temp_dir().join(format!(
+        "qcore-ct-native-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    fs::create_dir_all(&directory).unwrap();
+    let c_path = directory.join("module.c");
+    let exe_path = directory.join("module");
+    fs::write(&c_path, source).unwrap();
+    let compiler = std::env::var("QCORE_CLANG").unwrap_or_else(|_| "clang".to_owned());
+    let mut command = Command::new(compiler);
+    command.args(flags).args(defines);
+    if cfg!(target_os = "macos") {
+        // Fault-injection headers are force-included before the generated
+        // source, so make their `<threads.h>` include resolve to the same
+        // pthread-backed compatibility surface used by emitted C.
+        command.arg("-I").arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fixtures/apple-threads"
+        ));
+    }
+    if let Some(header) = header {
+        command.arg("-include").arg(header);
+    }
+    let compiled = command
+        .arg(&c_path)
+        .arg("-o")
+        .arg(&exe_path)
+        .output()
+        .unwrap();
+    assert!(
+        compiled.status.success(),
+        "CT emitted C failed ({flags:?}): {} (artifact {})",
+        String::from_utf8_lossy(&compiled.stderr),
+        c_path.display()
+    );
+    let mut run = Command::new(&exe_path);
+    for (name, value) in environment {
+        run.env(name, value);
+    }
+    let output = run.output().unwrap();
+    fs::remove_dir_all(directory).unwrap();
+    output
 }
 
 fn run_native_create_recovery(
