@@ -1645,11 +1645,13 @@ fn read_declaration(
         }
         // A K&R identifier list declares no types at all: every group is a bare
         // name. It is not a prototype and cannot be compared.
-        projected.push(if cdecl_count == 1 && has_target_dependent_long(group, typedefs) {
-            None
-        } else {
-            project_parameter(group, typedefs)
-        });
+        projected.push(
+            if cdecl_count == 1 && has_target_dependent_long(group, typedefs) {
+                None
+            } else {
+                project_parameter(group, typedefs)
+            },
+        );
     }
     if projected.is_empty() {
         return Some(Err(AbiRefusal::UnreadableDeclaration));
