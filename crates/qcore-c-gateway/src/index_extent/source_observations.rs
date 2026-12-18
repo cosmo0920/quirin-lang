@@ -825,10 +825,13 @@ impl Review<'_> {
             // increment, so the walk reads them in that order. Clang keeps
             // every part, an absent one as an empty child.
             ("ForStmt", [init, condition_variable, condition, increment, body]) => {
-                let before = state.clone();
                 self.walk(init, state);
                 // Rule 11rb: after the initializer, before the condition.
                 drop_loop_written_statuses(&children[1..], state);
+                // The initializer of a `for` loop always executes before the
+                // first condition test (C11 §6.8.5.3), so variables initialized
+                // there remain initialized after the loop even on zero passes.
+                let after_init = state.clone();
                 self.walk(condition_variable, state);
                 self.walk(condition, state);
                 // The state at the first condition test.
@@ -848,10 +851,11 @@ impl Review<'_> {
                 // `break` skips it.
                 let break_exit = self.leave_loop(LoopKind::For, saved, state);
                 self.walk(increment, state);
-                // The loop exits at a condition test; `before` keeps the
-                // post-loop state no stronger than the previous walk's.
+                // The loop exits at a condition test; `after_init` preserves
+                // `init`'s guaranteed initializations while keeping loop-body
+                // status facts weakened.
                 state.join(entry);
-                state.join(before);
+                state.join(after_init);
                 if let Some(exit) = break_exit {
                     state.join(exit);
                 }
@@ -1497,6 +1501,38 @@ void correlated_mutated_in_else(int flag) {
         assert!(
             obs.contains_key("correlated_mutated_in_else"),
             "guard mutated in else branch must stay Unknown"
+        );
+    }
+
+    #[test]
+    fn for_init_proves_post_loop_use_while_body_only_init_stays_unproved() {
+        let source = r#"
+void sink(unsigned int v);
+void for_init_ok(unsigned int n) {
+    unsigned int j;
+    for (j = 0; j < n; j++) {
+        sink(j);
+    }
+    sink(j);
+}
+void for_body_only_unproved(unsigned int n) {
+    unsigned int j;
+    unsigned int k;
+    for (j = 0; j < n; j++) {
+        k = j;
+    }
+    sink(k);
+}
+"#;
+        let obs = observe(source, &ResourceContracts::default());
+        assert!(
+            !obs.contains_key("for_init_ok"),
+            "expected for_init_ok clean, got {:?}",
+            obs.get("for_init_ok")
+        );
+        assert!(
+            obs.contains_key("for_body_only_unproved"),
+            "variable initialized only inside loop body must stay unproved"
         );
     }
 }

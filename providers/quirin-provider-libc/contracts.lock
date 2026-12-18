@@ -284,6 +284,12 @@
       "pinned_at": "2026-10-25T18:10:00Z"
     },
     {
+      "function": "freeaddrinfo",
+      "module": "libc/socket.qv",
+      "contract_sha256": "8ee22fdf2a66571340606d11175f66781745a9f94c242ff11cb1734b593aec53",
+      "pinned_at": "2026-12-18T05:47:39Z"
+    },
+    {
       "function": "fstat",
       "module": "libc/sys_stat.qv",
       "contract_sha256": "0d0c4d32e1207cdd00ddb6a264f89cd5c32f1dede617c846667749f9e769ef3e",
@@ -306,6 +312,12 @@
       "module": "libc/socket.qv",
       "contract_sha256": "0bb5ab483a34d08f8471a5247ed6eb2524d5343966688358aa8b81fcf037767b",
       "pinned_at": "2026-10-25T18:10:00Z"
+    },
+    {
+      "function": "getaddrinfo",
+      "module": "libc/socket.qv",
+      "contract_sha256": "ef75ed132c639072c9a04a71c03df451a081b90c1e88d1d94fe0ca36976d3d74",
+      "pinned_at": "2026-12-18T05:47:39Z"
     },
     {
       "function": "getegid",

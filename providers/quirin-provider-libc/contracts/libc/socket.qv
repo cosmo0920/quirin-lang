@@ -484,3 +484,29 @@ contract {
     ensures normal resource_borrowed(dst);
     ensures normal resource_return_none();
 };
+
+// POSIX `getaddrinfo` / `freeaddrinfo` (`<netdb.h>`):
+//   int getaddrinfo(const char *node, const char *service,
+//                   const struct addrinfo *hints, struct addrinfo **res);
+//   void freeaddrinfo(struct addrinfo *res);
+// On return `0`, `*res` receives a freshly allocated `addrinfo` list released
+// by `freeaddrinfo`; on non-zero return, `*res` is not initialized.
+extern fn getaddrinfo(node: ptr<const, u8>, service: ptr<const, u8>, hints: ptr<const, u8>, res: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(node);
+    ensures normal resource_borrowed(service);
+    ensures normal resource_borrowed(hints);
+    ensures normal resource_on_return(eq, 0, resource_out(res, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(res));
+    ensures normal resource_return_none();
+};
+
+extern fn freeaddrinfo(res: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_released(res, nonnull);
+    ensures normal resource_return_none();
+};
