@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1143
+  "named_followups": 1141
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -477,7 +477,7 @@
    "prior_evidence": [
     "docs/reports/r0-3-source-validation/README.md"
    ],
-   "remaining_boundary": "On the base sequential route only i32 and unit results are typed and every other result type rejects at Q020 (crates/qcore-verification/src/driver.rs, OrdinaryTypes). The source profiles added since widen this per profile: source.scalar-calls.v1 returns any fixed-width, bool or floating SCALAR, unit or a copyable RECORD, and the task routes return SCALAR, own<Buffer[<T>]> or RECORD (implemented grammars; compiler/tests/scalar_types.rs, float_types.rs, source_record.rs, usable_records.rs, closures.rs, task_record_captures.rs; proof/AuditScalarTypes, AuditFloatTypes, AuditUsableRecords, AuditSourceRecord, AuditClosures, AuditTaskRecordCaptures). B02's residual flag is superseded: inconsistent exits are guarded by Q202/Q020 and call/result mismatch by Q020/Q013. Four Q500-only rows remain (V03 Q500-1..Q500-4; Q500-4 narrowed by the read-share and lend capture forms) and no test pins their messages. V03 B-1 and B-2 stand for the base sequential subset. Runtime scalar branches (source.branch.v1; if/else and match on Result in scalar-calls) and copyable record call values are admitted; recursion (refused in qcore-core scalar_calls), indirect and closure-value calls (W48-QR-CLOSURE-VALUES), mutation in scalar-calls (immutable locals; W48-QR-SCALAR-CALLS-FIELD-WRITE) and general cross-profile composition remain outside. No type-checker soundness or whole-compiler refinement theorem.",
+   "remaining_boundary": "On the base sequential route only i32 and unit results are typed and every other result type rejects at Q020 (crates/qcore-verification/src/driver.rs, OrdinaryTypes). The source profiles added since widen this per profile: source.scalar-calls.v1 returns any fixed-width, bool or floating SCALAR, unit or a copyable RECORD, and the task routes return SCALAR, own<Buffer[<T>]> or RECORD (implemented grammars; compiler/tests/scalar_types.rs, float_types.rs, source_record.rs, usable_records.rs, closures.rs, task_record_captures.rs; proof/AuditScalarTypes, AuditFloatTypes, AuditUsableRecords, AuditSourceRecord, AuditClosures, AuditTaskRecordCaptures). B02's residual flag is superseded: inconsistent exits are guarded by Q202/Q020 and call/result mismatch by Q020/Q013. V03's Q500-1..4 are pinned by the diagnostic golden corpus (CONF-03); only Q500-3 remains Q500-only (Q500-1 → Q020, Q500-2 → Q044, Q500-4 → Q600). V03 B-1 and B-2 stand for the base sequential subset. Runtime scalar branches (source.branch.v1; if/else and match on Result in scalar-calls) and copyable record call values are admitted; recursion (refused in qcore-core scalar_calls), indirect and closure-value calls (W48-QR-CLOSURE-VALUES), mutation in scalar-calls (immutable locals; W48-QR-SCALAR-CALLS-FIELD-WRITE) and general cross-profile composition remain outside. No type-checker soundness or whole-compiler refinement theorem.",
    "reconciled_2026_12_17": {
     "card": "CONFORMANCE-RECONCILIATION",
     "report": "docs/reports/conformance-reconciliation/README.md",
@@ -495,25 +495,26 @@
    "implemented_profile": "unconditional declaration environment (elaborate_source declaration slice + StaticEnvironment::check)",
    "entry_points": [
     "crates/qcore-frontend/src/frontend.rs:1645-1671",
-    "crates/qcore-frontend/src/check.rs::StaticEnvironment::check / check_located"
+    "crates/qcore-frontend/src/check.rs::StaticEnvironment::check / check_located",
+    "crates/qcore-frontend/src/check.rs::StaticEnvironment::check_all"
    ],
    "support": {
     "source": {
      "status": "executed",
-     "test_stage": "cargo test -p qcore-frontend --lib review_r05, --lib check:: (including D01's locates_the_declaration_that_failed_validation, which adds the DuplicateDimension/DuplicateAxis direct cases V04 named as missing)"
+     "test_stage": "cargo test -p qcore-frontend --lib review_r05, --lib check:: (including D01's locates_the_declaration_that_failed_validation, which adds the DuplicateDimension/DuplicateAxis direct cases V04 named as missing); --lib check::collects_every_invalid_declaration_with_its_own_index, frontend::axis_validation_collects_every_error_over_the_v04_matrix"
     },
     "model": {
      "status": "not_applicable"
     },
     "observation": {
-     "status": "recorded_not_gated",
-     "test_stage": "docs/reports/remaining-v04/probe_run.log (28-row CLI matrix), docs/reports/remaining-d01/probes/probe_log_{before,after}.txt",
-     "note": "9 acceptance-required rejections fire identically with and without a quantitative type; 8 positive controls accept."
+     "status": "executed",
+     "test_stage": "cargo test -p qcorec --test conformance_probe_matrices v04_axis_declaration_matrix_replays (crates/qcorec/tests/conformance_probe_matrices.rs; rows and pins in docs/reports/conf-01-conf-probe-matrices-gated/probe-matrices.json)",
+     "note": "V04's 28 rows replay through the quirin binary on V04's own archived probes, pinning exit, stdout and every diagnostic's file, line, column, code and message. 11 rows reproduce as recorded; 17 moved and each names its card (D01's span and byte-offset repair for 14, W48-QR-SCALAR-TYPES-R3's extern-declaration Q020 for rows 8 and 10, CONF-04's second Q016 for row 20, re-pinned at integration in 744ca7b6a)."
     },
     "mechanized": {
      "status": "executed",
      "test_stage": "proof/AuditSourceValidation.lean via scripts/check_lean_audits.py",
-     "note": "reduced model of declaration validation; no Rust/parser correspondence."
+     "note": "reduced model of declaration validation, including the collected error set (CONF-04); bound to Rust by matching example rows, not a parser refinement."
     }
    },
    "wave_evidence": [
@@ -523,7 +524,7 @@
    "prior_evidence": [
     "docs/reports/r0-3-source-validation/README.md"
    ],
-   "remaining_boundary": "Axis environment validation is unconditional and the closed index/profile limits remain. V04's F1 and F2 are repaired by D01; V04's F3 (StaticEnvironment::check_located returns on the first CheckError, so a second bad axis is not named) is retained by decision as fail-closed. A reduced Lean model states the rule (proof/QCore/SourceValidation.lean: declaration_validation_independent_of_uses, accepted_declarations_are_valid); it is not a parser refinement. The 28-row observation matrix is recorded_not_gated.",
+   "remaining_boundary": "Axis environment validation is unconditional and the closed index/profile limits remain. V04's F1 and F2 are repaired by D01; V04's F3 is repaired by CONF-04 (StaticEnvironment::check_all names every invalid declaration at its own span; accepted set unchanged, proved in SourceValidation.lean and tested differentially over V04's matrix). A reduced Lean model states the rule (proof/QCore/SourceValidation.lean: declaration_validation_independent_of_uses, accepted_declarations_are_valid); it is not a parser refinement. The 28-row observation matrix replays as a workspace test (CONF-01, crates/qcorec/tests/conformance_probe_matrices.rs).",
    "reconciled_2026_12_17": {
     "card": "CONFORMANCE-RECONCILIATION",
     "report": "docs/reports/conformance-reconciliation/README.md",
@@ -554,9 +555,9 @@
      "note": "V05 added five tests covering the zero-net Exact rows, the 'exact admits no early exit' direction, the reverse AtMost->Exact mutation, the ledger deltas and aggregate-closure replay of a mutated certificate."
     },
     "observation": {
-     "status": "recorded_not_gated",
-     "test_stage": "V05's four qcorec probe programs",
-     "note": "all three loop probes reject at Q500; the loop-free control accepts."
+     "status": "executed",
+     "test_stage": "cargo test -p qcorec --test conformance_probe_matrices v05_source_loop_probes_replay (crates/qcorec/tests/conformance_probe_matrices.rs)",
+     "note": "V05 archived no probe sources; the four programs are reconstructed from its table. All three `while` probes still refuse at Q500 and the loop-free control accepts, as recorded."
     },
     "mechanized": {
      "status": "executed",
@@ -597,15 +598,15 @@
     "source": {
      "status": "executed",
      "test_stage": "cargo test -p qcore-compiler --lib review_r07, --test source_tasks (actual_native_copy_worker_matches_reference_and_retains_scalar_extrema, checked_task_scalar_operand_refuses_literals_one_past_the_i32_extrema); -p qcore-contract --lib review_r07",
-     "note": "route (a3) is now pinned for acceptance at both extrema and for refusal one past each; V06's other probe rows remain recorded_not_gated."
+     "note": "route (a3) is now pinned for acceptance at both extrema and for refusal one past each; V06's probe rows replay as workspace tests (CONF-01)."
     },
     "model": {
      "status": "not_applicable"
     },
     "observation": {
-     "status": "recorded_not_gated",
-     "test_stage": "docs/reports/remaining-v06/probes/*.sh and probe_i128/ (128 automated rows across four routes, 0 mismatches)",
-     "note": "the i128 route was exercised through its public loadable API from outside the workspace; the emitted-constant rows read back INT32_MIN rather than a negated out-of-range constant."
+     "status": "executed",
+     "test_stage": "cargo test -p qcorec --test conformance_probe_matrices v06_ (crates/qcorec/tests/conformance_probe_matrices.rs: tables A, A2, A3 and C through the quirin binary; table B through qcore-contract's public check_contract_observation, the API V06's external probe crate called)",
+     "note": "158 rows (78 CLI, 28 import-adapted task rows, 52 observation rows). The 28 task-route rows now stop at Q015 (the std.concurrency import requirement) and reproduce V06's outcomes with that one line added. A10, A11 and A25 are now accepted by source.scalar-calls.v1's checked arithmetic (93a95f4c9); B47's refusal message moved with W48-QR-FLOATING-POINT's exponent literals."
     },
     "mechanized": {
      "status": "executed",
@@ -619,7 +620,7 @@
    "prior_evidence": [
     "docs/reports/r0-3-source-validation/README.md"
    ],
-   "remaining_boundary": "Full i32/i128 literal extrema are checked in every reachable signed route; arbitrary expression and result semantics are not added. Constant arithmetic exists only in the observation route and stays range-checked there. Route (a3), the checked-task scalar operand, is pinned in both directions: compiler/tests/source_tasks.rs::actual_native_copy_worker_matches_reference_and_retains_scalar_extrema value-checks the minimum, the maximum and 42 natively, and ::checked_task_scalar_operand_refuses_literals_one_past_the_i32_extrema (card CONFORMANCE-RECONCILIATION) pins both out-of-range refusals. A reduced Lean model states the range rule (SourceValidation.signed_literal_is_in_range); no parser/Rust/C refinement proof is claimed. The fixed-width and floating-point literal routes added since are not inventoried under this requirement.",
+   "remaining_boundary": "Full i32/i128 literal extrema are checked in every reachable signed route; arbitrary expression and result semantics are not added. Constant arithmetic is range-checked in the observation route and, since source.scalar-calls.v1 (93a95f4c9), in the source return route's checked i32 arithmetic (V06 rows A10, A11 and A25 now accept; A23 and A24, which leave i32, still refuse; CONF-01). Route (a3), the checked-task scalar operand, is pinned in both directions: compiler/tests/source_tasks.rs::actual_native_copy_worker_matches_reference_and_retains_scalar_extrema value-checks the minimum, the maximum and 42 natively, and ::checked_task_scalar_operand_refuses_literals_one_past_the_i32_extrema (card CONFORMANCE-RECONCILIATION) pins both out-of-range refusals. A reduced Lean model states the range rule (SourceValidation.signed_literal_is_in_range); no parser/Rust/C refinement proof is claimed. The fixed-width and floating-point literal routes added since are not inventoried under this requirement.",
    "reconciled_2026_12_17": {
     "card": "CONFORMANCE-RECONCILIATION",
     "report": "docs/reports/conformance-reconciliation/README.md",
@@ -704,8 +705,9 @@
      "status": "not_applicable"
     },
     "observation": {
-     "status": "recorded_not_gated",
-     "test_stage": "docs/reports/remaining-v07/probes/probe_log.txt (41 CLI probes)"
+     "status": "executed",
+     "test_stage": "cargo test -p qcorec --test conformance_probe_matrices v07_ (crates/qcorec/tests/conformance_probe_matrices.rs)",
+     "note": "V07's 41 probes replay verbatim. 23 of them (the binder, task-route and task-module rows) now stop at Q015 before their property; the same 23 replayed with `#import std.concurrency;` added reproduce V07's codes, messages and spans less one line, except nine rows whose move names its card (five of them, and the verbatim empty-contract control a07, moved by CONF-05's Q021 gate and re-pinned at integration in 744ca7b6a). a10 to a10e select a verified stand-in qcore.libevent package, not a real packaged provider; a10e's verify scope launches it, so its QP006 spawn failure stands where V07's QP016 stood."
     },
     "mechanized": {
      "status": "not_applicable"
@@ -722,7 +724,7 @@
    "prior_evidence": [
     "docs/reports/r03-integration/README.md"
    ],
-   "remaining_boundary": "The spec's Q7xx row matches the four codes the code emits. The Q020/Q021 split for an unenforced source contract is retained deliberately (spec §L21) until a source-contract consumer lands, because the gates do not have the same rejection coverage. The §L21.1 reason-code vocabulary is implemented (REASON-CODES: crates/qcore-schemas/src/reason.rs, now fourteen categories, carried by DerivationIncomplete.category and the audit report's reason_code and bound into the task digest; crates/qcore-schemas/tests/reason_codes.rs; proof/AuditReasonCategory.lean, proof/AuditReasonCarrier.lean), and GEN-REASON closed REASON-CODES-B2 and the reachable B1 surface and implemented B3. Code-level diagnostic golden tests remain future work (CONF-DIAGNOSTIC-GOLDENS), V07's probe matrix is recorded_not_gated, and historical reports retain their original provenance.",
+   "remaining_boundary": "The spec's Q7xx row matches the four codes the code emits. An unenforced source contract refuses at Q021 on every route, the empty `contract { }` included (CONF-05, spec §L21, Lean QCore.SourceContractGate). The §L21.1 reason-code vocabulary is implemented (REASON-CODES: crates/qcore-schemas/src/reason.rs, now fourteen categories, carried by DerivationIncomplete.category and the audit report's reason_code and bound into the task digest; crates/qcore-schemas/tests/reason_codes.rs; proof/AuditReasonCategory.lean, proof/AuditReasonCarrier.lean), and GEN-REASON closed REASON-CODES-B2 and the reachable B1 surface and implemented B3. A diagnostic golden corpus pins 122/167 codes, with all 20 routes exercised, and the §L21 table is checked against the emission sites and the Lean model in both directions; 38 codes are open (CONF-DIAGNOSTIC-GOLDENS-OPEN-CODES) and 7 are named backstops (CONF-03). V07's probe matrix replays as a workspace test (CONF-01, crates/qcorec/tests/conformance_probe_matrices.rs), and historical reports retain their original provenance.",
    "reconciled_2026_12_17": {
     "card": "CONFORMANCE-RECONCILIATION",
     "report": "docs/reports/conformance-reconciliation/README.md",
@@ -1061,7 +1063,8 @@
    "entry_points": [
     "crates/qcore-verification/src/driver.rs::locate",
     "crates/qcore-frontend/src/frontend.rs (declaration slice map)",
-    "crates/qcore-frontend/src/check.rs::StaticEnvironment::check_located"
+    "crates/qcore-frontend/src/check.rs::StaticEnvironment::check_located",
+    "crates/qcore-frontend/src/check.rs::StaticEnvironment::check_all"
    ],
    "support": {
     "source": {
@@ -1073,8 +1076,9 @@
      "status": "not_applicable"
     },
     "observation": {
-     "status": "recorded_not_gated",
-     "test_stage": "docs/reports/remaining-d01/probes/probe_log_{before,after}.txt replayed against V07's and V04's own archived probe sources"
+     "status": "executed",
+     "test_stage": "cargo test -p qcorec --test conformance_probe_matrices d01_attribution_replay (crates/qcorec/tests/conformance_probe_matrices.rs)",
+     "note": "D01's seven attribution rows reproduce probe_log_after.txt exactly (file, line, column, code, message, exit)."
     },
     "mechanized": {
      "status": "not_applicable"
@@ -1089,7 +1093,7 @@
    "prior_evidence": [
     "docs/reports/w7-diagnostic-attribution/README.md"
    ],
-   "remaining_boundary": "Attribution only: no diagnostic code changed and nothing was promoted. V07's separate finding stands unrepaired by decision - the task route rejects an unenforced source contract with Q020 where the sequential route uses Q021, and it also refuses an empty `contract { }`; both directions are conservative. V04-F3 (first-error-only reporting) is retained. The reason-code vocabulary is implemented on both carriers (REASON-CODES; see R09). The probe replay is recorded_not_gated.",
+   "remaining_boundary": "Attribution only: no diagnostic code changed and nothing was promoted. The reason-code vocabulary is implemented on both carriers (REASON-CODES; see R09). The probe replay runs as a workspace test (CONF-01, crates/qcorec/tests/conformance_probe_matrices.rs).",
    "reconciled_2026_12_17": {
     "card": "CONFORMANCE-RECONCILIATION",
     "report": "docs/reports/conformance-reconciliation/README.md",
@@ -1123,9 +1127,9 @@
      "note": "the chunk-lifecycle obligation inventory is derived over a QCore SourceProgram, not over this C (O00-B11)."
     },
     "observation": {
-     "status": "recorded_not_gated",
-     "test_stage": "docs/reports/remaining-o00/logs/gateway_probe.log (8 probe cases through the real gateway entry point)",
-     "note": "four premise rows are checked only by fixed injected native runs at a harness caller, archived under docs/reports/cycle19-*."
+     "status": "executed",
+     "test_stage": "cargo test -p qcore-c-gateway --test o00_gateway_probe_replay (crates/qcore-c-gateway/tests/o00_gateway_probe_replay.rs)",
+     "note": "O00's eight cases replay through analyze_legacy_c_translation_unit with the same three (now provider-owned) modules and O00's hypothetical module. Five reproduce; O-A and O-G now read Safe (C02-P borrowed pointer-field actuals; O04-B08 aggregate stores), and O-E stays Unknown under MEMBER-EFFECT-SUMMARY's named member-release refusal."
     },
     "mechanized": {
      "status": "absent"
@@ -1189,7 +1193,8 @@
    "docs/reports/ctp-4-sequential-bitfield-atomic/ct_stage_evidence.json",
    "docs/reports/ctp-6-ct14-ct15/ct_stage_evidence.json",
    "docs/reports/ctp-8-ct24-proof/ct_stage_evidence.json",
-   "docs/reports/pr-native-partial-rows/ct_stage_evidence.json"
+   "docs/reports/pr-native-partial-rows/ct_stage_evidence.json",
+   "docs/reports/conf-02-conf-ct-sanitized-gating/ct_stage_evidence.json"
   ],
   "derivation_rule": "a stage is 'executed' only where a named workspace test runs it on the case's own artifact (T00's rule), and the manifest entry must name that executor, that artifact, its invocation count, its exact target_os gate and the external tools its runner cannot start without. compiler/tests/ct_corpus.rs rederives all of it from its own dispatch and refuses any drift, so no row can claim a stage its executed evidence does not carry. Schema 2 makes the manifest entry and the stage-derived status one object; the schema-1 columns `cfg` and `type_checker`, which conflated four passes and read differently per route, are gone.",
   "totals": {
@@ -1390,26 +1395,25 @@
     "not_applicable": 49
    },
    "task_reference_execution": {
-    "executed": 13,
-    "not_applicable": 37
+    "executed": 15,
+    "not_applicable": 35
    },
    "mutex_reference_execution": {
     "executed": 3,
     "not_applicable": 47
    },
    "c_emission": {
-    "executed": 19,
-    "not_applicable": 31
+    "executed": 21,
+    "not_applicable": 29
    },
    "native_execution": {
-    "executed": 19,
-    "not_applicable": 31
+    "executed": 21,
+    "not_applicable": 29
    },
    "native_sanitized": {
-    "executed": 10,
+    "executed": 21,
     "not_applicable": 9,
-    "recorded_not_gated": 5,
-    "unassessed": 26
+    "unassessed": 20
    },
    "legacy_c_twin": {
     "executed": 3,
@@ -1480,7 +1484,7 @@
   },
   "observation_counts": {
    "atomic_publication_check": 1,
-   "c_emission": 36,
+   "c_emission": 38,
    "elaborate": 46,
    "epoch_bound_check": 7,
    "epoch_lowering": 7,
@@ -1490,15 +1494,15 @@
    "mutex_invariant_check": 11,
    "mutex_lowering": 11,
    "mutex_reference_execution": 3,
-   "native_execution": 51,
-   "native_sanitized": 32,
+   "native_execution": 53,
+   "native_sanitized": 53,
    "parse": 50,
    "proof": 50,
    "sequential_reference_execution": 1,
    "sequential_whole_program": 2,
    "task_ledger_check": 23,
    "task_lowering": 24,
-   "task_reference_execution": 29
+   "task_reference_execution": 31
   },
   "ct_rows": [
    {
@@ -1597,7 +1601,14 @@
       ]
      },
      "native_sanitized": {
-      "status": "unassessed"
+      "status": "executed",
+      "executor": "compiler/tests/ct_corpus.rs::run_native_owned_transfer",
+      "artifact": "compiler/tests/fixtures/ct/CT01/case.qr",
+      "observations": 1,
+      "host_gate": [
+       "linux",
+       "macos"
+      ]
      },
      "legacy_c_twin": {
       "status": "not_applicable"
@@ -1612,23 +1623,9 @@
       "observations": 1
      }
     },
-    "auxiliary_executed_stages": {
-     "cli_end_to_end": {
-      "status": "executed",
-      "executor": "crates/qcorec/tests/cli.rs::cli_names_owned_profile_and_emits_real_buffer_transfer",
-      "host_gate": [
-       "linux"
-      ],
-      "note": "qcorec check + emit + clang + run on CT01/case.qcore (Linux-gated)"
-     },
-     "frontend_mutation_matrix": {
-      "status": "executed",
-      "executor": "crates/qcore-frontend/tests/owned_tasks.rs (ROUND_TRIP = CT01/case.qcore)",
-      "note": "~25 mutation/adversarial variants checked at the task ledger"
-     }
-    },
+    "auxiliary_executed_stages": {},
     "deepest_executed_stage": "proof",
-    "stage_evidence_record": "docs/reports/ct01-proof-leg/ct_stage_evidence.json",
+    "stage_evidence_record": "docs/reports/conf-02-conf-ct-sanitized-gating/ct_stage_evidence.json",
     "semantic_profile": "ScopedOwnedTasksV1: actual own<Buffer> affine move/return with root allocation, immutable i32 payload and payload-free errors. Linux native allocation, pointer-preserving child return, creator join and exactly-once parent drop agree with reference execution. Loans, general owned graphs, owned errors and native runtime refinement proofs remain open."
    },
    {
@@ -1637,7 +1634,7 @@
     "expected": "Reject",
     "route": "task",
     "harness_verdict_mode": "reject",
-    "manifest_evidence_target": null,
+    "manifest_evidence_target": "linux",
     "source_reject_controls_executed": null,
     "epoch_controls_executed": null,
     "legacy_c_controls_executed": null,
@@ -1691,19 +1688,50 @@
       "status": "not_applicable"
      },
      "task_reference_execution": {
-      "status": "not_applicable"
+      "status": "executed",
+      "executor": "compiler/tests/ct_corpus.rs::run_positive_control",
+      "artifact": "compiler/tests/fixtures/ct/CT02/read_before_move.qr",
+      "observations": 1,
+      "host_gate": [
+       "linux",
+       "macos",
+       "windows"
+      ]
      },
      "mutex_reference_execution": {
       "status": "not_applicable"
      },
      "c_emission": {
-      "status": "not_applicable"
+      "status": "executed",
+      "executor": "compiler/tests/ct_corpus.rs::run_positive_control",
+      "artifact": "compiler/tests/fixtures/ct/CT02/read_before_move.qr",
+      "observations": 1,
+      "host_gate": [
+       "linux",
+       "macos",
+       "windows"
+      ]
      },
      "native_execution": {
-      "status": "not_applicable"
+      "status": "executed",
+      "executor": "compiler/tests/ct_corpus.rs::run_positive_control",
+      "artifact": "compiler/tests/fixtures/ct/CT02/read_before_move.qr",
+      "observations": 1,
+      "host_gate": [
+       "linux",
+       "macos",
+       "windows"
+      ]
      },
      "native_sanitized": {
-      "status": "unassessed"
+      "status": "executed",
+      "executor": "compiler/tests/ct_corpus.rs::run_positive_control",
+      "artifact": "compiler/tests/fixtures/ct/CT02/read_before_move.qr",
+      "observations": 1,
+      "host_gate": [
+       "linux",
+       "macos"
+      ]
      },
      "legacy_c_twin": {
       "status": "not_applicable"
@@ -1720,8 +1748,8 @@
     },
     "auxiliary_executed_stages": {},
     "deepest_executed_stage": "proof",
-    "stage_evidence_record": "docs/reports/ctp-2-task-refusals/ct_stage_evidence.json",
-    "semantic_profile": "ScopedOwnedTasksV1: actual own<Buffer> affine move/return with root allocation, immutable i32 payload and payload-free errors. The parent read after successful move rejects at Q600; CT01 supplies the accepted native control. Failed creation retains the original parent binding. Loans, general owned graphs, owned errors and native runtime refinement proofs remain open."
+    "stage_evidence_record": "docs/reports/conf-02-conf-ct-sanitized-gating/ct_stage_evidence.json",
+    "semantic_profile": "ScopedOwnedTasksV1: actual own<Buffer> affine move/return with root allocation, immutable i32 payload and payload-free errors. The parent read after successful move rejects at Q600; its harness-run positive control read_before_move.qr reads the same buffer before the move capture and is accepted, executed through reference, threaded emission, native and sanitized stages on the control's own artifact (card CONF-02, T00.1); CT01 is the corresponding joined-return case. Failed creation retains the original parent binding. Loans, general owned graphs, owned errors and native runtime refinement proofs remain open."
    },
    {
     "id": "CT03",
@@ -2716,7 +2744,14 @@
       ]
      },
      "native_sanitized": {
-      "status": "unassessed"
+      "status": "executed",
+      "executor": "compiler/tests/ct_corpus.rs::run_native_owned_transfer",
+      "artifact": "compiler/tests/fixtures/ct/CT12/case.qr",
+      "observations": 2,
+      "host_gate": [
+       "linux",
+       "macos"
+      ]
      },
      "legacy_c_twin": {
       "status": "not_applicable"
@@ -2733,7 +2768,7 @@
     },
     "auxiliary_executed_stages": {},
     "deepest_executed_stage": "proof",
-    "stage_evidence_record": "docs/reports/ctp-1-task-failure-alphabet/ct_stage_evidence.json",
+    "stage_evidence_record": "docs/reports/conf-02-conf-ct-sanitized-gating/ct_stage_evidence.json",
     "semantic_profile": "ScopedOwnedTasksV1: actual own<Buffer> affine move/return with root allocation, immutable i32 payload and payload-free errors. Injected native creation failure restores the original buffer binding for read/drop, with no child or join obligation. A successful-create control transfers the same pointer through child return and creator join. Loans, general owned graphs, owned errors and native runtime refinement proofs remain open."
    },
    {
@@ -2832,7 +2867,14 @@
       ]
      },
      "native_sanitized": {
-      "status": "unassessed"
+      "status": "executed",
+      "executor": "compiler/tests/ct_corpus.rs::run_native_create_recovery",
+      "artifact": "compiler/tests/fixtures/ct/CT13/case.qr",
+      "observations": 3,
+      "host_gate": [
+       "linux",
+       "macos"
+      ]
      },
      "legacy_c_twin": {
       "status": "not_applicable"
@@ -2849,7 +2891,7 @@
     },
     "auxiliary_executed_stages": {},
     "deepest_executed_stage": "proof",
-    "stage_evidence_record": "docs/reports/ctp-1-task-failure-alphabet/ct_stage_evidence.json",
+    "stage_evidence_record": "docs/reports/conf-02-conf-ct-sanitized-gating/ct_stage_evidence.json",
     "semantic_profile": "Linux ScopedCopyTasksV1 explicit creation recovery: real source matches the second spawn result. Failure preserves the first task until the Err arm explicitly joins its exact native thread, then returns42. Success joins both children and returns7; initial failure has no child. A failure arm omitting the prior join rejects with Q600 ScopeBusy. Reference and native outcomes agree for all3 fixture creation scripts. This tests scalar copies and task obligations, not owned/loan capture restoration, arbitrary handlers or other native platforms."
    },
    {
@@ -2948,8 +2990,14 @@
       ]
      },
      "native_sanitized": {
-      "status": "recorded_not_gated",
-      "record": "docs/reports/w6-completed-child-custody/README.md"
+      "status": "executed",
+      "executor": "compiler/tests/ct_corpus.rs::run_native_task_scenarios",
+      "artifact": "compiler/tests/fixtures/ct/CT14/case.qr",
+      "observations": 1,
+      "host_gate": [
+       "linux",
+       "macos"
+      ]
      },
      "legacy_c_twin": {
       "status": "not_applicable"
@@ -2966,7 +3014,7 @@
     },
     "auxiliary_executed_stages": {},
     "deepest_executed_stage": "proof",
-    "stage_evidence_record": "docs/reports/ctp-6-ct14-ct15/ct_stage_evidence.json",
+    "stage_evidence_record": "docs/reports/conf-02-conf-ct-sanitized-gating/ct_stage_evidence.json",
     "semantic_profile": "Linux ScopedOwnedTasksV1: the native adapter waits for the actual worker body and completion-record write before creation returns to the parent. Parent read/drop of the moved Buffer before join reject at Q600 despite worker completion. The accepted control joins, consumes the owned Result and drops the original generation. Exact pointers and join-before-reclamation checks retain the allocation and environment while completed but unjoined. This is one owned Buffer, not loan/share restoration or a general scheduler proof."
    },
    {
@@ -3065,7 +3113,14 @@
       ]
      },
      "native_sanitized": {
-      "status": "unassessed"
+      "status": "executed",
+      "executor": "compiler/tests/ct_corpus.rs::run_native_join_failure",
+      "artifact": "compiler/tests/fixtures/ct/CT15/case.qr",
+      "observations": 2,
+      "host_gate": [
+       "linux",
+       "macos"
+      ]
      },
      "legacy_c_twin": {
       "status": "not_applicable"
@@ -3082,7 +3137,7 @@
     },
     "auxiliary_executed_stages": {},
     "deepest_executed_stage": "proof",
-    "stage_evidence_record": "docs/reports/ctp-6-ct14-ct15/ct_stage_evidence.json",
+    "stage_evidence_record": "docs/reports/conf-02-conf-ct-sanitized-gating/ct_stage_evidence.json",
     "semantic_profile": "Linux ScopedCopyTasksV1 native fault evidence and reference join-failure proof leg (CTP-7): a real i32-copy worker is created; successful control joins then frees the environment and returns 42. Under `TaskExecutionScript { join_outcomes: [false] }`, `execute_task_module` models the non-returning backend join-failure abort (`TaskOutcome::JoinAborted`, `TaskEvent::JoinFailed`) with no quiescence, no environment reclamation or buffer drop, no result publication, and no further parent steps, bound through F02 (`QCore.TaskTraceJoinFailure`, `QCore.Ct15JoinFailure`) alongside lowered-CFG and emitted-C `qcore_task_collect` checks. Native `join_failure.h` execution remains observation-only (constraint 28); no source-owned payload/loan restoration, full runtime refinement or other-platform native conformance is claimed."
    },
    {
@@ -3181,8 +3236,14 @@
       ]
      },
      "native_sanitized": {
-      "status": "recorded_not_gated",
-      "record": "docs/reports/w6-worker-allocation/README.md"
+      "status": "executed",
+      "executor": "compiler/tests/ct_corpus.rs::run_native_task_scenarios",
+      "artifact": "compiler/tests/fixtures/ct/CT16/case.qr",
+      "observations": 4,
+      "host_gate": [
+       "linux",
+       "macos"
+      ]
      },
      "legacy_c_twin": {
       "status": "not_applicable"
@@ -3199,7 +3260,7 @@
     },
     "auxiliary_executed_stages": {},
     "deepest_executed_stage": "proof",
-    "stage_evidence_record": "docs/reports/ctp-1-task-failure-alphabet/ct_stage_evidence.json",
+    "stage_evidence_record": "docs/reports/conf-02-conf-ct-sanitized-gating/ct_stage_evidence.json",
     "semantic_profile": "Linux ScopedOwnedTasksV1 + ScopedReadSharesV1 worker-local allocation with parent read loan across error paths: the creator allocates a parent-owned Buffer, lends it via read share to a real child, the child reads the loan and acquires up to two local Buffers, explicitly drops all acquired locals before raising WorkerError::Failed or a bound AllocError, and the creator joins, regains exclusive write authority over the returned loan (writing, reading, and dropping it), and propagates the declared error. Four native/reference scenarios cover typed worker error, either worker allocation failure, and creation failure with exact pointer/thread checks. Missing cleanup in either worker error arm rejects at Q600. The earlier sequential implicit-cleanup control remains separately executed. Owned error payloads are proved on CT17; arbitrary handlers and native refinement proofs remain open."
    },
    {
@@ -3418,7 +3479,7 @@
     "expected": "Reject",
     "route": "task",
     "harness_verdict_mode": "reject",
-    "manifest_evidence_target": null,
+    "manifest_evidence_target": "linux",
     "source_reject_controls_executed": null,
     "epoch_controls_executed": null,
     "legacy_c_controls_executed": null,
@@ -3472,19 +3533,50 @@
       "status": "not_applicable"
      },
      "task_reference_execution": {
-      "status": "not_applicable"
+      "status": "executed",
+      "executor": "compiler/tests/ct_corpus.rs::run_positive_control",
+      "artifact": "compiler/tests/fixtures/ct/CT19/joined_sibling.qr",
+      "observations": 1,
+      "host_gate": [
+       "linux",
+       "macos",
+       "windows"
+      ]
      },
      "mutex_reference_execution": {
       "status": "not_applicable"
      },
      "c_emission": {
-      "status": "not_applicable"
+      "status": "executed",
+      "executor": "compiler/tests/ct_corpus.rs::run_positive_control",
+      "artifact": "compiler/tests/fixtures/ct/CT19/joined_sibling.qr",
+      "observations": 1,
+      "host_gate": [
+       "linux",
+       "macos",
+       "windows"
+      ]
      },
      "native_execution": {
-      "status": "not_applicable"
+      "status": "executed",
+      "executor": "compiler/tests/ct_corpus.rs::run_positive_control",
+      "artifact": "compiler/tests/fixtures/ct/CT19/joined_sibling.qr",
+      "observations": 1,
+      "host_gate": [
+       "linux",
+       "macos",
+       "windows"
+      ]
      },
      "native_sanitized": {
-      "status": "unassessed"
+      "status": "executed",
+      "executor": "compiler/tests/ct_corpus.rs::run_positive_control",
+      "artifact": "compiler/tests/fixtures/ct/CT19/joined_sibling.qr",
+      "observations": 1,
+      "host_gate": [
+       "linux",
+       "macos"
+      ]
      },
      "legacy_c_twin": {
       "status": "not_applicable"
@@ -3501,7 +3593,7 @@
     },
     "auxiliary_executed_stages": {},
     "deepest_executed_stage": "proof",
-    "stage_evidence_record": "docs/reports/ctp-2-task-refusals/ct_stage_evidence.json",
+    "stage_evidence_record": "docs/reports/conf-02-conf-ct-sanitized-gating/ct_stage_evidence.json",
     "semantic_profile": "Actual scoped-copy task source checking: a second spawn with immediate ? has a dynamic failure edge leaving the first live handle, and rejects with Q600 ScopeBusy. The separate joined_sibling.qcore control joins the first task before creating the second; Linux checking/reference execution accepts it with both children joined. The rejected case executes parser/type checker only. No resource capture, sibling recovery handler or native execution of the rejected program is claimed."
    },
    {
@@ -3600,8 +3692,14 @@
       ]
      },
      "native_sanitized": {
-      "status": "recorded_not_gated",
-      "record": "docs/reports/w6-handler-rethrow/README.md"
+      "status": "executed",
+      "executor": "compiler/tests/ct_corpus.rs::run_native_task_scenarios",
+      "artifact": "compiler/tests/fixtures/ct/CT20/case.qr",
+      "observations": 4,
+      "host_gate": [
+       "linux",
+       "macos"
+      ]
      },
      "legacy_c_twin": {
       "status": "not_applicable"
@@ -3618,7 +3716,7 @@
     },
     "auxiliary_executed_stages": {},
     "deepest_executed_stage": "proof",
-    "stage_evidence_record": "docs/reports/ctp-1-task-failure-alphabet/ct_stage_evidence.json",
+    "stage_evidence_record": "docs/reports/conf-02-conf-ct-sanitized-gating/ct_stage_evidence.json",
     "semantic_profile": "Linux ScopedOwnedTasksV1: an in-scope second-creation error handler joins the first child, drops its returned Buffer and rethrows the bound payload-free SpawnError. Four native/reference scenarios cover success, allocation failure and each creation failure with exact buffer/environment identities and join-before-reclamation checks. Omitting the sibling join or returned-buffer drop rejects at Q600. Owned error payloads, loans, arbitrary handlers, worker allocation and native refinement proofs remain open."
    },
    {
@@ -5303,8 +5401,14 @@
       ]
      },
      "native_sanitized": {
-      "status": "recorded_not_gated",
-      "record": "docs/reports/w6-completed-child-custody/README.md"
+      "status": "executed",
+      "executor": "compiler/tests/ct_corpus.rs::run_native_task_scenarios",
+      "artifact": "compiler/tests/fixtures/ct/CT37/case.qr",
+      "observations": 1,
+      "host_gate": [
+       "linux",
+       "macos"
+      ]
      },
      "legacy_c_twin": {
       "status": "not_applicable"
@@ -5319,15 +5423,9 @@
       "observations": 1
      }
     },
-    "auxiliary_executed_stages": {
-     "sequential_control": {
-      "status": "executed",
-      "executor": "compiler/tests/ct_corpus.rs::ct37_retains_sequential_transferred_payload_control",
-      "note": "separate fixture fixtures/task_worker_allocations/sequential_completion_payload.qcore; exercises the SEQUENTIAL CFG reference execution, not CT37/case.qcore"
-     }
-    },
+    "auxiliary_executed_stages": {},
     "deepest_executed_stage": "proof",
-    "stage_evidence_record": "docs/reports/ct-proof-leg-2/ct_stage_evidence.json",
+    "stage_evidence_record": "docs/reports/conf-02-conf-ct-sanitized-gating/ct_stage_evidence.json",
     "semantic_profile": "Linux ScopedOwnedTasksV1: a real worker allocates a Buffer and returns it into its completion record. The native adapter forces worker-body completion before creation returns and checks that the original allocation and environment remain live at join entry. Parent join transfers generation 4294967297, which must be consumed and dropped. Unconsumed or undropped results reject at Q600. The earlier sequential transferred-payload control remains separately executed. General memory-peak accounting, owned graphs, loan returns and native refinement remain open."
    },
    {
@@ -6595,8 +6693,13 @@
       ]
      },
      "native_sanitized": {
-      "status": "recorded_not_gated",
-      "record": "docs/reports/w6-reused-address/README.md"
+      "status": "executed",
+      "executor": "compiler/tests/ct_corpus.rs::run_native_task_scenarios",
+      "artifact": "compiler/tests/fixtures/ct/CT50/case.qr",
+      "observations": 1,
+      "host_gate": [
+       "linux"
+      ]
      },
      "legacy_c_twin": {
       "status": "not_applicable"
@@ -6613,7 +6716,7 @@
     },
     "auxiliary_executed_stages": {},
     "deepest_executed_stage": "proof",
-    "stage_evidence_record": "docs/reports/pr-native-partial-rows/ct_stage_evidence.json",
+    "stage_evidence_record": "docs/reports/conf-02-conf-ct-sanitized-gating/ct_stage_evidence.json",
     "semantic_profile": "Linux ScopedOwnedTasksV1 Buffer lifetime identity: two successful root allocations are separated by real munmap/mmap at the same numeric address using MAP_FIXED_NOREPLACE. Native release hooks check generations 1 and 2, exact mapping identity and complete release. Stale read/drop of the first consumed binding after the new allocation reject at Q600. Native stdout agrees with reference generation events. The proof leg binds QCore.Ct50LifetimeIdentity (disjoint generation lifetimes, zero stale uses, singleton F02 closure) together with QCore.Ct50AddressReuse (card PR-NATIVE: numeric address equality across disjoint generations cannot confuse custody for any shared address, bound to expected.json's pinned REUSED_ADDRESS native stderr transcript); actual OS-level MAP_FIXED_NOREPLACE address reuse and C-to-Lean correspondence remain a Linux native observation and constraint-28 trust-boundary premise (CT50-PROOF-ADDRESS-REUSE-UNPROVED). This covers owned Buffer mappings, not arbitrary raw pointers, descriptors, allocator failures or full source/native refinement."
    }
   ],
@@ -6651,7 +6754,7 @@
   ]
  },
  "corpus": {
-  "contract_modules": 248,
+  "contract_modules": 250,
   "contract_modules_pinned_by": "compiler/tests/qcore_contract_corpus.rs",
   "contract_clause_pin": {
    "const": "EXPECTED_CONTRACTS",
@@ -6957,11 +7060,11 @@
   "note": "providers/ is a separate Cargo workspace, excluded from the core workspace; P01 verified empirically that the core workspace builds and passes its full suite with providers/ moved out of the tree."
  },
  "validation": {
-  "note": "Landing integrate/fq20 (FQ-84, FQ-83, FQ-80, FQ-81, FQ-85, FQ-82). USER DIRECTION 2026-12-13: \"launch one card per remaining named follow-up\". Merged with --no-ff onto main 79aba7210; conflicts only in appended adversarial_never_safe.json cases (merged by id; 84 on main, 88 after) and generated files (regenerated); one integration fix commit 931795146 (test only: FQ-80's std_buffer_extent_gate helper declared its record on string-route modules, which FQ-81 now refuses at Q068; the helper declares it only on buffer-route modules). Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on 931795146 (raw record private/fq20-gates/full/gate.json): Rust 812 units, 11657 passed, 0 failed, 27 ignored; fmt, Clippy, submodules and both reevaluation examples exit 0; Lean 702 audits (unchanged); provider fmt, Clippy, package build/verify-all/verify exit 0; provider tests 237 passed, 0 failed, 1 ignored (83 summaries); Python 938 tests OK, rerun on the records tip with QUIRIN_LANDING_GATE=1. FQ-80's card gate never ran its rust-suite (slot queue); FQ-81, FQ-82 and FQ-85 card gates failed only on the seven tests broken by main's fa88eb594 and fixed on main by FIX-SCALAR-FLAG-LOOP-REPLAY; all covered by this gate. land.py publish is owed.",
-  "workspace_tests": 11657,
+  "note": "Landing integrate/conf1 (CONF-04, CONF-05, CONF-03, CONF-02, CONF-01, FIX-WIN-UCRT-GATE). Merged with --no-ff onto main 243d6bb1b; conflicts only in generated docs/reports/INDEX.md and README.md (regenerated); one integration commit 744ca7b6a (records only: eight CONF-01 probe rows moved by sibling cards CONF-04 and CONF-05 on the merged tip carry a drift attribution and probe-matrices.json is re-pinned from observed outcomes; 84 attributed drifts, was 77). Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on 6cbd75cbb (raw record private/conf1-gates/full/gate.json, overall exit 1): Rust 818 units, 11692 passed, 0 failed, 27 ignored; fmt, Clippy, submodules and both reevaluation examples exit 0; Lean 704 audits (702 before: AuditDiagnosticOwnership and AuditSourceContractGate added); provider fmt, Clippy, package build/verify-all/verify exit 0; provider tests 237 passed, 0 failed, 1 ignored (83 summaries); Python 938 tests with one failure, test_build_matrix_sections.test_the_derived_facts_are_recomputed_rather_than_carried (the committed matrix's Lean count 702 against 704 on disk), fixed by these records and rerun on the records tip with QUIRIN_LANDING_GATE=1. land.py publish is owed.",
+  "workspace_tests": 11692,
   "provider_tests": 237,
   "python_evidence_validator_tests": 938,
-  "lean_audits": 702,
+  "lean_audits": 704,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -7176,6 +7279,7 @@
    "AuditDescriptorNativeObservation.lean",
    "AuditDestroyerHelperComposition.lean",
    "AuditDetachSameItem.lean",
+   "AuditDiagnosticOwnership.lean",
    "AuditDialectTargetIdentity.lean",
    "AuditDisjointFootprint.lean",
    "AuditDuplicateTypedefReading.lean",
@@ -7563,6 +7667,7 @@
    "AuditSocketFootprint.lean",
    "AuditSocketInetAddresses.lean",
    "AuditSourceAnnotation.lean",
+   "AuditSourceContractGate.lean",
    "AuditSourceCoordinate.lean",
    "AuditSourceEnumeration.lean",
    "AuditSourceExtensions.lean",
@@ -7670,9 +7775,9 @@
   "reevaluation_followup_exit": 0,
   "cargo_fmt": "clean",
   "cargo_clippy": "clean",
-  "standing_gate": "full landing gate on 931795146 (base 56f0bf31b): Rust 11657 passed, 0 failed, 27 ignored; providers 237 passed, 0 failed, 1 ignored; Lean 702 audits; Python 938 OK, rerun on the records tip; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
+  "standing_gate": "full landing gate on 6cbd75cbb (base 56f0bf31b): Rust 11692 passed, 0 failed, 27 ignored; providers 237 passed, 0 failed, 1 ignored; Lean 704 audits; Python 938 with the one expected Lean-count failure, fixed by the records commit and rerun on the records tip; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
   "full_language_conformance": false,
-  "measurement_provenance": "integrator_supplied (docs/reports/fq20-integration/integration/gate.json)"
+  "measurement_provenance": "integrator_supplied (docs/reports/conf1-integration/integration/gate.json)"
  },
  "named_followups": [
   {
@@ -9083,8 +9188,8 @@
   {
    "id": "CT-FIXTURE-IDENTITY-BYTE-SCOPE",
    "title": "The CT fixture identity check sees byte-identical files under compiler/tests/fixtures only",
-   "why": "Card CT-SHARED-FIXTURE-DISCLOSURE (wave 43) pins every byte-identical group containing a CT fixture under compiler/tests/fixtures - nine groups, all disclosed, total-or-reject in both directions against artifact_identity.shared_fixture_groups in docs/reevaluation/ct_manifest.json - and recomputes 48 distinct source-fixture digests behind the 50 mapped cases. Its boundary is stated rather than hidden. It does not see (1) a CT program duplicated as an embedded source constant: the one recorded instance, CT17/case.qr versus the PAYLOAD constant in compiler/tests/error_payload_tasks.rs, was measured and is no longer identical; (2) sharing by #include: CT14 and CT37 compile against the one task_worker_allocations/completion_before_join.h through byte-identical shims, which are pinned, but a non-identical shim including the same header would not register; (3) archived copies under docs/reports: w6-owned-source-tasks' sanitizer-create-failure.h and sanitizer-round-trip.h equal owned_transfer.h and are frozen evidence; (4) programs equal up to comments or whitespace: a normalising probe found no additional group (still 48), but no test pins that. DISCHARGE: extend the check to whichever arm a later card shows matters, or record this boundary as accepted at a close.",
-   "source": "docs/reports/ct-shared-fixture-disclosure/README.md",
+   "why": "Card CT-SHARED-FIXTURE-DISCLOSURE (wave 43) pins every byte-identical group containing a CT fixture under compiler/tests/fixtures - nine groups, all disclosed, total-or-reject in both directions against artifact_identity.shared_fixture_groups in docs/reevaluation/ct_manifest.json - and recomputes 48 distinct source-fixture digests behind the 50 mapped cases. Its boundary is stated rather than hidden. It does not see (1) a CT program duplicated as an embedded source constant: the one recorded instance, CT17/case.qr versus the PAYLOAD constant in compiler/tests/error_payload_tasks.rs, was measured and is no longer identical; (2) sharing by #include: CT14 and CT37 compile against the one task_worker_allocations/completion_before_join.h through byte-identical shims, which are pinned, but a non-identical shim including the same header would not register; (3) archived copies under docs/reports: w6-owned-source-tasks' sanitizer-create-failure.h and sanitizer-round-trip.h equal owned_transfer.h and are frozen evidence; (4) programs equal up to comments or whitespace: a normalising probe found no additional group (still 48), but no test pins that. DISCHARGE: extend the check to whichever arm a later card shows matters, or record this boundary as accepted at a close. Card CONF-02 observation: arm (2), sharing by #include, is now declared rather than invisible. Each CT fixture's expected.json lists the files its quoted #include closure reaches outside the case directory (transitive_inputs), and ct_corpus.rs recomputes that set and refuses any difference. A non-identical shim that includes the same adapter would now have to declare it. The byte-identity check itself still does not group fixtures by a shared transitive input.",
+   "source": "docs/reports/ct-shared-fixture-disclosure/README.md, docs/reports/conf-02-conf-ct-sanitized-gating/README.md",
    "recorded_by": "CT-SHARED-FIXTURE-DISCLOSURE"
   },
   {
@@ -15385,41 +15490,6 @@
    "recorded_by": "FQ-64"
   },
   {
-   "id": "CONF-PROBE-MATRICES-GATED",
-   "title": "Six observation cells rest on archived probe logs no gate re-runs",
-   "why": "Conformance queue rank 1 (rows R05, R06, R07, R09, W06, W07). DISCHARGE: V04's 28-row axis matrix, V05's loop probes, V06's literal rows, V07's 41 CLI probes, D01's attribution replay and O00's gateway probe cases run as workspace tests asserting code, message and span, so R05/R06/R07/R09/W06/W07 observation cells read executed; any probe whose recorded outcome the tree no longer reproduces is reported, not re-pinned silently.",
-   "source": "docs/reports/conformance-reconciliation/README.md",
-   "recorded_by": "CONFORMANCE-RECONCILIATION"
-  },
-  {
-   "id": "CONF-CT-SANITIZED-GATING",
-   "title": "Five CT sanitizer transcripts are recorded_not_gated, four natively executed task cases have none, and T00.1/T00.2/T00.6/T00.8 have no tracker",
-   "why": "Conformance queue rank 2 (rows R02). DISCHARGE: CT14, CT16, CT20, CT37 and CT50 join SANITIZED_GATED_CASES (or each records the host reason it cannot), CT01, CT12, CT13 and CT15 gain gated sanitized runs, CT02 and CT19 gain a harness-checked native negative control (T00.1/T00.2), and T00.6 (CLI end-to-end) and T00.8 (the transitively included completion_before_join.h) are each closed or re-scoped with a reason; the manifest's native_sanitized recorded_not_gated count reaches 0.",
-   "source": "docs/reports/conformance-reconciliation/README.md",
-   "recorded_by": "CONFORMANCE-RECONCILIATION"
-  },
-  {
-   "id": "CONF-DIAGNOSTIC-GOLDENS",
-   "title": "No code-level diagnostic golden corpus; V03's four Q500-only rows are unpinned",
-   "why": "Conformance queue rank 3 (rows R09, R04). DISCHARGE: a golden corpus pins (code, message, primary span) for at least one input per emitted Q code on every source route, including V03 Q500-1..Q500-4, and a test refuses an emitted code absent from the spec §L21 ownership table and a table code nothing emits.",
-   "source": "docs/reports/conformance-reconciliation/README.md",
-   "recorded_by": "CONFORMANCE-RECONCILIATION"
-  },
-  {
-   "id": "CONF-R05-ALL-AXIS-ERRORS",
-   "title": "Axis validation reports only the first invalid declaration (V04-F3)",
-   "why": "Conformance queue rank 4 (rows R05, W06). DISCHARGE: StaticEnvironment validation collects every DuplicateDimension/UnknownDimension/DuplicateAxis with its own span while the accepted set is byte-identical (a differential test over V04's matrix), the Lean SourceValidation model states the collected set, and V04-F3 is retired from R05 and W06.",
-   "source": "docs/reports/conformance-reconciliation/README.md",
-   "recorded_by": "CONFORMANCE-RECONCILIATION"
-  },
-  {
-   "id": "CONF-Q020-Q021-SPLIT",
-   "title": "An unenforced source contract is Q020 on the task route and Q021 on the sequential route",
-   "why": "Conformance queue rank 5 (rows R09, W06). DISCHARGE: either one code is emitted for the same refusal on every route with identical rejection coverage (the task route's empty `contract { }` refusal decided explicitly), or a source-contract consumer lands and the spec §L21 records why the split remains; R09 and W06 drop the V07 sentence.",
-   "source": "docs/reports/conformance-reconciliation/README.md",
-   "recorded_by": "CONFORMANCE-RECONCILIATION"
-  },
-  {
    "id": "CONF-PINNED-ROUTE-CONFIGURATION",
    "title": "The pinned Cycle19 route still takes the first compile record per file",
    "why": "Conformance queue rank 6 (rows R10, W05). DISCHARGE: pinned_route.rs selects a multi-configuration unit only by a declared configuration or refuses it like the generic route, the pinned artifacts are re-measured under invariant 3 with the diff archived, and G01's silent-choice sentence leaves R10 and W05.",
@@ -15471,15 +15541,15 @@
   {
    "id": "CONF-R07-LITERAL-ROUTES",
    "title": "The fixed-width and floating-point literal routes are not inventoried under R07",
-   "why": "Conformance queue rank 14 (rows R07). DISCHARGE: every signed literal route added since V06 (fixed-width i8..i64/isize, float) is listed with a test at each extremum and one past it, and R07 names them.",
-   "source": "docs/reports/conformance-reconciliation/README.md",
+   "why": "Conformance queue rank 14 (rows R07). DISCHARGE: every signed literal route added since V06 (fixed-width i8..i64/isize, float) is listed with a test at each extremum and one past it, and R07 names them. CONF-01 measured a third route the R07 inventory omits: since source.scalar-calls.v1 (93a95f4c9) the source return route admits checked i32 arithmetic, so V06 rows A10 `-(-1)`, A11 `(1)` and A25 `1 + 1` now accept while A23/A24 (leaving i32) still refuse; R07's 'constant arithmetic exists only in the observation route' is stale (corrected by CONF-01's observation_cells.py).",
+   "source": "docs/reports/conformance-reconciliation/README.md, docs/reports/conf-01-conf-probe-matrices-gated/README.md",
    "recorded_by": "CONFORMANCE-RECONCILIATION"
   },
   {
    "id": "CONF-O00-RECENSUS",
    "title": "The 38-row constructor-to-caller premise inventory was never re-censused",
-   "why": "Conformance queue rank 15 (rows W07). DISCHARGE: docs/reports/remaining-o00/premises.json is re-derived at a named revision with each row's current class (assumed, checked, modeled, not modeled) and the blockers O00-B01..B11 marked closed or open with their discharging cards; W07's model and mechanized cells are re-stated from it.",
-   "source": "docs/reports/conformance-reconciliation/README.md",
+   "why": "Conformance queue rank 15 (rows W07). DISCHARGE: docs/reports/remaining-o00/premises.json is re-derived at a named revision with each row's current class (assumed, checked, modeled, not modeled) and the blockers O00-B01..B11 marked closed or open with their discharging cards; W07's model and mechanized cells are re-stated from it. CONF-01's replay of O00's eight gateway cases measures two blockers gone on their probe shapes: O-A (member-read constructor actuals, B01) is Safe by C02-P (12103a8e4) and O-G (`ic->chunk = chunk`, B08) is Safe by O04-B08 (2718e6f24); O-E stays Unknown under MEMBER-EFFECT-SUMMARY's member-release-through-formal refusal.",
+   "source": "docs/reports/conformance-reconciliation/README.md, docs/reports/conf-01-conf-probe-matrices-gated/README.md",
    "recorded_by": "CONFORMANCE-RECONCILIATION"
   },
   {
@@ -15590,6 +15660,27 @@
    "title": "An owned result under a pointer cast is not read with W44's actuals",
    "why": "Found by FQ-82. Family K admits an Owned result under pointer casts when the unit's declaration of the callee returns an object pointer, but only on its own classification; when the gate refuses an actual, rule 12i's cast form (FQ-82) accepts a None result only, so `return (T *)f(s->arr);` with an owned result keeps the refusal. DISCHARGE: carry family K's pointer-target and declared-object-pointer premises into rule 12i's cast form for an Owned result (exit escaping exactly the produced site), with an audited Lean case in QCore.ReturnCallActuals, decision vectors and fixtures including an integer cast of an owned result (refused) and a leak control; or measure that no production row needs it.",
    "source": "docs/reports/fq-82-w48-return-call-decayed-member/README.md"
+  },
+  {
+   "id": "CONF-DIAGNOSTIC-GOLDENS-OPEN-CODES",
+   "title": "38 §L21 codes have no diagnostic golden; the (route, code) pair matrix is unpinned",
+   "why": "Rows R09, R04. compiler/tests/fixtures/diagnostic_goldens/goldens.json `not_golden` lists 38 `open` codes no driver-level workspace input reaches: Q001, Q307-Q309, CheckedMutexInvariantV1 Q610/Q618/Q620-Q623/Q625-Q627, DisjointFootprintsV1 Q650-Q656/Q658-Q660/Q662/Q663/Q665-Q667, region/task credit Q670-Q677, and PluginVerification Q702/Q703 (needs a test verifier registry). DISCHARGE: each gains a source golden or is reclassified with a measured reason (model-API-only or backstop) in the ledger; and either one golden per reachable (route, code) pair or a recorded scope decision that one golden per code and per route suffices.",
+   "source": "docs/reports/conf-03-conf-diagnostic-goldens/README.md",
+   "recorded_by": "CONF-03"
+  },
+  {
+   "id": "ADDRINFO-RESOURCE-KIND",
+   "title": "freeaddrinfo releases a heap-kind object, so free and freeaddrinfo are interchangeable on a getaddrinfo list",
+   "why": "c6975ec6b declares getaddrinfo (resource_out(res, nonnull) on return 0) and freeaddrinfo (resource_released(res, nonnull)) in libc/socket.qv with the default heap kind: `free(res)` discharges a getaddrinfo list and freeaddrinfo accepts a malloc result. The native recorder observes a distinct `addrinfo` identity that no contract kind spells, so the descriptor binding refuses both shapes (pinned by the_address_lookup_section_is_refused, card FIX-WIN-UCRT-GATE). DISCHARGE: an addrinfo resource kind (schema, loader, gateway, Lean) declared on both functions, the descriptor binding mapping it to the recorded kind, and the pinned real runs bound against the whole socket.qv.",
+   "source": "docs/reports/fix-win-ucrt-gate/README.md",
+   "recorded_by": "FIX-WIN-UCRT-GATE"
+  },
+  {
+   "id": "DECLSPEC-PREFIX-PAREN-SKIP",
+   "title": "The ABI reader's specifier prefix skips every parenthesized annotation before a declaration",
+   "why": "legacy_declared_abi::read_declaration reads the specifier prefix back from the function name and stops at a parenthesis, so a leading `__declspec(...)` (known or unknown) or `__attribute__((...))` is never part of it (loader_abi pins both __declspec spellings Agreed, card FIX-WIN-UCRT-GATE). 243d6bb1b's closed __declspec removal list in that function is therefore unreachable. Whether an annotation in that position can change a projected type (for example `__attribute__((mode(...)))`) is unchecked. DISCHARGE: either read the annotations (refusing unknown ones) with Lean parity in QCore.MsvcAbiReader, or remove the dead step and record the skip as a boundary-28 premise with a test per annotation family.",
+   "source": "docs/reports/fix-win-ucrt-gate/README.md",
+   "recorded_by": "FIX-WIN-UCRT-GATE"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."

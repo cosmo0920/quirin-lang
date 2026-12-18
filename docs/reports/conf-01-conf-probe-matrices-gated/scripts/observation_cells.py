@@ -48,7 +48,7 @@ CELLS = {
         {
             "status": "executed",
             "test_stage": f"cargo test -p qcorec --test conformance_probe_matrices v04_axis_declaration_matrix_replays ({TEST}; rows and pins in {MANIFEST})",
-            "note": "V04's 28 rows replay through the quirin binary on V04's own archived probes, pinning exit, stdout and every diagnostic's file, line, column, code and message. 12 rows reproduce as recorded; 16 moved and each names its card (D01's span and byte-offset repair for 14, W48-QR-SCALAR-TYPES-R3's extern-declaration Q020 for rows 8 and 10).",
+            "note": "V04's 28 rows replay through the quirin binary on V04's own archived probes, pinning exit, stdout and every diagnostic's file, line, column, code and message. 11 rows reproduce as recorded; 17 moved and each names its card (D01's span and byte-offset repair for 14, W48-QR-SCALAR-TYPES-R3's extern-declaration Q020 for rows 8 and 10, CONF-04's second Q016 for row 20, re-pinned at integration in 744ca7b6a).",
         },
     ),
     "R06": (
@@ -72,7 +72,7 @@ CELLS = {
         {
             "status": "executed",
             "test_stage": f"cargo test -p qcorec --test conformance_probe_matrices v07_ ({TEST})",
-            "note": "V07's 41 probes replay verbatim. 23 of them (the binder, task-route and task-module rows) now stop at Q015 before their property; the same 23 replayed with `#import std.concurrency;` added reproduce V07's codes, messages and spans less one line, except four rows whose move names its card. a10 to a10e select a verified stand-in qcore.libevent package, not a real packaged provider; a10e's verify scope launches it, so its QP006 spawn failure stands where V07's QP016 stood.",
+            "note": "V07's 41 probes replay verbatim. 23 of them (the binder, task-route and task-module rows) now stop at Q015 before their property; the same 23 replayed with `#import std.concurrency;` added reproduce V07's codes, messages and spans less one line, except nine rows whose move names its card (five of them, and the verbatim empty-contract control a07, moved by CONF-05's Q021 gate and re-pinned at integration in 744ca7b6a). a10 to a10e select a verified stand-in qcore.libevent package, not a real packaged provider; a10e's verify scope launches it, so its QP006 spawn failure stands where V07's QP016 stood.",
         },
     ),
     "W06": (
@@ -186,7 +186,7 @@ def main() -> int:
             "area": "CONF-PROBE-MATRICES-GATED",
             "closed_by": [CARD],
             "evidence": [REPORT],
-            "discharge": "V04's 28-row matrix, V05's four loop probes, V06's 130 rows (plus 28 import-adapted task rows), V07's 41 probes (plus 23 import-adapted), D01's seven attribution rows and O00's eight gateway cases run as workspace tests pinning code, message and span; 77 CLI/API rows and 3 gateway cases whose recorded outcome no longer reproduces each name the card that moved them.",
+            "discharge": "V04's 28-row matrix, V05's four loop probes, V06's 130 rows (plus 28 import-adapted task rows), V07's 41 probes (plus 23 import-adapted), D01's seven attribution rows and O00's eight gateway cases run as workspace tests pinning code, message and span; 84 CLI/API rows (77 at CONF-01's tip, seven more moved by CONF-04 and CONF-05 and re-pinned at integration in 744ca7b6a) and 3 gateway cases whose recorded outcome no longer reproduces each name the card that moved them.",
             "residual_trackers": ["CONF-R07-LITERAL-ROUTES", "CONF-O00-RECENSUS"],
             "recorded_by": CARD,
         }

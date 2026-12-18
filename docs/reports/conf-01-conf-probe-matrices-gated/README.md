@@ -18,15 +18,17 @@ The frozen reports and their probes are read, never edited (constraint 21).
 
 | Matrix | Row | Test | Rows | Reproduce | Moved (attributed) |
 |---|---|---|---:|---:|---:|
-| V04 axis declarations | R05 | `qcorec` `conformance_probe_matrices::v04_*` | 28 | 12 | 16 |
+| V04 axis declarations | R05 | `qcorec` `conformance_probe_matrices::v04_*` | 28 | 11 | 17 |
 | V05 source loops | R06 | `…::v05_*` | 4 | 4 | 0 |
 | V06 literal CLI rows (A, A2, A3, C) | R07 | `…::v06_signed_literal_cli_rows_replay` | 78 | 47 | 31 |
 | V06 task rows, import-adapted | R07 | `…::v06_import_adapted_*` | 28 | 28 | 0 |
 | V06 i128 observation (B) | R07 | `…::v06_i128_observation_rows_replay` | 52 | 51 | 1 |
-| V07 CLI probes, verbatim | R09 | `…::v07_unchecked_clause_and_binder_probes_replay` | 41 | 16 | 25 |
-| V07 probes, import-adapted | R09 | `…::v07_import_adapted_*` | 23 | 19 | 4 |
+| V07 CLI probes, verbatim | R09 | `…::v07_unchecked_clause_and_binder_probes_replay` | 41 | 15 | 26 |
+| V07 probes, import-adapted | R09 | `…::v07_import_adapted_*` | 23 | 14 | 9 |
 | D01 attribution replay | W06 | `…::d01_attribution_replay` | 7 | 7 | 0 |
 | O00 gateway cases | W07 | `qcore-c-gateway` `o00_gateway_probe_replay` | 8 | 5 | 3 |
+
+Counts are as integrated in batch conf1: the card measured 77 attributed CLI/API drifts alone (V04 12/16, V07 16/25, V07 import-adapted 19/4); integration commit `744ca7b6a` re-pinned eight rows moved by sibling cards CONF-04 and CONF-05, seven of them new drifts, so 84 of the 261 rows now carry one (see [conf1 integration](../conf1-integration/README.md)).
 
 The CLI and API rows (261) are in [`probe-matrices.json`](probe-matrices.json),
 read by `crates/qcorec/tests/conformance_probe_matrices.rs`. Each row carries
@@ -91,12 +93,15 @@ re-pinned silently. None was moved by this card.
 | V06 A10, A11, A25 (`-(-1)`, `(1)`, `1 + 1`) | `Q020` | **accepted** | source.scalar-calls.v1 checked arithmetic (`93a95f4c9`); A23/A24, which leave `i32`, still refuse |
 | V06 T01–T20, R01–R06, V10, V11 | as V06 tables | `Q015` | rule 14 import requirement; `+import` rows reproduce all 28 |
 | V06 B47 (`1e3 == 0`) | Rejected, "unsupported predicate syntax" | Rejected, "unsupported predicate term" | W48-QR-FLOATING-POINT (`921ca2b0c`, exponent literals) |
-| V07 b01–b10, c01–c09, a15, d02, a09b, a10c | binder/task-route outcomes | `Q015` | rule 14 import requirement; `+import` rows reproduce 19 of 23 |
+| V07 b01–b10, c01–c09, a15, d02, a09b, a10c | binder/task-route outcomes | `Q015` | rule 14 import requirement; `+import` rows reproduce 14 of 23 |
 | V07 d01 | `d01_boundary_first:2:1` | `d01_boundary_second:1:1` | D01 |
 | V07 a10e | `QP016` tail | `QP006` (stand-in launch) | harness substitution, not a tree change |
 | V07 c01+import | `1:1` | `1:1` (the added line) | harness: a file-start span does not shift |
 | V07 c08+import | "scoped copy tasks (Linux C11)" | "(Linux/macOS/Windows threads)" | `78c565cfb`, `089b6d175` |
-| V07 a15+import, d02+import | blamed on `a15_task_second_file_main:11:1` | the second file, `1:1` | D01 |
+| V07 a15+import, d02+import | blamed on `a15_task_second_file_main:11:1` | the second file, `1:1` | D01 (a15+import then also CONF-05, below) |
+| V04 20 (integration `744ca7b6a`) | one `Q016` | a second `Q016` for the second unknown dimension `M2` (1:28) | CONF-04 (every invalid declaration named) |
+| V07 a07 (integration `744ca7b6a`) | admitted (empty `contract { }` control) | `Q021` at the block | CONF-05 (one code for an unenforced source contract) |
+| V07 c05, c06, c07, a09b, a10c, a15 `+import` (integration `744ca7b6a`) | task route `Q020` at the function | `Q021` at the clause or block | CONF-05 |
 | O00 O-A (member-read constructor actuals) | Unknown (indirect access; `unknown_alias: chunk`) | **Safe** | C02-P (`12103a8e4`, borrowed pointer-field actuals): O00-B01 gone on this shape |
 | O00 O-E (`cio_chunk_close(ic->chunk, del)`) | Unknown (indirect access) | Unknown (`member-release-through-formal`) | MEMBER-EFFECT-SUMMARY step 1 (`8977ba29a`, rule 38i) |
 | O00 O-G (`ic->chunk = chunk`, return `ic`) | Unknown (indirect access; `unknown_alias: ic`) | **Safe** | O04-B08 (`2718e6f24`, typed aggregate stores): O00-B08 gone on this shape |
@@ -111,14 +116,15 @@ V05's four probes and D01's seven rows reproduce exactly.
    `10e29268…`, so loading through the published load path refuses with
    `QI014`. Last touched by `e8ed92267`; the manifest was not re-synced. Outside
    this card's scope and not repaired: a re-sync would edit shared provider
-   locks. Registered as `PROVIDERS-LOAD-PATH-STALE-INSTANCE-REGISTRY`. The O00
+   locks. Registered as `PROVIDERS-LOAD-PATH-STALE-INSTANCE-REGISTRY`; not registered at integration, because [FIX-WIN-UCRT-GATE](../fix-win-ucrt-gate/README.md) fixed it in the same batch. The O00
    replay avoids the published manifest for that reason.
 5. **Base `243d6bb1b` fails three Python suite tests** through its Win32
    additions, independent of this card. The libc placement test refuses 21
    Win32 functions declared under `providers/quirin-provider-libc/contracts/libc/win32/`.
    The gateway verdict-lock enrolment refuses `win32_llp64_contracts.rs`, which
    has no lock (from `fe9087ae6`). Registered as
-   `BASE-243D6BB-WIN32-PYTHON-SUITE`. This card's own new gateway suite has
+   `BASE-243D6BB-WIN32-PYTHON-SUITE`; not registered at integration, because
+   FIX-WIN-UCRT-GATE fixed it in the same batch. This card's own new gateway suite has
    its lock (`tests/locks/o00_gateway_probe_replay.verdicts.lock`, 8 cases,
    synced with `scripts/gateway_verdicts.py sync`).
 2. **R07's boundary sentence "constant arithmetic exists only in the observation
@@ -128,7 +134,7 @@ V05's four probes and D01's seven rows reproduce exactly.
 3. **V07's and V06's concurrency probes no longer reach their property
    verbatim.** The `+import` rows are what now gates them. Every one of them
    reproduces V07's and V06's codes and messages, with spans shifted by the
-   added line, apart from the four attributed rows above.
+   added line, apart from the attributed rows above (four at the card's tip; nine after CONF-05's integration).
 4. **O-A and O-G now read Safe.** These are earlier cards' landed admissions,
    not this card's. Amended into `CONF-O00-RECENSUS` as measured evidence for
    blockers B01 and B08.

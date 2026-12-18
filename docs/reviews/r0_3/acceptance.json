@@ -77,9 +77,10 @@
         "docs/reports/remaining-b02/README.md",
         "docs/reports/pr2-lang-stack-and-raw-pointer/README.md",
         "docs/reports/archive/wave-48/w48-qr-scalar-types-r6/README.md",
-        "docs/reports/archive/wave-48/w48-qr-floating-point/README.md"
+        "docs/reports/archive/wave-48/w48-qr-floating-point/README.md",
+        "docs/reports/conf-03-conf-diagnostic-goldens/README.md"
       ],
-      "remaining_boundary": "On the base sequential route only i32 and unit results are typed and every other result type rejects at Q020 (crates/qcore-verification/src/driver.rs, OrdinaryTypes). The source profiles added since widen this per profile: source.scalar-calls.v1 returns any fixed-width, bool or floating SCALAR, unit or a copyable RECORD, and the task routes return SCALAR, own<Buffer[<T>]> or RECORD (implemented grammars; compiler/tests/scalar_types.rs, float_types.rs, source_record.rs, usable_records.rs, closures.rs, task_record_captures.rs; proof/AuditScalarTypes, AuditFloatTypes, AuditUsableRecords, AuditSourceRecord, AuditClosures, AuditTaskRecordCaptures). B02's residual flag is superseded: inconsistent exits are guarded by Q202/Q020 and call/result mismatch by Q020/Q013. Four Q500-only rows remain (V03 Q500-1..Q500-4; Q500-4 narrowed by the read-share and lend capture forms) and no test pins their messages. V03 B-1 and B-2 stand for the base sequential subset. Runtime scalar branches (source.branch.v1; if/else and match on Result in scalar-calls) and copyable record call values are admitted; recursion (refused in qcore-core scalar_calls), indirect and closure-value calls (W48-QR-CLOSURE-VALUES), mutation in scalar-calls (immutable locals; W48-QR-SCALAR-CALLS-FIELD-WRITE) and general cross-profile composition remain outside. No type-checker soundness or whole-compiler refinement theorem."
+      "remaining_boundary": "On the base sequential route only i32 and unit results are typed and every other result type rejects at Q020 (crates/qcore-verification/src/driver.rs, OrdinaryTypes). The source profiles added since widen this per profile: source.scalar-calls.v1 returns any fixed-width, bool or floating SCALAR, unit or a copyable RECORD, and the task routes return SCALAR, own<Buffer[<T>]> or RECORD (implemented grammars; compiler/tests/scalar_types.rs, float_types.rs, source_record.rs, usable_records.rs, closures.rs, task_record_captures.rs; proof/AuditScalarTypes, AuditFloatTypes, AuditUsableRecords, AuditSourceRecord, AuditClosures, AuditTaskRecordCaptures). B02's residual flag is superseded: inconsistent exits are guarded by Q202/Q020 and call/result mismatch by Q020/Q013. V03's Q500-1..4 are pinned by the diagnostic golden corpus (CONF-03); only Q500-3 remains Q500-only (Q500-1 \u2192 Q020, Q500-2 \u2192 Q044, Q500-4 \u2192 Q600). V03 B-1 and B-2 stand for the base sequential subset. Runtime scalar branches (source.branch.v1; if/else and match on Result in scalar-calls) and copyable record call values are admitted; recursion (refused in qcore-core scalar_calls), indirect and closure-value calls (W48-QR-CLOSURE-VALUES), mutation in scalar-calls (immutable locals; W48-QR-SCALAR-CALLS-FIELD-WRITE) and general cross-profile composition remain outside. No type-checker soundness or whole-compiler refinement theorem."
     },
     {
       "id": "R05",
@@ -89,9 +90,11 @@
       "evidence": [
         "docs/reports/r0-3-source-validation/README.md",
         "docs/reports/remaining-v04/README.md",
-        "docs/reports/remaining-d01/README.md"
+        "docs/reports/remaining-d01/README.md",
+        "docs/reports/conf-01-conf-probe-matrices-gated/README.md",
+        "docs/reports/conf-04-conf-r05-all-axis-errors/README.md"
       ],
-      "remaining_boundary": "Axis environment validation is unconditional and the closed index/profile limits remain. V04's F1 and F2 are repaired by D01; V04's F3 (StaticEnvironment::check_located returns on the first CheckError, so a second bad axis is not named) is retained by decision as fail-closed. A reduced Lean model states the rule (proof/QCore/SourceValidation.lean: declaration_validation_independent_of_uses, accepted_declarations_are_valid); it is not a parser refinement. The 28-row observation matrix is recorded_not_gated."
+      "remaining_boundary": "Axis environment validation is unconditional and the closed index/profile limits remain. V04's F1 and F2 are repaired by D01; V04's F3 is repaired by CONF-04 (StaticEnvironment::check_all names every invalid declaration at its own span; accepted set unchanged, proved in SourceValidation.lean and tested differentially over V04's matrix). A reduced Lean model states the rule (proof/QCore/SourceValidation.lean: declaration_validation_independent_of_uses, accepted_declarations_are_valid); it is not a parser refinement. The 28-row observation matrix replays as a workspace test (CONF-01, crates/qcorec/tests/conformance_probe_matrices.rs)."
     },
     {
       "id": "R06",
@@ -101,7 +104,8 @@
       "evidence": [
         "docs/reports/r03-loop-counts/README.md",
         "docs/reports/remaining-v05/README.md",
-        "docs/reports/archive/language-and-tooling/loop-v1/README.md"
+        "docs/reports/archive/language-and-tooling/loop-v1/README.md",
+        "docs/reports/conf-01-conf-probe-matrices-gated/README.md"
       ],
       "remaining_boundary": "Nonzero-net positive maximum counts reject. Exact counts remain supplied premises on the summary API; it carries no allocation-identity discharge, and scalar ledger balance is not an identity discharge. A source loop now exists (source.loop.v1, `for NAME in 0..BOUND` on source.buffer.v1 and source.string.v1; crates/qcore-frontend/src/source_loop.rs, compiler/tests/source_loop.rs, proof/AuditSourceLoop.lean), but it is checked by exact unrolling of a check-time constant bound with identity net custody per iteration (Q099) and never reaches LoopBoundEvidence or summarize_general_loop, so no source program reaches this requirement's Exact/AtMost vocabulary. `while`, early exit (Q097) and loops inside task scopes (Q500) are refused. Identity alternatives and arbitrary nonzero-net upper-bound inference remain unimplemented."
     },
@@ -112,9 +116,10 @@
       "status": "repaired_consumers",
       "evidence": [
         "docs/reports/r0-3-source-validation/README.md",
-        "docs/reports/remaining-v06/README.md"
+        "docs/reports/remaining-v06/README.md",
+        "docs/reports/conf-01-conf-probe-matrices-gated/README.md"
       ],
-      "remaining_boundary": "Full i32/i128 literal extrema are checked in every reachable signed route; arbitrary expression and result semantics are not added. Constant arithmetic exists only in the observation route and stays range-checked there. Route (a3), the checked-task scalar operand, is pinned in both directions: compiler/tests/source_tasks.rs::actual_native_copy_worker_matches_reference_and_retains_scalar_extrema value-checks the minimum, the maximum and 42 natively, and ::checked_task_scalar_operand_refuses_literals_one_past_the_i32_extrema (card CONFORMANCE-RECONCILIATION) pins both out-of-range refusals. A reduced Lean model states the range rule (SourceValidation.signed_literal_is_in_range); no parser/Rust/C refinement proof is claimed. The fixed-width and floating-point literal routes added since are not inventoried under this requirement."
+      "remaining_boundary": "Full i32/i128 literal extrema are checked in every reachable signed route; arbitrary expression and result semantics are not added. Constant arithmetic is range-checked in the observation route and, since source.scalar-calls.v1 (93a95f4c9), in the source return route's checked i32 arithmetic (V06 rows A10, A11 and A25 now accept; A23 and A24, which leave i32, still refuse; CONF-01). Route (a3), the checked-task scalar operand, is pinned in both directions: compiler/tests/source_tasks.rs::actual_native_copy_worker_matches_reference_and_retains_scalar_extrema value-checks the minimum, the maximum and 42 natively, and ::checked_task_scalar_operand_refuses_literals_one_past_the_i32_extrema (card CONFORMANCE-RECONCILIATION) pins both out-of-range refusals. A reduced Lean model states the range rule (SourceValidation.signed_literal_is_in_range); no parser/Rust/C refinement proof is claimed. The fixed-width and floating-point literal routes added since are not inventoried under this requirement."
     },
     {
       "id": "R08",
@@ -146,9 +151,12 @@
         "docs/reports/remaining-b02/README.md",
         "docs/reports/remaining-v07/README.md",
         "docs/reports/archive/early-waves/remaining-reason-codes/README.md",
-        "docs/reports/archive/early-waves/wave9-gen-reason/README.md"
+        "docs/reports/archive/early-waves/wave9-gen-reason/README.md",
+        "docs/reports/conf-01-conf-probe-matrices-gated/README.md",
+        "docs/reports/conf-05-conf-q020-q021-split/README.md",
+        "docs/reports/conf-03-conf-diagnostic-goldens/README.md"
       ],
-      "remaining_boundary": "The spec's Q7xx row matches the four codes the code emits. The Q020/Q021 split for an unenforced source contract is retained deliberately (spec \u00a7L21) until a source-contract consumer lands, because the gates do not have the same rejection coverage. The \u00a7L21.1 reason-code vocabulary is implemented (REASON-CODES: crates/qcore-schemas/src/reason.rs, now fourteen categories, carried by DerivationIncomplete.category and the audit report's reason_code and bound into the task digest; crates/qcore-schemas/tests/reason_codes.rs; proof/AuditReasonCategory.lean, proof/AuditReasonCarrier.lean), and GEN-REASON closed REASON-CODES-B2 and the reachable B1 surface and implemented B3. Code-level diagnostic golden tests remain future work (CONF-DIAGNOSTIC-GOLDENS), V07's probe matrix is recorded_not_gated, and historical reports retain their original provenance."
+      "remaining_boundary": "The spec's Q7xx row matches the four codes the code emits. An unenforced source contract refuses at Q021 on every route, the empty `contract { }` included (CONF-05, spec \u00a7L21, Lean QCore.SourceContractGate). The \u00a7L21.1 reason-code vocabulary is implemented (REASON-CODES: crates/qcore-schemas/src/reason.rs, now fourteen categories, carried by DerivationIncomplete.category and the audit report's reason_code and bound into the task digest; crates/qcore-schemas/tests/reason_codes.rs; proof/AuditReasonCategory.lean, proof/AuditReasonCarrier.lean), and GEN-REASON closed REASON-CODES-B2 and the reachable B1 surface and implemented B3. A diagnostic golden corpus pins 122/167 codes, with all 20 routes exercised, and the \u00a7L21 table is checked against the emission sites and the Lean model in both directions; 38 codes are open (CONF-DIAGNOSTIC-GOLDENS-OPEN-CODES) and 7 are named backstops (CONF-03). V07's probe matrix replays as a workspace test (CONF-01, crates/qcorec/tests/conformance_probe_matrices.rs), and historical reports retain their original provenance."
     },
     {
       "id": "R10",
@@ -187,59 +195,16 @@
   "documentation_revision": "0.3",
   "open_followups": [
     {
-      "area": "CONF-PROBE-MATRICES-GATED",
-      "status": "Six observation cells rest on archived probe logs no gate re-runs",
-      "evidence": "docs/reports/conformance-reconciliation/README.md",
-      "rank": 1,
-      "rows": [
-        "R05",
-        "R06",
-        "R07",
-        "R09",
-        "W06",
-        "W07"
-      ],
-      "trackers": [
-        "CONF-PROBE-MATRICES-GATED"
-      ]
-    },
-    {
-      "area": "CONF-DIAGNOSTIC-GOLDENS",
-      "status": "No code-level diagnostic golden corpus; V03's four Q500-only rows are unpinned",
-      "evidence": "docs/reports/conformance-reconciliation/README.md",
+      "area": "CONF-DIAGNOSTIC-GOLDENS-OPEN-CODES",
+      "status": "38 \u00a7L21 codes have no diagnostic golden; the (route, code) pair matrix is unpinned",
+      "evidence": "docs/reports/conf-03-conf-diagnostic-goldens/README.md",
       "rank": 3,
       "rows": [
         "R09",
         "R04"
       ],
       "trackers": [
-        "CONF-DIAGNOSTIC-GOLDENS"
-      ]
-    },
-    {
-      "area": "CONF-R05-ALL-AXIS-ERRORS",
-      "status": "Axis validation reports only the first invalid declaration (V04-F3)",
-      "evidence": "docs/reports/conformance-reconciliation/README.md",
-      "rank": 4,
-      "rows": [
-        "R05",
-        "W06"
-      ],
-      "trackers": [
-        "CONF-R05-ALL-AXIS-ERRORS"
-      ]
-    },
-    {
-      "area": "CONF-Q020-Q021-SPLIT",
-      "status": "An unenforced source contract is Q020 on the task route and Q021 on the sequential route",
-      "evidence": "docs/reports/conformance-reconciliation/README.md",
-      "rank": 5,
-      "rows": [
-        "R09",
-        "W06"
-      ],
-      "trackers": [
-        "CONF-Q020-Q021-SPLIT"
+        "CONF-DIAGNOSTIC-GOLDENS-OPEN-CODES"
       ]
     },
     {
@@ -1045,6 +1010,59 @@
       "discharge": "compiler/tests/ct_corpus.rs: the four task-route native runners call native_task_run, which reruns every native observation under ASan/UBSan (LSan on Linux) and refuses any difference from the ordinary run's exit status, stdout or stderr; CT01, CT12, CT13, CT14, CT15, CT16, CT20, CT37 and CT50 join SANITIZED_GATED_CASES and SANITIZER_TRANSCRIPT_CASES is empty (manifest recorded_not_gated 5 -> 0). CT02 (new read_before_move.qr, T00.1) and CT19 (joined_sibling.qr, T00.2) carry a harness-run positive control through reference, emission, native and sanitized stages on the control's own artifact, with evidence_target linux. T00.8: expected.json transitive_inputs declares completion_before_join.h for CT14/CT37 and the harness recomputes the quoted-include closure of every case. T00.6 closed with reason: the CLI runs are process-level tests (crates/qcorec/tests/cli.rs), not a compiler pass of any route.",
       "residual_trackers": [],
       "recorded_by": "CONF-02"
+    },
+    {
+      "area": "CONF-PROBE-MATRICES-GATED",
+      "closed_by": [
+        "CONF-01"
+      ],
+      "evidence": [
+        "docs/reports/conf-01-conf-probe-matrices-gated/README.md"
+      ],
+      "discharge": "V04's 28-row matrix, V05's four loop probes, V06's 130 rows (plus 28 import-adapted task rows), V07's 41 probes (plus 23 import-adapted), D01's seven attribution rows and O00's eight gateway cases run as workspace tests pinning code, message and span; 84 CLI/API rows (77 at CONF-01's tip, seven more moved by CONF-04 and CONF-05 and re-pinned at integration in 744ca7b6a) and 3 gateway cases whose recorded outcome no longer reproduces each name the card that moved them.",
+      "residual_trackers": [
+        "CONF-R07-LITERAL-ROUTES",
+        "CONF-O00-RECENSUS"
+      ],
+      "recorded_by": "CONF-01"
+    },
+    {
+      "area": "CONF-DIAGNOSTIC-GOLDENS",
+      "closed_by": [
+        "CONF-03"
+      ],
+      "evidence": [
+        "docs/reports/conf-03-conf-diagnostic-goldens/README.md"
+      ],
+      "discharge": "compiler/tests/diagnostic_goldens.rs pins (code, message, primary span) for 122/167 \u00a7L21 table codes with every one of the 20 source routes exercised, including V03 Q500-1..4 (Q500-1/2/4 now refuse at Q020/Q044/Q600; Q500-3 stays Q500); the \u00a7L21 table is checked against the emission sites and QCore.DiagnosticOwnership in both directions.",
+      "residual_trackers": [
+        "CONF-DIAGNOSTIC-GOLDENS-OPEN-CODES"
+      ],
+      "recorded_by": "CONF1-INTEGRATION"
+    },
+    {
+      "area": "CONF-R05-ALL-AXIS-ERRORS",
+      "closed_by": [
+        "CONF-04"
+      ],
+      "evidence": [
+        "docs/reports/conf-04-conf-r05-all-axis-errors/README.md"
+      ],
+      "discharge": "StaticEnvironment::check_all (crates/qcore-frontend/src/check.rs) names every invalid axis or dimension declaration with one Q016 at its own span; check_located is its head, so the accepted set is unchanged (proof/QCore/SourceValidation.lean; differential test over V04's matrix).",
+      "residual_trackers": [],
+      "recorded_by": "CONF1-INTEGRATION"
+    },
+    {
+      "area": "CONF-Q020-Q021-SPLIT",
+      "closed_by": [
+        "CONF-05"
+      ],
+      "evidence": [
+        "docs/reports/conf-05-conf-q020-q021-split/README.md"
+      ],
+      "discharge": "qcore_frontend::source_contract_gate::module_refusals refuses every inline contract block on a source function at Q021 on every route, the empty contract { } included, after route selection and before lowering (spec \u00a7L21, Lean QCore.SourceContractGate).",
+      "residual_trackers": [],
+      "recorded_by": "CONF1-INTEGRATION"
     }
   ],
   "reconciliation_2026_12_17": {
