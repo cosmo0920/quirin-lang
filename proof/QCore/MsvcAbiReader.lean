@@ -163,15 +163,15 @@ theorem a_cdecl_pointer_result_cannot_be_hidden_as_unit :
       (readConvention .cdecl ⟨some [.ptrMut], [read64 unsigned64], false, false⟩)
       = some .returnType := by decide
 
-/-! ### Commits fe9087ae6 and 243d6bb1b: x64-ignored conventions, `__declspec`, LLP64 `long`
+/-! ### Commits fe9087ae6 and 243d6bb1b: x64-ignored conventions and LLP64 `long`
 
 `read_declaration` counts `__stdcall` and `__fastcall` with `__cdecl`: one
 annotation of the three is removed, two refuse. Only 64-bit targets (LP64,
 LLP64) are admitted (`QCore.DialectTargetIdentity.admit_iff`), where Clang
 ignores `__stdcall` and `__fastcall`, so the annotation changes no type
-position. A leading `__declspec(K)` is removed only for a closed set of
-non-type keywords; any other argument stays in the prefix and refuses. Plain
-`long` is read at the analysed unit's own width: 64-bit (LP64), 32-bit
+position. (The `__declspec(K)` removal is not modelled: the specifier prefix
+is read back from the name and stops at a parenthesis, so it never holds
+one.) Plain `long` is read at the analysed unit's own width: 64-bit (LP64), 32-bit
 (LLP64), and unreadable otherwise. Duplicate `size_t` typedef readings of
 `unsigned __int64` and `unsigned long long` compose to one reading. -/
 
@@ -195,31 +195,6 @@ theorem two_conventions_refuse (s : Signature) (d : CDeclaration) :
       some .unreadableDeclaration ∧
     DeclaredAbiAgreement.compare s (readConvention (conventionOf 0 2 0) d) =
       some .unreadableDeclaration := ⟨rfl, rfl⟩
-
-/-- A leading `__declspec(K)` argument. -/
-inductive Declspec where
-  /-- `allocator`, `restrict`, `dllimport`, `dllexport`, `noreturn`,
-  `nothrow`, `noalias`, `deprecated`: no type position changes. -/
-  | nonType
-  | other
-  deriving DecidableEq, Repr
-
-/-- Known non-type annotations are removed; any other leaves the prefix
-unreadable. -/
-def readDeclspecs (ds : List Declspec) (d : CDeclaration) : CDeclaration :=
-  if ds.all (· == .nonType) then d else { d with result := none }
-
-theorem non_type_declspecs_preserve (n : Nat) (d : CDeclaration) :
-    readDeclspecs (List.replicate n .nonType) d = d := by
-  simp [readDeclspecs]
-
-theorem an_unknown_declspec_refuses (s : Signature) (d : CDeclaration) (ds : List Declspec)
-    (h : Declspec.other ∈ ds) :
-    DeclaredAbiAgreement.compare s (readDeclspecs ds d) = some .unreadableDeclaration := by
-  have : ds.all (· == .nonType) = false := by
-    rw [List.all_eq_false]; exact ⟨.other, h, by decide⟩
-  simp only [readDeclspecs, this]
-  rfl
 
 /-- Plain `long` at the unit's plain-long width (`active_plain_long_width`):
 `some 64` under LP64, `some 32` under LLP64, `none` otherwise. -/

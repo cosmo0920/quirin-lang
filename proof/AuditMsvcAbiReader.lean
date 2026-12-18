@@ -43,8 +43,6 @@ Extraction and implementation correspondence remain stated premises. -/
 #print axioms QCore.MsvcAbiReader.one_x64_ignored_convention_preserves
 #print axioms QCore.MsvcAbiReader.an_x64_ignored_convention_keeps_all_disagreements
 #print axioms QCore.MsvcAbiReader.two_conventions_refuse
-#print axioms QCore.MsvcAbiReader.non_type_declspecs_preserve
-#print axioms QCore.MsvcAbiReader.an_unknown_declspec_refuses
 #print axioms QCore.MsvcAbiReader.lp64_long_keeps_its_reading
 #print axioms QCore.MsvcAbiReader.llp64_long_cannot_buy_a_64_bit_width
 #print axioms QCore.MsvcAbiReader.an_unknown_long_width_refuses

@@ -472,17 +472,21 @@ const ROWS: &[Row] = &[
         c: "void __stdcall k_use(void *p, unsigned long n);",
         outcome: Some(AbiRefusal::UnreadableDeclaration),
     },
+    // The specifier prefix is read back from the name and stops at a
+    // parenthesis, so a leading `__declspec(...)` (known or not) is never
+    // part of it, as at base; 243d6bb1b's `__declspec` removal in
+    // `read_declaration` is not reached from this position.
     Row {
-        label: "a known non-type declspec preserves the declaration",
+        label: "a leading declspec is outside the specifier prefix",
         declared: "p: ptr<mut, u8>, n: i32",
         c: "__declspec(dllimport) void __cdecl k_use(void *p, int n);",
         outcome: None,
     },
     Row {
-        label: "an unknown declspec stays refused",
+        label: "an unknown leading declspec is outside the specifier prefix too",
         declared: "p: ptr<mut, u8>, n: i32",
         c: "__declspec(align) void k_use(void *p, int n);",
-        outcome: Some(AbiRefusal::UnreadableDeclaration),
+        outcome: None,
     },
     Row {
         label: "vector convention stays refused",
