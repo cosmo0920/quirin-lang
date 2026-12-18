@@ -36,6 +36,9 @@ use qcore_c_gateway::legacy_c::{
 };
 use std::collections::BTreeMap;
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use qcore_c_gateway::legacy_c::ResourceContracts;
 use qcore_contract::contract_inclusion::{
     ContractLoadPath, PublishedContractCrate, derive_contract_namespace,
@@ -265,6 +268,67 @@ fn status_name(status: &AnalysisStatus) -> String {
     format!("{status:?}")
 }
 
+/// Analyse one case: its status and its sorted (line, rendered kind) list.
+fn observe(case: &Case, contracts: &ResourceContracts) -> (String, Vec<(usize, String)>) {
+    let summary = analyze_legacy_c_translation_unit(&case.body, case.entry, contracts)
+        .unwrap_or_else(|error| panic!("{}: analysis error {error:?}", case.id));
+    let mut diagnostics: Vec<(usize, String)> = summary
+        .functions
+        .values()
+        .flat_map(|function| function.diagnostics.iter())
+        .map(|diagnostic| (diagnostic.line, render(&diagnostic.kind)))
+        .collect();
+    diagnostics.sort();
+    (status_name(&summary.status), diagnostics)
+}
+
+/// The gateway verdict lock (user decision 3): the eight cases' verdicts and
+/// diagnostics, so a move toward Safe needs a rule citation at `sync`.
+#[test]
+fn verdict_lock_matches() {
+    // The analysis is token-level and needs no Clang.
+    if !verdict_lock::require_clang_if_emitting(true) {
+        return;
+    }
+    let mut session = verdict_lock::VerdictLockSession::new("o00_gateway_probe_replay");
+    let repository = selection(false);
+    let with_intervening = selection(true);
+    let mut sources = vec![
+        ("libc/memory.qv", LIBC_MEMORY),
+        ("fluent_bit/resource_memory.qv", FB_RESOURCE_MEMORY),
+        ("chunkio/resource_open_close.qv", CHUNKIO_OPEN_CLOSE),
+    ];
+    let repository_sha = verdict_lock::canonical_contracts_sha256(&sources);
+    sources.push(("o00_intervening.qv", INTERVENING));
+    let intervening_sha = verdict_lock::canonical_contracts_sha256(&sources);
+    for case in &cases() {
+        let (contracts, label, sha) = if case.intervening {
+            (
+                &with_intervening,
+                "o00-repository+intervening",
+                &intervening_sha,
+            )
+        } else {
+            (&repository, "o00-repository", &repository_sha)
+        };
+        let (status, diagnostics) = observe(case, contracts);
+        session.record(
+            case.id,
+            case.entry,
+            label,
+            sha.as_str(),
+            &case.body,
+            status,
+            diagnostics
+                .into_iter()
+                .map(|(line, text)| format!("{line}:{text}"))
+                .collect(),
+        );
+    }
+    assert_eq!(session.len(), 8);
+    session.verify_or_emit(include_str!("locks/o00_gateway_probe_replay.verdicts.lock"));
+}
+
 #[test]
 fn o00_gateway_probe_cases_replay_with_their_recorded_or_attributed_outcome() {
     let repository = selection(false);
@@ -279,16 +343,7 @@ fn o00_gateway_probe_cases_replay_with_their_recorded_or_attributed_outcome() {
         } else {
             &repository
         };
-        let summary = analyze_legacy_c_translation_unit(&case.body, case.entry, contracts)
-            .unwrap_or_else(|error| panic!("{}: analysis error {error:?}", case.id));
-        let status = status_name(&summary.status);
-        let mut diagnostics: Vec<(usize, String)> = summary
-            .functions
-            .values()
-            .flat_map(|function| function.diagnostics.iter())
-            .map(|diagnostic| (diagnostic.line, render(&diagnostic.kind)))
-            .collect();
-        diagnostics.sort();
+        let (status, diagnostics) = observe(case, contracts);
         let expected: Vec<(usize, String)> = case
             .current
             .1
