@@ -2,7 +2,7 @@
  "schema": "quirin-amendments/2",
  "card": "CONF-04",
  "base": "243d6bb1b",
- "measured_tip": "243d6bb1b",
+ "measured_tip": "741f4c37a",
  "increment_paragraph": "**Every invalid axis declaration is named (2026-12-18).** [CONF-04](../../reports/conf-04-conf-r05-all-axis-errors/README.md) repairs V04-F3: `StaticEnvironment::check_all` collects every duplicate dimension, unknown dimension and duplicate axis with its own declaration index, and `elaborate_source` emits one `Q016` per error at that declaration's span instead of the first only. The accepted set is unchanged (`collected_empty_iff_valid`, `collected_head_is_first_error` in `SourceValidation.lean`; a differential test against the base first-error check over V04's 28-row matrix and its multi-file pairings), and two theorems state the collected set exactly (completeness and attribution soundness). No diagnostic code, verdict or lock moved; `CONF-R05-ALL-AXIS-ERRORS` is retired and V04-F3 leaves R05 and W06.",
  "status_edits": [],
  "ledger": [

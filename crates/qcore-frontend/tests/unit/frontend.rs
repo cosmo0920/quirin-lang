@@ -563,7 +563,15 @@ fn first_error_reference(
 /// the declaration-validation `Q016` messages and the source text of their
 /// spans that the collected pass reports. Rows whose recorded outcome is a
 /// rejection stay rejected and accepting rows stay accepted.
-const V04_MATRIX: &[(&str, &str, bool, &[(&str, &str)])] = &[
+/// (probe, source, accepted, declaration-validation `Q016` (message, span text)).
+type V04Row = (
+    &'static str,
+    &'static str,
+    bool,
+    &'static [(&'static str, &'static str)],
+);
+
+const V04_MATRIX: &[V04Row] = &[
     (
         "P01",
         include_str!("../../../../docs/reports/remaining-v04/probes/P01-unknown-dim-nouse.qr"),

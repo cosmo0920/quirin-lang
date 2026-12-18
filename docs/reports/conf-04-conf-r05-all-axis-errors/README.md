@@ -185,4 +185,40 @@ tracker.
 
 ## Gate
 
-See the hand-back. This report is committed before the scoped gate runs.
+Scoped card gate: `scripts/gate_scope.py --base 243d6bb1b` on `741f4c37a`
+(log `private/gate/gate.json` in the card worktree). Overall exit 1.
+
+| Step | Exit | Counts / note |
+|---|---|---|
+| submodules | 0 | 1 submodule |
+| fmt | 0 | |
+| clippy (11 packages, all targets) | 101 | `clippy::type_complexity` on this card's `V04_MATRIX` test constant; fixed in the follow-up commit with a `V04Row` alias, and the same clippy command then exits 0 |
+| clippy quirin-audit-plugin-measure | 0 | |
+| lean (`QCore.SourceValidation`, `AuditSourceValidation.lean`) | 0 | 1 audit |
+| python (`scripts/tests`) | 1 | 938 tests; 4 failures, all pre-existing at base (below) |
+| rust-suite | 101 | 765 units, 10019 passed, 104 failed, 26 ignored; every failure pre-existing at base (below); qcore-frontend all pass |
+| reevaluation_probe / reevaluation_followup | 0 / 0 | |
+
+The failures are base breakage that this card does not touch. At `243d6bb1b`,
+`providers/contracts.py check` reports "stale contract load-path manifest"
+(`fluent_bit/instance_registry.qv` differs from its pinned SHA-256, QI014). All
+30 failing rust units fail on that QI014 load-path check or on the Win32 libc
+contracts of `243d6bb1b`. The four python failures have the same causes:
+`test_libc_functions_are_declared_only_in_the_libc_crate` names the Win32
+functions, and three `test_gateway_verdicts` tests check gateway-test
+enrollment. This branch changes no file under `providers/`, `contract/` or
+`crates/qcore-c-gateway`.
+
+After the fix commit:
+
+- `cargo fmt --check` exits 0.
+- The scoped clippy command exits 0.
+- `cargo test -p qcore-frontend --lib` exits 0 (73 passed).
+- `cargo test -p qcore-compiler --lib --test quant_index_contracts` exits 0
+  (66 + 10 passed).
+- Windows-target clippy (`-p qcore-frontend --all-targets --target
+  x86_64-pc-windows-msvc`) exits 0.
+- `check_lean_audits.py` exits 0 (702 audits).
+- The LLP64 scan finds 0.
+- `apply_amendments.py --check` exits 0.
+- `check_report_hygiene.py` exits 0.
