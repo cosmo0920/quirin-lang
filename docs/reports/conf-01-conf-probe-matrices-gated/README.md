@@ -113,6 +113,14 @@ V05's four probes and D01's seven rows reproduce exactly.
    this card's scope and not repaired: a re-sync would edit shared provider
    locks. Registered as `PROVIDERS-LOAD-PATH-STALE-INSTANCE-REGISTRY`. The O00
    replay avoids the published manifest for that reason.
+5. **Base `243d6bb1b` fails three Python suite tests** through its Win32
+   additions, independent of this card. The libc placement test refuses 21
+   Win32 functions declared under `providers/quirin-provider-libc/contracts/libc/win32/`.
+   The gateway verdict-lock enrolment refuses `win32_llp64_contracts.rs`, which
+   has no lock (from `fe9087ae6`). Registered as
+   `BASE-243D6BB-WIN32-PYTHON-SUITE`. This card's own new gateway suite has
+   its lock (`tests/locks/o00_gateway_probe_replay.verdicts.lock`, 8 cases,
+   synced with `scripts/gateway_verdicts.py sync`).
 2. **R07's boundary sentence "constant arithmetic exists only in the observation
    route" is stale.** The source return route now admits checked `i32`
    arithmetic (rows A10, A11, A25). Amended into `CONF-R07-LITERAL-ROUTES`, and
@@ -130,7 +138,8 @@ V05's four probes and D01's seven rows reproduce exactly.
 - [`integration-amendments.json`](integration-amendments.json) retires
   CONF-PROBE-MATRICES-GATED, amends CONF-R07-LITERAL-ROUTES and
   CONF-O00-RECENSUS, and registers
-  PROVIDERS-LOAD-PATH-STALE-INSTANCE-REGISTRY. It makes no STATUS edit. Not
+  PROVIDERS-LOAD-PATH-STALE-INSTANCE-REGISTRY and
+  BASE-243D6BB-WIN32-PYTHON-SUITE. It makes no STATUS edit. Not
   applied.
 - The requirement-row edits, which quirin-amendments/2 has no operation for,
   are in [`scripts/observation_cells.py`](scripts/observation_cells.py). It
@@ -146,7 +155,9 @@ V05's four probes and D01's seven rows reproduce exactly.
 ## Files
 
 - `crates/qcorec/tests/conformance_probe_matrices.rs`: new, 9 tests.
-- `crates/qcore-c-gateway/tests/o00_gateway_probe_replay.rs`: new, 1 test.
+- `crates/qcore-c-gateway/tests/o00_gateway_probe_replay.rs`: new, 2 tests
+  (the replay and `verdict_lock_matches`), plus
+  `tests/locks/o00_gateway_probe_replay.verdicts.lock`.
   `tests/fixtures/o00/o00_intervening.qv`: new fixture.
 - `docs/reports/conf-01-conf-probe-matrices-gated/`: this report,
   `probe-matrices.json`, `integration-amendments.json`, `scripts/`.
@@ -159,8 +170,23 @@ keeps the frozen reports unchanged).
 
 ## Gate
 
-Scoped card gate, `scripts/gate_scope.py --base 243d6bb1b` (never `--full`); see
-the hand-back for exits, counts and log paths. Windows-target Clippy
-(`cargo clippy --target x86_64-pc-windows-msvc -p qcorec -p qcore-c-gateway
---tests -- -D warnings`) exits 0. The LLP64 fixture scan over the new test files
-counts 0.
+Scoped card gate, `scripts/gate_scope.py --base 243d6bb1b --out private/gate2`
+(never `--full`), at `48322f7ce`. Gate exit 1, caused only by the base Python
+failures of finding 5.
+
+| Step | Exit | Counts |
+|---|---:|---|
+| submodules | 0 | 1 |
+| fmt | 0 | |
+| Clippy (6 affected crates, their test targets) | 0 | |
+| rust-suite (16 selected test targets) | 0 | 113 passed, 0 failed, 2 ignored |
+| Python suite | 1 | 938 tests, 4 failures, all base (finding 5) |
+| Lean | not planned | no `proof/` change |
+| provider gate | not planned | no `providers/` change |
+
+An earlier attempt (`private/gate1`, before the verdict lock) had the same base
+failures plus this card's then-missing lock; the lock fixed it. A first
+invocation refused before running because its `--out` directory existed.
+Windows-target Clippy (`cargo clippy --target x86_64-pc-windows-msvc -p qcorec
+-p qcore-c-gateway --tests -- -D warnings`) exits 0. The LLP64 fixture scan
+over the new test files counts 0.
