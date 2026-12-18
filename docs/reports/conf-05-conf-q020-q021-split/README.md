@@ -277,4 +277,33 @@ W06 boundary edits are listed here, following the precedent of CONF-04:
 
 ## Gate
 
-See the gate table appended at hand-back (section below).
+Scoped card gate: `sh private/toolchain/env.sh python3 scripts/gate_scope.py
+--base 243d6bb1b --out private/gate` on tip `9d4feb9f6` (implementation
+commit). Overall exit **1**, from the base defects below and from nothing this
+card changed.
+
+| Step | Exit | Counts |
+|---|---|---|
+| submodules | 0 | 1 submodule |
+| fmt | 0 | |
+| clippy (scoped packages, `-D warnings`) | 0 | |
+| clippy quirin-audit-plugin-measure | 0 | |
+| lean (all; `check_lean_audits.py`) | 0 | 703 audits |
+| python (`unittest discover -s scripts/tests`) | 1 | 938 tests, 4 failures, all Windows-commit base defects (`WIN32-CONTRACTS-PYTHON-GATE`) |
+| rust-suite | 101 | 766 units, 10,022 passed, 104 failed, 26 ignored. 94 failed tests are `QI014` (`LOAD-PATH-CRLF-PINNED-DIGEST`); 9 are C-gateway/contract/audit tests attributed to main's Windows/UCRT commits (`BASE-243D6BB1B-GATEWAY-RUST-FAILURES`); no failing log mentions `Q021` or a source route |
+| probe reevaluation_probe / reevaluation_followup | 0 / 0 | |
+
+Separately: `cargo clippy --target x86_64-pc-windows-msvc -p qcore-frontend
+-p qcore-verification -p qcore-compiler --all-targets -- -D warnings` exit 0.
+Before the gate: `cargo test -p qcore-frontend -p qcore-verification` exit 0
+(80 test binaries, every one passing), and `cargo test -p qcore-compiler` gave
+2,235 passed, 27 failed and 4 ignored. All 27 failures were `QI014`, and
+`source_contract_gate` (3/3), `source_scalar_calls`,
+`resource_helper_functions`, `unread_record_declarations` and the `driver`
+unit tests passed.
+
+The 104 failures were not re-run on a base checkout. They are attributed by
+their messages: each names a provider pin, a Win32/UCRT declaration or a
+`__stdcall` convention, none of which this card's diff touches. That
+attribution is the measured evidence for treating them as base defects, not
+a proof.
