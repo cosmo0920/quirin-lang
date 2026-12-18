@@ -325,6 +325,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [composed-window-reach](archive/language-and-tooling/composed-window-reach/README.md) | `COMPOSED-WINDOW-REACH` (wave 41) — the composed route's window function, measured |
 
+| [conf-02-conf-ct-sanitized-gating](conf-02-conf-ct-sanitized-gating/README.md) | `CONF-02`: gated sanitized runs for the CT task route (CONF-CT-SANITIZED-GATING) |
+
 | [configured-route-plugin-bindings](archive/language-and-tooling/configured-route-plugin-bindings/README.md) | CONFIGURED-ROUTE-PLUGIN-BINDINGS |
 
 | [confined-exit-precedence](archive/language-and-tooling/confined-exit-precedence/README.md) | Confined process failure precedence |

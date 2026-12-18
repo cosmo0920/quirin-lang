@@ -1,0 +1,29 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "CONF-02",
+  "base": "243d6bb1b",
+  "measured_tip": "3981360d9",
+  "profiles": [],
+  "increment_paragraph": "**CONF-02** (CONF-CT-SANITIZED-GATING, conformance queue rank 2, row R02; [report](../../reports/conf-02-conf-ct-sanitized-gating/README.md)). The four task-route native runners in `compiler/tests/ct_corpus.rs` now call `native_task_run`. It compiles each native observation a second time under ASan/UBSan (LSan on Linux) and refuses any difference from the ordinary run's exit status, stdout or stderr. CT01, CT12, CT13, CT14, CT15, CT16, CT20, CT37 and CT50 join `SANITIZED_GATED_CASES`, `SANITIZER_TRANSCRIPT_CASES` is empty, and the manifest's `recorded_not_gated` count goes from 5 to 0. CT02 gains a `read_before_move.qr` positive control (T00.1). That control and CT19's `joined_sibling.qr` (T00.2) are now emitted, run natively against the reference observation and run sanitized. Their stages are credited to the control's own artifact, with `evidence_target: linux`. Fixtures declare `transitive_inputs`, which the harness recomputes from the quoted-include closure (T00.8). T00.6 is closed with a reason: the CLI runs are process-level tests, not a compiler pass. A self-test shows that the agreement check refuses ASan, UBSan and LSan reports. Gated sanitized-native moves from 10/50 to 21/50 (Linux/macOS; CT50 Linux only). That is evidence about each case's artifact, not conformance. No change under `crates/*/src` or `compiler/src`, no verdict moved, no Lean change.",
+  "status_edits": [
+    {
+      "section": "### Conformance, proof and corpus",
+      "old": "| CT gated sanitized-native | **10/50, Linux/macOS only** | Same manifest, `native_sanitized` stage and host gates |",
+      "new": "| CT gated sanitized-native | **21/50, Linux/macOS only** (CT50 Linux only); **0** `recorded_not_gated` transcripts | Same manifest, `native_sanitized` stage and host gates; [CONF-02](reports/conf-02-conf-ct-sanitized-gating/README.md) |"
+    }
+  ],
+  "ledger": [
+    {
+      "id": "CONF-CT-SANITIZED-GATING",
+      "operation": "retire",
+      "why": "Discharged by card CONF-02 (docs/reports/conf-02-conf-ct-sanitized-gating/README.md). compiler/tests/ct_corpus.rs::native_task_run reruns every task-route native observation under ASan/UBSan (LSan on Linux) and refuses any difference in exit status, stdout or stderr. The self-test native_task_run_refuses_a_sanitizer_report_and_admits_a_clean_run shows that it refuses use-after-free, signed-overflow and leak reports. CT14/CT16/CT20/CT37/CT50 (formerly recorded_not_gated) and CT01/CT12/CT13/CT15 (formerly without sanitizer evidence) join SANITIZED_GATED_CASES; SANITIZER_TRANSCRIPT_CASES is empty and the manifest's recorded_not_gated count is 0. T00.1: CT02 carries the harness-run positive control read_before_move.qr. T00.2: CT19's joined_sibling.qr control is now emitted, run natively against the reference and run sanitized, with evidence_target linux. Both controls' stages name the control's artifact. T00.8: expected.json transitive_inputs declares compiler/tests/fixtures/task_worker_allocations/completion_before_join.h for CT14/CT37, and the harness recomputes every case's quoted-include closure and refuses any difference. T00.6 is closed with a reason: crates/qcorec/tests/cli.rs runs CT01/CT13 end to end as process-level tests, and cli_end_to_end is deliberately not a compiler-pass stage (the T00-CT-SCHEMA reason). The CT fixtures' own native and sanitized stages are now gated in ct_corpus. Windows runs these runners natively without sanitizers, so every native_sanitized host gate omits Windows.",
+      "source": "docs/reports/conf-02-conf-ct-sanitized-gating/README.md"
+    },
+    {
+      "id": "CT-FIXTURE-IDENTITY-BYTE-SCOPE",
+      "operation": "append",
+      "text": "Card CONF-02 observation: arm (2), sharing by #include, is now declared rather than invisible. Each CT fixture's expected.json lists the files its quoted #include closure reaches outside the case directory (transitive_inputs), and ct_corpus.rs recomputes that set and refuses any difference. A non-identical shim that includes the same adapter would now have to declare it. The byte-identity check itself still does not group fixtures by a shared transitive input.",
+      "source": "docs/reports/conf-02-conf-ct-sanitized-gating/README.md"
+    }
+  ]
+}
