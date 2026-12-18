@@ -641,7 +641,34 @@ drift(
     "cards 78c565cfb and 089b6d175 (native threaded emission on macOS, self-contained "
     "Windows C11 threads): the accepted profile line now names Linux/macOS/Windows threads",
 )
-drift("V07-IMPORT", ["a15+import", "d02+import"], D01_FILE)
+drift("V07-IMPORT", ["d02+import"], D01_FILE)
+
+# Integration batch conf1: rows moved by the sibling cards CONF-04 and CONF-05,
+# measured on the merged tip (each card was measured alone).
+CONF04_ALL_AXES = (
+    "card CONF-04 (CONF-R05-ALL-AXIS-ERRORS): the unconditional declaration "
+    "check reports every invalid axis or dimension declaration at its own span, "
+    "not only the first, so the second unknown dimension `M2` (1:28) now adds a "
+    "second Q016; the first diagnostic and the refusal are unchanged"
+)
+CONF05_Q021 = (
+    "card CONF-Q020-Q021-SPLIT (CONF-05): every inline source `contract { … }` "
+    "block, the empty one included, refuses at Q021 on every route through one "
+    "driver gate before the route lowers, so the task route's Q020 at the "
+    "function (column 1) becomes Q021 at the contract clause, or at the block "
+    "for an empty one; still a refusal"
+)
+drift("V04", ["20"], CONF04_ALL_AXES)
+drift(
+    "V07",
+    ["a07"],
+    "card CONF-Q020-Q021-SPLIT (CONF-05): every inline source `contract { … }` "
+    "block, the empty one included, refuses at Q021 on every route, so this "
+    "empty-contract control, admitted on the sequential route when V07 ran, now "
+    "refuses at Q021 at the block (the refusing direction)",
+)
+drift("V07-IMPORT", ["c05+import", "c06+import", "c07+import", "a09b+import", "a10c+import"], CONF05_Q021)
+drift("V07-IMPORT", ["a15+import"], D01_FILE + "; then " + CONF05_Q021)
 
 
 def load_observed(directory: Path | None) -> dict[tuple[str, str], dict]:

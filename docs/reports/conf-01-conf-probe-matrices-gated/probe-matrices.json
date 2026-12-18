@@ -677,12 +677,19 @@
         "file": "P20-two-bad-axes.qr",
         "line": 1,
         "message": "unknown dimension `M1`"
+       },
+       {
+        "code": "Q016",
+        "column": 28,
+        "file": "P20-two-bad-axes.qr",
+        "line": 1,
+        "message": "unknown dimension `M2`"
        }
       ],
       "exit": 1,
       "stdout": ""
      },
-     "drift": null
+     "drift": "card CONF-04 (CONF-R05-ALL-AXIS-ERRORS): the unconditional declaration check reports every invalid axis or dimension declaration at its own span, not only the first, so the second unknown dimension `M2` (1:28) now adds a second Q016; the first diagnostic and the refusal are unchanged"
     },
     {
      "id": "21",
@@ -5307,11 +5314,19 @@
       "stdout": "checked 1 function(s); entry `main`"
      },
      "current": {
-      "diagnostics": [],
-      "exit": 0,
-      "stdout": "checked 1 function(s); entry `main`"
+      "diagnostics": [
+       {
+        "code": "Q021",
+        "column": 18,
+        "file": "a07_empty_contract_control.qr",
+        "line": 1,
+        "message": "an empty source function `contract { }` block declares a contract no route enforces; refusing unchecked contract"
+       }
+      ],
+      "exit": 1,
+      "stdout": ""
      },
-     "drift": null
+     "drift": "card CONF-Q020-Q021-SPLIT (CONF-05): every inline source `contract { … }` block, the empty one included, refuses at Q021 on every route, so this empty-contract control, admitted on the sequential route when V07 ran, now refuses at Q021 at the block (the refusing direction)"
     },
     {
      "id": "a11",
@@ -6973,17 +6988,17 @@
      "current": {
       "diagnostics": [
        {
-        "code": "Q020",
-        "column": 1,
+        "code": "Q021",
+        "column": 37,
         "file": "c05_contract_on_worker.qr",
         "line": 3,
-        "message": "source contracts require an implemented consumer for task execution"
+        "message": "source function contract clauses are not yet enforced; refusing unchecked contract"
        }
       ],
       "exit": 1,
       "stdout": ""
      },
-     "drift": null
+     "drift": "card CONF-Q020-Q021-SPLIT (CONF-05): every inline source `contract { … }` block, the empty one included, refuses at Q021 on every route through one driver gate before the route lowers, so the task route's Q020 at the function (column 1) becomes Q021 at the contract clause, or at the block for an empty one; still a refusal"
     },
     {
      "id": "c06+import",
@@ -7008,17 +7023,17 @@
      "current": {
       "diagnostics": [
        {
-        "code": "Q020",
-        "column": 1,
+        "code": "Q021",
+        "column": 31,
         "file": "c06_contract_on_uncalled_in_task_module.qr",
         "line": 4,
-        "message": "source contracts require an implemented consumer for task execution"
+        "message": "source function contract clauses are not yet enforced; refusing unchecked contract"
        }
       ],
       "exit": 1,
       "stdout": ""
      },
-     "drift": null
+     "drift": "card CONF-Q020-Q021-SPLIT (CONF-05): every inline source `contract { … }` block, the empty one included, refuses at Q021 on every route through one driver gate before the route lowers, so the task route's Q020 at the function (column 1) becomes Q021 at the contract clause, or at the block for an empty one; still a refusal"
     },
     {
      "id": "c07+import",
@@ -7043,17 +7058,17 @@
      "current": {
       "diagnostics": [
        {
-        "code": "Q020",
-        "column": 1,
+        "code": "Q021",
+        "column": 20,
         "file": "c07_empty_contract_in_task_module.qr",
         "line": 4,
-        "message": "source contracts require an implemented consumer for task execution"
+        "message": "an empty source function `contract { }` block declares a contract no route enforces; refusing unchecked contract"
        }
       ],
       "exit": 1,
       "stdout": ""
      },
-     "drift": null
+     "drift": "card CONF-Q020-Q021-SPLIT (CONF-05): every inline source `contract { … }` block, the empty one included, refuses at Q021 on every route through one driver gate before the route lowers, so the task route's Q020 at the function (column 1) becomes Q021 at the contract clause, or at the block for an empty one; still a refusal"
     },
     {
      "id": "c08+import",
@@ -7143,17 +7158,17 @@
      "current": {
       "diagnostics": [
        {
-        "code": "Q020",
-        "column": 1,
+        "code": "Q021",
+        "column": 30,
         "file": "a15_task_second_file_bound.qr",
         "line": 1,
-        "message": "source contracts require an implemented consumer for task execution"
+        "message": "source function contract clauses are not yet enforced; refusing unchecked contract"
        }
       ],
       "exit": 1,
       "stdout": ""
      },
-     "drift": "card D01 (W06): byte 0 of a non-first input file is attributed to that file (V07-D01)"
+     "drift": "card D01 (W06): byte 0 of a non-first input file is attributed to that file (V07-D01); then card CONF-Q020-Q021-SPLIT (CONF-05): every inline source `contract { … }` block, the empty one included, refuses at Q021 on every route through one driver gate before the route lowers, so the task route's Q020 at the function (column 1) becomes Q021 at the contract clause, or at the block for an empty one; still a refusal"
     },
     {
      "id": "b10+import",
@@ -7257,17 +7272,17 @@
      "current": {
       "diagnostics": [
        {
-        "code": "Q020",
-        "column": 1,
+        "code": "Q021",
+        "column": 37,
         "file": "c05_contract_on_worker.qr",
         "line": 3,
-        "message": "source contracts require an implemented consumer for task execution"
+        "message": "source function contract clauses are not yet enforced; refusing unchecked contract"
        }
       ],
       "exit": 1,
       "stdout": ""
      },
-     "drift": null
+     "drift": "card CONF-Q020-Q021-SPLIT (CONF-05): every inline source `contract { … }` block, the empty one included, refuses at Q021 on every route through one driver gate before the route lowers, so the task route's Q020 at the function (column 1) becomes Q021 at the contract clause, or at the block for an empty one; still a refusal"
     },
     {
      "id": "a10c+import",
@@ -7293,17 +7308,17 @@
      "current": {
       "diagnostics": [
        {
-        "code": "Q020",
-        "column": 1,
+        "code": "Q021",
+        "column": 37,
         "file": "c05_contract_on_worker.qr",
         "line": 3,
-        "message": "source contracts require an implemented consumer for task execution"
+        "message": "source function contract clauses are not yet enforced; refusing unchecked contract"
        }
       ],
       "exit": 1,
       "stdout": ""
      },
-     "drift": null
+     "drift": "card CONF-Q020-Q021-SPLIT (CONF-05): every inline source `contract { … }` block, the empty one included, refuses at Q021 on every route through one driver gate before the route lowers, so the task route's Q020 at the function (column 1) becomes Q021 at the contract clause, or at the block for an empty one; still a refusal"
     }
    ]
   },
