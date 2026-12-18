@@ -45,6 +45,9 @@ int k_regcomp(regex_t *preg, const char *pattern, int flags); \
 int k_regexec(const regex_t *preg, const char *text); \
 void k_regfree(regex_t *preg); \
 void k_wipe(void *p, __SIZE_TYPE__ n); \
+struct k_addrinfo { int flags; }; \
+int k_getaddrinfo(const char *node, struct k_addrinfo **res); \
+void k_freeaddrinfo(struct k_addrinfo *res); \
 struct k_holder { regex_t re; }; \
 regex_t g_re;";
 
@@ -502,5 +505,32 @@ fn a_heap_only_body_is_unchanged() {
         "void w(void) { void *p = k_alloc(8); if (!p) return; k_free(p); }",
         "Safe",
         &[],
+    );
+}
+
+// -- addrinfo (Card ADDRINFO-RESOURCE-KIND) ------------------------------------
+
+#[test]
+fn addrinfo_is_released_by_freeaddrinfo_and_not_free() {
+    if !clang_available() {
+        return;
+    }
+    expect(
+        "getaddrinfo, test, freeaddrinfo",
+        "void w(void) { struct k_addrinfo *r = 0; if (k_getaddrinfo(\"h\", &r) != 0) return; k_freeaddrinfo(r); }",
+        "Safe",
+        &[],
+    );
+    expect(
+        "free on a getaddrinfo list",
+        "void w(void) { struct k_addrinfo *r = 0; if (k_getaddrinfo(\"h\", &r) != 0) return; k_free(r); }",
+        "Unsafe",
+        &["kind_mismatched_release:addrinfo<-heap", "leak"],
+    );
+    expect(
+        "freeaddrinfo on a heap allocation",
+        "void w(void) { struct k_addrinfo *p = k_alloc(8); if (!p) return; k_freeaddrinfo(p); }",
+        "Unsafe",
+        &["kind_mismatched_release:heap<-addrinfo", "leak"],
     );
 }

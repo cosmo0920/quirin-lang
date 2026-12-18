@@ -3353,9 +3353,35 @@ fn load_function_in(
         )],
     };
     let is_relational = !conditional.is_empty();
+    if is_relational {
+        for (position, kind) in parameter_kinds.iter().enumerate() {
+            if kind.is_some()
+                && classes.iter().all(|(_, params, _)| {
+                    matches!(params[position], ResourceParameterMode::Borrowed)
+                })
+            {
+                return Err("a kind names a custody-bearing parameter, not a borrowed one".into());
+            }
+        }
+    }
     let mut finished = Vec::with_capacity(classes.len());
     for (relation, parameters, parameter_words) in classes {
         let mut result = result;
+        let class_parameter_kinds: Vec<Option<ResourceKind>> = if is_relational {
+            parameter_kinds
+                .iter()
+                .enumerate()
+                .map(|(position, kind)| {
+                    if matches!(parameters[position], ResourceParameterMode::Borrowed) {
+                        None
+                    } else {
+                        *kind
+                    }
+                })
+                .collect()
+        } else {
+            parameter_kinds.clone()
+        };
         // Card W43-DESCRIPTOR-RESOURCE-TRACKING: where a kind may stand, and which
         // validity words and ABI types it takes. Checked before the pointer-only
         // rules below, to which an integer-carried kind is the one exception.
@@ -3364,7 +3390,7 @@ fn load_function_in(
                 parameters: &parameters,
                 parameter_types: &parameter_types,
                 parameter_words: &parameter_words,
-                parameter_kinds: &parameter_kinds,
+                parameter_kinds: &class_parameter_kinds,
             },
             result,
             return_type,

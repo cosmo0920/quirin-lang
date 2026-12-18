@@ -328,14 +328,6 @@ const ROWS: &[Row] = &[
         c: "void k_use(void *p, unsigned int n);",
         outcome: None,
     },
-    #[cfg(all(windows, target_pointer_width = "64"))]
-    Row {
-        label: "signedness is not admitted across",
-        declared: "p: ptr<mut, u8>, n: i64",
-        c: "void k_use(void *p, unsigned long n);",
-        outcome: Some(AbiRefusal::UnreadableDeclaration),
-    },
-    #[cfg(not(all(windows, target_pointer_width = "64")))]
     Row {
         label: "signedness is not admitted across",
         declared: "p: ptr<mut, u8>, n: i64",
@@ -472,26 +464,43 @@ const ROWS: &[Row] = &[
         c: "void __stdcall k_use(void *p, unsigned long n);",
         outcome: Some(AbiRefusal::UnreadableDeclaration),
     },
-    // The specifier prefix is read back from the name and stops at a
-    // parenthesis, so a leading `__declspec(...)` (known or not) is never
-    // part of it, as at base; 243d6bb1b's `__declspec` removal in
-    // `read_declaration` is not reached from this position.
+    // Card DECLSPEC-PREFIX-PAREN-SKIP: leading `__declspec(...)` annotations
+    // sit before `start` (the backwards scan stops at `)`). Known non-type
+    // MSVC annotations agree; unknown or layout-affecting ones refuse.
     Row {
-        label: "a leading declspec is outside the specifier prefix",
+        label: "a leading known declspec agrees",
         declared: "p: ptr<mut, u8>, n: i32",
         c: "__declspec(dllimport) void __cdecl k_use(void *p, int n);",
         outcome: None,
     },
     Row {
-        label: "an unknown leading declspec is outside the specifier prefix too",
+        label: "an unknown leading declspec refuses",
         declared: "p: ptr<mut, u8>, n: i32",
         c: "__declspec(align) void k_use(void *p, int n);",
-        outcome: None,
+        outcome: Some(AbiRefusal::UnreadableDeclaration),
     },
     Row {
         label: "vector convention stays refused",
         declared: "p: ptr<mut, u8>, n: i32",
         c: "void __vectorcall k_use(void *p, int n);",
+        outcome: Some(AbiRefusal::UnreadableDeclaration),
+    },
+    Row {
+        label: "known leading declspec annotations agree",
+        declared: "p: ptr<mut, u8>, n: i32",
+        c: "__declspec(dllimport) __declspec(noreturn) void __cdecl k_use(void *p, int n);",
+        outcome: None,
+    },
+    Row {
+        label: "unknown leading declspec annotation refuses",
+        declared: "p: ptr<mut, u8>, n: i32",
+        c: "__declspec(mystery) void __cdecl k_use(void *p, int n);",
+        outcome: Some(AbiRefusal::UnreadableDeclaration),
+    },
+    Row {
+        label: "layout-affecting leading declspec align refuses",
+        declared: "p: ptr<mut, u8>, n: i32",
+        c: "__declspec(align(16)) void __cdecl k_use(void *p, int n);",
         outcome: Some(AbiRefusal::UnreadableDeclaration),
     },
     Row {

@@ -52,6 +52,8 @@ fn every_kind_has_one_spelling_and_one_carrier() {
             ("reference", ResourceCarrier::Pointer),
             // Card CURRENT-CONTEXT-NEW-TRIAGE (D3, rule 11v).
             ("thread_key", ResourceCarrier::Storage),
+            // Card ADDRINFO-RESOURCE-KIND.
+            ("addrinfo", ResourceCarrier::Pointer),
         ]
     );
     for kind in ResourceKind::ALL {

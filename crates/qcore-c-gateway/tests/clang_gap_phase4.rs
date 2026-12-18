@@ -396,8 +396,10 @@ fn k06_derived_results_have_no_offset_or_length() {
 /// clauses and spelled only on an owned result (deliberate update: six kinds
 /// to seven). Card CURRENT-CONTEXT-NEW-TRIAGE (D3, rule 11v) adds the in-place
 /// `thread_key` kind, finalised by value (deliberate update: seven to eight).
+/// Card ADDRINFO-RESOURCE-KIND adds the pointer-carried `addrinfo` kind for
+/// `getaddrinfo`/`freeaddrinfo` (deliberate update: eight to nine).
 #[test]
-fn k07_resource_kinds_are_exactly_eight() {
+fn k07_resource_kinds_are_exactly_nine() {
     assert_eq!(
         ResourceKind::ALL,
         [
@@ -409,6 +411,7 @@ fn k07_resource_kinds_are_exactly_eight() {
             ResourceKind::Regex,
             ResourceKind::Reference,
             ResourceKind::ThreadKey,
+            ResourceKind::AddrInfo,
         ]
     );
     let error = load("    ensures normal resource_released(p, nonnull);\n    ensures normal resource_borrowed(n);\n    ensures normal resource_kind(p, reference);\n    ensures normal resource_return_none();\n")

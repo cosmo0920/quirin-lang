@@ -41,6 +41,11 @@ candidate is never a validated upstream defect. -/
 #print axioms QCore.ResourceKinds.spellings_are_distinct
 #print axioms QCore.ResourceKinds.protocol_vectors_count
 
+-- The addrinfo list (Card ADDRINFO-RESOURCE-KIND).
+#print axioms QCore.ResourceKinds.the_addrinfo_is_a_pointer_kind
+#print axioms QCore.ResourceKinds.freeing_an_addrinfo_is_a_candidate
+#print axioms QCore.ResourceKinds.freeaddrinfo_on_heap_is_a_candidate
+
 -- The library handle.
 #print axioms QCore.ResourceKinds.the_library_handle_is_a_pointer_kind
 #print axioms QCore.ResourceKinds.freeing_a_library_handle_is_a_candidate

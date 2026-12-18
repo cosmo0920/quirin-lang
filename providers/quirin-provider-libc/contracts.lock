@@ -412,8 +412,8 @@
     {
       "function": "freeaddrinfo",
       "module": "libc/socket.qv",
-      "contract_sha256": "8ee22fdf2a66571340606d11175f66781745a9f94c242ff11cb1734b593aec53",
-      "pinned_at": "2026-12-18T05:47:39Z"
+      "contract_sha256": "a2a0fe774d69fa63230300c5313c07353a2a3a4882c4822e795202e0619a81bb",
+      "pinned_at": "2026-12-18T15:21:34Z"
     },
     {
       "function": "fstat",
@@ -442,8 +442,8 @@
     {
       "function": "getaddrinfo",
       "module": "libc/socket.qv",
-      "contract_sha256": "ef75ed132c639072c9a04a71c03df451a081b90c1e88d1d94fe0ca36976d3d74",
-      "pinned_at": "2026-12-18T05:47:39Z"
+      "contract_sha256": "f334a7744198b0d5892c4a7a599f874570b8273383f1d5597ff3ff30d25b52fd",
+      "pinned_at": "2026-12-18T15:21:34Z"
     },
     {
       "function": "getegid",

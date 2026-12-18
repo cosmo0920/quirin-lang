@@ -72,7 +72,8 @@ pub fn observed_kind(kind: ResourceKind) -> Option<Kind> {
         | ResourceKind::DynamicLibrary
         | ResourceKind::Regex
         | ResourceKind::Reference
-        | ResourceKind::ThreadKey => None,
+        | ResourceKind::ThreadKey
+        | ResourceKind::AddrInfo => None,
         ResourceKind::Descriptor => Some(Kind::Fd),
         ResourceKind::Stream => Some(Kind::File),
         ResourceKind::Directory => Some(Kind::Dir),

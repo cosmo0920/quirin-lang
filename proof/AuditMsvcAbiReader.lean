@@ -47,3 +47,5 @@ Extraction and implementation correspondence remain stated premises. -/
 #print axioms QCore.MsvcAbiReader.llp64_long_cannot_buy_a_64_bit_width
 #print axioms QCore.MsvcAbiReader.an_unknown_long_width_refuses
 #print axioms QCore.MsvcAbiReader.int64_and_long_long_compose
+#print axioms QCore.MsvcAbiReader.unknown_leading_declspec_refuses
+#print axioms QCore.MsvcAbiReader.known_leading_declspec_preserves_declaration

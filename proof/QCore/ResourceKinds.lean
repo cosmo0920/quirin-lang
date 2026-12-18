@@ -86,6 +86,7 @@ def _root_.QCore.KindedCustody.Kind.spelling : Kind → String
   | .regex => "regex"
   | .reference => "reference"
   | .threadKey => "thread_key"
+  | .addrInfo => "addrinfo"
 
 def Carrier.word : Carrier → String
   | .pointer => "pointer"
@@ -94,7 +95,7 @@ def Carrier.word : Carrier → String
 
 /-- Every kind, in the Rust `ResourceKind::ALL` order. -/
 def allKinds : List Kind :=
-  [.heap, .descriptor, .stream, .directory, .dynamicLibrary, .regex, .reference, .threadKey]
+  [.heap, .descriptor, .stream, .directory, .dynamicLibrary, .regex, .reference, .threadKey, .addrInfo]
 
 /-- `KIND_VECTORS`: spelling, carrier, integer-carried, in place. -/
 def kindVectors : List (String × String × Bool × Bool) := [
@@ -105,7 +106,8 @@ def kindVectors : List (String × String × Bool × Bool) := [
   ("dynamic_library", "pointer", false, false),
   ("regex", "storage", false, true),
   ("reference", "pointer", false, false),
-  ("thread_key", "storage", false, true)
+  ("thread_key", "storage", false, true),
+  ("addrinfo", "pointer", false, false)
 ]
 
 theorem kind_vectors_are_the_table :
@@ -125,10 +127,33 @@ the acquiring call and position, the releasing call and position. -/
 def protocolVectors : List (String × String × String × String × String) := [
   ("dynamic_library", "dlopen", "return_owned", "dlclose", "released"),
   ("regex", "regcomp", "out", "regfree", "released"),
-  ("thread_key", "pthread_key_create", "out", "pthread_key_delete", "released")
+  ("thread_key", "pthread_key_create", "out", "pthread_key_delete", "released"),
+  ("addrinfo", "getaddrinfo", "relational_out", "freeaddrinfo", "released")
 ]
 
-theorem protocol_vectors_count : protocolVectors.length = 3 := by decide
+theorem protocol_vectors_count : protocolVectors.length = 4 := by decide
+
+/-! ### The `addrinfo` list (Card **ADDRINFO-RESOURCE-KIND**) -/
+
+theorem the_addrinfo_is_a_pointer_kind :
+    Kind.addrInfo.carrier = .pointer ∧ Kind.addrInfo.isInteger = false := by
+  decide
+
+/-- `free(res)` on a `getaddrinfo` list discharges nothing and is a candidate. -/
+theorem freeing_an_addrinfo_is_a_candidate (s : State) (x site : Nat)
+    (hb : s.binding x = some site) (hk : s.kind site = .addrInfo) :
+    (transfer s (.release x .heap)).status = s.status
+      ∧ .kindMismatchedRelease site ∈ (transfer s (.release x .heap)).diagnostics := by
+  refine ⟨a_mismatched_release_discharges_nothing s x site .heap hb (by simp [hk]), ?_⟩
+  simp [transfer, hb, hk]
+
+/-- `freeaddrinfo(p)` on a `malloc` pointer discharges nothing and is a candidate. -/
+theorem freeaddrinfo_on_heap_is_a_candidate (s : State) (x site : Nat)
+    (hb : s.binding x = some site) (hk : s.kind site = .heap) :
+    (transfer s (.release x .addrInfo)).status = s.status
+      ∧ .kindMismatchedRelease site ∈ (transfer s (.release x .addrInfo)).diagnostics := by
+  refine ⟨a_mismatched_release_discharges_nothing s x site .addrInfo hb (by simp [hk]), ?_⟩
+  simp [transfer, hb, hk]
 
 /-! ### The library handle: the pointer-kind protocol, instantiated -/
 

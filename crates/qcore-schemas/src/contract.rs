@@ -182,6 +182,11 @@ pub enum ResourceKind {
     /// its finaliser takes the key **by value**
     /// ([`ResourceKind::finalised_by_value`]).
     ThreadKey,
+    /// Card **ADDRINFO-RESOURCE-KIND**: a POSIX `struct addrinfo` list
+    /// (`getaddrinfo`; `freeaddrinfo`). Pointer-carried, delivered through an
+    /// out-slot on zero return. Not a generic heap allocation: `free` does not
+    /// release an `addrinfo` list and `freeaddrinfo` does not free heap memory.
+    AddrInfo,
 }
 
 /// Card **CG25-RESOURCE-KINDS**: what carries a kind's identity.
@@ -199,7 +204,7 @@ pub enum ResourceCarrier {
 
 impl ResourceKind {
     /// Every kind, in declaration order.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Heap,
         Self::Descriptor,
         Self::Stream,
@@ -208,6 +213,7 @@ impl ResourceKind {
         Self::Regex,
         Self::Reference,
         Self::ThreadKey,
+        Self::AddrInfo,
     ];
 
     #[must_use]
@@ -225,7 +231,8 @@ impl ResourceKind {
             | Self::Stream
             | Self::Directory
             | Self::DynamicLibrary
-            | Self::Reference => ResourceCarrier::Pointer,
+            | Self::Reference
+            | Self::AddrInfo => ResourceCarrier::Pointer,
         }
     }
 
@@ -269,6 +276,7 @@ impl ResourceKind {
             Self::Regex => "regex",
             Self::Reference => "reference",
             Self::ThreadKey => "thread_key",
+            Self::AddrInfo => "addrinfo",
         }
     }
 

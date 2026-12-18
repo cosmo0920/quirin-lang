@@ -169,11 +169,12 @@ theorem a_cdecl_pointer_result_cannot_be_hidden_as_unit :
 annotation of the three is removed, two refuse. Only 64-bit targets (LP64,
 LLP64) are admitted (`QCore.DialectTargetIdentity.admit_iff`), where Clang
 ignores `__stdcall` and `__fastcall`, so the annotation changes no type
-position. (The `__declspec(K)` removal is not modelled: the specifier prefix
-is read back from the name and stops at a parenthesis, so it never holds
-one.) Plain `long` is read at the analysed unit's own width: 64-bit (LP64), 32-bit
-(LLP64), and unreadable otherwise. Duplicate `size_t` typedef readings of
-`unsigned __int64` and `unsigned long long` compose to one reading. -/
+position. Leading `__declspec(...)` groups immediately preceding the specifier
+prefix are validated by `validate_leading_declspecs` (card
+`DECLSPEC-PREFIX-PAREN-SKIP`, modelled below). Plain `long` is read at the
+analysed unit's own width: 64-bit (LP64), 32-bit (LLP64), and unreadable
+otherwise. Duplicate `size_t` typedef readings of `unsigned __int64` and
+`unsigned long long` compose to one reading. -/
 
 /-- The calling-convention annotation of one prefix, by keyword count. -/
 def conventionOf (cdecl stdcall fastcall : Nat) : Convention :=
@@ -226,5 +227,19 @@ def readLongLong (unsigned : Bool) : Projection :=
 
 theorem int64_and_long_long_compose :
     read64 unsigned64 = readLongLong true ∧ read64 plain64 = readLongLong false := by decide
+
+/-- Card **DECLSPEC-PREFIX-PAREN-SKIP**: leading `__declspec(...)` groups
+immediately preceding a declaration's specifier prefix are checked against
+the closed non-type MSVC set; any unknown or layout-affecting argument
+refuses the declaration. -/
+def readLeadingDeclspec (knownNonType : Bool) (d : CDeclaration) : CDeclaration :=
+  if knownNonType then d else { d with result := none }
+
+theorem unknown_leading_declspec_refuses (s : Signature) (d : CDeclaration) :
+    DeclaredAbiAgreement.compare s (readLeadingDeclspec false d)
+      = some .unreadableDeclaration := by rfl
+
+theorem known_leading_declspec_preserves_declaration (d : CDeclaration) :
+    readLeadingDeclspec true d = d := by rfl
 
 end QCore.MsvcAbiReader

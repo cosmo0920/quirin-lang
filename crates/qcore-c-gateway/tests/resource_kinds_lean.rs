@@ -34,6 +34,9 @@ const REGEX: &str = include_str!("../../../providers/quirin-provider-libc/contra
 // Card CURRENT-CONTEXT-NEW-TRIAGE (D3): the `thread_key` declarations.
 const THREADS: &str =
     include_str!("../../../providers/quirin-provider-libc/contracts/libc/threads.qv");
+// Card ADDRINFO-RESOURCE-KIND: the `addrinfo` declarations.
+const SOCKET: &str =
+    include_str!("../../../providers/quirin-provider-libc/contracts/libc/socket.qv");
 
 /// The quoted and boolean fields of every row of the Lean list `header`
 /// opens, one `Vec` per row.
@@ -85,11 +88,12 @@ fn cg25_lean_kind_vectors_match_the_rust_table() {
 fn cg25_lean_protocol_vectors_match_the_libc_declarations() {
     let rows =
         lean_rows("def protocolVectors : List (String × String × String × String × String) := [");
-    assert_eq!(rows.len(), 3);
+    assert_eq!(rows.len(), 4);
     let contracts = load_resource_contract_sources(&BTreeMap::from([
         ("libc/dlfcn.qv".to_owned(), DLFCN.to_owned()),
         ("libc/regex.qv".to_owned(), REGEX.to_owned()),
         ("libc/threads.qv".to_owned(), THREADS.to_owned()),
+        ("libc/socket.qv".to_owned(), SOCKET.to_owned()),
     ]))
     .expect("the libc modules load");
     for row in rows {
@@ -97,19 +101,41 @@ fn cg25_lean_protocol_vectors_match_the_libc_declarations() {
             panic!("malformed row {row:?}");
         };
         let kind = ResourceKind::from_spelling(kind).expect("a declared kind");
-        let acquiring = contracts.contract(acquire).expect("declared");
         match acquire_position.as_str() {
             "return_owned" => {
+                let acquiring = contracts.contract(acquire).expect("declared");
                 assert!(matches!(acquiring.result, ResourceReturnMode::Owned { .. }));
                 assert_eq!(acquiring.result_kind, kind);
             }
             "out" => {
+                let acquiring = contracts.contract(acquire).expect("declared");
                 assert!(matches!(
                     acquiring.parameters[0],
                     ResourceParameterMode::Out { nullable: true }
                 ));
                 assert_eq!(acquiring.parameter_kind(0), kind);
                 assert!(kind.is_in_place());
+            }
+            "relational_out" => {
+                let relational = contracts
+                    .relational()
+                    .get(acquire)
+                    .expect("relational contract declared");
+                assert!(
+                    relational.classes.iter().any(|class| {
+                        class
+                            .contract
+                            .parameters
+                            .iter()
+                            .enumerate()
+                            .any(|(i, mode)| {
+                                matches!(mode, ResourceParameterMode::Out { .. })
+                                    && class.contract.parameter_kind(i) == kind
+                            })
+                    }),
+                    "{acquire} must deliver `{}` through a relational out slot",
+                    kind.spelling()
+                );
             }
             other => panic!("unknown position {other}"),
         }

@@ -85,6 +85,9 @@ inductive Kind where
   thread-specific data key, in place, finalised by value
   (`QCore.ThreadKeyStatic`). -/
   | threadKey
+  /-- Card ADDRINFO-RESOURCE-KIND: a POSIX `struct addrinfo` list
+  (`getaddrinfo`/`freeaddrinfo`), pointer-carried and distinct from heap. -/
+  | addrInfo
   deriving DecidableEq, Repr
 
 /-- The kinds carried by an integer rather than a pointer. -/

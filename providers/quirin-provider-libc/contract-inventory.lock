@@ -692,7 +692,7 @@
       "sha256": "4a43e3071b5dac23b89965cca00794f529b5640237ee05f14ca5651786ca9d19"
     },
     "libc/socket.qv": {
-      "clause_count": 157,
+      "clause_count": 159,
       "declaration_count": 25,
       "declarations": [
         {
@@ -1014,15 +1014,18 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 8,
+          "clauses": 9,
           "name": "getaddrinfo",
           "resource_mode": null,
           "resource_table": "relational"
         },
         {
-          "clauses": 4,
+          "clauses": 5,
           "name": "freeaddrinfo",
           "resource_mode": {
+            "parameter_kinds": {
+              "0": "addr_info"
+            },
             "parameters": [
               {
                 "released": {
@@ -1039,7 +1042,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "5d7f7f3b07c154135fd7176f318121dfaac2781711586d6df3d1a09e32dd112f"
+      "sha256": "4e69931ba590671ab624779ff61588de60c78b3769430e54fb8f64b1c220a148"
     },
     "libc/stdio.qv": {
       "clause_count": 81,

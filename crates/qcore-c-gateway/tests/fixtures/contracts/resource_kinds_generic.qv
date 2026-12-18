@@ -90,3 +90,23 @@ contract {
     ensures normal resource_borrowed(n);
     ensures normal resource_return_none();
 };
+
+// Card ADDRINFO-RESOURCE-KIND: `addrinfo` list delivered through a relational
+// out slot on zero return, released only by its matching finaliser.
+extern fn k_getaddrinfo(node: ptr<const, u8>, res: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(node);
+    ensures normal resource_on_return(eq, 0, resource_out(res, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(res));
+    ensures normal resource_kind(res, addrinfo);
+    ensures normal resource_return_none();
+};
+
+extern fn k_freeaddrinfo(res: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(res, nonnull);
+    ensures normal resource_kind(res, addrinfo);
+    ensures normal resource_return_none();
+};

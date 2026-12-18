@@ -1557,6 +1557,14 @@ fn read_declaration(
     if start == index {
         return None;
     }
+    // Card DECLSPEC-PREFIX-PAREN-SKIP: the backwards specifier scan stops at
+    // `)`, so any leading `__declspec(...)` sits immediately before `start`
+    // rather than inside `prefix`. Walk backwards across leading
+    // `__declspec(...)` groups and refuse any argument outside the closed
+    // non-type MSVC annotation set (e.g. `align(...)`, `naked`, unknown).
+    if let Err(refusal) = validate_leading_declspecs(texts, start) {
+        return Some(Err(refusal));
+    }
     let mut prefix = &texts[start..index];
     if prefix.contains(&"typedef") {
         return None;
@@ -1572,28 +1580,6 @@ fn read_declaration(
         && (start == 0 || matches!(texts[start - 1], ";" | "{" | "}"))
     {
         prefix = rest;
-    }
-    // Strip known non-type MSVC `__declspec(...)` annotations (e.g. UCRT's
-    // `__declspec(allocator) __declspec(restrict)` on `malloc`/`calloc`, or
-    // `__declspec(dllimport)` on Win32 headers). Unknown `__declspec(...)`
-    // arguments stay untouched so they remain refused.
-    while prefix.len() >= 4
-        && prefix[0] == "__declspec"
-        && prefix[1] == "("
-        && prefix[3] == ")"
-        && matches!(
-            prefix[2],
-            "allocator"
-                | "restrict"
-                | "dllimport"
-                | "dllexport"
-                | "noreturn"
-                | "nothrow"
-                | "noalias"
-                | "deprecated"
-        )
-    {
-        prefix = &prefix[4..];
     }
     let cdecl_count = prefix
         .iter()
@@ -1659,13 +1645,11 @@ fn read_declaration(
         }
         // A K&R identifier list declares no types at all: every group is a bare
         // name. It is not a prototype and cannot be compared.
-        projected.push(
-            if cdecl_count == 1 && has_target_dependent_long(group, typedefs) {
-                None
-            } else {
-                project_parameter(group, typedefs)
-            },
-        );
+        projected.push(if cdecl_count == 1 && has_target_dependent_long(group, typedefs) {
+            None
+        } else {
+            project_parameter(group, typedefs)
+        });
     }
     if projected.is_empty() {
         return Some(Err(AbiRefusal::UnreadableDeclaration));
@@ -1676,6 +1660,68 @@ fn read_declaration(
         variadic,
         unspecified: false,
     }))
+}
+
+/// Card **DECLSPEC-PREFIX-PAREN-SKIP**: validate any `__declspec(...)`
+/// groups immediately preceding a declaration's specifier prefix.
+///
+/// The backwards specifier scan stops at `)`, so leading `__declspec(...)`
+/// annotations sit just before `start`. Known non-type MSVC annotations
+/// (UCRT's `allocator`/`restrict`, Win32's `dllimport`/`dllexport`,
+/// `noreturn`/`nothrow`/`noalias`/`deprecated`) are accepted; any other
+/// `__declspec(...)` argument (such as `align(...)`, `naked`, or an unknown
+/// name) refuses the declaration.
+fn validate_leading_declspecs(texts: &[&str], mut cursor: usize) -> Result<(), AbiRefusal> {
+    while cursor > 0 {
+        while cursor > 0 && DISCARDED_SPECIFIERS.contains(&texts[cursor - 1]) {
+            cursor -= 1;
+        }
+        if cursor == 0 || texts[cursor - 1] != ")" {
+            break;
+        }
+        let close = cursor - 1;
+        let mut depth = 0usize;
+        let mut open = None;
+        for pos in (0..=close).rev() {
+            match texts[pos] {
+                ")" => depth += 1,
+                "(" => {
+                    depth = depth.saturating_sub(1);
+                    if depth == 0 {
+                        open = Some(pos);
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        let Some(open) = open else {
+            break;
+        };
+        if open == 0 || texts[open - 1] != "__declspec" {
+            break;
+        }
+        let inner = &texts[open + 1..close];
+        let known = matches!(
+            inner,
+            ["allocator"
+                | "restrict"
+                | "dllimport"
+                | "dllexport"
+                | "noreturn"
+                | "nothrow"
+                | "noalias"
+                | "deprecated"]
+        ) || (inner.len() == 4
+            && inner[0] == "deprecated"
+            && inner[1] == "("
+            && inner[3] == ")");
+        if !known {
+            return Err(AbiRefusal::UnreadableDeclaration);
+        }
+        cursor = open - 1;
+    }
+    Ok(())
 }
 
 /// Ordinary `long` differs between LP64 and MSVC LLP64. A newly readable

@@ -491,8 +491,9 @@ contract {
 //   int getaddrinfo(const char *node, const char *service,
 //                   const struct addrinfo *hints, struct addrinfo **res);
 //   void freeaddrinfo(struct addrinfo *res);
-// On return `0`, `*res` receives a freshly allocated `addrinfo` list released
-// by `freeaddrinfo`; on non-zero return, `*res` is not initialized.
+// Card ADDRINFO-RESOURCE-KIND: on return `0`, `*res` receives a freshly
+// allocated `addrinfo` list (distinct from `heap`) released only by
+// `freeaddrinfo`; on non-zero return, `*res` is not initialized.
 extern fn getaddrinfo(node: ptr<const, u8>, service: ptr<const, u8>, hints: ptr<const, u8>, res: ptr<mut, ptr<mut, u8>>) -> i32
 contract {
     requires resource_contract_v1;
@@ -502,6 +503,7 @@ contract {
     ensures normal resource_borrowed(hints);
     ensures normal resource_on_return(eq, 0, resource_out(res, nonnull));
     ensures normal resource_on_return(ne, 0, resource_borrowed(res));
+    ensures normal resource_kind(res, addrinfo);
     ensures normal resource_return_none();
 };
 
@@ -510,5 +512,6 @@ contract {
     requires resource_contract_v1;
     requires resource_revision(flexible);
     ensures normal resource_released(res, nonnull);
+    ensures normal resource_kind(res, addrinfo);
     ensures normal resource_return_none();
 };
