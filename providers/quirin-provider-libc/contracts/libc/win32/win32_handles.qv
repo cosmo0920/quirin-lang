@@ -123,3 +123,157 @@ contract {
     ensures normal resource_borrowed(dwMilliseconds);
     ensures normal resource_return_none();
 };
+
+[[quant #platform Windows]]
+extern fn GetProcessHeap() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_return_none();
+};
+
+[[quant #platform Windows]]
+extern fn LocalAlloc(uFlags: u32, uBytes: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(uFlags);
+    ensures normal resource_borrowed(uBytes);
+    ensures normal resource_return_owned(nullable);
+};
+
+[[quant #platform Windows]]
+extern fn MultiByteToWideChar(
+    CodePage: u32,
+    dwFlags: u32,
+    lpMultiByteStr: ptr<const, u8>,
+    cbMultiByte: i32,
+    lpWideCharStr: ptr<mut, u8>,
+    cchWideChar: i32
+) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(CodePage);
+    ensures normal resource_borrowed(dwFlags);
+    ensures normal resource_borrowed(lpMultiByteStr);
+    ensures normal resource_borrowed(cbMultiByte);
+    ensures normal resource_borrowed(lpWideCharStr);
+    ensures normal resource_borrowed(cchWideChar);
+    ensures normal resource_return_none();
+};
+
+[[quant #platform Windows]]
+extern fn WideCharToMultiByte(
+    CodePage: u32,
+    dwFlags: u32,
+    lpWideCharStr: ptr<const, u8>,
+    cchWideChar: i32,
+    lpMultiByteStr: ptr<mut, u8>,
+    cbMultiByte: i32,
+    lpDefaultChar: ptr<const, u8>,
+    lpUsedDefaultChar: ptr<mut, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(CodePage);
+    ensures normal resource_borrowed(dwFlags);
+    ensures normal resource_borrowed(lpWideCharStr);
+    ensures normal resource_borrowed(cchWideChar);
+    ensures normal resource_borrowed(lpMultiByteStr);
+    ensures normal resource_borrowed(cbMultiByte);
+    ensures normal resource_borrowed(lpDefaultChar);
+    ensures normal resource_borrowed(lpUsedDefaultChar);
+    ensures normal resource_return_none();
+};
+
+[[quant #platform Windows]]
+extern fn RegOpenKeyExA(
+    hKey: ptr<mut, u8>,
+    lpSubKey: ptr<const, u8>,
+    ulOptions: u32,
+    samDesired: u32,
+    phkResult: ptr<mut, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(hKey);
+    ensures normal resource_borrowed(lpSubKey);
+    ensures normal resource_borrowed(ulOptions);
+    ensures normal resource_borrowed(samDesired);
+    ensures normal resource_borrowed(phkResult);
+    ensures normal resource_return_none();
+};
+
+[[quant #platform Windows]]
+extern fn RegQueryValueExA(
+    hKey: ptr<mut, u8>,
+    lpValueName: ptr<const, u8>,
+    lpReserved: ptr<mut, u8>,
+    lpType: ptr<mut, u8>,
+    lpData: ptr<mut, u8>,
+    lpcbData: ptr<mut, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(hKey);
+    ensures normal resource_borrowed(lpValueName);
+    ensures normal resource_borrowed(lpReserved);
+    ensures normal resource_borrowed(lpType);
+    ensures normal resource_borrowed(lpData);
+    ensures normal resource_borrowed(lpcbData);
+    ensures normal resource_return_none();
+};
+
+[[quant #platform Windows]]
+extern fn PdhOpenQueryW(
+    szDataSource: ptr<const, u8>,
+    dwUserData: usize,
+    phQuery: ptr<mut, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(szDataSource);
+    ensures normal resource_borrowed(dwUserData);
+    ensures normal resource_borrowed(phQuery);
+    ensures normal resource_return_none();
+};
+
+[[quant #platform Windows]]
+extern fn PdhCollectQueryData(hQuery: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(hQuery);
+    ensures normal resource_return_none();
+};
+
+[[quant #platform Windows]]
+extern fn PdhRemoveCounter(hCounter: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(hCounter);
+    ensures normal resource_return_none();
+};
+
+[[quant #platform Windows]]
+extern fn PdhParseCounterPathW(
+    szFullPathBuffer: ptr<const, u8>,
+    pCounterPathElements: ptr<mut, u8>,
+    pdwBufferSize: ptr<mut, u8>,
+    dwFlags: u32
+) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(szFullPathBuffer);
+    ensures normal resource_borrowed(pCounterPathElements);
+    ensures normal resource_borrowed(pdwBufferSize);
+    ensures normal resource_borrowed(dwFlags);
+    ensures normal resource_return_none();
+};

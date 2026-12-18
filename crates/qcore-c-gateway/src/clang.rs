@@ -37,6 +37,26 @@ pub fn command() -> Result<Command, String> {
     Ok(command)
 }
 
+/// Whether `command` invokes Clang's MSVC-compatible `clang-cl` driver.
+pub fn is_clang_cl(command: &Command) -> bool {
+    let name = Path::new(command.get_program())
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let stem = name.strip_suffix(".exe").unwrap_or(&name);
+    stem == "clang-cl"
+}
+
+/// Append `-Wno-error=incompatible-pointer-types` when `command` is `clang-cl`
+/// forced into `--driver-mode=gcc`, matching `clang-cl`/MSVC's C4133 warning
+/// semantics (needed for Winsock/Windows SDK C headers such as `send()`).
+pub fn append_clang_cl_syntax_compat(command: &mut Command) {
+    if is_clang_cl(command) {
+        command.arg("-Wno-error=incompatible-pointer-types");
+    }
+}
+
 /// Card GATEWAY-ANALYSIS-PATH-OPTIMIZATION: the environment [`command`]
 /// resolves the executable under (`QCORE_CLANG`, `PATH`), the part of a
 /// launch's identity that is not its arguments or input

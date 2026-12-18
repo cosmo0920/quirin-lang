@@ -248,6 +248,7 @@ fn validate_syntax(
     let result = (|| {
         let mut command =
             crate::clang::command().map_err(LegacyCError::ProductionParserUnavailable)?;
+        crate::clang::append_clang_cl_syntax_compat(&mut command);
         unit.append_frontend_flags(&mut command);
         let dialect = unit
             .dialect

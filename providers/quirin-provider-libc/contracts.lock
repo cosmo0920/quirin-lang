@@ -32,6 +32,12 @@
       "pinned_at": "2026-12-18T06:47:56Z"
     },
     {
+      "function": "GetProcessHeap",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "b375c303f965fc9807ac984ab4281529e9d43c8fe3c7c07ea5d7af5d7785a8e1",
+      "pinned_at": "2026-12-18T09:25:20Z"
+    },
+    {
       "function": "HeapAlloc",
       "module": "libc/win32/win32_handles.qv",
       "contract_sha256": "6f8adf0e1c5c12c372bfd092c04cbfad25f56209a676829c5d54dfb53525fd53",
@@ -44,10 +50,22 @@
       "pinned_at": "2026-12-18T06:47:56Z"
     },
     {
+      "function": "LocalAlloc",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "309b934bc0973f911e16251e28828f87b98e54253580a3edc1be805c32841158",
+      "pinned_at": "2026-12-18T09:25:20Z"
+    },
+    {
       "function": "LocalFree",
       "module": "libc/win32/win32_handles.qv",
       "contract_sha256": "54f8d44b669605315efa83ab6d96f235f456f28f1e1f6b98d201c960af35a019",
       "pinned_at": "2026-12-18T06:47:56Z"
+    },
+    {
+      "function": "MultiByteToWideChar",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "97e20f69c5b981e46d5e501a401e5451029ddf2a421ce1c14f98c0a25c56d1c1",
+      "pinned_at": "2026-12-18T09:25:20Z"
     },
     {
       "function": "PdhCloseQuery",
@@ -56,10 +74,46 @@
       "pinned_at": "2026-12-18T06:47:56Z"
     },
     {
+      "function": "PdhCollectQueryData",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "f46f5f7e7cbd1a70d76bb35a539a5dc2f0d3411f2a8b2467c202c8ae2369414c",
+      "pinned_at": "2026-12-18T09:25:20Z"
+    },
+    {
+      "function": "PdhOpenQueryW",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "6fe57539c2e96a97bd0bd96e57df2cf48447b01ce4a1417894ebc9130de7b0ed",
+      "pinned_at": "2026-12-18T09:25:20Z"
+    },
+    {
+      "function": "PdhParseCounterPathW",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "06837bb03a2f46a0b825729e9fa7ef2ba099544d1c58a01ac66591ad638bab8e",
+      "pinned_at": "2026-12-18T09:25:20Z"
+    },
+    {
+      "function": "PdhRemoveCounter",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "ef8c16b120c2ebe5dca06693748dbb19da082b95417e0f3b5c6e55f05019e801",
+      "pinned_at": "2026-12-18T09:25:20Z"
+    },
+    {
       "function": "RegCloseKey",
       "module": "libc/win32/win32_handles.qv",
       "contract_sha256": "7aea4ddcbd08542a45d0c20dcc9b2291e50f376d4e41b4a1ee2bd02d6fffe946",
       "pinned_at": "2026-12-18T06:47:56Z"
+    },
+    {
+      "function": "RegOpenKeyExA",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "c06142f09875b2ad23a6229c88a60438587f3e1fa9147cf89ffd147509161dc6",
+      "pinned_at": "2026-12-18T09:25:20Z"
+    },
+    {
+      "function": "RegQueryValueExA",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "5293a3c2ed8645391555de9c83f9f95d88908b28f87bc550c19bfa54faa5c15c",
+      "pinned_at": "2026-12-18T09:25:20Z"
     },
     {
       "function": "SetLastError",
@@ -72,6 +126,12 @@
       "module": "libc/win32/win32_handles.qv",
       "contract_sha256": "8253523b736c4245676c68df1b6b78fd9ca1f6660201145e5785a4bc0a9eb126",
       "pinned_at": "2026-12-18T06:47:56Z"
+    },
+    {
+      "function": "WideCharToMultiByte",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "e8f83696de53d7ae855b1c6defd3d30e8543584a7009011c3fd6deef1a07507d",
+      "pinned_at": "2026-12-18T09:25:20Z"
     },
     {
       "function": "__assert_fail",

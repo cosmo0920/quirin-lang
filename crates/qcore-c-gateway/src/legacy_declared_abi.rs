@@ -980,6 +980,45 @@ fn read_typedefs(texts: &[&str]) -> BTreeMap<String, TypedefTarget> {
         .collect()
 }
 
+/// Canonicalise exact 64-bit integer specifier aliases shared by UCRT
+/// (`unsigned __int64`) and Clang (`long long unsigned int`) so duplicate
+/// `typedef ... size_t;` recordings in Windows headers compose cleanly under
+/// both LP64 and LLP64.
+fn canonical_int64_target(target: &TypedefTarget) -> TypedefTarget {
+    let TypedefTarget::Declarator { specifiers, stars } = target else {
+        return target.clone();
+    };
+    let mut signed = 0usize;
+    let mut unsigned = 0usize;
+    let mut long_words = 0usize;
+    let mut int_words = 0usize;
+    let mut int64_words = 0usize;
+    for word in specifiers {
+        match word.as_str() {
+            "signed" => signed += 1,
+            "unsigned" => unsigned += 1,
+            "long" => long_words += 1,
+            "int" => int_words += 1,
+            "__int64" => int64_words += 1,
+            _ => return target.clone(),
+        }
+    }
+    let is_64 = (int64_words == 1 && long_words == 0 && int_words == 0)
+        || (int64_words == 0 && long_words == 2 && int_words <= 1);
+    if !is_64 || signed + unsigned > 1 {
+        return target.clone();
+    }
+    let canonical = if unsigned == 1 {
+        vec!["unsigned".to_owned(), "long".to_owned(), "long".to_owned()]
+    } else {
+        vec!["long".to_owned(), "long".to_owned()]
+    };
+    TypedefTarget::Declarator {
+        specifiers: canonical,
+        stars: *stars,
+    }
+}
+
 /// Card **FQ-44** (`ABI-DUPLICATE-TYPEDEF-READING`): the one reading two or
 /// more distinct recordings of one typedef name compose to, or `None`.
 ///
@@ -1009,7 +1048,7 @@ fn compose_duplicate_readings(
 ) -> Option<TypedefTarget> {
     let mut composed: Option<TypedefTarget> = None;
     for reading in distinct {
-        let exact = exact_reading(reading, readings, depth)?;
+        let exact = canonical_int64_target(&exact_reading(reading, readings, depth)?);
         if !matches!(exact, TypedefTarget::Declarator { .. }) {
             return None;
         }
@@ -1534,14 +1573,39 @@ fn read_declaration(
     {
         prefix = rest;
     }
-    let cdecl_count = prefix.iter().filter(|word| **word == "__cdecl").count();
+    // Strip known non-type MSVC `__declspec(...)` annotations (e.g. UCRT's
+    // `__declspec(allocator) __declspec(restrict)` on `malloc`/`calloc`, or
+    // `__declspec(dllimport)` on Win32 headers). Unknown `__declspec(...)`
+    // arguments stay untouched so they remain refused.
+    while prefix.len() >= 4
+        && prefix[0] == "__declspec"
+        && prefix[1] == "("
+        && prefix[3] == ")"
+        && matches!(
+            prefix[2],
+            "allocator"
+                | "restrict"
+                | "dllimport"
+                | "dllexport"
+                | "noreturn"
+                | "nothrow"
+                | "noalias"
+                | "deprecated"
+        )
+    {
+        prefix = &prefix[4..];
+    }
+    let cdecl_count = prefix
+        .iter()
+        .filter(|word| matches!(**word, "__cdecl" | "__stdcall" | "__fastcall"))
+        .count();
     if cdecl_count > 1 {
         return Some(Err(AbiRefusal::UnreadableDeclaration));
     }
     let prefix = prefix
         .iter()
         .copied()
-        .filter(|word| *word != "__cdecl")
+        .filter(|word| !matches!(*word, "__cdecl" | "__stdcall" | "__fastcall"))
         .collect::<Vec<_>>();
     let result = if cdecl_count == 1 && has_target_dependent_long(&prefix, typedefs) {
         None

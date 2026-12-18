@@ -74,6 +74,7 @@ fn declarations_command(
     function: &str,
 ) -> Result<std::process::Command, String> {
     let mut command = crate::clang::command()?;
+    crate::clang::append_clang_cl_syntax_compat(&mut command);
     unit.append_frontend_flags(&mut command);
     let dialect = unit.dialect.clang_invocation_argument()?;
     command.args([
@@ -161,6 +162,7 @@ pub(crate) fn translation_unit_ast_read<T>(
     parse: impl FnOnce(&mut crate::clang_ast_input::AstInput) -> Result<T, serde_json::Error>,
 ) -> Result<T, String> {
     let mut command = crate::clang::command()?;
+    crate::clang::append_clang_cl_syntax_compat(&mut command);
     unit.append_frontend_flags(&mut command);
     let dialect = unit.dialect.clang_invocation_argument()?;
     command.args([
@@ -268,6 +270,7 @@ pub(crate) fn translation_unit_ast_with<T>(
     parse: impl FnOnce(&[u8]) -> Result<T, serde_json::Error>,
 ) -> Result<T, String> {
     let mut command = crate::clang::command()?;
+    crate::clang::append_clang_cl_syntax_compat(&mut command);
     unit.append_frontend_flags(&mut command);
     let dialect = unit.dialect.clang_invocation_argument()?;
     let mut child = command
@@ -320,6 +323,7 @@ fn layout_dump(
     extra: &[&str],
 ) -> Result<String, String> {
     let mut command = crate::clang::command()?;
+    crate::clang::append_clang_cl_syntax_compat(&mut command);
     unit.append_frontend_flags(&mut command);
     let dialect = unit.dialect.clang_invocation_argument()?;
     let mut child = command
