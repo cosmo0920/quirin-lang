@@ -1,0 +1,46 @@
+{
+  "cases": {
+    "balanced_heap": {
+      "contracts": "win32_handles+in_winevtlog",
+      "contracts_sha256": "1a9b87ffdff84099ed4f9418ac5e52ada98084867e67af09eb4fe7c2765e4a44",
+      "diagnostics": [],
+      "entry": "balanced_heap",
+      "rule_citation": null,
+      "source_sha256": "3b416a998b5d02f81db3bf1a09fa7312df88df7af1bdb500671f59813caefe5a",
+      "verdict": "Safe"
+    },
+    "balanced_winevtlog": {
+      "contracts": "win32_handles+in_winevtlog",
+      "contracts_sha256": "1a9b87ffdff84099ed4f9418ac5e52ada98084867e67af09eb4fe7c2765e4a44",
+      "diagnostics": [],
+      "entry": "balanced_winevtlog",
+      "rule_citation": null,
+      "source_sha256": "3b416a998b5d02f81db3bf1a09fa7312df88df7af1bdb500671f59813caefe5a",
+      "verdict": "Safe"
+    },
+    "leaked_heap": {
+      "contracts": "win32_handles+in_winevtlog",
+      "contracts_sha256": "1a9b87ffdff84099ed4f9418ac5e52ada98084867e67af09eb4fe7c2765e4a44",
+      "diagnostics": [
+        "Leak { acquisition_line: 24 }"
+      ],
+      "entry": "leaked_heap",
+      "rule_citation": null,
+      "source_sha256": "3b416a998b5d02f81db3bf1a09fa7312df88df7af1bdb500671f59813caefe5a",
+      "verdict": "Unsafe"
+    },
+    "lp64_u64_against_llp64_dword": {
+      "contracts": "bad_win32",
+      "contracts_sha256": "af7698d353a8c3c24a84ad464d1c5804c60f1035d85b06942b825d1a28af8055",
+      "diagnostics": [
+        "Unsupported { description: \"call to `SetLastError` whose declared contract was withdrawn against its C declaration in this translation unit (abi-parameter-type-disagreement)\" }"
+      ],
+      "entry": "caller",
+      "rule_citation": null,
+      "source_sha256": "041c9d30387c84c21fd086c546ebbccf2a3b6d224be72ee7eeec8c7bee4aefeb",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "win32_llp64_contracts"
+}
