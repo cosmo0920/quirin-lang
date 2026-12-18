@@ -155,6 +155,30 @@ are not in the table. A code named only inside an inline test module, with a
   acceptance.json's text "Four Q500-only rows remain … and no test pins their
   messages" is stale.
 
+## Interaction with CONF-05 (read, not measured)
+
+CONF-05 (`card/conf-05-conf-q020-q021-split`, tip `7fd084937`) adds a
+driver gate (`qcore_frontend::source_contract_gate::module_refusals`). It runs
+after route selection and refuses every `contract { … }` block on a **source
+function** at `Q021`. It was read against this corpus, not run against it.
+
+- No golden pins `Q020` for a source-contract block, and none pins the
+  admission of `contract { }`: every golden is a refusal.
+- `Q021-explicit-registry-…` (sequential cleanup route, one clause) is the only
+  golden on the changed path. The gate emits the same code with the same
+  message text, and per-clause at `clause.span`, which is the span the base
+  emitted from `whole_program.rs`. The golden should therefore reproduce
+  unchanged after the merge.
+- `Q034-an-inline-contract-on-a-waived-declaration-refuses` and
+  `route-qv1-Q023` carry `contract` blocks on **extern** declarations. The gate
+  filters to `DeclarationKind::Function`, so these two are not on its path.
+- CONF-05's §L21 edit changes only the responsibility text of the `Q020`,
+  `Q021` row, not its bands, so the ownership test and the Lean bands are
+  unaffected.
+
+If any of these rows moves after the merge, re-pin it in `goldens.json` and
+state why.
+
 ## Still open
 
 `CONF-DIAGNOSTIC-GOLDENS-OPEN-CODES` covers two things. First, the 38 open
