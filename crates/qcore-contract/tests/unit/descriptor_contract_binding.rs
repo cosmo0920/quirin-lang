@@ -392,9 +392,9 @@ fn the_address_lookup_section_is_refused() {
         include_str!("../fixtures/descriptor/probe_libc.jsonl"),
         &landed_with(SOCKET),
     )
-    .expect_err("a heap-kind release cannot be bound to descriptor records");
+    .expect_err("an addrinfo-kind release cannot be bound to descriptor records");
     assert!(
-        error.contains("freeaddrinfo: a heap release cannot be bound"),
+        error.contains("freeaddrinfo: a addrinfo release cannot be bound"),
         "{error}"
     );
 }
