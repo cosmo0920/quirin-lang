@@ -2,7 +2,7 @@
  "schema": "quirin-amendments/2",
  "card": "CONF-01",
  "base": "243d6bb1b",
- "measured_tip": "243d6bb1b",
+ "measured_tip": "18a829b9e",
  "increment_paragraph": "**Archived probe matrices gated (CONF-01).** [CONF-01](../../reports/conf-01-conf-probe-matrices-gated/README.md) discharges CONF-PROBE-MATRICES-GATED: V04's 28-row axis matrix, V05's four loop probes, V06's 130 literal rows, V07's 41 CLI probes and D01's seven attribution rows now replay through the quirin binary or qcore-contract's public observation API (crates/qcorec/tests/conformance_probe_matrices.rs, rows in probe-matrices.json), and O00's eight gateway cases through analyze_legacy_c_translation_unit (o00_gateway_probe_replay.rs), pinning exit, stdout and each diagnostic's file, line, column, code and message. 51 import-adapted rows replay the V06/V07 concurrency probes that rule 14's Q015 now stops first. 77 CLI/API rows and three gateway cases whose recorded outcome no longer reproduces each name the card that moved them (D01, W48-QR-SCALAR-TYPES-R3, source.scalar-calls.v1, W48-QR-FLOATING-POINT, rule 14, C02-P, O04-B08, MEMBER-EFFECT-SUMMARY); the test refuses an unattributed move. No source, verdict, lock or Lean changed. The six observation-cell edits are carried by the report's observation_cells.py, not applied; base 243d6bb1b fails providers/contracts.py check (stale instance_registry.qv pin), registered.",
  "status_edits": [],
  "ledger": [
