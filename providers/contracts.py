@@ -291,7 +291,7 @@ def load_path_manifest(root=ROOT, metadata=None):
             "contracts": f"{name}/contracts",
             "dependencies": dependencies,
             "modules": sorted(modules),
-            "published": {module: sha256(modules[module]) for module in published},
+            "published": {module: canonical_lf_sha256(modules[module]) for module in published},
         }
         crates.append(record)
     package_module().validate_source_modes(source_paths)
@@ -757,7 +757,7 @@ def include_pins(contracts, load_path, root=ROOT):
             raise ValueError(f"#include \"{key}\" is not a published load-path module")
         path = Path(root) / record["contracts"] / module
         pins[key] = {"crate": crate, "version": record["version"], "module": module,
-                     "sha256": sha256(path)}
+                     "sha256": canonical_lf_sha256(path)}
         pending.extend(contract_include_targets(path.read_text(), key))
     return dict(sorted(pins.items()))
 
@@ -933,7 +933,7 @@ def inventory_lock(root, record, facts):
             raise ValueError(f"{record['name']}:{name}: inventory probe gives a resource mode "
                              "outside the function map, or none inside it")
         entries[name] = {
-            "sha256": sha256(path),
+            "sha256": canonical_lf_sha256(path),
             "declaration_count": len(declarations),
             "clause_count": sum(d["clauses"] for d in declarations),
             "declarations": declarations,
@@ -1293,7 +1293,7 @@ def maintain(root=ROOT, sync=False, load_path=None):
         expected = {
             "schema_version": 1,
             "plugin_id": template["plugin_id"],
-            "contracts": {"contracts/" + name: sha256(path) for name, path in canonical.items()},
+            "contracts": {"contracts/" + name: canonical_lf_sha256(path) for name, path in canonical.items()},
         }
         pins = include_pins(canonical, load_path, root)
         if pins:
@@ -1310,7 +1310,7 @@ def maintain(root=ROOT, sync=False, load_path=None):
                 raise ValueError(f"stale provider contract inventory: {inventory}")
         rows.append({"provider": template["plugin_id"], "crate": crate,
                      "contracts": len(canonical), "includes": len(pins),
-                     "inventory_sha256": sha256(inventory)})
+                     "inventory_sha256": canonical_lf_sha256(inventory)})
     return rows
 
 
