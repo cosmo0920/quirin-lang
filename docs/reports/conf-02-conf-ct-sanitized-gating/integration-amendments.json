@@ -2,7 +2,7 @@
   "schema": "quirin-amendments/2",
   "card": "CONF-02",
   "base": "243d6bb1b",
-  "measured_tip": "3981360d9",
+  "measured_tip": "6f33a7ebb",
   "profiles": [],
   "increment_paragraph": "**CONF-02** (CONF-CT-SANITIZED-GATING, conformance queue rank 2, row R02; [report](../../reports/conf-02-conf-ct-sanitized-gating/README.md)). The four task-route native runners in `compiler/tests/ct_corpus.rs` now call `native_task_run`. It compiles each native observation a second time under ASan/UBSan (LSan on Linux) and refuses any difference from the ordinary run's exit status, stdout or stderr. CT01, CT12, CT13, CT14, CT15, CT16, CT20, CT37 and CT50 join `SANITIZED_GATED_CASES`, `SANITIZER_TRANSCRIPT_CASES` is empty, and the manifest's `recorded_not_gated` count goes from 5 to 0. CT02 gains a `read_before_move.qr` positive control (T00.1). That control and CT19's `joined_sibling.qr` (T00.2) are now emitted, run natively against the reference observation and run sanitized. Their stages are credited to the control's own artifact, with `evidence_target: linux`. Fixtures declare `transitive_inputs`, which the harness recomputes from the quoted-include closure (T00.8). T00.6 is closed with a reason: the CLI runs are process-level tests, not a compiler pass. A self-test shows that the agreement check refuses ASan, UBSan and LSan reports. Gated sanitized-native moves from 10/50 to 21/50 (Linux/macOS; CT50 Linux only). That is evidence about each case's artifact, not conformance. No change under `crates/*/src` or `compiler/src`, no verdict moved, no Lean change.",
   "status_edits": [

@@ -1,7 +1,7 @@
 # `CONF-02`: gated sanitized runs for the CT task route (CONF-CT-SANITIZED-GATING)
 
 Base: `243d6bb1b` (`main`). Branch: `card/conf-02-conf-ct-sanitized-gating`.
-Measured implementation commit: `3981360d9`. Selection: rank 2 of
+Measured implementation commits: `3981360d9`, `6f33a7ebb` (census re-pin). Selection: rank 2 of
 [the conformance queue](../conformance-reconciliation/queue.json), row R02.
 
 ## Increment paragraph
@@ -125,6 +125,11 @@ Lean change was needed or made.
   holds the eleven moved cases. Each supersedes its previous holder by
   declaration (constraint 21), and no earlier record is edited.
 - `scripts/ct_stage_summary.py`: the `EVIDENCE_FILES` list gains this record.
+- `compiler/tests/qr_lexical_selector_census.rs` is re-pinned. The new
+  `read_before_move.qr` is one more tracked source whose function header spells
+  `spawn` and `join` in its effect row, so both header counts go from 161 to
+  162. The census only counts where selector words stand, and no verdict is
+  involved. The scoped gate's first run caught it.
 - `scripts/tests/test_ct_stage_summary.py`:
   - `test_recorded_transcripts_are_never_counted_as_executed` no longer requires
     a `recorded_not_gated` bucket to exist. It checks the executed and
@@ -252,4 +257,53 @@ audit count is unchanged; see the gate table.
 
 ## 8. Gate
 
-See the table appended after the scoped gate run.
+The gate was the scoped card gate only:
+`sh private/toolchain/env.sh python3 scripts/gate_scope.py --base 243d6bb1b`.
+It was never run with `--full` or `--landing`. The plan covered 17 test
+targets, Lean none, providers no, and the Python suite always.
+
+Final run, at `6f33a7ebb`, with logs in `private/gate2/`:
+
+| Step | Exit | Counts |
+|---|---|---|
+| submodules | 0 | 1 submodule |
+| fmt (`cargo fmt --all -- --check`) | 0 | |
+| clippy (qcore-audit, qcore-compiler, qcorec, quirin-audit-plugin-measure test targets, `-D warnings`) | 0 each | |
+| python (`unittest discover -s scripts/tests`) | 1 | 938 tests, 4 failures, all from the base (below) |
+| rust-suite (17 targets) | 0 | 129 passed, 0 failed, 2 ignored |
+| gate_scope.py overall | 1 | from the Python step only |
+
+The first run, at `583b8f967` (`private/gate/`), had rust-suite exit 101: 128
+passed and 1 failed, `qr_lexical_selector_census`. It was fixed and re-pinned
+in `6f33a7ebb`, as recorded above. The Python result was the same 4 failures.
+
+**The four Python failures come from the base, not from this card.** They are:
+
+- `test_contract_corpus.test_libc_functions_are_declared_only_in_the_libc_crate`.
+  It lists Win32 names such as `CloseHandle`, `HeapAlloc` and `RegOpenKeyExA`
+  that are declared outside the libc crate.
+- `test_gateway_verdicts` `test_cli_check_passes`,
+  `test_gateway_integration_test_enrollment` and
+  `test_g_new_unenrolled_gateway_test_file_refused`. In all three,
+  `crates/qcore-c-gateway/tests/win32_llp64_contracts.rs` has no verdict lock
+  and is not in `LEGACY_UNLOCKED_GATEWAY_TESTS`.
+
+Base commit `243d6bb1b` ("Add UCRT ABI support, clang-cl syntax compat, and
+Win32 libc contracts") introduced every file these tests read. This card changes
+none of them: `git diff 243d6bb1b -- crates/qcore-c-gateway providers
+scripts/gateway_verdicts.py scripts/tests/test_contract_corpus.py
+scripts/tests/test_gateway_verdicts.py` is empty. The fix belongs on main and
+is not in this card's scope.
+
+Additional checks:
+
+| Command | Exit | Result |
+|---|---|---|
+| `gate_slot.py lean -- python3 scripts/check_lean_audits.py` | 0 | 702 Lean audits passed (unchanged; no Lean edit) |
+| `CARGO_TARGET_DIR=private/win-target cargo clippy -p qcore-compiler --tests --target x86_64-pc-windows-msvc -- -D warnings` | 0 | |
+| `cargo test -p qcore-compiler --test ct_corpus` | 0 | 11 passed |
+| `python3 scripts/ct_stage_summary.py . --check` | 0 | mapped 50 / unmapped 0 |
+| `python3 -m unittest scripts/tests/test_ct_stage_summary.py` | 0 | 54 tests |
+| `llp64_fixture_scan.py --strict` on the changed files | 0 | 0 counted, 0 found |
+| `apply_amendments.py ... --check` | 0 | valid |
+| `check_report_hygiene.py` | 0 | passed |
