@@ -37,6 +37,7 @@ pub mod source_annotation;
 pub mod source_bitfield_concurrency;
 pub mod source_composed;
 pub mod source_composed_tasks;
+pub mod source_contract_gate;
 pub mod source_epoch;
 pub mod source_epoch_tasks;
 pub mod source_event;

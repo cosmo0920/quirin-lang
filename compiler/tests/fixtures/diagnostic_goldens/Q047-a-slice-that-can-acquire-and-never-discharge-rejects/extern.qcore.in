@@ -1,0 +1,10 @@
+#import std.extern;
+
+error Failure { Failed; }
+
+extern fn k_alloc(size: usize) -> ptr<mut, u8>;
+
+fn main() -> unit effects { io, alloc, mut } {
+let b = k_alloc(8) succeeds true else raise Failure;
+return;
+}

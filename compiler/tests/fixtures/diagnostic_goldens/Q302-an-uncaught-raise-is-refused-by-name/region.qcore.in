@@ -1,0 +1,10 @@
+error Failure { Failed; }
+error Other { Bad; }
+fn main() -> i32 {
+error region R {
+qcore_check(false, Other);
+} catch (Failure) {
+
+}
+return 0;
+}

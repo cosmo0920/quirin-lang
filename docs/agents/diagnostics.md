@@ -21,13 +21,20 @@ read. Rule numbers and anchors are stable; backticked paths are repository-relat
 <a id="constraint-2"></a>
 
 <!-- preserved:constraint-2:start -->
-2. `Q020` (task route) and `Q021` (sequential route) both refuse an unenforced
-   source `contract { … }` and **must stay separate** until a source-contract
-   consumer lands: the task gate also refuses an empty `contract { }` and the
-   sequential gate accepts it, so unifying them would change rejection
-   coverage. `source.extern-call.v1` is not that consumer — it consumes
-   explicitly selected *declared* contracts. §L21, `remaining-d01`,
-   `extern-call-v1`.
+2. Every route refuses an unenforced source `contract { … }` on a source
+   function at **`Q021`**, the empty `contract { }` included (card
+   `CONF-Q020-Q021-SPLIT`: `qcore_frontend::source_contract_gate`, applied by
+   the driver before any route lowers the module; Lean
+   `QCore.SourceContractGate`). The former split (`Q020` on the task route,
+   `Q021` on the sequential route, the task gate also refusing the empty block
+   the sequential gate accepted, and nine routes admitting a block unread) is
+   retired: an empty block still declares a contract no route checks, so it
+   refuses on every route, and `Q020` refuses no contract block. An
+   `extern fn`'s inline block stays the extern routes' (`Q027`, `Q034`);
+   `source.extern-call.v1` is not a source-contract consumer — it consumes
+   explicitly selected *declared* contracts. A future consumer admits a block
+   only for the clauses it checks. §L21, `remaining-d01`, `extern-call-v1`,
+   `conf-05-conf-q020-q021-split`.
 <!-- preserved:constraint-2:end -->
 
 <a id="constraint-3"></a>
@@ -108,7 +115,7 @@ engage.
 | `Q000` | `NameResolution` (per file) | input file does not parse as a QCore declaration, or a standalone frontend entry point receives an unresolved runtime `#import` |
 | `Q001`, `Q016` | `Index` | index/quant presentation; dimension/axis validity and quant-index type resolution |
 | `Q010`–`Q015` | `NameResolution` | duplicates, unknown name, `Q014` unknown imported module and runtime lookup/path/alias/cycle/dependency-mode/bound refusals, `Q015` concurrency without its file-local import |
-| `Q020`, `Q021` | `OrdinaryTypes` | unsupported ordinary construct / task-route source-contract gate; sequential whole-program contract gate. **Route-specific, not to be unified** (constraint 2). Card `WRITE-LEND-TASKS` (wave 31) widens `Q020`'s task-parameter condition and **allocates no code**: the admitted worker parameter types grow by the ungraded `lend<Buffer>` range write lease, receivable only from a `lend PLACE LOW..HIGH` capture, with the place/parameter agreement check covering the new pair exactly as it covers `borrow<Buffer>`; `lend` stays contextual (constraints 14 and 15h). Card `WRITE-LEND-TASKS-EXERCISE` (wave 36) widens the same condition again and **allocates no code**: a worker takes **at most one** `lend<Buffer>` parameter, and the byte spellings `qcore_buffer_write(LEASE, INDEX, VALUE)` / `qcore_buffer_read(NAME, INDEX)` refuse here when the named binding is the wrong kind for the position. The **arity** selects the form (the `borrow_utf8` precedent), so +0 words and +0 tokens Card `W48-QR-SCALAR-TYPES-R4` (wave 48) widens it again, **allocating no code** (spec §L21): the task parameter and worker result conditions admit the §G02t table, and the task route's value statement refuses at `Q020` for its typing conditions (literal range, mixed types, `bool`, a check-time fault, a target width with no record, a fixed-width entry result). Card `W48-QR-SCALAR-TYPES-R6` (wave 48) widens it again, **allocating no code**: a Buffer, loan or lease type may name its payload type (`own<Buffer<T>>`), refused here when the payload is malformed, a target width with no record, or of another type than a local annotation or a capture delivers. |
+| `Q020`, `Q021` | `OrdinaryTypes` | unsupported ordinary construct (`Q020`); the unenforced source-contract gate on every route, the empty `contract { }` included (`Q021`, constraint 2; card `CONF-Q020-Q021-SPLIT` retired the task-route `Q020` split). Card `WRITE-LEND-TASKS` (wave 31) widens `Q020`'s task-parameter condition and **allocates no code**: the admitted worker parameter types grow by the ungraded `lend<Buffer>` range write lease, receivable only from a `lend PLACE LOW..HIGH` capture, with the place/parameter agreement check covering the new pair exactly as it covers `borrow<Buffer>`; `lend` stays contextual (constraints 14 and 15h). Card `WRITE-LEND-TASKS-EXERCISE` (wave 36) widens the same condition again and **allocates no code**: a worker takes **at most one** `lend<Buffer>` parameter, and the byte spellings `qcore_buffer_write(LEASE, INDEX, VALUE)` / `qcore_buffer_read(NAME, INDEX)` refuse here when the named binding is the wrong kind for the position. The **arity** selects the form (the `borrow_utf8` precedent), so +0 words and +0 tokens Card `W48-QR-SCALAR-TYPES-R4` (wave 48) widens it again, **allocating no code** (spec §L21): the task parameter and worker result conditions admit the §G02t table, and the task route's value statement refuses at `Q020` for its typing conditions (literal range, mixed types, `bool`, a check-time fault, a target width with no record, a fixed-width entry result). Card `W48-QR-SCALAR-TYPES-R6` (wave 48) widens it again, **allocating no code**: a Buffer, loan or lease type may name its payload type (`own<Buffer<T>>`), refused here when the payload is malformed, a target width with no record, or of another type than a local annotation or a capture delivers. |
 | `Q022`–`Q027` | `ExternCall` | admission and bridging of `source.extern-call.v1` declared extern calls; `Q022` checks each caller’s own `std.extern` import against the linked extern declaration inventory, including imported and direct multi-file inputs |
 | `Q028`–`Q031` | `StandardIo` | `source.std-io.v1` print/log/flush admission behind `std.fmt`/`std.io`/`std.logger` |
 | `Q032`–`Q035` | `UncheckedLinkage` | `source.extern-call.unsafe.v1` explicit unchecked linkage; scalars only, every pointer refused |
@@ -195,7 +202,7 @@ Canonical conditions: specification §L21; scopes: [effects](effects.md) and
 
 OrdinaryTypes Q020 now also covers the scalar-call profile's admission,
 type/arity, required I/O effects, recursion, bounds and closed arithmetic failures. Q021 retains the
-nonempty contract refusal; no new code or pass is allocated. This is one further
+contract refusal (every block since `CONF-Q020-Q021-SPLIT`); no new code or pass is allocated. This is one further
 instance of the namespace rule on the existing Q020/Q021 band (twenty-three
 instances on the carried ten bands, not a fresh re-derivation of earlier entries).
 
@@ -212,8 +219,8 @@ This is one further namespace instance on the existing Q020/Q021 band
 ### Resource helper diagnostic amendment
 
 `RESOURCE-HELPER-FUNCTIONS` applies the existing conditions to the new bounded
-helper route: Q020 admission/expansion/empty-contract refusal, Q021 nonempty
-unenforced contracts, Q053 extents, Q054 custody/aliasing, Q056 certificate
+helper route: Q020 admission/expansion refusal, Q021 unenforced contracts
+(the empty block included since `CONF-Q020-Q021-SPLIT`), Q053 extents, Q054 custody/aliasing, Q056 certificate
 construction/recheck and Q057 declared effects; Q100 retains usage grades.
 Refusal categories are typed, not inferred from English message substrings.
 Q058 remains Event-owned. This adds one condition-extension instance on the

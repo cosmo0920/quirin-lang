@@ -351,17 +351,12 @@ pub fn lower(program: &SourceProgram, entry: &str) -> Result<Lowered, Vec<Source
     let mut diagnostics = Vec::new();
     for declaration in declarations {
         let scope = declaration.span;
-        if let Some(contract) = declaration.value.function_contract.as_ref() {
-            diagnostics.push(if contract.clauses.is_empty() {
-                ordinary(scope, "contract blocks are outside resource-calls.v1")
-            } else {
-                diagnostic(
-                    "Q021",
-                    SemanticPass::OrdinaryTypes,
-                    scope,
-                    "source contracts have no resource-call consumer",
-                )
-            });
+        // Card `CONF-Q020-Q021-SPLIT`: the shared gate's code for every
+        // block, the empty one included (it was `Q020` here).
+        if let Some(refusal) =
+            crate::source_contract_gate::first_refusal(declaration.value.function_contract.as_ref())
+        {
+            diagnostics.push(refusal);
             continue;
         }
         let mut parameters = Vec::new();

@@ -791,13 +791,11 @@ pub fn lower(p: &SourceProgram) -> Result<Lowered, SourceDiagnostic> {
         if r.tokens.len() > ir::MAX_NODES {
             return Err(r.bad("function token bound exceeded"));
         }
-        if d.value
-            .function_contract
-            .as_ref()
-            .is_some_and(|c| !c.clauses.is_empty())
+        // Card `CONF-Q020-Q021-SPLIT`: every block refuses, the empty one
+        // included, at the shared gate's code.
+        if let Some(e) =
+            crate::source_contract_gate::first_refusal(d.value.function_contract.as_ref())
         {
-            let mut e = r.bad("source contracts have no scalar-call consumer");
-            e.code = "Q021";
             return Err(e);
         }
         if r.name()? != "fn" {

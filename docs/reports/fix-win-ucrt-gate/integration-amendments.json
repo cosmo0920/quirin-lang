@@ -1,0 +1,27 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "FIX-WIN-UCRT-GATE",
+  "base": "243d6bb1b",
+  "measured_tip": "bfd5d28d2",
+  "profiles": [],
+  "increment_paragraph": "**FIX-WIN-UCRT-GATE** ([report](../../reports/fix-win-ucrt-gate/README.md)). The owner's Windows commits (c6975ec6b, fe9087ae6..243d6bb1b) left the standing gate red at 243d6bb1b (104 Rust and 4 Python failures, `providers/contracts.py check` stale). Causes: a CRLF Windows sync pinned 74 contract digests (QI014 on every load-path read; resynced, `.gitattributes` keeps `*.qv`/`*.qcore` LF); the two Win32 modules missing from `cycle19-resource-contracts.json`; getaddrinfo/freeaddrinfo inside the reader-shapes section of `socket.qv` (own section marker; the descriptor binding's refusal of their shapes pinned); Win32 names in the libc crate (hand-maintained `win32-names.txt`); `win32_llp64_contracts.rs` without a verdict lock (locked); the Win32 modules missing from their provider crates' indexes; and the deliberate LLP64 admission and `__stdcall`/`__fastcall` reading (pins updated). Lean: `QCore.MsvcAbiReader` models the conventions, the per-target plain `long` and the int64 typedef composition; `QCore.SourceReviewForIncrementOrder` proves c6975ec6b's `for` exit join sound. No base verdict was repinned toward Safe.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "ADDRINFO-RESOURCE-KIND",
+      "operation": "register",
+      "title": "freeaddrinfo releases a heap-kind object, so free and freeaddrinfo are interchangeable on a getaddrinfo list",
+      "text": "c6975ec6b declares getaddrinfo (resource_out(res, nonnull) on return 0) and freeaddrinfo (resource_released(res, nonnull)) in libc/socket.qv with the default heap kind: `free(res)` discharges a getaddrinfo list and freeaddrinfo accepts a malloc result. The native recorder observes a distinct `addrinfo` identity that no contract kind spells, so the descriptor binding refuses both shapes (pinned by the_address_lookup_section_is_refused, card FIX-WIN-UCRT-GATE). DISCHARGE: an addrinfo resource kind (schema, loader, gateway, Lean) declared on both functions, the descriptor binding mapping it to the recorded kind, and the pinned real runs bound against the whole socket.qv.",
+      "source": "docs/reports/fix-win-ucrt-gate/README.md",
+      "recorded_by": "FIX-WIN-UCRT-GATE"
+    },
+    {
+      "id": "DECLSPEC-PREFIX-PAREN-SKIP",
+      "operation": "register",
+      "title": "The ABI reader's specifier prefix skips every parenthesized annotation before a declaration",
+      "text": "legacy_declared_abi::read_declaration reads the specifier prefix back from the function name and stops at a parenthesis, so a leading `__declspec(...)` (known or unknown) or `__attribute__((...))` is never part of it (loader_abi pins both __declspec spellings Agreed, card FIX-WIN-UCRT-GATE). 243d6bb1b's closed __declspec removal list in that function is therefore unreachable. Whether an annotation in that position can change a projected type (for example `__attribute__((mode(...)))`) is unchecked. DISCHARGE: either read the annotations (refusing unknown ones) with Lean parity in QCore.MsvcAbiReader, or remove the dead step and record the skip as a boundary-28 premise with a test per annotation family.",
+      "source": "docs/reports/fix-win-ucrt-gate/README.md",
+      "recorded_by": "FIX-WIN-UCRT-GATE"
+    }
+  ]
+}

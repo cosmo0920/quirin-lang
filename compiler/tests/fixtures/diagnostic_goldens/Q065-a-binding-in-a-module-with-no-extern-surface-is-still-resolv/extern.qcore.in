@@ -1,0 +1,5 @@
+extern library qcore_absent_demo;
+
+fn main() -> unit effects { } {
+    return;
+}

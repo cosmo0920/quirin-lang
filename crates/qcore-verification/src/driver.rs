@@ -1456,6 +1456,44 @@ fn compile_source_bundle_for_target(
     })
 }
 
+/// The name of the [`source_routes::SOURCE_ROUTES`] entry that
+/// [`compile_files_with_registry`] selects for `files`, or `None` when the bundle does not
+/// resolve or its combined text does not parse (card
+/// `CONF-DIAGNOSTIC-GOLDENS`, which labels each diagnostic golden with the
+/// route it exercises). It reads the same staging, mode and first-match
+/// selection as the compile path and decides nothing: no route lowers, checks
+/// or publishes here.
+pub fn selected_source_route(files: &[SourceFile]) -> Option<&'static str> {
+    let roots = files
+        .iter()
+        .map(|file| file.path.clone())
+        .collect::<Vec<_>>();
+    let bundle = resolve_source_bundle(
+        &roots,
+        files,
+        SourceLoading::SnapshotsOnly,
+        ImportLimits::default(),
+    )
+    .ok()?;
+    let (combined, _) = combine_files(&bundle.staged());
+    let mut parsed = parse_source_program(&combined).ok()?;
+    parsed.mode = bundle.mode();
+    Some(source_routes::select(&parsed).0.name)
+}
+
+/// Every distinct route name of [`source_routes::SOURCE_ROUTES`], in table
+/// order of first appearance (card `CONF-DIAGNOSTIC-GOLDENS`). Several table
+/// entries lower on one named route, so this lists fewer names than entries.
+pub fn source_route_names() -> Vec<&'static str> {
+    let mut names = Vec::new();
+    for route in &source_routes::SOURCE_ROUTES {
+        if !names.contains(&route.name) {
+            names.push(route.name);
+        }
+    }
+    names
+}
+
 fn compile_files_with_registry_inner(
     bundle: &ResolvedSourceBundle,
     options: &CompileOptions,
@@ -1804,6 +1842,20 @@ fn compile_elaborated_source(
     }
     if let source_routes::Selection::Refused(refusal) = selection {
         return Err(vec![map_diagnostic(refusal, ranges)]);
+    }
+    // Card `CONF-Q020-Q021-SPLIT`: no route consumes a source function's
+    // inline `contract { … }` block, so every block (the empty one included)
+    // refuses here, at `Q021`, before the selected route reads the module.
+    // Nine routes admitted a nonempty block unread before this gate, and the
+    // rest refused at `Q020`, `Q021` or `Q600` by route
+    // (`qcore_frontend::source_contract_gate`; Lean
+    // `QCore.SourceContractGate`).
+    let unenforced = qcore_frontend::source_contract_gate::module_refusals(parsed);
+    if !unenforced.is_empty() {
+        return Err(unenforced
+            .into_iter()
+            .map(|refusal| map_diagnostic(refusal, ranges))
+            .collect());
     }
     (route.lower)(&source_routes::RouteInput {
         parsed,

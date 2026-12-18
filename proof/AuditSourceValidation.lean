@@ -23,3 +23,11 @@ import QCore.SourceValidation
 #print axioms QCore.SourceValidation.accepted_declarations_are_valid
 
 #print axioms QCore.SourceValidation.scalar_check_preserves_separate_custody
+
+-- Card CONF-04 (V04-F3): the collected declaration check.
+#print axioms QCore.SourceValidation.collected_head_is_first_error
+#print axioms QCore.SourceValidation.collected_empty_iff_valid
+#print axioms QCore.SourceValidation.collected_empty_iff_accepted
+#print axioms QCore.SourceValidation.first_error_none_iff_valid
+#print axioms QCore.SourceValidation.collected_reports_every_invalid_declaration
+#print axioms QCore.SourceValidation.collected_errors_are_invalid_declarations

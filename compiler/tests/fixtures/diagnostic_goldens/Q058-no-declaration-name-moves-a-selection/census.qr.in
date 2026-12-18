@@ -1,0 +1,7 @@
+module library;
+
+type log { lo: i32, hi: i32 }
+
+fn main() -> i32 {
+    return 0;
+}

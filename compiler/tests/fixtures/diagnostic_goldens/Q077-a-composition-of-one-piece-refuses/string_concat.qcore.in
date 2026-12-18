@@ -1,0 +1,11 @@
+#import std.string;
+#import std.buffer;
+#import std.fmt;
+#import std.io;
+#import std.logger;
+
+fn main() -> unit effects { io, alloc, mut } {
+    let s = concat("a");
+    print s;
+    return;
+}

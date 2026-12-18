@@ -216,6 +216,18 @@ read. Rule numbers and anchors are stable; backticked paths are repository-relat
     checks every record declaration; a new row states its rule, and refuses unless it does (Lean
     `record_admitted_only_where_read`, `driver_record_readers`; pinned by
     `record_rules_follow_the_table`).
+    Card CONF-Q020-Q021-SPLIT: one more route-independent arm stands after
+    the selection refusal and before the lowering — the unenforced
+    source-contract gate (`qcore_frontend::source_contract_gate::module_refusals`,
+    `Q021` for every `contract { … }` block on a source function, the empty
+    block included). It reads no row, so it restates no order (Lean
+    `QCore.SourceContractGate`: `refusal_is_route_independent`,
+    `gate_admits_nothing_new`). The frontend entry points that refused a
+    block themselves (`whole_program`, `source_tasks`, `source_mutex`,
+    `source_epoch`, `source_scalar_calls`, `source_resource_calls`) keep
+    their refusal through the same helper, because each is also a public
+    entry point that its own tests drive without the driver; they are not
+    driver arms the table makes unreachable.
 
 <!-- generated:rules:end -->
 

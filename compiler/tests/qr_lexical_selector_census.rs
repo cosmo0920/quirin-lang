@@ -641,13 +641,15 @@ fn every_tracked_selector_word_stands_where_pinned() {
         .collect::<Vec<_>>();
     // Effect rows (`effects { spawn, join }`), two archived probes' result
     // types (`-> task<i32>`, `-> mutex<i32>`) and the scalar route's
-    // `throws<ArithmeticError>` rows.
+    // `throws<ArithmeticError>` rows. Card `CONF-02` adds one tracked source
+    // with a `spawn, join` effect row (CT02's `read_before_move.qr` positive
+    // control): 161 -> 162 for both words.
     assert_eq!(
         header,
         [
-            ("join", 161),
+            ("join", 162),
             ("mutex <", 1),
-            ("spawn", 161),
+            ("spawn", 162),
             ("task <", 1),
             ("throws < ArithmeticError", 4)
         ]

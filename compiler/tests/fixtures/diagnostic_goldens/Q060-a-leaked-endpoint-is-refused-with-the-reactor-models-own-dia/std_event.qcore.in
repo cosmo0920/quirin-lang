@@ -1,0 +1,9 @@
+#import std.event;
+
+fn main() -> i32 effects { io } {
+    event open;
+    endpoints a b;
+    close a;
+    event close;
+    return 0;
+}

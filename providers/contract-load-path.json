@@ -470,7 +470,7 @@
         "fluent_bit/wasm.qv"
       ],
       "published": {
-        "fluent_bit/instance_registry.qv": "816edd2816f196c593ca020c5e12bbe58d5636a11bb9a1d1bf45b173a74852b7"
+        "fluent_bit/instance_registry.qv": "10e292683be549bb062f3561f503082f502eeef7ee775dbc2f4b3936133a6842"
       },
       "contract_dependencies": [
         {

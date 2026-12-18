@@ -374,10 +374,12 @@ fn a_unit_too_deep_to_index_is_read_per_definition() {
     );
 }
 
-/// CG20-ABI-READER-ARCH-FLAG: a unit whose own selections fix a non-LP64
+/// CG20-ABI-READER-ARCH-FLAG: a unit whose own selections fix an ILP32
 /// data model is refused by the gateway itself, whoever built it, so the
-/// lexical ABI reader's default-target `long` question is never asked for
-/// another data model. An LP64 `-arch` is read as before.
+/// lexical ABI reader's `long` question is never asked for it. An LP64
+/// `-arch` is read as before. Since commit fe9087ae6 an LLP64 target
+/// (`x86_64-pc-windows-msvc`) is admitted and its plain `long` is read at the
+/// unit's own 32-bit width, so it passes the admission.
 #[test]
 fn a_unit_selecting_a_non_lp64_target_is_refused_by_the_gateway() {
     if !clang_available() {
@@ -389,9 +391,6 @@ fn a_unit_selecting_a_non_lp64_target_is_refused_by_the_gateway() {
         flag(CFrontendFlag::Architecture("i386".into())),
         flag(CFrontendFlag::Target(
             CTargetTriple::parse("i686-pc-linux-gnu").unwrap(),
-        )),
-        flag(CFrontendFlag::Target(
-            CTargetTriple::parse("x86_64-pc-windows-msvc").unwrap(),
         )),
     ] {
         let error = analyze_unrestricted_c11(
@@ -412,11 +411,33 @@ fn a_unit_selecting_a_non_lp64_target_is_refused_by_the_gateway() {
         // A Linux Clang refuses `-arch` itself before any reader; every other
         // selection reaches the gateway's own admission.
         assert!(
-            reason.contains("not the readers' LP64 premise")
+            reason.contains("is not an admitted 64-bit model (LP64 or LLP64)")
                 || reason.contains("unsupported option '-arch'"),
             "{reason}"
         );
     }
+    let llp64 = flag(CFrontendFlag::Target(
+        CTargetTriple::parse("x86_64-pc-windows-msvc").unwrap(),
+    ));
+    let admitted = analyze_unrestricted_c11(
+        &C11TranslationUnit {
+            source: &text,
+            dialect: CCompilerDialect::Gnu17,
+            preprocessor_options: llp64.clone(),
+            ..Default::default()
+        },
+        "subject",
+        &contracts(),
+    );
+    let refusal = match &admitted {
+        Ok(UnrestrictedLegacyResult::Unknown { reason, .. }) => reason.clone(),
+        Err(error) => format!("{error:?}"),
+        Ok(_) => String::new(),
+    };
+    assert!(
+        !refusal.contains("unsupported compilation target"),
+        "{llp64:?} must pass the gateway's admission: {refusal}"
+    );
     let arch =
         |name: &str| CTargetIdentity::admit_flags([&CFrontendFlag::Architecture(name.into())]);
     assert!(arch("i386").is_err());

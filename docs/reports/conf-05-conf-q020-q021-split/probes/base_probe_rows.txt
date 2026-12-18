@@ -1,0 +1,51 @@
+ROW compiler/tests/fixtures/quant_variant/delayed.qr [] OK QuantVariantV1
+ROW compiler/tests/fixtures/quant_variant/delayed.qr [contract { }] ERR Q020 expected LeftBrace
+ROW compiler/tests/fixtures/quant_variant/delayed.qr [contract { ensures normal true; }] ERR Q020 expected LeftBrace
+ROW compiler/tests/fixtures/usable_records/survey/ffi_construct.qr [] OK FfiV1
+ROW compiler/tests/fixtures/usable_records/survey/ffi_construct.qr [contract { }] OK FfiV1
+ROW compiler/tests/fixtures/usable_records/survey/ffi_construct.qr [contract { ensures normal true; }] OK FfiV1
+ROW compiler/tests/fixtures/bitfield_concurrency/addressable.qr [] OK BitfieldConcurrencyV1
+ROW compiler/tests/fixtures/bitfield_concurrency/addressable.qr [contract { }] OK BitfieldConcurrencyV1
+ROW compiler/tests/fixtures/bitfield_concurrency/addressable.qr [contract { ensures normal true; }] OK BitfieldConcurrencyV1
+ROW compiler/tests/fixtures/ct/CT35/case.qr [] OK FlatEpochBoundV1
+ROW compiler/tests/fixtures/ct/CT35/case.qr [contract { }] ERR Q600 source contracts require an implemented consumer; the flat-epoch profile does not enforce them
+ROW compiler/tests/fixtures/ct/CT35/case.qr [contract { ensures normal true; }] ERR Q600 source contracts require an implemented consumer; the flat-epoch profile does not enforce them
+ROW examples/threads/two_workers.qr [] OK ComposedStdIoTasksV1
+ROW examples/threads/two_workers.qr [contract { }] ERR Q020 source contracts require an implemented consumer for task execution
+ROW examples/threads/two_workers.qr [contract { ensures normal true; }] ERR Q020 source contracts require an implemented consumer for task execution
+ROW examples/unsafe-linkage/unchecked_calls.qr [] OK ComposedStdIoExternV1
+ROW examples/unsafe-linkage/unchecked_calls.qr [contract { }] OK ComposedStdIoExternV1
+ROW examples/unsafe-linkage/unchecked_calls.qr [contract { ensures normal true; }] ERR Q021 source function contract clauses are not yet enforced; refusing unchecked contract
+ROW compiler/tests/fixtures/usable_records/survey/extern_move.qr [] ERR Q026 `source.extern-call.v1` models no record type; the record `F` is declared but this route never reads it, so it is refused rather than admitted unread (W48-QR-EXTERN-ROUTE-UNREAD-RECORD-DECLARATION)
+ROW compiler/tests/fixtures/usable_records/survey/extern_move.qr [contract { }] ERR Q026 `source.extern-call.v1` models no record type; the record `F` is declared but this route never reads it, so it is refused rather than admitted unread (W48-QR-EXTERN-ROUTE-UNREAD-RECORD-DECLARATION)
+ROW compiler/tests/fixtures/usable_records/survey/extern_move.qr [contract { ensures normal true; }] ERR Q021 source function contract clauses are not yet enforced; refusing unchecked contract
+ROW examples/events/socket_server.qr [] OK StandardSocketV1
+ROW examples/events/socket_server.qr [contract { }] OK StandardSocketV1
+ROW examples/events/socket_server.qr [contract { ensures normal true; }] OK StandardSocketV1
+ROW examples/events/self_pipe.qr [] OK EventV1
+ROW examples/events/self_pipe.qr [contract { }] OK EventV1
+ROW examples/events/self_pipe.qr [contract { ensures normal true; }] OK EventV1
+ROW examples/strings/computed_length.qr [] OK StandardStringV1
+ROW examples/strings/computed_length.qr [contract { }] OK StandardStringV1
+ROW examples/strings/computed_length.qr [contract { ensures normal true; }] OK StandardStringV1
+ROW compiler/tests/fixtures/resource_helpers/round_trip.qr [] OK ResourceCallsV1
+ROW compiler/tests/fixtures/resource_helpers/round_trip.qr [contract { }] ERR Q020 source.resource-calls.v1: contract blocks are outside resource-calls.v1
+ROW compiler/tests/fixtures/resource_helpers/round_trip.qr [contract { ensures normal true; }] ERR Q021 source.resource-calls.v1: source contracts have no resource-call consumer
+ROW examples/scalar/calls.qr [] OK ScalarCallsV1
+ROW examples/scalar/calls.qr [contract { }] OK ScalarCallsV1
+ROW examples/scalar/calls.qr [contract { ensures normal true; }] ERR Q021 source.scalar-calls.v1: source contracts have no scalar-call consumer
+ROW examples/rc/shared_counter.qr [] OK StandardRcV1
+ROW examples/rc/shared_counter.qr [contract { }] OK StandardRcV1
+ROW examples/rc/shared_counter.qr [contract { ensures normal true; }] OK StandardRcV1
+ROW examples/records/point.qr [] OK StandardBufferV1
+ROW examples/records/point.qr [contract { }] OK StandardBufferV1
+ROW examples/records/point.qr [contract { ensures normal true; }] OK StandardBufferV1
+ROW examples/http/exchange.qr [] OK StandardHttpV1
+ROW examples/http/exchange.qr [contract { }] OK StandardHttpV1
+ROW examples/http/exchange.qr [contract { ensures normal true; }] OK StandardHttpV1
+ROW examples/stdio/severities.qr [] OK StandardIoV1
+ROW examples/stdio/severities.qr [contract { }] OK StandardIoV1
+ROW examples/stdio/severities.qr [contract { ensures normal true; }] OK StandardIoV1
+ROW examples/cycle12.qr [] OK SequentialCleanupV1
+ROW examples/cycle12.qr [contract { }] OK SequentialCleanupV1
+ROW examples/cycle12.qr [contract { ensures normal true; }] ERR Q021 source function contract clauses are not yet enforced; refusing unchecked contract

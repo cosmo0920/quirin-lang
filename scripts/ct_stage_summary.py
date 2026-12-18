@@ -215,6 +215,10 @@ EVIDENCE_FILES = [
     # superseding CTP-4 (CT09) and CT-PROOF-LEG-3 (CT50) by declaration without
     # editing them (constraint 21).
     "docs/reports/pr-native-partial-rows/ct_stage_evidence.json",
+    # Card `CONF-02` (CONF-CT-SANITIZED-GATING): native_sanitized executed for
+    # the nine task-route native cases and CT02/CT19 positive controls,
+    # superseding each case's previous holder by declaration (constraint 21).
+    "docs/reports/conf-02-conf-ct-sanitized-gating/ct_stage_evidence.json",
 ]
 
 ACCEPTANCE = "docs/reviews/r0_3/acceptance.json"

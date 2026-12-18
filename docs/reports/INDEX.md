@@ -325,6 +325,18 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [composed-window-reach](archive/language-and-tooling/composed-window-reach/README.md) | `COMPOSED-WINDOW-REACH` (wave 41) — the composed route's window function, measured |
 
+| [conf-01-conf-probe-matrices-gated](conf-01-conf-probe-matrices-gated/README.md) | CONF-01: the archived probe matrices replay as workspace tests |
+
+| [conf-02-conf-ct-sanitized-gating](conf-02-conf-ct-sanitized-gating/README.md) | `CONF-02`: gated sanitized runs for the CT task route (CONF-CT-SANITIZED-GATING) |
+
+| [conf-03-conf-diagnostic-goldens](conf-03-conf-diagnostic-goldens/README.md) | CONF-03 / CONF-DIAGNOSTIC-GOLDENS: a code-level diagnostic golden corpus and the §L21 ownership check |
+
+| [conf-04-conf-r05-all-axis-errors](conf-04-conf-r05-all-axis-errors/README.md) | CONF-04: axis validation names every invalid declaration (V04-F3) |
+
+| [conf-05-conf-q020-q021-split](conf-05-conf-q020-q021-split/README.md) | CONF-05 — One code for an unenforced source contract on every route |
+
+| [conf1-integration](conf1-integration/README.md) | CONF1-INTEGRATION: CONF-04, CONF-05, CONF-03, CONF-02, CONF-01 and FIX-WIN-UCRT-GATE |
+
 | [configured-route-plugin-bindings](archive/language-and-tooling/configured-route-plugin-bindings/README.md) | CONFIGURED-ROUTE-PLUGIN-BINDINGS |
 
 | [confined-exit-precedence](archive/language-and-tooling/confined-exit-precedence/README.md) | Confined process failure precedence |
@@ -727,6 +739,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [fba-integration](fba-integration/README.md) | FBA-INTEGRATION: FT-4 Batch A, immediate soundness fixes |
 
 | [fix-scalar-flag-loop-replay](fix-scalar-flag-loop-replay/README.md) | FIX-SCALAR-FLAG-LOOP-REPLAY: rule 84's replay applies the scalar-flag correlation |
+
+| [fix-win-ucrt-gate](fix-win-ucrt-gate/README.md) | FIX-WIN-UCRT-GATE: the standing gate at base 243d6bb1b |
 
 | [fl-01-w48-bottom-up-residual-plan](fl-01-w48-bottom-up-residual-plan/README.md) | FL-01: string-keyed removed-selection frames (W48-BOTTOM-UP-RESIDUAL-PLAN, first slice) |
 

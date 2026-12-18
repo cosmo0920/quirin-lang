@@ -1,0 +1,11 @@
+#import std.event;
+#import std.logger;
+#import std.io;
+#import std.fmt;
+
+fn main() -> i32 effects { io } {
+    event open;
+    let value = 7;
+    event close;
+    return 0;
+}

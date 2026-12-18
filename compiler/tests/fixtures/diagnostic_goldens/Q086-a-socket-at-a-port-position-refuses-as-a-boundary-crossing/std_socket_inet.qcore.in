@@ -1,0 +1,10 @@
+#import std.socket;
+#import std.fmt;
+#import std.io;
+
+fn main() -> unit effects { io, alloc } {
+    let listener = tcp;
+    bind listener 127.0.0.1:listener;
+    close listener;
+    return;
+}

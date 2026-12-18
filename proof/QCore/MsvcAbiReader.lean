@@ -21,7 +21,8 @@ Two additions to `legacy_declared_abi.rs`: exactly one function-prefix
 `__cdecl` preserves the already-read parameter/result types, and the closed
 `__int64` / `signed __int64` / `unsigned __int64` family has the existing
 64-bit scalar projection. `isize` / `usize` assume 64-bit pointers. Ordinary
-`long` retains its LP64 premise; this is not a general LLP64 target model.
+`long` is read at the analysed unit's own width (LP64 64-bit, LLP64 32-bit,
+otherwise unreadable; `readPlainLong`).
 
 These are abstract word counts and convention categories. Compiler language
 facts, faithful extraction and Rust correspondence are boundary-28 premises.
@@ -161,5 +162,69 @@ theorem a_cdecl_pointer_result_cannot_be_hidden_as_unit :
     DeclaredAbiAgreement.compare ⟨[.usize], .unit, false⟩
       (readConvention .cdecl ⟨some [.ptrMut], [read64 unsigned64], false, false⟩)
       = some .returnType := by decide
+
+/-! ### Commits fe9087ae6 and 243d6bb1b: x64-ignored conventions and LLP64 `long`
+
+`read_declaration` counts `__stdcall` and `__fastcall` with `__cdecl`: one
+annotation of the three is removed, two refuse. Only 64-bit targets (LP64,
+LLP64) are admitted (`QCore.DialectTargetIdentity.admit_iff`), where Clang
+ignores `__stdcall` and `__fastcall`, so the annotation changes no type
+position. (The `__declspec(K)` removal is not modelled: the specifier prefix
+is read back from the name and stops at a parenthesis, so it never holds
+one.) Plain `long` is read at the analysed unit's own width: 64-bit (LP64), 32-bit
+(LLP64), and unreadable otherwise. Duplicate `size_t` typedef readings of
+`unsigned __int64` and `unsigned long long` compose to one reading. -/
+
+/-- The calling-convention annotation of one prefix, by keyword count. -/
+def conventionOf (cdecl stdcall fastcall : Nat) : Convention :=
+  match cdecl + stdcall + fastcall with
+  | 0 => .defaultC
+  | 1 => .cdecl
+  | _ => .repeatedCdecl
+
+theorem one_x64_ignored_convention_preserves (d : CDeclaration) :
+    readConvention (conventionOf 0 1 0) d = d ∧ readConvention (conventionOf 0 0 1) d = d := by
+  exact ⟨rfl, rfl⟩
+
+theorem an_x64_ignored_convention_keeps_all_disagreements (s : Signature) (d : CDeclaration) :
+    DeclaredAbiAgreement.compare s (readConvention (conventionOf 0 1 0) d) =
+      DeclaredAbiAgreement.compare s d := rfl
+
+theorem two_conventions_refuse (s : Signature) (d : CDeclaration) :
+    DeclaredAbiAgreement.compare s (readConvention (conventionOf 1 1 0) d) =
+      some .unreadableDeclaration ∧
+    DeclaredAbiAgreement.compare s (readConvention (conventionOf 0 2 0) d) =
+      some .unreadableDeclaration := ⟨rfl, rfl⟩
+
+/-- Plain `long` at the unit's plain-long width (`active_plain_long_width`):
+`some 64` under LP64, `some 32` under LLP64, `none` otherwise. -/
+def readPlainLong (unsigned : Bool) : Option Nat → Projection
+  | some 64 => if unsigned then some [.u64, .usize] else some [.i64, .isize]
+  | some 32 => if unsigned then some [.u32] else some [.i32]
+  | _ => none
+
+theorem lp64_long_keeps_its_reading :
+    readPlainLong true (some 64) = read64 unsigned64 ∧
+    readPlainLong false (some 64) = read64 plain64 := by decide
+
+theorem llp64_long_cannot_buy_a_64_bit_width (u : Bool) :
+    admits (readPlainLong u (some 32)) .u64 = false ∧
+    admits (readPlainLong u (some 32)) .usize = false ∧
+    admits (readPlainLong u (some 32)) .i64 = false ∧
+    admits (readPlainLong u (some 32)) .isize = false := by
+  cases u <;> decide
+
+theorem an_unknown_long_width_refuses (u : Bool) (w : Option Nat)
+    (h : w ≠ some 64) (h' : w ≠ some 32) : readPlainLong u w = none := by
+  unfold readPlainLong
+  split <;> simp_all
+
+/-- `unsigned long long` (two `long` words) and `unsigned __int64` read alike,
+so their duplicate `size_t` typedef recordings compose. -/
+def readLongLong (unsigned : Bool) : Projection :=
+  if unsigned then some [.u64, .usize] else some [.i64, .isize]
+
+theorem int64_and_long_long_compose :
+    read64 unsigned64 = readLongLong true ∧ read64 plain64 = readLongLong false := by decide
 
 end QCore.MsvcAbiReader

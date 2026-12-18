@@ -1,0 +1,27 @@
+# Win32 OS API function names owned by quirin-provider-libc (libc/win32/).
+# Hand-maintained beside the generated glibc list (libc-names.txt): these are
+# Windows SDK names, not glibc ones, declared under `[[quant #platform
+# Windows]]` in libc/win32/win32_handles.qv. Read by
+# scripts/tests/test_contract_corpus.py through scripts/contract_corpus.py:
+# no contract module outside providers/quirin-provider-libc may declare one.
+CloseEventLog
+CloseHandle
+EvtClose
+GetLastError
+GetProcessHeap
+HeapAlloc
+HeapFree
+LocalAlloc
+LocalFree
+MultiByteToWideChar
+PdhCloseQuery
+PdhCollectQueryData
+PdhOpenQueryW
+PdhParseCounterPathW
+PdhRemoveCounter
+RegCloseKey
+RegOpenKeyExA
+RegQueryValueExA
+SetLastError
+WaitForSingleObject
+WideCharToMultiByte

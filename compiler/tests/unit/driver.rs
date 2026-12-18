@@ -297,7 +297,23 @@ fn refuses_unchecked_source_contracts_in_every_input_file() {
     assert!(errors.iter().any(|error| error.code == "Q021"
         && error.location.path == "bound.qcore"
         && error.message.contains("refusing unchecked contract")));
-    compile("fn main() -> i32 contract {} { return 0; }");
+    // Card `CONF-Q020-Q021-SPLIT`: an empty block refuses at the same code.
+    let errors = compile_files(
+        &[SourceFile::new(
+            "main.qcore",
+            "fn main() -> i32 contract {} { return 0; }",
+        )],
+        &CompileOptions::default(),
+    )
+    .unwrap_err();
+    assert!(
+        errors
+            .iter()
+            .any(|error| error.code == "Q021"
+                && error.message.contains("refusing unchecked contract")),
+        "{errors:?}"
+    );
+    compile("fn main() -> i32 { return 0; }");
 }
 
 /// D01: a diagnostic whose span starts at byte 0 of a non-first input file was

@@ -1,0 +1,20 @@
+#import std.extern;
+#import std.fmt;
+#import std.io;
+#import std.logger;
+
+error Failure { Failed; }
+
+extern fn qcore_extern_alloc(size: usize) -> ptr<mut, u8>;
+extern fn qcore_extern_fill(buffer: ptr<mut, u8>, value: u32) -> unit;
+extern fn qcore_extern_sum(buffer: ptr<const, u8>, count: u32) -> i32;
+extern fn qcore_extern_scale(value: i32, factor: i32) -> i32;
+extern fn qcore_extern_widen(value: i32) -> i64;
+extern fn qcore_extern_open(slot: ptr<mut, ptr<mut, u8>>, size: usize) -> i32;
+extern fn qcore_extern_release(buffer: ptr<mut, u8>) -> unit;
+
+fn main() -> unit effects { io, alloc, mut } {
+    let n = qcore_extern_scale(21, 2);
+    print dec n;
+    return;
+}

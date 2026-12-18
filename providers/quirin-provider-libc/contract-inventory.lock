@@ -1039,7 +1039,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "f9ed3d28e849171222069afd44eb8fb5c7ff4f151accd038698066c09e2db3e2"
+      "sha256": "5d7f7f3b07c154135fd7176f318121dfaac2781711586d6df3d1a09e32dd112f"
     },
     "libc/stdio.qv": {
       "clause_count": 81,
@@ -1604,7 +1604,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "b4bfef92ff63e8fe2d6c2aa7c0916e5454117bc100e00e275c7a47472210afd6"
+      "sha256": "92558bd3cb7030f5f0a3f31f84c34eda5c0ce274877cdca07febe708bf9cf580"
     },
     "libc/string.qv": {
       "clause_count": 107,
@@ -2898,7 +2898,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "9bdc2d2a5ca58f1d7ef65238f662bc19577fc1051c84f5b40899c20dcc232b2b"
+      "sha256": "403a9d99859675f5d876b0bdec4a750ca057bb0a638ccb927c05674662204eac"
     },
     "libc/win32/win32_handles.qv": {
       "clause_count": 114,

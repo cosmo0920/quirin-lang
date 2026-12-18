@@ -1,0 +1,4 @@
+quant axis x : credit<Missing>;
+dimension Bytes : Idx + Ordered;
+quant axis x : credit<Gone>;
+fn main() -> i32 { return 0; }

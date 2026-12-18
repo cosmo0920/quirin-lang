@@ -487,12 +487,12 @@ fn lower(
             format!("entry function `{entry}` has no source body in this module"),
         ));
     };
-    if declaration.value.function_contract.is_some() {
-        return Err(failure(
-            declaration.span,
-            "source contracts require an implemented consumer; the flat-epoch profile does not \
-             enforce them",
-        ));
+    // Card `CONF-Q020-Q021-SPLIT`: `Q021`, the code every route refuses an
+    // unenforced source contract at (it was `Q600` on this profile).
+    if let Some(refusal) =
+        crate::source_contract_gate::first_refusal(declaration.value.function_contract.as_ref())
+    {
+        return Err(refusal);
     }
     if !declaration.value.parameters.is_empty()
         || declaration

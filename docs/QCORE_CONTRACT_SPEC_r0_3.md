@@ -171,7 +171,7 @@ Every verification or audit result `MUST` account for every contract clause rele
 
 ### Ordinary source-checker boundary (`Q021`)
 
-In executable and library Quirin sources (`.qr`), the ordinary compiler checker rejects nonempty contract blocks on defined source functions with diagnostic **`Q021`** until source-level contract enforcement is implemented. Contract blocks on `extern fn` declarations remain structural envelopes unless an explicit external-call or audit consumer is selected. Neither structural retention nor `Q021` rejection proves arbitrary postconditions.
+In executable and library Quirin sources (`.qr`), the ordinary compiler checker rejects every contract block on a defined source function, the empty `contract { }` included, with diagnostic **`Q021`** on every route until source-level contract enforcement is implemented (card `CONF-Q020-Q021-SPLIT`). Contract blocks on `extern fn` declarations remain structural envelopes unless an explicit external-call or audit consumer is selected. Neither structural retention nor `Q021` rejection proves arbitrary postconditions.
 
 > **Implementation & Provenance.** Structural frontend check and `Q021` gate: `crates/qcore-frontend` and compiler check driver (review ledger item `R08`). Load-path CLI admission: `quirin check --contract-load-path` over `qcore_contract::load_path_manifest`.
 
