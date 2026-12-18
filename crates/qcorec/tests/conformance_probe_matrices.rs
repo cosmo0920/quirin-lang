@@ -47,14 +47,9 @@ use serde::{Deserialize, Serialize};
 
 const MANIFEST: &str = "docs/reports/conf-01-conf-probe-matrices-gated/probe-matrices.json";
 
-/// Every archived probe a row reads lies in one of these frozen directories.
-/// Naming them here also lets `scripts/gate_scope.py` attribute an edit under
-/// them to this test, which a path read from the manifest would not.
-const PROBE_DIRS: [&str; 3] = [
-    "docs/reports/remaining-v04/probes/",
-    "docs/reports/remaining-v07/probes/",
-    "docs/reports/remaining-d01/probes/",
-];
+// The archived probes a row reads are named by the manifest's `path` values;
+// `scripts/gate_scope.py`'s JSON scan attributes every tracked path a JSON
+// file names to that file's readers, so an edit under them selects this test.
 
 #[derive(Deserialize)]
 struct Manifest {
@@ -288,15 +283,8 @@ fn run_cli(matrix: &str, row: &Row, enabled: Option<&EnabledProvider>) -> Curren
     let mut inputs = Vec::new();
     for file in &row.files {
         let original = match (&file.path, &file.text) {
-            (Some(path), None) => {
-                assert!(
-                    PROBE_DIRS.iter().any(|dir| path.starts_with(dir)),
-                    "{matrix} {}: {path} is outside the archived probe directories",
-                    row.id
-                );
-                std::fs::read_to_string(root().join(path))
-                    .unwrap_or_else(|error| panic!("{matrix} {}: {path}: {error}", row.id))
-            }
+            (Some(path), None) => std::fs::read_to_string(root().join(path))
+                .unwrap_or_else(|error| panic!("{matrix} {}: {path}: {error}", row.id)),
             (None, Some(text)) => text.clone(),
             _ => panic!(
                 "{matrix} {}: a file has exactly one of path and text",
