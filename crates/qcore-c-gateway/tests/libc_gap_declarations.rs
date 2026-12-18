@@ -661,10 +661,14 @@ fn reader_shapes_relation_refuses_missing_caller_or_unlocked_declaration() {
     let base_socket = socket_module_text();
     // The extra declaration goes at the end of this card's section, before
     // the section that follows it.
-    let at = base_socket.find(READER_SHAPES_SECTION).expect("section marker");
+    let at = base_socket
+        .find(READER_SHAPES_SECTION)
+        .expect("section marker");
     let end = base_socket[at + READER_SHAPES_SECTION.len()..]
         .find("\n// ## ")
-        .map_or(base_socket.len(), |end| at + READER_SHAPES_SECTION.len() + end);
+        .map_or(base_socket.len(), |end| {
+            at + READER_SHAPES_SECTION.len() + end
+        });
     let with_extra = format!(
         "{}\nextern fn fake_sock_op(fd: i32) -> i32\ncontract {{\n    requires resource_contract_v1;\n}};\n{}",
         &base_socket[..end],
