@@ -2,7 +2,7 @@
  "schema": "quirin-amendments/2",
  "card": "CONF-03",
  "base": "243d6bb1b",
- "measured_tip": "243d6bb1b",
+ "measured_tip": "141edfa31",
  "increment_paragraph": "**CONF-03 / CONF-DIAGNOSTIC-GOLDENS** ([report](../../reports/conf-03-conf-diagnostic-goldens/README.md)): `compiler/tests/diagnostic_goldens.rs` pins 133 driver refusals (code, file, line, column, message and selected route) covering 122 of the 167 spec §L21 `Q` codes and all 20 source routes, and checks the emission sites, the §L21 master table and the new Lean model `QCore.DiagnosticOwnership` (one owner per code, unlisted codes unowned) as one set in both directions; the other 45 codes are a reasoned ledger (7 self-certificate backstops, 38 open as `CONF-DIAGNOSTIC-GOLDENS-OPEN-CODES`). V03's four `Q500`-only rows are pinned, and three of them now refuse at precise codes (`Q020`, `Q044`, `Q600`); only Q500-3 remains `Q500`-only. No verdict or pin moved; the one `src` change is a read-only route-name accessor.",
  "status_edits": [],
  "ledger": [

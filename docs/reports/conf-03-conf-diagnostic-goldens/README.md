@@ -198,8 +198,19 @@ A card that changes a pinned refusal's message, span or route must re-pin
 
 ## Gate
 
-See the hand-back for the scoped gate table (`scripts/gate_scope.py --base
-243d6bb1b`). Measured before the gate:
+Scoped gate (`scripts/gate_scope.py --base 243d6bb1b`, run on `bb60c8b28`,
+log `private/gate/`), exit 1:
+
+| Step | Exit | Counts |
+|---|---|---|
+| submodules | 0 | 1 |
+| fmt, clippy, clippy-quirin-audit-plugin-measure | 0 | |
+| lean (all; a proof root changed) | 0 | 703 audits |
+| python | 1 | 938 tests, 5 failures. Four are base failures from main's Windows commits (libc win32 names, an unlocked `win32_llp64_contracts` gateway test). The fifth, `test_gate_scope_census`, was this card's undeclared directory walk, fixed in `772eeeed1`; the module now passes 12/12. |
+| rust-suite | 101 | 303 units, 3,624 passed, 72 failed. Every failing unit is in the contract load-path or provider domain (QI014 `instance_registry.qv`, finding 2, and the base's Windows commits). No failing unit reads this card's files. `diagnostic_goldens` passes 4/4, and `ct_corpus`, both censuses and `std_socket_inet` pass. |
+| probes (reevaluation_probe, reevaluation_followup) | 0 | |
+
+Measured before the gate:
 `cargo test -p qcore-compiler --test diagnostic_goldens` passes 4 of 4; the
 census tests (`qr_lexical_selector_census`, `qr_print_route_census`,
 `std_socket_inet`, `ct_corpus`, `examples_suite`, `tracked_inputs`,
