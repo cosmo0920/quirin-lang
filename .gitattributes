@@ -1,0 +1,6 @@
+# Contract sources are pinned by the SHA-256 of their bytes
+# (providers/contract-load-path.json, each provider's contract-inventory.lock,
+# QI014 at load). Keep them LF on every checkout, Windows included, so a
+# `providers/contracts.py sync` there pins the same digests as on Linux.
+*.qv text eol=lf
+*.qcore text eol=lf

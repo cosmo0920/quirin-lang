@@ -536,7 +536,13 @@ fn reader_shapes_section_names(socket_text: &str) -> Result<Vec<String>, String>
     let at = socket_text
         .find(READER_SHAPES_SECTION)
         .ok_or_else(|| format!("missing section marker `{READER_SHAPES_SECTION}` in socket.qv"))?;
-    let section = &socket_text[at..];
+    // The section runs to the next `// ## ` section marker: the address
+    // lookup section (`getaddrinfo`, `freeaddrinfo`) follows it and is not
+    // this card's.
+    let rest = &socket_text[at..];
+    let section = rest[READER_SHAPES_SECTION.len()..]
+        .find("\n// ## ")
+        .map_or(rest, |end| &rest[..READER_SHAPES_SECTION.len() + end]);
     let mut names: Vec<String> = section
         .lines()
         .filter_map(|line| line.strip_prefix("extern fn "))
@@ -653,8 +659,20 @@ fn the_reader_shapes_section_agrees_with_inventory_lock_and_callers() {
 #[test]
 fn reader_shapes_relation_refuses_missing_caller_or_unlocked_declaration() {
     let base_socket = socket_module_text();
+    // The extra declaration goes at the end of this card's section, before
+    // the section that follows it.
+    let at = base_socket
+        .find(READER_SHAPES_SECTION)
+        .expect("section marker");
+    let end = base_socket[at + READER_SHAPES_SECTION.len()..]
+        .find("\n// ## ")
+        .map_or(base_socket.len(), |end| {
+            at + READER_SHAPES_SECTION.len() + end
+        });
     let with_extra = format!(
-        "{base_socket}\nextern fn fake_sock_op(fd: i32) -> i32\ncontract {{\n    requires resource_contract_v1;\n}};\n"
+        "{}\nextern fn fake_sock_op(fd: i32) -> i32\ncontract {{\n    requires resource_contract_v1;\n}};\n{}",
+        &base_socket[..end],
+        &base_socket[end..]
     );
     // Drift 1: declaration present in socket.qv but absent from contract-inventory.lock.
     let err =

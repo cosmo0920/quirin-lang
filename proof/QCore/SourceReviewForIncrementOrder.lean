@@ -354,4 +354,55 @@ theorem honest_body_write_is_admitted :
       [(0, [.write 0])] := by
   decide
 
+/-! ### The `for` exit keeps the initializer's writes (commit c6975ec6b)
+
+The Rust walk leaves a `for` at a condition test or a `break`, and joins the
+exit state with the state after the initializer (`after_init`), where it
+formerly joined the state before the statement (`before`). Every way out of
+a `for` runs the initializer first (C11 6.8.5.3), so the exit may keep what
+the initializer wrote, and nothing the body alone wrote. -/
+
+/-- A way out of the loop: the initializer, then the condition, then any
+number of passes and conditions, or a broken pass (`rest`). -/
+def exitPath (l : ForLoop) (rest : List Stmt) : List Stmt := l.init ++ rest
+
+/-- The written set the walk leaves a `for` with, restricted to the two
+components that differ between the walks: the first condition test's state
+and the join partner (`after_init` now, `before` formerly). -/
+def exitAfterInit (l : ForLoop) (y : Nat) : Bool :=
+  written (l.init ++ l.cond) y && written l.init y
+
+def exitBefore (pre : Nat → Bool) (l : ForLoop) (y : Nat) : Bool :=
+  written (l.init ++ l.cond) y && pre y
+
+/-- **Every variable the exit holds written is written on every way out.** -/
+theorem for_exit_sound (l : ForLoop) (y : Nat) (h : exitAfterInit l y = true)
+    (rest : List Stmt) : y ∈ writes (exitPath l rest) := by
+  simp only [exitAfterInit, written, Bool.and_eq_true, decide_eq_true_eq] at h
+  simp [exitPath, writes_append, h.2]
+
+/-- **The initializer's writes reach the exit.** -/
+theorem init_write_reaches_exit (l : ForLoop) (v : Nat) (h : v ∈ writes l.init) :
+    exitAfterInit l v = true := by
+  simp [exitAfterInit, written, writes_append, h]
+
+/-- **A write in the body or increment alone never reaches the exit.** -/
+theorem body_only_write_never_reaches_exit (l : ForLoop) (v : Nat)
+    (h : v ∉ writes l.init) : exitAfterInit l v = false := by
+  simp [exitAfterInit, written, h]
+
+/-- `unsigned j; for (j = 0; j < n; j++) sink(j); sink(j);` -/
+def initProbe : ForLoop := { init := [.write 0], cond := [.use 0], inc := [.write 0], body := [.use 0] }
+
+/-- Necessity: the former join with the state before the statement refused
+the honest probe; the `after_init` join admits it. -/
+theorem before_join_refused_the_init_probe :
+    exitBefore (fun _ => false) initProbe 0 = false ∧ exitAfterInit initProbe 0 = true := by
+  decide
+
+/-- `for (j = 0; j < n; j++) k = j; sink(k);` stays refused. -/
+theorem body_only_probe_stays_refused :
+    exitAfterInit { initProbe with body := [.use 0, .write 1] } 1 = false := by
+  decide
+
 end QCore.SourceReviewForIncrementOrder

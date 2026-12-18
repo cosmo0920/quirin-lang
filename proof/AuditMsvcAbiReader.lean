@@ -40,3 +40,10 @@ Extraction and implementation correspondence remain stated premises. -/
 #print axioms QCore.MsvcAbiReader.the_same_native_declaration_refuses_a_forged_width
 #print axioms QCore.MsvcAbiReader.the_same_native_declaration_refuses_a_forged_qualifier
 #print axioms QCore.MsvcAbiReader.a_cdecl_pointer_result_cannot_be_hidden_as_unit
+#print axioms QCore.MsvcAbiReader.one_x64_ignored_convention_preserves
+#print axioms QCore.MsvcAbiReader.an_x64_ignored_convention_keeps_all_disagreements
+#print axioms QCore.MsvcAbiReader.two_conventions_refuse
+#print axioms QCore.MsvcAbiReader.lp64_long_keeps_its_reading
+#print axioms QCore.MsvcAbiReader.llp64_long_cannot_buy_a_64_bit_width
+#print axioms QCore.MsvcAbiReader.an_unknown_long_width_refuses
+#print axioms QCore.MsvcAbiReader.int64_and_long_long_compose

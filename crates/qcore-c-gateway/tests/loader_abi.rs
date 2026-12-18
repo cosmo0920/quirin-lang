@@ -439,11 +439,54 @@ const ROWS: &[Row] = &[
         c: "void __cdecl __cdecl k_use(void *p, int n);",
         outcome: Some(AbiRefusal::UnreadableDeclaration),
     },
+    // Commit 243d6bb1b: `__stdcall` and `__fastcall` are read like
+    // `__cdecl` (the admitted targets are 64-bit, where Clang ignores both);
+    // one annotation preserves the declaration, a repeated one refuses.
     Row {
-        label: "another convention stays refused",
+        label: "stdcall preserves the declaration on a 64-bit target",
         declared: "p: ptr<mut, u8>, n: i32",
         c: "void __stdcall k_use(void *p, int n);",
+        outcome: None,
+    },
+    Row {
+        label: "fastcall preserves the declaration on a 64-bit target",
+        declared: "p: ptr<mut, u8>, n: i32",
+        c: "void __fastcall k_use(void *p, int n);",
+        outcome: None,
+    },
+    Row {
+        label: "stdcall keeps a parameter disagreement",
+        declared: "p: ptr<mut, u8>, n: u64",
+        c: "void __stdcall k_use(void *p, int n);",
+        outcome: Some(AbiRefusal::ParameterTypeDisagreement),
+    },
+    Row {
+        label: "two conventions refuse",
+        declared: "p: ptr<mut, u8>, n: i32",
+        c: "void __stdcall __cdecl k_use(void *p, int n);",
         outcome: Some(AbiRefusal::UnreadableDeclaration),
+    },
+    Row {
+        label: "stdcall ordinary long cannot inherit a width",
+        declared: "p: ptr<mut, u8>, n: u64",
+        c: "void __stdcall k_use(void *p, unsigned long n);",
+        outcome: Some(AbiRefusal::UnreadableDeclaration),
+    },
+    // The specifier prefix is read back from the name and stops at a
+    // parenthesis, so a leading `__declspec(...)` (known or not) is never
+    // part of it, as at base; 243d6bb1b's `__declspec` removal in
+    // `read_declaration` is not reached from this position.
+    Row {
+        label: "a leading declspec is outside the specifier prefix",
+        declared: "p: ptr<mut, u8>, n: i32",
+        c: "__declspec(dllimport) void __cdecl k_use(void *p, int n);",
+        outcome: None,
+    },
+    Row {
+        label: "an unknown leading declspec is outside the specifier prefix too",
+        declared: "p: ptr<mut, u8>, n: i32",
+        c: "__declspec(align) void k_use(void *p, int n);",
+        outcome: None,
     },
     Row {
         label: "vector convention stays refused",

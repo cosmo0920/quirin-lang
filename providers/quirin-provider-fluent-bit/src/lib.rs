@@ -452,6 +452,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/plugins/storage_backlog.qv"),
     ),
     (
+        "fluent_bit/plugins/win32/in_winevtlog.qv",
+        include_str!("../contracts/fluent_bit/plugins/win32/in_winevtlog.qv"),
+    ),
+    (
         "fluent_bit/ra_decoder_regex.qv",
         include_str!("../contracts/fluent_bit/ra_decoder_regex.qv"),
     ),

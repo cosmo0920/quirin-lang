@@ -25,10 +25,29 @@ const STDIO: &str =
 const DIRENT: &str =
     include_str!("../../../../providers/quirin-provider-libc/contracts/libc/dirent.qv");
 
+/// The section of `socket.qv` declaring `getaddrinfo` and `freeaddrinfo`.
+const ADDRESS_LOOKUP_SECTION: &str = "// ## Address lookup: `getaddrinfo` and `freeaddrinfo`";
+
+/// `socket.qv` before its address lookup section. `freeaddrinfo` releases a
+/// `heap`-kind list and `getaddrinfo` stores one through an out parameter:
+/// neither shape is one this binding can check against descriptor records
+/// (the recorder observes an `addrinfo` identity, no contract kind spells
+/// it), so the binding refuses them (`the_address_lookup_section_is_refused`).
+fn socket_descriptor_sections() -> &'static str {
+    let at = SOCKET
+        .find(ADDRESS_LOOKUP_SECTION)
+        .expect("socket.qv carries the address lookup section");
+    &SOCKET[..at]
+}
+
 fn landed() -> ResourceContracts {
+    landed_with(socket_descriptor_sections())
+}
+
+fn landed_with(socket: &str) -> ResourceContracts {
     load_resource_contract_sources(&BTreeMap::from([
         ("libc/unistd.qv".to_string(), UNISTD.to_string()),
-        ("libc/socket.qv".to_string(), SOCKET.to_string()),
+        ("libc/socket.qv".to_string(), socket.to_string()),
         ("libc/stdio.qv".to_string(), STDIO.to_string()),
         ("libc/dirent.qv".to_string(), DIRENT.to_string()),
     ]))
@@ -362,6 +381,22 @@ fn pinned_real_runs_contradict_no_landed_contract() {
     assert!(probe.bound["fopen"].failures >= 1);
     assert!(probe.bound["opendir"].failures >= 1);
     assert_eq!(probe.unbound["dlopen"].reacquired_while_live, 1);
+}
+
+/// The address lookup contracts are outside this binding: binding a run that
+/// records `freeaddrinfo` against the whole `socket.qv` is an error, never a
+/// silent pass.
+#[test]
+fn the_address_lookup_section_is_refused() {
+    let error = bind_descriptor_contracts(
+        include_str!("../fixtures/descriptor/probe_libc.jsonl"),
+        &landed_with(SOCKET),
+    )
+    .expect_err("a heap-kind release cannot be bound to descriptor records");
+    assert!(
+        error.contains("freeaddrinfo: a heap release cannot be bound"),
+        "{error}"
+    );
 }
 
 /// Phase B measurement: the actual `ctr_random_get` with descriptor 0 free.
