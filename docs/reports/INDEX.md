@@ -325,6 +325,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [composed-window-reach](archive/language-and-tooling/composed-window-reach/README.md) | `COMPOSED-WINDOW-REACH` (wave 41) — the composed route's window function, measured |
 
+| [conf-01-conf-probe-matrices-gated](conf-01-conf-probe-matrices-gated/README.md) | CONF-01: the archived probe matrices replay as workspace tests |
+
 | [conf-02-conf-ct-sanitized-gating](conf-02-conf-ct-sanitized-gating/README.md) | `CONF-02`: gated sanitized runs for the CT task route (CONF-CT-SANITIZED-GATING) |
 
 | [conf-03-conf-diagnostic-goldens](conf-03-conf-diagnostic-goldens/README.md) | CONF-03 / CONF-DIAGNOSTIC-GOLDENS: a code-level diagnostic golden corpus and the §L21 ownership check |

@@ -1,0 +1,84 @@
+{
+  "cases": {
+    "O-A-caller-member-args": {
+      "contracts": "o00-repository",
+      "contracts_sha256": "74de923caf456790499f541b9e239b394718790ebbc0ce09999977262532227d",
+      "diagnostics": [],
+      "entry": "caller",
+      "rule_citation": null,
+      "source_sha256": "5b467c317e825337be4133700050ee888e5d157482ca99d519e7940aacae78b0",
+      "verdict": "Safe"
+    },
+    "O-B-caller-local-args": {
+      "contracts": "o00-repository",
+      "contracts_sha256": "74de923caf456790499f541b9e239b394718790ebbc0ce09999977262532227d",
+      "diagnostics": [],
+      "entry": "caller",
+      "rule_citation": null,
+      "source_sha256": "d8e8789c8e74fa157a78d2387645c1445126ec9c4afbaedddd8a7fd453c2fecb",
+      "verdict": "Safe"
+    },
+    "O-C-discard-local-args": {
+      "contracts": "o00-repository",
+      "contracts_sha256": "74de923caf456790499f541b9e239b394718790ebbc0ce09999977262532227d",
+      "diagnostics": [
+        "5:unsupported: discarded owned result of resource API `cio_chunk_open`"
+      ],
+      "entry": "scan",
+      "rule_citation": null,
+      "source_sha256": "94265a3f7a84c082f1dc6099990a552d75fbf0f81b6a081f943ecc729d10e13a",
+      "verdict": "Unknown"
+    },
+    "O-D-discard-member-args": {
+      "contracts": "o00-repository",
+      "contracts_sha256": "74de923caf456790499f541b9e239b394718790ebbc0ce09999977262532227d",
+      "diagnostics": [
+        "7:unsupported: indirect memory access is outside the resource projection"
+      ],
+      "entry": "scan",
+      "rule_citation": null,
+      "source_sha256": "48b573ce5b7fa365807054b1a9df0f62f87d7d3eadc26e5dff50e421ff4e0c9e",
+      "verdict": "Unknown"
+    },
+    "O-E-close-member-receiver": {
+      "contracts": "o00-repository",
+      "contracts_sha256": "74de923caf456790499f541b9e239b394718790ebbc0ce09999977262532227d",
+      "diagnostics": [
+        "6:unsupported: release of `ic->chunk`, a member of the formal `ic` (member-release-through-formal)"
+      ],
+      "entry": "destroy",
+      "rule_citation": null,
+      "source_sha256": "8e553bc3c7037dfd92f1be9f1a3f75c07202eed67a6d511b02933a44de7dd6ec",
+      "verdict": "Unknown"
+    },
+    "O-F-four-arm-cleanup": {
+      "contracts": "o00-repository+intervening",
+      "contracts_sha256": "36329c67a574cbcabf13ab99505575e239f5971a3c81a0ab7278dc297994e1a2",
+      "diagnostics": [],
+      "entry": "caller",
+      "rule_citation": null,
+      "source_sha256": "8cbb83e3e87897676a1fca4c5623adc86f67576bc53547ef80066edfdeef24db",
+      "verdict": "Safe"
+    },
+    "O-G-success-member-store": {
+      "contracts": "o00-repository",
+      "contracts_sha256": "74de923caf456790499f541b9e239b394718790ebbc0ce09999977262532227d",
+      "diagnostics": [],
+      "entry": "caller",
+      "rule_citation": null,
+      "source_sha256": "19bcde0d3aef75fdbc227a36f3d6441f86a3e142f100e7a4afaf317a5d6292c1",
+      "verdict": "Safe"
+    },
+    "O-H-success-stored-contract": {
+      "contracts": "o00-repository+intervening",
+      "contracts_sha256": "36329c67a574cbcabf13ab99505575e239f5971a3c81a0ab7278dc297994e1a2",
+      "diagnostics": [],
+      "entry": "caller",
+      "rule_citation": null,
+      "source_sha256": "d10f1cd761ed72472e0f2d0302c369d3d615eb2419105c1fc7828a3d688996be",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "o00_gateway_probe_replay"
+}
