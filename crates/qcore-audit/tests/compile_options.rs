@@ -423,7 +423,7 @@ fn units_without_a_declared_file_reject_constructs_they_cannot_answer() {
     // Card CONF-08: a unit that declares its file is answered from the spelled
     // input (`src/unit.c`), as the recorded compile command answers it, and is
     // no longer rejected. Its controls are in the gateway's
-    // `tests/source_location_builtins.rs`.
+    // `tests/unit/legacy_source_location.rs`.
     let declared = f.unit(
         "_Static_assert(__builtin_FILE()[0] == 's' && __builtin_FILE()[3] == '/' \
          && __builtin_FILE()[10] == 0, \"spelled\");\n\
