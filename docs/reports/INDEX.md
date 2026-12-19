@@ -335,6 +335,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [conf-05-conf-q020-q021-split](conf-05-conf-q020-q021-split/README.md) | CONF-05 — One code for an unenforced source contract on every route |
 
+| [conf-10-mutex-share-cross-task-buffer](conf-10-mutex-share-cross-task-buffer/README.md) | CONF-10: the task route's Buffer under a checked mutex, both ledgers on one trace |
+
 | [conf1-integration](conf1-integration/README.md) | CONF1-INTEGRATION: CONF-04, CONF-05, CONF-03, CONF-02, CONF-01 and FIX-WIN-UCRT-GATE |
 
 | [configured-route-plugin-bindings](archive/language-and-tooling/configured-route-plugin-bindings/README.md) | CONFIGURED-ROUTE-PLUGIN-BINDINGS |
