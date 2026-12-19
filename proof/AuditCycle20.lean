@@ -119,6 +119,13 @@ import QCore.VerifierPlugin
 #print axioms QCore.VerifierEvidenceV2.accepted_claim_preserves_scope_bounds_and_module
 #print axioms QCore.VerifierEvidenceV2.substituted_claim_rejects
 
+#print axioms QCore.VerifierEvidenceV2.bound_check_has_the_derived_obligations
+#print axioms QCore.VerifierEvidenceV2.bound_check_has_recomputed_identifiers
+#print axioms QCore.VerifierEvidenceV2.bound_check_refines_the_replay
+#print axioms QCore.VerifierEvidenceV2.mispaired_task_rejects
+#print axioms QCore.VerifierEvidenceV2.refiled_task_rejects
+#print axioms QCore.VerifierEvidenceV2.bound_replay_keeps_the_replay_guarantees
+
 #print axioms QCore.VerifierPlugin.ProcessCompletion.failed_exit_precedes_input_failure
 #print axioms QCore.VerifierPlugin.ProcessCompletion.partial_request_never_decodes
 #print axioms QCore.VerifierPlugin.ProcessCompletion.decoding_requires_success_and_complete_input

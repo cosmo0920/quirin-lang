@@ -1,0 +1,17 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "CONF-09",
+ "base": "0a17d0991",
+ "measured_tip": "0a17d0991",
+ "increment_paragraph": "**The remaining E01/E02 capability audits (2026-12-19).** [CONF-09](../../reports/conf-09-conf-obligation-audits/README.md) audits E01-F2/F3/F4 and E02-F1/F2/F3: obligation-inventory completeness and a replay/cache mutation matrix for the CMetrics unit-result Boolean-field capability (`qcore.c_boolean_field_contract.v3`), chunk lifecycle (`ChunkLifecycleReplay`) and observation hooks (`ContractObservationReplay`), plus an out-of-process transport variant through the schemas-only process provider. 172 rows ([matrix](../../reports/conf-09-conf-obligation-audits/matrix.json)). Four rows were accepted mutations at base, all in the two W3 replay checkers, the only `WitnessChecker`s that did not bind the task they were handed: a checker built over one unit's lifecycle inventory certified another unit's task with the same obligation shapes (whose own schedule the trusted model refuses), the observation checker certified another provider's coverage claim, and both certified a derived task re-filed under another translation unit. Each inventory now carries the obligations derived with it and each replay refuses a task whose obligations differ or whose identifiers do not recompute (`TASK_NOT_DERIVED_WITH_INVENTORY`); 0 accepted mutations remain. Lean `QCore.VerifierEvidenceV2` gains six binding theorems (`AuditCycle20.lean`). The unit-result certificate-checker gate in `SourceContractRegistry::verify` is pinned for the first time. No pinned verdict moves: production pairs each inventory with its own derivation, and chunk lifecycle stays marker-blocked.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "CONF-OBLIGATION-AUDITS",
+   "operation": "retire",
+   "why": "DISCHARGED by CONF-09. Each named capability and transport received the E01/E02 treatment: E01-F2 (23 rows) and E02-F1 (47 rows) for qcore.c_boolean_field_contract.v3 in crates/qcore-verification/tests/unit_result_audit.rs (11 tests) and crates/qcore-audit/tests/unit_result_checker_gate.rs; E01-F3 (22 rows), E02-F2 lifecycle (29) and observation (25) and E01-F4 (11) in crates/qcore-verification/tests/lifecycle_observation_audit.rs (16 tests); E02-F3 (15 rows, unix; Windows process providers refuse by construction) in compiler/tests/w3_transport_audit.rs with the response-mode switch in compiler/tests/fixtures/w3/provider. 4 accepted mutations at base (task/inventory mispairing in ChunkLifecycleReplay and ContractObservationReplay) repaired by binding each replay inventory to its derived obligations (crates/qcore-verification/src/{obligation_derivation,witness_replay}.rs); 0 at tip. Lean QCore.VerifierEvidenceV2: bound_check_has_the_derived_obligations, bound_check_has_recomputed_identifiers, bound_check_refines_the_replay, mispaired_task_rejects, refiled_task_rejects, bound_replay_keeps_the_replay_guarantees (AuditCycle20.lean). R08/W04 row edits are listed in the report for the integrator.",
+   "source": "docs/reports/conf-09-conf-obligation-audits/README.md"
+  }
+ ],
+ "profiles": []
+}

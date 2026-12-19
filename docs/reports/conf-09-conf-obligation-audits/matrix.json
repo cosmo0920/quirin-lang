@@ -1,0 +1,1095 @@
+{
+ "schema": "conf-09-obligation-audit-matrix/1",
+ "card": "CONF-09",
+ "base": "0a17d0991",
+ "summary": {
+  "row_count": 172,
+  "accepted_mutations_at_base": 4,
+  "accepted_mutations_at_tip": 0,
+  "repaired": [
+   "ChunkLifecycleReplay did not bind its task to its inventory: a task derived for another unit, or the derived task re-filed under another translation unit, was certified (rows 4.25, 4.26)",
+   "ContractObservationReplay certified another provider's coverage claim over the same hooks (semantically identical denominator) and a derived task re-filed under another translation unit (rows 6.10, 6.11)"
+  ]
+ },
+ "E01-F2": {
+  "capability": "qcore.c_boolean_field_contract.v3 (CMetrics unit-result)",
+  "rows": [
+   {
+    "row": "1.1",
+    "case": "configured fixture imports as one unit-result summary, schema 3, return_value 0 on both paths",
+    "outcome": "summary",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e01_f2_the_capability_derives_exactly_one_scoped_obligation_per_function"
+   },
+   {
+    "row": "1.2",
+    "case": "exactly one BooleanFieldContract obligation, scope Functions{fn}, no derivation marker, BoundedPaths{2}",
+    "outcome": "pinned",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e01_f2_the_capability_derives_exactly_one_scoped_obligation_per_function"
+   },
+   {
+    "row": "1.3",
+    "case": "v3 assumption set: field_is_boolean, no busy/lock_is_boolean; 2 checked prestates; honest replay covers the task",
+    "outcome": "pinned",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e01_f2_the_capability_derives_exactly_one_scoped_obligation_per_function"
+   },
+   {
+    "row": "1.4",
+    "case": "discarded call statement",
+    "outcome": "Unknown: helper signature or parameter binding mismatch",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e01_f2_calls_in_every_position_and_indirect_calls_stay_unknown_rows"
+   },
+   {
+    "row": "1.5",
+    "case": "if condition",
+    "outcome": "Unknown: unmodeled expression CallExpr",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e01_f2_calls_in_every_position_and_indirect_calls_stay_unknown_rows"
+   },
+   {
+    "row": "1.6",
+    "case": "assignment right-hand side",
+    "outcome": "Unknown: unmodeled expression CallExpr",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e01_f2_calls_in_every_position_and_indirect_calls_stay_unknown_rows"
+   },
+   {
+    "row": "1.7",
+    "case": "declaration initializer",
+    "outcome": "Unknown: unmodeled statement DeclStmt",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e01_f2_calls_in_every_position_and_indirect_calls_stay_unknown_rows"
+   },
+   {
+    "row": "1.8",
+    "case": "unary operand",
+    "outcome": "Unknown: unmodeled expression CallExpr",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e01_f2_calls_in_every_position_and_indirect_calls_stay_unknown_rows"
+   },
+   {
+    "row": "1.9",
+    "case": "binary operand",
+    "outcome": "Unknown: unmodeled expression CallExpr",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e01_f2_calls_in_every_position_and_indirect_calls_stay_unknown_rows"
+   },
+   {
+    "row": "1.10",
+    "case": "file-scope function pointer call",
+    "outcome": "Unknown: helper signature or parameter binding mismatch",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e01_f2_calls_in_every_position_and_indirect_calls_stay_unknown_rows"
+   },
+   {
+    "row": "1.11",
+    "case": "record callback field call",
+    "outcome": "Unknown: missing helper identity",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e01_f2_calls_in_every_position_and_indirect_calls_stay_unknown_rows"
+   },
+   {
+    "row": "1.12",
+    "case": "loop",
+    "outcome": "Unknown: unmodeled statement WhileStmt",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e01_f2_calls_in_every_position_and_indirect_calls_stay_unknown_rows"
+   },
+   {
+    "row": "1.13",
+    "case": "non-Boolean write",
+    "outcome": "Unknown: field assignment leaves the Boolean lifecycle domain",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e01_f2_calls_in_every_position_and_indirect_calls_stay_unknown_rows"
+   },
+   {
+    "row": "1.14",
+    "case": "modeled dead code after return",
+    "outcome": "imported, not erased; final value 1 on both paths; certifies",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e01_f2_dead_code_and_sibling_functions_are_accounted"
+   },
+   {
+    "row": "1.15",
+    "case": "unmodeled dead call after return",
+    "outcome": "Unknown",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e01_f2_dead_code_and_sibling_functions_are_accounted"
+   },
+   {
+    "row": "1.16",
+    "case": "unsupported sibling definition",
+    "outcome": "two rows: one summary, one Unknown",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e01_f2_dead_code_and_sibling_functions_are_accounted"
+   },
+   {
+    "row": "1.17",
+    "case": "delete the guard",
+    "outcome": "new task and obligation id; witnesses refused both ways; own witness certifies",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e01_f2_deletions_retire_the_task_or_leave_an_unknown_row"
+   },
+   {
+    "row": "1.18",
+    "case": "delete every field access",
+    "outcome": "Unknown row, function not dropped",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e01_f2_deletions_retire_the_task_or_leave_an_unknown_row"
+   },
+   {
+    "row": "1.19",
+    "case": "coverage omitted",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e01_f2_a_provider_cannot_remove_or_substitute_the_obligation"
+   },
+   {
+    "row": "1.20",
+    "case": "coverage substituted",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e01_f2_a_provider_cannot_remove_or_substitute_the_obligation"
+   },
+   {
+    "row": "1.21",
+    "case": "coverage padded",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e01_f2_a_provider_cannot_remove_or_substitute_the_obligation"
+   },
+   {
+    "row": "1.22",
+    "case": "provider answers Unknown",
+    "outcome": "Unknown",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e01_f2_a_provider_cannot_remove_or_substitute_the_obligation"
+   },
+   {
+    "row": "1.23",
+    "case": "honest coverage (control)",
+    "outcome": "Safe",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e01_f2_a_provider_cannot_remove_or_substitute_the_obligation"
+   }
+  ]
+ },
+ "E02-F1": {
+  "capability": "qcore.c_boolean_field_contract.v3 (CMetrics unit-result)",
+  "rows": [
+   {
+    "row": "2.1",
+    "case": "source bytes changed",
+    "outcome": "new task; witnesses refused both ways",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_changed_inputs_retire_the_task_in_both_directions"
+   },
+   {
+    "row": "2.2",
+    "case": "preprocessor definition added",
+    "outcome": "new task; witnesses refused both ways",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_changed_inputs_retire_the_task_in_both_directions"
+   },
+   {
+    "row": "2.3",
+    "case": "sibling definition added to the unit",
+    "outcome": "new task; witnesses refused both ways",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_changed_inputs_retire_the_task_in_both_directions"
+   },
+   {
+    "row": "2.4",
+    "case": "contract text changed",
+    "outcome": "new task; witnesses refused both ways",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_changed_inputs_retire_the_task_in_both_directions"
+   },
+   {
+    "row": "2.5",
+    "case": "unit-result summary filed under the v2 profile",
+    "outcome": "derive refused",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_changed_inputs_retire_the_task_in_both_directions"
+   },
+   {
+    "row": "2.6",
+    "case": "i32 summary filed under the v3 profile",
+    "outcome": "derive refused",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_changed_inputs_retire_the_task_in_both_directions"
+   },
+   {
+    "row": "2.7",
+    "case": "foreign obligation vector",
+    "outcome": "QP001",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_foreign_substituted_and_mismatched_obligations_reject"
+   },
+   {
+    "row": "2.8",
+    "case": "substituted obligation identifier",
+    "outcome": "QP001",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_foreign_substituted_and_mismatched_obligations_reject"
+   },
+   {
+    "row": "2.9",
+    "case": "substituted source projection",
+    "outcome": "QP001",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_foreign_substituted_and_mismatched_obligations_reject"
+   },
+   {
+    "row": "2.10",
+    "case": "other function's coverage",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_foreign_substituted_and_mismatched_obligations_reject"
+   },
+   {
+    "row": "2.11",
+    "case": "other function's honest witness",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_foreign_substituted_and_mismatched_obligations_reject"
+   },
+   {
+    "row": "2.12",
+    "case": "donor paths spliced into this record",
+    "outcome": "refused by both checkers; QP009 through the registry",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_duplicated_spliced_and_rebound_witnesses_reject"
+   },
+   {
+    "row": "2.13",
+    "case": "spliced and rebound to the donor's task digest",
+    "outcome": "refused by both checkers",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_duplicated_spliced_and_rebound_witnesses_reject"
+   },
+   {
+    "row": "2.14",
+    "case": "spliced and rebound to an invented digest",
+    "outcome": "refused by both checkers",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_duplicated_spliced_and_rebound_witnesses_reject"
+   },
+   {
+    "row": "2.15",
+    "case": "one witness claims both obligations",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_duplicated_spliced_and_rebound_witnesses_reject"
+   },
+   {
+    "row": "2.16",
+    "case": "same certificate twice at composition",
+    "outcome": "QP011",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_duplicated_spliced_and_rebound_witnesses_reject"
+   },
+   {
+    "row": "2.17",
+    "case": "evidence version 1",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_envelope_version_and_degenerate_mutations_reject"
+   },
+   {
+    "row": "2.18",
+    "case": "evidence version 3",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_envelope_version_and_degenerate_mutations_reject"
+   },
+   {
+    "row": "2.19",
+    "case": "nondeterministic",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_envelope_version_and_degenerate_mutations_reject"
+   },
+   {
+    "row": "2.20",
+    "case": "assumption added",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_envelope_version_and_degenerate_mutations_reject"
+   },
+   {
+    "row": "2.21",
+    "case": "assumption removed",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_envelope_version_and_degenerate_mutations_reject"
+   },
+   {
+    "row": "2.22",
+    "case": "assumption flipped",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_envelope_version_and_degenerate_mutations_reject"
+   },
+   {
+    "row": "2.23",
+    "case": "result kind relabelled i32",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_envelope_version_and_degenerate_mutations_reject"
+   },
+   {
+    "row": "2.24",
+    "case": "unit path given a scalar result",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_envelope_version_and_degenerate_mutations_reject"
+   },
+   {
+    "row": "2.25",
+    "case": "final value forged",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_envelope_version_and_degenerate_mutations_reject"
+   },
+   {
+    "row": "2.26",
+    "case": "200,000-element branch vector",
+    "outcome": "QP009, no panic",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_envelope_version_and_degenerate_mutations_reject"
+   },
+   {
+    "row": "2.27",
+    "case": "200,000-element write vector",
+    "outcome": "QP009, no panic",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_envelope_version_and_degenerate_mutations_reject"
+   },
+   {
+    "row": "2.28",
+    "case": "50,000 frame writes",
+    "outcome": "QP009, no panic",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_envelope_version_and_degenerate_mutations_reject"
+   },
+   {
+    "row": "2.29",
+    "case": "empty function name",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_envelope_version_and_degenerate_mutations_reject"
+   },
+   {
+    "row": "2.30",
+    "case": "empty source revision",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_envelope_version_and_degenerate_mutations_reject"
+   },
+   {
+    "row": "2.31",
+    "case": "zero-length dependency entry",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_envelope_version_and_degenerate_mutations_reject"
+   },
+   {
+    "row": "2.32",
+    "case": "profile assumptions cleared",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_envelope_version_and_degenerate_mutations_reject"
+   },
+   {
+    "row": "2.33",
+    "case": "field model retargeted",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_envelope_version_and_degenerate_mutations_reject"
+   },
+   {
+    "row": "2.34",
+    "case": "zero-length task digest",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_envelope_version_and_degenerate_mutations_reject"
+   },
+   {
+    "row": "2.35",
+    "case": "coverage flooded with 5,000 identifiers",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_envelope_version_and_degenerate_mutations_reject"
+   },
+   {
+    "row": "2.36",
+    "case": "Unsafe allegation",
+    "outcome": "QP010",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_envelope_version_and_degenerate_mutations_reject"
+   },
+   {
+    "row": "2.37",
+    "case": "Safe without evidence",
+    "outcome": "QP008",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_envelope_version_and_degenerate_mutations_reject"
+   },
+   {
+    "row": "2.38",
+    "case": "wire record with 0, 1, 3 or 512 paths",
+    "outcome": "does not deserialize",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_envelope_version_and_degenerate_mutations_reject"
+   },
+   {
+    "row": "2.39",
+    "case": "wire record with an unknown field",
+    "outcome": "does not deserialize",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_envelope_version_and_degenerate_mutations_reject"
+   },
+   {
+    "row": "2.40",
+    "case": "honest control",
+    "outcome": "Safe",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_envelope_version_and_degenerate_mutations_reject"
+   },
+   {
+    "row": "2.41",
+    "case": "v1 Safe with an envelope-valid record",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_protocol_v1_never_certifies_a_unit_result_task"
+   },
+   {
+    "row": "2.42",
+    "case": "v1 Unsafe",
+    "outcome": "QP010",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_protocol_v1_never_certifies_a_unit_result_task"
+   },
+   {
+    "row": "2.43",
+    "case": "v1 Unknown",
+    "outcome": "Unknown, no certificate; the v2 control certifies",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_protocol_v1_never_certifies_a_unit_result_task"
+   },
+   {
+    "row": "2.44",
+    "case": "interleaved imports X, Y, X, Y",
+    "outcome": "results follow the argument",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_no_import_or_firewall_state_survives_a_changed_input"
+   },
+   {
+    "row": "2.45",
+    "case": "contract changed and back",
+    "outcome": "original digest reproduced; the changed contract is another task",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_no_import_or_firewall_state_survives_a_changed_input"
+   },
+   {
+    "row": "2.46",
+    "case": "admit, refuse a retired task's witness, admit again",
+    "outcome": "Safe, QP009, Safe",
+    "evidence": "crates/qcore-verification/tests/unit_result_audit.rs::e02_f1_no_import_or_firewall_state_survives_a_changed_input"
+   },
+   {
+    "row": "2.47",
+    "case": "package naming checker boolean_field_contract.v1 (it loads), unit-result summary",
+    "outcome": "Configuration refusal before dispatch; the v2 package passes the gate and reaches dispatch",
+    "evidence": "crates/qcore-audit/tests/unit_result_checker_gate.rs::a_unit_result_summary_requires_the_v2_boolean_witness_checker"
+   }
+  ],
+  "cache_survey": "no import, derivation or firewall cache on this route; the importer and firewall are E02's (section 4), and the rows above pin the behaviour for the v3 profile"
+ },
+ "E01-F3": {
+  "capability": "qcore.chunk_lifecycle.v1 (ChunkLifecycleReplay)",
+  "premise": "derive_chunk_lifecycle records an unconditional DerivationIncomplete marker, so the capability never reaches Safe through the registry (row 4.1)",
+  "rows": [
+   {
+    "row": "3.1",
+    "case": "supported unit: 8 statements, 8 sites, 0 gaps",
+    "outcome": "accounted",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e01_f3_every_statement_is_a_site_or_a_named_gap_and_obligations_match_entities"
+   },
+   {
+    "row": "3.2",
+    "case": "obligations: one per context, stream, chunk and transacted chunk, plus LifecycleProgramComplete",
+    "outcome": "pinned (5)",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e01_f3_every_statement_is_a_site_or_a_named_gap_and_obligations_match_entities"
+   },
+   {
+    "row": "3.3",
+    "case": "scope Functions{run}; unconditional importer marker present",
+    "outcome": "pinned",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e01_f3_every_statement_is_a_site_or_a_named_gap_and_obligations_match_entities"
+   },
+   {
+    "row": "3.4",
+    "case": "nested call argument",
+    "outcome": "named gap for `run`; contributes no site",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e01_f3_unsupported_positions_are_named_gaps_never_dropped_statements"
+   },
+   {
+    "row": "3.5",
+    "case": "returned call",
+    "outcome": "named gap for `run`; contributes no site",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e01_f3_unsupported_positions_are_named_gaps_never_dropped_statements"
+   },
+   {
+    "row": "3.6",
+    "case": "unknown callee",
+    "outcome": "named gap for `run`; contributes no site",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e01_f3_unsupported_positions_are_named_gaps_never_dropped_statements"
+   },
+   {
+    "row": "3.7",
+    "case": "arity mismatch",
+    "outcome": "named gap for `run`; contributes no site",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e01_f3_unsupported_positions_are_named_gaps_never_dropped_statements"
+   },
+   {
+    "row": "3.8",
+    "case": "expression argument",
+    "outcome": "named gap for `run`; contributes no site",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e01_f3_unsupported_positions_are_named_gaps_never_dropped_statements"
+   },
+   {
+    "row": "3.9",
+    "case": "unbound constructor",
+    "outcome": "named gap for `run`; contributes no site",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e01_f3_unsupported_positions_are_named_gaps_never_dropped_statements"
+   },
+   {
+    "row": "3.10",
+    "case": "wrong entity kind",
+    "outcome": "named gap for `run`; contributes no site",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e01_f3_unsupported_positions_are_named_gaps_never_dropped_statements"
+   },
+   {
+    "row": "3.11",
+    "case": "undeclared entity",
+    "outcome": "named gap for `run`; contributes no site",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e01_f3_unsupported_positions_are_named_gaps_never_dropped_statements"
+   },
+   {
+    "row": "3.12",
+    "case": "shadowed identity",
+    "outcome": "named gap for `run`; contributes no site",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e01_f3_unsupported_positions_are_named_gaps_never_dropped_statements"
+   },
+   {
+    "row": "3.13",
+    "case": "plain assignment",
+    "outcome": "named gap for `run`; contributes no site",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e01_f3_unsupported_positions_are_named_gaps_never_dropped_statements"
+   },
+   {
+    "row": "3.14",
+    "case": "literal binding",
+    "outcome": "named gap for `run`; contributes no site",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e01_f3_unsupported_positions_are_named_gaps_never_dropped_statements"
+   },
+   {
+    "row": "3.15",
+    "case": "if block",
+    "outcome": "named gap for `run`; contributes no site",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e01_f3_unsupported_positions_are_named_gaps_never_dropped_statements"
+   },
+   {
+    "row": "3.16",
+    "case": "while block",
+    "outcome": "named gap for `run`; contributes no site",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e01_f3_unsupported_positions_are_named_gaps_never_dropped_statements"
+   },
+   {
+    "row": "3.17",
+    "case": "operation after return",
+    "outcome": "named gap for `run`; contributes no site",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e01_f3_unsupported_positions_are_named_gaps_never_dropped_statements"
+   },
+   {
+    "row": "3.18",
+    "case": "lifecycle call reached through a helper",
+    "outcome": "unknown call effect `close`; 3 statements, 1 site, 2 gaps",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e01_f3_helper_reached_and_cross_function_sites_stay_named_gaps"
+   },
+   {
+    "row": "3.19",
+    "case": "sites in two functions",
+    "outcome": "order-bound gap; both functions' entities keep their obligations",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e01_f3_helper_reached_and_cross_function_sites_stay_named_gaps"
+   },
+   {
+    "row": "3.20",
+    "case": "delete the chunk close",
+    "outcome": "new task, same obligation count; stale schedule refused; the new schedule certifies its own task (cio_ctx_destroy cascades in the model)",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e01_f3_deletions_change_the_task_and_an_emptied_inventory_cannot_certify"
+   },
+   {
+    "row": "3.21",
+    "case": "delete the context teardown",
+    "outcome": "trusted model refuses",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e01_f3_deletions_change_the_task_and_an_emptied_inventory_cannot_certify"
+   },
+   {
+    "row": "3.22",
+    "case": "delete every lifecycle call",
+    "outcome": "zero obligations; checker refuses; registry QP016",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e01_f3_deletions_change_the_task_and_an_emptied_inventory_cannot_certify"
+   }
+  ],
+  "boundary": "Only DeclarationKind::Function bodies are scanned, and no other declaration kind has a body. Lifecycle effects are recognised by callee spelling against a fixed 13-entry API table; the unconditional marker exists because spelling does not import a real API's outcomes."
+ },
+ "E02-F2-lifecycle": {
+  "capability": "qcore.chunk_lifecycle.v1",
+  "rows": [
+   {
+    "row": "4.1",
+    "case": "honest witness through the registry",
+    "outcome": "QP016 before the provider is asked",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_the_lifecycle_capability_never_reaches_safe_through_the_registry"
+   },
+   {
+    "row": "4.2",
+    "case": "marker-lifted honest control",
+    "outcome": "Safe (the layers below the marker are not vacuous)",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_marker_lifted_probe_refuses_every_envelope_and_schedule_mutation"
+   },
+   {
+    "row": "4.3",
+    "case": "coverage emptied",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_marker_lifted_probe_refuses_every_envelope_and_schedule_mutation"
+   },
+   {
+    "row": "4.4",
+    "case": "coverage padded",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_marker_lifted_probe_refuses_every_envelope_and_schedule_mutation"
+   },
+   {
+    "row": "4.5",
+    "case": "one obligation dropped from coverage",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_marker_lifted_probe_refuses_every_envelope_and_schedule_mutation"
+   },
+   {
+    "row": "4.6",
+    "case": "assumptions relabelled",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_marker_lifted_probe_refuses_every_envelope_and_schedule_mutation"
+   },
+   {
+    "row": "4.7",
+    "case": "evidence version 3",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_marker_lifted_probe_refuses_every_envelope_and_schedule_mutation"
+   },
+   {
+    "row": "4.8",
+    "case": "nondeterministic",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_marker_lifted_probe_refuses_every_envelope_and_schedule_mutation"
+   },
+   {
+    "row": "4.9",
+    "case": "witness bound to another task",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_marker_lifted_probe_refuses_every_envelope_and_schedule_mutation"
+   },
+   {
+    "row": "4.10",
+    "case": "site omitted",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_marker_lifted_probe_refuses_every_envelope_and_schedule_mutation"
+   },
+   {
+    "row": "4.11",
+    "case": "site duplicated",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_marker_lifted_probe_refuses_every_envelope_and_schedule_mutation"
+   },
+   {
+    "row": "4.12",
+    "case": "phantom site",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_marker_lifted_probe_refuses_every_envelope_and_schedule_mutation"
+   },
+   {
+    "row": "4.13",
+    "case": "site re-filed under another unit",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_marker_lifted_probe_refuses_every_envelope_and_schedule_mutation"
+   },
+   {
+    "row": "4.14",
+    "case": "commit relabelled as rollback",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_marker_lifted_probe_refuses_every_envelope_and_schedule_mutation"
+   },
+   {
+    "row": "4.15",
+    "case": "chunk retargeted",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_marker_lifted_probe_refuses_every_envelope_and_schedule_mutation"
+   },
+   {
+    "row": "4.16",
+    "case": "order swapped",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_marker_lifted_probe_refuses_every_envelope_and_schedule_mutation"
+   },
+   {
+    "row": "4.17",
+    "case": "schedule emptied",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_marker_lifted_probe_refuses_every_envelope_and_schedule_mutation"
+   },
+   {
+    "row": "4.18",
+    "case": "wrong witness kind",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_marker_lifted_probe_refuses_every_envelope_and_schedule_mutation"
+   },
+   {
+    "row": "4.19",
+    "case": "Unsafe allegation",
+    "outcome": "QP010",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_marker_lifted_probe_refuses_every_envelope_and_schedule_mutation"
+   },
+   {
+    "row": "4.20",
+    "case": "Safe without evidence",
+    "outcome": "QP008",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_marker_lifted_probe_refuses_every_envelope_and_schedule_mutation"
+   },
+   {
+    "row": "4.21",
+    "case": "obligations about an uncreated context, stream and chunk",
+    "outcome": "binding refuses; with the binding stripped, 'is not discharged'",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_each_obligation_is_attributed_to_its_own_entity_state"
+   },
+   {
+    "row": "4.22",
+    "case": "a property paired with the wrong subject kind (three shapes)",
+    "outcome": "binding refuses; with the binding stripped, 'is not discharged'",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_each_obligation_is_attributed_to_its_own_entity_state"
+   },
+   {
+    "row": "4.23",
+    "case": "open transaction (TransactionSettled derived)",
+    "outcome": "trusted model refuses",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_each_obligation_is_attributed_to_its_own_entity_state"
+   },
+   {
+    "row": "4.24",
+    "case": "honest schedule",
+    "outcome": "covers exactly the task's lifecycle obligations",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_each_obligation_is_attributed_to_its_own_entity_state"
+   },
+   {
+    "row": "4.25",
+    "case": "checker over unit X handed unit Y's task (same obligation shapes; Y's own schedule is refused)",
+    "outcome": "ACCEPTED AT BASE; tip: refused (TASK_NOT_DERIVED_WITH_INVENTORY), QP009 through the registry",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_a_checker_refuses_a_task_derived_for_another_unit"
+   },
+   {
+    "row": "4.26",
+    "case": "derived task re-filed under another translation unit",
+    "outcome": "ACCEPTED AT BASE; tip: refused (identifier recompute)",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_a_checker_refuses_a_task_derived_for_another_unit"
+   },
+   {
+    "row": "4.27",
+    "case": "original pairing",
+    "outcome": "certifies",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_a_checker_refuses_a_task_derived_for_another_unit"
+   },
+   {
+    "row": "4.28",
+    "case": "interleaved derivations X, Y, X, Y",
+    "outcome": "deterministic, follow the argument",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_no_derivation_or_replay_state_survives_a_changed_unit"
+   },
+   {
+    "row": "4.29",
+    "case": "one checker: admit, refuse stale, admit",
+    "outcome": "Ok, Err, Ok",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_no_derivation_or_replay_state_survives_a_changed_unit"
+   }
+  ],
+  "cache_survey": "derive_task is a pure function of DerivationInputs; ChunkLifecycleReplay holds only a borrowed inventory; obligation_derivation.rs, witness_replay.rs and verify_dispatch.rs have no OnceLock, static or digest-keyed map"
+ },
+ "E01-F4": {
+  "capability": "qcore.observation_hooks.v1 (ContractObservationReplay)",
+  "denominator": "the provider manifest's required_observation_hooks matched against extern fn contracts in the trusted contract sources",
+  "rows": [
+   {
+    "row": "5.1",
+    "case": "two required hooks",
+    "outcome": "two ObservationChecked plus one ObservationCoverageComplete",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e01_f4_each_required_hook_derives_one_obligation_and_one_coverage_claim"
+   },
+   {
+    "row": "5.2",
+    "case": "one required hook of two declared",
+    "outcome": "one plus one; the unrequired contract derives nothing",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e01_f4_each_required_hook_derives_one_obligation_and_one_coverage_claim"
+   },
+   {
+    "row": "5.3",
+    "case": "replay inventory",
+    "outcome": "required_hooks equals the resolved set",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e01_f4_each_required_hook_derives_one_obligation_and_one_coverage_claim"
+   },
+   {
+    "row": "5.4",
+    "case": "required hook with no contract",
+    "outcome": "named gap",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e01_f4_unresolved_required_hooks_are_named_gaps"
+   },
+   {
+    "row": "5.5",
+    "case": "extern fn without a contract",
+    "outcome": "named gap",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e01_f4_unresolved_required_hooks_are_named_gaps"
+   },
+   {
+    "row": "5.6",
+    "case": "defined fn with the hook's name",
+    "outcome": "named gap",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e01_f4_unresolved_required_hooks_are_named_gaps"
+   },
+   {
+    "row": "5.7",
+    "case": "unparseable trusted contract module",
+    "outcome": "named gap",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e01_f4_unresolved_required_hooks_are_named_gaps"
+   },
+   {
+    "row": "5.8",
+    "case": "same contract in two modules",
+    "outcome": "ambiguous, named gap",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e01_f4_unresolved_required_hooks_are_named_gaps"
+   },
+   {
+    "row": "5.9",
+    "case": "coverage claim for another provider, and for another hook set",
+    "outcome": "three distinct identifiers",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e01_f4_coverage_identity_empty_denominators_and_deletions"
+   },
+   {
+    "row": "5.10",
+    "case": "empty required set",
+    "outcome": "zero obligations; checker refuses; registry QP016",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e01_f4_coverage_identity_empty_denominators_and_deletions"
+   },
+   {
+    "row": "5.11",
+    "case": "delete a required hook's contract",
+    "outcome": "named gap; new task",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e01_f4_coverage_identity_empty_denominators_and_deletions"
+   }
+  ],
+  "boundary": "The denominator is provider-declared by design: a manifest that requires fewer hooks derives fewer obligations. The claim is scoped to that provider (E03-B3 keying), observed_runs_only, under observations_trusted; it is never a static source claim."
+ },
+ "E02-F2-observation": {
+  "capability": "qcore.observation_hooks.v1",
+  "rows": [
+   {
+    "row": "6.1",
+    "case": "both hooks observed (control)",
+    "outcome": "covers exactly the task",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_observation_obligations_are_attributed_hook_by_hook"
+   },
+   {
+    "row": "6.2",
+    "case": "only resize observed",
+    "outcome": "refused",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_observation_obligations_are_attributed_hook_by_hook"
+   },
+   {
+    "row": "6.3",
+    "case": "only flush observed",
+    "outcome": "refused",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_observation_obligations_are_attributed_hook_by_hook"
+   },
+   {
+    "row": "6.4",
+    "case": "flush values filed under resize",
+    "outcome": "refused",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_observation_obligations_are_attributed_hook_by_hook"
+   },
+   {
+    "row": "6.5",
+    "case": "flush postcondition false",
+    "outcome": "refused",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_observation_obligations_are_attributed_hook_by_hook"
+   },
+   {
+    "row": "6.6",
+    "case": "flush precondition dodged",
+    "outcome": "refused",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_observation_obligations_are_attributed_hook_by_hook"
+   },
+   {
+    "row": "6.7",
+    "case": "violating run beside a satisfying one",
+    "outcome": "refused",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_observation_obligations_are_attributed_hook_by_hook"
+   },
+   {
+    "row": "6.8",
+    "case": "inventory {resize}, task {resize, flush}",
+    "outcome": "refused",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_observation_checker_refuses_tasks_of_another_denominator"
+   },
+   {
+    "row": "6.9",
+    "case": "inventory {resize, flush}, task {resize}",
+    "outcome": "refused",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_observation_checker_refuses_tasks_of_another_denominator"
+   },
+   {
+    "row": "6.10",
+    "case": "another provider's task over the same hooks",
+    "outcome": "ACCEPTED AT BASE (semantically identical denominator); tip: refused by the binding",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_observation_checker_refuses_tasks_of_another_denominator"
+   },
+   {
+    "row": "6.11",
+    "case": "derived task re-filed under another translation unit",
+    "outcome": "ACCEPTED AT BASE; tip: refused",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_observation_checker_refuses_tasks_of_another_denominator"
+   },
+   {
+    "row": "6.12",
+    "case": "contract text edited, in either direction",
+    "outcome": "refused",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_observation_checker_refuses_tasks_of_another_denominator"
+   },
+   {
+    "row": "6.13",
+    "case": "honest control",
+    "outcome": "Safe, observed_runs_only",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_observation_registry_refuses_every_envelope_and_run_mutation"
+   },
+   {
+    "row": "6.14",
+    "case": "coverage missing the per-hook obligation",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_observation_registry_refuses_every_envelope_and_run_mutation"
+   },
+   {
+    "row": "6.15",
+    "case": "coverage padded with another provider's claim",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_observation_registry_refuses_every_envelope_and_run_mutation"
+   },
+   {
+    "row": "6.16",
+    "case": "observations_trusted dropped from assumptions_used",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_observation_registry_refuses_every_envelope_and_run_mutation"
+   },
+   {
+    "row": "6.17",
+    "case": "one hook's run removed",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_observation_registry_refuses_every_envelope_and_run_mutation"
+   },
+   {
+    "row": "6.18",
+    "case": "run profile relabelled",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_observation_registry_refuses_every_envelope_and_run_mutation"
+   },
+   {
+    "row": "6.19",
+    "case": "run identity unbound",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_observation_registry_refuses_every_envelope_and_run_mutation"
+   },
+   {
+    "row": "6.20",
+    "case": "observation retargeted to an unrequired hook",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_observation_registry_refuses_every_envelope_and_run_mutation"
+   },
+   {
+    "row": "6.21",
+    "case": "function and hook disagree",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_observation_registry_refuses_every_envelope_and_run_mutation"
+   },
+   {
+    "row": "6.22",
+    "case": "witness bound to another task",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_observation_registry_refuses_every_envelope_and_run_mutation"
+   },
+   {
+    "row": "6.23",
+    "case": "chunk witness for an observation task",
+    "outcome": "QP009",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_observation_registry_refuses_every_envelope_and_run_mutation"
+   },
+   {
+    "row": "6.24",
+    "case": "derive A, B, A",
+    "outcome": "A reproduced; B is another task",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_no_observation_state_survives_a_changed_contract"
+   },
+   {
+    "row": "6.25",
+    "case": "run satisfying only the weaker contract",
+    "outcome": "accepted by B, refused by A, accepted by B again",
+    "evidence": "crates/qcore-verification/tests/lifecycle_observation_audit.rs::e02_f2_no_observation_state_survives_a_changed_contract"
+   }
+  ],
+  "cited": [
+   "compiler/tests/w3_evidence_v2.rs::malicious_v2_proposals_cannot_change_the_denominator_or_replay",
+   "compiler/tests/w3_evidence_v2.rs::replay_requires_declared_trust_and_observed_run_bounds",
+   "compiler/tests/w3_evidence_v2.rs::observation_replay_rejects_relabelled_scope_module_and_unchecked_bounds",
+   "compiler/tests/w3_evidence_v2.rs::g1_empty_core_inventory_cannot_mint_a_v2_certificate",
+   "crates/qcore-verification/tests/unit/witness_replay.rs::observed_agreement_is_checked_against_core_predicates"
+  ]
+ },
+ "E02-F3": {
+  "transport": "out-of-process provider (compiler/tests/fixtures/w3/provider, response-mode file), unix",
+  "rows": [
+   {
+    "row": "7.1",
+    "case": "honest process answer (control)",
+    "outcome": "Safe",
+    "evidence": "compiler/tests/w3_transport_audit.rs::e02_f3_malformed_process_answers_never_certify"
+   },
+   {
+    "row": "7.2",
+    "case": "bad_postcondition",
+    "outcome": "QP009 observed contract violation",
+    "evidence": "compiler/tests/w3_transport_audit.rs::e02_f3_malformed_process_answers_never_certify"
+   },
+   {
+    "row": "7.3",
+    "case": "flooded_coverage (5,000 invented ids)",
+    "outcome": "QP009 coverage is not the core's obligation inventory",
+    "evidence": "compiler/tests/w3_transport_audit.rs::e02_f3_malformed_process_answers_never_certify"
+   },
+   {
+    "row": "7.4",
+    "case": "empty_task_digest",
+    "outcome": "QP009 bound to a different verification task",
+    "evidence": "compiler/tests/w3_transport_audit.rs::e02_f3_malformed_process_answers_never_certify"
+   },
+   {
+    "row": "7.5",
+    "case": "runs_512 (511 honest runs, one violating)",
+    "outcome": "QP009 observed contract violation",
+    "evidence": "compiler/tests/w3_transport_audit.rs::e02_f3_malformed_process_answers_never_certify"
+   },
+   {
+    "row": "7.6",
+    "case": "oversized_payload (50,000 ids, over output_bytes = 1 MiB)",
+    "outcome": "QP006 provider exceeded its output limit",
+    "evidence": "compiler/tests/w3_transport_audit.rs::e02_f3_malformed_process_answers_never_certify"
+   },
+   {
+    "row": "7.7",
+    "case": "oversized_header (u32::MAX length)",
+    "outcome": "QP006 provider exceeded its output limit",
+    "evidence": "compiler/tests/w3_transport_audit.rs::e02_f3_malformed_process_answers_never_certify"
+   },
+   {
+    "row": "7.8",
+    "case": "truncated frame",
+    "outcome": "QP006 invalid frame length",
+    "evidence": "compiler/tests/w3_transport_audit.rs::e02_f3_malformed_process_answers_never_certify"
+   },
+   {
+    "row": "7.9",
+    "case": "trailing bytes after a valid frame",
+    "outcome": "QP006 invalid frame length",
+    "evidence": "compiler/tests/w3_transport_audit.rs::e02_f3_malformed_process_answers_never_certify"
+   },
+   {
+    "row": "7.10",
+    "case": "unknown response field",
+    "outcome": "QP006 unknown field `shadow`",
+    "evidence": "compiler/tests/w3_transport_audit.rs::e02_f3_malformed_process_answers_never_certify"
+   },
+   {
+    "row": "7.11",
+    "case": "payload not JSON",
+    "outcome": "QP006 expected ident",
+    "evidence": "compiler/tests/w3_transport_audit.rs::e02_f3_malformed_process_answers_never_certify"
+   },
+   {
+    "row": "7.12",
+    "case": "no output, exit 0",
+    "outcome": "QP006 truncated frame header",
+    "evidence": "compiler/tests/w3_transport_audit.rs::e02_f3_malformed_process_answers_never_certify"
+   },
+   {
+    "row": "7.13",
+    "case": "valid frame, exit 3",
+    "outcome": "QP006 exited unsuccessfully",
+    "evidence": "compiler/tests/w3_transport_audit.rs::e02_f3_malformed_process_answers_never_certify"
+   },
+   {
+    "row": "7.14",
+    "case": "sleep past timeout_ms = 3,000",
+    "outcome": "QP006 timed out",
+    "evidence": "compiler/tests/w3_transport_audit.rs::e02_f3_malformed_process_answers_never_certify"
+   },
+   {
+    "row": "7.15",
+    "case": "1 MiB stderr, then a valid frame",
+    "outcome": "QP006 provider exceeded its output limit (the stderr bound refuses, never truncates)",
+    "evidence": "compiler/tests/w3_transport_audit.rs::e02_f3_malformed_process_answers_never_certify"
+   }
+  ],
+  "boundary": "cfg(unix): process providers run under the unix execution profile; the Windows transport is not exercised by these rows"
+ }
+}
