@@ -1,0 +1,7 @@
+Fluent Bit 66910c10a4d7eafa810b84229cf2dcf7b0f26f97
+source profile assumptions: {"pin.fluent-bit":"66910c10a4d7eafa810b84229cf2dcf7b0f26f97","profile_digest":"37309028f4fa1d50682829be2cbca880931a1a65d57b47d1fccb78a9b74965f3","schema_version":"1","source_set":"fluent-bit","trust":"declared source-set assumptions, not verified upstream behavior"}
+librdkafka source summaries: 3 contract(s), 3 file(s), {ReferenceCount, IntrusiveList, TypedQueue, CascadingDestructor, ThreadHandoff}
+cfl source summaries: 2 contract(s), 2 file(s), {IntrusiveList, Arena, CascadingDestructor}
+chunkio source summaries: 3 contract(s), 3 file(s), {IntrusiveList, CascadingDestructor}
+member facts pre-pass: 1415 unit(s), 1035 read, 36 unread
+Fluent Bit library audit failed: conflicting compilation commands for /home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source/src/flb_input_chunk.c: the fluent-bit-chunk selection records 2 distinct configurations; the pinned route analyses one only by a declared configuration (pinned-configurations.json)

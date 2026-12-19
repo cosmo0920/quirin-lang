@@ -4,8 +4,9 @@ Card CONF-07, rank 6 of the [conformance queue](../conformance-reconciliation/qu
 (rows R10 and W05). Base `0a17d0991`. The change is to the pinned Cycle 19
 compatibility route's unit selection (`crates/qcore-audit/src/pinned_route.rs`
 and the new `pinned_route/configurations.rs`), with one new profile declaration
-and a new Lean model. The re-measured pinned artifacts are byte-identical to
-the base (below), so no verdict, pin, lock or digest moves.
+and a new Lean model. The re-measured pinned artifacts carry the same rows, verdicts and counts as
+the base; only build and checkout-path digests differ (below). No verdict,
+pin or lock moves.
 
 **Increment.** The pinned route used to keep the first compile record of a
 source file that the database records under several configurations: Exact
@@ -125,12 +126,60 @@ The audit has no `sorry` and no project axioms. The `choose` theorems use
   - single-configuration records, repeats included, are kept as before.
 - Production negative control: the tip binary over the pinned inputs, with the
   profile tree copied without the declaration (`QCORE_PROFILES`). See §5.
-- Production positive control: the tip run of §5, whose artifacts are
-  byte-identical to the base run.
+- Production positive control: the tip run of §5, whose rows equal the base
+  run's.
 
 ## 5. Re-measurement under invariant 3
 
-MEASUREMENT_PLACEHOLDER
+Both runs used the pinned inputs (`private/live-inputs/build/cycle19`:
+`c-gateway-wave-pin` at Fluent Bit `66910c10`, and `provider-packages-wave20`),
+`scripts/run_pinned_audit.py --jobs 3` in one audit slot, and the same Clang.
+The base binary was built from `git archive 0a17d0991` with a standalone
+`third_party/libevent` checkout at the pinned `d82464a27`. The tip binary was
+built at `27a75ca8b`. The run records are in `artifacts/base/run.json` and
+`artifacts/tip/run.json`; both exited 0, and each took about 3 h 45 min.
+
+| check | result |
+|---|---|
+| `monkey-source.json`, `resource-diagnostics.chunk-contracts.json` | byte-identical |
+| per-library console summaries (cmetrics 31, ctraces 17, librdkafka 94, chunkio 13, fluent-bit-chunk 1, monkey-libevent 29 = 185 units) | identical |
+| `audit.log` | differs by the added `declared configuration:` line and the output path only |
+| `resource-diagnostics.json` rows (`scripts/verdict_check.py`, `artifacts/verdict-parity.json`) | 185 units and 4834 functions, every field equal (status, reason, counts, diagnostics, coverage); 53 reading-site evidence entries equal as a multiset |
+| remaining JSON differences (`scripts/structural_diff.py`, `artifacts/structural.json`) | identity and provenance digests only |
+
+The JSON files are not byte-identical, and the remaining differences come
+from where the two binaries were built and run, not from the selection:
+
+- The two binaries' build identities differ. The base tree has no `.git`, so
+  it records `evidence_version` `…:unrecorded-build`, and the tip records
+  `27a75ca8b`. `build_identity` also digests the process working directory
+  (`PINNED-ROWS-BIND-WORKING-DIRECTORY`), and the `assumptions` digest covers
+  both. Components carry `provenance.analyzer_revision` and
+  `contract_bundles`.
+- The reading-site environments embed the absolute paths of the contract
+  sources (`…/compiler/../contract/profiles/…`), which differ between the
+  base tree and the worktree. Their digests, the evidence `id`s that cite
+  them, and the evidence order keyed on those ids therefore differ.
+- The same holds for the source-effects import and configuration digests,
+  and for the lifetime-protocol summary keys of `contracts.json`.
+
+No verdict, count, diagnostic or coverage figure moved, and no row moved.
+`src/flb_input_chunk.c` is still analysed under its `fluent-bit-static`
+record: Unknown, 66 source functions, 64 projected. The production negative
+control (§4) used the tip binary with the profile tree copied without
+`pinned-configurations.json` and `audit.json` narrowed to `fluent_bit`. It
+exited 1 at planning with:
+
+> Fluent Bit library audit failed: conflicting compilation commands for …/fluent-bit-clang-source/src/flb_input_chunk.c: the fluent-bit-chunk selection records 2 distinct configurations; the pinned route analyses one only by a declared configuration (pinned-configurations.json)
+
+That record is `artifacts/control-undeclared/`.
+
+A first base attempt failed at the Monkey gate
+(`Pin(GitUnavailable { pin: "libevent" })`), because the copied submodule's
+relative gitlink did not resolve. Its Fluent Bit console output up to
+`fluent-bit-chunk` (1008 lines) equals the tip's. It was replaced by the
+standalone checkout and rerun. A second base attempt was stopped to yield the
+audit slot to an integration gate, then rerun.
 
 ## 6. Row edits for the integrator
 
@@ -151,7 +200,7 @@ New:
 
 New:
 
-> See R10's boundary. The pinned compatibility route chooses among a unit's configurations only by declaration (src/flb_input_chunk.c: fluent-bit-static) and refuses an undeclared choice; the generic configured route refuses multi-configuration files and the current route analyses every configuration. The declared choice is the record the Cycle 19 evidence analysed, so the re-measured 185-unit artifacts are byte-identical (docs/reports/conf-07-conf-pinned-route-configuration/README.md); recording the declaration in the artifacts is CONF-PINNED-ROUTE-CONFIGURATION-RECORD.
+> See R10's boundary. The pinned compatibility route chooses among a unit's configurations only by declaration (src/flb_input_chunk.c: fluent-bit-static) and refuses an undeclared choice; the generic configured route refuses multi-configuration files and the current route analyses every configuration. The declared choice is the record the Cycle 19 evidence analysed, so the re-measured 185-unit artifacts keep every row, verdict and count, with only build and path digests differing (docs/reports/conf-07-conf-pinned-route-configuration/README.md); recording the declaration in the artifacts is CONF-PINNED-ROUTE-CONFIGURATION-RECORD.
 
 The W05 `reconciled_2026_12_17.cause` "the pinned route's silent choice stands"
 and R10's "the pinned route's configuration choice and stdin transport stand"
@@ -190,4 +239,31 @@ and the planning loop), `crates/qcore-audit/src/compile_db.rs` (next to
 
 ## 10. Gate
 
-GATE_PLACEHOLDER
+Scoped card gate on `4492bf4fa` (implementation `27a75ca8b` plus this report),
+`sh private/toolchain/env.sh python3 scripts/gate_scope.py --base 0a17d0991
+--out private/gate`. It exited 0 with all 12 steps passing. Logs are in the
+worktree's `private/gate/`.
+
+| step | exit | counts |
+|---|---:|---|
+| submodules | 0 | `third_party/libevent` d82464a27 |
+| fmt | 0 | |
+| clippy (root, qcore-contract, qcore-verification, qcore-verification lib, quirin-audit-plugin-measure) | 0 | |
+| lean (all: `proof/QCore.lean` changed) | 0 | 705 audits |
+| python | 0 | 938 tests, 0 skipped |
+| rust-suite (6 packages, 43 test targets) | 0 | 294 units, 3596 passed, 0 failed, 10 ignored |
+| probe-reevaluation_probe, probe-reevaluation_followup | 0 | |
+
+The rust-suite exit time of 3296.7 s includes about 45 minutes queued behind
+other cards' suites.
+
+Also run outside the gate:
+
+- `cargo clippy -p qcore-audit --all-targets -- -D warnings` exited 0, and so
+  did the Windows-target run (`CARGO_TARGET_DIR=private/win-target cargo
+  clippy -p qcore-audit --all-targets --target x86_64-pc-windows-msvc
+  --keep-going -- -D warnings`);
+- `scripts/gate_lean.py` for the new module, vectors and audit exited 0;
+- the LLP64 fixture scan over the changed files reported 0 counted and 0
+  found (no C fixture changed);
+- `apply_amendments.py --check` and `check_report_hygiene.py` exited 0.

@@ -1,0 +1,25 @@
+{
+  "command": [
+    "/tmp/claude-1000/s/022529646375/scratchpad/base/target/release/quirin-audit",
+    "pinned",
+    "--jobs",
+    "3",
+    "/home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source",
+    "/home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/build/cycle19/c-gateway-wave-pin/monkey/monkey-build/compile_commands.json",
+    "/tmp/claude-1000/s/022529646375/scratchpad/runs/base/monkey-source.json",
+    "/tmp/claude-1000/s/022529646375/scratchpad/runs/base/resource-diagnostics.json"
+  ],
+  "source_commit": "66910c10",
+  "binary_sha256": "a498c6a3a98210f6b1ea56ad5fda27b81e808678f1f3b04ba81a7ba44d086eef",
+  "environment": {
+    "QCORE_CLANG": "/usr/bin/clang",
+    "QCORE_CHUNKIO_PACKAGE": "/home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/build/cycle19/provider-packages-wave20/qcore.chunkio",
+    "QCORE_SOURCE_CONTRACTS": "unset",
+    "QCORE_RETURN_CENSUS": "unset",
+    "QCORE_AUDIT_JOBS": "3",
+    "QCORE_GATEWAY_RULES_OFF": "unset"
+  },
+  "start": "2026-12-19T18:12:26.270953+00:00",
+  "exit": 0,
+  "end": "2026-12-19T21:55:53.285388+00:00"
+}
