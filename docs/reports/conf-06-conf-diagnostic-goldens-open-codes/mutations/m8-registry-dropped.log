@@ -1,0 +1,45 @@
+
+running 4 tests
+.. 2/4
+every_golden_reproduces_its_pinned_code_message_and_span --- FAILED
+.
+failures:
+
+---- every_golden_reproduces_its_pinned_code_message_and_span stdout ----
+
+thread 'every_golden_reproduces_its_pinned_code_message_and_span' (1746742) panicked at compiler/tests/diagnostic_goldens.rs:629:5:
+Q703-an-unvalidated-provider-allegation-is-named: pinned [
+    Pinned {
+        code: "Q703",
+        path: "scope.qc",
+        line: 2,
+        column: 1,
+        message: "plugin `example.alleging` alleges a violation of capability `observation_hooks` that the core cannot validate; evidence v2 has no counterexample checker",
+    },
+    Pinned {
+        code: "Q701",
+        path: "scope.qc",
+        line: 2,
+        column: 1,
+        message: "verify scope is unverified: one or more core-derived obligations were not discharged by core-checked evidence [QP011: a required plugin result is unknown; QP010: unverified provider allegation: evidence v2 has no counterexample checker]",
+    },
+]
+observed [
+    Pinned {
+        code: "Q700",
+        path: "scope.qc",
+        line: 2,
+        column: 1,
+        message: "verifier scope `observed` plugin `example.alleging`: plugin is not installed",
+    },
+]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    every_golden_reproduces_its_pinned_code_message_and_span
+
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.13s
+
+error: test failed, to rerun pass `-p qcore-compiler --test diagnostic_goldens`
+exit 101

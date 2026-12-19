@@ -1,0 +1,3 @@
+extern fn resize() -> unit contract { requires size > 0; ensures normal live == 1; };
+verify scope observed { plugin example.alleging profile default capabilities { observation_hooks }; }
+fn main() -> i32 { return 7; }

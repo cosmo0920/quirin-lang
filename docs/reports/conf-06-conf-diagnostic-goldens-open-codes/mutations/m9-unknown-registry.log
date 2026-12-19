@@ -1,0 +1,23 @@
+
+running 4 tests
+.. 2/4
+every_golden_reproduces_its_pinned_code_message_and_span --- FAILED
+.
+failures:
+
+---- every_golden_reproduces_its_pinned_code_message_and_span stdout ----
+
+thread 'every_golden_reproduces_its_pinned_code_message_and_span' (1746889) panicked at compiler/tests/diagnostic_goldens.rs:227:5:
+assertion `left == right` failed: unknown test registry `no-such-registry`
+  left: "no-such-registry"
+ right: "alleging-provider"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    every_golden_reproduces_its_pinned_code_message_and_span
+
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.14s
+
+error: test failed, to rerun pass `-p qcore-compiler --test diagnostic_goldens`
+exit 101

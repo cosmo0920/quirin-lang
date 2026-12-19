@@ -1,0 +1,25 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "CONF-06",
+ "base": "0a17d0991",
+ "measured_tip": "acb010d76",
+ "increment_paragraph": "**CONF-06 / CONF-DIAGNOSTIC-GOLDENS-OPEN-CODES** ([report](../../reports/conf-06-conf-diagnostic-goldens-open-codes/README.md)): the diagnostic-golden ledger has no open code left. Six of CONF-03's 38 open codes gain a driver-level primary golden (`Q610`, `Q622`, `Q625`, `Q626` on `source.mutex.guard.v1`, `Q660` on `source.bitfield-concurrency.v1`, `Q703` through a test verifier registry whose provider alleges `Unsafe` without evidence); `Q621`, `Q651`, `Q655` and `Q656` are `secondary`, pinned only as non-primary diagnostics and checked against the cases that carry them; the other 28 are `model-API-only`, each naming the model test that reaches it and/or tokens whose absence from the driver-path lowering makes it unreachable, both checked, and no exempt non-secondary code may appear in any pinned vector. The corpus pins 128/167 codes as primary diagnostics through 140 cases and its 145 (route, code) pairs as an exact census, with the recorded scope decision that one golden per code and per route suffices. Test and fixture change only; 13 mutations, all rejected.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "CONF-DIAGNOSTIC-GOLDENS-OPEN-CODES",
+   "operation": "retire",
+   "why": "DISCHARGED by CONF-06: compiler/tests/fixtures/diagnostic_goldens/goldens.json has no `open` code; Q610/Q622/Q625/Q626/Q660/Q703 are primary goldens (Q703 via the test registry `alleging-provider`), Q621/Q651/Q655/Q656 are `secondary` (checked against the vectors of the cases they name), and 28 codes are `model-api-only` with a checked model test and/or absent-token witness; an exempt non-secondary code reached by any pinned vector fails. The (route, code) pair matrix is a recorded scope decision (one golden per code and per route) plus the pinned 145-pair census `route_code_pairs`; 13 mutations, all rejected.",
+   "source": "docs/reports/conf-06-conf-diagnostic-goldens-open-codes/README.md"
+  },
+  {
+   "id": "ERROR-REGION-Q309-WITNESS",
+   "operation": "register",
+   "title": "No trace witnesses error_region's ResourceInPayloadAndCleanupPack (Q309)",
+   "text": "No model test constructs `qcore_core::error_region::ErrorRegionError::ResourceInPayloadAndCleanupPack`; only the code maps (`source_region::error_region_code`, `RegionTaskDiagnostic::code`) are tested, and no source lowering builds `MoveToErrorPayload`. In `error_region` a resource moved to the payload loses its cleanup action and cannot be reacquired, so the check reads as defensive but this is not proved. DISCHARGE: a model test that reaches the refusal, or a proof (Lean, bound to the Rust model by vectors) that a sealed pack never shares a resource with the payload, with the check then documented as a defensive backstop.",
+   "source": "docs/reports/conf-06-conf-diagnostic-goldens-open-codes/README.md",
+   "recorded_by": "CONF-06"
+  }
+ ],
+ "profiles": []
+}
