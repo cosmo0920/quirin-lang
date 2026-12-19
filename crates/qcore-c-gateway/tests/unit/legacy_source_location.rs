@@ -1,0 +1,488 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! Card CONF-08: the source-location admission's decision vectors, its
+//! stream readers, and its Clang controls.
+//!
+//! Each admitted Clang control carries a `_Static_assert` spelling the answer
+//! the direct compile gives, character by character: the gateway's syntax
+//! phase accepts the unit only if its frontend gives the same answer. A twin
+//! unit asserting the `<stdin>` answer is rejected by that same phase. These
+//! controls decide admission, not a verdict, so they live here rather than in
+//! a verdict-locked integration suite.
+
+use super::*;
+use crate::decision_vectors;
+use crate::legacy_c::{
+    PreparationStageOutcome, prepare_translation_unit, validate_unrestricted_c11,
+};
+
+fn input_class(name: &str) -> InputClass {
+    match name {
+        "anonymousText" => InputClass::AnonymousText,
+        "declaredFile" => InputClass::DeclaredFile,
+        "historicalStdin" => InputClass::HistoricalStdin,
+        other => panic!("unknown InputClass `{other}`"),
+    }
+}
+
+fn decision_name(decision: Decision) -> &'static str {
+    match decision {
+        Decision::NoOccurrence => "noOccurrence",
+        Decision::HistoricalExemption => "historicalExemption",
+        Decision::Answered => "answered",
+        Decision::RefusedAnonymousText => "refusedAnonymousText",
+        Decision::RefusedForgedMarker => "refusedForgedMarker",
+        Decision::RefusedUnpairedStreams => "refusedUnpairedStreams",
+        Decision::RefusedPresumedElsewhere => "refusedPresumedElsewhere",
+        Decision::RefusedFileNameWithDirectory => "refusedFileNameWithDirectory",
+    }
+}
+
+/// Single-source binding of `QCore.SourceLocationBuiltins.admission`.
+#[test]
+fn decide_vectors_hold() {
+    let vf = decision_vectors::VectorFile::from_json(include_str!(
+        "../vectors/source_location_builtins.vectors.json"
+    ));
+    let mut harness = vf.harness();
+    harness.assert_table(
+        "decide",
+        |row| {
+            let decision = decide(Facts {
+                input: input_class(row.str("input")),
+                occurs: row.bool("occurs"),
+                forged_marker: row.bool("forged_marker"),
+                streams_pair: row.bool("streams_pair"),
+                all_presumed_main: row.bool("all_presumed_main"),
+                file_name_occurs: row.bool("file_name_occurs"),
+                spelled_has_directory: row.bool("spelled_has_directory"),
+            });
+            // `Decision::admits` is `QCore.SourceLocationBuiltins.admits`.
+            assert_eq!(
+                decision.admits(),
+                matches!(
+                    decision,
+                    Decision::NoOccurrence | Decision::HistoricalExemption | Decision::Answered
+                )
+            );
+            decision_name(decision).to_owned()
+        },
+        |row| row.expected_str().to_owned(),
+    );
+    harness.finish();
+}
+
+const MARKED: &str = "# 1 \"src/unit.c\"\n\
+# 1 \"<built-in>\" 1\n\
+# 1 \"src/unit.c\" 2\n\
+# 1 \"src/h.h\" 1\n\
+const char *h(void) { return __builtin_FILE(); }\n\
+# 2 \"src/unit.c\" 2\n\
+const char *m(void) { return __builtin_FILE_NAME(); }\n\
+# 40 \"other.c\"\n\
+const char *o(void) { return __builtin_FILE(); }\n";
+
+#[test]
+fn the_marked_reader_presumes_each_occurrence_in_the_latest_marker() {
+    let scan = scan(MARKED, true).unwrap();
+    let presumed = scan
+        .occurrences
+        .iter()
+        .map(|occurrence| (occurrence.builtin, occurrence.presumed.as_deref()))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        presumed,
+        [
+            (Builtin::File, Some("src/h.h")),
+            (Builtin::FileName, Some("src/unit.c")),
+            (Builtin::File, Some("other.c")),
+        ]
+    );
+    assert_eq!(scan.stray_hash_lines, 0);
+}
+
+#[test]
+fn literals_comments_and_longer_names_are_not_occurrences() {
+    let text = "const char *a = \"__builtin_FILE()\"; char b = '_';\n\
+                int __builtin_FILEx; /* __builtin_FILE */ int c = 0x1__builtin_FILE;\n\
+                // __builtin_FILE_NAME\n\
+                int d = 1'000;\n";
+    let scan = scan(text, false).unwrap();
+    assert!(scan.occurrences.is_empty(), "{:?}", scan.occurrences);
+    assert_eq!(scan.stray_hash_lines, 0);
+    // An unterminated literal is not guessed past.
+    assert!(scan_failure("char e = '\n"));
+}
+
+fn scan_failure(text: &str) -> bool {
+    scan(text, false).is_none()
+}
+
+#[test]
+fn a_macro_made_hash_in_the_analysed_text_is_counted_and_a_pragma_is_not() {
+    let plain = "# 1 \"src/unit.c\"\nconst char *f(void) { return __builtin_FILE(); }\n";
+    assert_eq!(scan(plain, false).unwrap().stray_hash_lines, 1);
+    let indented = "int x; # 1 \"src/unit.c\"\n";
+    assert_eq!(scan(indented, false).unwrap().stray_hash_lines, 1);
+    let pragma = "#pragma GCC diagnostic push\nint y;\n";
+    assert_eq!(scan(pragma, false).unwrap().stray_hash_lines, 0);
+    let stringified = "const char *s = \"#x\";\n";
+    assert_eq!(scan(stringified, false).unwrap().stray_hash_lines, 0);
+}
+
+fn plain_of(marked: &str) -> String {
+    marked
+        .split('\n')
+        .filter(|line| !line.starts_with("# "))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[test]
+fn declared_file_facts_follow_both_streams() {
+    let main_only = "# 1 \"src/unit.c\"\nconst char *f(void) { return __builtin_FILE(); }\n";
+    let plain = scan(&plain_of(main_only), false).unwrap();
+    let marked = scan(main_only, true).unwrap();
+    assert_eq!(
+        decide(declared_file_facts("src/unit.c", &plain, Some(&marked))),
+        Decision::Answered
+    );
+    // The spelling is compared as Clang escapes it inside a marker.
+    let windows = "# 1 \"src\\\\unit.c\"\nconst char *f(void) { return __builtin_FILE(); }\n";
+    let marked_windows = scan(windows, true).unwrap();
+    assert_eq!(
+        decide(declared_file_facts(
+            "src\\unit.c",
+            &plain,
+            Some(&marked_windows)
+        )),
+        Decision::Answered
+    );
+    // A different spelling of the same file is not the spelled input.
+    assert_eq!(
+        decide(declared_file_facts("./src/unit.c", &plain, Some(&marked))),
+        Decision::RefusedPresumedElsewhere
+    );
+    // The header, `#line` and `FILE_NAME`-with-directory occurrences refuse.
+    let plain = scan(&plain_of(MARKED), false).unwrap();
+    let marked = scan(MARKED, true).unwrap();
+    assert_eq!(
+        decide(declared_file_facts("src/unit.c", &plain, Some(&marked))),
+        Decision::RefusedPresumedElsewhere
+    );
+    // No marked stream, or a different occurrence sequence, does not pair.
+    assert_eq!(
+        decide(declared_file_facts("src/unit.c", &plain, None)),
+        Decision::RefusedUnpairedStreams
+    );
+    let shorter = scan(main_only, true).unwrap();
+    assert_eq!(
+        decide(declared_file_facts("src/unit.c", &plain, Some(&shorter))),
+        Decision::RefusedUnpairedStreams
+    );
+    // `__builtin_FILE_NAME` in the main file: a bare spelling answers, a
+    // directory part does not.
+    let name = "# 1 \"unit.c\"\nconst char *f(void) { return __builtin_FILE_NAME(); }\n";
+    let plain = scan(&plain_of(name), false).unwrap();
+    let marked = scan(name, true).unwrap();
+    assert_eq!(
+        decide(declared_file_facts("unit.c", &plain, Some(&marked))),
+        Decision::Answered
+    );
+    let name_dir = name.replace("\"unit.c\"", "\"src/unit.c\"");
+    let marked = scan(&name_dir, true).unwrap();
+    assert_eq!(
+        decide(declared_file_facts("src/unit.c", &plain, Some(&marked))),
+        Decision::RefusedFileNameWithDirectory
+    );
+}
+
+#[test]
+fn only_a_declared_file_carries_the_prefix_map() {
+    assert_eq!(
+        frontend_source_location_flag(&CSourceInput::DeclaredFile {
+            spelled: "src/unit.c".to_owned(),
+            directory: std::path::PathBuf::from("/work"),
+        })
+        .as_deref(),
+        Some("-fmacro-prefix-map=<stdin>=src/unit.c")
+    );
+    assert_eq!(
+        frontend_source_location_flag(&CSourceInput::AnonymousText),
+        None
+    );
+    assert_eq!(
+        frontend_source_location_flag(&CSourceInput::HistoricalStdin),
+        None
+    );
+    for spelled in ["unit.c", "src/unit.c", "src\\unit.c", "C:unit.c"] {
+        assert_eq!(
+            has_directory_part(spelled),
+            spelled != "unit.c",
+            "{spelled}"
+        );
+    }
+}
+
+// --- Clang controls ---
+
+fn clang_available() -> bool {
+    match std::env::var("QCORE_CLANG") {
+        Ok(path) => !path.trim().is_empty(),
+        Err(_) => std::process::Command::new("clang")
+            .arg("--version")
+            .output()
+            .is_ok_and(|output| output.status.success()),
+    }
+}
+
+struct Fixture {
+    directory: std::path::PathBuf,
+}
+
+impl Fixture {
+    fn new(tag: &str) -> Self {
+        let directory = std::env::temp_dir().join(format!(
+            "qcore-conf08-{tag}-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let _ = std::fs::remove_dir_all(&directory);
+        std::fs::create_dir_all(directory.join("src")).unwrap();
+        Self { directory }
+    }
+
+    fn write(&self, name: &str, contents: &str) {
+        std::fs::write(self.directory.join(name), contents).unwrap();
+    }
+
+    /// The unit Clang reads as `spelled` from the fixture directory.
+    fn declared<'a>(&self, spelled: &str, source: &'a str) -> C11TranslationUnit<'a> {
+        self.declared_from("", spelled, source)
+    }
+
+    /// The unit Clang reads as `spelled` from `working` under the fixture.
+    fn declared_from<'a>(
+        &self,
+        working: &str,
+        spelled: &str,
+        source: &'a str,
+    ) -> C11TranslationUnit<'a> {
+        let directory = self.directory.join(working);
+        std::fs::write(directory.join(spelled), source).unwrap();
+        C11TranslationUnit {
+            source,
+            input: CSourceInput::DeclaredFile {
+                spelled: spelled.to_owned(),
+                directory,
+            },
+            ..C11TranslationUnit::default()
+        }
+    }
+}
+
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.directory);
+    }
+}
+
+/// `_Static_assert` that `call` evaluates to exactly `answer`.
+fn asserts_answer(call: &str, answer: &str) -> String {
+    let mut conditions = answer
+        .bytes()
+        .enumerate()
+        .map(|(index, byte)| format!("{call}[{index}] == {byte}"))
+        .collect::<Vec<_>>();
+    conditions.push(format!("{call}[{}] == 0", answer.len()));
+    format!("_Static_assert({}, \"answer\");\n", conditions.join(" && "))
+}
+
+fn refusal(unit: &C11TranslationUnit<'_>) -> String {
+    match validate_unrestricted_c11(unit) {
+        Err(LegacyCError::UnsupportedInputIdentity(reason)) => reason,
+        other => panic!("expected an input-identity refusal, got {other:?}"),
+    }
+}
+
+#[test]
+fn a_declared_file_answers_builtin_file_with_its_spelled_input() {
+    if !clang_available() {
+        return;
+    }
+    let fixture = Fixture::new("file");
+    let source = format!(
+        "{}const char *where(void) {{ return __builtin_FILE(); }}\n",
+        asserts_answer("__builtin_FILE()", "src/unit.c")
+    );
+    let unit = fixture.declared("src/unit.c", &source);
+    let preprocessed = validate_unrestricted_c11(&unit).unwrap();
+    assert!(preprocessed.contains("__builtin_FILE()"));
+    // The admission read the line-marked stream: one more Clang run than an
+    // ordinary unit's plain preprocessing.
+    let prepared = prepare_translation_unit(&unit);
+    assert!(prepared.validation_error().is_none(), "{prepared:?}");
+    let plain = prepared.metrics().plain_preprocessing;
+    assert_eq!(plain.outcome, PreparationStageOutcome::Succeeded);
+    assert_eq!(plain.clang_invocations, 2);
+
+    // The same unit asserting the standard-input answer is rejected by the
+    // syntax phase: the frontend no longer answers `<stdin>`.
+    let stdin_answer = format!(
+        "{}const char *where(void) {{ return __builtin_FILE(); }}\n",
+        asserts_answer("__builtin_FILE()", "<stdin>")
+    );
+    let unit = fixture.declared("src/unit.c", &stdin_answer);
+    assert!(matches!(
+        validate_unrestricted_c11(&unit),
+        Err(LegacyCError::ProductionParserRejected(_))
+    ));
+}
+
+#[test]
+fn the_typed_ast_phase_folds_the_spelled_answer() {
+    if !clang_available() {
+        return;
+    }
+    let fixture = Fixture::new("ast");
+    // `src/unit.c` has 10 characters; `<stdin>` has 7.
+    let source = "char probe[__builtin_strlen(__builtin_FILE()) + 1];\n";
+    let unit = fixture.declared("src/unit.c", source);
+    let preprocessed = validate_unrestricted_c11(&unit).unwrap();
+    let ast = crate::typed_c_ast::translation_unit_ast(&preprocessed, &unit).unwrap();
+    let text = ast.to_string();
+    assert!(text.contains("\"char[11]\""), "{text}");
+    assert!(!text.contains("\"char[8]\""), "{text}");
+}
+
+#[test]
+fn builtin_file_name_answers_a_bare_spelling_and_refuses_a_directory() {
+    if !clang_available() {
+        return;
+    }
+    let fixture = Fixture::new("name");
+    let source = format!(
+        "{}const char *name(void) {{ return __builtin_FILE_NAME(); }}\n",
+        asserts_answer("__builtin_FILE_NAME()", "unit.c")
+    );
+    // Spelled `unit.c` from the `src` directory: the last component is the
+    // whole spelling, so the mapped answer is the direct one.
+    let unit = fixture.declared_from("src", "unit.c", &source);
+    validate_unrestricted_c11(&unit).unwrap();
+    // Spelled `src/unit.c`: the direct answer is `unit.c`, the mapped one
+    // would be `src/unit.c`, so the unit is refused before any phase runs.
+    let unit = fixture.declared("src/unit.c", &source);
+    let reason = refusal(&unit);
+    assert!(reason.contains("__builtin_FILE_NAME"), "{reason}");
+    assert!(reason.contains("directory part"), "{reason}");
+}
+
+#[test]
+fn an_occurrence_presumed_in_a_header_is_refused() {
+    if !clang_available() {
+        return;
+    }
+    let fixture = Fixture::new("header");
+    fixture.write(
+        "src/h.h",
+        "static inline const char *in_header(void) { return __builtin_FILE(); }\n",
+    );
+    let unit = fixture.declared("src/unit.c", "#include \"h.h\"\nint unit;\n");
+    let reason = refusal(&unit);
+    assert!(reason.contains("__builtin_FILE"), "{reason}");
+    assert!(reason.contains("other than the declared input"), "{reason}");
+
+    // A macro defined in the header but expanded in the unit is presumed in
+    // the unit, as the direct compile presumes it.
+    fixture.write("src/m.h", "#define HERE __builtin_FILE()\n");
+    let source = format!(
+        "#include \"m.h\"\n{}const char *here(void) {{ return HERE; }}\n",
+        asserts_answer("HERE", "src/unit.c")
+    );
+    let unit = fixture.declared("src/unit.c", &source);
+    validate_unrestricted_c11(&unit).unwrap();
+}
+
+#[test]
+fn a_line_rename_is_refused_and_a_renumbering_is_not() {
+    if !clang_available() {
+        return;
+    }
+    let fixture = Fixture::new("line");
+    let renamed = "#line 40 \"other.c\"\nconst char *f(void) { return __builtin_FILE(); }\n";
+    let reason = refusal(&fixture.declared("src/unit.c", renamed));
+    assert!(reason.contains("`#line` rename"), "{reason}");
+    let renumbered = format!(
+        "#line 40\n{}const char *f(void) {{ return __builtin_FILE(); }}\n",
+        asserts_answer("__builtin_FILE()", "src/unit.c")
+    );
+    validate_unrestricted_c11(&fixture.declared("src/unit.c", &renumbered)).unwrap();
+}
+
+#[test]
+fn a_macro_made_marker_cannot_relabel_a_header_occurrence() {
+    if !clang_available() {
+        return;
+    }
+    let fixture = Fixture::new("forge");
+    // The header forges a marker naming the unit. In the line-marked stream
+    // the forgery lands where a reader might take it as a marker; in the
+    // analysed `-E -P` text it is a stray `#`, and the unit is refused.
+    fixture.write(
+        "src/f.h",
+        "#define HASH #\n#define FORGE HASH 1 \"src/unit.c\"\nFORGE\n\
+         static inline const char *forged(void) { return __builtin_FILE(); }\n",
+    );
+    let reason = refusal(&fixture.declared("src/unit.c", "#include \"f.h\"\nint unit;\n"));
+    assert!(reason.contains("macro-made `#`"), "{reason}");
+}
+
+#[test]
+fn a_stdin_transported_unit_is_refused_and_the_pinned_route_is_unchanged() {
+    if !clang_available() {
+        return;
+    }
+    let source = "const char *where(void) { return __builtin_FILE(); }\n";
+    let anonymous = C11TranslationUnit {
+        source,
+        input: CSourceInput::AnonymousText,
+        ..C11TranslationUnit::default()
+    };
+    let reason = refusal(&anonymous);
+    assert!(reason.contains("__builtin_FILE"), "{reason}");
+    assert!(reason.contains("standard input"), "{reason}");
+    // The pinned Cycle 19 compatibility route keeps its declared exemption
+    // (constraint 11), with no extra Clang run.
+    let historical = C11TranslationUnit {
+        source,
+        input: CSourceInput::HistoricalStdin,
+        ..C11TranslationUnit::default()
+    };
+    validate_unrestricted_c11(&historical).unwrap();
+    let prepared = prepare_translation_unit(&historical);
+    assert_eq!(prepared.metrics().plain_preprocessing.clang_invocations, 1);
+}
+
+#[test]
+fn an_ordinary_declared_unit_spends_no_extra_clang_run() {
+    if !clang_available() {
+        return;
+    }
+    let fixture = Fixture::new("plain");
+    let unit = fixture.declared("src/unit.c", "int plain(void) { return 0; }\n");
+    let prepared = prepare_translation_unit(&unit);
+    assert!(prepared.validation_error().is_none());
+    assert_eq!(prepared.metrics().plain_preprocessing.clang_invocations, 1);
+}

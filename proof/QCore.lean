@@ -663,6 +663,7 @@ import QCore.SourceContractGate
 import QCore.SourceCoordinate
 import QCore.SourceEnumeration
 import QCore.SourceExtensions
+import QCore.SourceLocationBuiltins
 import QCore.SourceLoop
 import QCore.SourceProfileWitness
 import QCore.SourceRecord
@@ -809,6 +810,7 @@ import QCore.Vectors.ScalarNoOpAliasReadVectors
 import QCore.Vectors.ScalarRouteBranchPruningVectors
 import QCore.Vectors.ScalarStatementFormsVectors
 import QCore.Vectors.SourceContractGateVectors
+import QCore.Vectors.SourceLocationBuiltinsVectors
 import QCore.Vectors.SourceReviewForIncrementOrderVectors
 import QCore.Vectors.SourceReviewObservationsVectors
 import QCore.Vectors.SourceReviewStatusWitnessVectors
