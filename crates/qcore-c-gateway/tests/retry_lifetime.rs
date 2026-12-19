@@ -244,13 +244,20 @@ fn analyse(body: &str, entry: &str) -> LegacyProgramSummary {
 /// Card FQ-67 (verdict-lock migration): report every analysed row to the
 /// replay running on this thread (`verdict_lock_matches`), one case per
 /// function in name order. Outside a replay this is a no-op.
+///
+/// Card FIX-WINDOWS-CI: the fixtures state `size_t` in the host's spelling
+/// (`host_abi::size_t_declaration!`), because this route's lexical ABI reader
+/// does not expand `__SIZE_TYPE__`. The locked `source_sha256` is of the text
+/// with that one line in its LP64 spelling, so one lock holds on both models;
+/// on an LP64 host the text is the analysed text unchanged.
 fn record(source: &str, summary: &LegacyProgramSummary) {
+    let locked = lp64_locked_text(source);
     for (name, row) in &summary.functions {
         let mut keys = kinds(row);
         keys.sort();
         keys.dedup();
         verdict_lock::record_running_case(
-            &format!("// function: {name}\n{source}"),
+            &format!("// function: {name}\n{locked}"),
             match row.status {
                 AnalysisStatus::Safe => "Safe",
                 AnalysisStatus::Unsafe => "Unsafe",
@@ -260,6 +267,42 @@ fn record(source: &str, summary: &LegacyProgramSummary) {
         );
     }
 }
+
+/// The LP64 spelling of the host `size_t` declaration the fixtures carry,
+/// hashed only, never analysed off LP64. llp64-scan: allow
+const LP64_SIZE_T_DECLARATION: &str = "typedef unsigned long size_t;\n";
+
+/// `source` with the host's `size_t` declaration in its LP64 spelling.
+fn lp64_locked_text(source: &str) -> String {
+    locked_text_under(source, host_abi::size_t_declaration!())
+}
+
+/// `source`, whose `size_t` is declared as `declaration`, with that line in
+/// its LP64 spelling.
+fn locked_text_under(source: &str, declaration: &str) -> String {
+    source.replace(declaration, LP64_SIZE_T_DECLARATION)
+}
+
+#[test]
+fn the_locked_text_does_not_depend_on_the_memory_model() {
+    // Card FIX-WINDOWS-CI: the same fixture under LP64 and under LLP64
+    // (the spelling `host_abi::size_t_declaration!` takes on 64-bit Windows)
+    // locks one text on every host, and the LP64 text is locked unchanged.
+    let rest = &PRELUDE[HOST_DECLARATION_LEN..];
+    let fixture = |declaration: &str| format!("{declaration}{rest}");
+    let lp64 = fixture(LP64_SIZE_T_DECLARATION);
+    let llp64 = fixture("typedef unsigned long long size_t;\n");
+    assert_ne!(lp64, llp64);
+    assert_eq!(locked_text_under(&lp64, LP64_SIZE_T_DECLARATION), lp64);
+    assert_eq!(
+        locked_text_under(&llp64, "typedef unsigned long long size_t;\n"),
+        lp64
+    );
+    assert_eq!(lp64_locked_text(PRELUDE), lp64);
+}
+
+/// The length of the host `size_t` line that starts `PRELUDE`.
+const HOST_DECLARATION_LEN: usize = host_abi::size_t_declaration!().len();
 
 fn function<'a>(summary: &'a LegacyProgramSummary, name: &str) -> &'a LegacyFunctionSummary {
     summary
