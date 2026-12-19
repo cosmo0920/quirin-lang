@@ -1,0 +1,9 @@
+#import std.concurrency; fn main() -> unit {
+thread scope s {
+let x = protected 4;
+let y = protected 4;
+let a = mutex guards x;
+let b = mutex guards y;
+with lock a as ga { with lock b as gb { } }
+}
+}
