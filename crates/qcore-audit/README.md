@@ -145,6 +145,14 @@ the release binary and use
 output directory and `--inputs-root` when the inputs are held by another
 checkout. The runner records the command, binary digest, environment and exit.
 
+A source file the database records under several configurations (working
+directory and complete command) is analysed only under the one its entry in
+`contract/profiles/fluent-bit/pinned-configurations.json` selects by
+object-output prefix, and is refused otherwise (card CONF-07); an unused
+declaration refuses the run. The one declared file is `src/flb_input_chunk.c`
+(`fluent-bit-static`), and the run log names it with a `declared
+configuration:` line.
+
 With `--checkpoint-dir D` (card CORPUS-GROUP-CHECKPOINTS) every library group
 of every phase the replay runs (`first`, `refuted`, `imported`) is sealed into
 `D/<library>.<phase>.qo` as soon as the group completes, and `--resume` reuses

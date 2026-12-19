@@ -1,0 +1,25 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "CONF-07",
+ "base": "0a17d0991",
+ "measured_tip": "27a75ca8b",
+ "increment_paragraph": "**CONF-07 / CONF-PINNED-ROUTE-CONFIGURATION** ([report](../../reports/conf-07-conf-pinned-route-configuration/README.md)): the pinned Cycle 19 route no longer keeps the first compile record of a multi-configuration file. Each selection settles its records first (`crates/qcore-audit/src/pinned_route/configurations.rs`): a file with one configuration keeps what its mode kept, and a file with several is analysed only under the configuration its declaration in `contract/profiles/fluent-bit/pinned-configurations.json` selects by object-output prefix, refused when undeclared, unmatched or ambiguous; an unused declaration refuses the run and a multi-configuration Monkey unit is refused before any audit. The one production case, `src/flb_input_chunk.c` (`fluent-bit-static`/`fluent-bit-shared`), declares `fluent-bit-static`, the record the Cycle 19 evidence analysed, so the re-measured 185-unit artifacts keep every row, verdict and count of the base (only build and checkout-path digests differ), and an undeclared production run refuses. The Lean model `QCore.PinnedConfigurationSelection` proves a choice is made only for a unique admissible configuration and never depends on database order (`choose_eq_some_iff`, `choose_perm`), bound to the Rust decision by eight decision vectors.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "CONF-PINNED-ROUTE-CONFIGURATION",
+   "operation": "retire",
+   "why": "DISCHARGED by CONF-07: pinned_route.rs settles every selection (TopLevel, Recursive, Exact, Monkey) through pinned_route/configurations.rs before merging, so a multi-configuration unit is analysed only under its declared configuration (contract/profiles/fluent-bit/pinned-configurations.json, src/flb_input_chunk.c -> fluent-bit-static) and refused otherwise, like the configured routes; QCore.PinnedConfigurationSelection (selects_iff, choose_eq_some_iff, choose_perm, undeclared_two_configurations_refuse) bound by tests/vectors/pinned_configuration_selection.vectors.json. The pinned 185-unit artifacts were re-measured at base and tip under invariant 3 with the comparison archived (185 units and 4834 functions row-identical; only build and checkout-path digests differ), and an undeclared production control refuses. R10/W05 sentence edits are listed in the report's row edits.",
+   "source": "docs/reports/conf-07-conf-pinned-route-configuration/README.md"
+  },
+  {
+   "id": "CONF-PINNED-ROUTE-CONFIGURATION-RECORD",
+   "operation": "register",
+   "title": "Pinned artifacts do not record the declared configuration they analysed",
+   "text": "Rows R10, W05. Registered by CONF-07. The pinned route now analyses src/flb_input_chunk.c only under its declared fluent-bit-static configuration, but the archived artifacts name that choice only through the profile's pinned-configurations.json (digested into the checkpoint identity) and the run log's `declared configuration:` line; pinned rows carry no CompileTaskIdentity and the assumptions record does not list the declarations used. DISCHARGE: the pinned report's assumptions (or each affected row) record every declaration a selection used (file, object prefix, the selected record's command digest), as a deliberate re-pin with the diff archived under invariant 3.",
+   "source": "docs/reports/conf-07-conf-pinned-route-configuration/README.md",
+   "recorded_by": "CONF-07"
+  }
+ ],
+ "profiles": []
+}
