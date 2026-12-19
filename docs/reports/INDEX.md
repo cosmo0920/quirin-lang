@@ -744,6 +744,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fix-win-ucrt-gate](fix-win-ucrt-gate/README.md) | FIX-WIN-UCRT-GATE: the standing gate at base 243d6bb1b |
 
+| [fix-windows-ci](fix-windows-ci/README.md) | FIX-WINDOWS-CI: three Windows-only test failures on main since `243d6bb1b` |
+
 | [fl-01-w48-bottom-up-residual-plan](fl-01-w48-bottom-up-residual-plan/README.md) | FL-01: string-keyed removed-selection frames (W48-BOTTOM-UP-RESIDUAL-PLAN, first slice) |
 
 | [fl-02-cg16-bounds-contract-transport](fl-02-cg16-bounds-contract-transport/README.md) | FL-02: bounds checkpoint transport and G05a inclusion (CG16-BOUNDS-CONTRACT-TRANSPORT) |
