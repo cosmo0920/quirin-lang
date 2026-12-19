@@ -159,4 +159,63 @@ theorem substituted_claim_rejects
     have yes : claimMatches claim = true := by simpa [claimMatches] using checked
     simp [mismatch] at yes
 
+/-! CONF-09: a replay inventory is bound to the task it was derived with.
+
+Natural numbers abstract the Rust `Obligation` records. `derived` is the
+capability's obligation list stored beside the inventory at derivation time;
+`presented` is the list carried by the task the checker is handed;
+`recomputed` says every unkeyed identifier is still the one the presented task's
+own identity computes. `check` abstracts the capability's own replay (the
+chunk-lifecycle schedule replay, or `replay` below for observations). -/
+
+def boundCheck (derived presented : List Nat) (recomputed check : Bool) : Bool :=
+  decide (presented = derived) && recomputed && check
+
+theorem bound_check_has_the_derived_obligations
+    (derived presented : List Nat) (recomputed check : Bool)
+    (accepted : boundCheck derived presented recomputed check = true) :
+    presented = derived := by
+  simp [boundCheck] at accepted
+  exact accepted.1.1
+
+theorem bound_check_has_recomputed_identifiers
+    (derived presented : List Nat) (recomputed check : Bool)
+    (accepted : boundCheck derived presented recomputed check = true) :
+    recomputed = true := by
+  simp [boundCheck] at accepted
+  exact accepted.1.2
+
+theorem bound_check_refines_the_replay
+    (derived presented : List Nat) (recomputed check : Bool)
+    (accepted : boundCheck derived presented recomputed check = true) :
+    check = true := by
+  simp [boundCheck] at accepted
+  exact accepted.2
+
+theorem mispaired_task_rejects
+    (derived presented : List Nat) (recomputed check : Bool)
+    (mispaired : presented ≠ derived) :
+    boundCheck derived presented recomputed check = false := by
+  simp [boundCheck, mispaired]
+
+theorem refiled_task_rejects
+    (derived presented : List Nat) (check : Bool) :
+    boundCheck derived presented false check = false := by
+  simp [boundCheck]
+
+/-- The observation instance: binding is checked before, and in addition to,
+the observed-run replay, so every earlier acceptance theorem still applies. -/
+def boundReplay (derived presented : List Nat) (recomputed : Bool) (task : Task)
+    (records : List Observation) : Bool :=
+  boundCheck derived presented recomputed (replay task records)
+
+theorem bound_replay_keeps_the_replay_guarantees
+    (derived presented : List Nat) (recomputed : Bool) (task : Task)
+    (records : List Observation)
+    (accepted : boundReplay derived presented recomputed task records = true) :
+    presented = derived ∧ task.complete = true ∧ task.requiredHooks ≠ [] := by
+  have replayed := bound_check_refines_the_replay _ _ _ _ accepted
+  exact ⟨bound_check_has_the_derived_obligations _ _ _ _ accepted,
+    accepted_has_complete_nonempty_inventory task records replayed⟩
+
 end QCore.VerifierEvidenceV2

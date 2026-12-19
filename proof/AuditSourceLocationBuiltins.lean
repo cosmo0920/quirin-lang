@@ -1,0 +1,33 @@
+-- SPDX-License-Identifier: Apache-2.0
+--
+-- Licensed under the Apache License, Version 2.0 (the "License");
+-- you may not use this file except in compliance with the License.
+-- You may obtain a copy of the License at
+--
+--     http://www.apache.org/licenses/LICENSE-2.0
+--
+-- Unless required by applicable law or agreed to in writing, software
+-- distributed under the License is distributed on an "AS IS" BASIS,
+-- WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+-- See the License for the specific language governing permissions and
+-- limitations under the License.
+
+import QCore.SourceLocationBuiltins
+import QCore.Vectors.SourceLocationBuiltinsVectors
+
+-- Card `CONF-08` (`CONF-GATEWAY-FILE-TRANSPORT`): `__builtin_FILE` and
+-- `__builtin_FILE_NAME` answered from the compile-task identity. Model of
+-- `qcore_c_gateway::legacy_c::source_location`; the decision is bound to Rust
+-- by `crates/qcore-c-gateway/tests/vectors/source_location_builtins.vectors.json`.
+
+#print axioms QCore.SourceLocationBuiltins.unmapped_file_is_wrong
+#print axioms QCore.SourceLocationBuiltins.mapped_answer_is_spelled
+#print axioms QCore.SourceLocationBuiltins.last_component_of_bare
+#print axioms QCore.SourceLocationBuiltins.answered_agrees_with_direct
+#print axioms QCore.SourceLocationBuiltins.presumed_elsewhere_is_refused
+#print axioms QCore.SourceLocationBuiltins.anonymous_text_is_refused
+#print axioms QCore.SourceLocationBuiltins.answered_requires_every_check
+#print axioms QCore.SourceLocationBuiltins.declared_file_admits_only_when_answered
+#print axioms QCore.SourceLocationBuiltins.historical_exemption_only_on_historical
+#print axioms QCore.Vectors.SourceLocationBuiltinsVectors.decide_vectors_hold
+#print axioms QCore.Vectors.SourceLocationBuiltinsVectors.decide_vectors_count

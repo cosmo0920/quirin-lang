@@ -53,6 +53,11 @@ pub use location::{
 #[path = "legacy_preparation.rs"]
 mod preparation;
 
+// Card CONF-08: `__builtin_FILE`/`__builtin_FILE_NAME` answered from the
+// compile-task identity.
+#[path = "legacy_source_location.rs"]
+pub(crate) mod source_location;
+
 pub use preparation::{
     PreparationMetrics, PreparationStageMetrics, PreparationStageOutcome, PreparedTranslationUnit,
     prepare_translation_unit,
@@ -1942,13 +1947,17 @@ impl CSourceInput {
         matches!(self, Self::AnonymousText)
     }
 
-    /// Whether the transport must reject deferred source-location builtins.
+    /// Whether the transport must reject deferred source-location builtins
+    /// outright.
     ///
     /// These survive preprocessing and are resolved by the frontend, which the
-    /// gateway always feeds preprocessed text through standard input. Only the
-    /// pinned historical route keeps its previous silent behavior.
+    /// gateway feeds preprocessed text through standard input. An anonymous
+    /// text has no file to answer with. A declared file is answered from its
+    /// spelled input and admitted occurrence by occurrence
+    /// ([`source_location::admit_source_location_builtins`], card CONF-08);
+    /// the pinned historical route keeps its declared exemption.
     fn rejects_source_location_builtins(&self) -> bool {
-        !matches!(self, Self::HistoricalStdin)
+        matches!(self, Self::AnonymousText)
     }
 }
 
@@ -2182,6 +2191,11 @@ impl C11TranslationUnit<'_> {
                 flag.append_to(command);
             }
         }
+        // Card CONF-08: a declared file's frontend answers a deferred
+        // source-location builtin with its spelled input, not `<stdin>`.
+        if let Some(flag) = source_location::frontend_source_location_flag(&self.input) {
+            command.arg(flag);
+        }
     }
 
     /// Append the primary input for the phase that reads the original source,
@@ -2295,7 +2309,8 @@ fn reject_filename_sensitive_constructs(
             }
             let name = &preprocessed[start..cursor];
             // These survive preprocessing and are answered by the frontend,
-            // which always reads preprocessed text from standard input here.
+            // which reads preprocessed text from standard input here; an
+            // anonymous text has no file for it to answer with.
             if input.rejects_source_location_builtins()
                 && matches!(name, "__builtin_FILE" | "__builtin_FILE_NAME")
             {

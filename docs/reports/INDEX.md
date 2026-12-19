@@ -335,7 +335,17 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [conf-05-conf-q020-q021-split](conf-05-conf-q020-q021-split/README.md) | CONF-05 — One code for an unenforced source contract on every route |
 
+| [conf-06-conf-diagnostic-goldens-open-codes](conf-06-conf-diagnostic-goldens-open-codes/README.md) | CONF-06 / CONF-DIAGNOSTIC-GOLDENS-OPEN-CODES: no open code left in the diagnostic-golden ledger |
+
+| [conf-08-conf-gateway-file-transport](conf-08-conf-gateway-file-transport/README.md) | CONF-08: `__builtin_FILE` answered from the compile-task identity |
+
+| [conf-09-conf-obligation-audits](conf-09-conf-obligation-audits/README.md) | CONF-09: the remaining E01/E02 capability audits |
+
+| [conf-10-mutex-share-cross-task-buffer](conf-10-mutex-share-cross-task-buffer/README.md) | CONF-10: the task route's Buffer under a checked mutex, both ledgers on one trace |
+
 | [conf1-integration](conf1-integration/README.md) | CONF1-INTEGRATION: CONF-04, CONF-05, CONF-03, CONF-02, CONF-01 and FIX-WIN-UCRT-GATE |
+
+| [conf2-integration](conf2-integration/README.md) | CONF2-INTEGRATION: CONF-09, CONF-10, CONF-08 and CONF-06 |
 
 | [configured-route-plugin-bindings](archive/language-and-tooling/configured-route-plugin-bindings/README.md) | CONFIGURED-ROUTE-PLUGIN-BINDINGS |
 

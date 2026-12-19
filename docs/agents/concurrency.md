@@ -167,6 +167,23 @@ read. Rule numbers and anchors are stable; backticked paths are repository-relat
     is empty for *every* kind, independent of the only-pair property) while
     arm D does rest on that property. `mutex-share-cross`,
     `mutex-share-cross-arms`, `sweep-blind-spots`.
+    **Appended, card CONF-10 (it amends nothing above).** The task route's
+    `own<Buffer>` now has a mutex **at the model level**:
+    `qcore_core::task_mutex_share` hands one composed trace to the unedited
+    `ScopedTaskLedger` and the unedited mutex checker, and decides by four
+    refusing composition rules what neither sees — the share gate (live
+    generation, over this Buffer, creator holds custody), the reach gate (a
+    non-custodian reaches only through a share its own creation declared),
+    the release gate (no drop of the Buffer and no destruction of its
+    generation while a share is outstanding, spawn..join) and activity and
+    completion. Two of them are measured load-bearing: each refuses a trace
+    the mutex checker alone admits. Do not move the custodian's reach out of
+    the ledger, and do not let the release gate defer to the mutex checker's
+    happens-before order: the gate pins custody for **every** interleaving,
+    where the checker sees one (`QCore.TaskMutexShare.theLenderKeepsCustodyWhileShared`).
+    `MUTEX_SHARING_GAP` still reads `false` and the judgment still refuses
+    `(OwnedBuffer, ShareUnderMutex)`: no source text reaches the composition
+    (`MUTEX-SHARE-CROSS-TASK-BUFFER-SOURCE`). `conf-10-mutex-share-cross-task-buffer`.
 <!-- preserved:constraint-15o:end -->
 
 <a id="constraint-27"></a>

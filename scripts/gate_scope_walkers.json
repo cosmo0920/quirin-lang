@@ -984,6 +984,22 @@
     "crates/qcore-verification/src/**/*.rs"
    ],
    "why": "the CONF-DIAGNOSTIC-GOLDENS emission census: tracked_files of the crate's src tree, filtered to .rs, scanned for \"Qnnn\" literals outside inline #[cfg(test)] modules"
+  },
+  {
+   "source": "crates/qcore-audit/tests/unit_result_checker_gate.rs",
+   "literal": "contract/profiles/cmetrics-counter",
+   "reads": [
+    "contract/profiles/cmetrics-counter/**"
+   ],
+   "why": "its units load the profile directory through load_profile_directory, so a new file there can change what they see: the whole directory"
+  },
+  {
+   "source": "crates/qcore-verification/tests/unit_result_audit.rs",
+   "literal": "contract/profiles/cmetrics-counter",
+   "reads": [
+    "contract/profiles/cmetrics-counter/**"
+   ],
+   "why": "its units load the profile directory through load_profile_directory, so a new file there can change what they see: the whole directory"
   }
  ],
  "expansions": [

@@ -1,0 +1,21 @@
+
+running 4 tests
+. 1/4
+every_table_code_and_route_is_golden_or_named_as_exempt --- FAILED
+..
+failures:
+
+---- every_table_code_and_route_is_golden_or_named_as_exempt stdout ----
+
+thread 'every_table_code_and_route_is_golden_or_named_as_exempt' (1746287) panicked at compiler/tests/diagnostic_goldens.rs:713:17:
+Q307: no model test `crates/qcore-core/tests/unit/error_region.rs::open_catch`
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    every_table_code_and_route_is_golden_or_named_as_exempt
+
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.46s
+
+error: test failed, to rerun pass `-p qcore-compiler --test diagnostic_goldens`
+exit 101

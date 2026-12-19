@@ -29,7 +29,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use qcore_schemas::obligation::{
-    ChunkEntityRef, ObligationProperty, ObligationScope, ObligationSubject, TaskBounds,
+    ChunkEntityRef, Obligation, ObligationProperty, ObligationScope, ObligationSubject, TaskBounds,
     VerificationTask,
 };
 use qcore_schemas::plugin::VerifierCapability;
@@ -42,6 +42,34 @@ use crate::chunk_lifecycle::{
 };
 use crate::obligation_derivation::{LifecycleInventory, ObservationInventory};
 use crate::verifier_plugin::WitnessChecker;
+
+/// CONF-09 refusal text: the replay inventory and the task were not derived
+/// together.
+pub const TASK_NOT_DERIVED_WITH_INVENTORY: &str =
+    "the verification task is not the task this replay inventory was derived with";
+
+/// A task is replayable against an inventory only when its obligations for the
+/// capability are exactly those derived with that inventory, and each
+/// identifier is still the one the presented task's own identity computes (so
+/// a task re-filed under another unit, build or profile is refused even when
+/// it carries the derived obligations verbatim). The provider-keyed coverage
+/// identifier (E03-B3) cannot be recomputed from the task alone; it is bound by
+/// the equality with the derived set. An empty set is left to each checker's
+/// own empty-inventory refusal.
+fn task_matches_inventory(
+    task: &VerificationTask,
+    capability: VerifierCapability,
+    derived: &[Obligation],
+) -> bool {
+    task.obligations_for(capability)
+        .into_iter()
+        .eq(derived.iter())
+        && derived.iter().all(|obligation| {
+            obligation.property == ObligationProperty::ObservationCoverageComplete
+                || obligation.obligation_id
+                    == task.obligation_id(capability, obligation.property, &obligation.subject)
+        })
+}
 
 // ---------------------------------------------------------------------------
 // Chunk lifecycle (design §2.3)
@@ -177,6 +205,17 @@ impl WitnessChecker for ChunkLifecycleReplay<'_> {
                 witness.kind()
             ));
         };
+        // CONF-09: the task must be the one derived with this inventory. Two
+        // units can derive the same entity obligations while only one of them
+        // closes what it opens; replaying one unit's schedule against the
+        // other's task would discharge obligations its own source never meets.
+        if !task_matches_inventory(
+            task,
+            VerifierCapability::ChunkLifecycle,
+            &self.inventory.obligations,
+        ) {
+            return Err(TASK_NOT_DERIVED_WITH_INVENTORY.into());
+        }
         // The inventory is core-derived; a duplicate site in it would make the
         // completeness denominator ambiguous, so refuse rather than guess.
         let mut sites = BTreeMap::<&SourceSite, usize>::new();
@@ -325,6 +364,16 @@ impl WitnessChecker for ContractObservationReplay<'_> {
                 witness.kind()
             ));
         };
+        // CONF-09: the task must be the one derived with this inventory, so a
+        // coverage claim keyed by another provider or another hook denominator
+        // (E03-B3) is never discharged by this inventory's replay.
+        if !task_matches_inventory(
+            task,
+            VerifierCapability::ObservationHooks,
+            &self.inventory.obligations,
+        ) {
+            return Err(TASK_NOT_DERIVED_WITH_INVENTORY.into());
+        }
         // This checker establishes conditional agreement for recorded runs.
         // Reject caller-built tasks that omit/refuse that assumption or relabel
         // the resulting obligations as an unbounded source-safety claim.

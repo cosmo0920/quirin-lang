@@ -1,0 +1,33 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "CONF-08",
+  "base": "0a17d0991",
+  "measured_tip": "7a7da0b28",
+  "increment_paragraph": "**CONF-08 (CONF-GATEWAY-FILE-TRANSPORT, 2026-12-19).** The [card](../../reports/conf-08-conf-gateway-file-transport/README.md) answers a declared-file unit's `__builtin_FILE`/`__builtin_FILE_NAME` from its spelled input instead of refusing every such unit. The syntax and typed-AST phases still read the authoritative `-E -P` text from standard input (digest and pinned identities unchanged), and `append_frontend_flags` now gives a `DeclaredFile` unit's frontend phases `-fmacro-prefix-map=<stdin>=<spelled>`; `preprocess_plain` admits an occurrence only through `legacy_c::source_location::decide`, which reads the unit's line-marked stream: every occurrence presumed in the spelled input, the same occurrence sequence in both streams, no macro-made `#` in the `-E -P` text (a forged marker), and no `__builtin_FILE_NAME` against a spelling with a directory part (Clang remaps after taking the last component of `<stdin>`). Anonymous text still refuses and `HistoricalStdin` keeps its exemption (constraint 11); rule 11ab is new. `QCore.SourceLocationBuiltins` proves `answered_agrees_with_direct` and eight more theorems, bound by 17 decision-vector rows. Clang controls carry `_Static_assert`s spelling the direct answer character by character; the typed AST folds `char[11]` for `src/unit.c` (stdin: `char[8]`). Two pinned tests move by design: compile_options' declared unit is now admitted, and configured_cli's unit stays Unknown on the resource route's SourceLocExpr boundary rather than the input-identity refusal. No production verdict is predicted to move (no tracked record holds the old refusal; the pinned Fluent Bit and libevent sources hold no occurrence). Remainders: CONF-GATEWAY-FILE-TRANSPORT-MARKED-FRONTEND (header or `#line` occurrences, `FILE_NAME` against a directory part) and CONF-GATEWAY-SOURCE-LINE-BUILTINS (`__builtin_LINE`/`__builtin_COLUMN` answered from `-E -P` coordinates on every route, measured).",
+  "status_edits": [],
+  "profiles": [],
+  "ledger": [
+    {
+      "id": "CONF-GATEWAY-FILE-TRANSPORT",
+      "operation": "retire",
+      "source": "docs/reports/conf-08-conf-gateway-file-transport/README.md",
+      "why": "DISCHARGED in its soundly implementable part by CONF-08: a declared file's __builtin_FILE/__builtin_FILE_NAME are answered from the compile-task identity (the spelled input, via -fmacro-prefix-map=<stdin>=<spelled> on every frontend phase that appends the unit's frontend flags) and admitted by legacy_c::source_location::decide only where the line-marked stream presumes every occurrence in that input; QCore.SourceLocationBuiltins.answered_agrees_with_direct, 17 decision-vector rows, Clang controls with character-exact _Static_asserts. A stdin-transported (anonymous) unit is still refused (a_stdin_transported_unit_is_refused_and_the_pinned_route_is_unchanged); compile-task identities are unchanged by construction (the frontend argv is not an identity field). The remainder is CONF-GATEWAY-FILE-TRANSPORT-MARKED-FRONTEND."
+    },
+    {
+      "id": "CONF-GATEWAY-FILE-TRANSPORT-MARKED-FRONTEND",
+      "operation": "register",
+      "source": "docs/reports/conf-08-conf-gateway-file-transport/README.md",
+      "recorded_by": "CONF-08",
+      "title": "Header-borne or #line-renamed __builtin_FILE and __builtin_FILE_NAME against a directory part are still refused, not answered",
+      "text": "Card CONF-08 answers a declared file's __builtin_FILE/__builtin_FILE_NAME through -fmacro-prefix-map=<stdin>=<spelled> while the frontend reads the -E -P text from standard input (rule 11ab). That map cannot answer two shapes, so legacy_c::source_location::decide refuses them: (1) an occurrence the line-marked stream presumes in another file (a header's inline function, a #line rename), because -E -P carries no markers and the map would name the main file; (2) __builtin_FILE_NAME when the spelled input has a directory part, because Clang remaps after taking the last component of <stdin> and answers the whole spelling (measured: spelled src/w.c folds strlen 7, direct 3). Compilation databases usually spell absolute paths, so (2) is the common case. DISCHARGE: the frontend phases read a digest-bound copy that carries the presumed files (the line-marked text, or the -E -P text written under a temporary root mirroring the spelled path with a prefix map back), with the AST and type spellings it changes measured against the pinned corpus, the two refusals lifted only where the answer is proved the direct compile's (extend QCore.SourceLocationBuiltins), and the Clang controls in crates/qcore-c-gateway/tests/unit/legacy_source_location.rs moved from refused to answered."
+    },
+    {
+      "id": "CONF-GATEWAY-SOURCE-LINE-BUILTINS",
+      "operation": "register",
+      "source": "docs/reports/conf-08-conf-gateway-file-transport/README.md",
+      "recorded_by": "CONF-08",
+      "title": "__builtin_LINE and __builtin_COLUMN are answered from -E -P coordinates on every route and never refused",
+      "text": "Found by card CONF-08. The syntax and typed-AST phases read the -E -P text, whose line numbers are not the original file's, and nothing refuses __builtin_LINE/__builtin_COLUMN (reject_filename_sensitive_constructs and source_location scan only the FILE builtins). Measured with Clang 21.1.8: a unit `#include \"h.h\"` + two blank lines + `_Static_assert(__builtin_LINE() == 4, ...)` compiles directly but is rejected through stdin -E -P (`2 == 4`), so the gateway's syntax verdict differs from the direct compile's, and an array bound or constant built from __builtin_LINE() is analysed at a size the program does not have. DISCHARGE: refuse both builtins on every non-historical route (fail-closed, with any pinned verdict that moves re-measured), or answer them from the line-marked coordinates (a frontend that reads the line-marked text) with Lean parity and Clang controls."
+    }
+  ]
+}

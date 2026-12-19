@@ -663,6 +663,7 @@ import QCore.SourceContractGate
 import QCore.SourceCoordinate
 import QCore.SourceEnumeration
 import QCore.SourceExtensions
+import QCore.SourceLocationBuiltins
 import QCore.SourceLoop
 import QCore.SourceProfileWitness
 import QCore.SourceRecord
@@ -696,6 +697,7 @@ import QCore.SymbolicOverlapAdmission
 import QCore.SyncRunFacts
 import QCore.Taint
 import QCore.TaskExecution
+import QCore.TaskMutexShare
 import QCore.TaskRecordCaptures
 import QCore.TaskTraceFailures
 import QCore.TaskTraceFixedOutcomes
@@ -808,6 +810,7 @@ import QCore.Vectors.ScalarNoOpAliasReadVectors
 import QCore.Vectors.ScalarRouteBranchPruningVectors
 import QCore.Vectors.ScalarStatementFormsVectors
 import QCore.Vectors.SourceContractGateVectors
+import QCore.Vectors.SourceLocationBuiltinsVectors
 import QCore.Vectors.SourceReviewForIncrementOrderVectors
 import QCore.Vectors.SourceReviewObservationsVectors
 import QCore.Vectors.SourceReviewStatusWitnessVectors
@@ -815,6 +818,7 @@ import QCore.Vectors.StatementExpressionsVectors
 import QCore.Vectors.StdBufferVectors
 import QCore.Vectors.SubcommandCertificateRouteVectors
 import QCore.Vectors.SwitchConditionalVectors
+import QCore.Vectors.TaskMutexShareVectors
 import QCore.Vectors.TokenStepAdjacencyVectors
 import QCore.Vectors.TypeGroupNestedDeclaratorVectors
 import QCore.Vectors.TypeQueryAndScalarForgetVectors

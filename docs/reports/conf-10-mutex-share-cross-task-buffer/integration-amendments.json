@@ -1,0 +1,25 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "CONF-10",
+ "base": "0a17d0991",
+ "measured_tip": "2d7021cce",
+ "profiles": [],
+ "increment_paragraph": "**CONF-10 (MUTEX-SHARE-CROSS-TASK-BUFFER, first slice)** ([report](../../reports/conf-10-mutex-share-cross-task-buffer/README.md)). The task route's own<Buffer> is shared with a child under a checked mutex at the model level: qcore_core::task_mutex_share hands one composed trace to the unedited ScopedTaskLedger and the unedited CheckedMutexInvariantV1 checker, and four refusing composition rules decide what neither sees (share gate: live generation over this Buffer with the creator's custody; reach gate: a non-custodian reaches only through a declared share; release gate: no drop and no generation destruction while a share is outstanding, spawn..join; activity and completion). Rules 2 and 3 are measured load-bearing, each refusing a trace the mutex checker alone admits. QCore.TaskMutexShare transports MutexShareCross's reach theorem along the positionwise projection and proves theLenderKeepsCustodyWhileShared over the kernel step; the gates are bound by decision vectors; Lean audits +1 (AuditTaskMutexShare.lean). No source spelling, judgment row, verdict, pin or CT stage moves: MUTEX_SHARING_GAP stays false, and the source half is MUTEX-SHARE-CROSS-TASK-BUFFER-SOURCE.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "MUTEX-SHARE-CROSS-TASK-BUFFER",
+   "operation": "amend",
+   "text": "AMENDED (CONF-10, base 0a17d0991): the mutex profile is now composed with ScopedTaskLedger at the MODEL level - qcore_core::task_mutex_share checks one composed trace with both unedited checkers plus four refusing composition rules (share, reach, release gates; activity/completion), QCore.TaskMutexShare (reach theorem transported from MutexShareCross; theLenderKeepsCustodyWhileShared), decision vectors task_mutex_share.vectors.json. So 'ScopedTaskLedger still models no mutex' no longer holds at the model level. The DISCHARGE stated by CONFORMANCE-RECONCILIATION is NOT met: no task-route source module reaches the composition, MUTEX_SHARING_GAP stays false and no CT case carries the shape. What remains is exactly MUTEX-SHARE-CROSS-TASK-BUFFER-SOURCE; retire this entry when that one is discharged.",
+   "source": "docs/reports/conf-10-mutex-share-cross-task-buffer/README.md"
+  },
+  {
+   "id": "MUTEX-SHARE-CROSS-TASK-BUFFER-SOURCE",
+   "operation": "register",
+   "title": "No task-route source text reaches the model-level task/mutex composition; MUTEX_SHARING_GAP stays false",
+   "text": "Card CONF-10 landed qcore_core::task_mutex_share, the model-level composition of the task route's ScopedTaskLedger with CheckedMutexInvariantV1 over one composed trace (QCore.TaskMutexShare). Nothing in the frontend reaches it: source_tasks.rs has no mutex declaration, no with-lock or guard form and no share-under-mutex capture; source_mutex.rs still refuses the task route's spawn/join by name; the transferability judgment still refuses (OwnedBuffer, ShareUnderMutex) naming CountedReadShares, and it carries one sharing protocol per kind and direction, so admitting the pair restructures TransferClass and the Lean theorems theTaskBuffersMutexGapStaysOpen, theMutexProtocolIsReachableForExactlyOneKind and eachProtocolIsRequestedByExactlyOneMode. DISCHARGE: a task-route source spelling (let m = mutex guards b; with lock in task bodies; a share b under m capture with its worker parameter type) whose every CFG path (spawn and allocation failure edges included) lowers to a ComposedEvent trace checked by check_task_mutex_share, keeping its release gate (the mutex checker's quiescence is interleaving-relative, measured by rule_three_refuses_a_release_the_mutex_checker_alone_admits); the judgment's row for the pair with Lean parity; MUTEX_SHARING_GAP.requestable true; and CT46 or a new CT case mapped with the composed shape and a proof leg through QCore.TaskMutexShare.aSharedBufferIsReachableOnlyThroughTheProtocol. Then retire MUTEX-SHARE-CROSS-TASK-BUFFER with it.",
+   "source": "docs/reports/conf-10-mutex-share-cross-task-buffer/README.md",
+   "recorded_by": "CONF-10"
+  }
+ ]
+}

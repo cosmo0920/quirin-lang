@@ -225,6 +225,12 @@ fn preprocess_plain(
         }
         let preprocessed_source = String::from_utf8_lossy(&output.stdout).into_owned();
         reject_filename_sensitive_constructs(&preprocessed_source, &unit.input)?;
+        // Card CONF-08: a declared file's `__builtin_FILE`/`__builtin_FILE_NAME`
+        // are admitted only where the frontend's answer is the direct compile's.
+        let (admitted, marked_spawned) =
+            super::source_location::admit_source_location_builtins(unit, &preprocessed_source);
+        invocations += u8::from(marked_spawned);
+        admitted?;
         Ok(preprocessed_source)
     })();
     let metrics = PreparationStageMetrics {

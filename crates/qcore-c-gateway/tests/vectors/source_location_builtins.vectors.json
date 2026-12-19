@@ -1,0 +1,277 @@
+{
+  "lean_audit": "AuditSourceLocationBuiltins.lean",
+  "lean_module": "QCore.SourceLocationBuiltins",
+  "module": "source_location_builtins",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "struct",
+      "expected_count": 17,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "InputClass",
+          "name": "input"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "occurs"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "forged_marker"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "streams_pair"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "all_presumed_main"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "file_name_occurs"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "spelled_has_directory"
+        }
+      ],
+      "lean_fn": "admission",
+      "lean_input_type": "Facts",
+      "lean_output_type": "Decision",
+      "name": "decide",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "noOccurrence",
+          "id": "declared_no_occurrence",
+          "input": {
+            "all_presumed_main": true,
+            "file_name_occurs": false,
+            "forged_marker": false,
+            "input": "declaredFile",
+            "occurs": false,
+            "spelled_has_directory": false,
+            "streams_pair": true
+          }
+        },
+        {
+          "expected": "noOccurrence",
+          "id": "anonymous_no_occurrence",
+          "input": {
+            "all_presumed_main": false,
+            "file_name_occurs": false,
+            "forged_marker": false,
+            "input": "anonymousText",
+            "occurs": false,
+            "spelled_has_directory": false,
+            "streams_pair": false
+          }
+        },
+        {
+          "expected": "noOccurrence",
+          "id": "historical_no_occurrence",
+          "input": {
+            "all_presumed_main": false,
+            "file_name_occurs": false,
+            "forged_marker": false,
+            "input": "historicalStdin",
+            "occurs": false,
+            "spelled_has_directory": false,
+            "streams_pair": false
+          }
+        },
+        {
+          "expected": "historicalExemption",
+          "id": "historical_exemption",
+          "input": {
+            "all_presumed_main": false,
+            "file_name_occurs": false,
+            "forged_marker": false,
+            "input": "historicalStdin",
+            "occurs": true,
+            "spelled_has_directory": false,
+            "streams_pair": false
+          }
+        },
+        {
+          "expected": "historicalExemption",
+          "id": "historical_exemption_file_name",
+          "input": {
+            "all_presumed_main": false,
+            "file_name_occurs": true,
+            "forged_marker": false,
+            "input": "historicalStdin",
+            "occurs": true,
+            "spelled_has_directory": true,
+            "streams_pair": false
+          }
+        },
+        {
+          "expected": "refusedAnonymousText",
+          "id": "anonymous_refused",
+          "input": {
+            "all_presumed_main": false,
+            "file_name_occurs": false,
+            "forged_marker": false,
+            "input": "anonymousText",
+            "occurs": true,
+            "spelled_has_directory": false,
+            "streams_pair": false
+          }
+        },
+        {
+          "expected": "refusedAnonymousText",
+          "id": "anonymous_refused_even_if_paired",
+          "input": {
+            "all_presumed_main": true,
+            "file_name_occurs": false,
+            "forged_marker": false,
+            "input": "anonymousText",
+            "occurs": true,
+            "spelled_has_directory": false,
+            "streams_pair": true
+          }
+        },
+        {
+          "expected": "answered",
+          "id": "declared_file_answered",
+          "input": {
+            "all_presumed_main": true,
+            "file_name_occurs": false,
+            "forged_marker": false,
+            "input": "declaredFile",
+            "occurs": true,
+            "spelled_has_directory": false,
+            "streams_pair": true
+          }
+        },
+        {
+          "expected": "answered",
+          "id": "declared_file_answered_with_directory",
+          "input": {
+            "all_presumed_main": true,
+            "file_name_occurs": false,
+            "forged_marker": false,
+            "input": "declaredFile",
+            "occurs": true,
+            "spelled_has_directory": true,
+            "streams_pair": true
+          }
+        },
+        {
+          "expected": "answered",
+          "id": "declared_file_name_answered_bare_spelling",
+          "input": {
+            "all_presumed_main": true,
+            "file_name_occurs": true,
+            "forged_marker": false,
+            "input": "declaredFile",
+            "occurs": true,
+            "spelled_has_directory": false,
+            "streams_pair": true
+          }
+        },
+        {
+          "expected": "refusedFileNameWithDirectory",
+          "id": "declared_file_name_with_directory_refused",
+          "input": {
+            "all_presumed_main": true,
+            "file_name_occurs": true,
+            "forged_marker": false,
+            "input": "declaredFile",
+            "occurs": true,
+            "spelled_has_directory": true,
+            "streams_pair": true
+          }
+        },
+        {
+          "expected": "refusedPresumedElsewhere",
+          "id": "declared_presumed_in_header_refused",
+          "input": {
+            "all_presumed_main": false,
+            "file_name_occurs": false,
+            "forged_marker": false,
+            "input": "declaredFile",
+            "occurs": true,
+            "spelled_has_directory": false,
+            "streams_pair": true
+          }
+        },
+        {
+          "expected": "refusedPresumedElsewhere",
+          "id": "declared_line_rename_refused",
+          "input": {
+            "all_presumed_main": false,
+            "file_name_occurs": true,
+            "forged_marker": false,
+            "input": "declaredFile",
+            "occurs": true,
+            "spelled_has_directory": false,
+            "streams_pair": true
+          }
+        },
+        {
+          "expected": "refusedUnpairedStreams",
+          "id": "declared_unpaired_refused",
+          "input": {
+            "all_presumed_main": true,
+            "file_name_occurs": false,
+            "forged_marker": false,
+            "input": "declaredFile",
+            "occurs": true,
+            "spelled_has_directory": false,
+            "streams_pair": false
+          }
+        },
+        {
+          "expected": "refusedUnpairedStreams",
+          "id": "declared_marked_unavailable_refused",
+          "input": {
+            "all_presumed_main": false,
+            "file_name_occurs": false,
+            "forged_marker": false,
+            "input": "declaredFile",
+            "occurs": true,
+            "spelled_has_directory": false,
+            "streams_pair": false
+          }
+        },
+        {
+          "expected": "refusedForgedMarker",
+          "id": "declared_forged_marker_refused",
+          "input": {
+            "all_presumed_main": true,
+            "file_name_occurs": false,
+            "forged_marker": true,
+            "input": "declaredFile",
+            "occurs": true,
+            "spelled_has_directory": false,
+            "streams_pair": true
+          }
+        },
+        {
+          "expected": "refusedForgedMarker",
+          "id": "declared_forged_marker_wins_over_pairing",
+          "input": {
+            "all_presumed_main": false,
+            "file_name_occurs": false,
+            "forged_marker": true,
+            "input": "declaredFile",
+            "occurs": true,
+            "spelled_has_directory": false,
+            "streams_pair": false
+          }
+        }
+      ]
+    }
+  ]
+}

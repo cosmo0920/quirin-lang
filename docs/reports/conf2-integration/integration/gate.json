@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/conf2 (CONF-09, CONF-10, CONF-08, CONF-06). Merged with --no-ff onto main 0a17d0991; conflicts only in generated docs/reports/INDEX.md and README.md (regenerated); no integration commit. Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on fa5ed5b1c (raw record private/conf2-gates/full/gate.json, overall exit 1): Rust 823 units, 11762 passed, 0 failed, 27 ignored; fmt, Clippy, submodules and both reevaluation examples exit 0; Lean 706 audits (704 before: AuditSourceLocationBuiltins and AuditTaskMutexShare added); provider fmt, Clippy, package build/verify-all/verify exit 0; provider tests 237 passed, 0 failed, 1 ignored (83 summaries); Python 938 tests with one failure, test_build_matrix_sections.test_the_derived_facts_are_recomputed_rather_than_carried (the committed matrix's Lean count 704 against 706 on disk), fixed by these records and rerun on the records tip with QUIRIN_LANDING_GATE=1. land.py publish is owed.",
+  "workspace_tests": 11762,
+  "provider_tests": 237,
+  "python_evidence_validator_tests": 938,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate on fa5ed5b1c (base 56f0bf31b): Rust 11762 passed, 0 failed, 27 ignored; providers 237 passed, 0 failed, 1 ignored; Lean 706 audits; Python 938 with the one expected Lean-count failure, fixed by the records commit and rerun on the records tip; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 706
+}

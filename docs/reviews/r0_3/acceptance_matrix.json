@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1141
+  "named_followups": 1142
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -364,7 +364,7 @@
     "docs/reports/w6-completed-child-custody/README.md",
     "docs/reports/w6-reused-address/README.md"
    ],
-   "remaining_boundary": "ScopedOwnedTasksV1 covers original and worker-fresh Buffer results, worker failure cleanup, handler rethrow, completed-child custody and distinct generations on address reuse. T00's finding that no mapped case carries proof or gated sanitized evidence is superseded: every mapped CT case is now case-bound to a Lean theorem over its own artifact (50/50; CTP-1..CTP-8, PR-*, PR2-*), and of the task route's 13 natively executed cases, 4 carry gated sanitized runs (CT03, CT07, CT17, CT49), 5 carry recorded_not_gated transcripts (CT14, CT16, CT20, CT37, CT50) and 4 carry no sanitized evidence (CT01, CT12, CT13, CT15). Read-share loans (CT03), disjoint write leases (CT07), owned error payloads (CT17) and loans across the worker error path (CT16) are mapped. The checked mutex route has its own child tasks (T03-F, MUTEX-SHARE-CROSS) but is not composed with ScopedTaskLedger (MUTEX-SHARE-CROSS-TASK-BUFFER). Still open: source-to-trace and Rust/Lean/native refinement (each proof leg binds one fixture's digest), nested workers (refused: spawned workers must be first-order leaf functions), loops inside task scopes (Q500), general owned graphs, fractional shares beyond CT03's complementary halves, general control flow and arbitrary native schedules.",
+   "remaining_boundary": "ScopedOwnedTasksV1 covers original and worker-fresh Buffer results, worker failure cleanup, handler rethrow, completed-child custody and distinct generations on address reuse. T00's finding that no mapped case carries proof or gated sanitized evidence is superseded: every mapped CT case is now case-bound to a Lean theorem over its own artifact (50/50; CTP-1..CTP-8, PR-*, PR2-*), and of the task route's 13 natively executed cases, 4 carry gated sanitized runs (CT03, CT07, CT17, CT49), 5 carry recorded_not_gated transcripts (CT14, CT16, CT20, CT37, CT50) and 4 carry no sanitized evidence (CT01, CT12, CT13, CT15). Read-share loans (CT03), disjoint write leases (CT07), owned error payloads (CT17) and loans across the worker error path (CT16) are mapped. The checked mutex route has its own child tasks (T03-F, MUTEX-SHARE-CROSS), and since CONF-10 it is composed with ScopedTaskLedger at the model level (qcore_core::task_mutex_share: one trace, both unedited checkers, QCore.TaskMutexShare), but no task-route source text reaches that composition (MUTEX-SHARE-CROSS-TASK-BUFFER-SOURCE). Still open: source-to-trace and Rust/Lean/native refinement (each proof leg binds one fixture's digest), nested workers (refused: spawned workers must be first-order leaf functions), loops inside task scopes (Q500), general owned graphs, fractional shares beyond CT03's complementary halves, general control flow and arbitrary native schedules.",
    "reconciled_2026_12_17": {
     "card": "CONFORMANCE-RECONCILIATION",
     "report": "docs/reports/conformance-reconciliation/README.md",
@@ -420,7 +420,7 @@
    "prior_evidence": [
     "docs/reports/r0-3-concurrency-lifetimes/README.md"
    ],
-   "remaining_boundary": "The checked profile discharges GuardFootprintAuthority and SynchronizedCustodyEdges only inside CheckedMutexInvariantV1. TrustedExplicitTrace still issues both premises and is unchanged. DeclaredFootprintShape and InvariantPredicateDeclared remain premises, and the pointwise-atom refinement of the abstract authority total is a premise, not a theorem. Source lowering exists (T03 source.mutex.guard.v1, T03-F, T03-GUARD-JOIN, MUTEX-SHARE-CROSS), all eleven mutex CT cases (CT26-CT34, CT46, CT48) are mapped and case-bound to Lean proofs (CTP-3), and CT26, CT34 (on its control) and CT46 carry gated sanitized native runs. Still open: no deadlock freedom (CT33's opt-in rank discipline orders locks and is not a deadlock-freedom proof), condition variables, rwlocks and try/timed locks are refused by this profile (UnsupportedSynchronization), no composition with the scoped-task ledger (MUTEX-SHARE-CROSS-TASK-BUFFER), no contention evidence (the checked trace is a total order), T03-GUARD-JOIN-O's residuals, no source/Rust/native refinement, no promotion.",
+   "remaining_boundary": "The checked profile discharges GuardFootprintAuthority and SynchronizedCustodyEdges only inside CheckedMutexInvariantV1. TrustedExplicitTrace still issues both premises and is unchanged. DeclaredFootprintShape and InvariantPredicateDeclared remain premises, and the pointwise-atom refinement of the abstract authority total is a premise, not a theorem. Source lowering exists (T03 source.mutex.guard.v1, T03-F, T03-GUARD-JOIN, MUTEX-SHARE-CROSS), all eleven mutex CT cases (CT26-CT34, CT46, CT48) are mapped and case-bound to Lean proofs (CTP-3), and CT26, CT34 (on its control) and CT46 carry gated sanitized native runs. Still open: no deadlock freedom (CT33's opt-in rank discipline orders locks and is not a deadlock-freedom proof), condition variables, rwlocks and try/timed locks are refused by this profile (UnsupportedSynchronization), composition with the scoped-task ledger at the model level only (CONF-10; no task-route source spelling, MUTEX-SHARE-CROSS-TASK-BUFFER-SOURCE), no contention evidence (the checked trace is a total order), T03-GUARD-JOIN-O's residuals, no source/Rust/native refinement, no promotion.",
    "reconciled_2026_12_17": {
     "card": "CONFORMANCE-RECONCILIATION",
     "report": "docs/reports/conformance-reconciliation/README.md",
@@ -669,13 +669,14 @@
     "docs/reports/remaining-g03/README.md",
     "docs/reports/archive/early-waves/remaining-e01-f1/README.md",
     "docs/reports/archive/early-waves/remaining-e01-f1-raw/README.md",
-    "docs/reports/archive/early-waves/remaining-g03-f/README.md"
+    "docs/reports/archive/early-waves/remaining-g03-f/README.md",
+    "docs/reports/conf-09-conf-obligation-audits/README.md"
    ],
    "prior_evidence": [
     "docs/reports/r03-contract-evidence/README.md",
     "docs/reports/w5-cmetrics-unit-provider/README.md"
    ],
-   "remaining_boundary": "Resource loading, structural retention and observation replay remain separate. Bounded to the audited capability. E01-B1 is repaired by E01-F1 and E01-F1-RAW (crates/qcore-c-gateway/src/legacy_enumeration.rs; tests e01_source_enumeration.rs, e01_f1_raw_tokenizer.rs, e01_denominator_coverage.rs; proof/AuditSourceEnumeration.lean): macro-expanded definitions are enumerated and a K&R definition gets an explicit Unknown row, growing the corpus denominator 4,775 -> 4,921; K&R bodies stay unanalysed (corpus reach 0) and the residuals are E01-F1-O. E01-B2 (header definitions are outside the audited scope) is a scope statement carried by the certificate. E02-B1: admission is not evidence that a provider computed anything, so no Safe result on this route may be attributed to provider analysis. E02-B2/B3/B4 and E01-F2/F3/F4 still name capabilities that need their own audit (CONF-OBLIGATION-AUDITS). G03-F1 and G03-F2 are closed by G03-F, with flag-transport residuals in G03-F-O. Arbitrary contract theorem proving and source caller-precondition discharge remain open.",
+   "remaining_boundary": "Resource loading, structural retention and observation replay remain separate. Bounded to the audited capability. E01-B1 is repaired by E01-F1 and E01-F1-RAW (crates/qcore-c-gateway/src/legacy_enumeration.rs; tests e01_source_enumeration.rs, e01_f1_raw_tokenizer.rs, e01_denominator_coverage.rs; proof/AuditSourceEnumeration.lean): macro-expanded definitions are enumerated and a K&R definition gets an explicit Unknown row, growing the corpus denominator 4,775 -> 4,921; K&R bodies stay unanalysed (corpus reach 0) and the residuals are E01-F1-O. E01-B2 (header definitions are outside the audited scope) is a scope statement carried by the certificate. E02-B1: admission is not evidence that a provider computed anything, so no Safe result on this route may be attributed to provider analysis. E01-F2/F3/F4 and E02-F1/F2/F3 are audited by CONF-09 (docs/reports/conf-09-conf-obligation-audits/README.md: 172 rows over the v3 unit-result, chunk-lifecycle and observation-hook capabilities and the process transport; 4 accepted mutations at base, all task/inventory mispairings in the W3 replay checkers, repaired; 0 at tip). E02-B2 holds for v3 (exactly one obligation per function, pinned). E02-B3 is unchanged. G03-F1 and G03-F2 are closed by G03-F, with flag-transport residuals in G03-F-O. Arbitrary contract theorem proving and source caller-precondition discharge remain open.",
    "reconciled_2026_12_17": {
     "card": "CONFORMANCE-RECONCILIATION",
     "report": "docs/reports/conformance-reconciliation/README.md",
@@ -724,7 +725,7 @@
    "prior_evidence": [
     "docs/reports/r03-integration/README.md"
    ],
-   "remaining_boundary": "The spec's Q7xx row matches the four codes the code emits. An unenforced source contract refuses at Q021 on every route, the empty `contract { }` included (CONF-05, spec §L21, Lean QCore.SourceContractGate). The §L21.1 reason-code vocabulary is implemented (REASON-CODES: crates/qcore-schemas/src/reason.rs, now fourteen categories, carried by DerivationIncomplete.category and the audit report's reason_code and bound into the task digest; crates/qcore-schemas/tests/reason_codes.rs; proof/AuditReasonCategory.lean, proof/AuditReasonCarrier.lean), and GEN-REASON closed REASON-CODES-B2 and the reachable B1 surface and implemented B3. A diagnostic golden corpus pins 122/167 codes, with all 20 routes exercised, and the §L21 table is checked against the emission sites and the Lean model in both directions; 38 codes are open (CONF-DIAGNOSTIC-GOLDENS-OPEN-CODES) and 7 are named backstops (CONF-03). V07's probe matrix replays as a workspace test (CONF-01, crates/qcorec/tests/conformance_probe_matrices.rs), and historical reports retain their original provenance.",
+   "remaining_boundary": "The spec's Q7xx row matches the four codes the code emits. An unenforced source contract refuses at Q021 on every route, the empty `contract { }` included (CONF-05, spec §L21, Lean QCore.SourceContractGate). The §L21.1 reason-code vocabulary is implemented (REASON-CODES: crates/qcore-schemas/src/reason.rs, now fourteen categories, carried by DerivationIncomplete.category and the audit report's reason_code and bound into the task digest; crates/qcore-schemas/tests/reason_codes.rs; proof/AuditReasonCategory.lean, proof/AuditReasonCarrier.lean), and GEN-REASON closed REASON-CODES-B2 and the reachable B1 surface and implemented B3. A diagnostic golden corpus pins 128/167 codes as primary diagnostics, with all 20 routes exercised and its 145 (route, code) pairs pinned as a census, and the §L21 table is checked against the emission sites and the Lean model in both directions; of the other 39, 7 are named backstops, 4 are pinned only as secondary diagnostics and 28 are model-API-only, each with a checked model test or absent-token witness (CONF-03, CONF-06). V07's probe matrix replays as a workspace test (CONF-01, crates/qcorec/tests/conformance_probe_matrices.rs), and historical reports retain their original provenance.",
    "reconciled_2026_12_17": {
     "card": "CONFORMANCE-RECONCILIATION",
     "report": "docs/reports/conformance-reconciliation/README.md",
@@ -782,7 +783,7 @@
     "docs/reports/w5-configured-process-audit/README.md",
     "docs/reports/w2-clang-cmake-build/README.md"
    ],
-   "remaining_boundary": "Observation scope/module/bounds substitution rejects; native provenance is declared trusted evidence and whole-program/source-model refinement remains open. Identity is provenance, not attestation: the compiler executable, its environment and the filesystem are trusted. Individual headers are not enumerated - the dependency closure is bound by effect through preprocessed_source_sha256 under -E -P. The declared driver is recorded and, on the current route, required to be Clang (require_clang_driver), never checked for equivalence. The pinned Cycle19 compatibility route keeps CSourceInput::HistoricalStdin and still takes the first compile record per file (crates/qcore-audit/src/pinned_route.rs select_exact_unit), a silent choice among multi-configuration units; the generic configured routes refuse that choice and the current route analyses every configuration (CONF-PINNED-ROUTE-CONFIGURATION). The four archived 185-unit artifacts were re-measured and re-pinned (CORPUS-REPIN, then wave-9 and the live landing baselines). Syntax and typed-AST phases still read preprocessed text from standard input, so __builtin_FILE/__builtin_FILE_NAME reject (CONF-GATEWAY-FILE-TRANSPORT). P01-F2 is closed (embedded-template binding); its residuals are P01-F3-O. Confinement exists but is not a general OS sandbox: linux-confined-v1 (Landlock plus user and network namespaces), a cgroup pids quota for a declared max_execution_processes, and linux-admitted-v1 for admitted checkers (seccomp, Landlock ABI 3, descriptor closure); no memory/CPU cgroups, no seccomp on the confined profile, no manifest-declared policy and no confinement of qcore-audit itself (P03-F-O). Non-Linux refuses rather than partially enforcing; unenforced-legacy is still the default, now selectable by configuration.",
+   "remaining_boundary": "Observation scope/module/bounds substitution rejects; native provenance is declared trusted evidence and whole-program/source-model refinement remains open. Identity is provenance, not attestation: the compiler executable, its environment and the filesystem are trusted. Individual headers are not enumerated - the dependency closure is bound by effect through preprocessed_source_sha256 under -E -P. The declared driver is recorded and, on the current route, required to be Clang (require_clang_driver), never checked for equivalence. The pinned Cycle19 compatibility route keeps CSourceInput::HistoricalStdin and still takes the first compile record per file (crates/qcore-audit/src/pinned_route.rs select_exact_unit), a silent choice among multi-configuration units; the generic configured routes refuse that choice and the current route analyses every configuration (CONF-PINNED-ROUTE-CONFIGURATION). The four archived 185-unit artifacts were re-measured and re-pinned (CORPUS-REPIN, then wave-9 and the live landing baselines). Syntax and typed-AST phases read the -E -P text from standard input; a declared file's __builtin_FILE/__builtin_FILE_NAME are answered from its spelled input through -fmacro-prefix-map and admitted only where presumed in that input (rule 11ab, CONF-08); header-borne or #line-renamed occurrences and __builtin_FILE_NAME against a directory part still reject (CONF-GATEWAY-FILE-TRANSPORT-MARKED-FRONTEND), and __builtin_LINE/__builtin_COLUMN are answered from -E -P coordinates (CONF-GATEWAY-SOURCE-LINE-BUILTINS). P01-F2 is closed (embedded-template binding); its residuals are P01-F3-O. Confinement exists but is not a general OS sandbox: linux-confined-v1 (Landlock plus user and network namespaces), a cgroup pids quota for a declared max_execution_processes, and linux-admitted-v1 for admitted checkers (seccomp, Landlock ABI 3, descriptor closure); no memory/CPU cgroups, no seccomp on the confined profile, no manifest-declared policy and no confinement of qcore-audit itself (P03-F-O). Non-Linux refuses rather than partially enforcing; unenforced-legacy is still the default, now selectable by configuration.",
    "reconciled_2026_12_17": {
     "card": "CONFORMANCE-RECONCILIATION",
     "report": "docs/reports/conformance-reconciliation/README.md",
@@ -959,7 +960,7 @@
     "R08",
     "R10"
    ],
-   "implemented_profile": "core-computed obligation identifiers and coverage denominators over qcore.c_boolean_field_contract.v2",
+   "implemented_profile": "core-computed obligation identifiers and coverage denominators over qcore.c_boolean_field_contract.v2, qcore.c_boolean_field_contract.v3, qcore.chunk_lifecycle.v1, qcore.observation_hooks.v1",
    "entry_points": [
     "crates/qcore-verification/src/source_effect.rs::BooleanFieldSourceTask::{derive,check,evaluate}",
     "crates/qcore-verifier-host/src/lib.rs::{verify_v2,check_evidence_v2,compose_verification_with_inventory}"
@@ -980,18 +981,20 @@
      "test_stage": "schemas-only process provider fixtures under providers/conformance"
     },
     "mechanized": {
-     "status": "not_applicable"
+     "status": "executed",
+     "test_stage": "proof/AuditCycle20.lean (QCore.VerifierEvidenceV2 binding theorems)"
     }
    },
    "wave_evidence": [
     "docs/reports/remaining-e01/README.md",
     "docs/reports/remaining-e02/README.md",
-    "docs/reports/archive/early-waves/remaining-e01-f1/README.md"
+    "docs/reports/archive/early-waves/remaining-e01-f1/README.md",
+    "docs/reports/conf-09-conf-obligation-audits/README.md"
    ],
    "prior_evidence": [
     "docs/reports/w3-source-field-provider/README.md"
    ],
-   "remaining_boundary": "Scoped to one capability. E01-B1 is repaired by E01-F1/E01-F1-RAW (see R08); its residuals are E01-F1-O. E02-B1: admission is not evidence that the provider computed anything; the witness is compared to the core's own sealed import, so no Safe result on this route may be attributed to provider analysis. E02-B2 pins that BooleanFieldSourceTask::check returning a whole coverage set is sound only because its derivation emits exactly one obligation. E01-F2/F3/F4 and E02-F1/F2/F3 name the capabilities and transports still to be audited (CONF-OBLIGATION-AUDITS).",
+   "remaining_boundary": "Scoped to the four audited capabilities (v2 ChunkIO by E01/E02; v3 CMetrics unit-result, chunk lifecycle and observation hooks by CONF-09) and the unix process transport. E01-B1 is repaired by E01-F1/E01-F1-RAW (see R08); its residuals are E01-F1-O. E02-B1: admission is not evidence that the provider computed anything; the witness is compared to the core's own sealed import, so no Safe result on this route may be attributed to provider analysis. E02-B2 pins that BooleanFieldSourceTask::check returning a whole coverage set is sound only because its derivation emits exactly one obligation. CONF-09 audited E01-F2/F3/F4 and E02-F1/F2/F3 (172 rows, 0 accepted mutations at tip; the chunk-lifecycle capability stays marker-blocked, the observation-hook denominator is provider-declared by design, and Windows has no process transport).",
    "reconciled_2026_12_17": {
     "card": "CONFORMANCE-RECONCILIATION",
     "report": "docs/reports/conformance-reconciliation/README.md",
@@ -7060,11 +7063,11 @@
   "note": "providers/ is a separate Cargo workspace, excluded from the core workspace; P01 verified empirically that the core workspace builds and passes its full suite with providers/ moved out of the tree."
  },
  "validation": {
-  "note": "Landing integrate/conf1 (CONF-04, CONF-05, CONF-03, CONF-02, CONF-01, FIX-WIN-UCRT-GATE). Merged with --no-ff onto main 243d6bb1b; conflicts only in generated docs/reports/INDEX.md and README.md (regenerated); one integration commit 744ca7b6a (records only: eight CONF-01 probe rows moved by sibling cards CONF-04 and CONF-05 on the merged tip carry a drift attribution and probe-matrices.json is re-pinned from observed outcomes; 84 attributed drifts, was 77). Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on 6cbd75cbb (raw record private/conf1-gates/full/gate.json, overall exit 1): Rust 818 units, 11692 passed, 0 failed, 27 ignored; fmt, Clippy, submodules and both reevaluation examples exit 0; Lean 704 audits (702 before: AuditDiagnosticOwnership and AuditSourceContractGate added); provider fmt, Clippy, package build/verify-all/verify exit 0; provider tests 237 passed, 0 failed, 1 ignored (83 summaries); Python 938 tests with one failure, test_build_matrix_sections.test_the_derived_facts_are_recomputed_rather_than_carried (the committed matrix's Lean count 702 against 704 on disk), fixed by these records and rerun on the records tip with QUIRIN_LANDING_GATE=1. land.py publish is owed.",
-  "workspace_tests": 11692,
+  "note": "Landing integrate/conf2 (CONF-09, CONF-10, CONF-08, CONF-06). Merged with --no-ff onto main 0a17d0991; conflicts only in generated docs/reports/INDEX.md and README.md (regenerated); no integration commit. Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on fa5ed5b1c (raw record private/conf2-gates/full/gate.json, overall exit 1): Rust 823 units, 11762 passed, 0 failed, 27 ignored; fmt, Clippy, submodules and both reevaluation examples exit 0; Lean 706 audits (704 before: AuditSourceLocationBuiltins and AuditTaskMutexShare added); provider fmt, Clippy, package build/verify-all/verify exit 0; provider tests 237 passed, 0 failed, 1 ignored (83 summaries); Python 938 tests with one failure, test_build_matrix_sections.test_the_derived_facts_are_recomputed_rather_than_carried (the committed matrix's Lean count 704 against 706 on disk), fixed by these records and rerun on the records tip with QUIRIN_LANDING_GATE=1. land.py publish is owed.",
+  "workspace_tests": 11762,
   "provider_tests": 237,
   "python_evidence_validator_tests": 938,
-  "lean_audits": 704,
+  "lean_audits": 706,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -7671,6 +7674,7 @@
    "AuditSourceCoordinate.lean",
    "AuditSourceEnumeration.lean",
    "AuditSourceExtensions.lean",
+   "AuditSourceLocationBuiltins.lean",
    "AuditSourceLoop.lean",
    "AuditSourceRecord.lean",
    "AuditSourceReviewForIncrementOrder.lean",
@@ -7703,6 +7707,7 @@
    "AuditSyncRunFacts.lean",
    "AuditTaint.lean",
    "AuditTaskExecution.lean",
+   "AuditTaskMutexShare.lean",
    "AuditTaskRecordCaptures.lean",
    "AuditTaskTraceFailures.lean",
    "AuditTaskTraceFixedOutcomes.lean",
@@ -7775,9 +7780,9 @@
   "reevaluation_followup_exit": 0,
   "cargo_fmt": "clean",
   "cargo_clippy": "clean",
-  "standing_gate": "full landing gate on 6cbd75cbb (base 56f0bf31b): Rust 11692 passed, 0 failed, 27 ignored; providers 237 passed, 0 failed, 1 ignored; Lean 704 audits; Python 938 with the one expected Lean-count failure, fixed by the records commit and rerun on the records tip; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
+  "standing_gate": "full landing gate on fa5ed5b1c (base 56f0bf31b): Rust 11762 passed, 0 failed, 27 ignored; providers 237 passed, 0 failed, 1 ignored; Lean 706 audits; Python 938 with the one expected Lean-count failure, fixed by the records commit and rerun on the records tip; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
   "full_language_conformance": false,
-  "measurement_provenance": "integrator_supplied (docs/reports/conf1-integration/integration/gate.json)"
+  "measurement_provenance": "integrator_supplied (docs/reports/conf2-integration/integration/gate.json)"
  },
  "named_followups": [
   {
@@ -8251,8 +8256,8 @@
   {
    "id": "MUTEX-SHARE-CROSS-TASK-BUFFER",
    "title": "The task route's own<Buffer> still cannot cross under a mutex; MUTEX_SHARING_GAP stays false",
-   "why": "The half of CT46's gap that card MUTEX-SHARE-CROSS (wave 32) left open and named: the TASK route has no mutex, so its own<Buffer> still cannot cross under one, and MUTEX_SHARING_GAP stays false - a fact standing constraint 15o now carries. Re-measured by wave 35's CT-CTWIN-LANE while mapping CT46: MUTEX_SHARING_GAP.requestable stays false in that lane's own stage evidence. DISCHARGE: a mutex for the task route - or a DECISION that the two routes' payloads stay distinct kinds, recorded as such. The second arm is a legitimate outcome and must be recorded rather than left implicit. CONFORMANCE-RECONCILIATION ranks this 9th in the r0.3 conformance queue: it is the remaining composition blocker of R02 and R03 (the mutex route's own child tasks landed, ScopedTaskLedger still models no mutex).",
-   "source": "docs/reports/mutex-share-cross/README.md, docs/reports/conformance-reconciliation/README.md",
+   "why": "The half of CT46's gap that card MUTEX-SHARE-CROSS (wave 32) left open and named: the TASK route has no mutex, so its own<Buffer> still cannot cross under one, and MUTEX_SHARING_GAP stays false - a fact standing constraint 15o now carries. Re-measured by wave 35's CT-CTWIN-LANE while mapping CT46: MUTEX_SHARING_GAP.requestable stays false in that lane's own stage evidence. DISCHARGE: a mutex for the task route - or a DECISION that the two routes' payloads stay distinct kinds, recorded as such. The second arm is a legitimate outcome and must be recorded rather than left implicit. CONFORMANCE-RECONCILIATION ranks this 9th in the r0.3 conformance queue: it is the remaining composition blocker of R02 and R03 (the mutex route's own child tasks landed, ScopedTaskLedger still models no mutex). AMENDED (CONF-10, base 0a17d0991): the mutex profile is now composed with ScopedTaskLedger at the MODEL level - qcore_core::task_mutex_share checks one composed trace with both unedited checkers plus four refusing composition rules (share, reach, release gates; activity/completion), QCore.TaskMutexShare (reach theorem transported from MutexShareCross; theLenderKeepsCustodyWhileShared), decision vectors task_mutex_share.vectors.json. So 'ScopedTaskLedger still models no mutex' no longer holds at the model level. The DISCHARGE stated by CONFORMANCE-RECONCILIATION is NOT met: no task-route source module reaches the composition, MUTEX_SHARING_GAP stays false and no CT case carries the shape. What remains is exactly MUTEX-SHARE-CROSS-TASK-BUFFER-SOURCE; retire this entry when that one is discharged.",
+   "source": "docs/reports/mutex-share-cross/README.md, docs/reports/conformance-reconciliation/README.md, docs/reports/conf-10-mutex-share-cross-task-buffer/README.md",
    "recorded_by": "WAVE-35-CLOSE"
   },
   {
@@ -15497,20 +15502,6 @@
    "recorded_by": "CONFORMANCE-RECONCILIATION"
   },
   {
-   "id": "CONF-GATEWAY-FILE-TRANSPORT",
-   "title": "Syntax and typed-AST phases read preprocessed text from standard input",
-   "why": "Conformance queue rank 7 (rows R10). DISCHARGE: the gateway's syntax and typed-AST phases read the declared file (or a digest-bound copy) so __builtin_FILE/__builtin_FILE_NAME are answered from the compile-task identity rather than refused, with a test that a stdin-transported unit is refused and compile identities unchanged for the pinned corpus or re-pinned with the diff archived.",
-   "source": "docs/reports/conformance-reconciliation/README.md",
-   "recorded_by": "CONFORMANCE-RECONCILIATION"
-  },
-  {
-   "id": "CONF-OBLIGATION-AUDITS",
-   "title": "E01-F2/F3/F4 and E02-F1/F2/F3 capability audits were never performed or tracked",
-   "why": "Conformance queue rank 8 (rows R08, W04). DISCHARGE: each named capability and transport receives the E01/E02 treatment (obligation inventory completeness, replay/cache mutation matrix with zero accepted mutations) or is recorded out of scope with a reason, and R08/W04 cite the result.",
-   "source": "docs/reports/conformance-reconciliation/README.md",
-   "recorded_by": "CONFORMANCE-RECONCILIATION"
-  },
-  {
    "id": "CONF-MUTEX-SYNC-KINDS",
    "title": "CheckedMutexInvariantV1 refuses condition variables, rwlocks and try/timed locks",
    "why": "Conformance queue rank 10 (rows R03). DISCHARGE: each UnsupportedSynchronization kind is either admitted with source form, checker rule, Lean theorem and sanitized native run, or kept refused with the soundness reason recorded in spec §L16; deadlock freedom is stated as out of scope or proved under the rank discipline.",
@@ -15662,13 +15653,6 @@
    "source": "docs/reports/fq-82-w48-return-call-decayed-member/README.md"
   },
   {
-   "id": "CONF-DIAGNOSTIC-GOLDENS-OPEN-CODES",
-   "title": "38 §L21 codes have no diagnostic golden; the (route, code) pair matrix is unpinned",
-   "why": "Rows R09, R04. compiler/tests/fixtures/diagnostic_goldens/goldens.json `not_golden` lists 38 `open` codes no driver-level workspace input reaches: Q001, Q307-Q309, CheckedMutexInvariantV1 Q610/Q618/Q620-Q623/Q625-Q627, DisjointFootprintsV1 Q650-Q656/Q658-Q660/Q662/Q663/Q665-Q667, region/task credit Q670-Q677, and PluginVerification Q702/Q703 (needs a test verifier registry). DISCHARGE: each gains a source golden or is reclassified with a measured reason (model-API-only or backstop) in the ledger; and either one golden per reachable (route, code) pair or a recorded scope decision that one golden per code and per route suffices.",
-   "source": "docs/reports/conf-03-conf-diagnostic-goldens/README.md",
-   "recorded_by": "CONF-03"
-  },
-  {
    "id": "ADDRINFO-RESOURCE-KIND",
    "title": "freeaddrinfo releases a heap-kind object, so free and freeaddrinfo are interchangeable on a getaddrinfo list",
    "why": "c6975ec6b declares getaddrinfo (resource_out(res, nonnull) on return 0) and freeaddrinfo (resource_released(res, nonnull)) in libc/socket.qv with the default heap kind: `free(res)` discharges a getaddrinfo list and freeaddrinfo accepts a malloc result. The native recorder observes a distinct `addrinfo` identity that no contract kind spells, so the descriptor binding refuses both shapes (pinned by the_address_lookup_section_is_refused, card FIX-WIN-UCRT-GATE). DISCHARGE: an addrinfo resource kind (schema, loader, gateway, Lean) declared on both functions, the descriptor binding mapping it to the recorded kind, and the pinned real runs bound against the whole socket.qv.",
@@ -15681,6 +15665,34 @@
    "why": "legacy_declared_abi::read_declaration reads the specifier prefix back from the function name and stops at a parenthesis, so a leading `__declspec(...)` (known or unknown) or `__attribute__((...))` is never part of it (loader_abi pins both __declspec spellings Agreed, card FIX-WIN-UCRT-GATE). 243d6bb1b's closed __declspec removal list in that function is therefore unreachable. Whether an annotation in that position can change a projected type (for example `__attribute__((mode(...)))`) is unchecked. DISCHARGE: either read the annotations (refusing unknown ones) with Lean parity in QCore.MsvcAbiReader, or remove the dead step and record the skip as a boundary-28 premise with a test per annotation family.",
    "source": "docs/reports/fix-win-ucrt-gate/README.md",
    "recorded_by": "FIX-WIN-UCRT-GATE"
+  },
+  {
+   "id": "MUTEX-SHARE-CROSS-TASK-BUFFER-SOURCE",
+   "title": "No task-route source text reaches the model-level task/mutex composition; MUTEX_SHARING_GAP stays false",
+   "why": "Card CONF-10 landed qcore_core::task_mutex_share, the model-level composition of the task route's ScopedTaskLedger with CheckedMutexInvariantV1 over one composed trace (QCore.TaskMutexShare). Nothing in the frontend reaches it: source_tasks.rs has no mutex declaration, no with-lock or guard form and no share-under-mutex capture; source_mutex.rs still refuses the task route's spawn/join by name; the transferability judgment still refuses (OwnedBuffer, ShareUnderMutex) naming CountedReadShares, and it carries one sharing protocol per kind and direction, so admitting the pair restructures TransferClass and the Lean theorems theTaskBuffersMutexGapStaysOpen, theMutexProtocolIsReachableForExactlyOneKind and eachProtocolIsRequestedByExactlyOneMode. DISCHARGE: a task-route source spelling (let m = mutex guards b; with lock in task bodies; a share b under m capture with its worker parameter type) whose every CFG path (spawn and allocation failure edges included) lowers to a ComposedEvent trace checked by check_task_mutex_share, keeping its release gate (the mutex checker's quiescence is interleaving-relative, measured by rule_three_refuses_a_release_the_mutex_checker_alone_admits); the judgment's row for the pair with Lean parity; MUTEX_SHARING_GAP.requestable true; and CT46 or a new CT case mapped with the composed shape and a proof leg through QCore.TaskMutexShare.aSharedBufferIsReachableOnlyThroughTheProtocol. Then retire MUTEX-SHARE-CROSS-TASK-BUFFER with it.",
+   "source": "docs/reports/conf-10-mutex-share-cross-task-buffer/README.md",
+   "recorded_by": "CONF-10"
+  },
+  {
+   "id": "CONF-GATEWAY-FILE-TRANSPORT-MARKED-FRONTEND",
+   "title": "Header-borne or #line-renamed __builtin_FILE and __builtin_FILE_NAME against a directory part are still refused, not answered",
+   "why": "Card CONF-08 answers a declared file's __builtin_FILE/__builtin_FILE_NAME through -fmacro-prefix-map=<stdin>=<spelled> while the frontend reads the -E -P text from standard input (rule 11ab). That map cannot answer two shapes, so legacy_c::source_location::decide refuses them: (1) an occurrence the line-marked stream presumes in another file (a header's inline function, a #line rename), because -E -P carries no markers and the map would name the main file; (2) __builtin_FILE_NAME when the spelled input has a directory part, because Clang remaps after taking the last component of <stdin> and answers the whole spelling (measured: spelled src/w.c folds strlen 7, direct 3). Compilation databases usually spell absolute paths, so (2) is the common case. DISCHARGE: the frontend phases read a digest-bound copy that carries the presumed files (the line-marked text, or the -E -P text written under a temporary root mirroring the spelled path with a prefix map back), with the AST and type spellings it changes measured against the pinned corpus, the two refusals lifted only where the answer is proved the direct compile's (extend QCore.SourceLocationBuiltins), and the Clang controls in crates/qcore-c-gateway/tests/unit/legacy_source_location.rs moved from refused to answered.",
+   "source": "docs/reports/conf-08-conf-gateway-file-transport/README.md",
+   "recorded_by": "CONF-08"
+  },
+  {
+   "id": "CONF-GATEWAY-SOURCE-LINE-BUILTINS",
+   "title": "__builtin_LINE and __builtin_COLUMN are answered from -E -P coordinates on every route and never refused",
+   "why": "Found by card CONF-08. The syntax and typed-AST phases read the -E -P text, whose line numbers are not the original file's, and nothing refuses __builtin_LINE/__builtin_COLUMN (reject_filename_sensitive_constructs and source_location scan only the FILE builtins). Measured with Clang 21.1.8: a unit `#include \"h.h\"` + two blank lines + `_Static_assert(__builtin_LINE() == 4, ...)` compiles directly but is rejected through stdin -E -P (`2 == 4`), so the gateway's syntax verdict differs from the direct compile's, and an array bound or constant built from __builtin_LINE() is analysed at a size the program does not have. DISCHARGE: refuse both builtins on every non-historical route (fail-closed, with any pinned verdict that moves re-measured), or answer them from the line-marked coordinates (a frontend that reads the line-marked text) with Lean parity and Clang controls.",
+   "source": "docs/reports/conf-08-conf-gateway-file-transport/README.md",
+   "recorded_by": "CONF-08"
+  },
+  {
+   "id": "ERROR-REGION-Q309-WITNESS",
+   "title": "No trace witnesses error_region's ResourceInPayloadAndCleanupPack (Q309)",
+   "why": "No model test constructs `qcore_core::error_region::ErrorRegionError::ResourceInPayloadAndCleanupPack`; only the code maps (`source_region::error_region_code`, `RegionTaskDiagnostic::code`) are tested, and no source lowering builds `MoveToErrorPayload`. In `error_region` a resource moved to the payload loses its cleanup action and cannot be reacquired, so the check reads as defensive but this is not proved. DISCHARGE: a model test that reaches the refusal, or a proof (Lean, bound to the Rust model by vectors) that a sealed pack never shares a resource with the payload, with the check then documented as a defensive backstop.",
+   "source": "docs/reports/conf-06-conf-diagnostic-goldens-open-codes/README.md",
+   "recorded_by": "CONF-06"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."
