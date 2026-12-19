@@ -31,9 +31,11 @@
 
 use std::collections::BTreeMap;
 
+use qcore_c_gateway::c_frontend_identity::CTargetTriple;
 use qcore_c_gateway::legacy_c::{
-    AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    AnalysisStatus, C11TranslationUnit, CFrontendFlag, CPreprocessorOption, LegacyDiagnosticKind,
+    ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
+    check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -98,10 +100,24 @@ fn clang_available() -> bool {
 
 /// The entry's status and its diagnostics' descriptions.
 fn leaves(entry: &str, body: &str) -> (AnalysisStatus, Vec<String>) {
-    let text = format!("#include <stdlib.h>\n{RECORD}{body}\n");
+    leaves_in(
+        entry,
+        // The UCRT's malloc/calloc/free are read since 243d6bb1b: llp64-scan: allow
+        &format!("#include <stdlib.h>\n{RECORD}{body}\n"),
+        Vec::new(),
+    )
+}
+
+/// [`leaves`] for a whole unit `text` read with `options`.
+fn leaves_in(
+    entry: &str,
+    text: &str,
+    preprocessor_options: Vec<CPreprocessorOption>,
+) -> (AnalysisStatus, Vec<String>) {
     let outcome = analyze_unrestricted_c11(
         &C11TranslationUnit {
-            source: &text,
+            source: text,
+            preprocessor_options,
             ..Default::default()
         },
         entry,
@@ -221,26 +237,16 @@ fn a_custody_store_into_a_formal_member_is_named_and_stays_unknown() {
     // `map->unit = cfl_sds_create(unit)`: an owned result. Card
     // MEMBER-EFFECT-STORES (rule 38k) flips this deliberately: the store is
     // a hand-off into the caller's object under the stated premise
-    // `mes_caller_slot`, and the body publishes no summary. The UCRT's
-    // `<stdlib.h>` spells `malloc` with Microsoft declaration specifiers the
-    // declared-ABI reader does not read, so on Windows the libc contract is
-    // withdrawn against it and the call stays `Unknown` by that name.
-    if cfg!(windows) {
-        assert_leaves(
-            "setnew",
-            "void setnew(struct o *c) {\n  c->a = malloc(4);\n}",
-            &[
-                "call to `malloc` whose declared contract was withdrawn against its C declaration \
-               in this translation unit (abi-unreadable-declaration)"
-                    .to_owned(),
-            ],
-        );
-    } else {
-        assert_safe(
-            "setnew",
-            "void setnew(struct o *c) {\n  c->a = malloc(4);\n}",
-        );
-    }
+    // `mes_caller_slot`, and the body publishes no summary. The same on
+    // every host: since 243d6bb1b the declared-ABI reader reads the UCRT's
+    // `malloc` (`__declspec(dllimport|allocator|restrict)`, `__cdecl`), so on
+    // Windows the libc contract binds as on Linux (card FIX-WINDOWS-CI;
+    // `the_ucrt_malloc_declaration_binds_only_at_its_llp64_width` pins it
+    // under the MSVC target on every host).
+    assert_safe(
+        "setnew",
+        "void setnew(struct o *c) {\n  c->a = malloc(4);\n}",
+    );
     assert_safe(
         "setnew2",
         "void setnew2(struct o *c) {\n  c->a = obj_create(4);\n}",
@@ -484,5 +490,74 @@ fn every_other_reader_of_an_effect_function_sees_no_contract() {
     assert_not_safe(
         "in_return",
         "int clear2(struct o *opts) {\n  free(opts->a);\n  return 0;\n}\nint in_return(struct o *x) {\n  return clear2(x);\n}",
+    );
+}
+
+/// Card FIX-WINDOWS-CI: `setnew`'s store, under the Windows target
+/// (`x86_64-pc-windows-msvc`, LLP64) on every host, with `malloc` declared
+/// as the UCRT's `<corecrt_malloc.h>` preprocesses (its SAL annotations
+/// expand to nothing). The UCRT reading binds the libc contract exactly as
+/// on Linux; a declaration at another width, or with a `__declspec` the
+/// reader does not know, withdraws the contract and the store stays
+/// `Unknown`. Nothing here is `Safe` that is not `Safe` on Linux.
+#[test]
+fn the_ucrt_malloc_declaration_binds_only_at_its_llp64_width() {
+    if !clang_available() {
+        return;
+    }
+    let llp64 = || {
+        vec![CPreprocessorOption::FrontendFlag(CFrontendFlag::Target(
+            CTargetTriple::parse("x86_64-pc-windows-msvc").expect("a valid triple"),
+        ))]
+    };
+    let record = "struct o { char *a; char *b; };\n";
+    let setnew = "void setnew(struct o *c) {\n  c->a = malloc(4);\n}\n";
+    let unit = |malloc: &str| format!("{malloc}\n{record}{setnew}");
+    let ucrt = "typedef unsigned __int64 size_t;\n\
+                __declspec(dllimport) __declspec(allocator) __declspec(restrict) \
+                void * __cdecl malloc(size_t _Size);";
+
+    let (status, descriptions) = leaves_in("setnew", &unit(ucrt), llp64());
+    assert_eq!(
+        status,
+        AnalysisStatus::Safe,
+        "UCRT malloc: {descriptions:?}"
+    );
+
+    let withdrawn = |malloc: &str, refusal: &str| {
+        let (status, descriptions) = leaves_in("setnew", &unit(malloc), llp64());
+        assert_eq!(
+            status,
+            AnalysisStatus::Unknown,
+            "{malloc}: {descriptions:?}"
+        );
+        assert!(
+            descriptions
+                .iter()
+                .any(|d| d.contains("`malloc`") && d.contains(refusal)),
+            "{malloc}: {descriptions:?}"
+        );
+    };
+    // `unsigned long` is 32 bits under LLP64, not the contract's `usize`:
+    // a disagreement plainly, and unreadable beside `__cdecl`.
+    withdrawn(
+        "void *malloc(unsigned long _Size);", // llp64-scan: allow (the mis-sized control)
+        "(abi-parameter-type-disagreement)",
+    );
+    withdrawn(
+        "void * __cdecl malloc(unsigned long _Size);", // llp64-scan: allow (the mis-sized control)
+        "(abi-unreadable-declaration)",
+    );
+    // A `__declspec` argument outside the reader's closed list.
+    withdrawn(
+        "typedef unsigned __int64 size_t;\n\
+         __declspec(dllimport) __declspec(safebuffers) void * __cdecl malloc(size_t _Size);",
+        "(abi-unreadable-declaration)",
+    );
+    // Two calling conventions.
+    withdrawn(
+        "typedef unsigned __int64 size_t;\n\
+         __declspec(dllimport) void * __cdecl __cdecl malloc(size_t _Size);",
+        "(abi-unreadable-declaration)",
     );
 }
