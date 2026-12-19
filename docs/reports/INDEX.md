@@ -335,6 +335,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [conf-05-conf-q020-q021-split](conf-05-conf-q020-q021-split/README.md) | CONF-05 — One code for an unenforced source contract on every route |
 
+| [conf-08-conf-gateway-file-transport](conf-08-conf-gateway-file-transport/README.md) | CONF-08: `__builtin_FILE` answered from the compile-task identity |
+
 | [conf1-integration](conf1-integration/README.md) | CONF1-INTEGRATION: CONF-04, CONF-05, CONF-03, CONF-02, CONF-01 and FIX-WIN-UCRT-GATE |
 
 | [configured-route-plugin-bindings](archive/language-and-tooling/configured-route-plugin-bindings/README.md) | CONFIGURED-ROUTE-PLUGIN-BINDINGS |
