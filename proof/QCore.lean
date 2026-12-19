@@ -696,6 +696,7 @@ import QCore.SymbolicOverlapAdmission
 import QCore.SyncRunFacts
 import QCore.Taint
 import QCore.TaskExecution
+import QCore.TaskMutexShare
 import QCore.TaskRecordCaptures
 import QCore.TaskTraceFailures
 import QCore.TaskTraceFixedOutcomes
@@ -815,6 +816,7 @@ import QCore.Vectors.StatementExpressionsVectors
 import QCore.Vectors.StdBufferVectors
 import QCore.Vectors.SubcommandCertificateRouteVectors
 import QCore.Vectors.SwitchConditionalVectors
+import QCore.Vectors.TaskMutexShareVectors
 import QCore.Vectors.TokenStepAdjacencyVectors
 import QCore.Vectors.TypeGroupNestedDeclaratorVectors
 import QCore.Vectors.TypeQueryAndScalarForgetVectors
