@@ -417,4 +417,27 @@ These are additive-only new test files: `crates/qcore-verification/tests/`,
 
 ## Gate
 
-Filled in after the scoped gate ran: see the table below.
+Scoped card gate, `sh private/toolchain/env.sh python3 scripts/gate_scope.py --base 0a17d0991`
+on tip `f3050c3a1` (logs under the worktree's `private/gate/`): **9 steps passed, exit 0**.
+
+| Step | Exit | Counts |
+|---|---|---|
+| submodules | 0 | 1 submodule |
+| fmt | 0 | |
+| clippy (7 packages, all targets, `-D warnings`) | 0 | |
+| clippy quirin-audit-plugin-measure (7 test targets) | 0 | |
+| lean (`QCore.VerifierEvidenceV2`, `AuditCycle20.lean`) | 0 | 1 audit |
+| python (`scripts/tests`) | 0 | 938 tests, 0 skipped |
+| rust-suite (qcore-audit, qcore-compiler, qcore-verification, qcorec, two audit plugins, quirin-source-analysis, measure tests) | 0 | 309 units, 3,741 passed, 0 failed, 10 ignored |
+| probe reevaluation_probe | 0 | |
+| probe reevaluation_followup | 0 | |
+
+Also run:
+
+- `gate_slot.py lean -- python3 scripts/check_lean_audits.py`: 704 Lean audits
+  passed, exit 0 (unchanged count: no audit file added).
+- Windows-target clippy (`--target x86_64-pc-windows-msvc`, qcore-verification,
+  qcore-compiler, qcore-audit, all targets, `-D warnings`): exit 0.
+- The LLP64 fixture scan over the four new test files and the provider fixture:
+  0 counted, 0 found.
+- `apply_amendments.py --check`: valid. `check_report_hygiene.py`: passed.
