@@ -150,8 +150,9 @@ Every theorem depends only on `propext`/`Quot.sound` or on no axioms, with no
 
 ## Controls
 
-The new integration tests are in `crates/qcore-c-gateway/tests/source_location_builtins.rs`.
-All of them go through Clang. Each admitted unit carries a `_Static_assert`
+The Clang controls are in `crates/qcore-c-gateway/tests/unit/legacy_source_location.rs`
+(module `legacy_c::source_location::tests`). They decide admission, not a
+verdict, so they are not a verdict-locked integration suite. Each admitted unit carries a `_Static_assert`
 that spells the direct compile's answer character by character, so the
 gateway's own syntax phase accepts the unit only if its frontend gives the
 same answer.
@@ -172,7 +173,7 @@ same answer.
 | `HistoricalStdin` | admitted | admitted; 1 Clang run |
 | declared unit without the builtin | 1 Clang run | 1 Clang run |
 
-Unit tests (`tests/unit/legacy_source_location.rs`, no Clang) check:
+The same file's tests without Clang check:
 
 * the marked reader's presumed file per occurrence;
 * that literals, comments, longer names and pp-numbers are not occurrences;
@@ -206,7 +207,7 @@ No verdict moves toward Safe.
 The refusal happens before analysis: `validate_unrestricted_c11` returns
 `Err`, not a verdict. The adversarial never-Safe harness runs only anonymous
 text and panics on a Clang-side `Err`, so a case there cannot express this
-refusal. The Clang integration tests above carry the refusals instead.
+refusal. The Clang controls above carry the refusals instead.
 Rule 11ab is `topic: source-identity`, so the enrolment test does not require
 an adversarial case for it.
 

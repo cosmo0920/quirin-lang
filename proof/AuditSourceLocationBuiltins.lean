@@ -30,3 +30,4 @@ import QCore.Vectors.SourceLocationBuiltinsVectors
 #print axioms QCore.SourceLocationBuiltins.declared_file_admits_only_when_answered
 #print axioms QCore.SourceLocationBuiltins.historical_exemption_only_on_historical
 #print axioms QCore.Vectors.SourceLocationBuiltinsVectors.decide_vectors_hold
+#print axioms QCore.Vectors.SourceLocationBuiltinsVectors.decide_vectors_count
