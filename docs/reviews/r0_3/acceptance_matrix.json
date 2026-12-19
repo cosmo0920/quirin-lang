@@ -783,7 +783,7 @@
     "docs/reports/w5-configured-process-audit/README.md",
     "docs/reports/w2-clang-cmake-build/README.md"
    ],
-   "remaining_boundary": "Observation scope/module/bounds substitution rejects; native provenance is declared trusted evidence and whole-program/source-model refinement remains open. Identity is provenance, not attestation: the compiler executable, its environment and the filesystem are trusted. Individual headers are not enumerated - the dependency closure is bound by effect through preprocessed_source_sha256 under -E -P. The declared driver is recorded and, on the current route, required to be Clang (require_clang_driver), never checked for equivalence. The pinned Cycle19 compatibility route keeps CSourceInput::HistoricalStdin and still takes the first compile record per file (crates/qcore-audit/src/pinned_route.rs select_exact_unit), a silent choice among multi-configuration units; the generic configured routes refuse that choice and the current route analyses every configuration (CONF-PINNED-ROUTE-CONFIGURATION). The four archived 185-unit artifacts were re-measured and re-pinned (CORPUS-REPIN, then wave-9 and the live landing baselines). Syntax and typed-AST phases read the -E -P text from standard input; a declared file's __builtin_FILE/__builtin_FILE_NAME are answered from its spelled input through -fmacro-prefix-map and admitted only where presumed in that input (rule 11ab, CONF-08); header-borne or #line-renamed occurrences and __builtin_FILE_NAME against a directory part still reject (CONF-GATEWAY-FILE-TRANSPORT-MARKED-FRONTEND), and __builtin_LINE/__builtin_COLUMN are answered from -E -P coordinates (CONF-GATEWAY-SOURCE-LINE-BUILTINS). P01-F2 is closed (embedded-template binding); its residuals are P01-F3-O. Confinement exists but is not a general OS sandbox: linux-confined-v1 (Landlock plus user and network namespaces), a cgroup pids quota for a declared max_execution_processes, and linux-admitted-v1 for admitted checkers (seccomp, Landlock ABI 3, descriptor closure); no memory/CPU cgroups, no seccomp on the confined profile, no manifest-declared policy and no confinement of qcore-audit itself (P03-F-O). Non-Linux refuses rather than partially enforcing; unenforced-legacy is still the default, now selectable by configuration.",
+   "remaining_boundary": "Observation scope/module/bounds substitution rejects; native provenance is declared trusted evidence and whole-program/source-model refinement remains open. Identity is provenance, not attestation: the compiler executable, its environment and the filesystem are trusted. Individual headers are not enumerated - the dependency closure is bound by effect through preprocessed_source_sha256 under -E -P. The declared driver is recorded and, on the current route, required to be Clang (require_clang_driver), never checked for equivalence. The pinned Cycle19 compatibility route keeps CSourceInput::HistoricalStdin; it analyses a multi-configuration unit only under the configuration declared in contract/profiles/fluent-bit/pinned-configurations.json and refuses an undeclared one (CONF-07, QCore.PinnedConfigurationSelection), the generic configured routes refuse that choice and the current route analyses every configuration. The declared configuration is not yet recorded in the pinned artifacts (CONF-PINNED-ROUTE-CONFIGURATION-RECORD). The four archived 185-unit artifacts were re-measured and re-pinned (CORPUS-REPIN, then wave-9 and the live landing baselines). Syntax and typed-AST phases read the -E -P text from standard input; a declared file's __builtin_FILE/__builtin_FILE_NAME are answered from its spelled input through -fmacro-prefix-map and admitted only where presumed in that input (rule 11ab, CONF-08); header-borne or #line-renamed occurrences and __builtin_FILE_NAME against a directory part still reject (CONF-GATEWAY-FILE-TRANSPORT-MARKED-FRONTEND), and __builtin_LINE/__builtin_COLUMN are answered from -E -P coordinates (CONF-GATEWAY-SOURCE-LINE-BUILTINS). P01-F2 is closed (embedded-template binding); its residuals are P01-F3-O. Confinement exists but is not a general OS sandbox: linux-confined-v1 (Landlock plus user and network namespaces), a cgroup pids quota for a declared max_execution_processes, and linux-admitted-v1 for admitted checkers (seccomp, Landlock ABI 3, descriptor closure); no memory/CPU cgroups, no seccomp on the confined profile, no manifest-declared policy and no confinement of qcore-audit itself (P03-F-O). Non-Linux refuses rather than partially enforcing; unenforced-legacy is still the default, now selectable by configuration.",
    "reconciled_2026_12_17": {
     "card": "CONFORMANCE-RECONCILIATION",
     "report": "docs/reports/conformance-reconciliation/README.md",
@@ -1043,7 +1043,7 @@
    "prior_evidence": [
     "docs/reports/w2-preprocessor-transport/README.md"
    ],
-   "remaining_boundary": "See R10's boundary. G01's census stands for the pinned compatibility route, which still takes the first compile record per file; the generic configured route refuses multi-configuration files and the current route analyses every configuration. Making the pinned route choose explicitly changes which units the pinned audit analyzes and is a deliberate pin update (CONF-PINNED-ROUTE-CONFIGURATION).",
+   "remaining_boundary": "See R10's boundary. The pinned compatibility route chooses among a unit's configurations only by declaration (src/flb_input_chunk.c: fluent-bit-static) and refuses an undeclared choice; the generic configured route refuses multi-configuration files and the current route analyses every configuration. The declared choice is the record the Cycle 19 evidence analysed, so the re-measured 185-unit artifacts keep every row, verdict and count, with only build and path digests differing (docs/reports/conf-07-conf-pinned-route-configuration/README.md); recording the declaration in the artifacts is CONF-PINNED-ROUTE-CONFIGURATION-RECORD.",
    "reconciled_2026_12_17": {
     "card": "CONFORMANCE-RECONCILIATION",
     "report": "docs/reports/conformance-reconciliation/README.md",
@@ -7063,11 +7063,11 @@
   "note": "providers/ is a separate Cargo workspace, excluded from the core workspace; P01 verified empirically that the core workspace builds and passes its full suite with providers/ moved out of the tree."
  },
  "validation": {
-  "note": "Landing integrate/conf2 (CONF-09, CONF-10, CONF-08, CONF-06). Merged with --no-ff onto main 0a17d0991; conflicts only in generated docs/reports/INDEX.md and README.md (regenerated); no integration commit. Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on fa5ed5b1c (raw record private/conf2-gates/full/gate.json, overall exit 1): Rust 823 units, 11762 passed, 0 failed, 27 ignored; fmt, Clippy, submodules and both reevaluation examples exit 0; Lean 706 audits (704 before: AuditSourceLocationBuiltins and AuditTaskMutexShare added); provider fmt, Clippy, package build/verify-all/verify exit 0; provider tests 237 passed, 0 failed, 1 ignored (83 summaries); Python 938 tests with one failure, test_build_matrix_sections.test_the_derived_facts_are_recomputed_rather_than_carried (the committed matrix's Lean count 704 against 706 on disk), fixed by these records and rerun on the records tip with QUIRIN_LANDING_GATE=1. land.py publish is owed.",
-  "workspace_tests": 11762,
+  "note": "Landing integrate/conf07 (CONF-07). Merged with --no-ff onto main 9034c93cd; conflicts only in generated docs/reports/INDEX.md and README.md (regenerated); proof/QCore.lean auto-merged; no integration commit. Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on c5eafd56c (raw record private/conf07-gates/full/gate.json, overall exit 1): Rust 823 units, 11769 passed, 0 failed, 27 ignored; fmt, Clippy, submodules and both reevaluation examples exit 0; Lean 707 audits (706 before: AuditPinnedConfigurationSelection added); provider fmt, Clippy, package build/verify-all/verify exit 0; provider tests 237 passed, 0 failed, 1 ignored (83 summaries); Python 938 tests with one failure, test_build_matrix_sections.test_the_derived_facts_are_recomputed_rather_than_carried (the committed matrix's Lean count 706 against 707 on disk), fixed by these records and rerun on the records tip with QUIRIN_LANDING_GATE=1. land.py publish is owed.",
+  "workspace_tests": 11769,
   "provider_tests": 237,
   "python_evidence_validator_tests": 938,
-  "lean_audits": 706,
+  "lean_audits": 707,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -7506,6 +7506,7 @@
    "AuditParenthesisedMemberOperand.lean",
    "AuditParenthesisedWriteReaders.lean",
    "AuditPassCorrelatedLoop.lean",
+   "AuditPinnedConfigurationSelection.lean",
    "AuditPipeDesugaring.lean",
    "AuditPlatformSymbolAlias.lean",
    "AuditPluginNeutralOverlap.lean",
@@ -7780,9 +7781,9 @@
   "reevaluation_followup_exit": 0,
   "cargo_fmt": "clean",
   "cargo_clippy": "clean",
-  "standing_gate": "full landing gate on fa5ed5b1c (base 56f0bf31b): Rust 11762 passed, 0 failed, 27 ignored; providers 237 passed, 0 failed, 1 ignored; Lean 706 audits; Python 938 with the one expected Lean-count failure, fixed by the records commit and rerun on the records tip; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
+  "standing_gate": "full landing gate on c5eafd56c (base 56f0bf31b): Rust 11769 passed, 0 failed, 27 ignored; providers 237 passed, 0 failed, 1 ignored; Lean 707 audits; Python 938 with the one expected Lean-count failure, fixed by the records commit and rerun on the records tip; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
   "full_language_conformance": false,
-  "measurement_provenance": "integrator_supplied (docs/reports/conf2-integration/integration/gate.json)"
+  "measurement_provenance": "integrator_supplied (docs/reports/conf07-integration/integration/gate.json)"
  },
  "named_followups": [
   {
@@ -15495,13 +15496,6 @@
    "recorded_by": "FQ-64"
   },
   {
-   "id": "CONF-PINNED-ROUTE-CONFIGURATION",
-   "title": "The pinned Cycle19 route still takes the first compile record per file",
-   "why": "Conformance queue rank 6 (rows R10, W05). DISCHARGE: pinned_route.rs selects a multi-configuration unit only by a declared configuration or refuses it like the generic route, the pinned artifacts are re-measured under invariant 3 with the diff archived, and G01's silent-choice sentence leaves R10 and W05.",
-   "source": "docs/reports/conformance-reconciliation/README.md",
-   "recorded_by": "CONFORMANCE-RECONCILIATION"
-  },
-  {
    "id": "CONF-MUTEX-SYNC-KINDS",
    "title": "CheckedMutexInvariantV1 refuses condition variables, rwlocks and try/timed locks",
    "why": "Conformance queue rank 10 (rows R03). DISCHARGE: each UnsupportedSynchronization kind is either admitted with source form, checker rule, Lean theorem and sanitized native run, or kept refused with the soundness reason recorded in spec §L16; deadlock freedom is stated as out of scope or proved under the rank discipline.",
@@ -15693,6 +15687,13 @@
    "why": "No model test constructs `qcore_core::error_region::ErrorRegionError::ResourceInPayloadAndCleanupPack`; only the code maps (`source_region::error_region_code`, `RegionTaskDiagnostic::code`) are tested, and no source lowering builds `MoveToErrorPayload`. In `error_region` a resource moved to the payload loses its cleanup action and cannot be reacquired, so the check reads as defensive but this is not proved. DISCHARGE: a model test that reaches the refusal, or a proof (Lean, bound to the Rust model by vectors) that a sealed pack never shares a resource with the payload, with the check then documented as a defensive backstop.",
    "source": "docs/reports/conf-06-conf-diagnostic-goldens-open-codes/README.md",
    "recorded_by": "CONF-06"
+  },
+  {
+   "id": "CONF-PINNED-ROUTE-CONFIGURATION-RECORD",
+   "title": "Pinned artifacts do not record the declared configuration they analysed",
+   "why": "Rows R10, W05. Registered by CONF-07. The pinned route now analyses src/flb_input_chunk.c only under its declared fluent-bit-static configuration, but the archived artifacts name that choice only through the profile's pinned-configurations.json (digested into the checkpoint identity) and the run log's `declared configuration:` line; pinned rows carry no CompileTaskIdentity and the assumptions record does not list the declarations used. DISCHARGE: the pinned report's assumptions (or each affected row) record every declaration a selection used (file, object prefix, the selected record's command digest), as a deliberate re-pin with the diff archived under invariant 3.",
+   "source": "docs/reports/conf-07-conf-pinned-route-configuration/README.md",
+   "recorded_by": "CONF-07"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."

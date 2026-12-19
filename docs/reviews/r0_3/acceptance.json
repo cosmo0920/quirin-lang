@@ -183,7 +183,7 @@
         "docs/reports/archive/early-waves/remaining-p03-f/README.md",
         "docs/reports/provider-launch-isolation/README.md"
       ],
-      "remaining_boundary": "Observation scope/module/bounds substitution rejects; native provenance is declared trusted evidence and whole-program/source-model refinement remains open. Identity is provenance, not attestation: the compiler executable, its environment and the filesystem are trusted. Individual headers are not enumerated - the dependency closure is bound by effect through preprocessed_source_sha256 under -E -P. The declared driver is recorded and, on the current route, required to be Clang (require_clang_driver), never checked for equivalence. The pinned Cycle19 compatibility route keeps CSourceInput::HistoricalStdin and still takes the first compile record per file (crates/qcore-audit/src/pinned_route.rs select_exact_unit), a silent choice among multi-configuration units; the generic configured routes refuse that choice and the current route analyses every configuration (CONF-PINNED-ROUTE-CONFIGURATION). The four archived 185-unit artifacts were re-measured and re-pinned (CORPUS-REPIN, then wave-9 and the live landing baselines). Syntax and typed-AST phases read the -E -P text from standard input; a declared file's __builtin_FILE/__builtin_FILE_NAME are answered from its spelled input through -fmacro-prefix-map and admitted only where presumed in that input (rule 11ab, CONF-08); header-borne or #line-renamed occurrences and __builtin_FILE_NAME against a directory part still reject (CONF-GATEWAY-FILE-TRANSPORT-MARKED-FRONTEND), and __builtin_LINE/__builtin_COLUMN are answered from -E -P coordinates (CONF-GATEWAY-SOURCE-LINE-BUILTINS). P01-F2 is closed (embedded-template binding); its residuals are P01-F3-O. Confinement exists but is not a general OS sandbox: linux-confined-v1 (Landlock plus user and network namespaces), a cgroup pids quota for a declared max_execution_processes, and linux-admitted-v1 for admitted checkers (seccomp, Landlock ABI 3, descriptor closure); no memory/CPU cgroups, no seccomp on the confined profile, no manifest-declared policy and no confinement of qcore-audit itself (P03-F-O). Non-Linux refuses rather than partially enforcing; unenforced-legacy is still the default, now selectable by configuration."
+      "remaining_boundary": "Observation scope/module/bounds substitution rejects; native provenance is declared trusted evidence and whole-program/source-model refinement remains open. Identity is provenance, not attestation: the compiler executable, its environment and the filesystem are trusted. Individual headers are not enumerated - the dependency closure is bound by effect through preprocessed_source_sha256 under -E -P. The declared driver is recorded and, on the current route, required to be Clang (require_clang_driver), never checked for equivalence. The pinned Cycle19 compatibility route keeps CSourceInput::HistoricalStdin; it analyses a multi-configuration unit only under the configuration declared in contract/profiles/fluent-bit/pinned-configurations.json and refuses an undeclared one (CONF-07, QCore.PinnedConfigurationSelection), the generic configured routes refuse that choice and the current route analyses every configuration. The declared configuration is not yet recorded in the pinned artifacts (CONF-PINNED-ROUTE-CONFIGURATION-RECORD). The four archived 185-unit artifacts were re-measured and re-pinned (CORPUS-REPIN, then wave-9 and the live landing baselines). Syntax and typed-AST phases read the -E -P text from standard input; a declared file's __builtin_FILE/__builtin_FILE_NAME are answered from its spelled input through -fmacro-prefix-map and admitted only where presumed in that input (rule 11ab, CONF-08); header-borne or #line-renamed occurrences and __builtin_FILE_NAME against a directory part still reject (CONF-GATEWAY-FILE-TRANSPORT-MARKED-FRONTEND), and __builtin_LINE/__builtin_COLUMN are answered from -E -P coordinates (CONF-GATEWAY-SOURCE-LINE-BUILTINS). P01-F2 is closed (embedded-template binding); its residuals are P01-F3-O. Confinement exists but is not a general OS sandbox: linux-confined-v1 (Landlock plus user and network namespaces), a cgroup pids quota for a declared max_execution_processes, and linux-admitted-v1 for admitted checkers (seccomp, Landlock ABI 3, descriptor closure); no memory/CPU cgroups, no seccomp on the confined profile, no manifest-declared policy and no confinement of qcore-audit itself (P03-F-O). Non-Linux refuses rather than partially enforcing; unenforced-legacy is still the default, now selectable by configuration."
     }
   ],
   "validation": {
@@ -198,19 +198,6 @@
   },
   "documentation_revision": "0.3",
   "open_followups": [
-    {
-      "area": "CONF-PINNED-ROUTE-CONFIGURATION",
-      "status": "The pinned Cycle19 route still takes the first compile record per file",
-      "evidence": "docs/reports/conformance-reconciliation/README.md",
-      "rank": 6,
-      "rows": [
-        "R10",
-        "W05"
-      ],
-      "trackers": [
-        "CONF-PINNED-ROUTE-CONFIGURATION"
-      ]
-    },
     {
       "area": "CONF-GATEWAY-FILE-TRANSPORT-MARKED-FRONTEND",
       "status": "Header-borne or #line-renamed __builtin_FILE and __builtin_FILE_NAME against a directory part are still refused, not answered",
@@ -1083,6 +1070,20 @@
       "discharge": "E01-F2/F3/F4 and E02-F1/F2/F3 audited for qcore.c_boolean_field_contract.v3, chunk lifecycle, observation hooks and the unix process transport (172 rows); the 4 accepted mutations at base (task/inventory mispairing in ChunkLifecycleReplay and ContractObservationReplay) are repaired by binding each replay inventory to its derived obligations, 0 at tip; Lean QCore.VerifierEvidenceV2 binding theorems (AuditCycle20.lean).",
       "residual_trackers": [],
       "recorded_by": "CONF2-INTEGRATION"
+    },
+    {
+      "area": "CONF-PINNED-ROUTE-CONFIGURATION",
+      "closed_by": [
+        "CONF-07"
+      ],
+      "evidence": [
+        "docs/reports/conf-07-conf-pinned-route-configuration/README.md"
+      ],
+      "discharge": "crates/qcore-audit/src/pinned_route.rs settles every selection (TopLevel, Recursive, Exact, Monkey) through pinned_route/configurations.rs before merging, so a multi-configuration unit is analysed only under the configuration its declaration in contract/profiles/fluent-bit/pinned-configurations.json selects (src/flb_input_chunk.c: fluent-bit-static) and refused when undeclared, unmatched or ambiguous; QCore.PinnedConfigurationSelection (selects_iff, choose_eq_some_iff, choose_perm) bound by eight decision vectors. The 185-unit pinned artifacts were re-measured at base and tip under invariant 3 (rows, verdicts and counts identical; only build and checkout-path digests differ), and an undeclared production control refuses.",
+      "residual_trackers": [
+        "CONF-PINNED-ROUTE-CONFIGURATION-RECORD"
+      ],
+      "recorded_by": "CONF07-INTEGRATION"
     }
   ],
   "reconciliation_2026_12_17": {
