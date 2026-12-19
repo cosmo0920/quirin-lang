@@ -166,6 +166,13 @@ pub struct LifecycleInventory {
     pub chunks: BTreeSet<u32>,
     /// Chunks with at least one `BeginTransaction` site.
     pub transacted_chunks: BTreeSet<u32>,
+    /// The chunk-lifecycle obligations derived together with this inventory,
+    /// in task order (CONF-09). Replay refuses any task whose obligations for
+    /// the capability differ, so a checker built over one unit's inventory can
+    /// never discharge another unit's task. Obligation identifiers bind the
+    /// source digest and translation unit, so equal obligation sets from two
+    /// different sources are still different sets.
+    pub obligations: Vec<Obligation>,
 }
 
 /// The core's observation inventory: the trusted contract text a witness is
@@ -176,6 +183,11 @@ pub struct ObservationInventory {
     pub contract_sources: BTreeMap<String, String>,
     /// Required hook name -> (contract module, extern function).
     pub required_hooks: BTreeMap<String, (String, String)>,
+    /// The observation-hook obligations derived together with this inventory,
+    /// in task order (CONF-09). Replay refuses any task whose obligations for
+    /// the capability differ, including a task whose coverage claim is keyed
+    /// by another provider or another hook denominator (E03-B3).
+    pub obligations: Vec<Obligation>,
 }
 
 /// Core-side replay inputs. These never travel to a provider.
@@ -300,6 +312,19 @@ pub fn derive_task(inputs: &DerivationInputs<'_>, capability: VerifierCapability
     }
     task.obligations.sort();
     task.derivation_incomplete.sort();
+    // CONF-09: bind each replay inventory to the obligations derived with it.
+    let derived_obligations = |capability| {
+        task.obligations_for(capability)
+            .into_iter()
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    if let Some(inventory) = replay.lifecycle.as_mut() {
+        inventory.obligations = derived_obligations(VerifierCapability::ChunkLifecycle);
+    }
+    if let Some(inventory) = replay.observation.as_mut() {
+        inventory.obligations = derived_obligations(VerifierCapability::ObservationHooks);
+    }
     DerivedTask { task, replay }
 }
 
@@ -884,6 +909,8 @@ fn derive_observation_hooks(
     let mut inventory = ObservationInventory {
         contract_sources: inputs.contract_sources.clone(),
         required_hooks: BTreeMap::new(),
+        // Filled by `derive_task` once the task's obligations are final.
+        obligations: Vec::new(),
     };
     for (path, text) in &inputs.contract_sources {
         task.contract_sources

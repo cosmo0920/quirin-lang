@@ -28,8 +28,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("unexpected request".into());
     }
     std::fs::write("invoked", b"invoked")?;
-    let forged =
-        std::fs::read_to_string("response-mode").is_ok_and(|mode| mode == "bad_postcondition");
+    // `response-mode` selects a deliberately malformed answer for the
+    // transport audits (card CONF-09, E02-F3). Absent, it answers honestly.
+    let mode = std::fs::read_to_string("response-mode").unwrap_or_default();
+    let mode = mode.trim();
+    let forged = mode == "bad_postcondition";
     let response = VerificationResponseV2 {
         protocol_version: request.protocol_version,
         request_id: request.request_id,
@@ -77,8 +80,84 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }),
         }),
     };
-    let encoded = serde_json::to_vec(&response)?;
-    std::io::stdout().write_all(&(encoded.len() as u32).to_be_bytes())?;
-    std::io::stdout().write_all(&encoded)?;
+    let mut response = response;
+    let flood = |response: &mut VerificationResponseV2, count: usize| {
+        let evidence = response.evidence.as_mut().expect("honest evidence");
+        for index in 0..count {
+            evidence
+                .coverage
+                .insert(format!("observation_hooks:{index:024}"));
+        }
+    };
+    match mode {
+        "flooded_coverage" => flood(&mut response, 5_000),
+        "oversized_payload" => flood(&mut response, 50_000),
+        "empty_task_digest" => {
+            if let Some(SemanticWitness::ContractObservation(witness)) = response
+                .evidence
+                .as_mut()
+                .map(|evidence| &mut evidence.witness)
+            {
+                witness.task_digest = String::new();
+            }
+        }
+        "runs_512" => {
+            if let Some(SemanticWitness::ContractObservation(witness)) = response
+                .evidence
+                .as_mut()
+                .map(|evidence| &mut evidence.witness)
+            {
+                let mut forged = witness.runs[0].clone();
+                forged.observations[0].values.insert("live".into(), 0);
+                let honest = witness.runs[0].clone();
+                witness.runs = (0..511)
+                    .map(|index| {
+                        let mut run = honest.clone();
+                        run.run_id = format!("fixture-run-{index}");
+                        run
+                    })
+                    .collect();
+                forged.run_id = "fixture-run-511".into();
+                witness.runs.push(forged);
+            }
+        }
+        _ => {}
+    }
+    let mut encoded = serde_json::to_vec(&response)?;
+    match mode {
+        "unknown_field" => {
+            let mut value: serde_json::Value = serde_json::from_slice(&encoded)?;
+            value["shadow"] = serde_json::Value::Bool(true);
+            encoded = serde_json::to_vec(&value)?;
+        }
+        "not_json" => encoded = b"not a protocol frame".to_vec(),
+        "no_output" => return Ok(()),
+        "stderr_flood" => std::io::stderr().write_all(&vec![b'e'; 1024 * 1024])?,
+        "timeout" => std::thread::sleep(std::time::Duration::from_secs(30)),
+        _ => {}
+    }
+    let mut out = std::io::stdout();
+    match mode {
+        "oversized_header" => {
+            out.write_all(&u32::MAX.to_be_bytes())?;
+            out.write_all(&encoded[..16])?;
+        }
+        "truncated" => {
+            out.write_all(&(encoded.len() as u32).to_be_bytes())?;
+            out.write_all(&encoded[..encoded.len() / 2])?;
+        }
+        _ => {
+            out.write_all(&(encoded.len() as u32).to_be_bytes())?;
+            out.write_all(&encoded)?;
+        }
+    }
+    match mode {
+        "trailing_bytes" => out.write_all(b"x")?,
+        "nonzero_exit" => {
+            out.flush()?;
+            std::process::exit(3);
+        }
+        _ => {}
+    }
     Ok(())
 }
