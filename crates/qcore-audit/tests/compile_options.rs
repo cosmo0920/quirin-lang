@@ -413,18 +413,25 @@ fn units_without_a_declared_file_reject_constructs_they_cannot_answer() {
     assert!(error.contains("<stdin>"), "{error}");
 
     // `__builtin_FILE` survives preprocessing and is answered by the frontend,
-    // which reads preprocessed text from standard input in every mode. It is
-    // rejected even when the unit does declare its file.
+    // which reads preprocessed text from standard input. An anonymous text has
+    // no file for it to answer with, so it is rejected.
     let builtin = "const char *where(void) { return __builtin_FILE(); }\n";
-    for input in [
-        CSourceInput::AnonymousText,
-        compiler_options(&f.clang_entry(&[])).unwrap().input,
-    ] {
-        let mut unit = f.unit(builtin, &[]);
-        unit.input = input;
-        let error = validate_unrestricted_c11(&unit).unwrap_err().to_string();
-        assert!(error.contains("__builtin_FILE"), "{error}");
-    }
+    let mut unit = f.unit(builtin, &[]);
+    unit.input = CSourceInput::AnonymousText;
+    let error = validate_unrestricted_c11(&unit).unwrap_err().to_string();
+    assert!(error.contains("__builtin_FILE"), "{error}");
+    // Card CONF-08: a unit that declares its file is answered from the spelled
+    // input (`src/unit.c`), as the recorded compile command answers it, and is
+    // no longer rejected. Its controls are in the gateway's
+    // `tests/source_location_builtins.rs`.
+    let declared = f.unit(
+        "_Static_assert(__builtin_FILE()[0] == 's' && __builtin_FILE()[3] == '/' \
+         && __builtin_FILE()[10] == 0, \"spelled\");\n\
+         const char *where(void) { return __builtin_FILE(); }\n",
+        &[],
+    );
+    assert!(matches!(declared.input, CSourceInput::DeclaredFile { .. }));
+    validate_unrestricted_c11(&declared).unwrap();
 
     // The pinned Cycle 19 compatibility route keeps its archived projection.
     for (source, flags) in [

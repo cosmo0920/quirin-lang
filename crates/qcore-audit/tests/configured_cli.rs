@@ -898,18 +898,28 @@ fn source_file_name_macros_answer_with_the_recorded_input() {
 }
 
 #[test]
-fn deferred_source_location_builtins_reject_instead_of_answering_for_the_wrong_file() {
-    // These are answered after preprocessing, where the gateway always reads
-    // standard input. No transport here makes them true, so the unit fails
-    // closed rather than being projected under a guessed file name.
+fn deferred_source_location_builtins_are_answered_from_the_declared_file_and_stay_unknown() {
+    // Card CONF-08: these are answered after preprocessing, from standard
+    // input, and the configured route declares its file, so the frontend now
+    // answers with the spelled input (`src/unit.c`) and the unit is no longer
+    // refused as an input-identity gap. The resource route still models no
+    // SourceLocExpr in a body, so the function stays Unknown on that ground.
     let fixture = Fixture::new("const char *where(void) { return __builtin_FILE(); }");
     let output = fixture.run();
     let stderr = String::from_utf8_lossy(&output.stderr);
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(
-        stderr.contains("__builtin_FILE") || stdout.contains("__builtin_FILE"),
+        !stderr.contains("answered after preprocessing")
+            && !stdout.contains("answered after preprocessing"),
         "{stderr}{stdout}"
     );
+    let report: Value =
+        serde_json::from_slice(&fs::read(fixture.0.join("output/report.json")).unwrap()).unwrap();
+    let function = &report["units"][0]["functions"][0];
+    assert_eq!(function["function"], "where");
+    assert_eq!(function["status"], "Unknown");
+    let description = function["diagnostics"][0]["description"].as_str().unwrap();
+    assert!(description.contains("SourceLocExpr"), "{description}");
 }
 
 // AUDIT-IR-FRAGMENTS: capture is a side artifact, not a new verdict path.

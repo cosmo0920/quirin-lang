@@ -1,0 +1,427 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! Card CONF-08 (`CONF-GATEWAY-FILE-TRANSPORT`): `__builtin_FILE` and
+//! `__builtin_FILE_NAME` answered from the compile-task identity.
+//!
+//! Both builtins survive preprocessing and are answered by the frontend, which
+//! reads the authoritative `-E -P` text through standard input and so names
+//! every location `<stdin>`. A declared-file unit now gives each frontend
+//! phase `-fmacro-prefix-map=<stdin>=<spelled>`
+//! ([`frontend_source_location_flag`], appended by
+//! `C11TranslationUnit::append_frontend_flags`), so the frontend answers with
+//! the input word the compilation database spells. That answer is the
+//! direct compile's answer only for an occurrence whose presumed file *is* the
+//! spelled input, and for `__builtin_FILE_NAME` only when the spelled input has
+//! no directory part (Clang remaps after taking the last component of
+//! `<stdin>`, which has none). [`admit_source_location_builtins`] therefore
+//! reads the line-marked preprocessing, where each occurrence's presumed file
+//! is the latest marker's name, and admits a unit only when every occurrence
+//! is answered correctly. Everything else is refused, never guessed:
+//!
+//! * an anonymous text has no file to answer with (unchanged);
+//! * a `#` outside a literal in the `-E -P` text, other than a `#pragma`
+//!   line, is macro-made (Clang emits no marker there) and could be read as a
+//!   marker in the line-marked stream, so it is refused as a forgery;
+//! * the two streams must carry the same occurrence sequence;
+//! * an occurrence presumed in any other file (a header, a `#line` rename);
+//! * `__builtin_FILE_NAME` when the spelled input has a directory part.
+//!
+//! The pinned Cycle 19 compatibility route (`CSourceInput::HistoricalStdin`)
+//! keeps its declared exemption (constraint 11). The decision is
+//! [`decide`], modelled as `QCore.SourceLocationBuiltins.decide` and bound by
+//! `tests/vectors/source_location_builtins.vectors.json`.
+
+use super::enumeration::{line_marker, preprocess_with_line_markers_counted};
+use super::{C11TranslationUnit, CSourceInput, LegacyCError};
+
+const FILE: &str = "__builtin_FILE";
+const FILE_NAME: &str = "__builtin_FILE_NAME";
+
+/// The prefix-map argument a declared-file unit's frontend phases carry, so a
+/// source-location builtin read from standard input answers with the spelled
+/// input. `None` for every other transport, which keeps its argument list.
+pub(crate) fn frontend_source_location_flag(input: &CSourceInput) -> Option<String> {
+    match input {
+        CSourceInput::DeclaredFile { spelled, .. } => {
+            Some(format!("-fmacro-prefix-map=<stdin>={spelled}"))
+        }
+        CSourceInput::AnonymousText | CSourceInput::HistoricalStdin => None,
+    }
+}
+
+/// One deferred source-location builtin.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Builtin {
+    File,
+    FileName,
+}
+
+impl Builtin {
+    fn named(name: &str) -> Option<Self> {
+        match name {
+            FILE => Some(Self::File),
+            FILE_NAME => Some(Self::FileName),
+            _ => None,
+        }
+    }
+
+    const fn spelling(self) -> &'static str {
+        match self {
+            Self::File => FILE,
+            Self::FileName => FILE_NAME,
+        }
+    }
+}
+
+/// The input class the decision reads (`QCore.SourceLocationBuiltins.InputClass`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum InputClass {
+    AnonymousText,
+    DeclaredFile,
+    HistoricalStdin,
+}
+
+impl From<&CSourceInput> for InputClass {
+    fn from(input: &CSourceInput) -> Self {
+        match input {
+            CSourceInput::AnonymousText => Self::AnonymousText,
+            CSourceInput::DeclaredFile { .. } => Self::DeclaredFile,
+            CSourceInput::HistoricalStdin => Self::HistoricalStdin,
+        }
+    }
+}
+
+/// The measured facts the decision reads (`QCore.SourceLocationBuiltins.Facts`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Facts {
+    pub(crate) input: InputClass,
+    /// The `-E -P` text holds at least one occurrence.
+    pub(crate) occurs: bool,
+    /// The `-E -P` text holds a stray `#` that a marked stream could read as
+    /// a marker.
+    pub(crate) forged_marker: bool,
+    /// The line-marked stream was produced, scanned, and carries the same
+    /// occurrence sequence as the `-E -P` text.
+    pub(crate) streams_pair: bool,
+    /// Every marked occurrence is presumed in the spelled input.
+    pub(crate) all_presumed_main: bool,
+    pub(crate) file_name_occurs: bool,
+    /// The spelled input has a directory (or drive) part.
+    pub(crate) spelled_has_directory: bool,
+}
+
+/// The outcome (`QCore.SourceLocationBuiltins.Decision`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Decision {
+    NoOccurrence,
+    HistoricalExemption,
+    Answered,
+    RefusedAnonymousText,
+    RefusedForgedMarker,
+    RefusedUnpairedStreams,
+    RefusedPresumedElsewhere,
+    RefusedFileNameWithDirectory,
+}
+
+impl Decision {
+    pub(crate) const fn admits(self) -> bool {
+        matches!(
+            self,
+            Self::NoOccurrence | Self::HistoricalExemption | Self::Answered
+        )
+    }
+
+    fn reason(self) -> &'static str {
+        match self {
+            Self::NoOccurrence | Self::HistoricalExemption | Self::Answered => "admitted",
+            Self::RefusedAnonymousText => {
+                "this unit declares no input file, so the frontend can only answer `<stdin>`"
+            }
+            Self::RefusedForgedMarker => {
+                "the `-E -P` text holds a macro-made `#`, which a line-marked stream could \
+                 read as a marker, so the occurrence cannot be attributed"
+            }
+            Self::RefusedUnpairedStreams => {
+                "the line-marked preprocessing is unavailable or does not carry the same \
+                 occurrences as the analysed text"
+            }
+            Self::RefusedPresumedElsewhere => {
+                "an occurrence is presumed in a file other than the declared input (a header \
+                 or a `#line` rename), which the frontend reading standard input cannot name"
+            }
+            Self::RefusedFileNameWithDirectory => {
+                "`__builtin_FILE_NAME` names the last path component, and the declared input \
+                 has a directory part the standard-input frontend cannot strip"
+            }
+        }
+    }
+}
+
+/// The admission decision. Pure: every fact is measured by the caller.
+pub(crate) const fn decide(facts: Facts) -> Decision {
+    if !facts.occurs {
+        return Decision::NoOccurrence;
+    }
+    match facts.input {
+        InputClass::HistoricalStdin => Decision::HistoricalExemption,
+        InputClass::AnonymousText => Decision::RefusedAnonymousText,
+        InputClass::DeclaredFile => {
+            if facts.forged_marker {
+                Decision::RefusedForgedMarker
+            } else if !facts.streams_pair {
+                Decision::RefusedUnpairedStreams
+            } else if !facts.all_presumed_main {
+                Decision::RefusedPresumedElsewhere
+            } else if facts.file_name_occurs && facts.spelled_has_directory {
+                Decision::RefusedFileNameWithDirectory
+            } else {
+                Decision::Answered
+            }
+        }
+    }
+}
+
+/// One occurrence: which builtin, the `-E -P` (or marked) line it is on, and,
+/// in the marked stream, the escaped body of the latest marker before it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Occurrence {
+    pub(crate) builtin: Builtin,
+    pub(crate) line: usize,
+    pub(crate) presumed: Option<String>,
+}
+
+/// A stream's occurrences, or `None` when a line cannot be lexed.
+#[derive(Debug, Default)]
+pub(crate) struct Scan {
+    pub(crate) occurrences: Vec<Occurrence>,
+    /// Lines holding a `#` outside a literal that are not `#pragma` lines.
+    pub(crate) stray_hash_lines: usize,
+}
+
+/// Scan preprocessed output line by line. Comments are gone from it and no C
+/// string literal spans a line, so a physical line is a logical one. With
+/// `read_markers`, a line-initial marker sets the presumed file and is not
+/// scanned. Without, a `#` that is not a `#pragma` line's is counted: Clang
+/// prints no directive but `#pragma` into `-E -P` output, so any other `#` was
+/// made by a macro and could forge a marker in the marked stream, where the
+/// same tokens may land at a line start.
+pub(crate) fn scan(text: &str, read_markers: bool) -> Option<Scan> {
+    let mut result = Scan::default();
+    let mut presumed: Option<String> = None;
+    for (index, line) in text.split('\n').enumerate() {
+        if read_markers
+            && line.starts_with('#')
+            && let Some(marker) = line_marker(line)
+        {
+            presumed = Some(marker.file);
+            continue;
+        }
+        let (names, hash) = identifiers(line)?;
+        if !read_markers && hash && !line.trim_start().starts_with("#pragma") {
+            result.stray_hash_lines += 1;
+        }
+        for name in names {
+            if let Some(builtin) = Builtin::named(name) {
+                result.occurrences.push(Occurrence {
+                    builtin,
+                    line: index + 1,
+                    presumed: presumed.clone(),
+                });
+            }
+        }
+    }
+    Some(result)
+}
+
+/// The identifiers of one line, skipping literals, pp-numbers and comments,
+/// and whether a `#` occurs outside them. `None` for a line this lexer cannot
+/// finish (an unterminated literal or block comment), which the caller refuses.
+fn identifiers(line: &str) -> Option<(Vec<&str>, bool)> {
+    let bytes = line.as_bytes();
+    let mut names = Vec::new();
+    let mut hash = false;
+    let mut cursor = 0;
+    while cursor < bytes.len() {
+        let byte = bytes[cursor];
+        if byte == b'/' && bytes.get(cursor + 1) == Some(&b'/') {
+            break;
+        } else if byte == b'/' && bytes.get(cursor + 1) == Some(&b'*') {
+            let close = line[cursor + 2..].find("*/")?;
+            cursor += 2 + close + 2;
+        } else if byte == b'"' || byte == b'\'' {
+            cursor += 1;
+            loop {
+                match bytes.get(cursor)? {
+                    b'\\' => cursor += 2,
+                    quote if *quote == byte => break,
+                    _ => cursor += 1,
+                }
+            }
+            cursor += 1;
+        } else if byte.is_ascii_digit()
+            || (byte == b'.' && bytes.get(cursor + 1).is_some_and(u8::is_ascii_digit))
+        {
+            cursor += 1;
+            // A pp-number: digits, letters, `_`, `.`, a sign after an
+            // exponent letter, and a C23 digit separator.
+            while let Some(&next) = bytes.get(cursor) {
+                let signed_exponent = matches!(next, b'+' | b'-')
+                    && matches!(bytes[cursor - 1], b'e' | b'E' | b'p' | b'P');
+                let separator =
+                    next == b'\'' && bytes.get(cursor + 1).is_some_and(u8::is_ascii_alphanumeric);
+                if signed_exponent
+                    || separator
+                    || next.is_ascii_alphanumeric()
+                    || matches!(next, b'_' | b'.')
+                {
+                    cursor += 1;
+                } else {
+                    break;
+                }
+            }
+        } else if byte.is_ascii_alphabetic() || byte == b'_' {
+            let start = cursor;
+            while bytes
+                .get(cursor)
+                .is_some_and(|next| next.is_ascii_alphanumeric() || *next == b'_')
+            {
+                cursor += 1;
+            }
+            names.push(&line[start..cursor]);
+        } else {
+            hash |= byte == b'#';
+            cursor += 1;
+        }
+    }
+    Some((names, hash))
+}
+
+/// Clang's spelling of a file name inside a line marker: `\` and `"` are
+/// escaped. Any other character Clang would escape (a control or non-ASCII
+/// byte) is left raw here, so such a name never equals a marker and refuses.
+fn marker_spelling(spelled: &str) -> String {
+    let mut escaped = String::with_capacity(spelled.len());
+    for character in spelled.chars() {
+        if matches!(character, '\\' | '"') {
+            escaped.push('\\');
+        }
+        escaped.push(character);
+    }
+    escaped
+}
+
+/// Whether the spelled input has a part `__builtin_FILE_NAME` would strip.
+/// Both separators and a drive colon count on every host, so the decision
+/// does not depend on where the audit runs.
+fn has_directory_part(spelled: &str) -> bool {
+    spelled.contains(['/', '\\', ':'])
+}
+
+/// The facts for a declared-file unit, from both streams. `marked` is `None`
+/// when the line-marked preprocessing failed.
+pub(crate) fn declared_file_facts(spelled: &str, plain: &Scan, marked: Option<&Scan>) -> Facts {
+    let marked_occurrences = marked.map(|scan| scan.occurrences.as_slice());
+    let streams_pair = marked_occurrences.is_some_and(|occurrences| {
+        occurrences.len() == plain.occurrences.len()
+            && occurrences
+                .iter()
+                .zip(&plain.occurrences)
+                .all(|(marked, plain)| marked.builtin == plain.builtin)
+    });
+    let main = marker_spelling(spelled);
+    Facts {
+        input: InputClass::DeclaredFile,
+        occurs: !plain.occurrences.is_empty(),
+        forged_marker: plain.stray_hash_lines != 0,
+        streams_pair,
+        all_presumed_main: marked_occurrences.is_some_and(|occurrences| {
+            occurrences
+                .iter()
+                .all(|occurrence| occurrence.presumed.as_deref() == Some(main.as_str()))
+        }),
+        file_name_occurs: plain
+            .occurrences
+            .iter()
+            .any(|occurrence| occurrence.builtin == Builtin::FileName),
+        spelled_has_directory: has_directory_part(spelled),
+    }
+}
+
+/// Admit or refuse the unit's deferred source-location builtins, given its
+/// authoritative `-E -P` text, with whether a line-marked Clang run was
+/// spawned (only a declared-file unit that holds an occurrence needs one).
+///
+/// The error is `UnsupportedInputIdentity`, naming the first occurrence and
+/// the reason.
+pub(crate) fn admit_source_location_builtins(
+    unit: &C11TranslationUnit<'_>,
+    preprocessed: &str,
+) -> (Result<(), LegacyCError>, bool) {
+    // Both names start with `__builtin_FILE`: text without it holds neither,
+    // whatever a lexer would make of it, and is left exactly as before.
+    if !preprocessed.contains(FILE) {
+        return (Ok(()), false);
+    }
+    let Some(plain) = scan(preprocessed, false) else {
+        return (
+            Err(LegacyCError::UnsupportedInputIdentity(
+                "the preprocessed text names `__builtin_FILE` but could not be scanned for \
+                 source-location builtins"
+                    .into(),
+            )),
+            false,
+        );
+    };
+    let Some(first) = plain.occurrences.first() else {
+        return (Ok(()), false);
+    };
+    let mut spawned = false;
+    let facts = match &unit.input {
+        CSourceInput::DeclaredFile { spelled, .. } => {
+            let (marked, invoked) = preprocess_with_line_markers_counted(unit);
+            spawned = invoked;
+            let marked = marked.ok().and_then(|text| scan(&text, true));
+            declared_file_facts(spelled, &plain, marked.as_ref())
+        }
+        input => Facts {
+            input: InputClass::from(input),
+            occurs: true,
+            forged_marker: plain.stray_hash_lines != 0,
+            streams_pair: false,
+            all_presumed_main: false,
+            file_name_occurs: plain
+                .occurrences
+                .iter()
+                .any(|occurrence| occurrence.builtin == Builtin::FileName),
+            spelled_has_directory: false,
+        },
+    };
+    let decision = decide(facts);
+    let result = if decision.admits() {
+        Ok(())
+    } else {
+        Err(LegacyCError::UnsupportedInputIdentity(format!(
+            "preprocessed line {}: `{}` is answered after preprocessing, and {}",
+            first.line,
+            first.builtin.spelling(),
+            decision.reason()
+        )))
+    };
+    (result, spawned)
+}
+
+#[cfg(test)]
+#[path = "../tests/unit/legacy_source_location.rs"]
+mod tests;
