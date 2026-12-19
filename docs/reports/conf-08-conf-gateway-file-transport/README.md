@@ -265,5 +265,30 @@ these edits, then regenerate the matrix.
 
 ## Gate
 
-See the table below. It is filled in after the scoped gate on the
-implementation commit.
+The scoped card gate is `sh private/toolchain/env.sh python3 scripts/gate_scope.py --base 0a17d0991`
+on tip `7a7da0b28`, with logs in `private/gate2/` (`gate.json`). All 8 steps
+passed (`GATE_EXIT=0`). An earlier run on `23f04ea1d` failed two Python
+checks: the audit was missing `decide_vectors_count`, and a new top-level
+gateway suite had no verdict lock. Both were fixed by `2d7e15c60` (the controls
+moved into the module's unit tests), and that run was stopped before its rust
+suite.
+
+| step | exit | counts |
+|---|---|---|
+| submodules | 0 | 1 submodule |
+| fmt | 0 | |
+| clippy (Linux, workspace) | 0 | |
+| Lean (`check_lean_audits.py`, a proof root changed) | 0 | 705 audits |
+| Python suite | 0 | 938 tests |
+| rust suite (`run_test_binaries.py`) | 0 | 818 units, 11,709 passed, 0 failed, 27 ignored, 152 filtered |
+| `reevaluation_probe` | 0 | |
+| `reevaluation_followup` | 0 | |
+
+Also run:
+
+| check | exit | log |
+|---|---|---|
+| Windows-target Clippy (`--target x86_64-pc-windows-msvc`, `qcore-c-gateway` and `qcore-audit`, all targets) | 0 | `private/clippy-win2.log` |
+| LLP64 fixture scan over the changed files | 0 (0 counted) | |
+| `apply_amendments.py --check` | 0 | |
+| `check_report_hygiene.py` | 0 | |
