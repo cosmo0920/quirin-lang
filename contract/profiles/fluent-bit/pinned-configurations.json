@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "configurations": [
+    {
+      "file": "src/flb_input_chunk.c",
+      "object_prefix": "CMakeFiles/fluent-bit-static.dir/",
+      "reason": "Card CONF-07: the pinned database records src/flb_input_chunk.c for fluent-bit-static and fluent-bit-shared (which adds -Dfluent_bit_shared_EXPORTS); the Cycle 19 evidence analysed the fluent-bit-static record, the first in database order, and this declaration names that configuration instead of relying on the order."
+    }
+  ]
+}

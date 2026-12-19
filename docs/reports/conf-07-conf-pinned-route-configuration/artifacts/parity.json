@@ -1,0 +1,62 @@
+{
+  "artifacts_identical": false,
+  "audit_log_changed_lines": [
+    "+declared configuration: /home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source/src/flb_input_chunk.c analysed as its `CMakeFiles/fluent-bit-static.dir/` record",
+    "-Resource diagnostics: /tmp/claude-1000/s/022529646375/scratchpad/runs/base/resource-diagnostics.json",
+    "+Resource diagnostics: /tmp/claude-1000/s/022529646375/scratchpad/runs/tip/resource-diagnostics.json"
+  ],
+  "files": {
+    "audit.log": {
+      "base_sha256": "2678931c609259538adce990f2b5bdd3894b87457313b86598a73b544b3fba8a",
+      "identical": false,
+      "tip_sha256": "968c2a19cd114f7dec6b2dce09c2caf75d88df732eed768f54e43cdd986241c1"
+    },
+    "monkey-source.json": {
+      "base_sha256": "43e32b1a68eea59e014b753bcd84d7645cadc39c6f6dfaff3b7b8e3f44a6b339",
+      "identical": true,
+      "tip_sha256": "43e32b1a68eea59e014b753bcd84d7645cadc39c6f6dfaff3b7b8e3f44a6b339"
+    },
+    "resource-diagnostics.chunk-contracts.json": {
+      "base_sha256": "6edff1fde2ca1bc798ae4234b19b5fb4e86e235e2f3770668cddbd3650698155",
+      "identical": true,
+      "tip_sha256": "6edff1fde2ca1bc798ae4234b19b5fb4e86e235e2f3770668cddbd3650698155"
+    },
+    "resource-diagnostics.components.json": {
+      "base_sha256": "41ec484b141ded268bcae2d728f8f37962da0ecbc0fb9ee7e57d738fe3521b40",
+      "identical": false,
+      "tip_sha256": "322d3981e268d95ae2b168b86f62e5296676ef59ce64d2fcf445afcf52a16569"
+    },
+    "resource-diagnostics.contracts.json": {
+      "base_sha256": "d3e12df4f7da7310ec77630e781730e30d68144cd1ded5e26af6307ba40d4722",
+      "identical": false,
+      "tip_sha256": "5436ca869615ff019fbdae2104c7a727451053a7e74e0710578791c0f01acf61"
+    },
+    "resource-diagnostics.json": {
+      "base_sha256": "52e7f47bf6f4ca7aa437671de7ea95ca12d31f782ea4e0ae0feea4f6e9a14c34",
+      "identical": false,
+      "tip_sha256": "2edd9fe54a5a2fdaa85687aa5591975c338a508131ba449611545025eeee75cb"
+    },
+    "resource-diagnostics.source-effects.json": {
+      "base_sha256": "6ea7b76522e5dff4b32d7e8843cccab9eae29680954da741d65a018bddd74359",
+      "identical": false,
+      "tip_sha256": "c0e8b669220ca941f3e8a6f2a06c261c1b74f32fba7a5d449a965d6deccea842"
+    }
+  },
+  "runs": {
+    "base": {
+      "binary_sha256": "a498c6a3a98210f6b1ea56ad5fda27b81e808678f1f3b04ba81a7ba44d086eef",
+      "end": "2026-12-19T21:55:53.285388+00:00",
+      "exit": 0,
+      "source_commit": "66910c10",
+      "start": "2026-12-19T18:12:26.270953+00:00"
+    },
+    "tip": {
+      "binary_sha256": "b81822d5cb47131c0123a41225cefebf5f3ff63166e2f21a42a71e01be877a0e",
+      "end": "2026-12-19T17:49:42.563542+00:00",
+      "exit": 0,
+      "source_commit": "66910c10",
+      "start": "2026-12-19T14:02:45.573325+00:00"
+    }
+  },
+  "schema": "conf-07-pinned-parity/1"
+}

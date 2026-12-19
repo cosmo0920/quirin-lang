@@ -756,21 +756,7 @@ pub fn select_object_prefix(
     }
     let mut kept = Vec::new();
     for entry in entries {
-        let words = shell_words(&entry.command)?;
-        // Recognise GNU `-o PATH` and `clang-cl` `/FoPATH` / `-FoPATH` / `/Fo PATH`.
-        let output = words
-            .windows(2)
-            .find(|pair| pair[0] == "-o" || pair[0] == "/Fo" || pair[0] == "-Fo")
-            .map(|pair| pair[1].clone())
-            .or_else(|| {
-                words.iter().find_map(|word| {
-                    word.strip_prefix("/Fo")
-                        .or_else(|| word.strip_prefix("-Fo"))
-                        .filter(|rest| !rest.is_empty())
-                        .map(str::to_owned)
-                })
-            });
-        if output.is_some_and(|output| output.starts_with(prefix)) {
+        if object_output_starts_with(&entry, prefix)? {
             kept.push(entry);
         }
     }
@@ -780,6 +766,27 @@ pub fn select_object_prefix(
         ));
     }
     Ok(kept)
+}
+
+/// Whether `entry`'s declared object output starts with `prefix`: the match
+/// [`select_object_prefix`] applies, shared with the pinned route's declared
+/// configurations (card CONF-07). A record declaring no output never matches.
+pub fn object_output_starts_with(entry: &CompileEntry, prefix: &str) -> Result<bool, String> {
+    let words = shell_words(&entry.command)?;
+    // Recognise GNU `-o PATH` and `clang-cl` `/FoPATH` / `-FoPATH` / `/Fo PATH`.
+    let output = words
+        .windows(2)
+        .find(|pair| pair[0] == "-o" || pair[0] == "/Fo" || pair[0] == "-Fo")
+        .map(|pair| pair[1].clone())
+        .or_else(|| {
+            words.iter().find_map(|word| {
+                word.strip_prefix("/Fo")
+                    .or_else(|| word.strip_prefix("-Fo"))
+                    .filter(|rest| !rest.is_empty())
+                    .map(str::to_owned)
+            })
+        });
+    Ok(output.is_some_and(|output| output.starts_with(prefix)))
 }
 
 /// Card CG30-DIALECTS-FLAGS-TYPES (rule 11y): the explicit target selections
