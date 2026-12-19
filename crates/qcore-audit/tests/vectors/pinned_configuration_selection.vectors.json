@@ -1,0 +1,94 @@
+{
+  "lean_audit": "AuditPinnedConfigurationSelection.lean",
+  "lean_module": "QCore.PinnedConfigurationSelection",
+  "module": "pinned_configuration_selection",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 8,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Distinct",
+          "name": "distinct"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Declaration",
+          "name": "declaration"
+        }
+      ],
+      "lean_fn": "decideConfiguration",
+      "lean_output_type": "Decision",
+      "name": "decide_configuration",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "keepOnly",
+          "id": "pc_one_absent",
+          "input": {
+            "declaration": "absent",
+            "distinct": "one"
+          }
+        },
+        {
+          "expected": "refuseUnmatched",
+          "id": "pc_one_matchesNone",
+          "input": {
+            "declaration": "matchesNone",
+            "distinct": "one"
+          }
+        },
+        {
+          "expected": "keepDeclared",
+          "id": "pc_one_matchesOne",
+          "input": {
+            "declaration": "matchesOne",
+            "distinct": "one"
+          }
+        },
+        {
+          "expected": "refuseAmbiguous",
+          "id": "pc_one_matchesMany",
+          "input": {
+            "declaration": "matchesMany",
+            "distinct": "one"
+          }
+        },
+        {
+          "expected": "refuseUndeclared",
+          "id": "pc_many_absent",
+          "input": {
+            "declaration": "absent",
+            "distinct": "many"
+          }
+        },
+        {
+          "expected": "refuseUnmatched",
+          "id": "pc_many_matchesNone",
+          "input": {
+            "declaration": "matchesNone",
+            "distinct": "many"
+          }
+        },
+        {
+          "expected": "keepDeclared",
+          "id": "pc_many_matchesOne",
+          "input": {
+            "declaration": "matchesOne",
+            "distinct": "many"
+          }
+        },
+        {
+          "expected": "refuseAmbiguous",
+          "id": "pc_many_matchesMany",
+          "input": {
+            "declaration": "matchesMany",
+            "distinct": "many"
+          }
+        }
+      ]
+    }
+  ]
+}

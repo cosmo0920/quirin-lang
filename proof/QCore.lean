@@ -489,6 +489,7 @@ import QCore.ParenthesisedCallee
 import QCore.ParenthesisedMemberOperand
 import QCore.ParenthesisedWriteReaders
 import QCore.PassCorrelatedLoop
+import QCore.PinnedConfigurationSelection
 import QCore.PipeDesugaring
 import QCore.PlatformSymbolAlias
 import QCore.PluginNeutralOverlap
@@ -790,6 +791,7 @@ import QCore.Vectors.OutlivingStoreRefusalVectors
 import QCore.Vectors.OwnedNullableNullConstantVectors
 import QCore.Vectors.ParenthesisedWriteReadersVectors
 import QCore.Vectors.PassCorrelatedLoopVectors
+import QCore.Vectors.PinnedConfigurationSelectionVectors
 import QCore.Vectors.PointerTypedefFormalVectors
 import QCore.Vectors.PremiseFlowConsumerVectors
 import QCore.Vectors.PublicationNestedStoreReaderVectors

@@ -83,6 +83,7 @@ macro_rules! say {
 }
 
 mod checkpoints;
+mod configurations;
 pub use checkpoints::{
     LAYOUT as CHECKPOINT_LAYOUT, Options as CheckpointOptions, RUN_RECORD as CHECKPOINT_RUN_RECORD,
 };
@@ -165,6 +166,19 @@ pub fn run_with_checkpoints(
                 .filter(|entry| is_monkey_unit(&source_root, &entry.file)),
         )
         .map_err(|error| format!("Monkey compile database {}: {error}", path.display()))?;
+        // Card CONF-07: a Monkey unit with two configurations is refused before
+        // any audit, never settled by the dedup below (no declaration names a
+        // Monkey record).
+        configurations::Declarations::none()
+            .settle(
+                "monkey-libevent",
+                entries
+                    .iter()
+                    .filter(|entry| is_monkey_unit(&source_root, &entry.file))
+                    .cloned()
+                    .collect(),
+            )
+            .map_err(|error| format!("Monkey compile database {}: {error}", path.display()))?;
         Ok::<_, String>((entries, source_root))
     }).transpose()?;
     let root = root
@@ -309,14 +323,31 @@ pub fn run_with_checkpoints(
     // stops planning there, as the sequential loop stopped.
     let mut plans = Vec::new();
     let mut planning_failure = None;
+    // Card CONF-07: a unit with several configurations is analysed only under
+    // its declared one; the declarations load before any unit is planned.
+    let mut declarations = configurations::Declarations::load(profile.directory(), &root)?;
     for selected_library in crate::load_library_selections(&selection_path)? {
-        match plan_library(&selected_library, &profile, &root, &entries) {
+        match plan_library(
+            &selected_library,
+            &profile,
+            &root,
+            &entries,
+            &mut declarations,
+        ) {
             Ok(plan) => plans.push(plan),
             Err(error) => {
                 planning_failure = Some(error);
                 break;
             }
         }
+    }
+    if planning_failure.is_none()
+        && let Err(error) = declarations.refuse_unused()
+    {
+        planning_failure = Some(error);
+    }
+    for line in declarations.used_lines() {
+        println!("{line}");
     }
     let monkey_plan = monkey_input.map(|(monkey_entries, source_root)| {
         let mut selected = monkey_entries
@@ -965,19 +996,25 @@ fn is_c_unit(entry: &CompileEntry) -> bool {
 /// Membership by located path (card AUDIT-CANONICAL-PATHS,
 /// [`crate::input_paths`]); every selected record keeps its spelling, and the
 /// order and the merge of repeated spellings are as before.
+///
+/// Card CONF-07: `settle` sees every selected record before the merge, so a
+/// file with several configurations is merged only to its declared one.
 fn select_recursive_units(
     entries: &[CompileEntry],
     source_root: &Path,
+    settle: Settle<'_>,
 ) -> Result<Vec<CompileEntry>, String> {
-    let mut selected = select_under(
-        entries,
-        source_root,
-        |entry, _| is_c_unit(entry),
-        outside_audit_root,
-    )?
-    .into_iter()
-    .cloned()
-    .collect::<Vec<_>>();
+    let mut selected = settle(
+        select_under(
+            entries,
+            source_root,
+            |entry, _| is_c_unit(entry),
+            outside_audit_root,
+        )?
+        .into_iter()
+        .cloned()
+        .collect::<Vec<_>>(),
+    )?;
     selected.sort_by(|left, right| left.file.cmp(&right.file));
     selected.dedup_by(|left, right| left.file == right.file);
     Ok(selected)
@@ -988,26 +1025,32 @@ fn select_recursive_units(
 fn select_top_level_units(
     entries: &[CompileEntry],
     source_root: &Path,
+    settle: Settle<'_>,
 ) -> Result<Vec<CompileEntry>, String> {
-    let mut selected = select_under(
-        entries,
-        source_root,
-        |entry, relative| relative.components().count() == 1 && is_c_unit(entry),
-        outside_audit_root,
-    )?
-    .into_iter()
-    .cloned()
-    .collect::<Vec<_>>();
+    let mut selected = settle(
+        select_under(
+            entries,
+            source_root,
+            |entry, relative| relative.components().count() == 1 && is_c_unit(entry),
+            outside_audit_root,
+        )?
+        .into_iter()
+        .cloned()
+        .collect::<Vec<_>>(),
+    )?;
     selected.sort_by(|left, right| left.file.cmp(&right.file));
     Ok(selected)
 }
 
-/// The first record of the exact file, as before; the file must locate under
-/// the inputs root, and two spellings of it are refused.
+/// The first record of the exact file; the file must locate under the inputs
+/// root, and two spellings of it are refused. Card CONF-07: the records are
+/// settled by [`configurations::Declarations::settle`] first, so a file with
+/// several configurations reaches this choice only as its one declared record.
 fn select_exact_unit(
     entries: &[CompileEntry],
     root: &Path,
     source: &Path,
+    settle: Settle<'_>,
 ) -> Result<Vec<CompileEntry>, String> {
     if place(source, root) == Placement::Escapes {
         return Err(format!(
@@ -1015,13 +1058,21 @@ fn select_exact_unit(
             source.display()
         ));
     }
-    Ok(select_exact(entries, source)?
-        .into_iter()
-        .next()
-        .cloned()
-        .into_iter()
-        .collect())
+    Ok(settle(
+        select_exact(entries, source)?
+            .into_iter()
+            .cloned()
+            .collect(),
+    )?
+    .into_iter()
+    .next()
+    .into_iter()
+    .collect())
 }
+
+/// Card CONF-07: the configuration settlement a selection applies to its
+/// records before it merges repeated records of one file.
+type Settle<'a> = &'a mut dyn FnMut(Vec<CompileEntry>) -> Result<Vec<CompileEntry>, String>;
 
 /// One selected library, planned before any of its units is analysed.
 struct LibraryPlan {
@@ -1036,6 +1087,7 @@ fn plan_library(
     profile: &LoadedProfile,
     root: &Path,
     entries: &[CompileEntry],
+    declarations: &mut configurations::Declarations,
 ) -> Result<LibraryPlan, String> {
     let declared = profile.library(&selected_library.library).ok_or_else(|| {
         format!(
@@ -1049,21 +1101,22 @@ fn plan_library(
         );
     };
     let source_root = qcore_contract::profile_loader::source_root_path(root, &selection.root);
-    let selected = match &selection.selection {
-        qcore_schemas::profile::UnitSelection::TopLevel => {
-            select_top_level_units(entries, &source_root)?
-        }
-        qcore_schemas::profile::UnitSelection::Recursive => {
-            select_recursive_units(entries, &source_root)?
-        }
-        qcore_schemas::profile::UnitSelection::Exact { file } => {
-            select_exact_unit(entries, root, &root.join(file))?
-        }
-    };
     let library = selected_library
         .label
         .as_deref()
         .unwrap_or(&selected_library.library);
+    let settle = &mut |records| declarations.settle(library, records);
+    let selected = match &selection.selection {
+        qcore_schemas::profile::UnitSelection::TopLevel => {
+            select_top_level_units(entries, &source_root, settle)?
+        }
+        qcore_schemas::profile::UnitSelection::Recursive => {
+            select_recursive_units(entries, &source_root, settle)?
+        }
+        qcore_schemas::profile::UnitSelection::Exact { file } => {
+            select_exact_unit(entries, root, &root.join(file), settle)?
+        }
+    };
     if selected.is_empty() {
         return Err(format!(
             "compile database contains no selected {library} sources"
@@ -2267,6 +2320,11 @@ mod canonical_selection_tests {
         selected.iter().map(|entry| entry.file.clone()).collect()
     }
 
+    /// No declaration: the settlement production applies to an undeclared file.
+    fn none(records: Vec<CompileEntry>) -> Result<Vec<CompileEntry>, String> {
+        configurations::Declarations::none().settle("test", records)
+    }
+
     #[test]
     fn the_old_spelling_selects_the_units_of_the_real_root_and_keeps_its_spelling() {
         let scratch = Scratch::new("old");
@@ -2281,7 +2339,7 @@ mod canonical_selection_tests {
         .map(|file| entry(&old, &old.join(file)));
         let root = real.join("src");
         assert_eq!(
-            files(&select_top_level_units(&spelled, &root).unwrap()),
+            files(&select_top_level_units(&spelled, &root, &mut none).unwrap()),
             [
                 old.join("src/a.c"),
                 old.join("src/a.c"),
@@ -2289,7 +2347,7 @@ mod canonical_selection_tests {
             ]
         );
         assert_eq!(
-            files(&select_recursive_units(&spelled, &root).unwrap()),
+            files(&select_recursive_units(&spelled, &root, &mut none).unwrap()),
             [
                 old.join("src/a.c"),
                 old.join("src/b.c"),
@@ -2297,7 +2355,9 @@ mod canonical_selection_tests {
             ]
         );
         assert_eq!(
-            files(&select_exact_unit(&spelled, &real, &real.join("src/sub/c.c")).unwrap()),
+            files(
+                &select_exact_unit(&spelled, &real, &real.join("src/sub/c.c"), &mut none).unwrap()
+            ),
             [old.join("src/sub/c.c")]
         );
         // The published relative path is the one the real spelling gives.
@@ -2305,6 +2365,30 @@ mod canonical_selection_tests {
             relative_within(&old.join("src/sub/c.c"), &root),
             Some(PathBuf::from("sub/c.c"))
         );
+    }
+
+    /// Card CONF-07: every mode used to keep the first record of a file with
+    /// two configurations (or, top-level, both); each now refuses it unless a
+    /// declaration selects one.
+    #[test]
+    fn an_undeclared_second_configuration_is_refused_by_every_mode() {
+        let scratch = Scratch::new("configurations");
+        let real = scratch.real();
+        let root = real.join("src");
+        let first = entry(&real, &real.join("src/a.c"));
+        let mut second = first.clone();
+        second.command.push_str(" -Dshared_EXPORTS");
+        let both = [first, second];
+        for error in [
+            select_top_level_units(&both, &root, &mut none).unwrap_err(),
+            select_recursive_units(&both, &root, &mut none).unwrap_err(),
+            select_exact_unit(&both, &real, &real.join("src/a.c"), &mut none).unwrap_err(),
+        ] {
+            assert!(
+                error.starts_with("conflicting compilation commands for "),
+                "{error}"
+            );
+        }
     }
 
     #[test]
@@ -2316,18 +2400,18 @@ mod canonical_selection_tests {
         fs::write(scratch.0.join("outside/evil.c"), "int x;\n").unwrap();
         symlink(scratch.0.join("outside/evil.c"), real.join("src/evil.c")).unwrap();
         let escaping = [entry(&old, &old.join("src/evil.c"))];
-        let error = select_top_level_units(&escaping, &root).unwrap_err();
+        let error = select_top_level_units(&escaping, &root, &mut none).unwrap_err();
         assert!(
             error.starts_with("source is outside audit root: "),
             "{error}"
         );
-        assert!(select_recursive_units(&escaping, &root).is_err());
-        assert!(select_exact_unit(&escaping, &real, &real.join("src/evil.c")).is_err());
+        assert!(select_recursive_units(&escaping, &root, &mut none).is_err());
+        assert!(select_exact_unit(&escaping, &real, &real.join("src/evil.c"), &mut none).is_err());
         // A dangling record under the root is selected, so it stays in the
         // denominator; the unit is refused when it is read.
         let dangling = [entry(&old, &old.join("src/missing.c"))];
         assert_eq!(
-            files(&select_recursive_units(&dangling, &root).unwrap()),
+            files(&select_recursive_units(&dangling, &root, &mut none).unwrap()),
             [old.join("src/missing.c")]
         );
         assert_eq!(
@@ -2340,9 +2424,9 @@ mod canonical_selection_tests {
             entry(&real, &old.join("src/a.c")),
         ];
         for error in [
-            select_top_level_units(&aliased, &root).unwrap_err(),
-            select_recursive_units(&aliased, &root).unwrap_err(),
-            select_exact_unit(&aliased, &real, &real.join("src/a.c")).unwrap_err(),
+            select_top_level_units(&aliased, &root, &mut none).unwrap_err(),
+            select_recursive_units(&aliased, &root, &mut none).unwrap_err(),
+            select_exact_unit(&aliased, &real, &real.join("src/a.c"), &mut none).unwrap_err(),
         ] {
             assert!(
                 error.starts_with(crate::input_paths::ALIAS_DIAGNOSTIC),
