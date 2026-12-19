@@ -962,6 +962,12 @@ pub struct SharingGap {
 /// `admits(OwnedBuffer, ShareUnderMutex)` refuses with `CountedReadShares`
 /// named. `requestable` therefore stays `false`, deliberately, and the residual
 /// is `MUTEX-SHARE-CROSS-TASK-BUFFER`.
+///
+/// Card CONF-10 composes the task route's ledger with the checked mutex at the
+/// **model** level ([`crate::task_mutex_share`]): one composed trace, both
+/// unedited checkers. That is not a capture mode — no source text requests
+/// it — so neither this constant nor the judgment moves; the source spelling
+/// is `MUTEX-SHARE-CROSS-TASK-BUFFER-SOURCE`.
 pub const MUTEX_SHARING_GAP: SharingGap = SharingGap {
     kind: TransferKind::OwnedBuffer,
     protocol: ShareProtocol::CheckedMutex,

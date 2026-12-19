@@ -1,0 +1,192 @@
+{
+  "lean_audit": "AuditTaskMutexShare.lean",
+  "lean_module": "QCore.TaskMutexShare",
+  "module": "task_mutex_share",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 8,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "live"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "protects_buffer"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "creator_custody"
+        }
+      ],
+      "lean_fn": "shareGate",
+      "lean_output_type": "ShareGate",
+      "name": "share_gate",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "absent",
+          "id": "share_fff",
+          "input": {
+            "creator_custody": false,
+            "live": false,
+            "protects_buffer": false
+          }
+        },
+        {
+          "expected": "absent",
+          "id": "share_fft",
+          "input": {
+            "creator_custody": true,
+            "live": false,
+            "protects_buffer": false
+          }
+        },
+        {
+          "expected": "absent",
+          "id": "share_ftf",
+          "input": {
+            "creator_custody": false,
+            "live": false,
+            "protects_buffer": true
+          }
+        },
+        {
+          "expected": "absent",
+          "id": "share_ftt",
+          "input": {
+            "creator_custody": true,
+            "live": false,
+            "protects_buffer": true
+          }
+        },
+        {
+          "expected": "mismatched",
+          "id": "share_tff",
+          "input": {
+            "creator_custody": false,
+            "live": true,
+            "protects_buffer": false
+          }
+        },
+        {
+          "expected": "mismatched",
+          "id": "share_tft",
+          "input": {
+            "creator_custody": true,
+            "live": true,
+            "protects_buffer": false
+          }
+        },
+        {
+          "expected": "noCustody",
+          "id": "share_ttf",
+          "input": {
+            "creator_custody": false,
+            "live": true,
+            "protects_buffer": true
+          }
+        },
+        {
+          "expected": "admit",
+          "id": "share_ttt",
+          "input": {
+            "creator_custody": true,
+            "live": true,
+            "protects_buffer": true
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 4,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "custodian"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "declared_share"
+        }
+      ],
+      "lean_fn": "reachGate",
+      "lean_output_type": "ReachGate",
+      "name": "reach_gate",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "undeclared",
+          "id": "reach_ff",
+          "input": {
+            "custodian": false,
+            "declared_share": false
+          }
+        },
+        {
+          "expected": "mediated",
+          "id": "reach_ft",
+          "input": {
+            "custodian": false,
+            "declared_share": true
+          }
+        },
+        {
+          "expected": "custodian",
+          "id": "reach_tf",
+          "input": {
+            "custodian": true,
+            "declared_share": false
+          }
+        },
+        {
+          "expected": "custodian",
+          "id": "reach_tt",
+          "input": {
+            "custodian": true,
+            "declared_share": true
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 2,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "share_outstanding"
+        }
+      ],
+      "lean_fn": "releaseGate",
+      "lean_output_type": "Bool",
+      "name": "release_gate",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "release_f",
+          "input": {
+            "share_outstanding": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_t",
+          "input": {
+            "share_outstanding": true
+          }
+        }
+      ]
+    }
+  ]
+}
