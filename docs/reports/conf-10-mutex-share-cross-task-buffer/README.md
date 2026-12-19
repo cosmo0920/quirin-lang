@@ -229,5 +229,43 @@ provider file changed.
 
 ## Gate
 
-See the hand-back table below, which is filled after the scoped gate on this
-branch.
+Scoped card gate: `sh private/toolchain/env.sh python3 scripts/gate_scope.py
+--base 0a17d0991 --out private/gate`, run at `fd05bc0df`. The gate as a whole
+exited 1, because of the Python step. Logs are worktree-private under
+`private/gate/`.
+
+| Step | Exit | Counts |
+|---|---|---|
+| submodules | 0 | 1 submodule, none moved |
+| fmt | 0 | |
+| clippy (Linux, all targets) | 0 | |
+| lean (`check_lean_audits.py`, whole project) | 0 | 705 audits |
+| python (`unittest discover -s scripts/tests`) | **1** | 938 tests, 1 failure |
+| rust-suite (`run_test_binaries.py`) | 0 | 11,719 passed, 0 failed, 27 ignored, 865 summaries |
+| reevaluation_probe / reevaluation_followup | 0 / 0 | |
+
+**The Python failure was a defect in this card, now fixed.**
+`test_decision_vectors.test_every_vector_file_is_audited_in_lean` requires the
+vector file's audit to print the generated `*_vectors_count` theorems, and
+`AuditTaskMutexShare.lean` printed only `*_vectors_hold`. The fix adds three
+`#print axioms` lines to that one audit file and changes nothing else.
+
+The whole gate was not rerun for that fix. The two affected steps were rerun
+after the fix, outside the gate:
+
+| Step | Exit | Counts |
+|---|---|---|
+| `gate_slot.py lean -- gate_lean.py --module QCore.TaskMutexShare --module QCore.Vectors.TaskMutexShareVectors --audit AuditTaskMutexShare.lean` | 0 | 1 audit |
+| `python3 -m unittest discover -s scripts/tests` (`private/python-rerun.log`) | 0 | 938 tests OK |
+
+**Other checks, outside the gate:**
+
+- Windows-target Clippy (`x86_64-pc-windows-msvc`, `CARGO_TARGET_DIR=private/win-target`)
+  exited 0 for `-p qcore-core --all-targets` and for
+  `-p qcore-compiler --test task_mutex_share_vectors`.
+- The LLP64 scan of the changed paths found 0 hits.
+- `apply_amendments.py --check`, `check_report_hygiene.py` and
+  `gen_decision_vectors.py --check` each exited 0.
+
+Lean audits go up by 1 (`AuditTaskMutexShare.lean`). The acceptance matrix's
+Lean-count fields are the integrator's to regenerate at landing.

@@ -41,6 +41,9 @@ import QCore.Vectors.TaskMutexShareVectors
 #print axioms QCore.Vectors.TaskMutexShareVectors.share_gate_vectors_hold
 #print axioms QCore.Vectors.TaskMutexShareVectors.reach_gate_vectors_hold
 #print axioms QCore.Vectors.TaskMutexShareVectors.release_gate_vectors_hold
+#print axioms QCore.Vectors.TaskMutexShareVectors.share_gate_vectors_count
+#print axioms QCore.Vectors.TaskMutexShareVectors.reach_gate_vectors_count
+#print axioms QCore.Vectors.TaskMutexShareVectors.release_gate_vectors_count
 
 -- The composition rules on the step, each failing closed.
 #print axioms QCore.TaskMutexShare.aSharedBufferIsNeverDropped
