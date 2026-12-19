@@ -424,6 +424,19 @@ pub(crate) fn same_existing_path(left: &Path, right: &Path) -> bool {
 }
 
 pub fn shell_words(command: &str) -> Result<Vec<String>, String> {
+    shell_words_with(command, cfg!(windows))
+}
+
+/// [`shell_words`] with the host's unquoted-backslash rule made explicit, so
+/// both rules are tested on every host (card FIX-WINDOWS-CI). With
+/// `windows_backslashes`, an unquoted backslash is a literal character (a
+/// Windows path separator) except before a newline, where it continues the
+/// line; otherwise it escapes the next character, as in a POSIX shell.
+/// Quoting is the same under both rules.
+pub(crate) fn shell_words_with(
+    command: &str,
+    windows_backslashes: bool,
+) -> Result<Vec<String>, String> {
     let mut words = Vec::new();
     let mut word = String::new();
     let mut quote = None;
@@ -458,25 +471,21 @@ pub fn shell_words(command: &str) -> Result<Vec<String>, String> {
                     quote = Some(character);
                     started = true;
                 }
-                '\\' => {
-                    #[cfg(windows)]
-                    {
-                        if characters.peek() == Some(&'\n') {
-                            characters.next();
-                        } else {
-                            word.push('\\');
-                            started = true;
-                        }
+                '\\' if windows_backslashes => {
+                    if characters.peek() == Some(&'\n') {
+                        characters.next();
+                    } else {
+                        word.push('\\');
+                        started = true;
                     }
-                    #[cfg(not(windows))]
-                    {
-                        let next = characters
-                            .next()
-                            .ok_or("unterminated quoting in compile command")?;
-                        if next != '\n' {
-                            word.push(next);
-                            started = true;
-                        }
+                }
+                '\\' => {
+                    let next = characters
+                        .next()
+                        .ok_or("unterminated quoting in compile command")?;
+                    if next != '\n' {
+                        word.push(next);
+                        started = true;
                     }
                 }
                 '$' | '`' | ';' | '|' | '&' | '<' | '>' | '(' | ')' | '*' | '?' | '[' => {

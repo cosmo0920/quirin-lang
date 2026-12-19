@@ -546,8 +546,14 @@ pub fn select_units(root: &Path, sources: &[PathBuf]) -> Result<(Vec<Unit>, Valu
     Ok((units, record))
 }
 
+/// One word of a synthetic compile record, quoted so that
+/// `compile_db::shell_words` reads it back on every host. A single quote is
+/// written as `'"'"'` (close, a double-quoted quote, reopen), never as POSIX
+/// `'\''`: on Windows the reader keeps an unquoted backslash as a path
+/// character, so `'\''` would leave the quote open (card FIX-WINDOWS-CI).
+/// The spelling is also a valid POSIX shell word.
 fn shell_quote(word: &str) -> String {
-    format!("'{}'", word.replace('\'', "'\\''"))
+    format!("'{}'", word.replace('\'', "'\"'\"'"))
 }
 
 /// The first `error:` line of a Clang diagnostic stream, or its first line.
@@ -1552,12 +1558,36 @@ mod tests {
 
     #[test]
     fn quoting_round_trips_through_the_compile_record_reader() {
-        let words = ["clang", "-DNAME=\"a b\"", "-I/x/it's", "-c", "u.c"];
+        let words = [
+            "clang",
+            "-DNAME=\"a b\"",
+            "-I/x/it's",
+            r"-IC:\src\it's\inc",
+            r"-I\\server\share",
+            "-D$V=`x`",
+            "-c",
+            "u.c",
+        ];
         let command = words
             .iter()
             .map(|word| shell_quote(word))
             .collect::<Vec<_>>()
             .join(" ");
         assert_eq!(crate::compile_db::shell_words(&command).unwrap(), words);
+        // Card FIX-WINDOWS-CI: both of the reader's backslash rules, on every
+        // host, so the Windows reading is exercised off Windows too.
+        for windows_backslashes in [false, true] {
+            assert_eq!(
+                crate::compile_db::shell_words_with(&command, windows_backslashes).unwrap(),
+                words,
+                "windows_backslashes = {windows_backslashes}"
+            );
+        }
+        // The POSIX escape this replaced leaves the quote open on Windows.
+        assert!(crate::compile_db::shell_words_with(r"'it'\''s'", true).is_err());
+        assert_eq!(
+            crate::compile_db::shell_words_with(r"'it'\''s'", false).unwrap(),
+            ["it's"]
+        );
     }
 }
