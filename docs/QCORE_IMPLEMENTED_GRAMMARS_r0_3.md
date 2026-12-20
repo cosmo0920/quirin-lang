@@ -598,6 +598,7 @@ statement   = acquisition
             | move
             | if_stmt                                           (* §G02i-branch *)
             | region_stmt                                       (* source.region.v1 *)
+            | summary_loop                                      (* source.loop-summary.v1 *)
             | return ;
 
 constant    = "let", IDENT, [ ":", "i32" ], "=", [ "-" ], NAT, ";" ;
@@ -609,6 +610,10 @@ drop        = "drop", RESOURCE_BINDING, ";" ;
 move        = "move", RESOURCE_BINDING, ";" ;
 return      = "return", [ [ "-" ], NAT ], ";" ;
 BOOL        = "true" | "false" ;
+
+summary_loop = "[|", "#", "summarize", "|]",
+               "for", IDENT, "in", "0", "..", ( [ "-" ], NAT | IDENT ),
+               "{", { acquisition | drop }, "}" ;
 
 region_stmt = "error", "region", IDENT, "{",
                 { acquisition | drop | "credit", NAT, ";" | "effort", NAT, ";" },
@@ -632,7 +637,8 @@ region_stmt = "error", "region", IDENT, "{",
 - **Direct calls and C11 emission:**
   - `direct_call` must resolve to an unshadowed, zero-parameter source function in an acyclic call graph.
   - For C emission, every reachable callee must be observationally pure in the reduced model: empty resource trace, normal exit, and no moved custody payload (net-zero aggregate resource flow alone is insufficient).
-- **Excluded forms:** General arithmetic expressions, argument-passing calls, indirect calls, extern calls (routed to [G02d](#g02d-bounded-extern-calls) ahead of `G02`), loops, lambdas, threading, and inline `contract { ... }` blocks, empty or not (`Q021`, card `CONF-Q020-Q021-SPLIT`).
+- **Summarized loops (`source.loop-summary.v1`, card `CONF-14`):** `[| #summarize |]` licenses the `for` immediately after it, at the top level of a function body. A literal or constant-`let` bound in `1 ..= 4096` is `Exact` evidence (the identity models check the unrolled body; a body that acquires runs at most once); a parameter of a fixed-width integer type is `AtMost(TYPE::MAX)` evidence, which requires a zero-net body that is the identity on custody, and is never emitted. Refusals: `Q097` (shape, exits, other body statements, inside an arm), `Q098` (bound), `Q099` (custody identity), `Q200` (nonzero-net maximum, overflow). See spec §L10.
+- **Excluded forms:** General arithmetic expressions, argument-passing calls, indirect calls, extern calls (routed to [G02d](#g02d-bounded-extern-calls) ahead of `G02`), unattributed loops, lambdas, threading, and inline `contract { ... }` blocks, empty or not (`Q021`, card `CONF-Q020-Q021-SPLIT`).
 
 ### Example
 

@@ -519,3 +519,109 @@ pub fn block_loop_span(block: &SourceBlock) -> Option<Span> {
 pub fn has_source_loop(program: &SourceProgram) -> bool {
     loop_span(program).is_some()
 }
+
+// --- `source.loop-summary.v1` (card `CONF-14`). ------------------------------
+
+/// The clause word of `source.loop-summary.v1`'s attribute, `[| #summarize |]`.
+///
+/// Contextual, like `unroll`: a `[| … |]` clause list contributes no referenced
+/// name, so no reservation is needed and a program may still bind
+/// `summarize`. A route that does not admit the construct reads the list as it
+/// always did — `source.loop.v1`'s reader refuses an unknown clause word at
+/// `Q097`, and the sequential route's statement gate refuses the list at
+/// `Q500` unless the clause word is this one.
+pub const SUMMARIZE_CLAUSE: &str = "summarize";
+
+/// Whether a clause list is `source.loop-summary.v1`'s: `[|`, `#`, `summarize`.
+#[must_use]
+pub fn is_summary_attribute(window: &[&Token]) -> bool {
+    symbol(window, 0, Symbol::QuantOpen)
+        && symbol(window, 1, Symbol::Hash)
+        && word(window, 2) == Some(SUMMARIZE_CLAUSE)
+}
+
+/// Read `[| #summarize |]` exactly. Anything further in the list is refused at
+/// `Q097` rather than partly read.
+pub fn read_summary_attribute(window: &[&Token], span: Span) -> Result<(), SourceDiagnostic> {
+    if is_summary_attribute(window) && symbol(window, 3, Symbol::QuantClose) && window.len() == 4 {
+        Ok(())
+    } else {
+        Err(diagnostic(
+            "Q097",
+            span,
+            "`source.loop-summary.v1` reads its attribute as exactly `[| #summarize |]`; the \
+             evidence a summarized loop carries is decided from its bound, never declared",
+        ))
+    }
+}
+
+/// A summarized loop's bound as written: a count, or a name the admitting
+/// route resolves.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SummaryHeaderBound {
+    Literal(i128),
+    Name(String),
+}
+
+/// A read `for NAME in 0..BOUND` header of a summarized loop.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SummaryHeader {
+    pub variable: String,
+    pub bound: SummaryHeaderBound,
+}
+
+/// Read the header of a summarized loop, `for NAME in 0..BOUND`, where
+/// `BOUND` is an integer literal (optionally negative, so its refusal names
+/// it) or a name. Every shape refusal is `Q097`, the loop band's shape code.
+pub fn read_summary_header(
+    window: &[&Token],
+    span: Span,
+) -> Result<SummaryHeader, SourceDiagnostic> {
+    let shape = || {
+        diagnostic(
+            "Q097",
+            span,
+            "`source.loop-summary.v1` reads `for NAME in 0..BOUND { … }`, with BOUND an integer \
+             literal or a name",
+        )
+    };
+    if word(window, 0) != Some(FOR_KEYWORD) || word(window, 2) != Some(IN_KEYWORD) {
+        return Err(shape());
+    }
+    let Some(variable) = word(window, 1) else {
+        return Err(shape());
+    };
+    if integer(window, 3) != Some(0) {
+        return Err(diagnostic(
+            "Q097",
+            span,
+            "`source.loop-summary.v1` counts from 0, written out: `for NAME in 0..BOUND { … }`. \
+             A range with another low end is refused rather than silently re-based",
+        ));
+    }
+    if !symbol(window, 4, Symbol::Dot) || !symbol(window, 5, Symbol::Dot) {
+        return Err(shape());
+    }
+    let (bound, length) = match window.get(6).map(|token| &token.kind) {
+        Some(TokenKind::Integer(text)) => (
+            SummaryHeaderBound::Literal(text.parse::<i128>().map_err(|_| shape())?),
+            7,
+        ),
+        Some(TokenKind::Symbol(Symbol::Minus)) => match window.get(7).map(|token| &token.kind) {
+            Some(TokenKind::Integer(text)) => (
+                SummaryHeaderBound::Literal(-text.parse::<i128>().map_err(|_| shape())?),
+                8,
+            ),
+            _ => return Err(shape()),
+        },
+        Some(TokenKind::Word(name)) => (SummaryHeaderBound::Name(name.clone()), 7),
+        _ => return Err(shape()),
+    };
+    if window.len() != length {
+        return Err(shape());
+    }
+    Ok(SummaryHeader {
+        variable: variable.to_owned(),
+        bound,
+    })
+}

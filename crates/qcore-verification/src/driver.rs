@@ -61,6 +61,7 @@ use qcore_frontend::whole_program::{
 };
 use qcore_verifier_host::VerifierRegistry;
 
+mod loop_summary;
 mod source_routes;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -2523,7 +2524,21 @@ impl FunctionLowering<'_> {
         position: ArmPosition,
     ) -> Result<bool, SourceDiagnostic> {
         let mut terminates = false;
+        let mut licensed = false;
         for (index, statement) in statements.iter().enumerate() {
+            // Card `CONF-14`: the `for` a `[| #summarize |]` attribute licenses
+            // was lowered with the attribute, so it is not read twice.
+            if std::mem::take(&mut licensed) {
+                continue;
+            }
+            // Card `CONF-14` (`source.loop-summary.v1`): `[| #summarize |]`
+            // and the `for` after it. Any other clause list, and an
+            // unattributed `for`, keep the refusals below byte for byte.
+            if loop_summary::is_summary_loop_attribute(self.parsed, statement) {
+                self.lower_summary_loop(statement, statements.get(index + 1), output, position)?;
+                licensed = true;
+                continue;
+            }
             // Card `IF-STATEMENT` narrows this gate rather than removing it:
             // `if` is admitted by `source.branch.v1` and every other structured
             // statement keeps the refusal it has always had.
