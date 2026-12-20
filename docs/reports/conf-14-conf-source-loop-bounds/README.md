@@ -256,4 +256,21 @@ an executed source cell, with the boundary above, moves it.
 
 ## Gate
 
-See the next section, filled in after the scoped gate ran on the committed tip.
+The scoped card gate ran on the implementation commit `4823e90ba`:
+`sh private/toolchain/env.sh python3 scripts/gate_scope.py --base ca5fc96e1
+--out private/gate`. The run was not `--full`, and it exited 0 with 8 steps
+passed. Logs are under the worktree's `private/gate/`.
+
+| step | exit | counts |
+|---|---|---|
+| submodules | 0 | 1 submodule, libevent at `d82464a27` |
+| fmt (`cargo fmt --all -- --check`) | 0 | |
+| clippy (`cargo clippy --all-targets -- -D warnings`) | 0 | |
+| lean (`check_lean_audits.py`, whole proof, because a root changed) | 0 | 708 audits passed |
+| python (`unittest discover -s scripts/tests`) | 0 | 938 tests, OK |
+| rust-suite (`run_test_binaries.py`, 25 packages) | 0 | 824 units, 11792 passed, 0 failed, 27 ignored, 152 filtered |
+| probe `reevaluation_probe` / `reevaluation_followup` | 0 / 0 | |
+| Windows-target clippy (`--target x86_64-pc-windows-msvc`, the four changed crates, `--all-targets -D warnings`) | 0 | |
+| LLP64 fixture scan (`--stdin` over the changed files) | 0 | 0 counted, 0 found |
+| `apply_amendments.py … --check` | 0 | |
+| `check_report_hygiene.py`, `gen_decision_vectors.py --check` | 0, 0 | 68 vector files |

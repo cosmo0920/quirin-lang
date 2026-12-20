@@ -2,7 +2,7 @@
  "schema": "quirin-amendments/2",
  "card": "CONF-14",
  "base": "ca5fc96e1",
- "measured_tip": "ca5fc96e1",
+ "measured_tip": "4823e90ba",
  "increment_paragraph": "**Source loops reach the loop-summary vocabulary (2026-12-20).** [CONF-14](../../reports/conf-14-conf-source-loop-bounds/README.md) adds `source.loop-summary.v1` to the sequential route: `[| #summarize |] for NAME in 0..BOUND { … }` lowers to `LoopBoundEvidence` and the unedited `summarize_general_loop`, with the evidence decided by the bound and never declared (`qcore_core::source_loop_summary`). A count (literal or constant `let`, 1..=4096) is `Exact`: the identity models check the unrolled body and the summary must equal the unrolled flow. A fixed-width integer parameter, which the checker does not know, is `AtMost(TYPE::MAX)`: the body must be the identity on custody (`Q099`), the identity models check one representative iteration, and the loop is never emitted. The same body `drop x;` is admitted under `Exact(1)` and refused at `Q200` under a `u8` parameter bound by the model's `NonExactCustody`, which is R06's separation reached from source. `QCore.SourceLoopSummary` states the decision (`count_never_maximum`, `parameter_never_exact`) and carries R06's theorems to the source route (`source_nonzero_net_maximum_refused`, `source_maximum_has_zero_net`, `source_maximum_covers_every_count`, `source_exact_retains_net`), bound by decision vectors; Lean audits +1 (`AuditSourceLoopSummary.lean`). No verdict, pin, lock, golden or pinned refusal moved: an unattributed `for` keeps its `Q500`. `CONF-SOURCE-LOOP-BOUNDS` is retired; R06's source cell edits are in the report for the integrator.",
  "status_edits": [],
  "ledger": [
