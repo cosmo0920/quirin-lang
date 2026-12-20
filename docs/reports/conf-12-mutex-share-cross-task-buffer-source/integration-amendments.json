@@ -1,0 +1,31 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "CONF-12",
+ "base": "ca5fc96e1",
+ "measured_tip": "3d0a6f6c0",
+ "profiles": [],
+ "increment_paragraph": "**CONF-12 (MUTEX-SHARE-CROSS-TASK-BUFFER-SOURCE)** ([report](../../reports/conf-12-mutex-share-cross-task-buffer-source/README.md)). Task-route source text now reaches CONF-10's composition of ScopedTaskLedger with the checked mutex: qcore_frontend::source_task_mutex lowers `let m = mutex guards b;`, `with lock` in the creator and in `shared<Buffer>` workers, and the new capture `share b under m`, so that every CFG path - the success path and each allocation and spawn failure edge, each under two child placements - is one ComposedEvent trace checked by the unedited check_task_mutex_share, and the module is admitted only when all are; a failure edge joins every outstanding child before any release (QCore.TaskMutexShareSource.theFailureCleanupPassesTheReleaseGate). The judgment gains a third class direction, mediated_under, read by the mutex mode alone, so admits(OwnedBuffer, ShareUnderMutex) admits into a MutexShare and MUTEX_SHARING_GAP.requestable is true; exactly one cell of each matrix moves (conf12MovesExactlyOneCell), and MutexShareCrossArms' arm D is restated over the kinds the mutex lowering feeds. CT46's composed shape is bound by compiler/tests/ct46_task_buffer_composed_leg.rs to the Lean-decided trace ct46TaskBufferTrace, with the proof leg aTaskBufferShareIsReachableOnlyThroughTheProtocol. The lowering is check-only and compile_files does not select it (pinned; MUTEX-SHARE-CROSS-TASK-BUFFER-ROUTE). Lean audits 707 to 708 (AuditTaskMutexShareSource.lean). No verdict, pin, digest, lock or CT stage moves.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "MUTEX-SHARE-CROSS-TASK-BUFFER-SOURCE",
+   "operation": "retire",
+   "why": "DISCHARGED (CONF-12, base ca5fc96e1): (1) task-route source spelling - `let m = mutex guards b;`, `with lock` in creator and worker bodies, `share b under m` captures into `shared<Buffer>` worker parameters - lowered by qcore_frontend::source_task_mutex so every CFG path (success, every allocation and spawn failure edge; two child placements each) is one ComposedEvent trace checked by check_task_mutex_share with its release gate kept (failure edges join before releasing; QCore.TaskMutexShareSource.theFailureCleanupPassesTheReleaseGate), 16 controls in crates/qcore-frontend/tests/source_task_mutex.rs; (2) the judgment's row: TransferClass::MovedOnly gains mediated_under, admits(OwnedBuffer, ShareUnderMutex) admits, Lean parity in QCore.Transferability (theTaskBuffersMutexGapIsClosed, theMutexProtocolIsReachableForExactlyTwoKinds, conf12MovesExactlyOneCell; eachProtocolIsRequestedByExactlyOneMode holds unedited) and QCore.MutexShareCrossArms (theLookupAlwaysHits over fedKinds); (3) MUTEX_SHARING_GAP.requestable is true; (4) CT46's composed shape is bound by compiler/tests/ct46_task_buffer_composed_leg.rs to the Lean literal QCore.TaskMutexShareSource.ct46TaskBufferTrace (kernel admits, every reach guarded, lender keeps custody) with the proof leg aTaskBufferShareIsReachableOnlyThroughTheProtocol through QCore.TaskMutexShare.aSharedBufferIsReachableOnlyThroughTheProtocol. CT46's own pinned record is not edited, and compile_files does not select the lowering: both are MUTEX-SHARE-CROSS-TASK-BUFFER-ROUTE.",
+   "source": "docs/reports/conf-12-mutex-share-cross-task-buffer-source/README.md"
+  },
+  {
+   "id": "MUTEX-SHARE-CROSS-TASK-BUFFER",
+   "operation": "retire",
+   "why": "DISCHARGED with MUTEX-SHARE-CROSS-TASK-BUFFER-SOURCE, as its CONF-10 amendment directs: the task route's own<Buffer> crosses under a checked mutex - model-level composition (CONF-10), source lowering of every CFG path, judgment row and MUTEX_SHARING_GAP.requestable true (CONF-12). The remaining driver route, emission and CT46 record mapping are MUTEX-SHARE-CROSS-TASK-BUFFER-ROUTE.",
+   "source": "docs/reports/conf-12-mutex-share-cross-task-buffer-source/README.md"
+  },
+  {
+   "id": "MUTEX-SHARE-CROSS-TASK-BUFFER-ROUTE",
+   "operation": "register",
+   "title": "The task-mutex lowering is check-only and compile_files does not select it",
+   "text": "Card CONF-12 landed qcore_frontend::source_task_mutex: a task-route module spelling `mutex guards` beside `spawn` (`share b under m` into `shared<Buffer>` workers) lowers every CFG path to a ComposedEvent trace checked by check_task_mutex_share. Nothing in the driver reaches it: compile_files still routes such a module to source.mutex.guard.v1, which refuses the task route's spawn by name (Q600; pinned by compiler/tests/ct46_task_buffer_composed_leg.rs ct46s_task_buffer_is_not_yet_a_compile_route), so the CLI publishes no certificate and no C. CT46's pinned record (compiler/tests/fixtures/ct/CT46/expected.json, docs/reevaluation/ct_manifest.json) does not name the composed leg, which is bound only by that test. DISCHARGE: a driver route (source_routes entry ahead of source.mutex.guard.v1, selected by has_source_task_mutex) with an execution profile and a published, independently rechecked per-path certificate; either C emission with native and sanitized runs compared to a reference observation, or a recorded check-only boundary; and CT46's record naming the composed leg and its proof leg, with the route-selection model (QCore.RouteSelection) and census pins updated.",
+   "source": "docs/reports/conf-12-mutex-share-cross-task-buffer-source/README.md",
+   "recorded_by": "CONF-12"
+  }
+ ]
+}
