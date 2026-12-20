@@ -6887,13 +6887,20 @@
         "column": 1,
         "file": "c02_nested_worker.qr",
         "line": 4,
-        "message": "spawned workers must be first-order leaf functions in this task profile"
+        "message": "SpawnError is reserved for task creation, not leaf worker errors"
+       },
+       {
+        "code": "Q600",
+        "column": 9,
+        "file": "c02_nested_worker.qr",
+        "line": 14,
+        "message": "worker has no checked resource-effect summary"
        }
       ],
       "exit": 1,
       "stdout": ""
      },
-     "drift": null
+     "drift": "card CONF-15 (CONF-NESTED-WORKERS): the scoped-task route admits a worker that opens its own thread scope (ScopedNestedTasksV1), so this probe no longer stops at the leaf rule; it still refuses at Q600 with exit 1 (the refusing direction), now because the worker declares `throws<SpawnError>` to `?`-propagate its nested creation, which a worker may not (the creation error stays the creator's), and the entry then finds no checked summary for that worker"
     },
     {
      "id": "c03+import",

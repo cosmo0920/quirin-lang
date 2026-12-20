@@ -37,10 +37,12 @@
 //!   state change it reports, not to the thread that printed it. The shipped
 //!   backend buffers a child's buffer events and prints them from the parent
 //!   after a successful join; the relation reads them as the child's.
-//! * **P3 (flat scopes).** Every spawned child's parent is the root task. The
-//!   checked profile enforces this — workers are nonrecursive task-free leaves
-//!   — and [`AdmittedCausalOrder::derive`] re-checks it against the reference
-//!   observation's own task table rather than assuming it.
+//! * **P3 (flat scopes).** Every spawned child's parent is the root task.
+//!   [`AdmittedCausalOrder::derive`] re-checks it against the reference
+//!   observation's own task table rather than assuming it. Since card CONF-15
+//!   the checked profile admits nested workers (`ScopedNestedTasksV1`), so
+//!   this re-check is what keeps a nested run outside the relation: it is
+//!   refused, never flattened.
 //!
 //! A trace that violates an admitted constraint is refused with the constraint
 //! it violated. It is never normalised, reordered or repaired.

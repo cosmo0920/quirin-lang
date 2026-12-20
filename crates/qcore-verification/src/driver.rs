@@ -61,6 +61,7 @@ use qcore_frontend::whole_program::{
 };
 use qcore_verifier_host::VerifierRegistry;
 
+mod loop_summary;
 mod source_routes;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -995,6 +996,15 @@ pub enum SourceExecutionProfile {
     /// exercises nothing: the worker-side range write is the named residual
     /// `WRITE-LEND-TASKS-EXERCISE`.
     ScopedWriteLeasesV1,
+    /// `ScopedNestedTasksV1` (card CONF-15): the scoped-task profiles with
+    /// **nested workers** — a named worker opens its own thread scope, spawns
+    /// named workers and joins every one of them before it exits, checked by
+    /// the same scope, handle, share and lease rules as the entry, over an
+    /// acyclic creation graph at most `NESTED_DEPTH_LIMIT` deep. Its native
+    /// runtime gives each task an ordered diagnostic queue that its collector
+    /// replays, so the observation is schedule-independent. Fixed-width
+    /// values, records, stack cells and raw pointers stay leaf-only.
+    ScopedNestedTasksV1,
     /// `source.mutex.guard.v1`: a lexical guard over one fixed-shape
     /// `CheckedMutexInvariantV1` mutex generation, on one Linux thread.
     CheckedMutexGuardsV1,
@@ -2523,7 +2533,21 @@ impl FunctionLowering<'_> {
         position: ArmPosition,
     ) -> Result<bool, SourceDiagnostic> {
         let mut terminates = false;
+        let mut licensed = false;
         for (index, statement) in statements.iter().enumerate() {
+            // Card `CONF-14`: the `for` a `[| #summarize |]` attribute licenses
+            // was lowered with the attribute, so it is not read twice.
+            if std::mem::take(&mut licensed) {
+                continue;
+            }
+            // Card `CONF-14` (`source.loop-summary.v1`): `[| #summarize |]`
+            // and the `for` after it. Any other clause list, and an
+            // unattributed `for`, keep the refusals below byte for byte.
+            if loop_summary::is_summary_loop_attribute(self.parsed, statement) {
+                self.lower_summary_loop(statement, statements.get(index + 1), output, position)?;
+                licensed = true;
+                continue;
+            }
             // Card `IF-STATEMENT` narrows this gate rather than removing it:
             // `if` is admitted by `source.branch.v1` and every other structured
             // statement keeps the refusal it has always had.
@@ -4484,7 +4508,7 @@ fn compile_task_source(
     // (`W48-QR-TYPES-EPOCH-TASKS`) threads the builder's recorded target to it,
     // so `isize`/`usize` have their recorded width there as on the task route,
     // and refuse without one exactly as they always did.
-    task_route(parsed, typed, mode, options, ranges, false, target)
+    task_route(parsed, typed, mode, options, ranges, false, false, target)
 }
 
 fn compile_bitfield_task_source(
@@ -4578,9 +4602,14 @@ fn compile_composed_task_source(
     ranges: &[FileRange],
     target: Option<&RecordedTarget>,
 ) -> Result<CompiledModule, Vec<FileDiagnostic>> {
-    task_route(parsed, typed, mode, options, ranges, true, target)
+    task_route(parsed, typed, mode, options, ranges, true, false, target)
 }
 
+/// One task route. `nested` (card CONF-15) admits a named worker that opens
+/// its own thread scope; only the scoped-task route passes it, and only
+/// without `composing`, so the composed std-io route and the composed-epoch
+/// route's task half keep the leaf rule their own derivations assume.
+#[allow(clippy::too_many_arguments)]
 fn task_route(
     parsed: &SourceProgram,
     typed: &TypedSourceProgram,
@@ -4588,6 +4617,7 @@ fn task_route(
     options: &CompileOptions,
     ranges: &[FileRange],
     composing: bool,
+    nested: bool,
     target: Option<&RecordedTarget>,
 ) -> Result<CompiledModule, Vec<FileDiagnostic>> {
     if mode != SourceModuleMode::Executable {
@@ -4600,6 +4630,18 @@ fn task_route(
     let lowered = if composing {
         qcore_frontend::source_tasks::lower_source_composed_tasks_for_target(
             parsed, typed, &entry, target,
+        )
+    } else if nested {
+        qcore_frontend::source_tasks::lower_source_nested_tasks_for_target(
+            parsed, typed, &entry, target,
+        )
+        .map(
+            |tasks| qcore_frontend::source_tasks::LoweredComposedTaskModule {
+                tasks,
+                sites: Vec::new(),
+                declares_io: false,
+                worker_io: Default::default(),
+            },
         )
     } else {
         qcore_frontend::source_tasks::lower_source_tasks_for_target(parsed, typed, &entry, target)
@@ -4697,6 +4739,7 @@ fn task_route(
         )]);
     }
     let emission = task_c_emit::emit_task_c11_with_source_lines(&checked, &lowered.sites);
+    let nested_profile = task_execution::has_nested_workers(checked.module());
     use task_execution::{
         FULL_READ_AUTHORITY, ScalarOperand, ScalarType, TaskInstructionKind, TaskTerminatorKind,
     };
@@ -4833,6 +4876,10 @@ fn task_route(
             // as the task profile it composes: its guarantees are that route's
             // plus the join's, and a consumer must be able to tell.
             SourceExecutionProfile::ComposedStdIoTasksV1
+        } else if nested_profile {
+            // Card CONF-15: a worker that creates tasks is a strictly stronger
+            // claim — the nested join discipline — so it names its own profile.
+            SourceExecutionProfile::ScopedNestedTasksV1
         } else if write_lease_profile {
             SourceExecutionProfile::ScopedWriteLeasesV1
         } else if read_share_profile {

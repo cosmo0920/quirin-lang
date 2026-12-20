@@ -345,11 +345,23 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [conf-10-mutex-share-cross-task-buffer](conf-10-mutex-share-cross-task-buffer/README.md) | CONF-10: the task route's Buffer under a checked mutex, both ledgers on one trace |
 
+| [conf-11-conf-gateway-source-line-builtins](conf-11-conf-gateway-source-line-builtins/README.md) | CONF-11: `__builtin_LINE` and `__builtin_COLUMN` refused outside the historical route |
+
+| [conf-12-mutex-share-cross-task-buffer-source](conf-12-mutex-share-cross-task-buffer-source/README.md) | CONF-12: the task route's Buffer shared under a checked mutex, from source |
+
+| [conf-13-conf-mutex-sync-kinds](conf-13-conf-mutex-sync-kinds/README.md) | CONF-13 / CONF-MUTEX-SYNC-KINDS: every refused synchronization kind keeps its refusal, with a stated ground |
+
+| [conf-14-conf-source-loop-bounds](conf-14-conf-source-loop-bounds/README.md) | CONF-14: source loops reach the Exact/AtMost loop-summary vocabulary |
+
+| [conf-15-conf-nested-workers](conf-15-conf-nested-workers/README.md) | CONF-15: nested workers on the scoped-task route |
+
 | [conf07-integration](conf07-integration/README.md) | CONF07-INTEGRATION: CONF-07 |
 
 | [conf1-integration](conf1-integration/README.md) | CONF1-INTEGRATION: CONF-04, CONF-05, CONF-03, CONF-02, CONF-01 and FIX-WIN-UCRT-GATE |
 
 | [conf2-integration](conf2-integration/README.md) | CONF2-INTEGRATION: CONF-09, CONF-10, CONF-08 and CONF-06 |
+
+| [conf3-integration](conf3-integration/README.md) | CONF3-INTEGRATION: CONF-11, CONF-14, CONF-13, CONF-12 and CONF-15 |
 
 | [configured-route-plugin-bindings](archive/language-and-tooling/configured-route-plugin-bindings/README.md) | CONFIGURED-ROUTE-PLUGIN-BINDINGS |
 

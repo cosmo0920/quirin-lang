@@ -255,7 +255,14 @@ struct Runtime<'a> {
     /// `W48-QR-SCALAR-TYPES-R6`; an `i32` for every Buffer before it).
     buffers: BTreeMap<ResourceId, (st::ScalarType, i128)>,
     buffer_events: BTreeMap<u64, Vec<TaskEvent>>,
-    next_task: u64,
+    /// The next child identity of each creating task (card CONF-15). The
+    /// root's counter starts at 1 and counts up, which is every identity the
+    /// reference assigned before nesting; a nested worker's starts at
+    /// `nested_child_identity(worker, 1)`.
+    next_child: BTreeMap<u64, u64>,
+    /// Whether this module has nested workers, which bounds every creating
+    /// task to [`NESTED_ORDINAL_LIMIT`] children as the nested runtime does.
+    nested: bool,
     next_reservation: u64,
     next_scope: u64,
     ledger: ScopedTaskLedger,
@@ -578,6 +585,22 @@ impl Runtime<'_> {
             }
         }
         Ok(())
+    }
+
+    /// The identity of `task`'s next child (card CONF-15). A leaf-only
+    /// module's root counts `1, 2, …` without bound, exactly as before; with
+    /// nested workers each creating task's `k`-th child is
+    /// [`nested_child_identity`]`(task, k)`, and a `k` outside the scheme is a
+    /// refusal of the run, never a reused identity.
+    fn child_identity(&mut self, task: u64) -> Result<u64, String> {
+        let ordinal = self.next_child.entry(task).or_insert(1);
+        let current = *ordinal;
+        *ordinal += 1;
+        if !self.nested {
+            return Ok(current);
+        }
+        nested_child_identity(task, current)
+            .ok_or_else(|| format!("task {task} exhausted its nested child identities"))
     }
 
     fn buffer_event(&mut self, task: u64, event: TaskEvent) {
@@ -1016,25 +1039,45 @@ impl Runtime<'_> {
                             // `thrd_join` has returned and the child is no
                             // longer a live writer. Recorded here, by the model
                             // that performs the join.
-                            self.collects.push((self.events.len(), child));
-                            self.events
-                                .extend(self.buffer_events.remove(&child).unwrap_or_default());
-                            self.events.push(TaskEvent::Result {
-                                task: child,
-                                outcome: completion.outcome.clone(),
-                            });
-                            self.events.push(TaskEvent::Join { task: child });
+                            //
+                            // Card CONF-15: a nested worker's join collects
+                            // into that worker's own ordered queue, exactly as
+                            // the nested native runtime does, and the root
+                            // replays the whole subtree at its own join. For
+                            // the root (`task == 0`) every line below is the
+                            // historical push, byte for byte.
+                            if task == 0 {
+                                self.collects.push((self.events.len(), child));
+                            }
+                            let collected = self.buffer_events.remove(&child).unwrap_or_default();
+                            for event in collected {
+                                self.buffer_event(task, event);
+                            }
+                            self.buffer_event(
+                                task,
+                                TaskEvent::Result {
+                                    task: child,
+                                    outcome: completion.outcome.clone(),
+                                },
+                            );
+                            self.buffer_event(task, TaskEvent::Join { task: child });
                             for buffer in returned_loans {
-                                self.events.push(TaskEvent::BufferReturned {
-                                    borrower: child,
-                                    buffer,
-                                });
+                                self.buffer_event(
+                                    task,
+                                    TaskEvent::BufferReturned {
+                                        borrower: child,
+                                        buffer,
+                                    },
+                                );
                             }
                             for buffer in returned_leases {
-                                self.events.push(TaskEvent::BufferLeaseReturned {
-                                    borrower: child,
-                                    buffer,
-                                });
+                                self.buffer_event(
+                                    task,
+                                    TaskEvent::BufferLeaseReturned {
+                                        borrower: child,
+                                        buffer,
+                                    },
+                                );
                             }
                             self.observations
                                 .iter_mut()
@@ -1233,31 +1276,42 @@ impl Runtime<'_> {
                             .unwrap_or(true);
                         self.decision += 1;
                         if succeeds {
-                            let child = self.next_task;
-                            self.next_task += 1;
+                            let child = self.child_identity(task)?;
                             self.ledger
                                 .commit(task, reservation, child, child)
                                 .map_err(|e| format!("{e:?}"))?;
                             for slot in moved_slots {
                                 slots.insert(slot, Value::Consumed);
                             }
-                            self.events.push(TaskEvent::Spawn {
-                                task: child,
-                                worker: *worker,
-                            });
+                            // Card CONF-15: a nested worker's creation is an
+                            // event of that worker's own queue; the root's is
+                            // the historical push.
+                            self.buffer_event(
+                                task,
+                                TaskEvent::Spawn {
+                                    task: child,
+                                    worker: *worker,
+                                },
+                            );
                             for &(buffer, _) in &lent_resources {
-                                self.events.push(TaskEvent::BufferLoaned {
-                                    borrower: child,
-                                    buffer,
-                                });
+                                self.buffer_event(
+                                    task,
+                                    TaskEvent::BufferLoaned {
+                                        borrower: child,
+                                        buffer,
+                                    },
+                                );
                             }
                             for &(buffer, range) in &leased_resources {
-                                self.events.push(TaskEvent::BufferLeased {
-                                    borrower: child,
-                                    buffer,
-                                    low: range.low,
-                                    high: range.high,
-                                });
+                                self.buffer_event(
+                                    task,
+                                    TaskEvent::BufferLeased {
+                                        borrower: child,
+                                        buffer,
+                                        low: range.low,
+                                        high: range.high,
+                                    },
+                                );
                             }
                             // Leaf workers have no shared state. Eager reference
                             // evaluation selects a legal schedule, not a claim
@@ -1454,7 +1508,8 @@ pub fn execute_with_source_lines(
         allocation_decisions: BTreeMap::new(),
         buffers: BTreeMap::new(),
         buffer_events: BTreeMap::new(),
-        next_task: 1,
+        next_child: BTreeMap::new(),
+        nested: has_nested_workers(checked.module()),
         next_reservation: 1,
         next_scope: 1,
         ledger: ScopedTaskLedger::default(),

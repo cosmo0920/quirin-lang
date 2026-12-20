@@ -84,7 +84,7 @@ that card's own comment at `crates/qcore-core/src/transfer.rs`: *"Before this
 card the arm took whatever protocol the kind named."* The protocol is a bound
 variable here, not a literal — which is the whole difference. -/
 def admitsPassThrough : Class → Option Transfer
-  | .movedOnly (some prot) _ => some (.shareUnderMutex prot)
+  | .movedOnly (some prot) _ _ => some (.shareUnderMutex prot)
   | _ => none
 
 /-- **Why arm C is kept.** Under the pass-through judgment the arm is live, and
@@ -122,13 +122,31 @@ argument — that `place` is `ProtectedResource` only inside the branch guarded 
 control flow and is argued in the card's report. The half that is *not* local is
 here: which kinds the judgment admits at all. -/
 
-/-- **Arm D, the non-local half.** No kind but the protected payload reaches the
-lookup, so the name the lowering is about to look up is one `contains_key` has
-already answered for. -/
+/-- The kinds `lower_declared_share` feeds the judgment: it classifies the
+payload name as a protected resource, a mutex generation, or unmodeled, and as
+nothing else — the checked-mutex route has no owned Buffer. -/
+def fedKinds : List Kind := [.protectedResource, .mutexGeneration, .unmodeled]
+
+/-- **Arm D, the non-local half.** No kind the lowering feeds but the protected
+payload is admitted, so the name the lowering is about to look up is one
+`contains_key` has already answered for.
+
+Card CONF-12 narrowed the quantifier from the whole vocabulary to `fedKinds`:
+the task route's Buffer now admits a mutex capture too
+(`Transferability.theTaskBuffersMutexGapIsClosed`), and it is never fed here —
+its crossing is decided on the task-mutex route, which does not reach this arm
+(`theTaskBufferAdmitsButIsNeverFed`). -/
 theorem theLookupAlwaysHits :
-    ∀ k ∈ allKinds,
+    ∀ k ∈ fedKinds,
       (admitsCapture k .shareUnderMutex .mutexShare).isSome = true →
         k = .protectedResource := by
+  decide
+
+/-- The admitting kind the quantifier above leaves out, named: the task route's
+Buffer admits a mutex capture and is not a kind this lowering feeds. -/
+theorem theTaskBufferAdmitsButIsNeverFed :
+    (admitsCapture .ownedBuffer .shareUnderMutex .mutexShare).isSome = true ∧
+      Kind.ownedBuffer ∉ fedKinds := by
   decide
 
 /-- **Non-vacuity**, for both arms at once. `theLookupAlwaysHits` and
@@ -153,12 +171,12 @@ def admitsOfClass (c : Class) (m : Mode) : Option Transfer :=
     | .duplicated => match m with
       | .copy => some .duplicate
       | _ => none
-    | .movedOnly p q => match m with
+    | .movedOnly p q r => match m with
       | .move => some .moveCustody
       | .lend => match p with
         | some .countedReadShares => some (.lendShare .countedReadShares)
         | _ => none
-      | .shareUnderMutex => match p with
+      | .shareUnderMutex => match r with
         | some .checkedMutex => some (.shareUnderMutex .checkedMutex)
         | _ => none
       | .lendWrite => match q with
@@ -175,16 +193,17 @@ theorem theClassFormIsTheJudgment :
 
 /-- **Why arm D is kept.** The admitting decision reads the kind's *class* and
 nothing else, so it cannot tell two kinds of one class apart. Arm D is therefore
-dead by **uniqueness alone** — `theMutexProtocolIsReachableForExactlyOneKind`'s
-first conjunct, that `protectedResource` is the only kind sharing under the
-checked mutex — and by nothing structural.
+dead by **uniqueness among the fed kinds alone** — `theLookupAlwaysHits`; since
+card CONF-12 a second kind (the task route's Buffer) does admit, on another
+class and another route — and by nothing structural.
 
 A second mutex-bearing kind, which is what `FB-SYSTEM-EXTENSIONS`' lock-order
 work would introduce, admits exactly as the payload does while being a kind the
 lowering's `resource_of` map knows nothing about. The lookup then misses, and
 arm D is the refusal that catches it. -/
 theorem theJudgmentCannotTellTwoKindsOfOneClassApart :
-    transferable .protectedResource = .movedOnly (some .checkedMutex) (some .checkedMutex) ∧
+    transferable .protectedResource
+        = .movedOnly (some .checkedMutex) (some .checkedMutex) (some .checkedMutex) ∧
       admitsOfClass (transferable .protectedResource) .shareUnderMutex
         = some (.shareUnderMutex .checkedMutex) ∧
       (∀ k ∈ allKinds, transferable k = transferable .protectedResource →

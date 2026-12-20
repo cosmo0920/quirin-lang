@@ -598,6 +598,7 @@ statement   = acquisition
             | move
             | if_stmt                                           (* §G02i-branch *)
             | region_stmt                                       (* source.region.v1 *)
+            | summary_loop                                      (* source.loop-summary.v1 *)
             | return ;
 
 constant    = "let", IDENT, [ ":", "i32" ], "=", [ "-" ], NAT, ";" ;
@@ -609,6 +610,10 @@ drop        = "drop", RESOURCE_BINDING, ";" ;
 move        = "move", RESOURCE_BINDING, ";" ;
 return      = "return", [ [ "-" ], NAT ], ";" ;
 BOOL        = "true" | "false" ;
+
+summary_loop = "[|", "#", "summarize", "|]",
+               "for", IDENT, "in", "0", "..", ( [ "-" ], NAT | IDENT ),
+               "{", { acquisition | drop }, "}" ;
 
 region_stmt = "error", "region", IDENT, "{",
                 { acquisition | drop | "credit", NAT, ";" | "effort", NAT, ";" },
@@ -632,7 +637,8 @@ region_stmt = "error", "region", IDENT, "{",
 - **Direct calls and C11 emission:**
   - `direct_call` must resolve to an unshadowed, zero-parameter source function in an acyclic call graph.
   - For C emission, every reachable callee must be observationally pure in the reduced model: empty resource trace, normal exit, and no moved custody payload (net-zero aggregate resource flow alone is insufficient).
-- **Excluded forms:** General arithmetic expressions, argument-passing calls, indirect calls, extern calls (routed to [G02d](#g02d-bounded-extern-calls) ahead of `G02`), loops, lambdas, threading, and inline `contract { ... }` blocks, empty or not (`Q021`, card `CONF-Q020-Q021-SPLIT`).
+- **Summarized loops (`source.loop-summary.v1`, card `CONF-14`):** `[| #summarize |]` licenses the `for` immediately after it, at the top level of a function body. A literal or constant-`let` bound in `1 ..= 4096` is `Exact` evidence (the identity models check the unrolled body; a body that acquires runs at most once); a parameter of a fixed-width integer type is `AtMost(TYPE::MAX)` evidence, which requires a zero-net body that is the identity on custody, and is never emitted. Refusals: `Q097` (shape, exits, other body statements, inside an arm), `Q098` (bound), `Q099` (custody identity), `Q200` (nonzero-net maximum, overflow). See spec §L10.
+- **Excluded forms:** General arithmetic expressions, argument-passing calls, indirect calls, extern calls (routed to [G02d](#g02d-bounded-extern-calls) ahead of `G02`), unattributed loops, lambdas, threading, and inline `contract { ... }` blocks, empty or not (`Q021`, card `CONF-Q020-Q021-SPLIT`).
 
 ### Example
 
@@ -2491,6 +2497,7 @@ outer_stmt   = "let", NAME, "=", "protected", ( NAT | SCALAR_TYPE ), ";"
              | "let", NAME, "=", "fact", NAME, ";"
              | ( "read" | "write" ), NAME, ";"
              | "wait", NAME, ";"
+             | "wait", NAME, "with", NAME, ";"   (* CONF-13: refused at Q622 *)
              | "use", NAME, ";"
              | child_scope
              | "with", "lock", NAME, "as", NAME, "{", { inner_stmt }, "}" ;
@@ -2504,6 +2511,7 @@ inner_stmt   = "open", NAME, ";"
              | "assert", NAME, "with", NAME, ";"
              | "use", NAME, ";"
              | "wait", NAME, ";"
+             | "wait", NAME, "with", NAME, ";"   (* CONF-13: refused at Q622 *)
              | child_scope
              | "thread", "scope", NAME, "under", NAME, "{", { child_stmt }, "}"
              | "raise", NAME, "::", NAME, ";" ;
@@ -2522,11 +2530,14 @@ child_stmt   = (* any `outer_stmt` or `inner_stmt` except `let` resource/mutex/f
   - `close g;` supplies a declared restoration witness (recording `InvariantPredicateDeclared` on the certificate); `close g unchanged;` supplies a **checked** witness admitted only when every operation since `open g;` was a `read` or `use` of a fact (`Q600` otherwise, never downgraded).
   - **`grow g guards r;` (`CT34-GROWTH`):** Requires `g`'s invariant open (`Q626`), `r` unprotected (`Q617`), creator full share over `r` (`Q621`), and mints a fresh invariant identity (`Q627`), permanently adding `r` to `m`'s footprint (`close g unchanged;` is refused in a grown section).
 - **Guard-scoped facts (`T03-F`):** `let f = fact buf;` declares a refinement fact; `assert f with g;` mints an active fact valid only until `g`'s critical section ends (`use f;` after unlock or in a child task refuses at `Q616`; unasserted `use f;` refuses at `Q600`).
+- **Condition-variable wait is a represented refusal (`CONF-13`):** `wait NAME with NAME;` (a mutex and a guard, inside or outside a section and in a child task alike) lowers to `UnsupportedConstruct { ConditionVariable }` and refuses at `Q622`; `wait NAME;` alone keeps its waiter-registration meaning, and any other `wait` shape keeps its `Q600` grammar refusal. C11/POSIX primitive spellings (`cnd_*`, `mtx_trylock`, `pthread_rwlock_*`, …) are not forms of this grammar and refuse at name resolution (`Q013`). The ground of every refused kind is in [spec §L16.2](QCORE_SPEC_r0_3.md#l16-checked-concurrency-required-rules-and-current-limitations).
 - **Opt-in lock ranks (`CT33-RANKS`):** Without `rank`, nested `with lock` refuses at `Q622`. Declaring `mutex rank N guards r;` (`N` $\in 0..=2^{32}-1$) enables module-wide lock ordering: **every** mutex in the module must then declare a rank (`Q625`), and acquiring a mutex of rank $\le$ the currently held rank refuses at `Q624` (establishing acyclicity of declared lock acquisitions, not general liveness/deadlock freedom).
 - **Child scopes, `under g`, and `share buf under m` (`T03-F`, `T03-GUARD-JOIN`, `MUTEX-SHARE-CROSS`):**
   - Plain `thread scope c { ... }` inside a critical section refuses (`Q600 JoinWhileGuardHeld`). Opt-in `thread scope c under g { ... }` (`GuardLocalJoin`) admits joining inside `g` only when `g` is the sole held lock, closed with no live borrow, and `c` (and its descendants) touches no mutex, guard, fact, or shared resource.
   - **`thread scope d share buf under m { ... }` (`CT46` / rule 15o):** Transfers `MutexShare` over `buf` across the child task boundary (`qcore_core::transfer` checks protocol request `MutexGuard`, crossing gates check absent/mismatched mutex footprint at `Q600`, and unguarded child access hits `Q611`).
   - **Two native C11 emission shapes (`MUTEX-SHARE-CROSS-EMISSION`):** `mutex_c_emit::classify_trace` emits C11 (`mtx_t`, plus `thrd_t` for children) for (1) single-task traces and (2) non-nested fork/join traces whose child events are contiguous between `Spawn` and `Join` (with adjacent operation/log emission, witnessing a real thread boundary without claiming contention or C11 weak-memory race proofs). Traces with guard-local joins, nested spawns, interleaved parent/child events, `wait`, or child `raise` exits check cleanly and publish **without C**.
+
+- **The task route's `own<Buffer>` under a mutex — frontend lowering only (`CONF-12`).** `qcore_frontend::source_task_mutex` lowers a module that spells `mutex guards` beside `spawn`: `let b = qcore_buffer_new(INT)?;`, `let m = mutex guards b;`, `thread scope`, `let h = spawn s w(share b under m)?;` into a worker `fn w(cell: shared<Buffer>) -> unit` whose body holds `with lock cell as g { open g; write cell with g; close g; }`, `join move h;`, guarded and unguarded `read`/`write`, and `drop b;` (which destroys `b`'s live generations first). Every CFG path — success, and each allocation and spawn failure edge (no `Acquire`/`Spawn`; outstanding children joined, then generations destroyed, Buffers dropped and scopes exited) — under two child placements is one `ComposedEvent` trace checked by `qcore_core::task_mutex_share::check_task_mutex_share` (`Q600` for the ledger and the composition, the mutex model's own `Q6xx` otherwise). `compile_files` does **not** select it: such a module still reaches this route and is refused at its `spawn` (`Q600`), and nothing is emitted (`MUTEX-SHARE-CROSS-TASK-BUFFER-ROUTE`). The capture `share PLACE under MUTEX` parses on every route; the task route refuses it by name (`Q600`).
 
 ### Pinned Canonical Example (`source_mutex.rs`)
 

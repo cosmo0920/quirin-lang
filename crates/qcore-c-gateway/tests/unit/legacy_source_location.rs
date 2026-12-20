@@ -47,6 +47,7 @@ fn decision_name(decision: Decision) -> &'static str {
         Decision::RefusedUnpairedStreams => "refusedUnpairedStreams",
         Decision::RefusedPresumedElsewhere => "refusedPresumedElsewhere",
         Decision::RefusedFileNameWithDirectory => "refusedFileNameWithDirectory",
+        Decision::RefusedLineColumnCoordinates => "refusedLineColumnCoordinates",
     }
 }
 
@@ -63,6 +64,7 @@ fn decide_vectors_hold() {
             let decision = decide(Facts {
                 input: input_class(row.str("input")),
                 occurs: row.bool("occurs"),
+                line_column_occurs: row.bool("line_column_occurs"),
                 forged_marker: row.bool("forged_marker"),
                 streams_pair: row.bool("streams_pair"),
                 all_presumed_main: row.bool("all_presumed_main"),
@@ -122,6 +124,15 @@ fn literals_comments_and_longer_names_are_not_occurrences() {
     let scan = scan(text, false).unwrap();
     assert!(scan.occurrences.is_empty(), "{:?}", scan.occurrences);
     assert_eq!(scan.stray_hash_lines, 0);
+    // Card CONF-11: the same holds for the coordinate builtins.
+    let text = "const char *a = \"__builtin_LINE()\"; int __builtin_LINEx;\n\
+                /* __builtin_COLUMN */ int __builtin_COLUMN_; // __builtin_LINE\n";
+    let scan_coordinates = super::scan(text, false).unwrap();
+    assert!(
+        scan_coordinates.occurrences.is_empty(),
+        "{:?}",
+        scan_coordinates.occurrences
+    );
     // An unterminated literal is not guessed past.
     assert!(scan_failure("char e = '\n"));
 }
@@ -485,4 +496,167 @@ fn an_ordinary_declared_unit_spends_no_extra_clang_run() {
     let prepared = prepare_translation_unit(&unit);
     assert!(prepared.validation_error().is_none());
     assert_eq!(prepared.metrics().plain_preprocessing.clang_invocations, 1);
+}
+
+// --- Card CONF-11: `__builtin_LINE` / `__builtin_COLUMN` ---
+
+#[test]
+fn the_scan_reads_the_coordinate_builtins() {
+    let text = "int l = __builtin_LINE();\nint c = __builtin_COLUMN(); const char *f = __builtin_FILE();\n";
+    let plain = scan(text, false).unwrap();
+    let read = plain
+        .occurrences
+        .iter()
+        .map(|occurrence| (occurrence.builtin, occurrence.line))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        read,
+        [(Builtin::Line, 1), (Builtin::Column, 2), (Builtin::File, 2)]
+    );
+    assert!(Builtin::Line.is_coordinate() && Builtin::Column.is_coordinate());
+    assert!(!Builtin::File.is_coordinate() && !Builtin::FileName.is_coordinate());
+    // Even with every FILE check passing, a coordinate builtin refuses.
+    let marked = "# 1 \"src/unit.c\"\nint l = __builtin_LINE();\n\
+                  int c = __builtin_COLUMN(); const char *f = __builtin_FILE();\n";
+    let facts = declared_file_facts("src/unit.c", &plain, scan(marked, true).as_ref());
+    assert!(facts.streams_pair && facts.all_presumed_main && facts.line_column_occurs);
+    assert_eq!(decide(facts), Decision::RefusedLineColumnCoordinates);
+    assert!(!decide(facts).admits());
+}
+
+/// Whether a direct compile of `spelled` from `directory` accepts the unit.
+fn direct_compile_accepts(directory: &std::path::Path, spelled: &str) -> bool {
+    let clang = std::env::var("QCORE_CLANG")
+        .ok()
+        .filter(|path| !path.trim().is_empty())
+        .unwrap_or_else(|| "clang".to_owned());
+    std::process::Command::new(clang)
+        .args(["-x", "c", "-std=c11", "-fsyntax-only", spelled])
+        .current_dir(directory)
+        .output()
+        .unwrap()
+        .status
+        .success()
+}
+
+/// The CONF-08 measurement: a line-4 occurrence after an include and two
+/// blank lines. The direct compile answers 4; the `-E -P` text puts it on
+/// line 2. Before CONF-11 the gateway's syntax verdict was the stdin one.
+const LINE_UNIT: &str =
+    "#include \"h.h\"\n\n\n_Static_assert(__builtin_LINE() == 4, \"line\");\nint unit;\n";
+
+/// A column-32 occurrence after a comment `-E -P` drops (it answers 17).
+const COLUMN_UNIT: &str =
+    "_Static_assert(/* a comment */ __builtin_COLUMN() == 32, \"col\");\nint unit;\n";
+
+#[test]
+fn a_declared_line_or_column_builtin_is_refused_with_no_marked_run() {
+    if !clang_available() {
+        return;
+    }
+    let fixture = Fixture::new("conf11-declared");
+    fixture.write("src/h.h", "int in_header;\n");
+    for (source, name) in [
+        (LINE_UNIT, "__builtin_LINE"),
+        (COLUMN_UNIT, "__builtin_COLUMN"),
+    ] {
+        let unit = fixture.declared("src/unit.c", source);
+        // Control: the direct compile accepts the unit.
+        assert!(direct_compile_accepts(&fixture.directory, "src/unit.c"));
+        let reason = refusal(&unit);
+        assert!(reason.contains(name), "{reason}");
+        assert!(reason.contains("coordinates"), "{reason}");
+        // Refused at plain preprocessing, before the syntax phase, and with
+        // no line-marked run.
+        let prepared = prepare_translation_unit(&unit);
+        assert!(prepared.validation_error().is_some());
+        let plain = prepared.metrics().plain_preprocessing;
+        assert_eq!(plain.outcome, PreparationStageOutcome::Failed);
+        assert_eq!(plain.clang_invocations, 1);
+    }
+}
+
+#[test]
+fn a_line_builtin_reached_through_a_header_or_macro_is_refused() {
+    if !clang_available() {
+        return;
+    }
+    let fixture = Fixture::new("conf11-header");
+    fixture.write(
+        "src/h.h",
+        "#define HERE __builtin_LINE()\n\
+         static inline unsigned in_header(void) { return __builtin_COLUMN(); }\n",
+    );
+    let reason = refusal(&fixture.declared(
+        "src/unit.c",
+        "#include \"h.h\"\nunsigned here(void) { return HERE; }\n",
+    ));
+    assert!(reason.contains("__builtin_COLUMN"), "{reason}");
+    assert!(reason.contains("coordinates"), "{reason}");
+}
+
+#[test]
+fn a_unit_mixing_file_and_line_names_the_line_occurrence() {
+    if !clang_available() {
+        return;
+    }
+    let fixture = Fixture::new("conf11-mixed");
+    // The FILE occurrence alone would be answered (CONF-08); the LINE one
+    // refuses the unit, and the refusal names it.
+    let source = format!(
+        "{}const char *f(void) {{ return __builtin_FILE(); }}\n\
+         unsigned l(void) {{ return __builtin_LINE(); }}\n",
+        asserts_answer("__builtin_FILE()", "src/unit.c")
+    );
+    let reason = refusal(&fixture.declared("src/unit.c", &source));
+    assert!(reason.contains("`__builtin_LINE`"), "{reason}");
+    assert!(reason.contains("coordinates"), "{reason}");
+}
+
+#[test]
+fn an_anonymous_line_builtin_is_refused_and_the_pinned_route_is_unchanged() {
+    if !clang_available() {
+        return;
+    }
+    let source = "unsigned line(void) { return __builtin_LINE() + __builtin_COLUMN(); }\n";
+    let anonymous = C11TranslationUnit {
+        source,
+        input: CSourceInput::AnonymousText,
+        ..C11TranslationUnit::default()
+    };
+    let reason = refusal(&anonymous);
+    assert!(reason.contains("__builtin_LINE"), "{reason}");
+    assert!(reason.contains("coordinates"), "{reason}");
+    // Constraint 11: the historical route keeps its declared exemption, with
+    // no extra Clang run.
+    let historical = C11TranslationUnit {
+        source,
+        input: CSourceInput::HistoricalStdin,
+        ..C11TranslationUnit::default()
+    };
+    validate_unrestricted_c11(&historical).unwrap();
+    let prepared = prepare_translation_unit(&historical);
+    assert_eq!(prepared.metrics().plain_preprocessing.clang_invocations, 1);
+}
+
+#[test]
+fn the_line_macro_is_expanded_before_the_frontend_and_stays_admitted() {
+    if !clang_available() {
+        return;
+    }
+    // `__LINE__` is answered by the preprocessor, from the source file's own
+    // coordinates, so it is not a deferred builtin and is admitted.
+    let fixture = Fixture::new("conf11-macro");
+    fixture.write("src/h.h", "int in_header;\n");
+    let source = "#include \"h.h\"\n\n\n_Static_assert(__LINE__ == 4, \"line\");\nint unit;\n";
+    let unit = fixture.declared("src/unit.c", source);
+    assert!(direct_compile_accepts(&fixture.directory, "src/unit.c"));
+    validate_unrestricted_c11(&unit).unwrap();
+    assert_eq!(
+        prepare_translation_unit(&unit)
+            .metrics()
+            .plain_preprocessing
+            .clang_invocations,
+        1
+    );
 }

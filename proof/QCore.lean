@@ -401,6 +401,7 @@ import QCore.MutexInvariant
 import QCore.MutexShareCross
 import QCore.MutexShareCrossArms
 import QCore.MutexShareCrossEmission
+import QCore.MutexSyncKinds
 import QCore.NameKeyedHolderShadowing
 import QCore.NativeLibrary
 import QCore.NativeLibraryContract
@@ -412,6 +413,7 @@ import QCore.NativePlatformMatrix
 import QCore.NativeTeardownObservation
 import QCore.NestedCallEffects
 import QCore.NestedCleanup
+import QCore.NestedTaskWorkers
 import QCore.NeutralExpressionPosition
 import QCore.NeutralFrameRecursion
 import QCore.NeutralInitSummary
@@ -666,6 +668,7 @@ import QCore.SourceEnumeration
 import QCore.SourceExtensions
 import QCore.SourceLocationBuiltins
 import QCore.SourceLoop
+import QCore.SourceLoopSummary
 import QCore.SourceProfileWitness
 import QCore.SourceRecord
 import QCore.SourceReviewForIncrementOrder
@@ -699,6 +702,7 @@ import QCore.SyncRunFacts
 import QCore.Taint
 import QCore.TaskExecution
 import QCore.TaskMutexShare
+import QCore.TaskMutexShareSource
 import QCore.TaskRecordCaptures
 import QCore.TaskTraceFailures
 import QCore.TaskTraceFixedOutcomes
@@ -783,6 +787,8 @@ import QCore.Vectors.FunctionLinkerParityVectors
 import QCore.Vectors.FunctionTypedefAbiVectors
 import QCore.Vectors.IndexTraversalVectors
 import QCore.Vectors.LedgerSignednessVectors
+import QCore.Vectors.MutexSyncKindsVectors
+import QCore.Vectors.NestedTaskWorkersVectors
 import QCore.Vectors.NonNullArgumentPremiseVectors
 import QCore.Vectors.NullConfigurationTravelVectors
 import QCore.Vectors.NullMemberCopyVectors
@@ -813,6 +819,7 @@ import QCore.Vectors.ScalarRouteBranchPruningVectors
 import QCore.Vectors.ScalarStatementFormsVectors
 import QCore.Vectors.SourceContractGateVectors
 import QCore.Vectors.SourceLocationBuiltinsVectors
+import QCore.Vectors.SourceLoopSummaryVectors
 import QCore.Vectors.SourceReviewForIncrementOrderVectors
 import QCore.Vectors.SourceReviewObservationsVectors
 import QCore.Vectors.SourceReviewStatusWitnessVectors

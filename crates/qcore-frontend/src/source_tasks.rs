@@ -1047,6 +1047,7 @@ fn transfer_mode(mode: &SourceCaptureMode) -> qcore_core::transfer::TransferMode
         SourceCaptureMode::Read { .. } => TransferMode::Lend,
         SourceCaptureMode::Write => TransferMode::Write,
         SourceCaptureMode::LendWrite { .. } => TransferMode::LendWrite,
+        SourceCaptureMode::ShareUnderMutex { .. } => TransferMode::ShareUnderMutex,
     }
 }
 
@@ -1124,6 +1125,7 @@ fn mode_spelling(mode: &SourceCaptureMode) -> &'static str {
         SourceCaptureMode::Read { .. } => "`read ... share ...`",
         SourceCaptureMode::Write => "`write`",
         SourceCaptureMode::LendWrite { .. } => "`lend ... LOW..HIGH`",
+        SourceCaptureMode::ShareUnderMutex { .. } => "`share ... under ...`",
     }
 }
 
@@ -1137,6 +1139,7 @@ fn admitted_contracts(scalar: Scalar) -> &'static str {
         TransferClass::MovedOnly {
             shareable_under: Some(ShareProtocol::CountedReadShares),
             mutably_shareable_under: Some(ShareProtocol::DisjointWriteLeases),
+            ..
         } => {
             "`move` (custody transferred to the worker), `read PLACE share N` \
              (a counted read share), or `lend PLACE LOW..HIGH` (a disjoint \
@@ -1144,7 +1147,7 @@ fn admitted_contracts(scalar: Scalar) -> &'static str {
         }
         TransferClass::MovedOnly {
             shareable_under: Some(ShareProtocol::CountedReadShares),
-            mutably_shareable_under: _,
+            ..
         } => {
             "`move` (custody transferred to the worker) or `read PLACE share N` \
              (a counted read share)"
@@ -1296,7 +1299,27 @@ pub fn lower_source_tasks_for_target(
     entry: &str,
     target: Option<&RecordedTarget>,
 ) -> Result<TaskModule, Vec<SourceDiagnostic>> {
-    lower(source, typed, entry, false, target)
+    lower(source, typed, entry, false, false, target)
+        .map(|lowered| lowered.tasks)
+        .map_err(|error| vec![error])
+}
+
+/// [`lower_source_tasks_for_target`] with **nested workers** admitted (card
+/// CONF-15): a named worker function may open its own thread scope and spawn
+/// and join there. Only the scoped-task route calls this. Every other caller —
+/// the composed std-io route, the composed-epoch route's task half, the
+/// frontend's own tests — keeps the leaf rule, because each of them reads the
+/// checked module under the premise that only the entry creates tasks. A
+/// closure that spawns stays refused on every route: its hidden worker's
+/// parameter types are decided at the spawn site, and no card has measured a
+/// closure's own spawn site inside another closure.
+pub fn lower_source_nested_tasks_for_target(
+    source: &SourceProgram,
+    typed: &TypedSourceProgram,
+    entry: &str,
+    target: Option<&RecordedTarget>,
+) -> Result<TaskModule, Vec<SourceDiagnostic>> {
+    lower(source, typed, entry, false, true, target)
         .map(|lowered| lowered.tasks)
         .map_err(|error| vec![error])
 }
@@ -1337,7 +1360,7 @@ pub fn lower_source_composed_tasks_for_target(
     entry: &str,
     target: Option<&RecordedTarget>,
 ) -> Result<LoweredComposedTaskModule, Vec<SourceDiagnostic>> {
-    lower(source, typed, entry, true, target).map_err(|error| vec![error])
+    lower(source, typed, entry, true, false, target).map_err(|error| vec![error])
 }
 
 fn lower(
@@ -1345,6 +1368,7 @@ fn lower(
     typed: &TypedSourceProgram,
     entry: &str,
     composing: bool,
+    nested: bool,
     target: Option<&RecordedTarget>,
 ) -> Result<LoweredComposedTaskModule, SourceDiagnostic> {
     let span = Span {
@@ -1632,8 +1656,17 @@ fn lower(
         functions.insert(id, function);
         sites.extend(function_sites);
     }
-    // A worker cannot recursively or transitively create tasks in this first
-    // executable profile. All source functions were still lowered above.
+    // A worker cannot recursively or transitively create tasks on a route that
+    // did not opt in to nested workers (card CONF-15), and a closure's hidden
+    // worker never may. On the opting route the checker decides the rest:
+    // no spawn cycle, bounded depth and creations, and every nested scope
+    // joined before its worker exits. All source functions were still lowered
+    // above.
+    let closure_workers: BTreeSet<usize> = source
+        .closures()
+        .iter()
+        .map(|closure| typed.globals[&closure.hidden].0 as usize)
+        .collect();
     let workers = functions
         .values()
         .flat_map(|function| {
@@ -1647,10 +1680,11 @@ fn lower(
         })
         .collect::<BTreeSet<_>>();
     for worker in &workers {
-        if functions[worker]
-            .blocks
-            .values()
-            .any(|block| matches!(block.terminator.kind, TaskTerminatorKind::TrySpawn { .. }))
+        if (!nested || closure_workers.contains(worker))
+            && functions[worker]
+                .blocks
+                .values()
+                .any(|block| matches!(block.terminator.kind, TaskTerminatorKind::TrySpawn { .. }))
         {
             let span = functions[worker].span;
             return Err(failure(
@@ -1660,6 +1694,34 @@ fn lower(
                 },
                 SemanticPass::Concurrency,
                 "spawned workers must be first-order leaf functions in this task profile",
+            ));
+        }
+        // Card CONF-15: a nested worker creates named workers only. A
+        // closure spawned from inside a worker is a shape no card measured.
+        if nested
+            && *worker != entry.0 as usize
+            && let Some(closure) =
+                functions[worker]
+                    .blocks
+                    .values()
+                    .find_map(|block| match block.terminator.kind {
+                        TaskTerminatorKind::TrySpawn { worker: inner, .. }
+                            if closure_workers.contains(&inner) =>
+                        {
+                            Some(inner)
+                        }
+                        _ => None,
+                    })
+        {
+            let span = functions[&closure].span;
+            return Err(failure(
+                Span {
+                    start: span.start,
+                    end: span.end,
+                },
+                SemanticPass::Concurrency,
+                "a nested worker spawns named worker functions only; a closure spawned from \
+                 inside a worker is outside this task profile",
             ));
         }
     }
@@ -3130,6 +3192,24 @@ impl<'a> Builder<'a> {
         worker: SymbolId,
         captures: &[ResolvedTaskCapture],
     ) -> Result<(u64, Vec<ScalarOperand>, Vec<String>), SourceDiagnostic> {
+        // Card CONF-12: a mutex share is checked on the task-mutex route
+        // (`source_task_mutex`), selected by a `mutex guards` declaration. A
+        // module without one reaches this route and has no generation for the
+        // capture to name, so it is refused here by name — before a closure's
+        // parameter is decided from it and before the judgment, which admits
+        // the classification and cannot see the generation.
+        if let Some(capture) = captures
+            .iter()
+            .find(|capture| matches!(capture.mode, SourceCaptureMode::ShareUnderMutex { .. }))
+        {
+            return Err(failure(
+                capture.span,
+                SemanticPass::Concurrency,
+                "a `share PLACE under MUTEX` capture is checked only on the task-mutex route, \
+                 which a `let MUTEX = mutex guards PLACE;` declaration selects; this module \
+                 declares no mutex generation for the capture to name",
+            ));
+        }
         if !self.signature.effects.spawn {
             return Err(failure(
                 span,

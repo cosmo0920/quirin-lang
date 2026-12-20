@@ -1,0 +1,506 @@
+{
+  "lean_audit": "AuditSourceLoopSummary.lean",
+  "lean_module": "QCore.SourceLoopSummary",
+  "module": "source_loop_summary",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 8,
+      "fields": [
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "value"
+        }
+      ],
+      "lean_fn": "countDecision",
+      "lean_output_type": "Decision",
+      "name": "count_decision",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "refuseNegative",
+          "id": "count_i32_min",
+          "input": {
+            "value": -2147483648
+          }
+        },
+        {
+          "expected": "refuseNegative",
+          "id": "count_minus_one",
+          "input": {
+            "value": -1
+          }
+        },
+        {
+          "expected": "refuseZero",
+          "id": "count_zero",
+          "input": {
+            "value": 0
+          }
+        },
+        {
+          "expected": "exact",
+          "id": "count_one",
+          "input": {
+            "value": 1
+          }
+        },
+        {
+          "expected": "exact",
+          "id": "count_three",
+          "input": {
+            "value": 3
+          }
+        },
+        {
+          "expected": "exact",
+          "id": "count_ceiling",
+          "input": {
+            "value": 4096
+          }
+        },
+        {
+          "expected": "refuseTooLarge",
+          "id": "count_ceiling_plus_one",
+          "input": {
+            "value": 4097
+          }
+        },
+        {
+          "expected": "refuseTooLarge",
+          "id": "count_i32_max",
+          "input": {
+            "value": 2147483647
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 3,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "ParameterClass",
+          "name": "class"
+        }
+      ],
+      "lean_fn": "parameterDecision",
+      "lean_output_type": "Decision",
+      "name": "parameter_decision",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "atMost",
+          "id": "parameter_integer",
+          "input": {
+            "class": "integer"
+          }
+        },
+        {
+          "expected": "refuseNotInteger",
+          "id": "parameter_notInteger",
+          "input": {
+            "class": "notInteger"
+          }
+        },
+        {
+          "expected": "refuseTargetWidth",
+          "id": "parameter_targetWidth",
+          "input": {
+            "class": "targetWidth"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 40,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "exact_kind"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "count"
+        },
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "net"
+        }
+      ],
+      "lean_fn": "summaryOutcome",
+      "lean_output_type": "SummaryOutcome",
+      "name": "summary_outcome",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "summarized",
+          "id": "exact_0_net_m2",
+          "input": {
+            "count": 0,
+            "exact_kind": true,
+            "net": -2
+          }
+        },
+        {
+          "expected": "summarized",
+          "id": "exact_0_net_m1",
+          "input": {
+            "count": 0,
+            "exact_kind": true,
+            "net": -1
+          }
+        },
+        {
+          "expected": "summarized",
+          "id": "exact_0_net_0",
+          "input": {
+            "count": 0,
+            "exact_kind": true,
+            "net": 0
+          }
+        },
+        {
+          "expected": "summarized",
+          "id": "exact_0_net_1",
+          "input": {
+            "count": 0,
+            "exact_kind": true,
+            "net": 1
+          }
+        },
+        {
+          "expected": "summarized",
+          "id": "exact_0_net_2",
+          "input": {
+            "count": 0,
+            "exact_kind": true,
+            "net": 2
+          }
+        },
+        {
+          "expected": "summarized",
+          "id": "exact_1_net_m2",
+          "input": {
+            "count": 1,
+            "exact_kind": true,
+            "net": -2
+          }
+        },
+        {
+          "expected": "summarized",
+          "id": "exact_1_net_m1",
+          "input": {
+            "count": 1,
+            "exact_kind": true,
+            "net": -1
+          }
+        },
+        {
+          "expected": "summarized",
+          "id": "exact_1_net_0",
+          "input": {
+            "count": 1,
+            "exact_kind": true,
+            "net": 0
+          }
+        },
+        {
+          "expected": "summarized",
+          "id": "exact_1_net_1",
+          "input": {
+            "count": 1,
+            "exact_kind": true,
+            "net": 1
+          }
+        },
+        {
+          "expected": "summarized",
+          "id": "exact_1_net_2",
+          "input": {
+            "count": 1,
+            "exact_kind": true,
+            "net": 2
+          }
+        },
+        {
+          "expected": "summarized",
+          "id": "exact_3_net_m2",
+          "input": {
+            "count": 3,
+            "exact_kind": true,
+            "net": -2
+          }
+        },
+        {
+          "expected": "summarized",
+          "id": "exact_3_net_m1",
+          "input": {
+            "count": 3,
+            "exact_kind": true,
+            "net": -1
+          }
+        },
+        {
+          "expected": "summarized",
+          "id": "exact_3_net_0",
+          "input": {
+            "count": 3,
+            "exact_kind": true,
+            "net": 0
+          }
+        },
+        {
+          "expected": "summarized",
+          "id": "exact_3_net_1",
+          "input": {
+            "count": 3,
+            "exact_kind": true,
+            "net": 1
+          }
+        },
+        {
+          "expected": "summarized",
+          "id": "exact_3_net_2",
+          "input": {
+            "count": 3,
+            "exact_kind": true,
+            "net": 2
+          }
+        },
+        {
+          "expected": "summarized",
+          "id": "exact_255_net_m2",
+          "input": {
+            "count": 255,
+            "exact_kind": true,
+            "net": -2
+          }
+        },
+        {
+          "expected": "summarized",
+          "id": "exact_255_net_m1",
+          "input": {
+            "count": 255,
+            "exact_kind": true,
+            "net": -1
+          }
+        },
+        {
+          "expected": "summarized",
+          "id": "exact_255_net_0",
+          "input": {
+            "count": 255,
+            "exact_kind": true,
+            "net": 0
+          }
+        },
+        {
+          "expected": "summarized",
+          "id": "exact_255_net_1",
+          "input": {
+            "count": 255,
+            "exact_kind": true,
+            "net": 1
+          }
+        },
+        {
+          "expected": "summarized",
+          "id": "exact_255_net_2",
+          "input": {
+            "count": 255,
+            "exact_kind": true,
+            "net": 2
+          }
+        },
+        {
+          "expected": "summarized",
+          "id": "at_most_0_net_m2",
+          "input": {
+            "count": 0,
+            "exact_kind": false,
+            "net": -2
+          }
+        },
+        {
+          "expected": "summarized",
+          "id": "at_most_0_net_m1",
+          "input": {
+            "count": 0,
+            "exact_kind": false,
+            "net": -1
+          }
+        },
+        {
+          "expected": "summarized",
+          "id": "at_most_0_net_0",
+          "input": {
+            "count": 0,
+            "exact_kind": false,
+            "net": 0
+          }
+        },
+        {
+          "expected": "summarized",
+          "id": "at_most_0_net_1",
+          "input": {
+            "count": 0,
+            "exact_kind": false,
+            "net": 1
+          }
+        },
+        {
+          "expected": "summarized",
+          "id": "at_most_0_net_2",
+          "input": {
+            "count": 0,
+            "exact_kind": false,
+            "net": 2
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "at_most_1_net_m2",
+          "input": {
+            "count": 1,
+            "exact_kind": false,
+            "net": -2
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "at_most_1_net_m1",
+          "input": {
+            "count": 1,
+            "exact_kind": false,
+            "net": -1
+          }
+        },
+        {
+          "expected": "summarized",
+          "id": "at_most_1_net_0",
+          "input": {
+            "count": 1,
+            "exact_kind": false,
+            "net": 0
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "at_most_1_net_1",
+          "input": {
+            "count": 1,
+            "exact_kind": false,
+            "net": 1
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "at_most_1_net_2",
+          "input": {
+            "count": 1,
+            "exact_kind": false,
+            "net": 2
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "at_most_3_net_m2",
+          "input": {
+            "count": 3,
+            "exact_kind": false,
+            "net": -2
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "at_most_3_net_m1",
+          "input": {
+            "count": 3,
+            "exact_kind": false,
+            "net": -1
+          }
+        },
+        {
+          "expected": "summarized",
+          "id": "at_most_3_net_0",
+          "input": {
+            "count": 3,
+            "exact_kind": false,
+            "net": 0
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "at_most_3_net_1",
+          "input": {
+            "count": 3,
+            "exact_kind": false,
+            "net": 1
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "at_most_3_net_2",
+          "input": {
+            "count": 3,
+            "exact_kind": false,
+            "net": 2
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "at_most_255_net_m2",
+          "input": {
+            "count": 255,
+            "exact_kind": false,
+            "net": -2
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "at_most_255_net_m1",
+          "input": {
+            "count": 255,
+            "exact_kind": false,
+            "net": -1
+          }
+        },
+        {
+          "expected": "summarized",
+          "id": "at_most_255_net_0",
+          "input": {
+            "count": 255,
+            "exact_kind": false,
+            "net": 0
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "at_most_255_net_1",
+          "input": {
+            "count": 255,
+            "exact_kind": false,
+            "net": 1
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "at_most_255_net_2",
+          "input": {
+            "count": 255,
+            "exact_kind": false,
+            "net": 2
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -479,7 +479,21 @@ pub fn emit_task_c11_with_source_lines(
     // fixed-width result arm of the stdout adapter prints.
     let fixed_arm = !fixed_results.is_empty() || !record_results.is_empty();
     let mut helpers = BTreeSet::new();
+    // Card CONF-15: a module in which a worker spawns takes the nested
+    // runtime. Every other module keeps every byte it had.
+    let nested = crate::task_execution::has_nested_workers(module);
     for fragment in &mut fragments {
+        if nested && fragment.key == "task.runtime" {
+            fragment.text = nested_runtime(&fragment.text);
+        }
+        if nested && fragment.key == "task.capacities" {
+            writeln!(
+                fragment.text,
+                "#define QCORE_TASK_DIAG_CAPACITY {}",
+                nested_diag_capacity(module, capacity)
+            )
+            .unwrap();
+        }
         if fixed_width && fragment.key == "task.runtime" {
             fragment.text = fixed_width_runtime(&fixed, &fixed_results, &payloads);
         }
@@ -1334,6 +1348,20 @@ pub fn emit_task_c11_with_source_lines(
     for id in module.functions.keys() {
         writeln!(prologue, "    (void)&qcore_task_fn_{id};").unwrap();
     }
+    // Card CONF-15: in the nested runtime every log line of a task's body
+    // enters that task's own ordered queue, and a collection names the
+    // collecting task. Each replacement keeps its line, so the source map is
+    // unchanged.
+    let source = if nested {
+        nested_bodies(&source)
+    } else {
+        source
+    };
+    let main_result = if nested {
+        "qcore_task_log_result(&context, 0, result)"
+    } else {
+        "qcore_task_log_result(0, result)"
+    };
     let mut definitions = fragments;
     definitions.push(Fragment::new(
         Section::FileScope,
@@ -1348,7 +1376,7 @@ pub fn emit_task_c11_with_source_lines(
             prologue,
             body: String::new(),
             epilogue: format!(
-                "    struct qcore_task_context context = {{0}}; context.next_task = 1; context.next_buffer = 1;\n    struct qcore_task_result result = qcore_task_fn_{}(NULL, &context);\n    qcore_task_log_result(0, result);\n    return 0;\n}}\n",
+                "    struct qcore_task_context context = {{0}}; context.next_task = 1; context.next_buffer = 1;\n    struct qcore_task_result result = qcore_task_fn_{}(NULL, &context);\n    {main_result};\n    return 0;\n}}\n",
                 module.entry
             ),
         },
@@ -1725,6 +1753,199 @@ static struct qcore_buffer *qcore_buffer_acquire(struct qcore_task_context *cont
     return buffer;
 }
 "#;
+
+/// Replace `old` by `new` in `text`, which must hold `old` exactly once: a
+/// nested-runtime rewrite that misses its anchor is a backend defect, never a
+/// silently different program.
+fn replace_once(text: &str, old: &str, new: &str) -> String {
+    assert_eq!(
+        text.matches(old).count(),
+        1,
+        "nested runtime anchor must occur once: {old}"
+    );
+    text.replacen(old, new, 1)
+}
+
+/// The task runtime of a module with nested workers (card CONF-15).
+///
+/// Three things change, and only in such a module:
+///
+/// 1. **One ordered queue per task.** Every diagnostic a non-root task
+///    produces — its Buffer events, the creations it performs, the results
+///    and joins of the children it collects — enters its own context's
+///    `diags` queue in program order, through `qcore_task_diag`. The root
+///    logs directly, as before. A collection replays the child's whole queue
+///    into the collector's (or prints it, when the collector is the root),
+///    then logs the child's result and join. So a nested subtree's lines
+///    reach standard output only when the root joins its top worker, in the
+///    order the reference run's per-task queues give — no thread ever prints
+///    concurrently with another, and the output is independent of schedule.
+/// 2. **Hierarchical identities.** A task's `k`-th child is
+///    `identity * 256 + k` (`nested_child_identity`), so a worker can name its
+///    children without a shared counter; the root's children stay `1, 2, …`.
+///    A 256th creation by one task aborts rather than reuse an identity — the
+///    checker's `NESTED_ORDINAL_LIMIT` makes it unreachable.
+/// 3. **Collection names its collector.** `qcore_task_collect` and
+///    `qcore_task_log_result` take the collecting context.
+fn nested_runtime(runtime: &str) -> String {
+    let mut text = replace_once(
+        runtime,
+        "    struct qcore_buffer_event events[QCORE_BUFFER_EVENT_CAPACITY];
+};
+",
+        "    struct qcore_buffer_event events[QCORE_BUFFER_EVENT_CAPACITY];
+    size_t diag_count;
+    struct qcore_diagnostic_event diags[QCORE_TASK_DIAG_CAPACITY];
+};
+",
+    );
+    text = replace_once(
+        &text,
+        "static void qcore_buffer_log_event(uint64_t task, struct qcore_buffer_event event) {",
+        "static void qcore_buffer_log_event(struct qcore_task_context *context, uint64_t task, struct qcore_buffer_event event) {",
+    );
+    text = replace_once(
+        &text,
+        "    if (context->identity == 0) qcore_buffer_log_event(0, event);
+    else {
+        /* Each leaf worker owns its event storage. Only its parent reads this
+         * array, after successful native join. No shared trace counter exists. */
+        if (context->event_count >= QCORE_BUFFER_EVENT_CAPACITY) abort();
+        context->events[context->event_count++] = event;
+    }
+",
+        "    /* Nested workers: every task's events enter its own ordered queue. */
+    qcore_buffer_log_event(context, context->identity, event);
+",
+    );
+    text = replace_once(
+        &text,
+        "static void qcore_task_log_result(uint64_t identity, struct qcore_task_result result) {",
+        "static void qcore_task_log_result(struct qcore_task_context *context, uint64_t identity, struct qcore_task_result result) {",
+    );
+    text = replace_once(
+        &text,
+        "static struct qcore_task_result qcore_task_collect(struct qcore_task_start_record *record) {",
+        "static struct qcore_task_result qcore_task_collect(struct qcore_task_start_record *record, struct qcore_task_context *context) {",
+    );
+    text = replace_once(
+        &text,
+        "    for (size_t i = 0; i < record->context.event_count; ++i)
+        qcore_buffer_log_event(record->identity, record->context.events[i]);
+    qcore_task_log_result(record->identity, result);
+",
+        "    for (size_t i = 0; i < record->context.diag_count; ++i) {
+        struct qcore_diagnostic_event event = record->context.diags[i];
+        qcore_task_diag(context, event.level, event.kind, event.subject, event.related,
+            event.value, event.name);
+    }
+    qcore_task_log_result(context, record->identity, result);
+",
+    );
+    text = replace_once(
+        &text,
+        "    if (context->next_task == 0 || context->next_task > UINT32_MAX) abort();
+",
+        "    if (context->next_task == 0 || context->next_task > UINT32_MAX ||
+        (context->next_task & UINT64_C(255)) == 0) abort();
+",
+    );
+    text = replace_once(
+        &text,
+        "    record->context.next_buffer = 1;
+",
+        "    record->context.next_buffer = 1;
+    record->context.next_task = record->identity * UINT64_C(256) + 1;
+",
+    );
+    // Every remaining log call of the runtime is made with a context in scope
+    // named `context`; the queue function is installed after the rewrite so
+    // its own call to the logger stays direct.
+    text = text.replace("qcore_diagnostic_log(", "qcore_task_diag(context, ");
+    replace_once(
+        &text,
+        "static const char *qcore_task_error_name(int);
+",
+        "static const char *qcore_task_error_name(int);
+/* Card CONF-15: the root logs directly; every other task appends to its own
+ * queue, which only its collector reads, after a successful native join. */
+static void qcore_task_diag(struct qcore_task_context *context,
+        enum qcore_diagnostic_level level, enum qcore_diagnostic_kind kind,
+        uint64_t subject, uint64_t related, int64_t value, const char *name) {
+    if (context->identity == 0) {
+        qcore_diagnostic_log(level, kind, subject, related, value, name);
+        return;
+    }
+    if (context->diag_count >= QCORE_TASK_DIAG_CAPACITY) abort();
+    struct qcore_diagnostic_event event = {level, kind, subject, related, value, name};
+    context->diags[context->diag_count++] = event;
+}
+",
+    )
+}
+
+/// The function bodies of a module with nested workers (card CONF-15): each
+/// log call names the task's own context and each collection its collector.
+/// Every replacement stays on its line.
+fn nested_bodies(source: &str) -> String {
+    source
+        .replace("qcore_diagnostic_log(", "qcore_task_diag(context, ")
+        .split_inclusive('\n')
+        .map(|line| {
+            if line.contains("qcore_task_collect(") {
+                line.replacen(".handle)", ".handle, context)", 1)
+            } else {
+                line.to_owned()
+            }
+        })
+        .collect()
+}
+
+/// The queue capacity of the nested runtime (card CONF-15): a bound on the
+/// diagnostics one non-root task's queue can hold — its own body's, at most
+/// `capacity + 2` per instruction or terminator (a creation logs itself and
+/// one line per loan or lease; a join logs a result, a join and one return per
+/// loan or lease), plus the whole queue of every child it can create, which it
+/// replays at the join. The spawn graph is acyclic by then, so the recursion
+/// ends; an overflow at run time aborts rather than drop a line.
+fn nested_diag_capacity(module: &crate::task_execution::TaskModule, capacity: usize) -> usize {
+    fn bound(
+        id: usize,
+        module: &crate::task_execution::TaskModule,
+        capacity: usize,
+        memo: &mut BTreeMap<usize, usize>,
+    ) -> usize {
+        if let Some(known) = memo.get(&id) {
+            return *known;
+        }
+        let function = &module.functions[&id];
+        let own = function
+            .blocks
+            .values()
+            .map(|block| (block.instructions.len() + 1) * (capacity + 2))
+            .sum::<usize>();
+        let children = function
+            .blocks
+            .values()
+            .filter_map(|block| match block.terminator.kind {
+                TerminatorKind::TrySpawn { worker, .. } => Some(worker),
+                _ => None,
+            })
+            .map(|worker| bound(worker, module, capacity, memo))
+            .sum::<usize>();
+        memo.insert(id, own + children);
+        own + children
+    }
+    let mut memo = BTreeMap::new();
+    module
+        .functions
+        .keys()
+        .filter(|id| **id != module.entry)
+        .map(|id| bound(*id, module, capacity, &mut memo))
+        .max()
+        .unwrap_or(1)
+        .max(1)
+}
 
 /// The runtime's headers, kept separate from [`RUNTIME`] so the single printing
 /// route can be installed between them.

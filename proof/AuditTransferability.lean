@@ -76,11 +76,14 @@ import QCore.Transferability
 -- were this section's two entries; a mutex-mediated capture mode now exists,
 -- for `Kind.protectedResource` and that kind alone, so they are replaced by
 -- their two successors rather than deleted. The task route's `ownedBuffer`
--- still has no mutex to cross under, which is the half that stays open
--- (`MUTEX-SHARE-CROSS-TASK-BUFFER`). The card's own surface is in
--- `AuditMutexShareCross.lean`.
-#print axioms QCore.Transferability.theMutexProtocolIsReachableForExactlyOneKind
-#print axioms QCore.Transferability.theTaskBuffersMutexGapStaysOpen
+-- was the half that stayed open; card CONF-12 closes it through the class's
+-- `mediatedUnder` direction, so the two successors are restated for two kinds
+-- and for the closed gap, and `conf12MovesExactlyOneCell` pins that nothing
+-- else moved. The card's own surface is in `AuditMutexShareCross.lean` and
+-- `AuditTaskMutexShareSource.lean`.
+#print axioms QCore.Transferability.theMutexProtocolIsReachableForExactlyTwoKinds
+#print axioms QCore.Transferability.theTaskBuffersMutexGapIsClosed
+#print axioms QCore.Transferability.conf12MovesExactlyOneCell
 
 -- Card `CT47-COPY-CAPTURE`: the refusal reasons, decided beside the
 -- admissions. Refusal and admission partition both matrices — every cell

@@ -60,6 +60,7 @@ pub mod module_imports;
 pub mod mutex_c_emit;
 // Card NULL-SAFETY-PROPERTY (gateway rules 14k-14p).
 pub mod mutex_invariant;
+pub mod mutex_sync_kinds;
 pub mod native_concurrency;
 pub mod native_library;
 pub mod native_library_header;
@@ -88,6 +89,7 @@ pub mod socket_address;
 pub mod socket_event;
 pub mod socket_footprint;
 pub mod source_loop;
+pub mod source_loop_summary;
 pub mod source_record;
 pub mod std_buffer;
 pub mod std_buffer_c_emit;

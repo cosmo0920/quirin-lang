@@ -82,10 +82,12 @@ fn judgment_is_total_over_both_vocabularies() {
             TransferClass::MovedOnly {
                 shareable_under,
                 mutably_shareable_under,
+                mediated_under,
             } => {
                 assert!(class.sendable());
                 assert_eq!(class.shareable_under(), shareable_under);
                 assert_eq!(class.mutably_shareable_under(), mutably_shareable_under);
+                assert_eq!(class.mediated_under(), mediated_under);
             }
             TransferClass::Never(_) => {
                 assert!(!class.sendable());
@@ -115,6 +117,8 @@ fn per_kind_classification_is_pinned() {
             MovedOnly {
                 shareable_under: Some(ShareProtocol::CountedReadShares),
                 mutably_shareable_under: Some(ShareProtocol::DisjointWriteLeases),
+                // Card CONF-12: the third direction, mutation ordered.
+                mediated_under: Some(ShareProtocol::CheckedMutex),
             },
         ),
         (TransferKind::ReadLoan, Never(NotAValue)),
@@ -129,6 +133,7 @@ fn per_kind_classification_is_pinned() {
             MovedOnly {
                 shareable_under: Some(ShareProtocol::CheckedMutex),
                 mutably_shareable_under: Some(ShareProtocol::CheckedMutex),
+                mediated_under: Some(ShareProtocol::CheckedMutex),
             },
         ),
         (TransferKind::MutexShare, Never(NotAValue)),
@@ -140,6 +145,7 @@ fn per_kind_classification_is_pinned() {
             MovedOnly {
                 shareable_under: Some(ShareProtocol::CountedReadShares),
                 mutably_shareable_under: None,
+                mediated_under: None,
             },
         ),
         (TransferKind::StackBorrow, Never(NotAValue)),
@@ -230,6 +236,9 @@ fn admission_matrix_is_pinned() {
             (TransferKind::OwnedBuffer, Move),
             (TransferKind::OwnedBuffer, Lend),
             (TransferKind::OwnedBuffer, LendWrite),
+            // Card CONF-12: the task route's Buffer shared under a checked
+            // mutex, through the class's `mediated_under` direction.
+            (TransferKind::OwnedBuffer, ShareUnderMutex),
             // Card `MUTEX-SHARE-CROSS`: the fifth and sixth cells. The move
             // arm has no source spelling on the checked-mutex route today and
             // is a stated boundary, not an exercised admission.
@@ -240,7 +249,7 @@ fn admission_matrix_is_pinned() {
             (TransferKind::StackLocal, Move),
             (TransferKind::StackLocal, Lend),
         ],
-        "exactly the nine admitted capture forms"
+        "exactly the ten admitted capture forms"
     );
     assert_eq!(
         admits(TransferKind::ProtectedResource, ShareUnderMutex),
@@ -251,10 +260,20 @@ fn admission_matrix_is_pinned() {
     // The cross-protocol refusals, which are what "refuses when it crosses any
     // other way" means: each sharing mode requests one named protocol, and a
     // kind sharing under a different one refuses with that one named.
+    // Card CONF-12 moved this cell deliberately: before it the Buffer
+    // refused with `CountedReadShares` named, because the class carried one
+    // sharing protocol per direction.
     assert_eq!(
         admits(TransferKind::OwnedBuffer, ShareUnderMutex),
+        Ok(AdmittedTransfer::ShareUnderMutex(
+            ShareProtocol::CheckedMutex
+        )),
+        "an own<Buffer> crosses under a checked mutex on its mediated direction"
+    );
+    assert_eq!(
+        admits(TransferKind::StackLocal, ShareUnderMutex),
         Err(ProtocolUnavailable(ShareProtocol::CountedReadShares)),
-        "an own<Buffer> has no mutex to cross under; it shares by removing mutation"
+        "a stack local has no mediated direction; it still refuses with its read protocol named"
     );
     assert_eq!(
         admits(TransferKind::ProtectedResource, Lend),
@@ -382,20 +401,15 @@ fn admission_never_contradicts_the_class() {
                         "{kind:?} write-leased under a protocol its class does not name"
                     );
                 }
-                // Card `MUTEX-SHARE-CROSS`: a mutex-mediated crossing is
-                // admitted only under the protocol the class names in *both*
-                // sharing directions, because a guard holder may read and
-                // write the same bytes.
+                // Card `MUTEX-SHARE-CROSS`, restated by card CONF-12: a
+                // mutex-mediated crossing is admitted only under the protocol
+                // the class names in its mediated direction, the one in which
+                // a guard holder may read and write the same bytes.
                 Ok(AdmittedTransfer::ShareUnderMutex(protocol)) => {
                     assert_eq!(
-                        class.shareable_under(),
+                        class.mediated_under(),
                         Some(protocol),
                         "{kind:?} mutex-shared under a protocol its class does not name"
-                    );
-                    assert_eq!(
-                        class.mutably_shareable_under(),
-                        Some(protocol),
-                        "{kind:?} mutex-shared for reading but not for writing"
                     );
                 }
                 Err(_) => {}
@@ -439,7 +453,7 @@ fn received_kind_is_pinned() {
 }
 
 /// The whole three-way boundary decision: 17 x 6 x 17 = 1,734 cells, of which
-/// exactly seven admit (980 and four before card `MUTEX-SHARE-CROSS`; 1,536
+/// exactly ten admit since card CONF-12 (980 and four before card `MUTEX-SHARE-CROSS`; 1,536
 /// and six before card `W48-QR-SCALAR-TYPES-R4`). This is
 /// the function the frontend cross-checks against, so its admitted set is the
 /// load-bearing claim.
@@ -480,6 +494,13 @@ fn capture_admission_matrix_is_pinned() {
                 TransferMode::LendWrite,
                 TransferKind::WriteLease
             ),
+            // Card CONF-12: a mutex share of the task route's Buffer delivers a
+            // `MutexShare` (`shared<Buffer>` in source), never the Buffer.
+            (
+                TransferKind::OwnedBuffer,
+                TransferMode::ShareUnderMutex,
+                TransferKind::MutexShare
+            ),
             // Card `MUTEX-SHARE-CROSS`. The move arm is admitted by the class
             // and has no source spelling on the checked-mutex route, so it is
             // a stated boundary rather than an exercised admission; the mutex
@@ -506,7 +527,7 @@ fn capture_admission_matrix_is_pinned() {
                 TransferKind::StackBorrow
             ),
         ],
-        "exactly the nine admitted capture forms, and nothing else in 2,400 cells"
+        "exactly the ten admitted capture forms, and nothing else in 2,400 cells"
     );
 }
 
@@ -576,17 +597,20 @@ fn capture_admission_refines_kind_admission() {
 /// than deleted, and it now pins the two facts that replaced the one it
 /// pinned: the protocol is requestable for exactly one kind, and by exactly
 /// one mode.
+///
+/// Card CONF-12 moves it again, deliberately: the task route's Buffer is the
+/// second kind, through the class's `mediated_under` direction, and the
+/// protocol is still requested by exactly one mode.
 #[test]
-fn the_mutex_protocol_is_requestable_for_exactly_one_kind() {
-    // The half that stays open, unchanged and still `false`: the *task*
-    // route's Buffer has no mutex to cross under. Residual
-    // `MUTEX-SHARE-CROSS-TASK-BUFFER`.
+fn the_mutex_protocol_is_requestable_for_exactly_two_kinds() {
+    // The half CONF-12 closes: the *task* route's Buffer now crosses under a
+    // checked mutex (`share PLACE under MUTEX` into `shared<Buffer>`).
     assert_eq!(
         MUTEX_SHARING_GAP,
         SharingGap {
             kind: TransferKind::OwnedBuffer,
             protocol: ShareProtocol::CheckedMutex,
-            requestable: false,
+            requestable: true,
         }
     );
     // The half this card closes.
@@ -600,13 +624,22 @@ fn the_mutex_protocol_is_requestable_for_exactly_one_kind() {
     );
 
     // Quantified, in both directions, so neither constant can drift away from
-    // the judgment: exactly one kind shares under the mutex protocol, and
-    // exactly one (kind, mode) pair anywhere in the matrix yields it.
+    // the judgment: exactly one kind *reads* under the mutex protocol, exactly
+    // the two constants' kinds share under it in the mediated direction, and
+    // exactly those two (kind, mode) pairs anywhere in the matrix yield it.
     let mutex_shared: Vec<_> = TransferKind::ALL
         .into_iter()
         .filter(|kind| transferable(*kind).shareable_under() == Some(ShareProtocol::CheckedMutex))
         .collect();
     assert_eq!(mutex_shared, vec![MUTEX_SHARE_CROSSING.kind]);
+    let mutex_mediated: Vec<_> = TransferKind::ALL
+        .into_iter()
+        .filter(|kind| transferable(*kind).mediated_under() == Some(ShareProtocol::CheckedMutex))
+        .collect();
+    assert_eq!(
+        mutex_mediated,
+        vec![MUTEX_SHARING_GAP.kind, MUTEX_SHARE_CROSSING.kind]
+    );
 
     let mutex_admitted: Vec<_> = TransferKind::ALL
         .into_iter()
@@ -622,11 +655,17 @@ fn the_mutex_protocol_is_requestable_for_exactly_one_kind() {
         .collect();
     assert_eq!(
         mutex_admitted,
-        vec![(
-            MUTEX_SHARE_CROSSING.kind,
-            ShareProtocol::CheckedMutex.requested_by()
-        )],
-        "the mutex protocol is reachable by exactly one capture form"
+        vec![
+            (
+                MUTEX_SHARING_GAP.kind,
+                ShareProtocol::CheckedMutex.requested_by()
+            ),
+            (
+                MUTEX_SHARE_CROSSING.kind,
+                ShareProtocol::CheckedMutex.requested_by()
+            )
+        ],
+        "the mutex protocol is reachable by exactly one capture mode, for two kinds"
     );
 
     // The old shape specifically, and it still holds: no kind is *lent* under
@@ -673,15 +712,31 @@ fn the_mutex_protocol_is_requestable_for_exactly_one_kind() {
 }
 
 /// The gap constant cannot drift: its kind really is the sendable-not-freely-
-/// shareable one, and the protocol it names really is the one no mode reaches.
+/// shareable one, and — card CONF-12 — the protocol it names is the one the
+/// kind now carries in its mediated direction and not in its read direction.
 #[test]
 fn the_gap_constant_agrees_with_the_judgment() {
     let class = transferable(MUTEX_SHARING_GAP.kind);
     assert!(class.sendable(), "the gap's kind must be sendable");
+    const { assert!(MUTEX_SHARING_GAP.requestable) };
     assert_ne!(
         class.shareable_under(),
         Some(MUTEX_SHARING_GAP.protocol),
-        "the gap's protocol must be the one the kind does NOT have"
+        "the gap's kind still reads by removing mutation, not under the mutex"
+    );
+    assert_eq!(
+        class.mediated_under(),
+        Some(MUTEX_SHARING_GAP.protocol),
+        "the gap's protocol is the kind's mediated direction"
+    );
+    assert_eq!(
+        admits(
+            MUTEX_SHARING_GAP.kind,
+            MUTEX_SHARING_GAP.protocol.requested_by()
+        ),
+        Ok(AdmittedTransfer::ShareUnderMutex(
+            MUTEX_SHARING_GAP.protocol
+        ))
     );
     assert!(
         class.shareable_under().is_some(),

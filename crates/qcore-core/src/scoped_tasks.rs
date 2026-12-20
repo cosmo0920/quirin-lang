@@ -60,6 +60,21 @@ pub type ReservationId = u64;
 pub type HandleId = u64;
 pub const ROOT_TASK: TaskId = 0;
 
+/// The completion guard (card CONF-15): a task completes only with no open
+/// scope, no pending reservation and no unjoined child. A worker that opens
+/// its own thread scope therefore cannot complete — and so cannot be joined —
+/// while any task it created is still unjoined, which is the nested join
+/// discipline. Bound to `QCore.NestedTaskWorkers.canComplete` by
+/// `nested_task_workers.vectors.json`; what it implies over a whole run is
+/// `QCore.NestedTaskWorkers.joined_subtree_is_fully_joined`.
+pub fn completion_admitted(
+    open_scopes: usize,
+    pending_reservations: usize,
+    unjoined_children: usize,
+) -> bool {
+    open_scopes == 0 && pending_reservations == 0 && unjoined_children == 0
+}
+
 /// The whole read authority of one resource generation, expressed in the same
 /// unit as the concurrency model's [`crate::concurrency::FULL_ACCESS`] so that
 /// a share here and a share there are the same quantity.
@@ -1138,16 +1153,22 @@ impl ScopedTaskLedger {
             {
                 return Err(TaskLedgerError::EmptyErrorLabel);
             }
-            if !ledger.tasks[&child].scopes.is_empty()
-                || ledger
+            // Card CONF-15: the nested join discipline, as one decision —
+            // `completion_admitted`, the Rust twin of
+            // `QCore.NestedTaskWorkers.canComplete`.
+            if !completion_admitted(
+                ledger.tasks[&child].scopes.len(),
+                ledger
                     .reservations
                     .values()
-                    .any(|r| r.creator == child && r.state == ReservationState::Pending)
-                || ledger
+                    .filter(|r| r.creator == child && r.state == ReservationState::Pending)
+                    .count(),
+                ledger
                     .handles
                     .values()
-                    .any(|h| h.creator == child && !h.consumed)
-            {
+                    .filter(|h| h.creator == child && !h.consumed)
+                    .count(),
+            ) {
                 return Err(TaskLedgerError::TaskBusy(child));
             }
             // A typed payload names exactly one identity, whether it is a

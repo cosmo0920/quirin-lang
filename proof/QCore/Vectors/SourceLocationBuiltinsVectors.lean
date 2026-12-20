@@ -22,29 +22,36 @@ namespace QCore.Vectors.SourceLocationBuiltinsVectors
 open QCore.SourceLocationBuiltins
 
 def decideVectors : List (Facts × Decision) :=
-  [ (⟨.declaredFile, false, false, true, true, false, false⟩, .noOccurrence)
-  , (⟨.anonymousText, false, false, false, false, false, false⟩, .noOccurrence)
-  , (⟨.historicalStdin, false, false, false, false, false, false⟩, .noOccurrence)
-  , (⟨.historicalStdin, true, false, false, false, false, false⟩, .historicalExemption)
-  , (⟨.historicalStdin, true, false, false, false, true, true⟩, .historicalExemption)
-  , (⟨.anonymousText, true, false, false, false, false, false⟩, .refusedAnonymousText)
-  , (⟨.anonymousText, true, false, true, true, false, false⟩, .refusedAnonymousText)
-  , (⟨.declaredFile, true, false, true, true, false, false⟩, .answered)
-  , (⟨.declaredFile, true, false, true, true, false, true⟩, .answered)
-  , (⟨.declaredFile, true, false, true, true, true, false⟩, .answered)
-  , (⟨.declaredFile, true, false, true, true, true, true⟩, .refusedFileNameWithDirectory)
-  , (⟨.declaredFile, true, false, true, false, false, false⟩, .refusedPresumedElsewhere)
-  , (⟨.declaredFile, true, false, true, false, true, false⟩, .refusedPresumedElsewhere)
-  , (⟨.declaredFile, true, false, false, true, false, false⟩, .refusedUnpairedStreams)
-  , (⟨.declaredFile, true, false, false, false, false, false⟩, .refusedUnpairedStreams)
-  , (⟨.declaredFile, true, true, true, true, false, false⟩, .refusedForgedMarker)
-  , (⟨.declaredFile, true, true, false, false, false, false⟩, .refusedForgedMarker)
+  [ (⟨.declaredFile, false, false, false, true, true, false, false⟩, .noOccurrence)
+  , (⟨.anonymousText, false, false, false, false, false, false, false⟩, .noOccurrence)
+  , (⟨.historicalStdin, false, false, false, false, false, false, false⟩, .noOccurrence)
+  , (⟨.historicalStdin, true, false, false, false, false, false, false⟩, .historicalExemption)
+  , (⟨.historicalStdin, true, false, false, false, false, true, true⟩, .historicalExemption)
+  , (⟨.anonymousText, true, false, false, false, false, false, false⟩, .refusedAnonymousText)
+  , (⟨.anonymousText, true, false, false, true, true, false, false⟩, .refusedAnonymousText)
+  , (⟨.declaredFile, true, false, false, true, true, false, false⟩, .answered)
+  , (⟨.declaredFile, true, false, false, true, true, false, true⟩, .answered)
+  , (⟨.declaredFile, true, false, false, true, true, true, false⟩, .answered)
+  , (⟨.declaredFile, true, false, false, true, true, true, true⟩, .refusedFileNameWithDirectory)
+  , (⟨.declaredFile, true, false, false, true, false, false, false⟩, .refusedPresumedElsewhere)
+  , (⟨.declaredFile, true, false, false, true, false, true, false⟩, .refusedPresumedElsewhere)
+  , (⟨.declaredFile, true, false, false, false, true, false, false⟩, .refusedUnpairedStreams)
+  , (⟨.declaredFile, true, false, false, false, false, false, false⟩, .refusedUnpairedStreams)
+  , (⟨.declaredFile, true, false, true, true, true, false, false⟩, .refusedForgedMarker)
+  , (⟨.declaredFile, true, false, true, false, false, false, false⟩, .refusedForgedMarker)
+  , (⟨.declaredFile, true, true, false, true, true, false, false⟩, .refusedLineColumnCoordinates)
+  , (⟨.declaredFile, true, true, false, false, false, false, false⟩, .refusedLineColumnCoordinates)
+  , (⟨.declaredFile, true, true, true, true, true, false, false⟩, .refusedLineColumnCoordinates)
+  , (⟨.declaredFile, true, true, false, true, true, true, true⟩, .refusedLineColumnCoordinates)
+  , (⟨.anonymousText, true, true, false, false, false, false, false⟩, .refusedLineColumnCoordinates)
+  , (⟨.historicalStdin, true, true, false, false, false, false, false⟩, .historicalExemption)
+  , (⟨.declaredFile, false, true, false, true, true, false, false⟩, .noOccurrence)
   ]
 
 theorem decide_vectors_hold :
     decideVectors.all (fun (i, expected) => admission i == expected) = true := by
   decide
 
-theorem decide_vectors_count : decideVectors.length = 17 := by decide
+theorem decide_vectors_count : decideVectors.length = 24 := by decide
 
 end QCore.Vectors.SourceLocationBuiltinsVectors
