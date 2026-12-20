@@ -35,7 +35,16 @@ Paths are modelled as lists of components, so the last component is the list's
 last element; a spelling with no directory part has at most one component.
 Clang's own escaping of marker names, the correspondence of the `-E -P` and
 line-marked streams (checked, not assumed: `streamsPair`), and the macro-map
-semantics above are the trusted frontend facts this model does not re-derive. -/
+semantics above are the trusted frontend facts this model does not re-derive.
+
+Card `CONF-11` (`CONF-GATEWAY-SOURCE-LINE-BUILTINS`): `__builtin_LINE` and
+`__builtin_COLUMN` survive preprocessing too, and the standard-input frontend
+answers them from the coordinates of the `-E -P` text, which drops blank lines,
+comments and markers. No prefix map rewrites a coordinate, so `admission`
+refuses any unit holding one (`lineColumnOccurs`) on every route but the pinned
+historical one, ahead of every other check. `Coordinate` below models why: the
+analysed and presumed coordinates are distinct measurements, and the measured
+Clang 21.1.8 witness (line 4 answered 2) shows they disagree. -/
 
 /-- A path, as its components. -/
 abbrev Path := List String
@@ -99,12 +108,14 @@ inductive Decision where
   | refusedUnpairedStreams
   | refusedPresumedElsewhere
   | refusedFileNameWithDirectory
+  | refusedLineColumnCoordinates
   deriving DecidableEq, Repr
 
 /-- `source_location::Facts`. -/
 structure Facts where
   input : InputClass
   occurs : Bool
+  lineColumnOccurs : Bool
   forgedMarker : Bool
   streamsPair : Bool
   allPresumedMain : Bool
@@ -118,9 +129,11 @@ def admission (f : Facts) : Decision :=
   else
     match f.input with
     | .historicalStdin => .historicalExemption
-    | .anonymousText => .refusedAnonymousText
+    | .anonymousText =>
+      if f.lineColumnOccurs then .refusedLineColumnCoordinates else .refusedAnonymousText
     | .declaredFile =>
-      if f.forgedMarker then .refusedForgedMarker
+      if f.lineColumnOccurs then .refusedLineColumnCoordinates
+      else if f.forgedMarker then .refusedForgedMarker
       else if !f.streamsPair then .refusedUnpairedStreams
       else if !f.allPresumedMain then .refusedPresumedElsewhere
       else if f.fileNameOccurs && f.spelledHasDirectory then .refusedFileNameWithDirectory
@@ -133,10 +146,12 @@ def admits : Decision → Bool
 
 /-- The facts `declared_file_facts` measures for a declared-file unit whose
 streams pair, with no forged marker: the occurrences' presumed files are read
-from the line-marked stream. -/
+from the line-marked stream. The modelled occurrences are the FILE builtins
+(`Builtin`), so no coordinate builtin occurs. -/
 def declaredFacts (spelled : Path) (occurrences : List Occurrence) : Facts where
   input := .declaredFile
   occurs := !occurrences.isEmpty
+  lineColumnOccurs := false
   forgedMarker := false
   streamsPair := true
   allPresumedMain := occurrences.all (fun o => o.presumed == spelled)
@@ -216,30 +231,28 @@ theorem presumed_elsewhere_is_refused (spelled : Path) (occurrences : List Occur
 holds an occurrence, whatever the other facts say. -/
 theorem anonymous_text_is_refused (f : Facts) (hi : f.input = .anonymousText)
     (ho : f.occurs = true) : admits (admission f) = false := by
-  simp [admission, hi, ho, admits]
+  cases hl : f.lineColumnOccurs <;> simp [admission, hi, ho, hl, admits]
 
 /-- `answered` is reached only on a declared file, with no forged marker,
 paired streams, every occurrence presumed in the spelled input, and no
 `__builtin_FILE_NAME` against a directory part. -/
 theorem answered_requires_every_check (f : Facts) (h : admission f = .answered) :
-    f.input = .declaredFile ∧ f.occurs = true ∧ f.forgedMarker = false
+    f.input = .declaredFile ∧ f.occurs = true ∧ f.lineColumnOccurs = false
+      ∧ f.forgedMarker = false
       ∧ f.streamsPair = true ∧ f.allPresumedMain = true
       ∧ (f.fileNameOccurs && f.spelledHasDirectory) = false := by
   unfold admission at h
-  cases ho : f.occurs <;> simp [ho] at h
-  cases hi : f.input <;> simp [hi] at h
-  cases hf : f.forgedMarker <;> simp [hf] at h
-  cases hs : f.streamsPair <;> simp [hs] at h
-  cases hm : f.allPresumedMain <;> simp [hm] at h
-  cases hn : f.fileNameOccurs <;> cases hd : f.spelledHasDirectory <;> simp_all
+  cases ho : f.occurs <;> cases hi : f.input <;> cases hl : f.lineColumnOccurs <;>
+    cases hf : f.forgedMarker <;> cases hs : f.streamsPair <;> cases hm : f.allPresumedMain <;>
+    cases hn : f.fileNameOccurs <;> cases hd : f.spelledHasDirectory <;> simp_all
 
 /-- Every declared-file refusal is a refusal: none admits. -/
 theorem declared_file_admits_only_when_answered (f : Facts)
     (hi : f.input = .declaredFile) (ho : f.occurs = true) :
     admits (admission f) = true ↔ admission f = .answered := by
   unfold admission
-  cases hf : f.forgedMarker <;> cases hs : f.streamsPair <;> cases hm : f.allPresumedMain <;>
-    cases hn : f.fileNameOccurs <;> cases hd : f.spelledHasDirectory <;>
+  cases hl : f.lineColumnOccurs <;> cases hf : f.forgedMarker <;> cases hs : f.streamsPair <;>
+    cases hm : f.allPresumedMain <;> cases hn : f.fileNameOccurs <;> cases hd : f.spelledHasDirectory <;>
     simp [hi, ho, admits]
 
 /-- The pinned historical route's exemption is unchanged (constraint 11): it
@@ -248,9 +261,74 @@ answer. -/
 theorem historical_exemption_only_on_historical (f : Facts)
     (h : admission f = .historicalExemption) : f.input = .historicalStdin := by
   unfold admission at h
-  cases ho : f.occurs <;> simp [ho] at h
-  cases hi : f.input <;> simp [hi] at h
-  · split at h <;> (try split at h) <;> (try split at h) <;> (try split at h) <;> simp at h
+  cases ho : f.occurs <;> cases hi : f.input <;> cases hl : f.lineColumnOccurs <;>
+    cases hf : f.forgedMarker <;> cases hs : f.streamsPair <;> cases hm : f.allPresumedMain <;>
+    cases hn : f.fileNameOccurs <;> cases hd : f.spelledHasDirectory <;> simp_all
+
+/-! ### Card `CONF-11`: the coordinate builtins -/
+
+/-- A coordinate builtin's two answers: the line (or column) of the occurrence
+in the analysed `-E -P` text, which the standard-input frontend answers, and
+its presumed line (or column) in the source file, which a direct compile
+answers. Nothing in the analysed text determines the second. -/
+structure Coordinate where
+  analysed : Nat
+  presumed : Nat
+  deriving DecidableEq, Repr
+
+def stdinCoordinateAnswer (c : Coordinate) : Nat := c.analysed
+
+def directCoordinateAnswer (c : Coordinate) : Nat := c.presumed
+
+/-- The CONF-08 measurement (Clang 21.1.8): `#include "h.h"`, two blank lines,
+then `__builtin_LINE()` on line 4, which the `-E -P` text puts on line 2. -/
+def measuredLine : Coordinate := ⟨2, 4⟩
+
+/-- The CONF-11 measurement: `__builtin_COLUMN()` at column 32 after a comment
+`-E -P` drops, analysed at column 17. -/
+def measuredColumn : Coordinate := ⟨17, 32⟩
+
+/-- **The standard-input answer is not the direct compile's.** -/
+theorem stdin_line_disagrees_with_direct :
+    stdinCoordinateAnswer measuredLine ≠ directCoordinateAnswer measuredLine := by
+  decide
+
+theorem stdin_column_disagrees_with_direct :
+    stdinCoordinateAnswer measuredColumn ≠ directCoordinateAnswer measuredColumn := by
+  decide
+
+/-- The two answers agree exactly when the coordinates coincide, which the
+gateway does not measure; so it cannot admit on them. -/
+theorem stdin_coordinate_agrees_iff (c : Coordinate) :
+    stdinCoordinateAnswer c = directCoordinateAnswer c ↔ c.analysed = c.presumed := by
+  simp [stdinCoordinateAnswer, directCoordinateAnswer]
+
+/-- **Fail-closed: a coordinate builtin refuses on every route but the
+historical one**, whatever every other fact says. -/
+theorem line_column_is_refused (f : Facts) (hi : f.input ≠ .historicalStdin)
+    (ho : f.occurs = true) (hl : f.lineColumnOccurs = true) :
+    admission f = .refusedLineColumnCoordinates ∧ admits (admission f) = false := by
+  unfold admission
+  cases hin : f.input
+  · simp [ho, hl, admits]
+  · simp [ho, hl, admits]
+  · exact absurd hin hi
+
+/-- A unit holding a coordinate builtin is admitted only on the pinned
+historical route (constraint 11). -/
+theorem line_column_admitted_only_on_historical (f : Facts) (ho : f.occurs = true)
+    (hl : f.lineColumnOccurs = true) (ha : admits (admission f) = true) :
+    f.input = .historicalStdin := by
+  cases hin : f.input
+  · have := (line_column_is_refused f (by simp [hin]) ho hl).2
+    simp_all
+  · have := (line_column_is_refused f (by simp [hin]) ho hl).2
+    simp_all
   · rfl
+
+/-- `answered` never carries a coordinate builtin. -/
+theorem answered_has_no_coordinate (f : Facts) (h : admission f = .answered) :
+    f.lineColumnOccurs = false :=
+  (answered_requires_every_check f h).2.2.1
 
 end QCore.SourceLocationBuiltins

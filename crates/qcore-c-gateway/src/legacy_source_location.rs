@@ -38,6 +38,15 @@
 //! * an occurrence presumed in any other file (a header, a `#line` rename);
 //! * `__builtin_FILE_NAME` when the spelled input has a directory part.
 //!
+//! Card CONF-11 (`CONF-GATEWAY-SOURCE-LINE-BUILTINS`): `__builtin_LINE` and
+//! `__builtin_COLUMN` also survive preprocessing, and the frontend answers them
+//! from the coordinates of the `-E -P` text it reads, which are not the source
+//! file's (`-E -P` drops blank lines, comments and markers and reflows
+//! spacing; measured with Clang 21.1.8: a line 4 occurrence answers 2, a
+//! column 32 occurrence answers 17). No prefix map rewrites a coordinate, so
+//! every occurrence of either builtin is refused on every route but the
+//! historical one, before any other check and with no line-marked run.
+//!
 //! The pinned Cycle 19 compatibility route (`CSourceInput::HistoricalStdin`)
 //! keeps its declared exemption (constraint 11). The decision is
 //! [`decide`], modelled as `QCore.SourceLocationBuiltins.decide` and bound by
@@ -48,6 +57,8 @@ use super::{C11TranslationUnit, CSourceInput, LegacyCError};
 
 const FILE: &str = "__builtin_FILE";
 const FILE_NAME: &str = "__builtin_FILE_NAME";
+const LINE: &str = "__builtin_LINE";
+const COLUMN: &str = "__builtin_COLUMN";
 
 /// The prefix-map argument a declared-file unit's frontend phases carry, so a
 /// source-location builtin read from standard input answers with the spelled
@@ -66,6 +77,9 @@ pub(crate) fn frontend_source_location_flag(input: &CSourceInput) -> Option<Stri
 pub(crate) enum Builtin {
     File,
     FileName,
+    /// Card CONF-11: answered from the analysed text's coordinates.
+    Line,
+    Column,
 }
 
 impl Builtin {
@@ -73,6 +87,8 @@ impl Builtin {
         match name {
             FILE => Some(Self::File),
             FILE_NAME => Some(Self::FileName),
+            LINE => Some(Self::Line),
+            COLUMN => Some(Self::Column),
             _ => None,
         }
     }
@@ -81,7 +97,14 @@ impl Builtin {
         match self {
             Self::File => FILE,
             Self::FileName => FILE_NAME,
+            Self::Line => LINE,
+            Self::Column => COLUMN,
         }
+    }
+
+    /// Whether the frontend answers it from a coordinate of the text it reads.
+    pub(crate) const fn is_coordinate(self) -> bool {
+        matches!(self, Self::Line | Self::Column)
     }
 }
 
@@ -107,8 +130,10 @@ impl From<&CSourceInput> for InputClass {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Facts {
     pub(crate) input: InputClass,
-    /// The `-E -P` text holds at least one occurrence.
+    /// The `-E -P` text holds at least one occurrence of any of the four.
     pub(crate) occurs: bool,
+    /// Card CONF-11: an occurrence is `__builtin_LINE` or `__builtin_COLUMN`.
+    pub(crate) line_column_occurs: bool,
     /// The `-E -P` text holds a stray `#` that a marked stream could read as
     /// a marker.
     pub(crate) forged_marker: bool,
@@ -133,6 +158,8 @@ pub(crate) enum Decision {
     RefusedUnpairedStreams,
     RefusedPresumedElsewhere,
     RefusedFileNameWithDirectory,
+    /// Card CONF-11.
+    RefusedLineColumnCoordinates,
 }
 
 impl Decision {
@@ -165,6 +192,10 @@ impl Decision {
                 "`__builtin_FILE_NAME` names the last path component, and the declared input \
                  has a directory part the standard-input frontend cannot strip"
             }
+            Self::RefusedLineColumnCoordinates => {
+                "the frontend answers `__builtin_LINE`/`__builtin_COLUMN` from the coordinates \
+                 of the `-E -P` text it reads, which are not the source file's"
+            }
         }
     }
 }
@@ -176,9 +207,17 @@ pub(crate) const fn decide(facts: Facts) -> Decision {
     }
     match facts.input {
         InputClass::HistoricalStdin => Decision::HistoricalExemption,
-        InputClass::AnonymousText => Decision::RefusedAnonymousText,
+        InputClass::AnonymousText => {
+            if facts.line_column_occurs {
+                Decision::RefusedLineColumnCoordinates
+            } else {
+                Decision::RefusedAnonymousText
+            }
+        }
         InputClass::DeclaredFile => {
-            if facts.forged_marker {
+            if facts.line_column_occurs {
+                Decision::RefusedLineColumnCoordinates
+            } else if facts.forged_marker {
                 Decision::RefusedForgedMarker
             } else if !facts.streams_pair {
                 Decision::RefusedUnpairedStreams
@@ -344,6 +383,7 @@ pub(crate) fn declared_file_facts(spelled: &str, plain: &Scan, marked: Option<&S
     Facts {
         input: InputClass::DeclaredFile,
         occurs: !plain.occurrences.is_empty(),
+        line_column_occurs: line_column_occurs(plain),
         forged_marker: plain.stray_hash_lines != 0,
         streams_pair,
         all_presumed_main: marked_occurrences.is_some_and(|occurrences| {
@@ -359,6 +399,14 @@ pub(crate) fn declared_file_facts(spelled: &str, plain: &Scan, marked: Option<&S
     }
 }
 
+/// Whether the `-E -P` text holds a `__builtin_LINE` or `__builtin_COLUMN`.
+fn line_column_occurs(plain: &Scan) -> bool {
+    plain
+        .occurrences
+        .iter()
+        .any(|occurrence| occurrence.builtin.is_coordinate())
+}
+
 /// Admit or refuse the unit's deferred source-location builtins, given its
 /// authoritative `-E -P` text, with whether a line-marked Clang run was
 /// spawned (only a declared-file unit that holds an occurrence needs one).
@@ -369,16 +417,21 @@ pub(crate) fn admit_source_location_builtins(
     unit: &C11TranslationUnit<'_>,
     preprocessed: &str,
 ) -> (Result<(), LegacyCError>, bool) {
-    // Both names start with `__builtin_FILE`: text without it holds neither,
-    // whatever a lexer would make of it, and is left exactly as before.
-    if !preprocessed.contains(FILE) {
+    // The FILE names both start with `__builtin_FILE`: text naming none of
+    // `__builtin_FILE`, `__builtin_LINE` and `__builtin_COLUMN` holds no
+    // occurrence, whatever a lexer would make of it, and is left exactly as
+    // before.
+    if ![FILE, LINE, COLUMN]
+        .iter()
+        .any(|name| preprocessed.contains(name))
+    {
         return (Ok(()), false);
     }
     let Some(plain) = scan(preprocessed, false) else {
         return (
             Err(LegacyCError::UnsupportedInputIdentity(
-                "the preprocessed text names `__builtin_FILE` but could not be scanned for \
-                 source-location builtins"
+                "the preprocessed text names a source-location builtin but could not be \
+                 scanned for source-location builtins"
                     .into(),
             )),
             false,
@@ -388,7 +441,15 @@ pub(crate) fn admit_source_location_builtins(
         return (Ok(()), false);
     };
     let mut spawned = false;
+    let coordinate = line_column_occurs(&plain);
     let facts = match &unit.input {
+        // Card CONF-11: a coordinate builtin refuses whatever the marked
+        // stream says, so no line-marked run is spent on it.
+        CSourceInput::DeclaredFile { spelled, .. } if coordinate => Facts {
+            streams_pair: false,
+            all_presumed_main: false,
+            ..declared_file_facts(spelled, &plain, None)
+        },
         CSourceInput::DeclaredFile { spelled, .. } => {
             let (marked, invoked) = preprocess_with_line_markers_counted(unit);
             spawned = invoked;
@@ -398,6 +459,7 @@ pub(crate) fn admit_source_location_builtins(
         input => Facts {
             input: InputClass::from(input),
             occurs: true,
+            line_column_occurs: coordinate,
             forged_marker: plain.stray_hash_lines != 0,
             streams_pair: false,
             all_presumed_main: false,
@@ -409,13 +471,23 @@ pub(crate) fn admit_source_location_builtins(
         },
     };
     let decision = decide(facts);
+    // Name the occurrence the refusal is about.
+    let named = if decision == Decision::RefusedLineColumnCoordinates {
+        plain
+            .occurrences
+            .iter()
+            .find(|occurrence| occurrence.builtin.is_coordinate())
+            .unwrap_or(first)
+    } else {
+        first
+    };
     let result = if decision.admits() {
         Ok(())
     } else {
         Err(LegacyCError::UnsupportedInputIdentity(format!(
             "preprocessed line {}: `{}` is answered after preprocessing, and {}",
-            first.line,
-            first.builtin.spelling(),
+            named.line,
+            named.builtin.spelling(),
             decision.reason()
         )))
     };
