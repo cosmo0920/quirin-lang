@@ -110,6 +110,10 @@ It was not discharged and depends on no other open entry.
 - `compiler/tests/ct46_task_buffer_composed_leg.rs` (new): 4 tests, with the
   fixture `compiler/tests/fixtures/task_mutex_share/ct46_task_buffer.qr`.
 - `compiler/tests/ct_task_refusal_proof_legs.rs`: one match arm.
+- `compiler/tests/qr_lexical_selector_census.rs`: the function-header
+  `spawn`/`join` counts go from 162 to 163. The new fixture's effect row is
+  one more tracked source, on CONF-02's precedent. This is a census pin, not a
+  verdict.
 
 **Docs:**
 
@@ -322,5 +326,35 @@ apply.
 
 ## Gate
 
-See the hand-back for the scoped gate's exits and counts; the run's logs are
-worktree-private under `private/gate/`.
+Scoped card gate: `sh private/toolchain/env.sh python3 scripts/gate_scope.py
+--base ca5fc96e1 --out private/gate`, run at `dad969838`. The gate as a whole
+exited 1 because of the Rust suite. Logs are worktree-private under
+`private/gate/`.
+
+| Step | Exit | Counts |
+|---|---|---|
+| submodules | 0 | 1 submodule, none moved |
+| fmt | 0 | |
+| clippy (Linux, all targets) | 0 | |
+| lean (`check_lean_audits.py`, whole project) | 0 | 708 audits |
+| python (`unittest discover -s scripts/tests`) | 0 | 938 tests |
+| rust-suite (`run_test_binaries.py`) | **101** | 825 units, 11,788 passed, **1 failed**, 27 ignored, 871 summaries |
+| reevaluation_probe / reevaluation_followup | 0 / 0 | |
+
+**The one failure was this card's census pin, now updated.**
+`qr_lexical_selector_census::every_tracked_selector_word_stands_where_pinned`
+counts tracked sources whose function header spells `spawn`/`join`. The new
+fixture made that 163 where 162 was pinned. The pin is updated with a comment
+in the following commit, and the unit was rerun outside the gate:
+`cargo test -p qcore-compiler --test qr_lexical_selector_census` gives 2
+passed, 0 failed, 1 ignored. The whole gate was not rerun for that one-line
+pin; the rust-suite step had queued about 40 minutes before it started.
+
+**Other checks, outside the gate:**
+
+- Windows-target Clippy (`x86_64-pc-windows-msvc`,
+  `CARGO_TARGET_DIR=private/win-target`) exited 0 for
+  `-p qcore-core -p qcore-frontend --all-targets`, and for `-p qcore-compiler
+  --test ct46_task_buffer_composed_leg --test ct_task_refusal_proof_legs`.
+- The LLP64 scan of every changed and new path found 0 hits.
+- `apply_amendments.py --check` exited 0, and so did `check_report_hygiene.py`.

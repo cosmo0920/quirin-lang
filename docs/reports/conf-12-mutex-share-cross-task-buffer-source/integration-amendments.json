@@ -2,7 +2,7 @@
  "schema": "quirin-amendments/2",
  "card": "CONF-12",
  "base": "ca5fc96e1",
- "measured_tip": "3d0a6f6c0",
+ "measured_tip": "dad969838",
  "profiles": [],
  "increment_paragraph": "**CONF-12 (MUTEX-SHARE-CROSS-TASK-BUFFER-SOURCE)** ([report](../../reports/conf-12-mutex-share-cross-task-buffer-source/README.md)). Task-route source text now reaches CONF-10's composition of ScopedTaskLedger with the checked mutex: qcore_frontend::source_task_mutex lowers `let m = mutex guards b;`, `with lock` in the creator and in `shared<Buffer>` workers, and the new capture `share b under m`, so that every CFG path - the success path and each allocation and spawn failure edge, each under two child placements - is one ComposedEvent trace checked by the unedited check_task_mutex_share, and the module is admitted only when all are; a failure edge joins every outstanding child before any release (QCore.TaskMutexShareSource.theFailureCleanupPassesTheReleaseGate). The judgment gains a third class direction, mediated_under, read by the mutex mode alone, so admits(OwnedBuffer, ShareUnderMutex) admits into a MutexShare and MUTEX_SHARING_GAP.requestable is true; exactly one cell of each matrix moves (conf12MovesExactlyOneCell), and MutexShareCrossArms' arm D is restated over the kinds the mutex lowering feeds. CT46's composed shape is bound by compiler/tests/ct46_task_buffer_composed_leg.rs to the Lean-decided trace ct46TaskBufferTrace, with the proof leg aTaskBufferShareIsReachableOnlyThroughTheProtocol. The lowering is check-only and compile_files does not select it (pinned; MUTEX-SHARE-CROSS-TASK-BUFFER-ROUTE). Lean audits 707 to 708 (AuditTaskMutexShareSource.lean). No verdict, pin, digest, lock or CT stage moves.",
  "status_edits": [],
