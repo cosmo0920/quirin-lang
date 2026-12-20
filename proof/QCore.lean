@@ -701,6 +701,7 @@ import QCore.SyncRunFacts
 import QCore.Taint
 import QCore.TaskExecution
 import QCore.TaskMutexShare
+import QCore.TaskMutexShareSource
 import QCore.TaskRecordCaptures
 import QCore.TaskTraceFailures
 import QCore.TaskTraceFixedOutcomes

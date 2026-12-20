@@ -88,6 +88,17 @@ pub enum SourceCaptureMode {
         low: Located<SourceLeaseBound>,
         high: Located<SourceLeaseBound>,
     },
+    /// `share PLACE under MUTEX` (card CONF-12): the task route's capture of
+    /// an owned Buffer under the checked mutex generation that protects it,
+    /// delivered to a `shared<Buffer>` worker parameter. `share` is contextual
+    /// — claimed only as the first word of a capture, a position that was a
+    /// parse failure before this card — and `under` is claimed only after the
+    /// place. The mutex is retained as written: which generation it names is
+    /// the task-mutex lowering's question (`source_task_mutex`), not the
+    /// parser's.
+    ShareUnderMutex {
+        mutex: Located<String>,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -626,7 +637,9 @@ fn parse_captures(
                  (W48-QR-CLOSURE-VALUES)",
             ));
         }
-        if !matches!(mode, "copy" | "move" | "read" | "write" | "lend") {
+        // Card CONF-12 adds `share` to the capture heads. The refusal text
+        // below is pinned and unchanged (`transferability.rs`).
+        if !matches!(mode, "copy" | "move" | "read" | "write" | "lend" | "share") {
             return Err(parser.error(
                 cursor,
                 "capture requires copy, move, read ... share, lend ... LOW..HIGH, or write",
@@ -659,6 +672,17 @@ fn parse_captures(
                 let (high, next) = lease_bound(parser, next + 2, close)?;
                 cursor = next;
                 SourceCaptureMode::LendWrite { low, high }
+            }
+            "share" => {
+                if !parser.word(cursor, "under") || cursor + 1 >= close {
+                    return Err(parser.error(
+                        cursor,
+                        "a mutex share capture spells `share PLACE under MUTEX`",
+                    ));
+                }
+                let mutex = identifier(parser, cursor + 1)?;
+                cursor += 2;
+                SourceCaptureMode::ShareUnderMutex { mutex }
             }
             _ => unreachable!(),
         };

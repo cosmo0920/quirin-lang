@@ -643,13 +643,16 @@ fn every_tracked_selector_word_stands_where_pinned() {
     // types (`-> task<i32>`, `-> mutex<i32>`) and the scalar route's
     // `throws<ArithmeticError>` rows. Card `CONF-02` adds one tracked source
     // with a `spawn, join` effect row (CT02's `read_before_move.qr` positive
-    // control): 161 -> 162 for both words.
+    // control): 161 -> 162 for both words. Card CONF-12 adds one more, the
+    // CT46 task-buffer composed leg's fixture
+    // (`compiler/tests/fixtures/task_mutex_share/ct46_task_buffer.qr`): 162 ->
+    // 163 for both words.
     assert_eq!(
         header,
         [
-            ("join", 162),
+            ("join", 163),
             ("mutex <", 1),
-            ("spawn", 162),
+            ("spawn", 163),
             ("task <", 1),
             ("throws < ArithmeticError", 4)
         ]

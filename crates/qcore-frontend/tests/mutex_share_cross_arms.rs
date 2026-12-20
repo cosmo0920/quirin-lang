@@ -220,11 +220,14 @@ fn the_protocol_residue_is_empty_over_every_kind() {
         }
     }
     // Non-vacuity. An empty admitting set would satisfy the loop above while
-    // meaning the admitting path was dead too.
+    // meaning the admitting path was dead too. Card CONF-12 adds the task
+    // route's Buffer, through its class's mediated direction; the residue is
+    // still empty because the admitting arm still builds the protocol as a
+    // literal.
     assert_eq!(
         admitting,
-        vec![TransferKind::ProtectedResource],
-        "the mutex capture must still admit, and for exactly the payload"
+        vec![TransferKind::OwnedBuffer, TransferKind::ProtectedResource],
+        "the mutex capture must still admit, for the payload and the task Buffer only"
     );
 }
 
@@ -237,9 +240,22 @@ fn the_protocol_residue_is_empty_over_every_kind() {
 /// guarded by `state.resource_of.contains_key(resource_name)`, and the lookup
 /// that follows reads the same map at the same key. Since this card that is one
 /// binding rather than two lookups, so it is read rather than argued.
+///
+/// Card CONF-12 admits a second kind, the task route's `own<Buffer>`, so the
+/// premise is no longer "one kind admits" but "one kind **this lowering
+/// feeds** admits": `lower_declared_share` classifies a name as
+/// `ProtectedResource`, `MutexGeneration` or `Unmodeled` and nothing else (the
+/// mutex route has no owned Buffer), and of those three only the payload
+/// admits. The Buffer's admission is decided on the task-mutex route
+/// (`source_task_mutex`), which never reaches this arm.
 #[test]
 fn only_the_protected_payload_reaches_the_lookup() {
-    for kind in TransferKind::ALL {
+    const FED: [TransferKind; 3] = [
+        TransferKind::ProtectedResource,
+        TransferKind::MutexGeneration,
+        TransferKind::Unmodeled,
+    ];
+    for kind in FED {
         let admitted = admits_capture(
             kind,
             TransferMode::ShareUnderMutex,
@@ -251,9 +267,19 @@ fn only_the_protected_payload_reaches_the_lookup() {
             kind == TransferKind::ProtectedResource,
             "{kind:?} disagrees with `theLookupAlwaysHits`: arm D of \
              `lower_declared_share` is dead only while the payload is the one \
-             kind a mutex capture admits"
+             fed kind a mutex capture admits"
         );
     }
+    // The admitting kind the lowering never feeds, named so a reader sees why
+    // the quantifier above is the fed set and not the whole vocabulary.
+    assert!(
+        admits_capture(
+            TransferKind::OwnedBuffer,
+            TransferMode::ShareUnderMutex,
+            TransferKind::MutexShare,
+        )
+        .is_ok()
+    );
 }
 
 /// Arm D's deadness leans on *uniqueness* and on nothing structural:

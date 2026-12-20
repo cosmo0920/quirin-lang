@@ -49,9 +49,18 @@ Card `MUTEX-SHARE-CROSS` closes half of the gap CT46 named. The
 mutex-mediated *capture* now exists, for `Kind.protectedResource` and that
 kind alone, so this file's old `noModeRequestsTheMutexProtocol` is replaced by
 `theMutexProtocolIsReachableForExactlyOneKind` and
-`eachProtocolIsRequestedByExactlyOneMode`. The half that stays open is the
-task route's `ownedBuffer`, which has no mutex to cross under and refuses with
-its own discipline named (`theTaskBuffersMutexGapStaysOpen`).
+`eachProtocolIsRequestedByExactlyOneMode`. The half that stayed open was the
+task route's `ownedBuffer`. Card CONF-12 closes it: `Class.movedOnly` gains a
+third field, `mediatedUnder`, the discipline under which mutation is
+**ordered** rather than removed (`shareableUnder`) or partitioned
+(`mutablyShareableUnder`), and `shareUnderMutex` reads that field. The Buffer
+carries the checked mutex there, so `theMutexProtocolIsReachableForExactlyOneKind`
+becomes `theMutexProtocolIsReachableForExactlyTwoKinds` and
+`theTaskBuffersMutexGapStaysOpen` becomes `theTaskBuffersMutexGapIsClosed`;
+every other cell of both matrices is unchanged, and
+`eachProtocolIsRequestedByExactlyOneMode` holds unedited. The crossing's
+soundness for the Buffer is the composed check's (`QCore.TaskMutexShare`,
+`QCore.TaskMutexShareSource`).
 
 What is deliberately **not** here: any claim of data-race freedom, any
 source-to-native refinement, and any statement about C layout. Nor is the
@@ -189,10 +198,13 @@ inductive NotTransferable where
 /-- The transfer class of a kind. `movedOnly` with `some p` in its first field
 is CT46's "Send but not Sync, shareable under `p`" shape; the second field
 (card `WRITE-LEND-TASKS`) names the discipline under which more than one party
-may hold **write** authority at once, if any. -/
+may hold **write** authority at once, if any; the third (card CONF-12) names
+the discipline under which the parent keeps the kind while a child reaches it
+with mutation **ordered** by a lock, if any — the direction `shareUnderMutex`
+requests. -/
 inductive Class where
   | duplicated
-  | movedOnly (shareableUnder mutablyShareableUnder : Option Protocol)
+  | movedOnly (shareableUnder mutablyShareableUnder mediatedUnder : Option Protocol)
   | never (reason : NotTransferable)
   deriving DecidableEq, Repr
 
@@ -215,7 +227,8 @@ def transferable : Kind → Class
   | .i32 => .duplicated
   | .fixedScalar => .duplicated
   | .unit => .never .resultPositionOnly
-  | .ownedBuffer => .movedOnly (some .countedReadShares) (some .disjointWriteLeases)
+  | .ownedBuffer =>
+      .movedOnly (some .countedReadShares) (some .disjointWriteLeases) (some .checkedMutex)
   | .readLoan => .never .notAValue
   | .writeLease => .never .notAValue
   | .threadScope => .never .owedToCreatingFrame
@@ -223,12 +236,12 @@ def transferable : Kind → Class
   | .taskResult => .never .owedToCreatingFrame
   | .errorValue => .never .owedToCreatingFrame
   | .knownErrorTag => .never .owedToCreatingFrame
-  | .protectedResource => .movedOnly (some .checkedMutex) (some .checkedMutex)
+  | .protectedResource => .movedOnly (some .checkedMutex) (some .checkedMutex) (some .checkedMutex)
   | .mutexShare => .never .notAValue
   | .mutexGeneration => .never .notAValue
   | .guard => .never .notAValue
   | .protectedFact => .never .notAValue
-  | .stackLocal => .movedOnly (some .countedReadShares) none
+  | .stackLocal => .movedOnly (some .countedReadShares) none none
   | .stackBorrow => .never .notAValue
   | .rawPointer => .never .noTransferOrShareContract
   | .unmodeled => .never .unmodeledType
@@ -237,7 +250,7 @@ def transferable : Kind → Class
 def sendable (c : Class) : Bool :=
   match c with
   | .duplicated => true
-  | .movedOnly _ _ => true
+  | .movedOnly _ _ _ => true
   | .never _ => false
 
 /-- The "Sync" direction: under which protocol may the parent keep it while a
@@ -245,7 +258,7 @@ child also reaches it? A duplicated kind answers `none` because duplication
 leaves nothing shared. -/
 def shareableUnder (c : Class) : Option Protocol :=
   match c with
-  | .movedOnly p _ => p
+  | .movedOnly p _ _ => p
   | .duplicated => none
   | .never _ => none
 
@@ -255,7 +268,15 @@ protocol may more than one party hold write authority at once? Distinct from
 partitions the bytes, and a consumer must ask for exactly one of them. -/
 def mutablyShareableUnder (c : Class) : Option Protocol :=
   match c with
-  | .movedOnly _ p => p
+  | .movedOnly _ p _ => p
+  | .duplicated => none
+  | .never _ => none
+
+/-- The mediated direction (card CONF-12): under which protocol may the parent
+keep the kind while a child reaches it with mutation ordered by a lock? -/
+def mediatedUnder (c : Class) : Option Protocol :=
+  match c with
+  | .movedOnly _ _ r => r
   | .duplicated => none
   | .never _ => none
 
@@ -291,7 +312,7 @@ def admits (k : Kind) (m : Mode) : Option Transfer :=
     | .duplicated => match m with
       | .copy => some .duplicate
       | _ => none
-    | .movedOnly p q => match m with
+    | .movedOnly p q r => match m with
       | .move => some .moveCustody
       -- Card `MUTEX-SHARE-CROSS`: each sharing mode requests one named
       -- protocol and is admitted exactly when the kind's own discipline is
@@ -299,7 +320,8 @@ def admits (k : Kind) (m : Mode) : Option Transfer :=
       | .lend => match p with
         | some .countedReadShares => some (.lendShare .countedReadShares)
         | _ => none
-      | .shareUnderMutex => match p with
+      -- Card CONF-12: the mutex mode reads the mediated direction.
+      | .shareUnderMutex => match r with
         | some .checkedMutex => some (.shareUnderMutex .checkedMutex)
         | _ => none
       | .lendWrite => match q with
@@ -379,7 +401,7 @@ theorem theClassificationIsPinned :
        (.i32, .duplicated),
        (.fixedScalar, .duplicated),
        (.ownedBuffer,
-         .movedOnly (some .countedReadShares) (some .disjointWriteLeases)),
+         .movedOnly (some .countedReadShares) (some .disjointWriteLeases) (some .checkedMutex)),
        (.readLoan, .never .notAValue),
        (.writeLease, .never .notAValue),
        (.threadScope, .never .owedToCreatingFrame),
@@ -387,12 +409,13 @@ theorem theClassificationIsPinned :
        (.taskResult, .never .owedToCreatingFrame),
        (.errorValue, .never .owedToCreatingFrame),
        (.knownErrorTag, .never .owedToCreatingFrame),
-       (.protectedResource, .movedOnly (some .checkedMutex) (some .checkedMutex)),
+       (.protectedResource,
+         .movedOnly (some .checkedMutex) (some .checkedMutex) (some .checkedMutex)),
        (.mutexShare, .never .notAValue),
        (.mutexGeneration, .never .notAValue),
        (.guard, .never .notAValue),
        (.protectedFact, .never .notAValue),
-       (.stackLocal, .movedOnly (some .countedReadShares) none),
+       (.stackLocal, .movedOnly (some .countedReadShares) none none),
        (.stackBorrow, .never .notAValue),
        (.rawPointer, .never .noTransferOrShareContract),
        (.unmodeled, .never .unmodeledType)] := by decide
@@ -429,12 +452,13 @@ theorem guardsFactsAndMutexesNeverCross :
 
 /-! ### The admission matrices, decided whole -/
 
-/-- The 20 x 6 kind/mode matrix: exactly nine cells admit. -/
+/-- The 20 x 6 kind/mode matrix: exactly ten cells admit (nine before card
+CONF-12 added `(.ownedBuffer, .shareUnderMutex)`). -/
 theorem theAdmissionMatrixIsPinned :
     (allKinds.flatMap (fun k => allModes.map (fun m => (k, m)))).filter
         (fun p => (admits p.1 p.2).isSome) =
       [(.i32, .copy), (.fixedScalar, .copy), (.ownedBuffer, .move), (.ownedBuffer, .lend),
-       (.ownedBuffer, .lendWrite), (.protectedResource, .move),
+       (.ownedBuffer, .lendWrite), (.ownedBuffer, .shareUnderMutex), (.protectedResource, .move),
        (.protectedResource, .shareUnderMutex), (.stackLocal, .move),
        (.stackLocal, .lend)] := by decide
 
@@ -442,7 +466,8 @@ theorem theAdmissionMatrixIsPinned :
 theorem noKindAdmitsAWriteCapture : ∀ k ∈ allKinds, admits k .write = none := by decide
 
 set_option maxRecDepth 32000 in
-/-- The 20 x 6 x 20 boundary matrix: exactly nine cells admit out of 2,400. -/
+/-- The 20 x 6 x 20 boundary matrix: exactly ten cells admit out of 2,400 (nine
+before card CONF-12). -/
 theorem theCaptureMatrixIsPinned :
     (allKinds.flatMap (fun place =>
       allModes.flatMap (fun mode =>
@@ -453,6 +478,7 @@ theorem theCaptureMatrixIsPinned :
        (.ownedBuffer, .move, .ownedBuffer),
        (.ownedBuffer, .lend, .readLoan),
        (.ownedBuffer, .lendWrite, .writeLease),
+       (.ownedBuffer, .shareUnderMutex, .mutexShare),
        (.protectedResource, .move, .protectedResource),
        (.protectedResource, .shareUnderMutex, .mutexShare),
        (.stackLocal, .move, .stackLocal),
@@ -507,31 +533,54 @@ theorem eachProtocolIsRequestedByExactlyOneMode :
       ∀ k ∈ allKinds, ∀ m ∈ allModes,
         ((admits k m).bind protocolOf = some p) → m = requestedBy p := by decide
 
-/-- The mutex protocol is reachable for exactly one kind, by exactly one mode,
-and it delivers a mutex share rather than a loan or a lease. No kind is *lent*
+/-- The mutex protocol is reachable for exactly two kinds (one before card
+CONF-12), by exactly one mode, and it delivers a mutex share rather than a loan
+or a lease. Exactly one kind *reads* under it — the `protected` payload; the
+task route's Buffer carries it only in the mediated direction. No kind is *lent*
 under a mutex — card `CT46-SENDSYNC`'s shape survives, which is what keeps the
 read-share ledger from being asked to carry a mutex. -/
-theorem theMutexProtocolIsReachableForExactlyOneKind :
+theorem theMutexProtocolIsReachableForExactlyTwoKinds :
     allKinds.filter (fun k => shareableUnder (transferable k) = some .checkedMutex)
         = [.protectedResource] ∧
+      allKinds.filter (fun k => mediatedUnder (transferable k) = some .checkedMutex)
+        = [.ownedBuffer, .protectedResource] ∧
       (allKinds.flatMap (fun k => allModes.map (fun m => (k, m)))).filter
           (fun q => admits q.1 q.2 = some (.shareUnderMutex .checkedMutex))
-        = [(.protectedResource, .shareUnderMutex)] ∧
+        = [(.ownedBuffer, .shareUnderMutex), (.protectedResource, .shareUnderMutex)] ∧
       (∀ k ∈ allKinds, ∀ m ∈ allModes,
         admits k m ≠ some (.lendShare .checkedMutex) ∧
           admits k m ≠ some (.lendWriteRange .checkedMutex)) := by
-  refine ⟨by decide, by decide, by decide⟩
-
-/-- The half that stays open, stated so it cannot be quietly assumed closed:
-the task route's Buffer really is sendable and really is shareable, under a
-protocol that is **not** the mutex — so a `share ... under ...` of it does not
-admit. The refusal's *reason* is pinned in the refusal section below. -/
-theorem theTaskBuffersMutexGapStaysOpen :
-    sendable (transferable .ownedBuffer) = true ∧
-      (shareableUnder (transferable .ownedBuffer)).isSome ∧
-      shareableUnder (transferable .ownedBuffer) ≠ some .checkedMutex ∧
-      admits .ownedBuffer .shareUnderMutex = none := by
   refine ⟨by decide, by decide, by decide, by decide⟩
+
+/-- The half card `MUTEX-SHARE-CROSS` left open, **closed by card CONF-12** and
+stated so the closing is pinned rather than assumed: the task route's Buffer is
+sendable, still reads by removing mutation (`countedReadShares`, not the mutex),
+and now carries the checked mutex in its mediated direction, so a
+`share ... under ...` of it admits, delivering a mutex share. Before the card
+the fourth conjunct read `admits .ownedBuffer .shareUnderMutex = none`
+(`theTaskBuffersMutexGapStaysOpen`). -/
+theorem theTaskBuffersMutexGapIsClosed :
+    sendable (transferable .ownedBuffer) = true ∧
+      shareableUnder (transferable .ownedBuffer) = some .countedReadShares ∧
+      mediatedUnder (transferable .ownedBuffer) = some .checkedMutex ∧
+      admits .ownedBuffer .shareUnderMutex = some (.shareUnderMutex .checkedMutex) ∧
+      admitsCapture .ownedBuffer .shareUnderMutex .mutexShare
+        = some (.shareUnderMutex .checkedMutex) := by
+  refine ⟨by decide, by decide, by decide, by decide, by decide⟩
+
+/-- Card CONF-12 moved exactly one cell of each matrix: every other
+`(kind, mode)` pair admits exactly as it did. Stated against the pre-card
+judgment, quoted as `admitsBeforeConf12` (the mutex mode read the read-sharing
+direction). -/
+def admitsBeforeConf12 (k : Kind) (m : Mode) : Option Transfer :=
+  match k, m with
+  | .ownedBuffer, .shareUnderMutex => none
+  | _, _ => admits k m
+
+theorem conf12MovesExactlyOneCell :
+    (allKinds.flatMap (fun k => allModes.map (fun m => (k, m)))).filter
+        (fun q => admits q.1 q.2 ≠ admitsBeforeConf12 q.1 q.2)
+      = [(.ownedBuffer, .shareUnderMutex)] := by decide
 
 /-- The mirror image: the mutex payload does not admit either lend family, so
 neither sharing route can be reached by spelling the other. -/
@@ -575,16 +624,19 @@ def refuse (k : Kind) (m : Mode) : Option Refusal :=
     | .duplicated => match m with
       | .copy => none
       | _ => some .modeNotAdmittedForKind
-    | .movedOnly p q => match m with
+    | .movedOnly p q r => match m with
       | .move => none
       | .lend => match p with
         | some .countedReadShares => none
         | some other => some (.protocolUnavailable other)
         | none => some (.protocolUnavailable .checkedMutex)
-      | .shareUnderMutex => match p with
-        | some .checkedMutex => none
-        | some other => some (.protocolUnavailable other)
-        | none => some (.protocolUnavailable .checkedMutex)
+      -- Card CONF-12: the mediated direction decides; a kind without one
+      -- refuses exactly as before, naming its read-sharing protocol.
+      | .shareUnderMutex => match r, p with
+        | some .checkedMutex, _ => none
+        | some other, _ => some (.protocolUnavailable other)
+        | none, some other => some (.protocolUnavailable other)
+        | none, none => some (.protocolUnavailable .checkedMutex)
       | .lendWrite => match q with
         | some .disjointWriteLeases => none
         | some other => some (.protocolUnavailable other)
@@ -641,9 +693,12 @@ protocol the kind actually carries, named.** That is what makes the refusal
 usable — a reader is told which discipline governs the payload, not merely that
 this one does not. Both directions are pinned, so neither sharing route can be
 reached by spelling the other, and the mutex payload's own cross-requests
-refuse too. -/
+refuse too. Card CONF-12 moved the first conjunct's subject: the task route's
+Buffer now admits the mutex mode on its mediated direction
+(`theTaskBuffersMutexGapIsClosed`), so the read-only kind that still refuses it
+with its own protocol named is the stack local. -/
 theorem aCrossProtocolRequestNamesTheKindsOwnProtocol :
-    refuse .ownedBuffer .shareUnderMutex
+    refuse .stackLocal .shareUnderMutex
         = some (.protocolUnavailable .countedReadShares) ∧
       refuse .protectedResource .lend = some (.protocolUnavailable .checkedMutex) ∧
       refuse .protectedResource .lendWrite = some (.protocolUnavailable .checkedMutex) := by
@@ -1158,13 +1213,14 @@ theorem stackBorrowIsNeverTransferable :
 set_option maxRecDepth 32000 in
 /-- **Conservativity (`PR2-LANG`):** restricted to the prior 17 kinds and 15
 declared-type tags, the classification, tag map, admission matrix, and capture
-matrix are identically preserved (exact 7 admitted cells, exact tag map). -/
+matrix are identically preserved (exact 7 admitted cells, exact tag map), and
+card CONF-12 adds the one `(.ownedBuffer, .shareUnderMutex)` cell to each. -/
 theorem conservativity_over_prior_seventeen_kinds :
     priorSeventeenKinds.length = 17 ∧
       (priorSeventeenKinds.flatMap (fun k => allModes.map (fun m => (k, m)))).filter
           (fun p => (admits p.1 p.2).isSome) =
         [(.i32, .copy), (.fixedScalar, .copy), (.ownedBuffer, .move), (.ownedBuffer, .lend),
-         (.ownedBuffer, .lendWrite), (.protectedResource, .move),
+         (.ownedBuffer, .lendWrite), (.ownedBuffer, .shareUnderMutex), (.protectedResource, .move),
          (.protectedResource, .shareUnderMutex)] ∧
       (priorSeventeenKinds.flatMap (fun place =>
         allModes.flatMap (fun mode =>
@@ -1175,6 +1231,7 @@ theorem conservativity_over_prior_seventeen_kinds :
          (.ownedBuffer, .move, .ownedBuffer),
          (.ownedBuffer, .lend, .readLoan),
          (.ownedBuffer, .lendWrite, .writeLease),
+         (.ownedBuffer, .shareUnderMutex, .mutexShare),
          (.protectedResource, .move, .protectedResource),
          (.protectedResource, .shareUnderMutex, .mutexShare)] ∧
       (∀ t ∈ allTags, ofDeclaredTag t ∈ priorSeventeenKinds) := by
