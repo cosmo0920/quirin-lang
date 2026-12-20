@@ -183,4 +183,32 @@ toward refusal (Unknown), never toward Safe.
 
 ## Gate
 
-GATE_TABLE_PENDING
+The scoped card gate is `sh private/toolchain/env.sh python3 scripts/gate_scope.py --base ca5fc96e1`
+on tip `e7d802a7a`, with logs in `private/gate/` (`gate.json`). All 8 steps
+passed (`GATE_EXIT=0`). An earlier run on the same tip failed at the rust-suite
+build (`cannot satisfy dependencies so … only shows up once`) because an
+earlier `cargo test -p qcore-c-gateway` without the dylib wrapper had left
+rlib-only artifacts in the worktree's `target/`. The card's code was not the
+cause. After `cargo clean`, the rerun passed (that log is in
+`private/gate-failed1/`).
+
+| step | exit | counts |
+|---|---|---|
+| submodules | 0 | 1 submodule |
+| fmt | 0 | |
+| clippy (Linux, workspace) | 0 | |
+| Lean (scoped: 2 modules, 1 audit) | 0 | 1 audit |
+| Python suite | 0 | 938 tests |
+| rust suite (`run_test_binaries.py`) | 0 | 823 units, 11,775 passed, 0 failed, 27 ignored, 152 filtered |
+| `reevaluation_probe` | 0 | |
+| `reevaluation_followup` | 0 | |
+
+Also run:
+
+| check | exit | log |
+|---|---|---|
+| `check_lean_audits.py` (lean slot) | 0 | 707 audits, `private/lean-audits.log` |
+| Windows-target Clippy (`--target x86_64-pc-windows-msvc -p qcore-c-gateway --all-targets`) | 0 | `private/clippy-win.log` |
+| LLP64 fixture scan over the changed files | 0 (0 counted) | |
+| `apply_amendments.py --check` | 0 | |
+| `check_report_hygiene.py` | 0 | |
