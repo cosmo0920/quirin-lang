@@ -1047,6 +1047,7 @@ fn transfer_mode(mode: &SourceCaptureMode) -> qcore_core::transfer::TransferMode
         SourceCaptureMode::Read { .. } => TransferMode::Lend,
         SourceCaptureMode::Write => TransferMode::Write,
         SourceCaptureMode::LendWrite { .. } => TransferMode::LendWrite,
+        SourceCaptureMode::ShareUnderMutex { .. } => TransferMode::ShareUnderMutex,
     }
 }
 
@@ -1124,6 +1125,7 @@ fn mode_spelling(mode: &SourceCaptureMode) -> &'static str {
         SourceCaptureMode::Read { .. } => "`read ... share ...`",
         SourceCaptureMode::Write => "`write`",
         SourceCaptureMode::LendWrite { .. } => "`lend ... LOW..HIGH`",
+        SourceCaptureMode::ShareUnderMutex { .. } => "`share ... under ...`",
     }
 }
 
@@ -1137,6 +1139,7 @@ fn admitted_contracts(scalar: Scalar) -> &'static str {
         TransferClass::MovedOnly {
             shareable_under: Some(ShareProtocol::CountedReadShares),
             mutably_shareable_under: Some(ShareProtocol::DisjointWriteLeases),
+            ..
         } => {
             "`move` (custody transferred to the worker), `read PLACE share N` \
              (a counted read share), or `lend PLACE LOW..HIGH` (a disjoint \
@@ -1144,7 +1147,7 @@ fn admitted_contracts(scalar: Scalar) -> &'static str {
         }
         TransferClass::MovedOnly {
             shareable_under: Some(ShareProtocol::CountedReadShares),
-            mutably_shareable_under: _,
+            ..
         } => {
             "`move` (custody transferred to the worker) or `read PLACE share N` \
              (a counted read share)"
@@ -3130,6 +3133,24 @@ impl<'a> Builder<'a> {
         worker: SymbolId,
         captures: &[ResolvedTaskCapture],
     ) -> Result<(u64, Vec<ScalarOperand>, Vec<String>), SourceDiagnostic> {
+        // Card CONF-12: a mutex share is checked on the task-mutex route
+        // (`source_task_mutex`), selected by a `mutex guards` declaration. A
+        // module without one reaches this route and has no generation for the
+        // capture to name, so it is refused here by name — before a closure's
+        // parameter is decided from it and before the judgment, which admits
+        // the classification and cannot see the generation.
+        if let Some(capture) = captures
+            .iter()
+            .find(|capture| matches!(capture.mode, SourceCaptureMode::ShareUnderMutex { .. }))
+        {
+            return Err(failure(
+                capture.span,
+                SemanticPass::Concurrency,
+                "a `share PLACE under MUTEX` capture is checked only on the task-mutex route, \
+                 which a `let MUTEX = mutex guards PLACE;` declaration selects; this module \
+                 declares no mutex generation for the capture to name",
+            ));
+        }
         if !self.signature.effects.spawn {
             return Err(failure(
                 span,

@@ -250,7 +250,10 @@ impl LoweredMutexModule {
     }
 }
 
-fn event_index(diagnostic: &MutexInvariantDiagnostic) -> Option<usize> {
+/// The program event a core diagnostic names, if any. Card CONF-12 reads it
+/// from `source_task_mutex` to locate a refusal of a composed trace's
+/// projection; the body is unchanged.
+pub(crate) fn event_index(diagnostic: &MutexInvariantDiagnostic) -> Option<usize> {
     use MutexInvariantDiagnostic as D;
     match diagnostic {
         D::UnprotectedFootprint { event, .. }

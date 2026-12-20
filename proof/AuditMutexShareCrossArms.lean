@@ -49,12 +49,13 @@ import QCore.MutexShareCrossArms
 #print axioms QCore.MutexShareCrossArms.thePassThroughJudgmentWouldReachTheProtocolArm
 #print axioms QCore.MutexShareCrossArms.theCardsLiteralIsWhatEmptiesTheResidue
 
--- **Arm D**, the payload lookup that cannot miss — the non-local half. No kind
+-- **Arm D**, the payload lookup that cannot miss — the non-local half. No fed kind
 -- but the protected payload reaches the lookup at all, so the name the
 -- lowering looks up is one the same map's `contains_key` has already answered
 -- for. The local half is three lines of Rust control flow and is argued in the
 -- card's report, not here.
 #print axioms QCore.MutexShareCrossArms.theLookupAlwaysHits
+#print axioms QCore.MutexShareCrossArms.theTaskBufferAdmitsButIsNeverFed
 
 -- Why arm D is **kept**, and the honest statement of how thin its death is:
 -- the judgment reads the kind's class and nothing else, so arm D is dead by

@@ -63,7 +63,10 @@
 //!   `MAX_READERS` holders) together with the write gate: `WriteBuffer`
 //!   requires exclusive authority, so no write can occur while any share is
 //!   out. That protocol makes the sharing safe by removing mutation, not by
-//!   ordering it.
+//!   ordering it. Card CONF-12 adds the ordering direction on its own field:
+//!   `share PLACE under MUTEX` admits the Buffer under
+//!   [`ShareProtocol::CheckedMutex`], decided at the crossing by
+//!   `task_mutex_share`'s composed check of the ledger and the mutex model.
 //!
 //! * **`borrow<Buffer>` — not a value.** A read loan is the *result* of a
 //!   lending capture, never a source of one. `AbstractValue::Loan::resource`
@@ -130,9 +133,10 @@
 //! that kind alone. The judgment's part of it is the classification — *may
 //! this kind cross this way* — and nothing more: whether the named generation
 //! exists, protects this very payload and verifies is decided against the
-//! unedited checker at the crossing. The task route's `own<Buffer>` still has
-//! no mutex to cross under, so [`MUTEX_SHARING_GAP`] stays open and stays
-//! `false`.
+//! unedited checker at the crossing. Card CONF-12 admits the task route's
+//! `own<Buffer>` under the same mode through [`TransferClass`]'s
+//! `mediated_under` direction, decided at the crossing by the composed check
+//! of `task_mutex_share`, so [`MUTEX_SHARING_GAP`] is `true`.
 
 /// Every kind of thing a name can denote at a task-creation boundary in the
 /// implemented source language.
@@ -428,9 +432,20 @@ pub enum TransferClass {
     /// schedule.
     ///
     /// This is CT46's "Send but not Sync" class.
+    ///
+    /// `mediated_under` (card CONF-12) is the third direction: the discipline
+    /// under which the parent keeps the kind while a child reaches it with
+    /// mutation **ordered** rather than removed or partitioned — the checked
+    /// mutex, requested by [`TransferMode::ShareUnderMutex`] and by nothing
+    /// else. Before the card the mutex mode read `shareable_under`, so a kind
+    /// could carry one sharing protocol per direction and the task route's
+    /// Buffer, which shares for reading by removing mutation, could never also
+    /// share under a mutex. The field separates the question without moving
+    /// any other kind's answer.
     MovedOnly {
         shareable_under: Option<ShareProtocol>,
         mutably_shareable_under: Option<ShareProtocol>,
+        mediated_under: Option<ShareProtocol>,
     },
     /// Does not cross in any direction.
     Never(NotTransferable),
@@ -455,6 +470,16 @@ impl TransferClass {
             TransferClass::MovedOnly {
                 shareable_under, ..
             } => shareable_under,
+            TransferClass::Duplicated | TransferClass::Never(_) => None,
+        }
+    }
+
+    /// The protocol under which the parent may keep this kind while a child
+    /// reaches it with mutation ordered by a lock (card CONF-12), if any.
+    /// Requested by [`TransferMode::ShareUnderMutex`] alone.
+    pub fn mediated_under(self) -> Option<ShareProtocol> {
+        match self {
+            TransferClass::MovedOnly { mediated_under, .. } => mediated_under,
             TransferClass::Duplicated | TransferClass::Never(_) => None,
         }
     }
@@ -500,9 +525,22 @@ pub const fn transferable(kind: TransferKind) -> TransferClass {
         // pairwise-disjoint ranges by the wave-29 overlap decision, at most
         // `MAX_WRITERS` holders, and no whole-payload authority for anyone —
         // the owner's read included — while any lease is out.
+        //
+        // Card CONF-12: and shared with mutation **ordered** under the checked
+        // mutex, requested by `share PLACE under MUTEX` on the task route. The
+        // classification is the judgment's half only; what makes it sound is
+        // `task_mutex_share::check_task_mutex_share`, which hands one composed
+        // trace per CFG path to the unedited ledger and the unedited mutex
+        // checker, and its release gate, which pins the Buffer's custody with
+        // the lender from the creation until the join on every interleaving
+        // (`QCore.TaskMutexShare.theLenderKeepsCustodyWhileShared`). Read
+        // sharing still removes mutation (`CountedReadShares`) and write
+        // leasing still partitions it: the three directions are three
+        // questions, and a capture asks exactly one of them.
         TransferKind::OwnedBuffer => TransferClass::MovedOnly {
             shareable_under: Some(ShareProtocol::CountedReadShares),
             mutably_shareable_under: Some(ShareProtocol::DisjointWriteLeases),
+            mediated_under: Some(ShareProtocol::CheckedMutex),
         },
 
         // A loan is the product of lending, never a source of it; a lease is
@@ -528,6 +566,7 @@ pub const fn transferable(kind: TransferKind) -> TransferClass {
         TransferKind::ProtectedResource => TransferClass::MovedOnly {
             shareable_under: Some(ShareProtocol::CheckedMutex),
             mutably_shareable_under: Some(ShareProtocol::CheckedMutex),
+            mediated_under: Some(ShareProtocol::CheckedMutex),
         },
 
         // Bound to the frame that created them, and owing it a duty.
@@ -548,6 +587,7 @@ pub const fn transferable(kind: TransferKind) -> TransferClass {
         TransferKind::StackLocal => TransferClass::MovedOnly {
             shareable_under: Some(ShareProtocol::CountedReadShares),
             mutably_shareable_under: None,
+            mediated_under: None,
         },
         // Product of lending a `StackLocal`; never a source of a crossing.
         TransferKind::StackBorrow => TransferClass::Never(NotTransferable::NotAValue),
@@ -674,6 +714,7 @@ pub const fn admits(
         TransferClass::MovedOnly {
             shareable_under,
             mutably_shareable_under,
+            mediated_under,
         } => match mode {
             TransferMode::Move => Ok(AdmittedTransfer::MoveCustody),
             // Card `MUTEX-SHARE-CROSS`: a sharing mode is admitted exactly
@@ -695,16 +736,22 @@ pub const fn admits(
                 )),
             },
             // A mutex-mediated crossing is admitted exactly when the kind's
-            // read-sharing discipline is the checked mutex. The admission is
-            // the *classification* half only: whether the named generation
-            // exists, protects this very payload, and verifies is decided by
-            // the unedited mutex checker at the crossing (`MUTEX_SHARE_CROSSING`).
-            TransferMode::ShareUnderMutex => match shareable_under {
-                Some(ShareProtocol::CheckedMutex) => Ok(AdmittedTransfer::ShareUnderMutex(
+            // mediated-sharing discipline is the checked mutex (card CONF-12;
+            // before it, the read-sharing discipline). The admission is the
+            // *classification* half only: whether the named generation exists,
+            // protects this very payload, and verifies is decided by the
+            // unedited mutex checker at the crossing (`MUTEX_SHARE_CROSSING`),
+            // and for the task route's Buffer by the composed check. A kind
+            // with no mediated discipline refuses exactly as before: with its
+            // read-sharing protocol named, or the mutex when it has none.
+            TransferMode::ShareUnderMutex => match (mediated_under, shareable_under) {
+                (Some(ShareProtocol::CheckedMutex), _) => Ok(AdmittedTransfer::ShareUnderMutex(
                     ShareProtocol::CheckedMutex,
                 )),
-                Some(other) => Err(TransferRefusal::ProtocolUnavailable(other)),
-                None => Err(TransferRefusal::ProtocolUnavailable(
+                (Some(other), _) | (None, Some(other)) => {
+                    Err(TransferRefusal::ProtocolUnavailable(other))
+                }
+                (None, None) => Err(TransferRefusal::ProtocolUnavailable(
                     ShareProtocol::CheckedMutex,
                 )),
             },
@@ -850,6 +897,7 @@ pub fn aggregate_class(leaves: &[TransferKind]) -> TransferClass {
         TransferClass::MovedOnly {
             shareable_under: None,
             mutably_shareable_under: None,
+            mediated_under: None,
         }
     } else {
         TransferClass::Duplicated
@@ -951,27 +999,30 @@ pub struct SharingGap {
     pub requestable: bool,
 }
 
-/// The sharing gap **that remains open**, and is narrower than it was.
+/// The sharing gap CT46 named for the task route's Buffer, **now closed** by
+/// card CONF-12.
 ///
 /// Card `CT46-SENDSYNC` recorded this as the whole gap: the task route's
 /// [`TransferKind::OwnedBuffer`] is sendable-but-not-freely-shareable, a mutex
 /// is the discipline that would let two tasks mutate it, and no capture mode
-/// could request one. Card `MUTEX-SHARE-CROSS` supplies the capture mode — but
-/// **not for this kind**. The task route has no mutex at all, so an
-/// `own<Buffer>` still shares only by removing mutation, and
-/// `admits(OwnedBuffer, ShareUnderMutex)` refuses with `CountedReadShares`
-/// named. `requestable` therefore stays `false`, deliberately, and the residual
-/// is `MUTEX-SHARE-CROSS-TASK-BUFFER`.
+/// could request one. Card `MUTEX-SHARE-CROSS` supplied the capture mode for
+/// `protected N` only. Card CONF-10 composed the task route's ledger with the
+/// checked mutex at the **model** level ([`crate::task_mutex_share`]).
 ///
-/// Card CONF-10 composes the task route's ledger with the checked mutex at the
-/// **model** level ([`crate::task_mutex_share`]): one composed trace, both
-/// unedited checkers. That is not a capture mode — no source text requests
-/// it — so neither this constant nor the judgment moves; the source spelling
-/// is `MUTEX-SHARE-CROSS-TASK-BUFFER-SOURCE`.
+/// Card CONF-12 supplies the source half: the task-route capture
+/// `share PLACE under MUTEX` into a `shared<Buffer>` worker parameter, lowered
+/// by `qcore_frontend::source_task_mutex` into one composed trace per CFG path
+/// (spawn and allocation failure edges included), each checked by
+/// [`crate::task_mutex_share::check_task_mutex_share`]; and the judgment's
+/// row, `admits(OwnedBuffer, ShareUnderMutex)`, through the new
+/// `mediated_under` direction. So a capture mode now requests the protocol for
+/// this kind, and `requestable` is `true`. Requestable is not granted: the
+/// composed check decides every crossing, and a crossing it refuses is
+/// refused.
 pub const MUTEX_SHARING_GAP: SharingGap = SharingGap {
     kind: TransferKind::OwnedBuffer,
     protocol: ShareProtocol::CheckedMutex,
-    requestable: false,
+    requestable: true,
 };
 
 /// The half card `MUTEX-SHARE-CROSS` closes: CT46's composition, as data.

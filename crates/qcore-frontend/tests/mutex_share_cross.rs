@@ -425,9 +425,9 @@ fn the_clause_words_were_already_reserved_and_claim_only_this_position() {
 // 7. The judgment, from the frontend's side.
 // ---------------------------------------------------------------------------
 
-/// The gap constant this card closes, and the one it deliberately leaves open.
-/// The task route still has no mutex, so its `own<Buffer>` still cannot cross
-/// under one — residual `MUTEX-SHARE-CROSS-TASK-BUFFER`.
+/// The gap constant this card closes, and the one it deliberately left open,
+/// which card CONF-12 closed in its turn: the task route's `own<Buffer>`
+/// crosses under a checked mutex through the class's mediated direction.
 #[test]
 fn the_crossing_is_requestable_for_the_protected_payload_and_for_nothing_else() {
     // Compared as whole values rather than field-by-field: these are `const`,
@@ -447,16 +447,16 @@ fn the_crossing_is_requestable_for_the_protected_payload_and_for_nothing_else() 
         qcore_core::transfer::SharingGap {
             kind: TransferKind::OwnedBuffer,
             protocol: ShareProtocol::CheckedMutex,
-            requestable: false,
+            requestable: true,
         },
-        "the task route's Buffer still has no mutex to cross under"
+        "card CONF-12: the task route's Buffer crosses under a checked mutex"
     );
     assert_eq!(
         admits(TransferKind::OwnedBuffer, TransferMode::ShareUnderMutex),
-        Err(qcore_core::transfer::TransferRefusal::ProtocolUnavailable(
-            ShareProtocol::CountedReadShares
+        Ok(AdmittedTransfer::ShareUnderMutex(
+            ShareProtocol::CheckedMutex
         )),
-        "and it refuses with its own sharing discipline named"
+        "decided at the crossing by the composed check, not by this classification"
     );
     assert_eq!(
         admits_capture(

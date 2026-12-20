@@ -1177,6 +1177,7 @@ fn extract_spawn_boundary_cell(source: &str) -> (TransferKind, TransferMode, Tra
         SourceCaptureMode::Read { .. } => TransferMode::Lend,
         SourceCaptureMode::Write => TransferMode::Write,
         SourceCaptureMode::LendWrite { .. } => TransferMode::LendWrite,
+        SourceCaptureMode::ShareUnderMutex { .. } => TransferMode::ShareUnderMutex,
     };
 
     let worker = parsed

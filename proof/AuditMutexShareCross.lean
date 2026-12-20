@@ -61,20 +61,20 @@ import QCore.Transferability
 #print axioms QCore.MutexShareCross.theCreatorAndTheChildAreHeldToOneRule
 
 -- The judgment's fifth row, mirroring `qcore_core::transfer`. The protocol is
--- reachable for exactly one kind and requested by exactly one mode, which is
+-- reachable for exactly two kinds since card CONF-12 (one before) and
+-- requested by exactly one mode, which is
 -- what makes "refuses when it crosses any other way" quantified rather than
 -- exemplified.
-#print axioms QCore.Transferability.theMutexProtocolIsReachableForExactlyOneKind
+#print axioms QCore.Transferability.theMutexProtocolIsReachableForExactlyTwoKinds
 #print axioms QCore.Transferability.eachProtocolIsRequestedByExactlyOneMode
 #print axioms QCore.Transferability.theMutexPayloadCrossesOnlyUnderTheMutexMode
 #print axioms QCore.Transferability.aCrossProtocolRequestNamesTheKindsOwnProtocol
 #print axioms QCore.Transferability.theMutexPayloadRefusesBothLendFamilies
 
--- The half of CT46's gap that stays open, stated so it cannot be quietly
--- assumed closed: the task route's Buffer has no mutex to cross under, and
--- refuses with its own sharing discipline named. Residual
--- `MUTEX-SHARE-CROSS-TASK-BUFFER`.
-#print axioms QCore.Transferability.theTaskBuffersMutexGapStaysOpen
+-- The half of CT46's gap this card left open, closed by card CONF-12: the
+-- task route's Buffer crosses under a checked mutex on its mediated
+-- direction (it was `theTaskBuffersMutexGapStaysOpen`).
+#print axioms QCore.Transferability.theTaskBuffersMutexGapIsClosed
 
 -- The grown matrices, decided whole, and the partition theorem card
 -- `CT47-COPY-CAPTURE` established — re-decided over 16 x 6 x 16 rather than

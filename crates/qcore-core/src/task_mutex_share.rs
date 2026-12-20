@@ -68,18 +68,19 @@
 //!
 //! # What this slice does not do
 //!
-//! It is the **model-level** composition. No source text on the task route
-//! spells a mutex, a guard or a `share … under …` capture yet, so nothing in
-//! the frontend reaches this module, the transferability judgment is
-//! untouched (`admits(OwnedBuffer, ShareUnderMutex)` still refuses with
-//! `CountedReadShares` named), and
-//! [`crate::transfer::MUTEX_SHARING_GAP`] still reads `requestable: false` —
-//! requestable is a statement about capture modes in source, and none exists.
-//! The source spelling, the judgment's row and CT46's composed mapping are the
-//! successor `MUTEX-SHARE-CROSS-TASK-BUFFER-SOURCE`. Nor is any C emitted, any
-//! native run made, or any statement made about contention, data races or the
-//! C memory model. The Buffer's payload is one whole-payload atom
-//! ([`payload`]): the task route's Buffer has no extent and its reads and
+//! It is the **model-level** composition. When card CONF-10 landed, no source
+//! text on the task route spelled a mutex, a guard or a `share … under …`
+//! capture. Card CONF-12 supplies that source half in
+//! `qcore_frontend::source_task_mutex`: every CFG path of a task-route entry
+//! (the success path and each allocation and spawn failure edge, under two
+//! child placements) lowers to a trace of this alphabet checked by
+//! [`check_task_mutex_share`], the judgment admits
+//! `(OwnedBuffer, ShareUnderMutex)` through `TransferClass`'s `mediated_under`
+//! direction, and [`crate::transfer::MUTEX_SHARING_GAP`] reads
+//! `requestable: true`. Its code is unchanged by that card. No C is
+//! emitted, no native run is made, and no statement is made about contention,
+//! data races or the C memory model. The Buffer's payload is one whole-payload
+//! atom ([`payload`]): the task route's Buffer has no extent and its reads and
 //! writes are whole-payload, so no finer footprint is representable.
 use std::collections::{BTreeMap, BTreeSet};
 
