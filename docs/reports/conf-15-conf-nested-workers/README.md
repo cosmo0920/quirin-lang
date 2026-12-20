@@ -216,6 +216,20 @@ These refusals are task-route source shapes that never yield a published
 ## Verdict movement
 
 - No pinned verdict, lock, digest or CT stage moves.
+- **One pinned probe row moved, in its diagnostic text only.** The row is
+  `V07-IMPORT c02+import` in
+  `docs/reports/conf-01-conf-probe-matrices-gated/probe-matrices.json`; its
+  source is `remaining-v07/probes/c02_nested_worker.qr`.
+  - The outcome does not move: the probe still refuses, with `exit 1` and
+    `Q600`.
+  - What changed: the leaf rule no longer fires on the scoped-task route. The
+    refusal is now the probe's worker declaring `throws<SpawnError>` in order
+    to `?`-propagate its nested creation, which a worker may not do. The
+    entry's cascade diagnostic, "worker has no checked resource-effect
+    summary", follows it.
+  - The row is re-pinned with a `drift` attribution naming this card, as the
+    test requires of a moved probe. The scoped gate found it, and it was
+    re-pinned in `d3a38ddea`.
 - Programs with a worker that spawns were refused at `Q600` before this card.
   On the scoped-task route they are now admitted, but only when every
   obligation discharges: the worker's body passes the entry's checks, the
@@ -258,4 +272,42 @@ R02 `remaining_boundary` in `docs/reviews/r0_3/acceptance.json` and
 
 ## Gate
 
-See the hand-back; the gate table is recorded below once measured.
+Scoped gate: `scripts/gate_scope.py --base ca5fc96e1`, run through
+`private/toolchain/env.sh` at `7b0a89874`, with logs under the worktree's
+`private/gate/scoped/`. Gate exit 1, from two steps.
+
+| Step | Exit | Counts |
+|---|---|---|
+| submodules | 0 | 1 |
+| fmt | 0 | |
+| clippy (`--all-targets -D warnings`) | 0 | |
+| lean (`check_lean_audits.py`, all) | 0 | 708 audits |
+| python (`unittest discover -s scripts/tests`) | 1 | 938 tests, 1 failure |
+| rust-suite (`run_test_binaries.py`, 25 packages) | 101 | 824 units, 11,781 passed, 1 failed, 27 ignored |
+| probe `reevaluation_probe` / `reevaluation_followup` | 0 / 0 | |
+
+Both failures were records of this change, and both are fixed:
+
+- **python.** `test_decision_vectors.test_every_vector_file_is_audited_in_lean`
+  requires the generated `_count` theorems in the module audit. Commit
+  `5a7ea2f40` adds them. On the fixed tree:
+  - `unittest discover -s scripts/tests` reran 938 tests and passed (exit 0);
+  - `gate_lean.py --audit AuditNestedTaskWorkers.lean` passed (exit 0).
+- **rust-suite.** `qcorec::test::conformance_probe_matrices` failed at
+  `v07_import_adapted_probes_reach_their_recorded_property`, on the probe row
+  described under Verdict movement. Commit `d3a38ddea` re-pins it. On the fixed
+  tree, `cargo test -p qcorec --test conformance_probe_matrices` passed
+  (9 tests, exit 0).
+
+The scoped gate was not rerun in full at the tip. The two commits after the
+gate change only an audit file and one pinned probe row, and each was rerun by
+its own step.
+
+Also run:
+
+- Windows-target clippy (`--target x86_64-pc-windows-msvc --all-targets -D
+  warnings`) on `qcore-core`, `qcore-frontend`, `qcore-verification`, `qcorec`
+  and `qcore-compiler`: exit 0, no warnings.
+- `apply_amendments.py --check`: exit 0.
+- `check_report_hygiene.py`: exit 0.
+- `gen_decision_vectors.py --check`: exit 0.
