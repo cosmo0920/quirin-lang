@@ -345,6 +345,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [conf-10-mutex-share-cross-task-buffer](conf-10-mutex-share-cross-task-buffer/README.md) | CONF-10: the task route's Buffer under a checked mutex, both ledgers on one trace |
 
+| [conf-13-conf-mutex-sync-kinds](conf-13-conf-mutex-sync-kinds/README.md) | CONF-13 / CONF-MUTEX-SYNC-KINDS: every refused synchronization kind keeps its refusal, with a stated ground |
+
 | [conf07-integration](conf07-integration/README.md) | CONF07-INTEGRATION: CONF-07 |
 
 | [conf1-integration](conf1-integration/README.md) | CONF1-INTEGRATION: CONF-04, CONF-05, CONF-03, CONF-02, CONF-01 and FIX-WIN-UCRT-GATE |
