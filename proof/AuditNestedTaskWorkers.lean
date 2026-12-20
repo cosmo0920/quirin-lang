@@ -45,3 +45,6 @@ import QCore.Vectors.NestedTaskWorkersVectors
 #print axioms QCore.Vectors.NestedTaskWorkersVectors.can_complete_vectors_hold
 #print axioms QCore.Vectors.NestedTaskWorkersVectors.child_identity_vectors_hold
 #print axioms QCore.Vectors.NestedTaskWorkersVectors.ordinal_admitted_vectors_hold
+#print axioms QCore.Vectors.NestedTaskWorkersVectors.can_complete_vectors_count
+#print axioms QCore.Vectors.NestedTaskWorkersVectors.child_identity_vectors_count
+#print axioms QCore.Vectors.NestedTaskWorkersVectors.ordinal_admitted_vectors_count
