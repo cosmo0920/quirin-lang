@@ -212,6 +212,23 @@ read. Rule numbers and anchors are stable; backticked paths are repository-relat
     deadlock or liveness claim, and the per-unit resource route still refuses
     every declared condvar call. `QCore.CondvarJoin`;
     [report](../reports/archive/waves-40-47/w47-condvar-join-publication/README.md).
+    **Appended, card CONF-13 (it amends nothing above).** On the checked
+    mutex route every `UnsupportedSynchronization` kind stays refused at
+    `Q622`, each with the ground spec §L16.2 states and
+    `qcore_core::mutex_sync_kinds::refusal_ground` returns (bound to
+    `QCore.MutexSyncKinds.refusalGround` by decision vectors). The load-bearing
+    model fact is that a `Lock` of a held generation is refused, never parked:
+    the model has no blocking state, so it cannot read a condition-variable
+    wait, a recursive or shared acquisition, or a deadlock — deadlock freedom
+    is out of scope, not proved, with or without ranks. `source.mutex.guard.v1`
+    lowers its refusal forms through one table
+    (`mutex_sync_kinds::SourceRefusalForm`): the unranked nested section and
+    the new `wait MUTEX with GUARD;` (a condition-variable wait). C11/POSIX
+    primitive spellings are not forms: they refuse at `Q013`, and constraint
+    14's census rejects reserving them (the libc contract corpus declares
+    them). Do not admit a kind without its own source form, checker rule,
+    Lean theorem and sanitized native run.
+    [report](../reports/conf-13-conf-mutex-sync-kinds/README.md).
 <!-- preserved:constraint-27:end -->
 
 <!-- generated:rules:end -->

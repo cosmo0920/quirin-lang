@@ -1,0 +1,33 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "CONF-13",
+ "base": "ca5fc96e1",
+ "measured_tip": "c28cc2146",
+ "increment_paragraph": "**CONF-13 / CONF-MUTEX-SYNC-KINDS** ([report](../../reports/conf-13-conf-mutex-sync-kinds/README.md)): every `UnsupportedSynchronization` kind of `CheckedMutexInvariantV1` stays refused at `Q622`, each with a recorded ground (blocking wait, outcome branch, shared holders, re-entrant holder, undeclared order, non-comparable rank, capsule authority) stated in spec §L16.2 and returned by `qcore_core::mutex_sync_kinds::refusal_ground`, bound to `QCore.MutexSyncKinds.refusalGround` by decision vectors. The model has no blocking state (`lock_of_a_held_generation_is_refused`), so deadlock freedom is stated out of scope rather than proved; a represented refusal refuses the whole trace (`an_unsupported_construct_refuses_the_whole_trace`); a wait's only checkable reading, release then fresh acquire, needs a closed borrow-free guard. `source.mutex.guard.v1` lowers its refusal forms through one table (`SourceRefusalForm`, bound to `formKind`), and `wait MUTEX with GUARD;` (a condition-variable wait) now refuses at `Q622` naming `ConditionVariable` instead of `Q600`. C11/POSIX primitive spellings stay at `Q013` (constraint 14's census rejects reserving them). Lean audits +1 (AuditMutexSyncKinds.lean). No verdict, pin, golden or CT stage moves.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "CONF-MUTEX-SYNC-KINDS",
+   "operation": "retire",
+   "why": "DISCHARGED by CONF-13 on the tracker's kept-refused branch: each of the nine UnsupportedSynchronization kinds stays a represented refusal at Q622 with its soundness ground recorded in spec §L16.2 (condition variables: blocking wait; try/timed locks: outcome branch; rwlocks and upgradeable guards: shared holders; recursive acquisition: re-entrant holder; nested protecting mutexes: undeclared order; lock-rank declarations: non-comparable rank; completion capsules: capsule authority), implemented as crates/qcore-core/src/mutex_sync_kinds.rs refusal_ground and bound to QCore.MutexSyncKinds.refusalGround by tests/vectors/mutex_sync_kinds.vectors.json. Deadlock freedom is stated out of scope: the model has no blocking state (lock_of_a_held_generation_is_refused). A represented refusal refuses the whole trace (an_unsupported_construct_refuses_the_whole_trace). The new source form `wait MUTEX with GUARD;` lowers to the ConditionVariable refusal through the SourceRefusalForm table. R03 sentence edits are in the report's row edits; the two reachable admissions are registered as MUTEX-CONDVAR-WAIT-ADMISSION and MUTEX-TRYLOCK-OUTCOME-BRANCH.",
+   "source": "docs/reports/conf-13-conf-mutex-sync-kinds/README.md"
+  },
+  {
+   "id": "MUTEX-CONDVAR-WAIT-ADMISSION",
+   "operation": "register",
+   "title": "`wait MUTEX with GUARD;` is refused although its release-then-fresh-acquire reading is checkable",
+   "text": "Row R03. Registered by CONF-13. source.mutex.guard.v1 lowers `wait MUTEX with GUARD;` to UnsupportedConstruct { ConditionVariable } (Q622); QCore.MutexSyncKinds.a_wait_read_as_release_then_acquire_needs_a_closed_guard shows the sound reading (release a closed, borrow-free guard, then acquire under a never-minted guard, every fact and borrow of the section gone). Admission is blocked by native evidence: mutex_c_emit::classify_trace renders only single-task and contiguous-child traces, in which a wait blocks forever. DISCHARGE: a checker rule (or lowering to Unlock + Lock with the section's guard renamed) with a Lean theorem, a mutex C rendering in which the waiting parent and a signalling child interleave, and a sanitized native run; or keep refused.",
+   "source": "docs/reports/conf-13-conf-mutex-sync-kinds/README.md",
+   "recorded_by": "CONF-13"
+  },
+  {
+   "id": "MUTEX-TRYLOCK-OUTCOME-BRANCH",
+   "operation": "register",
+   "title": "Try and timed locks are refused because the source lowering checks one linear trace",
+   "text": "Row R03. Registered by CONF-13. TryLock and TimedLock stay refused at Q622 on the ground outcomeBranch (spec §L16.2): the acquisition's outcome is a run-time result, the source lowering produces one linear trace and the model has no branch. DISCHARGE: a source form whose two outcomes lower to two checked traces (acquired = Lock; busy = no effect, no happens-before edge, task live, generation live and not held by the task), a checker rule and Lean theorem for the busy outcome, and a sanitized native run of both outcomes; or keep refused.",
+   "source": "docs/reports/conf-13-conf-mutex-sync-kinds/README.md",
+   "recorded_by": "CONF-13"
+  }
+ ],
+ "profiles": []
+}

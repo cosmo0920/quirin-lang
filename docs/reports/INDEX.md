@@ -347,6 +347,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [conf-11-conf-gateway-source-line-builtins](conf-11-conf-gateway-source-line-builtins/README.md) | CONF-11: `__builtin_LINE` and `__builtin_COLUMN` refused outside the historical route |
 
+| [conf-13-conf-mutex-sync-kinds](conf-13-conf-mutex-sync-kinds/README.md) | CONF-13 / CONF-MUTEX-SYNC-KINDS: every refused synchronization kind keeps its refusal, with a stated ground |
+
 | [conf-14-conf-source-loop-bounds](conf-14-conf-source-loop-bounds/README.md) | CONF-14: source loops reach the Exact/AtMost loop-summary vocabulary |
 
 | [conf07-integration](conf07-integration/README.md) | CONF07-INTEGRATION: CONF-07 |
