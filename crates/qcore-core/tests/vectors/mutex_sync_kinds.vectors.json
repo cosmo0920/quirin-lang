@@ -1,0 +1,119 @@
+{
+  "lean_audit": "AuditMutexSyncKinds.lean",
+  "lean_module": "QCore.MutexSyncKinds",
+  "module": "mutex_sync_kinds",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 9,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "SyncKind",
+          "name": "kind"
+        }
+      ],
+      "lean_fn": "refusalGround",
+      "lean_output_type": "Ground",
+      "name": "refusal_ground",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "blockingWait",
+          "id": "sk_ground_conditionVariable",
+          "input": {
+            "kind": "conditionVariable"
+          }
+        },
+        {
+          "expected": "outcomeBranch",
+          "id": "sk_ground_tryLock",
+          "input": {
+            "kind": "tryLock"
+          }
+        },
+        {
+          "expected": "outcomeBranch",
+          "id": "sk_ground_timedLock",
+          "input": {
+            "kind": "timedLock"
+          }
+        },
+        {
+          "expected": "sharedHolders",
+          "id": "sk_ground_readerWriterLock",
+          "input": {
+            "kind": "readerWriterLock"
+          }
+        },
+        {
+          "expected": "sharedHolders",
+          "id": "sk_ground_upgradeableGuard",
+          "input": {
+            "kind": "upgradeableGuard"
+          }
+        },
+        {
+          "expected": "undeclaredOrder",
+          "id": "sk_ground_nestedProtectingMutex",
+          "input": {
+            "kind": "nestedProtectingMutex"
+          }
+        },
+        {
+          "expected": "reentrantHolder",
+          "id": "sk_ground_recursiveAcquisition",
+          "input": {
+            "kind": "recursiveAcquisition"
+          }
+        },
+        {
+          "expected": "undecidableRank",
+          "id": "sk_ground_lockRankDeclaration",
+          "input": {
+            "kind": "lockRankDeclaration"
+          }
+        },
+        {
+          "expected": "capsuleAuthority",
+          "id": "sk_ground_completionCapsuleComposition",
+          "input": {
+            "kind": "completionCapsuleComposition"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 2,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "SourceForm",
+          "name": "form"
+        }
+      ],
+      "lean_fn": "formKind",
+      "lean_output_type": "SyncKind",
+      "name": "form_kind",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "nestedProtectingMutex",
+          "id": "sk_form_unrankedNestedSection",
+          "input": {
+            "form": "unrankedNestedSection"
+          }
+        },
+        {
+          "expected": "conditionVariable",
+          "id": "sk_form_waitWithGuard",
+          "input": {
+            "form": "waitWithGuard"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -166,10 +166,11 @@ use std::collections::BTreeMap;
 
 use crate::frontend::*;
 use crate::lexer::{Span, Symbol, Token, TokenKind};
+use qcore_core::mutex_sync_kinds::SourceRefusalForm;
 use qcore_core::prelude::concurrency::mutex_invariant::{
     AccessFootprint, AccessKind, FULL_ACCESS, InvariantWitness, LockRank, MutexId,
     MutexInvariantDiagnostic, MutexInvariantEvent, MutexInvariantProgram, ShareGrant,
-    SharedResourceId, UnsupportedSynchronization,
+    SharedResourceId,
 };
 
 /// The task the entry function itself runs as. Child tasks are the nested
@@ -809,7 +810,7 @@ fn lower_statement(
                     span,
                     MutexInvariantEvent::UnsupportedConstruct {
                         task: frame.task,
-                        construct: UnsupportedSynchronization::NestedProtectingMutex,
+                        construct: SourceRefusalForm::UnrankedNestedSection.kind(),
                     },
                 );
                 return Ok(None);
@@ -1280,6 +1281,27 @@ fn lower_wait(
     frame: Frame<'_>,
     state: &mut Lowering,
 ) -> Result<(), SourceDiagnostic> {
+    // Card CONF-13. `wait MUTEX with GUARD;` is a condition-variable wait:
+    // release the held section, block, and reacquire. It is lowered to the
+    // represented refusal of that kind, which the core rejects at `Q622` with
+    // the construct named; the model has no blocking state to admit it with
+    // (`qcore_core::mutex_sync_kinds::RefusalGround::BlockingWait`). Both
+    // names have already resolved, and nothing about either is believed.
+    if tokens.len() == 5
+        && name(tokens.get(1)).is_some()
+        && word(tokens.get(2), "with")
+        && name(tokens.get(3)).is_some()
+        && symbol(tokens.get(4), Symbol::Semicolon)
+    {
+        state.push(
+            span,
+            MutexInvariantEvent::UnsupportedConstruct {
+                task: frame.task,
+                construct: SourceRefusalForm::WaitWithGuard.kind(),
+            },
+        );
+        return Ok(());
+    }
     if tokens.len() != 3 || !symbol(tokens.get(2), Symbol::Semicolon) {
         return Err(failure(
             span,

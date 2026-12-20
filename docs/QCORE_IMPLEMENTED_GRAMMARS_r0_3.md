@@ -2491,6 +2491,7 @@ outer_stmt   = "let", NAME, "=", "protected", ( NAT | SCALAR_TYPE ), ";"
              | "let", NAME, "=", "fact", NAME, ";"
              | ( "read" | "write" ), NAME, ";"
              | "wait", NAME, ";"
+             | "wait", NAME, "with", NAME, ";"   (* CONF-13: refused at Q622 *)
              | "use", NAME, ";"
              | child_scope
              | "with", "lock", NAME, "as", NAME, "{", { inner_stmt }, "}" ;
@@ -2504,6 +2505,7 @@ inner_stmt   = "open", NAME, ";"
              | "assert", NAME, "with", NAME, ";"
              | "use", NAME, ";"
              | "wait", NAME, ";"
+             | "wait", NAME, "with", NAME, ";"   (* CONF-13: refused at Q622 *)
              | child_scope
              | "thread", "scope", NAME, "under", NAME, "{", { child_stmt }, "}"
              | "raise", NAME, "::", NAME, ";" ;
@@ -2522,6 +2524,7 @@ child_stmt   = (* any `outer_stmt` or `inner_stmt` except `let` resource/mutex/f
   - `close g;` supplies a declared restoration witness (recording `InvariantPredicateDeclared` on the certificate); `close g unchanged;` supplies a **checked** witness admitted only when every operation since `open g;` was a `read` or `use` of a fact (`Q600` otherwise, never downgraded).
   - **`grow g guards r;` (`CT34-GROWTH`):** Requires `g`'s invariant open (`Q626`), `r` unprotected (`Q617`), creator full share over `r` (`Q621`), and mints a fresh invariant identity (`Q627`), permanently adding `r` to `m`'s footprint (`close g unchanged;` is refused in a grown section).
 - **Guard-scoped facts (`T03-F`):** `let f = fact buf;` declares a refinement fact; `assert f with g;` mints an active fact valid only until `g`'s critical section ends (`use f;` after unlock or in a child task refuses at `Q616`; unasserted `use f;` refuses at `Q600`).
+- **Condition-variable wait is a represented refusal (`CONF-13`):** `wait NAME with NAME;` (a mutex and a guard, inside or outside a section and in a child task alike) lowers to `UnsupportedConstruct { ConditionVariable }` and refuses at `Q622`; `wait NAME;` alone keeps its waiter-registration meaning, and any other `wait` shape keeps its `Q600` grammar refusal. C11/POSIX primitive spellings (`cnd_*`, `mtx_trylock`, `pthread_rwlock_*`, …) are not forms of this grammar and refuse at name resolution (`Q013`). The ground of every refused kind is in [spec §L16.2](QCORE_SPEC_r0_3.md#l16-checked-concurrency-required-rules-and-current-limitations).
 - **Opt-in lock ranks (`CT33-RANKS`):** Without `rank`, nested `with lock` refuses at `Q622`. Declaring `mutex rank N guards r;` (`N` $\in 0..=2^{32}-1$) enables module-wide lock ordering: **every** mutex in the module must then declare a rank (`Q625`), and acquiring a mutex of rank $\le$ the currently held rank refuses at `Q624` (establishing acyclicity of declared lock acquisitions, not general liveness/deadlock freedom).
 - **Child scopes, `under g`, and `share buf under m` (`T03-F`, `T03-GUARD-JOIN`, `MUTEX-SHARE-CROSS`):**
   - Plain `thread scope c { ... }` inside a critical section refuses (`Q600 JoinWhileGuardHeld`). Opt-in `thread scope c under g { ... }` (`GuardLocalJoin`) admits joining inside `g` only when `g` is the sole held lock, closed with no live borrow, and `c` (and its descendants) touches no mutex, guard, fact, or shared resource.

@@ -401,6 +401,7 @@ import QCore.MutexInvariant
 import QCore.MutexShareCross
 import QCore.MutexShareCrossArms
 import QCore.MutexShareCrossEmission
+import QCore.MutexSyncKinds
 import QCore.NameKeyedHolderShadowing
 import QCore.NativeLibrary
 import QCore.NativeLibraryContract
@@ -783,6 +784,7 @@ import QCore.Vectors.FunctionLinkerParityVectors
 import QCore.Vectors.FunctionTypedefAbiVectors
 import QCore.Vectors.IndexTraversalVectors
 import QCore.Vectors.LedgerSignednessVectors
+import QCore.Vectors.MutexSyncKindsVectors
 import QCore.Vectors.NonNullArgumentPremiseVectors
 import QCore.Vectors.NullConfigurationTravelVectors
 import QCore.Vectors.NullMemberCopyVectors
