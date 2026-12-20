@@ -256,4 +256,65 @@ theorem theReleaseJoinsFirst (f : Frame) :
         f.scopes.reverse.map (fun s => CEvent.exitScope 0 s) := by
   simp only [release, flatMap_joins]
 
+/-! ### 4. CT46's composed shape on the task route
+
+The normal path of `compiler/tests/fixtures/task_mutex_share/ct46_task_buffer.qr`,
+children placed after their spawns, as the lowering produces it.
+`compiler/tests/ct46_task_buffer_composed_leg.rs` renders the lowered trace in
+this vocabulary and requires it to equal the literal between the markers. -/
+
+def ct46TaskBufferTrace : List CEvent :=
+  -- BEGIN ct46TaskBufferTrace
+  [
+  .acquire 1,
+  .protect 0 1 1 1,
+  .enterScope 0 1,
+  .spawn 0 1 1 [⟨1, 1⟩],
+  .lock 1 1 1,
+  .openInvariant 1 1,
+  .access 1 1 .write (some 1),
+  .closeInvariant 1 1 1,
+  .unlock 1 1,
+  .complete 1,
+  .lock 0 1 2,
+  .access 0 1 .read (some 2),
+  .unlock 0 2,
+  .join 0 1,
+  .exitScope 0 1,
+  .unprotect 0 1,
+  .drop 0 1
+  ]
+  -- END ct46TaskBufferTrace
+
+/-- The custody kernel admits CT46's composed trace from the empty state: the
+share passes rule 1, the child's reach passes rule 2 as a sharer, and the
+release passes rule 3 because the join precedes it. -/
+theorem ct46TaskBufferKernelAdmits :
+    (krun { custody := [], generations := [], shares := [] } ct46TaskBufferTrace).isSome
+      = true := by
+  decide
+
+/-- Every reach in CT46's composed trace — the child's write and the creator's
+read — names a guard. -/
+theorem ct46TaskBufferEveryReachIsGuarded :
+    ct46TaskBufferTrace.all (fun e => match e with
+      | .access _ _ _ g => g.isSome
+      | _ => true) = true := by
+  decide
+
+/-- The trace really crosses: a spawn declares a share of the Buffer under the
+generation that protects it, and the child (task 1) reaches the Buffer. -/
+theorem ct46TaskBufferCrossesUnderItsGeneration :
+    CEvent.protect 0 1 1 1 ∈ ct46TaskBufferTrace ∧
+      CEvent.spawn 0 1 1 [⟨1, 1⟩] ∈ ct46TaskBufferTrace ∧
+      CEvent.access 1 1 .write (some 1) ∈ ct46TaskBufferTrace := by
+  decide
+
+/-- And the kernel's custody invariant holds at its end: the lender kept the
+Buffer's custody while the share was outstanding. -/
+theorem ct46TaskBufferLenderKeptCustody :
+    ∀ final, krun { custody := [], generations := [], shares := [] } ct46TaskBufferTrace
+      = some final → Pinned final :=
+  fun _ done => theLenderKeepsCustodyWhileShared theEmptyStateIsPinned done
+
 end QCore.TaskMutexShareSource

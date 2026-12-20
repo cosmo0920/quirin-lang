@@ -38,3 +38,12 @@ import QCore.TaskMutexShareSource
 #print axioms QCore.TaskMutexShareSource.theFailureCleanupPassesTheReleaseGate
 #print axioms QCore.TaskMutexShareSource.releasingBeforeJoiningIsRefused
 #print axioms QCore.TaskMutexShareSource.theReleaseJoinsFirst
+
+-- CT46's composed shape on the task route: the lowered normal-path trace of
+-- `compiler/tests/fixtures/task_mutex_share/ct46_task_buffer.qr`, bound by
+-- `compiler/tests/ct46_task_buffer_composed_leg.rs`, admitted by the custody
+-- kernel, every reach guarded, the share declared under its own generation.
+#print axioms QCore.TaskMutexShareSource.ct46TaskBufferKernelAdmits
+#print axioms QCore.TaskMutexShareSource.ct46TaskBufferEveryReachIsGuarded
+#print axioms QCore.TaskMutexShareSource.ct46TaskBufferCrossesUnderItsGeneration
+#print axioms QCore.TaskMutexShareSource.ct46TaskBufferLenderKeptCustody
