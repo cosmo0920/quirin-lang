@@ -335,6 +335,9 @@ fn run(arguments: Vec<String>) -> Result<(), String> {
                 qcore_compiler::SourceExecutionProfile::ScopedOwnedTasksV1 => {
                     "; scoped owned-buffer tasks (Linux/macOS/Windows threads)"
                 }
+                qcore_compiler::SourceExecutionProfile::ScopedNestedTasksV1 => {
+                    "; scoped tasks with nested workers joined inside their creators (Linux/macOS/Windows threads)"
+                }
                 qcore_compiler::SourceExecutionProfile::ScopedCopyTasksV1 => {
                     "; scoped copy tasks (Linux/macOS/Windows threads)"
                 }

@@ -1412,12 +1412,15 @@ fn check_function(
             "declared task effects do not permit body effects".into(),
         ));
     }
-    if id != module.entry && (effects.spawn || effects.join) {
-        return Err(fail(
-            function.span,
-            "workers must be nonrecursive task-free leaves".into(),
-        ));
-    }
+    // Card CONF-15 (`CONF-NESTED-WORKERS`): a worker may open its own thread
+    // scope, spawn and join. What made a worker a leaf is now decided at the
+    // module level by `nested_spawn_refusal` — no spawn cycle, bounded depth,
+    // bounded creations per function — and the worker's own body is checked
+    // here by exactly the rules the entry's body is: every scope it opens is
+    // exited, every handle it creates is joined, every share and lease it
+    // hands out is reclaimed before it exits (`State::exit`). Its summary
+    // therefore still says only what custody it hands back; its children are
+    // all joined inside it.
     let mut ready = incoming
         .iter()
         .filter_map(|(&b, &n)| (n == 0).then_some(b))
@@ -3152,6 +3155,248 @@ fn validate_fixed_width(module: &TaskModule, function: &TaskFunction) -> Result<
     Ok(())
 }
 
+/// The radix of the nested identity scheme (card CONF-15): a task's `k`-th
+/// child is `parent * NESTED_IDENTITY_RADIX + k`, `1 <= k <= NESTED_ORDINAL_LIMIT`.
+/// The root's children are therefore `1, 2, …` exactly as before nesting.
+pub const NESTED_IDENTITY_RADIX: u64 = 256;
+/// The most creations one function may perform in a module with nested
+/// workers: one fewer than the radix, because ordinal `0` would name the
+/// parent's own identity times the radix and so could collide.
+pub const NESTED_ORDINAL_LIMIT: usize = 255;
+/// The deepest spawn chain a module with nested workers may have, counted in
+/// spawn edges from the entry. Every task identity of depth `d` is below
+/// `256^d`, so depth 4 keeps identities within the `u32` range a Buffer
+/// generation (`identity * 2^32 + ordinal`) requires.
+pub const NESTED_DEPTH_LIMIT: usize = 4;
+
+/// The identity of `parent`'s `ordinal`-th child under the nested identity
+/// scheme (card CONF-15), or `None` when the ordinal is outside
+/// `1..=NESTED_ORDINAL_LIMIT` or the identity leaves the `u32` range. Bound to
+/// `QCore.NestedTaskWorkers.childIdentity` by `nested_task_workers.vectors.json`;
+/// its injectivity is `QCore.NestedTaskWorkers.encode_injective`.
+pub fn nested_child_identity(parent: u64, ordinal: u64) -> Option<u64> {
+    if ordinal == 0 || ordinal > NESTED_ORDINAL_LIMIT as u64 {
+        return None;
+    }
+    let identity = parent
+        .checked_mul(NESTED_IDENTITY_RADIX)?
+        .checked_add(ordinal)?;
+    (identity <= u64::from(u32::MAX)).then_some(identity)
+}
+
+/// The workers each function's creation sites name (card CONF-15).
+pub fn spawn_graph(module: &TaskModule) -> BTreeMap<FunctionId, BTreeSet<FunctionId>> {
+    module
+        .functions
+        .iter()
+        .map(|(id, function)| {
+            (
+                *id,
+                function
+                    .blocks
+                    .values()
+                    .filter_map(|block| match block.terminator.kind {
+                        TaskTerminatorKind::TrySpawn { worker, .. } => Some(worker),
+                        _ => None,
+                    })
+                    .collect(),
+            )
+        })
+        .collect()
+}
+
+/// Whether any function other than the entry creates a task (card CONF-15).
+/// A module without one is checked, executed and emitted exactly as before.
+pub fn has_nested_workers(module: &TaskModule) -> bool {
+    module.functions.iter().any(|(id, function)| {
+        *id != module.entry
+            && function
+                .blocks
+                .values()
+                .any(|block| matches!(block.terminator.kind, TaskTerminatorKind::TrySpawn { .. }))
+    })
+}
+
+/// Every function, each worker before every function that spawns it. Only
+/// meaningful once [`nested_spawn_refusal`] has refused a cycle.
+fn spawn_order(module: &TaskModule) -> Vec<FunctionId> {
+    let graph = spawn_graph(module);
+    let mut done = BTreeSet::new();
+    let mut order = Vec::new();
+    fn visit(
+        id: FunctionId,
+        graph: &BTreeMap<FunctionId, BTreeSet<FunctionId>>,
+        done: &mut BTreeSet<FunctionId>,
+        order: &mut Vec<FunctionId>,
+    ) {
+        if !done.insert(id) {
+            return;
+        }
+        for worker in graph.get(&id).into_iter().flatten() {
+            if graph.contains_key(worker) {
+                visit(*worker, graph, done, order);
+            }
+        }
+        order.push(id);
+    }
+    for id in module
+        .functions
+        .keys()
+        .copied()
+        .filter(|id| *id != module.entry)
+        .chain(std::iter::once(module.entry))
+    {
+        visit(id, &graph, &mut done, &mut order);
+    }
+    order
+}
+
+/// The module-level refusals of nested workers (card CONF-15). `None` for a
+/// leaf-only module, which keeps every historical decision. For a module in
+/// which a worker spawns, the creation graph must be acyclic (no recursive or
+/// mutually recursive task creation), no spawn chain may be deeper than
+/// [`NESTED_DEPTH_LIMIT`], no function may have more than
+/// [`NESTED_ORDINAL_LIMIT`] creation sites, and the module must stay inside
+/// the surface the nested native runtime renders: `i32`, `unit` and
+/// `Buffer<i32>` values with their loans and leases. Every refusal is a named
+/// boundary, never a fallback.
+fn nested_spawn_refusal(module: &TaskModule) -> Option<TaskDiagnostic> {
+    if !has_nested_workers(module) {
+        return None;
+    }
+    let graph = spawn_graph(module);
+    // Cycle detection: white/grey/black depth-first search.
+    fn cycle(
+        id: FunctionId,
+        graph: &BTreeMap<FunctionId, BTreeSet<FunctionId>>,
+        grey: &mut BTreeSet<FunctionId>,
+        black: &mut BTreeSet<FunctionId>,
+    ) -> Option<FunctionId> {
+        if black.contains(&id) {
+            return None;
+        }
+        if !grey.insert(id) {
+            return Some(id);
+        }
+        for worker in graph.get(&id).into_iter().flatten() {
+            if graph.contains_key(worker)
+                && let Some(found) = cycle(*worker, graph, grey, black)
+            {
+                return Some(found);
+            }
+        }
+        grey.remove(&id);
+        black.insert(id);
+        None
+    }
+    let mut black = BTreeSet::new();
+    for id in module.functions.keys() {
+        if let Some(found) = cycle(*id, &graph, &mut BTreeSet::new(), &mut black) {
+            let function = &module.functions[&found];
+            return Some(problem(
+                found,
+                function.span,
+                format!(
+                    "worker `{}` creates itself through a cycle of spawns; recursive task \
+                     creation is outside this profile",
+                    function.name
+                ),
+            ));
+        }
+    }
+    // The deepest spawn chain, in edges, from each function (acyclic now).
+    fn depth(
+        id: FunctionId,
+        graph: &BTreeMap<FunctionId, BTreeSet<FunctionId>>,
+        memo: &mut BTreeMap<FunctionId, usize>,
+    ) -> usize {
+        if let Some(known) = memo.get(&id) {
+            return *known;
+        }
+        let deepest = graph
+            .get(&id)
+            .into_iter()
+            .flatten()
+            .filter(|worker| graph.contains_key(worker))
+            .map(|worker| depth(*worker, graph, memo) + 1)
+            .max()
+            .unwrap_or(0);
+        memo.insert(id, deepest);
+        deepest
+    }
+    let mut memo = BTreeMap::new();
+    if depth(module.entry, &graph, &mut memo) > NESTED_DEPTH_LIMIT {
+        let function = &module.functions[&module.entry];
+        return Some(problem(
+            module.entry,
+            function.span,
+            format!(
+                "this module nests task creation more than {NESTED_DEPTH_LIMIT} spawns deep; \
+                 nested task identities are bounded to that depth"
+            ),
+        ));
+    }
+    for (id, function) in &module.functions {
+        let sites = function
+            .blocks
+            .values()
+            .filter(|block| matches!(block.terminator.kind, TaskTerminatorKind::TrySpawn { .. }))
+            .count();
+        if sites > NESTED_ORDINAL_LIMIT {
+            return Some(problem(
+                *id,
+                function.span,
+                format!(
+                    "`{}` has {sites} creation sites; with nested workers a function creates \
+                     at most {NESTED_ORDINAL_LIMIT} tasks",
+                    function.name
+                ),
+            ));
+        }
+    }
+    let outside_surface = uses_fixed_width(module)
+        || !module.records.is_empty()
+        || module.functions.values().any(|function| {
+            function
+                .parameters
+                .iter()
+                .map(|(_, ty)| ty)
+                .chain(std::iter::once(&function.result))
+                .any(|ty| {
+                    matches!(
+                        ty,
+                        ScalarType::Record(_)
+                            | ScalarType::StackLocal(_)
+                            | ScalarType::StackBorrow(_)
+                            | ScalarType::RawPointer { .. }
+                    )
+                })
+                || function.blocks.values().any(|block| {
+                    block.instructions.iter().any(|instruction| {
+                        matches!(
+                            instruction.kind,
+                            TaskInstructionKind::InitStackLocal { .. }
+                                | TaskInstructionKind::ReadStackLocal { .. }
+                                | TaskInstructionKind::TakeRawPtr { .. }
+                                | TaskInstructionKind::UnpackRecord { .. }
+                                | TaskInstructionKind::RefillField { .. }
+                        )
+                    })
+                })
+        });
+    if outside_surface {
+        let function = &module.functions[&module.entry];
+        return Some(problem(
+            module.entry,
+            function.span,
+            "nested workers are admitted over i32, unit and Buffer<i32> values with their \
+             loans and leases; fixed-width values, value statements, records, stack cells and \
+             raw pointers stay leaf-only (CONF-NESTED-WORKERS-SURFACE)",
+        ));
+    }
+    None
+}
+
 pub fn check_task_module(module: &TaskModule) -> Result<CheckedTaskModule, Vec<TaskDiagnostic>> {
     if !module.functions.contains_key(&module.entry) {
         return Err(vec![problem(
@@ -3160,15 +3405,27 @@ pub fn check_task_module(module: &TaskModule) -> Result<CheckedTaskModule, Vec<T
             "missing task entry function",
         )]);
     }
+    if let Some(refusal) = nested_spawn_refusal(module) {
+        return Err(vec![refusal]);
+    }
     let mut names = BTreeSet::new();
     let mut errors = Vec::new();
     let mut summaries = BTreeMap::new();
-    let order = module
-        .functions
-        .keys()
-        .copied()
-        .filter(|id| *id != module.entry)
-        .chain(std::iter::once(module.entry));
+    // A leaf-only module keeps its historical order. A module with nested
+    // workers checks every worker before any function that spawns it, so a
+    // spawner always finds its worker's summary; `nested_spawn_refusal` has
+    // already refused a cycle, so this order exists.
+    let order: Vec<FunctionId> = if has_nested_workers(module) {
+        spawn_order(module)
+    } else {
+        module
+            .functions
+            .keys()
+            .copied()
+            .filter(|id| *id != module.entry)
+            .chain(std::iter::once(module.entry))
+            .collect()
+    };
     for id in order {
         let function = &module.functions[&id];
         if !names.insert(function.name.clone()) {

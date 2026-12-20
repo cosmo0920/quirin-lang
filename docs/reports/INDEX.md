@@ -353,6 +353,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [conf-14-conf-source-loop-bounds](conf-14-conf-source-loop-bounds/README.md) | CONF-14: source loops reach the Exact/AtMost loop-summary vocabulary |
 
+| [conf-15-conf-nested-workers](conf-15-conf-nested-workers/README.md) | CONF-15: nested workers on the scoped-task route |
+
 | [conf07-integration](conf07-integration/README.md) | CONF07-INTEGRATION: CONF-07 |
 
 | [conf1-integration](conf1-integration/README.md) | CONF1-INTEGRATION: CONF-04, CONF-05, CONF-03, CONF-02, CONF-01 and FIX-WIN-UCRT-GATE |
