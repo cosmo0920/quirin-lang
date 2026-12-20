@@ -1,0 +1,276 @@
+{
+  "lean_audit": "AuditNestedTaskWorkers.lean",
+  "lean_module": "QCore.NestedTaskWorkers",
+  "module": "nested_task_workers",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 9,
+      "fields": [
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "open_scopes"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "pending_reservations"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "unjoined_children"
+        }
+      ],
+      "lean_fn": "canComplete",
+      "lean_output_type": "Bool",
+      "name": "can_complete",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "scopes_0_pending_0_unjoined_0",
+          "input": {
+            "open_scopes": 0,
+            "pending_reservations": 0,
+            "unjoined_children": 0
+          }
+        },
+        {
+          "expected": false,
+          "id": "scopes_0_pending_0_unjoined_1",
+          "input": {
+            "open_scopes": 0,
+            "pending_reservations": 0,
+            "unjoined_children": 1
+          }
+        },
+        {
+          "expected": false,
+          "id": "scopes_0_pending_1_unjoined_0",
+          "input": {
+            "open_scopes": 0,
+            "pending_reservations": 1,
+            "unjoined_children": 0
+          }
+        },
+        {
+          "expected": false,
+          "id": "scopes_0_pending_1_unjoined_1",
+          "input": {
+            "open_scopes": 0,
+            "pending_reservations": 1,
+            "unjoined_children": 1
+          }
+        },
+        {
+          "expected": false,
+          "id": "scopes_1_pending_0_unjoined_0",
+          "input": {
+            "open_scopes": 1,
+            "pending_reservations": 0,
+            "unjoined_children": 0
+          }
+        },
+        {
+          "expected": false,
+          "id": "scopes_1_pending_0_unjoined_1",
+          "input": {
+            "open_scopes": 1,
+            "pending_reservations": 0,
+            "unjoined_children": 1
+          }
+        },
+        {
+          "expected": false,
+          "id": "scopes_1_pending_1_unjoined_0",
+          "input": {
+            "open_scopes": 1,
+            "pending_reservations": 1,
+            "unjoined_children": 0
+          }
+        },
+        {
+          "expected": false,
+          "id": "scopes_1_pending_1_unjoined_1",
+          "input": {
+            "open_scopes": 1,
+            "pending_reservations": 1,
+            "unjoined_children": 1
+          }
+        },
+        {
+          "expected": false,
+          "id": "two_unjoined_grandchildren",
+          "input": {
+            "open_scopes": 0,
+            "pending_reservations": 0,
+            "unjoined_children": 2
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 9,
+      "fields": [
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "parent"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "ordinal"
+        }
+      ],
+      "lean_fn": "childIdentity",
+      "lean_output_type": "Nat",
+      "name": "child_identity",
+      "output_kind": "nat",
+      "vectors": [
+        {
+          "expected": 1,
+          "id": "parent_0_ordinal_1",
+          "input": {
+            "ordinal": 1,
+            "parent": 0
+          }
+        },
+        {
+          "expected": 2,
+          "id": "parent_0_ordinal_2",
+          "input": {
+            "ordinal": 2,
+            "parent": 0
+          }
+        },
+        {
+          "expected": 255,
+          "id": "parent_0_ordinal_255",
+          "input": {
+            "ordinal": 255,
+            "parent": 0
+          }
+        },
+        {
+          "expected": 257,
+          "id": "parent_1_ordinal_1",
+          "input": {
+            "ordinal": 1,
+            "parent": 1
+          }
+        },
+        {
+          "expected": 511,
+          "id": "parent_1_ordinal_255",
+          "input": {
+            "ordinal": 255,
+            "parent": 1
+          }
+        },
+        {
+          "expected": 513,
+          "id": "parent_2_ordinal_1",
+          "input": {
+            "ordinal": 1,
+            "parent": 2
+          }
+        },
+        {
+          "expected": 65795,
+          "id": "parent_257_ordinal_3",
+          "input": {
+            "ordinal": 3,
+            "parent": 257
+          }
+        },
+        {
+          "expected": 16843009,
+          "id": "parent_65793_ordinal_1",
+          "input": {
+            "ordinal": 1,
+            "parent": 65793
+          }
+        },
+        {
+          "expected": 4294967295,
+          "id": "parent_16777215_ordinal_255",
+          "input": {
+            "ordinal": 255,
+            "parent": 16777215
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 7,
+      "fields": [
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "ordinal"
+        }
+      ],
+      "lean_fn": "ordinalAdmitted",
+      "lean_output_type": "Bool",
+      "name": "ordinal_admitted",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "ordinal_0",
+          "input": {
+            "ordinal": 0
+          }
+        },
+        {
+          "expected": true,
+          "id": "ordinal_1",
+          "input": {
+            "ordinal": 1
+          }
+        },
+        {
+          "expected": true,
+          "id": "ordinal_2",
+          "input": {
+            "ordinal": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "ordinal_128",
+          "input": {
+            "ordinal": 128
+          }
+        },
+        {
+          "expected": true,
+          "id": "ordinal_255",
+          "input": {
+            "ordinal": 255
+          }
+        },
+        {
+          "expected": false,
+          "id": "ordinal_256",
+          "input": {
+            "ordinal": 256
+          }
+        },
+        {
+          "expected": false,
+          "id": "ordinal_1000",
+          "input": {
+            "ordinal": 1000
+          }
+        }
+      ]
+    }
+  ]
+}

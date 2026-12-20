@@ -1,0 +1,24 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "CONF-15",
+ "base": "ca5fc96e1",
+ "measured_tip": "ca5fc96e1",
+ "increment_paragraph": "**CONF-15 (CONF-NESTED-WORKERS)** ([report](../../reports/conf-15-conf-nested-workers/README.md)). A spawned worker may open its own thread scope on the scoped-task route: a named worker spawns and joins named workers, published as ScopedNestedTasksV1. The worker's body is checked by the entry's rules (every scope exited, every child joined, every share and lease reclaimed before it exits); the module-level checks refuse spawn cycles, chains deeper than 4 spawns, more than 255 creation sites per function and the unrendered surface (CONF-NESTED-WORKERS-SURFACE). The ledger's TaskBusy guard is the named decision completion_admitted, bound by decision vectors to QCore.NestedTaskWorkers.canComplete, whose step-relation model proves joined_subtree_is_fully_joined; task identities are parent*256+k, injective (encode_injective) with the root's children unchanged. The native runtime gives each task an ordered diagnostic queue its collector replays; four admitted programs and a failed-nested-creation control run natively and match their reference runs byte for byte. Leaf-only modules keep every byte; the composed std-io and composed-epoch routes keep the leaf rule. Lean audits +1 (AuditNestedTaskWorkers.lean). No pinned verdict, digest, lock or CT stage moves.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "CONF-NESTED-WORKERS",
+   "operation": "retire",
+   "why": "DISCHARGE (CONF-15, docs/reports/conf-15-conf-nested-workers/README.md): a worker that opens its own thread scope is admitted on the scoped-task route (ScopedNestedTasksV1) with the ledger checking the nested join discipline (completion_admitted, the TaskBusy guard, bound by nested_task_workers.vectors.json to QCore.NestedTaskWorkers.canComplete), a Lean theorem (QCore.NestedTaskWorkers.joined_subtree_is_fully_joined, encode_injective) and native runs byte-identical to the reference (compiler/tests/nested_task_workers.rs: COPY_CHAIN, OWNED_CHAIN, FAN_OUT, DEPTH_FOUR, plus a failed nested creation). The surface this slice leaves leaf-only is CONF-NESTED-WORKERS-SURFACE.",
+   "source": "docs/reports/conf-15-conf-nested-workers/README.md"
+  },
+  {
+   "id": "CONF-NESTED-WORKERS-SURFACE",
+   "operation": "register",
+   "title": "Nested workers are admitted over i32/unit/Buffer<i32> only, on the scoped-task route only",
+   "text": "Card CONF-15 admitted nested workers (ScopedNestedTasksV1) with these named refusals (Q600): a module with nested workers that uses fixed-width values or value statements, records, stack cells or raw pointers (the nested runtime rewrite covers only RUNTIME, not the fixed-width, typed-payload or record runtimes); a closure that spawns, or a closure spawned from inside a worker; nested workers on the composed std-io route (OBS-REORDERING's emitter windows assume root-spawned workers) and on the composed-epoch route (the flat epoch has one creator); SpawnError propagation out of a worker (a worker cannot declare SpawnError); a join failure scripted inside a nested worker (the reference refuses it). DISCHARGE: lift each with its own native byte-identical control (the nested_runtime rewrite applied to the typed runtimes), the closure discovery measured at a nested spawn site, and per-route derivations re-proved for non-root creators; or record each as the profile's boundary in spec L16.4.1.",
+   "source": "docs/reports/conf-15-conf-nested-workers/README.md",
+   "recorded_by": "CONF-15"
+  }
+ ]
+}

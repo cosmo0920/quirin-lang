@@ -1055,6 +1055,23 @@ pub fn derive_ledger(
 fn ledger(checked: &CheckedTaskModule) -> Result<Vec<LedgerSpawn>, SourceDiagnostic> {
     let module = checked.module();
     let creator = &module.functions[&module.entry];
+    // Card CONF-15: the scoped-task checker now admits a worker that spawns,
+    // on the route that opts in to nested workers. This route does not, and
+    // the flat epoch below is sound only while the entry is the one creator,
+    // so the premise is re-checked here rather than inherited.
+    if qcore_core::task_execution::has_nested_workers(module) {
+        return Err(SourceDiagnostic {
+            code: "Q600",
+            span: Span {
+                start: creator.span.start,
+                end: creator.span.end,
+            },
+            pass: SemanticPass::Concurrency,
+            message: "a flat epoch has one creator: a worker that creates tasks is outside \
+                      the composed-epoch route"
+                .into(),
+        });
+    }
     // Card `W48-QR-SCALAR-TYPES-R6` (`W48-QR-TYPES-EPOCH-TASKS`): the task
     // half's fixed-width surface — worker parameters and results of every
     // §G02t type, `copy` captures of any scalar, typed Buffer payloads and the

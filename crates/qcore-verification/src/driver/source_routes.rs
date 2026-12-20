@@ -529,6 +529,8 @@ pub(super) static SOURCE_ROUTES: [SourceRoute; 24] = [
                 input.options,
                 input.ranges,
                 false,
+                // Card CONF-15: the scoped-task route admits nested workers.
+                true,
                 input.target,
             )
         },
