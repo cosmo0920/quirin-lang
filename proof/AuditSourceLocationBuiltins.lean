@@ -29,5 +29,11 @@ import QCore.Vectors.SourceLocationBuiltinsVectors
 #print axioms QCore.SourceLocationBuiltins.answered_requires_every_check
 #print axioms QCore.SourceLocationBuiltins.declared_file_admits_only_when_answered
 #print axioms QCore.SourceLocationBuiltins.historical_exemption_only_on_historical
+#print axioms QCore.SourceLocationBuiltins.stdin_line_disagrees_with_direct
+#print axioms QCore.SourceLocationBuiltins.stdin_column_disagrees_with_direct
+#print axioms QCore.SourceLocationBuiltins.stdin_coordinate_agrees_iff
+#print axioms QCore.SourceLocationBuiltins.line_column_is_refused
+#print axioms QCore.SourceLocationBuiltins.line_column_admitted_only_on_historical
+#print axioms QCore.SourceLocationBuiltins.answered_has_no_coordinate
 #print axioms QCore.Vectors.SourceLocationBuiltinsVectors.decide_vectors_hold
 #print axioms QCore.Vectors.SourceLocationBuiltinsVectors.decide_vectors_count
