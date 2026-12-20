@@ -229,4 +229,26 @@ which is regenerated at landing.
 
 ## 10. Gate
 
-See the hand-back, or the next commit, for the scoped gate table.
+Scoped card gate on `b295476f0` (implementation `c28cc2146` plus this report):
+`sh private/toolchain/env.sh python3 scripts/gate_scope.py --base ca5fc96e1
+--out private/gate`. It exited 0, and all 8 steps passed. The logs are in the
+worktree's `private/gate/`.
+
+| step | exit | counts |
+|---|---:|---|
+| submodules | 0 | |
+| fmt | 0 | |
+| clippy | 0 | |
+| lean (all: `proof/QCore.lean` changed) | 0 | 708 audits |
+| python | 0 | 938 tests |
+| rust-suite (25 packages) | 0 | 825 units, 23558 passed, 0 failed, 54 ignored |
+| probe-reevaluation_probe, probe-reevaluation_followup | 0 | |
+
+Also run outside the gate:
+
+- Windows-target Clippy (`cargo clippy --target x86_64-pc-windows-msvc -p
+  qcore-core -p qcore-frontend -p qcore-compiler --all-targets -- -D
+  warnings`): exit 0.
+- LLP64 fixture scan over the changed files: 0 counted, 0 found.
+- `apply_amendments.py --check`: exit 0.
+- `check_report_hygiene.py`: passed.
