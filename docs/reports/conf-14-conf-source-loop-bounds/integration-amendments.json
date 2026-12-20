@@ -1,0 +1,49 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "CONF-14",
+ "base": "ca5fc96e1",
+ "measured_tip": "ca5fc96e1",
+ "increment_paragraph": "**Source loops reach the loop-summary vocabulary (2026-12-20).** [CONF-14](../../reports/conf-14-conf-source-loop-bounds/README.md) adds `source.loop-summary.v1` to the sequential route: `[| #summarize |] for NAME in 0..BOUND { … }` lowers to `LoopBoundEvidence` and the unedited `summarize_general_loop`, with the evidence decided by the bound and never declared (`qcore_core::source_loop_summary`). A count (literal or constant `let`, 1..=4096) is `Exact`: the identity models check the unrolled body and the summary must equal the unrolled flow. A fixed-width integer parameter, which the checker does not know, is `AtMost(TYPE::MAX)`: the body must be the identity on custody (`Q099`), the identity models check one representative iteration, and the loop is never emitted. The same body `drop x;` is admitted under `Exact(1)` and refused at `Q200` under a `u8` parameter bound by the model's `NonExactCustody`, which is R06's separation reached from source. `QCore.SourceLoopSummary` states the decision (`count_never_maximum`, `parameter_never_exact`) and carries R06's theorems to the source route (`source_nonzero_net_maximum_refused`, `source_maximum_has_zero_net`, `source_maximum_covers_every_count`, `source_exact_retains_net`), bound by decision vectors; Lean audits +1 (`AuditSourceLoopSummary.lean`). No verdict, pin, lock, golden or pinned refusal moved: an unattributed `for` keeps its `Q500`. `CONF-SOURCE-LOOP-BOUNDS` is retired; R06's source cell edits are in the report for the integrator.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "CONF-SOURCE-LOOP-BOUNDS",
+   "operation": "retire",
+   "source": "docs/reports/conf-14-conf-source-loop-bounds/README.md",
+   "why": "DISCHARGED by CONF-14: a source loop whose bound is not a check-time constant (a fixed-width integer parameter, `[| #summarize |] for i in 0..n` on the sequential route) lowers to LoopBoundEvidence::AtMost(TYPE::MAX) and summarize_general_loop; a check-time count lowers to Exact(count), so both are reachable from source (crates/qcore-core/src/source_loop_summary.rs::{summary_evidence,summarize_source_loop}, crates/qcore-verification/src/driver/loop_summary.rs). A nonzero-net body under a parameter bound is refused at Q200 by the model's NonExactCustody, while the same body is admitted under Exact(1) (compiler/tests/source_loop_summary.rs::a_nonzero_net_body_under_a_maximum_is_refused_by_the_model, a_counted_loop_reaches_exact_evidence_and_observes_its_unrolled_twin). An admitted maximum's function flow equals the model's summary (a_parameter_bound_reaches_maximum_evidence_with_the_types_maximum). Lean: QCore.SourceLoopSummary (source_nonzero_net_maximum_refused, parameter_never_exact, count_never_maximum, source_maximum_has_zero_net, source_maximum_covers_every_count, source_exact_retains_net, same_body_exact_admitted_maximum_refused), audited in AuditSourceLoopSummary.lean and bound by crates/qcore-core/tests/vectors/source_loop_summary.vectors.json. R06's source cell becomes executed (row edits in the report). The residuals are LOOP-SUMMARY-ITERATION-IDENTITY, LOOP-SUMMARY-EMISSION, LOOP-SUMMARY-TARGET-WIDTH and LOOP-SUMMARY-IN-ARM."
+  },
+  {
+   "id": "LOOP-SUMMARY-ITERATION-IDENTITY",
+   "operation": "register",
+   "source": "docs/reports/conf-14-conf-source-loop-bounds/README.md",
+   "recorded_by": "CONF-14",
+   "title": "An exact summarized loop body that acquires runs at most once (literal resource identities)",
+   "text": "source.loop-summary.v1 (CONF-14) refuses an exact count above one over a body that acquires (Q099, crates/qcore-verification/src/driver/loop_summary.rs::lower_exact_iterations), because the sequential route's resource identities are qcore_acquire literals and cleanup_lowering::SourceProgram::validate refuses a duplicate identity, so iteration k cannot re-acquire iteration k-1's identity. DISCHARGE: a per-iteration fresh-identity scheme shared by the cleanup lowering, the reference interpreter, the ownership/typed-error models and the emitted C trace (with the ownership model's BindingAlreadyExists gate kept), Lean parity, and an exact acquire/drop loop of count >= 2 admitted with its observation equal to the unrolled twin's and a native run."
+  },
+  {
+   "id": "LOOP-SUMMARY-EMISSION",
+   "operation": "register",
+   "source": "docs/reports/conf-14-conf-source-loop-bounds/README.md",
+   "recorded_by": "CONF-14",
+   "title": "Maximum-count (parameter-bounded) summarized loops are checked but never emitted or observed natively",
+   "text": "source.loop-summary.v1 (CONF-14) admits `for i in 0..n` with n a fixed-width integer parameter as AtMost(TYPE::MAX), checking the identity models on one representative iteration. Such a loop is never emitted: the entry takes no parameter (Q020) and a direct call names a zero-parameter function only. DISCHARGE: an argument-passing call (or another runtime-valued source) reaching the parameter, a real C loop in the sequential emitter, and a native observation over several counts (0, 1, the maximum where feasible) compared with the summary's coverage (QCore.SourceLoopSummary.source_maximum_covers_every_count)."
+  },
+  {
+   "id": "LOOP-SUMMARY-TARGET-WIDTH",
+   "operation": "register",
+   "source": "docs/reports/conf-14-conf-source-loop-bounds/README.md",
+   "recorded_by": "CONF-14",
+   "title": "isize/usize parameter bounds of a summarized loop are refused",
+   "text": "source_loop_summary::summary_evidence refuses an isize/usize parameter bound (SummaryBoundRefusal::TargetWidth, Q098) because compile_sequential_source does not receive the recorded target. DISCHARGE: thread the recorded target into the sequential lowering and derive AtMost from the target's maximum, with the Lean ParameterClass.targetWidth row moved and its vectors updated."
+  },
+  {
+   "id": "LOOP-SUMMARY-IN-ARM",
+   "operation": "register",
+   "source": "docs/reports/conf-14-conf-source-loop-bounds/README.md",
+   "recorded_by": "CONF-14",
+   "title": "A summarized loop inside a branch arm is refused",
+   "text": "source.loop-summary.v1 (CONF-14) admits `[| #summarize |] for …` at the top level of a function body only (Q097 inside an `if` arm or a hoisted continuation). DISCHARGE: lower the summary inside an arm so the branch join sees the arm's summarized flow and identity models, with controls for the conditional-leak shape."
+  }
+ ],
+ "profiles": []
+}
