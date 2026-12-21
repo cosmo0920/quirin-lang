@@ -222,20 +222,25 @@ fn declared_file_facts_follow_both_streams() {
 
 #[test]
 fn only_a_declared_file_carries_the_prefix_map() {
+    // Card FIX-WIN-BUILTIN-FILE: the map is always followed by
+    // `-fno-file-reproducible`, which keeps Clang from rewriting the remapped
+    // name with the target's separator (`src\unit.c` under a Windows target).
     assert_eq!(
-        frontend_source_location_flag(&CSourceInput::DeclaredFile {
+        frontend_source_location_flags(&CSourceInput::DeclaredFile {
             spelled: "src/unit.c".to_owned(),
             directory: std::path::PathBuf::from("/work"),
-        })
-        .as_deref(),
-        Some("-fmacro-prefix-map=<stdin>=src/unit.c")
+        }),
+        Some([
+            "-fmacro-prefix-map=<stdin>=src/unit.c".to_owned(),
+            "-fno-file-reproducible".to_owned(),
+        ])
     );
     assert_eq!(
-        frontend_source_location_flag(&CSourceInput::AnonymousText),
+        frontend_source_location_flags(&CSourceInput::AnonymousText),
         None
     );
     assert_eq!(
-        frontend_source_location_flag(&CSourceInput::HistoricalStdin),
+        frontend_source_location_flags(&CSourceInput::HistoricalStdin),
         None
     );
     for spelled in ["unit.c", "src/unit.c", "src\\unit.c", "C:unit.c"] {
@@ -360,6 +365,31 @@ fn a_declared_file_answers_builtin_file_with_its_spelled_input() {
         validate_unrestricted_c11(&unit),
         Err(LegacyCError::ProductionParserRejected(_))
     ));
+}
+
+/// Card FIX-WIN-BUILTIN-FILE: the answer keeps the spelling exactly, `./`
+/// and doubled separators included, as the direct compile answers it. Without
+/// `-fno-file-reproducible`, `-fmacro-prefix-map` turns on Clang's
+/// `UseTargetPathSeparator`, which answered `src/unit.c` for `./src/unit.c`
+/// under a POSIX target and `src\unit.c` for `src/unit.c` under a Windows
+/// target (measured with Clang 21.1.8), while the direct compile answers the
+/// spelling.
+#[test]
+fn the_answer_keeps_the_spelling_without_target_separator_rewriting() {
+    if !clang_available() {
+        return;
+    }
+    let fixture = Fixture::new("spelling");
+    for spelled in ["./src/unit.c", "src//unit.c", "src/./unit.c"] {
+        let source = format!(
+            "{}const char *where(void) {{ return __builtin_FILE(); }}\n",
+            asserts_answer("__builtin_FILE()", spelled)
+        );
+        let unit = fixture.declared(spelled, &source);
+        if let Err(error) = validate_unrestricted_c11(&unit) {
+            panic!("{spelled}: {error:?}");
+        }
+    }
 }
 
 #[test]

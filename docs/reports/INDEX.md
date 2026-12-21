@@ -768,6 +768,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fix-scalar-flag-loop-replay](fix-scalar-flag-loop-replay/README.md) | FIX-SCALAR-FLAG-LOOP-REPLAY: rule 84's replay applies the scalar-flag correlation |
 
+| [fix-win-builtin-file](fix-win-builtin-file/README.md) | FIX-WIN-BUILTIN-FILE: Clang's target path separator rewrote `__builtin_FILE` |
+
 | [fix-win-ucrt-gate](fix-win-ucrt-gate/README.md) | FIX-WIN-UCRT-GATE: the standing gate at base 243d6bb1b |
 
 | [fix-windows-ci](fix-windows-ci/README.md) | FIX-WINDOWS-CI: three Windows-only test failures on main since `243d6bb1b` |

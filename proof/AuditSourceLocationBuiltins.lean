@@ -35,5 +35,11 @@ import QCore.Vectors.SourceLocationBuiltinsVectors
 #print axioms QCore.SourceLocationBuiltins.line_column_is_refused
 #print axioms QCore.SourceLocationBuiltins.line_column_admitted_only_on_historical
 #print axioms QCore.SourceLocationBuiltins.answered_has_no_coordinate
+#print axioms QCore.SourceLocationBuiltins.direct_keeps_the_presumed_name
+#print axioms QCore.SourceLocationBuiltins.the_map_alone_turns_the_rewrite_on
+#print axioms QCore.SourceLocationBuiltins.the_gateway_keeps_the_rewrite_off
+#print axioms QCore.SourceLocationBuiltins.no_file_reproducible_wins
+#print axioms QCore.SourceLocationBuiltins.processed_answered_agrees_with_direct
+#print axioms QCore.SourceLocationBuiltins.the_map_alone_disagrees_with_direct
 #print axioms QCore.Vectors.SourceLocationBuiltinsVectors.decide_vectors_hold
 #print axioms QCore.Vectors.SourceLocationBuiltinsVectors.decide_vectors_count

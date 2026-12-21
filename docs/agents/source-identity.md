@@ -25,7 +25,12 @@ read. Rule numbers and anchors are stable; backticked paths are repository-relat
     survive preprocessing and are answered by the frontend, which reads the
     `-E -P` text from standard input. `append_frontend_flags` gives a
     `DeclaredFile` unit's frontend phases `-fmacro-prefix-map=<stdin>=<spelled>`
-    (`legacy_c::source_location::frontend_source_location_flag`), and
+    followed by `-fno-file-reproducible`
+    (`legacy_c::source_location::frontend_source_location_flags`): the map
+    alone turns on Clang's `UseTargetPathSeparator`, which rewrites the answer
+    in the target's path style (`src\unit.c` under a Windows target, `./`
+    dropped under POSIX) where the direct compile answers the spelling (card
+    FIX-WIN-BUILTIN-FILE, `processed_answered_agrees_with_direct`). And
     `preprocess_plain` admits an occurrence only through
     `source_location::decide`, which reads the unit's line-marked stream:
     every occurrence must be presumed in the spelled input (a header or a
@@ -36,8 +41,8 @@ read. Rule numbers and anchors are stable; backticked paths are repository-relat
     `<stdin>`. An anonymous text still refuses, and `HistoricalStdin` keeps its
     declared exemption (constraint 11). **Do not** read a declared unit's text
     in a frontend phase without `append_frontend_flags`, or that phase answers
-    `<stdin>`; **do not** admit an occurrence the marked stream does not
-    attribute. Proved as `answered_agrees_with_direct`
+    `<stdin>`; **do not** pass the prefix map without `-fno-file-reproducible`;
+    **do not** admit an occurrence the marked stream does not attribute. Proved as `answered_agrees_with_direct`
     (`QCore.SourceLocationBuiltins`), bound by
     `tests/vectors/source_location_builtins.vectors.json`. `__builtin_LINE` and
     `__builtin_COLUMN` are answered by that frontend from the coordinates of
@@ -48,7 +53,7 @@ read. Rule numbers and anchors are stable; backticked paths are repository-relat
     frontend reads line-marked coordinates
     (`CONF-GATEWAY-SOURCE-LINE-MARKED-FRONTEND`).
     `conf-08-conf-gateway-file-transport`,
-    `conf-11-conf-gateway-source-line-builtins`.
+    `conf-11-conf-gateway-source-line-builtins`, `fix-win-builtin-file`.
 
 <a id="constraint-12"></a>
 
