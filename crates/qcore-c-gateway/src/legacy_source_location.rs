@@ -18,8 +18,8 @@
 //! Both builtins survive preprocessing and are answered by the frontend, which
 //! reads the authoritative `-E -P` text through standard input and so names
 //! every location `<stdin>`. A declared-file unit now gives each frontend
-//! phase `-fmacro-prefix-map=<stdin>=<spelled>`
-//! ([`frontend_source_location_flag`], appended by
+//! phase `-fmacro-prefix-map=<stdin>=<spelled> -fno-file-reproducible`
+//! ([`frontend_source_location_flags`], appended by
 //! `C11TranslationUnit::append_frontend_flags`), so the frontend answers with
 //! the input word the compilation database spells. That answer is the
 //! direct compile's answer only for an occurrence whose presumed file *is* the
@@ -60,17 +60,33 @@ const FILE_NAME: &str = "__builtin_FILE_NAME";
 const LINE: &str = "__builtin_LINE";
 const COLUMN: &str = "__builtin_COLUMN";
 
-/// The prefix-map argument a declared-file unit's frontend phases carry, so a
+/// The arguments a declared-file unit's frontend phases carry, so a
 /// source-location builtin read from standard input answers with the spelled
 /// input. `None` for every other transport, which keeps its argument list.
-pub(crate) fn frontend_source_location_flag(input: &CSourceInput) -> Option<String> {
+///
+/// Card FIX-WIN-BUILTIN-FILE: `-fmacro-prefix-map` alone also sets Clang's
+/// `UseTargetPathSeparator` (`CompilerInvocation.cpp`: it is on when any of
+/// `-ffile-compilation-dir`, `-fmacro-prefix-map` or `-ffile-reproducible` is
+/// given and `-fno-file-reproducible` is not), and then
+/// `Preprocessor::processPathForFileMacro` rewrites the remapped name with
+/// `llvm::sys::path::remove_dots` in the target's style: every `/` becomes
+/// `\` under a Windows target, and `./` and `//` are dropped under a POSIX
+/// one. The direct compile carries none of those flags (the closed
+/// frontend-flag vocabulary admits none), so it answers the presumed name as
+/// spelled. `-fno-file-reproducible` turns the rewrite off, leaving the remap
+/// as the frontend's only difference from the direct compile.
+pub(crate) fn frontend_source_location_flags(input: &CSourceInput) -> Option<[String; 2]> {
     match input {
-        CSourceInput::DeclaredFile { spelled, .. } => {
-            Some(format!("-fmacro-prefix-map=<stdin>={spelled}"))
-        }
+        CSourceInput::DeclaredFile { spelled, .. } => Some([
+            format!("-fmacro-prefix-map=<stdin>={spelled}"),
+            NO_TARGET_PATH_SEPARATOR.to_owned(),
+        ]),
         CSourceInput::AnonymousText | CSourceInput::HistoricalStdin => None,
     }
 }
+
+/// Keeps Clang's `UseTargetPathSeparator` off beside the prefix map.
+pub(crate) const NO_TARGET_PATH_SEPARATOR: &str = "-fno-file-reproducible";
 
 /// One deferred source-location builtin.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -2193,8 +2193,9 @@ impl C11TranslationUnit<'_> {
         }
         // Card CONF-08: a declared file's frontend answers a deferred
         // source-location builtin with its spelled input, not `<stdin>`.
-        if let Some(flag) = source_location::frontend_source_location_flag(&self.input) {
-            command.arg(flag);
+        // Card FIX-WIN-BUILTIN-FILE: with Clang's target path separator off.
+        if let Some(flags) = source_location::frontend_source_location_flags(&self.input) {
+            command.args(flags);
         }
     }
 

@@ -331,4 +331,79 @@ theorem answered_has_no_coordinate (f : Facts) (h : admission f = .answered) :
     f.lineColumnOccurs = false :=
   (answered_requires_every_check f h).2.2.1
 
+/-! ### Card `FIX-WIN-BUILTIN-FILE`: Clang's path processing after the remap
+
+Clang answers both FILE builtins through `Preprocessor::processPathForFileMacro`
+(Clang 21.1.8 `PPMacroExpansion.cpp`): the macro prefix map first, then, when
+`LangOptions::UseTargetPathSeparator` is on, `llvm::sys::path::remove_dots` in
+the target's style, which writes every separator as `\` under a Windows target
+and drops `.` components and doubled separators under a POSIX one.
+`CompilerInvocation.cpp` turns that option on when `-ffile-compilation-dir`,
+`-fmacro-prefix-map` or `-ffile-reproducible` is given and
+`-fno-file-reproducible` is not. CONF-08 gave the frontend the map alone, so
+under a Windows target it answered `src\unit.c` for a spelled `src/unit.c`,
+while the direct compile, given none of those flags (the closed frontend-flag
+vocabulary admits none), answers `src/unit.c`. The gateway now adds
+`-fno-file-reproducible`. The rewrite is a parameter `norm` here: the theorems
+hold for every rewrite, so they cover both targets' styles. -/
+
+/-- `UseTargetPathSeparator`, as `CompilerInvocation.cpp` computes it. -/
+def useTargetPathSeparator (noFileReproducible fileCompilationDir macroPrefixMap
+    fileReproducible : Bool) : Bool :=
+  !noFileReproducible && (fileCompilationDir || macroPrefixMap || fileReproducible)
+
+/-- The direct compile: none of the four flags. -/
+def directUsesTargetSeparator : Bool := useTargetPathSeparator false false false false
+
+/-- The frontend as CONF-08 landed it: the map alone. -/
+def mapAloneUsesTargetSeparator : Bool := useTargetPathSeparator false false true false
+
+/-- The frontend now: the map and `-fno-file-reproducible`. -/
+def gatewayUsesTargetSeparator : Bool := useTargetPathSeparator true false true false
+
+/-- `processPathForFileMacro` after the remap: the target-style rewrite `norm`
+when the option is on, the name unchanged otherwise. -/
+def processPath (useTarget : Bool) (norm : Path → Path) (p : Path) : Path :=
+  if useTarget then norm p else p
+
+theorem direct_keeps_the_presumed_name : directUsesTargetSeparator = false := by decide
+
+theorem the_map_alone_turns_the_rewrite_on : mapAloneUsesTargetSeparator = true := by decide
+
+theorem the_gateway_keeps_the_rewrite_off : gatewayUsesTargetSeparator = false := by decide
+
+/-- `-fno-file-reproducible` turns the rewrite off whatever else is given. -/
+theorem no_file_reproducible_wins (a b c : Bool) :
+    useTargetPathSeparator true a b c = false := by
+  simp [useTargetPathSeparator]
+
+/-- **Every answered occurrence is answered as the direct compile answers it,
+after Clang's path processing**, for every target-style rewrite: the gateway's
+frontend and the direct compile both leave the name unprocessed. -/
+theorem processed_answered_agrees_with_direct (norm : Path → Path) (spelled : Path)
+    (occurrences : List Occurrence)
+    (h : admission (declaredFacts spelled occurrences) = .answered) :
+    ∀ o ∈ occurrences,
+      processPath gatewayUsesTargetSeparator norm (mappedAnswer spelled o.builtin)
+        = processPath directUsesTargetSeparator norm (directAnswer o) := by
+  intro o mem
+  simp only [processPath, the_gateway_keeps_the_rewrite_off,
+    direct_keeps_the_presumed_name]
+  exact answered_agrees_with_direct spelled occurrences h o mem
+
+/-- POSIX `remove_dots` on components: `.` components are dropped. -/
+def posixRemoveDots (p : Path) : Path := p.filter (· ≠ ".")
+
+/-- The measured POSIX witness (Clang 21.1.8): spelled `./src/unit.c`. -/
+def dotSpelled : Path := [".", "src", "unit.c"]
+
+/-- **Why the map alone was unsound**: with the rewrite on, the frontend
+answered `src/unit.c` where the direct compile answers `./src/unit.c`. -/
+theorem the_map_alone_disagrees_with_direct :
+    processPath mapAloneUsesTargetSeparator posixRemoveDots (mappedAnswer dotSpelled .file)
+      ≠ processPath directUsesTargetSeparator posixRemoveDots
+          (directAnswer ⟨.file, dotSpelled⟩) := by
+  simp [processPath, the_map_alone_turns_the_rewrite_on, direct_keeps_the_presumed_name,
+    mapped_answer_is_spelled, directAnswer, posixRemoveDots, dotSpelled]
+
 end QCore.SourceLocationBuiltins
