@@ -248,4 +248,44 @@ corpus and lock tests are the check.
 
 ## Gate
 
-See the table below (filled in after the scoped gate on the committed tip).
+The scoped card gate is `sh private/toolchain/env.sh python3 scripts/gate_scope.py --base ee7b6e8ae`
+on tip `549178863`, with logs in `private/gate/` (`gate.json`). It exited 1
+(`GATE_EXIT=1`). Every step passed except the rust suite, whose failures all
+pre-date this card.
+
+| step | exit | counts |
+|---|---|---|
+| submodules | 0 | 1 submodule |
+| fmt | 0 | |
+| clippy (Linux, workspace) | 0 | |
+| Lean (`gate_lean.py`, `QCore.SourceLocationBuiltins` and its vectors) | 0 | 1 audit |
+| Python suite | 0 | 938 tests |
+| rust suite (`run_test_binaries.py`) | 101 | 829 units, 11,798 passed, 53 failed, 27 ignored, 152 filtered |
+| `reevaluation_probe` | 0 | |
+| `reevaluation_followup` | 0 | |
+
+**The 53 rust failures are pre-existing on main.** They come from 29 units:
+the `qcore-c-gateway` lib and 28 of its integration tests, with 50 distinct
+test names. One example is `alias_aggregate::releasing_the_aggregate_never_discharges_its_opaque_member`,
+which gets `Unknown` where `Unsafe` is expected, on a "sub-field custody is
+unmodeled" diagnostic. With the base revision's `crates/qcore-c-gateway/src`
+and `tests` checked out in this worktree, the same 29 units
+(`cargo test -p qcore-c-gateway --no-fail-fast --lib --test …`,
+`private/basefail.log`) fail exactly the same 50 test names, compared with
+`diff`. The sources were then restored to the tip. No failing test is a
+`source_location` test. The likely origin is base commit `ee7b6e8ae` ("restrict body
+refutations to declared contracts only"), which this card does not touch.
+This is recorded for the integrator, not repaired here.
+
+Also run:
+
+| check | exit | counts or log |
+|---|---|---|
+| `cargo test -p qcore-c-gateway --lib source_location` (host Clang 21.1.8) | 0 | 25 passed |
+| the same with `QCORE_CLANG` adding `--target=x86_64-pc-windows-msvc` | 0 | 25 passed |
+| `cargo test -p qcore-audit --test compile_options --test configured_cli` | 0 | 12 + 20 passed |
+| Windows-target Clippy (`qcore-c-gateway`, `qcore-audit`, all targets) | 0 | `private/clippy-win.log` |
+| `check_lean_audits.py` | 0 | 711 audits, `private/lean-audits.log` |
+| `gen_decision_vectors.py --check`, `gen_rule_docs.py --check` | 0 | 70 vector files; 326 rule files |
+| LLP64 fixture scan over the changed files | 0 | 0 counted |
+| `apply_amendments.py --check`, `check_report_hygiene.py` | 0 | |
