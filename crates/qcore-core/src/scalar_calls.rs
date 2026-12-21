@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! Scalar calls with explicit std.io printing: total type checking, acyclic calls, bounded closed execution.
+//! Scalar calls with explicit std.io printing: total type checking, bounded closed execution.
 //! Checked arithmetic has no wraparound or C undefined-behavior interpretation.
 //!
 //! Card `W48-QR-SCALAR-TYPES` widens the route's `i32` to the fixed-width table
@@ -39,6 +39,17 @@
 //! inferred: a function that compares floats, or calls one that does, declares
 //! them, and the derived row must be admitted by the declared one. Integer and
 //! `bool` comparisons stay ungated.
+//!
+//! Card `CONF-18` admits **recursion** (a function in a cycle of the call
+//! graph, itself included) under the route's budget rule: the module's only
+//! execution is its closed entry run, which the evaluator completes within
+//! [`MAX_DEPTH`] nested calls, [`MAX_CALLS`] invocations and [`MAX_STEPS`]
+//! evaluated expressions or refuses, and every recursive function must be
+//! invoked by that run ([`recursion_decision`]). A library module publishes no
+//! closed run, so a recursive function there still refuses. The effect rows
+//! close over each recursive component as a unit (every member derives what
+//! the component derives), and a post-check verifies that closure on every
+//! call edge (Lean `QCore.ScalarCallRecursion`).
 pub use crate::scalar_types::ArithmeticError;
 pub use crate::scalar_types::FloatEffect;
 use crate::scalar_types::{self as st, Cmp, RecordedTarget, ScalarType};
@@ -52,6 +63,10 @@ pub const MAX_FUNCTIONS: usize = 256;
 pub const MAX_DEPTH: usize = 64;
 pub const MAX_NODES: usize = 16384;
 pub const MAX_STEPS: usize = 100000;
+/// The most invocations one closed run makes (card `CONF-18`): a `match` or
+/// zero-argument call evaluates no expression of its own, so the step bound
+/// alone does not bound a recursive call tree.
+pub const MAX_CALLS: usize = 100000;
 
 /// A parameter, local, result or expression type: a scalar of the table,
 /// `unit`, which has no value, or — card `W48-QR-USABLE-RECORDS` — a record
@@ -184,6 +199,12 @@ pub enum Statement {
     Line(Line, Expr),
     /// `flush;`
     Flush,
+    /// `NAME.F1.….Fn = EXPR;` (card `CONF-18`, tracker
+    /// `W48-QR-SCALAR-CALLS-FIELD-WRITE`): a write of one scalar field of the
+    /// record local at the slot, at a path of field names. The record is the
+    /// function's own by-value copy, so the write is seen by this frame's later
+    /// reads only; it derives `mut`.
+    Write(usize, Vec<String>, Expr),
 }
 /// What `raise` raises (card `W48-QR-SCALAR-TYPES-R2`): the error an
 /// enclosing `Result::Err { error: NAME }` arm bound (its error slot), or an
@@ -237,6 +258,9 @@ pub struct Function {
     /// The comparison effects the declared row lists (card
     /// `W48-QR-FLOATING-POINT`). Empty for an absent row: never inferred.
     pub float_effects: BTreeSet<FloatEffect>,
+    /// Whether an explicit row lists `mut` (card `CONF-18`). With no row
+    /// (`declared_io == None`) `mut` is inferred, as `io` is.
+    pub declares_mut: bool,
     pub parameters: Vec<Type>,
     pub result: Type,
     pub body: Block,
@@ -370,6 +394,10 @@ pub enum TStatement {
     Print(TExpr),
     Line(Line, TExpr),
     Flush,
+    /// A field write (card `CONF-18`): the record local's slot, the declared
+    /// field indices of a path to a scalar field, and the value at that
+    /// field's type.
+    Write(usize, Vec<usize>, TExpr),
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TMatch {
@@ -421,7 +449,62 @@ pub struct Checked {
     float_effects: Vec<BTreeSet<FloatEffect>>,
     /// Whether any type of the program is `f32` or `f64`.
     uses_floats: bool,
+    /// The functions in a cycle of the call graph (card `CONF-18`).
+    recursive: BTreeSet<usize>,
+    /// The functions whose body writes a record field, or that call one
+    /// (card `CONF-18`): those whose derived row holds `mut`.
+    mut_functions: BTreeSet<usize>,
 }
+
+/// What the budget rule decides for a module (card `CONF-18`; Lean
+/// `QCore.ScalarCallRecursion.recursionDecision`, bound by decision vectors).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RecursionDecision {
+    Admitted,
+    /// A library module with a recursive function: no closed run bounds it.
+    RefuseLibrary,
+    /// The closed run refused (a bound, or a fault where none is permitted).
+    RefuseRun,
+    /// A recursive function the closed run never invoked.
+    RefuseUnreached,
+}
+/// **The budget rule** (card `CONF-18`). `recursive`: the module has a function
+/// in a cycle of its call graph. `executable`: it publishes a closed entry
+/// run. `run_completed`: that run finished within [`MAX_DEPTH`],
+/// [`MAX_CALLS`] and [`MAX_STEPS`] without a refusal. `every_recursive_reached`:
+/// the run invoked every recursive function. A library module's run fields
+/// are not read.
+#[must_use]
+pub fn recursion_decision(
+    recursive: bool,
+    executable: bool,
+    run_completed: bool,
+    every_recursive_reached: bool,
+) -> RecursionDecision {
+    if !executable {
+        return if recursive {
+            RecursionDecision::RefuseLibrary
+        } else {
+            RecursionDecision::Admitted
+        };
+    }
+    if !run_completed {
+        return RecursionDecision::RefuseRun;
+    }
+    if recursive && !every_recursive_reached {
+        return RecursionDecision::RefuseUnreached;
+    }
+    RecursionDecision::Admitted
+}
+/// Whether a function's row admits the `mut` its derived row requires (card
+/// `CONF-18`; Lean `QCore.ScalarCallsFieldWrite.mutRowAdmitted`, bound by
+/// decision vectors): an absent row infers it, an explicit row must list it.
+#[must_use]
+pub fn mut_row_admitted(row_present: bool, declares_mut: bool, required: bool) -> bool {
+    !row_present || declares_mut || !required
+}
+const LIBRARY_RECURSION: &str = "this function is recursive, and recursion on this route is bounded only by a closed entry run (call depth 64, 100000 calls, 100000 steps); a library module publishes no closed run, so its recursion has no checked bound";
+const UNREACHED_RECURSION: &str = "this function is recursive and the closed entry run never invokes it, so no run bounds its recursion; recursion on this route is admitted only under the closed run's call-depth, call-count and step budget";
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Observation {
     /// The result when it is an `i32`.
@@ -439,6 +522,20 @@ pub struct Observation {
 struct Output {
     stdout: Vec<i32>,
     lines: Vec<ObservedLine>,
+    /// Invocations made so far, bounded by [`MAX_CALLS`] (card `CONF-18`).
+    calls: usize,
+    /// Every function the run invoked (card `CONF-18`).
+    invoked: BTreeSet<usize>,
+}
+impl Output {
+    fn new() -> Self {
+        Self {
+            stdout: Vec::new(),
+            lines: Vec::new(),
+            calls: 0,
+            invoked: BTreeSet::new(),
+        }
+    }
 }
 /// How one invocation ended: with its value, or with the typed error.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -506,6 +603,10 @@ impl Checked {
     pub fn io_functions(&self) -> &BTreeSet<usize> {
         &self.io_functions
     }
+    /// The functions whose derived row holds `mut` (card `CONF-18`).
+    pub fn mut_functions(&self) -> &BTreeSet<usize> {
+        &self.mut_functions
+    }
     /// The comparison effects function `id` derives: its own float
     /// comparisons and its callees', transitively (card
     /// `W48-QR-FLOATING-POINT`). Each is admitted by its declared row.
@@ -525,11 +626,60 @@ impl Checked {
     }
     /// One closed invocation with arguments at their own types.
     pub fn observe_values(&self, entry: usize, arguments: &[i128]) -> Result<Observation, Refusal> {
-        let mut budget = MAX_STEPS;
-        let mut out = Output {
-            stdout: Vec::new(),
-            lines: Vec::new(),
+        self.observe_tracked(entry, arguments)
+            .map(|(observation, _)| observation)
+    }
+    /// The functions in a cycle of the call graph, a self-call included
+    /// (card `CONF-18`). Empty for every acyclic module.
+    pub fn recursive(&self) -> &BTreeSet<usize> {
+        &self.recursive
+    }
+    /// **The budget rule** (card `CONF-18`): the closed run of a zero-argument
+    /// `entry`, admitted only when it completes within the route's bounds and
+    /// invokes every recursive function of the module. It is the observation
+    /// an executable module publishes and the run its emitted C repeats.
+    pub fn observe_admitted(&self, entry: usize) -> Result<Observation, Refusal> {
+        let run = self.observe_tracked(entry, &[]);
+        let unreached = match &run {
+            Ok((_, invoked)) => self
+                .recursive
+                .iter()
+                .copied()
+                .find(|id| !invoked.contains(id)),
+            Err(_) => None,
         };
+        match recursion_decision(
+            !self.recursive.is_empty(),
+            true,
+            run.is_ok(),
+            unreached.is_none(),
+        ) {
+            RecursionDecision::Admitted => run.map(|(observation, _)| observation),
+            RecursionDecision::RefuseRun => run.map(|(observation, _)| observation),
+            RecursionDecision::RefuseUnreached => {
+                Err(bad(unreached.unwrap_or(entry), UNREACHED_RECURSION))
+            }
+            RecursionDecision::RefuseLibrary => Err(bad(entry, LIBRARY_RECURSION)),
+        }
+    }
+    /// A library module's half of the budget rule (card `CONF-18`): it
+    /// publishes no closed run, so no recursive function is bounded.
+    pub fn admit_library(&self) -> Result<(), Refusal> {
+        match recursion_decision(!self.recursive.is_empty(), false, false, false) {
+            RecursionDecision::Admitted => Ok(()),
+            _ => Err(bad(
+                self.recursive.first().copied().unwrap_or(0),
+                LIBRARY_RECURSION,
+            )),
+        }
+    }
+    fn observe_tracked(
+        &self,
+        entry: usize,
+        arguments: &[i128],
+    ) -> Result<(Observation, BTreeSet<usize>), Refusal> {
+        let mut budget = MAX_STEPS;
+        let mut out = Output::new();
         let arguments = arguments
             .iter()
             .map(|a| Arg::Scalar(*a))
@@ -541,25 +691,25 @@ impl Checked {
             Outcome::Raised(error) => (None, Some(error)),
             Outcome::Record(_) => (None, None),
         };
-        Ok(Observation {
-            value: result
-                .filter(|_| f.result == Type::I32)
-                .and_then(|v| i32::try_from(v).ok()),
-            stdout: out.stdout,
-            lines: out.lines,
-            result,
-            error,
-        })
+        Ok((
+            Observation {
+                value: result
+                    .filter(|_| f.result == Type::I32)
+                    .and_then(|v| i32::try_from(v).ok()),
+                stdout: out.stdout,
+                lines: out.lines,
+                result,
+                error,
+            },
+            out.invoked,
+        ))
     }
     /// One invocation of function `id`: its value, or the `ArithmeticError`
     /// it raised. A raise out of a function whose row does not permit one is
     /// a refusal (the checker admits none; this is the fail-closed backstop).
     pub fn invoke(&self, id: usize, arguments: &[i128]) -> Result<Outcome, Refusal> {
         let mut budget = MAX_STEPS;
-        let mut out = Output {
-            stdout: Vec::new(),
-            lines: Vec::new(),
-        };
+        let mut out = Output::new();
         let arguments = arguments
             .iter()
             .map(|a| Arg::Scalar(*a))
@@ -577,6 +727,11 @@ impl Checked {
         if depth > MAX_DEPTH {
             return Err(bad(id, "scalar call depth exceeded"));
         }
+        out.calls += 1;
+        if out.calls > MAX_CALLS {
+            return Err(bad(id, "scalar call count bound exceeded"));
+        }
+        out.invoked.insert(id);
         let f = self
             .typed
             .get(id)
@@ -758,6 +913,35 @@ impl Checked {
                     .push(crate::std_io::rendered_text_line(line.level(), &body));
             }
             TStatement::Flush => {}
+            // Card `CONF-18`: the value at the field's type replaces the one
+            // leaf the path names; every other leaf keeps its value.
+            TStatement::Write(slot, path, e) => {
+                let v = self
+                    .eval(id, e, frame, budget, out, depth)?
+                    .ok_or_else(|| bad(id, "a field write requires a scalar"))?;
+                let Some(Type::Record(record)) = self.typed[id].locals.get(*slot).copied() else {
+                    return Err(Stop::Refused(bad(id, "a field write of a non-record")));
+                };
+                let (start, width, ty) = self
+                    .program
+                    .field_slice(record, path)
+                    .ok_or_else(|| bad(id, "an undeclared field path"))?;
+                let fits = width == 1
+                    && ty
+                        .scalar()
+                        .is_some_and(|scalar| scalar.contains(v, self.target.as_ref()));
+                if !fits {
+                    return Err(Stop::Refused(bad(
+                        id,
+                        "a field write's value is not a value of the field's type",
+                    )));
+                }
+                *frame
+                    .records
+                    .get_mut(*slot)
+                    .and_then(|leaves| leaves.get_mut(start))
+                    .ok_or_else(|| bad(id, "a field path outside its record"))? = v;
+            }
         }
         Ok(())
     }
@@ -1504,7 +1688,8 @@ fn block_uses_target(b: &TBlock) -> bool {
         TStatement::Let(_, e)
         | TStatement::Evaluate(e)
         | TStatement::Print(e)
-        | TStatement::Line(_, e) => expr_uses_target(e),
+        | TStatement::Line(_, e)
+        | TStatement::Write(_, _, e) => expr_uses_target(e),
         TStatement::Flush => false,
     }) || match &b.end {
         TEnd::Return(e) => e.as_ref().is_some_and(expr_uses_target),
@@ -1533,7 +1718,8 @@ fn block_uses_float(b: &TBlock) -> bool {
         TStatement::Let(_, e)
         | TStatement::Evaluate(e)
         | TStatement::Print(e)
-        | TStatement::Line(_, e) => expr_uses_float(e),
+        | TStatement::Line(_, e)
+        | TStatement::Write(_, _, e) => expr_uses_float(e),
         TStatement::Flush => false,
     }) || match &b.end {
         TEnd::Return(e) => e.as_ref().is_some_and(expr_uses_float),
@@ -1561,6 +1747,8 @@ struct FunctionCheck<'a> {
     nodes: &'a mut usize,
     widened: &'a mut bool,
     io: bool,
+    /// Whether this function's own body writes a record field (card `CONF-18`).
+    writes: bool,
     builtin_print: bool,
     /// The comparison effects this function's own float comparisons use.
     used_effects: BTreeSet<FloatEffect>,
@@ -1652,6 +1840,34 @@ impl FunctionCheck<'_> {
                 *self.widened = true;
                 self.io = true;
                 TStatement::Flush
+            }
+            // Card `CONF-18`: a write of one scalar field of a record local, at
+            // the field's type. A whole sub-record write stays
+            // `W48-QR-RECORD-FIELD-WHOLE-WRITE`.
+            Statement::Write(slot, names, e) => {
+                let Some(Type::Record(record)) = self.locals.get(*slot).copied() else {
+                    return Err(bad(
+                        id,
+                        "a field write names a record local; this name is not one",
+                    ));
+                };
+                let path = self.elab().path(record, names)?;
+                let ty = self.elab().field_type(record, &path)?;
+                if ty.record().is_some() {
+                    return Err(bad(
+                        id,
+                        "a field write replaces one scalar field; a whole record field is `W48-QR-RECORD-FIELD-WHOLE-WRITE` — write its scalar fields one by one",
+                    ));
+                }
+                if let Some(found) = self.elab().synth(e, 0)?
+                    && found != ty
+                {
+                    return Err(self.elab().mismatch(ty, found));
+                }
+                let e = self.elab().elab(e, ty, 0)?;
+                *self.widened = true;
+                self.writes = true;
+                TStatement::Write(*slot, path, e)
             }
         })
     }
@@ -1764,6 +1980,7 @@ pub fn check_for_target(
     check_records(&program, target)?;
     let mut graph = Vec::new();
     let mut io_functions = BTreeSet::new();
+    let mut mut_functions = BTreeSet::new();
     let mut nodes = 0;
     let mut widened = false;
     let mut builtin_print = None;
@@ -1817,6 +2034,7 @@ pub fn check_for_target(
             nodes: &mut nodes,
             widened: &mut widened,
             io: false,
+            writes: false,
             builtin_print: false,
             used_effects: BTreeSet::new(),
         };
@@ -1826,6 +2044,7 @@ pub fn check_for_target(
             error_slots,
             edges,
             io,
+            writes,
             builtin_print: printed,
             used_effects,
             ..
@@ -1833,6 +2052,9 @@ pub fn check_for_target(
         float_effects.push(used_effects);
         if io {
             io_functions.insert(id);
+        }
+        if writes {
+            mut_functions.insert(id);
         }
         if printed {
             builtin_print.get_or_insert(id);
@@ -1853,6 +2075,31 @@ pub fn check_for_target(
             "the builtin `print(EXPR);` is the i32-only form; a module using a fixed-width type, a comparison, a conversion or a `std.io` line statement renders through `print dec|hex X;` instead",
         ));
     }
+    // Card `CONF-18`: the call graph may be cyclic. Each recursive component
+    // collapses to its least member, so the depth bound and the effect order
+    // below read the acyclic condensation; on an acyclic module that is the
+    // graph itself, and both run exactly as they did before.
+    let components = components(&graph);
+    let mut representative = vec![0; graph.len()];
+    for component in &components {
+        for member in component {
+            representative[*member] = component[0];
+        }
+    }
+    let mut reduced = vec![BTreeSet::new(); graph.len()];
+    for (id, callees) in graph.iter().enumerate() {
+        for callee in callees {
+            if representative[*callee] != representative[id] {
+                reduced[representative[id]].insert(representative[*callee]);
+            }
+        }
+    }
+    let recursive = components
+        .iter()
+        .filter(|component| component.len() > 1 || graph[component[0]].contains(&component[0]))
+        .flatten()
+        .copied()
+        .collect::<BTreeSet<_>>();
     fn visit(
         id: usize,
         g: &[BTreeSet<usize>],
@@ -1863,7 +2110,8 @@ pub fn check_for_target(
             return Ok(d);
         }
         if !active.insert(id) {
-            return Err(bad(id, "recursive scalar calls are unsupported"));
+            // The condensation is acyclic; this is the fail-closed backstop.
+            return Err(bad(id, "the call graph's condensation has a cycle"));
         }
         if active.len() > MAX_DEPTH {
             return Err(bad(id, "scalar call depth exceeded"));
@@ -1880,43 +2128,93 @@ pub fn check_for_target(
         Ok(depth)
     }
     let mut done = vec![None; graph.len()];
-    for id in 0..graph.len() {
-        visit(id, &graph, &mut BTreeSet::new(), &mut done)?;
+    for rep in representative.iter().copied() {
+        visit(rep, &reduced, &mut BTreeSet::new(), &mut done)?;
     }
-    let mut order = (0..graph.len()).collect::<Vec<_>>();
-    order.sort_by_key(|id| done[*id]);
-    for id in order {
-        if graph[id].iter().any(|callee| io_functions.contains(callee)) {
-            io_functions.insert(id);
+    let mut order = components.clone();
+    order.sort_by_key(|component| (done[component[0]], component[0]));
+    for component in order {
+        // A recursive component derives, as a unit, its members' own effects
+        // and every effect of a callee outside it (card `CONF-18`).
+        let inside = |id: &usize| component.contains(id);
+        if component.iter().any(|id| {
+            graph[*id]
+                .iter()
+                .any(|callee| io_functions.contains(callee))
+        }) {
+            io_functions.extend(component.iter().copied());
         }
-        // Card `W48-QR-FLOATING-POINT`: the comparison effects propagate like
-        // `io`, but are never inferred: the derived row — this function's own
-        // float comparisons (checked against its row while typed) and every
-        // callee's derived row — must be admitted by the declared row.
-        // Callees are earlier in `order`, so their rows are final here.
-        for callee in &graph[id] {
-            let derived = float_effects[*callee].clone();
-            for effect in derived {
-                if !program.functions[id].float_effects.contains(&effect) {
-                    return Err(bad(
-                        id,
-                        &format!(
-                            "this function calls a function whose float comparisons derive `{}`, and its own row does not declare it; a caller declares every comparison effect its callees derive (`effects {{ {} }}`), since `{}` is never inferred",
-                            effect.name(),
-                            effect.name(),
-                            effect.name()
-                        ),
-                    ));
-                }
-                float_effects[id].insert(effect);
+        // `mut` propagates as `io` does (card `CONF-18`).
+        if component.iter().any(|id| {
+            graph[*id]
+                .iter()
+                .any(|callee| mut_functions.contains(callee))
+        }) {
+            mut_functions.extend(component.iter().copied());
+        }
+        let mut unit = BTreeSet::new();
+        for member in &component {
+            unit.extend(float_effects[*member].iter().copied());
+            for callee in graph[*member].iter().filter(|callee| !inside(callee)) {
+                unit.extend(float_effects[*callee].iter().copied());
             }
         }
-        if program.functions[id].declared_io == Some(false) && io_functions.contains(&id) {
-            return Err(bad(
-                id,
-                "io effect required by print or a source callee is not permitted",
-            ));
+        for id in component.iter().copied() {
+            // Card `W48-QR-FLOATING-POINT`: the comparison effects propagate
+            // like `io`, but are never inferred: the derived row — this
+            // function's own float comparisons (checked against its row while
+            // typed) and every callee's derived row — must be admitted by the
+            // declared row. Callees outside the component are earlier in
+            // `order`, so their rows are final here; a callee inside it
+            // derives the component's.
+            for callee in &graph[id] {
+                let derived = if inside(callee) {
+                    unit.clone()
+                } else {
+                    float_effects[*callee].clone()
+                };
+                for effect in derived {
+                    if !program.functions[id].float_effects.contains(&effect) {
+                        return Err(bad(
+                            id,
+                            &format!(
+                                "this function calls a function whose float comparisons derive `{}`, and its own row does not declare it; a caller declares every comparison effect its callees derive (`effects {{ {} }}`), since `{}` is never inferred",
+                                effect.name(),
+                                effect.name(),
+                                effect.name()
+                            ),
+                        ));
+                    }
+                    float_effects[id].insert(effect);
+                }
+            }
+            if program.functions[id].declared_io == Some(false) && io_functions.contains(&id) {
+                return Err(bad(
+                    id,
+                    "io effect required by print or a source callee is not permitted",
+                ));
+            }
+            if !mut_row_admitted(
+                program.functions[id].declared_io.is_some(),
+                program.functions[id].declares_mut,
+                mut_functions.contains(&id),
+            ) {
+                return Err(bad(
+                    id,
+                    "a field write, here or in a source callee, derives `mut`, and this function's explicit effect row does not declare it; list `mut` in the row or omit the row to infer it",
+                ));
+            }
         }
+    }
+    // Card `CONF-18`: the derived rows are closed under every call edge (Lean
+    // `QCore.ScalarCallRecursion.closedCheck_sound`); a failure is a refusal.
+    if !effects_closed(&graph, &io_functions, &float_effects)
+        || !effects_closed(&graph, &mut_functions, &float_effects)
+    {
+        return Err(bad(
+            0,
+            "the derived effect rows are not closed under the call graph",
+        ));
     }
     let uses_target = typed.iter().any(|f| {
         f.locals.iter().chain([&f.result]).any(|ty| {
@@ -1942,6 +2240,87 @@ pub fn check_for_target(
         widened,
         float_effects,
         uses_floats,
+        recursive,
+        mut_functions,
+    })
+}
+
+/// The strongly connected components of a call graph (Tarjan), each sorted
+/// ascending, callees' components before their callers' (card `CONF-18`).
+fn components(graph: &[BTreeSet<usize>]) -> Vec<Vec<usize>> {
+    struct Tarjan<'a> {
+        graph: &'a [BTreeSet<usize>],
+        next: usize,
+        index: Vec<Option<usize>>,
+        low: Vec<usize>,
+        stack: Vec<usize>,
+        on_stack: Vec<bool>,
+        out: Vec<Vec<usize>>,
+    }
+    impl Tarjan<'_> {
+        fn visit(&mut self, v: usize) {
+            self.index[v] = Some(self.next);
+            self.low[v] = self.next;
+            self.next += 1;
+            self.stack.push(v);
+            self.on_stack[v] = true;
+            for w in self.graph[v].iter().copied() {
+                match self.index[w] {
+                    None => {
+                        self.visit(w);
+                        self.low[v] = self.low[v].min(self.low[w]);
+                    }
+                    Some(index) if self.on_stack[w] => {
+                        self.low[v] = self.low[v].min(index);
+                    }
+                    Some(_) => {}
+                }
+            }
+            if Some(self.low[v]) == self.index[v] {
+                let mut component = Vec::new();
+                while let Some(w) = self.stack.pop() {
+                    self.on_stack[w] = false;
+                    component.push(w);
+                    if w == v {
+                        break;
+                    }
+                }
+                component.sort_unstable();
+                self.out.push(component);
+            }
+        }
+    }
+    let mut tarjan = Tarjan {
+        graph,
+        next: 0,
+        index: vec![None; graph.len()],
+        low: vec![0; graph.len()],
+        stack: Vec::new(),
+        on_stack: vec![false; graph.len()],
+        out: Vec::new(),
+    };
+    for v in 0..graph.len() {
+        if tarjan.index[v].is_none() {
+            tarjan.visit(v);
+        }
+    }
+    tarjan.out
+}
+
+/// Whether the derived rows are closed under every call edge: a caller of a
+/// function that requires `io` requires it, and a caller derives every
+/// comparison effect its callee derives (card `CONF-18`; Lean
+/// `QCore.ScalarCallRecursion.closedCheck`).
+fn effects_closed(
+    graph: &[BTreeSet<usize>],
+    io: &BTreeSet<usize>,
+    float_effects: &[BTreeSet<FloatEffect>],
+) -> bool {
+    graph.iter().enumerate().all(|(caller, callees)| {
+        callees.iter().all(|callee| {
+            (!io.contains(callee) || io.contains(&caller))
+                && float_effects[*callee].is_subset(&float_effects[caller])
+        })
     })
 }
 

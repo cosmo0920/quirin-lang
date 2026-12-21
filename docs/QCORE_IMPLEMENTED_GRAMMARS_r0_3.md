@@ -96,7 +96,7 @@ Bundled semantic capabilities require an explicit, file-local `#import <module>;
 | Section | Profile ID | Required `#import` | Diagnostic band | Summary |
 |---|---|---|---|---|
 | [G02](#g02-source-execution-profile) | `source.exec12` | *(none)* | `Q020`–`Q021`, `Q1xx`–`Q5xx` | Base sequential model (`qcore_acquire`, `qcore_check`, `drop`, `move`, zero-arg calls) |
-| [G02s](#g02s-scalar-functions-and-explicit-output-sourcescalar-callsv1) | `source.scalar-calls.v1` | `std.io` *(for IO)* | `Q020`–`Q021`, `Q028`, `Q030` | Direct acyclic scalar/record functions, checked arithmetic, `ArithmeticError`, `print` |
+| [G02s](#g02s-scalar-functions-and-explicit-output-sourcescalar-callsv1) | `source.scalar-calls.v1` | `std.io` *(for IO)* | `Q020`–`Q021`, `Q028`, `Q030` | Direct scalar/record functions (recursion under the closed-run budget), record field writes, checked arithmetic, `ArithmeticError`, `print` |
 | [G02t](#g02t-fixed-width-scalar-types) | Cross-route scalar tier | *(per route)* | `Q020` *(+ route band)* | Fixed-width integers (`bool`, `i8`..`usize`), `as` casts, `ArithmeticError`, IEEE `f32`/`f64` |
 | [G07.13](#g0713-the-first-source-level-aggregate-sourcerecordv1) | `source.record.v1` | *(none)* | `Q051`–`Q055` / `Q020` / `Q600` | Nominal `type R { ... }` records, nested paths, field writes, owned `bytes`/`Buffer` fields |
 | [G02k-buffer](#g02k-an-owned-byte-buffer-stdbuffer) | `source.buffer.v1` | `std.buffer` | `Q051`–`Q057` | Owned `bytes(N)`, `extent(b)`, indexed loads/stores, copy binds, disjoint `lend(b, lo, hi)` |
@@ -667,7 +667,7 @@ fn main() -> i32 {
 
 ### Purpose and route selection
 
-`source.scalar-calls.v1` compiles direct, acyclic multi-function `.qr` programs over fixed-width scalars, IEEE floats, scalar records, checked arithmetic with optional `ArithmeticError` propagation/recovery, and deterministic standard-output / logger lines.
+`source.scalar-calls.v1` compiles direct multi-function `.qr` programs — recursive ones under the closed-run budget rule (`CONF-18`) — over fixed-width scalars, IEEE floats, scalar records (with field writes), checked arithmetic with optional `ArithmeticError` propagation/recovery, and deterministic standard-output / logger lines.
 
 - **Route selection:** Selected after concurrent, FFI, extern, event, buffer, string, HTTP, and socket routes, and **before** `source.std-io.v1`, whenever:
   1. Retained tokens contain the function-style `print(` form;
@@ -692,6 +692,7 @@ SCALAR     = "bool"
            | "f32" | "f64" ;                                    (* §G02t *)
 
 effect     = "io"
+           | "mut"                                              (* CONF-18 *)
            | "throws", "<", "ArithmeticError", ">"
            | "partial_eq"
            | "partial_ord" ;                                    (* each at most once *)
@@ -706,6 +707,7 @@ VARIANT    = "Overflow" | "DivisionByZero" | "OutOfRange" ;
 
 statement  = "let", NAME, [ ":", ( SCALAR | RECORD ) ], "=", expression, ";"
            | call, [ "?" ], ";"
+           | NAME, ".", NAME, { ".", NAME }, "=", expression, ";"   (* field write, CONF-18 *)
            | "print", "(", expression, ")", ";"                 (* legacy i32-only builtin *)
            | "print", RENDERING, OPERAND, ";"                   (* §G02g reader *)
            | "log", LEVEL, RENDERING, OPERAND, ";"              (* §G02g reader *)
@@ -731,11 +733,13 @@ OPERAND    = [ "-" ], NAT | NAME ;
 ### Semantic side conditions, effects, and bounds
 
 - **Whole-module checking and evaluation order:**
-  - Every function in the module is type-checked, including uncalled helpers and `module library;` definitions. Calls must be direct and the call graph strictly acyclic.
+  - Every function in the module is type-checked, including uncalled helpers and `module library;` definitions. Calls must be direct.
+  - **Recursion (`CONF-18`):** a function in a cycle of the call graph (a self-call included) is admitted under the **budget rule**: the module is executable, its closed entry run completes within the bounds below (nested call depth 64, 100,000 invocations, 100,000 evaluated expressions), and that run invokes every recursive function. The emitted C repeats that closed run. A recursive function in a `module library;` (no closed run) or one the closed run never invokes refuses (`Q020`), as does a run that exceeds a bound. The route's only conditional is a `match` on a call that may raise, so a base case is an `Err` arm. Lean `QCore.ScalarCallRecursion`.
   - Locals are immutable and non-shadowing within a function; initializers resolve before binding the new name. Operands and call arguments evaluate strictly left to right; binary `+`, `-`, `*`, `/`, `%`, and `as` associate left; comparisons (`CMP`) are non-associative.
   - An executable entry takes zero parameters and returns `i32` or `unit`. `unit`-returning calls cannot appear inside value expressions. Library modules check all definitions without publishing a closed observation or standalone `main`.
 - **Effect row inference vs. explicit permissions:**
   - `io` is **inferred** when `effects { ... }` is omitted and the function directly or transitively prints, logs, or flushes; `effects { io }` permits IO, while `effects {}` forbids direct and transitive IO (`Q020`).
+  - `mut` (`CONF-18`) is derived by a record field write and propagates to callers like `io`: inferred when the row is omitted, and an explicit row must list it (`Q020`). Effects close over a recursive component as a unit, and a post-check verifies the closure on every call edge.
   - `throws<ArithmeticError>`, `partial_eq` (float `==`/`!=`), and `partial_ord` (float `<`/`<=`/`>`/`>=`) are **never inferred** (`Q020`). On this route, a caller must also declare every `partial_eq`/`partial_ord` effect its callees derive.
 - **Output forms:**
   - `print(EXPRESSION);` evaluates an `i32` expression and writes decimal digits + `\n` to stdout. It is restricted to pure-`i32` modules and **refuses** (`Q020`) if the module uses any [G02t](#g02t-fixed-width-scalar-types) extension (non-`i32` types, comparisons, `as` conversions, `bool`, floats, or line statements).
@@ -747,7 +751,8 @@ OPERAND    = [ "-" ], NAT | NAME ;
 - **Records across calls (`W48-QR-USABLE-RECORDS`):**
   - Records of scalars (and nested records of scalars) pass and return **by value** (`copy` semantics; emitted as `struct qcore_record_NAME` in topological dependency order). Custody wrappers (`own<R>`, `borrow<R>`, `ptr<const, R>`, `move p`) refuse (`Q020`).
   - Construction supplies every declared field once in any order; `.f1.f2` reads nested fields; arithmetic/comparison/casts/rendering on a whole record refuse (`Q020`).
-  - Records containing an owned `bytes` field (`W48-QR-OWNED-RECORD-ACROSS-CALL`), field mutations (`W48-QR-SCALAR-CALLS-FIELD-WRITE`), and record return types on functions declaring `throws<ArithmeticError>` (`W48-QR-RECORD-THROWS-RESULT`) refuse at `Q020`.
+  - **Field writes (`CONF-18`):** `NAME.F1.….Fn = EXPR;` replaces one scalar field of a record local (a parameter's copy included) with `EXPR` checked at the field's type; later reads in the same frame observe it, and a caller's record is unchanged by a callee's write (by-value copy). Emitted as `vSLOT.f_F1.….f_Fn = VALUE;`. Lean `QCore.ScalarCallsFieldWrite`.
+  - Records containing an owned `bytes` field (`W48-QR-OWNED-RECORD-ACROSS-CALL`), a write of a whole record field (`W48-QR-RECORD-FIELD-WHOLE-WRITE`), and record return types on functions declaring `throws<ArithmeticError>` (`W48-QR-RECORD-THROWS-RESULT`) refuse at `Q020`.
 
 | Compiler / Evaluator Bound | Maximum |
 |---|---|
@@ -756,6 +761,7 @@ OPERAND    = [ "-" ], NAT | NAME ;
 | IR expression nodes per module | 16,384 |
 | Lexical tokens per function | 16,384 |
 | Closed-entry evaluated expression steps | 100,000 |
+| Closed-entry invocations (`CONF-18`) | 100,000 |
 
 ### Examples
 
@@ -790,7 +796,7 @@ fn main() -> i32 effects { io } {
 
 ### Implementation & Provenance
 
-- **Cards:** `SOURCE-SCALAR-CALLS-V1`, `W48-QR-SCALAR-TYPES`, `W48-QR-SCALAR-TYPES-R2`, `W48-QR-FLOATING-POINT`, `W48-QR-USABLE-RECORDS`.
+- **Cards:** `SOURCE-SCALAR-CALLS-V1`, `W48-QR-SCALAR-TYPES`, `W48-QR-SCALAR-TYPES-R2`, `W48-QR-FLOATING-POINT`, `W48-QR-USABLE-RECORDS`, `CONF-18` ([recursion and field writes](reports/conf-18-conf-scalar-call-recursion/README.md)).
 - **Implementation:** `crates/qcore-frontend/src/source_scalar_calls.rs`.
 - **Report:** [Implementation and evidence](reports/source-scalar-calls-v1/README.md).
 
@@ -916,7 +922,7 @@ Records are supported across three `.qr` execution families (plus C layout impor
 | Admitting route | Allowed field types | Supported operations | Route selection & custody notes |
 |---|---|---|---|
 | **`source.buffer.v1`** ([G02k-buffer](#g02k-an-owned-byte-buffer-stdbuffer)) | Any [G02t](#g02t-fixed-width-scalar-types) `SCALAR` (`bool`, ints, `f32`/`f64`), `"bytes"`, or another declared `RECORD` | Construction, `.path` scalar read or owned-`bytes` partial move out, `.path = val` scalar write or hole refill (`mut`), `.path[i]` byte load/store, `extent(r.path)`, `drop r.path;`, `drop r;`, scalar-record copy `let q = r;` | Single-function entry only (`Q051`–`Q057`). Selected for any single-function module declaring `type NAME { ... }` or holding `"bytes"`. |
-| **`source.scalar-calls.v1`** ([G02s](#g02s-scalar-functions-and-explicit-output-sourcescalar-callsv1)) | Any `SCALAR` or scalar-only `RECORD` (`"bytes"` refused at `Q020`) | Construction, `.path` nested field reads, `let` bindings, by-value function parameters and `return` results | Multi-function buffer-free modules (`Q020`). Immutable plain values; field writes and `throws<ArithmeticError>` record returns refuse. |
+| **`source.scalar-calls.v1`** ([G02s](#g02s-scalar-functions-and-explicit-output-sourcescalar-callsv1)) | Any `SCALAR` or scalar-only `RECORD` (`"bytes"` refused at `Q020`) | Construction, `.path` nested field reads, scalar field writes under `mut` (`CONF-18`), `let` bindings, by-value function parameters and `return` results | Multi-function buffer-free modules (`Q020`). Plain by-value records; whole-record field writes and `throws<ArithmeticError>` record returns refuse. |
 | **`source.tasks.*` & `G02j`** ([G02a](#g02a-scoped-copy-task-execution), [G02j](#g02j-composed-scoped-tasks-and-rendered-lines)) | Any `SCALAR`, `own<Buffer[<T>]>`, or declared `RECORD` (`"bytes"` refused at `Q500`) | Construction, `.path` read/move-out, `.path = val` write/refill (`mut`), `let q = r;` (scalar records), `drop r[.path];`, `qcore_buffer_read/write(r.path, ...)`, whole/field `spawn` captures, worker `return [move] r;`, `G02j` `print/log ... r.path;` | Decomposed into depth-first leaf slots (`Q020`, `Q300`, `Q600`, `Q050`). Refused on `source.epoch.tasks.v1` (`Q500`). |
 
 ### Consolidated EBNF
