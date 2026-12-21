@@ -242,6 +242,32 @@ hunks), `compiler/tests/usable_records.rs`, `docs/QCORE_IMPLEMENTED_GRAMMARS_r0_
 (G02s), `docs/QCORE_SPEC_r0_3.md`, and the generated `proof/QCore.lean` and
 `docs/reports/INDEX.md`.
 
+- **F3.** The scoped gate's rust suite fails 53 tests in 29 `qcore-c-gateway`
+  units (for example `const_scalar_cursor`, `neighbours`, `alias_aggregate`).
+  The failing set is identical, unit for unit, to CONF-17's scoped gate on the
+  same base `ee7b6e8ae`. CONF-17 touches neither this card's files nor the
+  gateway's verdict code, so these are base failures. This card changes no
+  gateway code, and every `qcore-compiler` unit passes. Left to the integrator.
+
 ## Gate
 
-Recorded after the scoped gate run (below).
+Scoped card gate: `sh private/toolchain/env.sh python3 scripts/gate_scope.py
+--base ee7b6e8ae --out private/gate` on tip `81b6c6676` (implementation
+`07d4b8d25`). Overall exit 1, from the rust suite's base failures only (F3).
+Logs are under the worktree's `private/gate/`.
+
+| step | exit | counts |
+|---|---|---|
+| submodules | 0 | 1 submodule |
+| fmt | 0 | |
+| clippy (`--all-targets -D warnings`) | 0 | |
+| lean (`check_lean_audits.py`, all) | 0 | 713 audits (base 711, +2) |
+| python (`unittest discover -s scripts/tests`) | 0 | 938 tests |
+| rust-suite (`run_test_binaries.py`) | 101 | 830 units; 11807 passed, 53 failed (all base, F3), 27 ignored |
+| probe reevaluation_probe / reevaluation_followup | 0 / 0 | |
+
+Outside the gate: Windows-target clippy (`--target x86_64-pc-windows-msvc`,
+qcore-core/-frontend/-verification/-compiler, `--all-targets -D warnings`)
+exited 0. `apply_amendments.py --check` exited 0, `check_report_hygiene.py`
+exited 0, and `gen_decision_vectors.py --check` exited 0 (72 files). The
+LLP64 scan exited 1, on F2 only.
