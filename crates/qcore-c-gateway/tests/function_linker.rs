@@ -391,6 +391,106 @@ void totally_unrelated(void) {
 }
 
 #[test]
+fn undeclared_counted_user_function_does_not_trigger_relink_or_refutation_table() {
+    use qcore_c_gateway::function_fragment::extract_prepared_unit;
+    use qcore_c_gateway::legacy_c::{C11TranslationUnit, prepare_translation_unit};
+
+    let scratch = Scratch::new();
+    let store = scratch.store();
+    let mut contracts = malloc_free_contracts();
+    let mut inc_contract = ResourceFunctionContract {
+        parameters: vec![ResourceParameterMode::Borrowed],
+        result: ResourceReturnMode::None,
+        ..ResourceFunctionContract::default()
+    };
+    inc_contract.counted_users.effects.insert(
+        0,
+        qcore_schemas::contract::UserOperation {
+            effect: qcore_schemas::contract::UserEffect::Added,
+            counter: "users".to_owned(),
+        },
+    );
+    contracts.insert_contract("task_users_inc", inc_contract);
+
+    let def_unit = r#"
+struct hs_buf { int users; };
+int hs_buf_acquire(struct hs_buf *b, int fail) {
+    if (!b || fail) {
+        return -1;
+    }
+    b->users++;
+    return 0;
+}
+"#;
+    let caller_unit = r#"
+struct hs_buf { int users; };
+int hs_buf_acquire(struct hs_buf *b, int fail);
+int caller_metrics(struct hs_buf *b) {
+    if (hs_buf_acquire(b, 0) != 0) {
+        return -1;
+    }
+    return 0;
+}
+"#;
+    let r1 = extract_prepared_unit(
+        &store,
+        prepare_translation_unit(&C11TranslationUnit {
+            source: def_unit,
+            ..Default::default()
+        }),
+        "hs.c",
+        "hs-opts",
+        &contracts,
+    )
+    .unwrap();
+    let r2 = extract_prepared_unit(
+        &store,
+        prepare_translation_unit(&C11TranslationUnit {
+            source: caller_unit,
+            ..Default::default()
+        }),
+        "metrics.c",
+        "metrics-opts",
+        &contracts,
+    )
+    .unwrap();
+    let manifests = vec![
+        store.read_manifest(&r1.manifest_id).unwrap(),
+        store.read_manifest(&r2.manifest_id).unwrap(),
+    ];
+    let report = link_audit(
+        &store,
+        &manifests,
+        &contracts,
+        &ExternalLinkPremise::default(),
+    )
+    .unwrap();
+
+    assert!(
+        report.refuted_contracts.is_empty(),
+        "undeclared function must not appear in refuted_contracts: {:?}",
+        report.refuted_contracts
+    );
+    assert!(
+        report.refutation_table.is_empty(),
+        "undeclared function must not populate refutation_table: {:?}",
+        report.refutation_table
+    );
+    assert_eq!(report.stats.relinked_components, 0);
+    assert_eq!(report.stats.relinked_functions, 0);
+    assert_eq!(
+        report.functions["hs.c::hs_buf_acquire"].verdict,
+        Verdict::Unsafe,
+        "diagnostics: {:?}",
+        report.functions["hs.c::hs_buf_acquire"].diagnostics
+    );
+    assert_eq!(
+        report.functions["metrics.c::caller_metrics"].verdict,
+        Verdict::Unknown
+    );
+}
+
+#[test]
 fn incremental_manifest_reuse_and_symbol_level_scc_verdict_caching() {
     let scratch = Scratch::new();
     let store = scratch.store();

@@ -575,3 +575,36 @@ fn the_table_travels_in_the_environment_and_is_digested() {
     );
     assert_ne!(table_digest(&table), table_digest(&RefutationTable::new()));
 }
+
+#[test]
+fn undeclared_function_with_inferred_custody_and_counted_user_violation_is_not_refuted() {
+    // Regression: an undeclared function whose body touches a declared
+    // counted-user field name (`refs`) gets a same-TU inferred custody summary
+    // in `derivation.environment()` and a `CountedUser` diagnostic on its
+    // implicit uncovered exit. Because it has NO declared contract (§C06.4),
+    // it must NOT populate `summary.refutations` (which previously caused
+    // spurious cross-unit surgical relinks and rule-110 full phase-2 reruns).
+    let source = r#"
+int w_undeclared_acquire(struct w_task *t, int fail)
+{
+    if (!t || fail) {
+        return -1;
+    }
+    t->refs++;
+    return 0;
+}
+"#;
+    let summary = analyse(source, "w_undeclared_acquire", &contracts());
+    let row = function(&summary, "w_undeclared_acquire");
+    assert_eq!(
+        row.status,
+        AnalysisStatus::Unsafe,
+        "own body still flags counted_user violation: {:?}",
+        descriptions(row)
+    );
+    assert!(
+        row.refutations.is_empty(),
+        "undeclared function must not enter refutation table: {:?}",
+        row.refutations
+    );
+}

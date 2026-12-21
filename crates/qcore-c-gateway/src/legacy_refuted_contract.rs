@@ -207,15 +207,19 @@ pub(crate) fn hold_call_sites(tokens: &[Token], held: &BTreeSet<String>) -> Opti
 
 /// The declared functions of `scope` whose own bodies refute a counted-user
 /// clause over the settled stream and environment: the unit's own half of
-/// the table.
+/// the table. Only declarations present in `declared` qualify; same-TU W4
+/// inferred summaries in `environment` are not declarations (§C06.4).
 fn local_refutations(
     tokens: &[Token],
     scope: &[String],
+    declared: &ResourceContracts,
     environment: &ResourceContracts,
 ) -> BTreeSet<String> {
     scope
         .iter()
-        .filter(|name| environment.contract(name).is_some())
+        .filter(|name| {
+            declared.functions().contains_key(*name) && environment.contract(name).is_some()
+        })
         .filter(|name| !counted_users::refuted_own_clauses(tokens, name, environment).is_empty())
         .cloned()
         .collect()
@@ -239,6 +243,7 @@ pub(crate) fn settle(
     held.extend(local_refutations(
         settled_tokens,
         scope,
+        contracts,
         first.gate.derivation.environment(),
     ));
     for name in first.gate.agreement.withdrawn_names() {

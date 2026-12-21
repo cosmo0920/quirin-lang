@@ -788,9 +788,13 @@ fn audit_single_component(
             if let Some(contract) = &typed.inferred_summary {
                 validated_summaries.push((planned.qualified_name.clone(), contract.clone()));
             }
-            let fn_refutations: Vec<String> =
-                typed.refutations.iter().map(|r| r.reason.clone()).collect();
-            if !typed.refutations.is_empty() {
+            let is_declared = base_contracts.functions().contains_key(&planned.function);
+            let fn_refutations: Vec<String> = if is_declared {
+                typed.refutations.iter().map(|r| r.reason.clone()).collect()
+            } else {
+                Vec::new()
+            };
+            if is_declared && !typed.refutations.is_empty() {
                 refutations.push((planned.function.clone(), typed.refutations.clone()));
             }
             let verdict_record = LinkedFunctionVerdict {
@@ -898,12 +902,17 @@ fn audit_single_component(
                         validated_summaries
                             .push((planned.qualified_name.clone(), contract.clone()));
                     }
-                    let fn_refutations: Vec<String> = summary
-                        .refutations
-                        .iter()
-                        .map(|r| r.reason.clone())
-                        .collect();
-                    if !summary.refutations.is_empty() {
+                    let is_declared = base_contracts.functions().contains_key(&planned.function);
+                    let fn_refutations: Vec<String> = if is_declared {
+                        summary
+                            .refutations
+                            .iter()
+                            .map(|r| r.reason.clone())
+                            .collect()
+                    } else {
+                        Vec::new()
+                    };
+                    if is_declared && !summary.refutations.is_empty() {
                         let records = summary
                             .refutations
                             .iter()
@@ -1024,7 +1033,7 @@ fn component_cache_key(
             )
         })
         .collect();
-    let encoded = serde_json::to_vec(&(7u32, member_ids, symbol_slice))
+    let encoded = serde_json::to_vec(&(8u32, member_ids, symbol_slice))
         .map_err(|e| format!("component cache key encode: {e}"))?;
     Ok(qcore_schemas::sha256_hex(&encoded))
 }

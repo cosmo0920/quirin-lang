@@ -4062,9 +4062,15 @@ fn analyze_translation_unit_under_holds(
                     summary.status = classify_diagnostics(&summary.diagnostics);
                 }
                 // Card W45-REFUTED-CONTRACT-WITHDRAWAL: what the row records
-                // against its own declaration, for the audit's table.
-                summary.refutations =
-                    refuted_contract::refutations(&summary, derivation.environment());
+                // against its own declaration, for the audit's table. Only
+                // declared contracts in `input` qualify; same-TU W4 inferred
+                // summaries inserted into `derivation.environment()` are not
+                // declarations (contract spec §C06.4).
+                summary.refutations = if input.functions().contains_key(&name) {
+                    refuted_contract::refutations(&summary, derivation.environment())
+                } else {
+                    Vec::new()
+                };
                 // Card VERDICT-CONTRACT-DEPENDENCIES (rule 13g).
                 if !summary.refutations.is_empty() {
                     crate::contract_dependencies::failed(&name, "C06.4-own");
