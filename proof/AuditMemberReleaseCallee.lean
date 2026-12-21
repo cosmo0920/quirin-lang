@@ -34,3 +34,4 @@ for a callee with no body here. Not a proof about the Rust reader. -/
 #print axioms QCore.MemberReleaseCallee.the_wrapper_row_is_reported
 #print axioms QCore.MemberReleaseCallee.the_other_member_row_stays_admitted
 #print axioms QCore.MemberReleaseCallee.the_declared_destructor_stays_admitted
+#print axioms QCore.MemberReleaseCallee.the_withdrawal_never_reaches_an_admitted_place

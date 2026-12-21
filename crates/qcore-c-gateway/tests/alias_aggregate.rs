@@ -113,15 +113,30 @@ fn program(result: &UnrestrictedLegacyResult) -> &LegacyProgramSummary {
     }
 }
 
+/// A raw flat release (`free`, rule 124's raw arm): it releases exactly the
+/// object it is handed and never a member. Declared beside the generic surface
+/// for the raw twin of the plain-destructor row re-pinned by da68f6e89.
+const RAW_FREE: &str = "\
+extern fn free(p: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(p, nonnull);
+    ensures normal resource_return_none();
+};
+";
+
 fn analyze_generic(body: &str, entry: &str) -> UnrestrictedLegacyResult {
-    let source = format!("{DECLARATIONS} {body}");
+    let source = format!("{DECLARATIONS} void free(void *p); {body}");
     analyze_unrestricted_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         entry,
-        &load("alias_aggregate_generic.qcore", GENERIC_CONTRACTS),
+        &load(
+            "alias_aggregate_generic.qcore",
+            &format!("{GENERIC_CONTRACTS}\n{RAW_FREE}"),
+        ),
     )
     .unwrap_or_else(|error| panic!("generic fixture rejected by Clang: {error:?}\n{source}"))
 }
@@ -530,25 +545,32 @@ struct v_box *v_twice(int n) \
 /// Premise **P-B08-SHALLOW** is unchanged for the opaque member: releasing the
 /// aggregate does *not* cascade to what its member links, so the child stays
 /// live and is reported as the residual it is.
+///
+/// Re-pinned by da68f6e89 (rule 124, P-B08-SHALLOW amended for a plain
+/// non-raw destructor): through `v_drop`, which states nothing about its
+/// members, the live linked child is withdrawn (`Unknown`, no leak, never
+/// discharged). Through a raw `free` it is still the reported residual.
 #[test]
 fn releasing_the_aggregate_never_discharges_its_opaque_member() {
     if !clang_available() {
         return;
     }
-    let body = "\
-int v_shallow(int n) \
-{ \
-    struct v_item *it; \
-    struct v_box *b; \
-    it = v_take(n); \
-    if (!it) { return 0; } \
-    b = v_make(n); \
-    if (!b) { v_release(it); return 0; } \
-    b->any = it; \
-    v_drop(b); \
-    return 0; \
-}";
-    let measured = summary_of(body, "v_shallow");
+    let body = |release: &str| {
+        format!(
+            "int v_shallow(int n) {{ struct v_item *it; struct v_box *b; it = v_take(n); \
+             if (!it) {{ return 0; }} b = v_make(n); if (!b) {{ v_release(it); return 0; }} \
+             b->any = it; {release}(b); return 0; }}"
+        )
+    };
+    let plain = summary_of(&body("v_drop"), "v_shallow");
+    assert_eq!(
+        plain.status,
+        AnalysisStatus::Unknown,
+        "a plain destructor withdraws the member's child: {:?}",
+        plain.diagnostics
+    );
+    assert!(leaks(&plain).is_empty(), "{:?}", plain.diagnostics);
+    let measured = summary_of(&body("free"), "v_shallow");
     assert_eq!(
         measured.status,
         AnalysisStatus::Unsafe,

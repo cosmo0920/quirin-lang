@@ -178,15 +178,30 @@ void k_adopt(struct k_item *i); \
 void k_untracked(struct k_box *b); \
 struct k_box *k_pick(struct k_outer *o);";
 
+/// A raw flat release (`free`, rule 124's raw arm): it releases exactly the
+/// object it is handed and never a member. Declared beside the generic surface
+/// for the raw twins of the plain-destructor rows re-pinned by da68f6e89.
+const RAW_FREE: &str = "\
+extern fn free(p: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(p, nonnull);
+    ensures normal resource_return_none();
+};
+";
+
 fn analyze_generic(body: &str, entry: &str) -> UnrestrictedLegacyResult {
-    let source = format!("{DECLARATIONS} {body}");
+    let source = format!("{DECLARATIONS} void free(void *p); {body}");
     analyze_unrestricted_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         entry,
-        &load("o04_b08_generic.qcore", GENERIC_CONTRACTS),
+        &load(
+            "o04_b08_generic.qcore",
+            &format!("{GENERIC_CONTRACTS}\n{RAW_FREE}"),
+        ),
     )
     .unwrap_or_else(|error| panic!("generic fixture rejected by Clang: {error:?}\n{source}"))
 }
@@ -641,29 +656,46 @@ fn a_branch_on_a_never_bound_formals_member_is_admitted_by_reach_gate() {
 /// The admission must never manufacture a discharge: an arm that stores and
 /// then returns without releasing is reported, with a residual naming the
 /// acquisition.
+///
+/// Re-pinned by da68f6e89 (rule 124, P-B08-SHALLOW amended for a plain
+/// non-raw destructor): the final `k_drop(b)` states nothing about `b`'s
+/// members, so the live linked child is withdrawn there (`Unknown`, no leak).
+/// The raw twin, the same body releasing the aggregate through `free`, keeps
+/// the reported leak and its residual.
 #[test]
 fn a_store_never_manufactures_a_discharge() {
     if !clang_available() {
         return;
     }
-    let body = "\
-void k_w(int n) \
-{ \
-    struct k_item *it; \
-    struct k_box *b; \
-    b = k_make(n); \
-    if (!b) { return; } \
-    it = k_take(n); \
-    if (!it) { k_drop(b); return; } \
-    b->item = it; \
-    k_drop(b); \
-}";
-    let measured = summary_of(body, "k_w");
+    let body = |release: &str| {
+        format!(
+            "void k_w(int n) {{ struct k_item *it; struct k_box *b; b = k_make(n); \
+             if (!b) {{ return; }} it = k_take(n); if (!it) {{ k_drop(b); return; }} \
+             b->item = it; {release}(b); }}"
+        )
+    };
+    let plain = summary_of(&body("k_drop"), "k_w");
+    assert_eq!(
+        plain.status,
+        AnalysisStatus::Unknown,
+        "a plain destructor withdraws the linked child (rule 124): {:?}",
+        plain.diagnostics
+    );
+    assert!(leaks(&plain).is_empty(), "{:?}", plain.diagnostics);
+    assert!(
+        !plain
+            .exits
+            .iter()
+            .all(|exit| exit.custody == ExitCustody::Discharged),
+        "the withdrawal never discharges: {:?}",
+        exit_shape(&plain)
+    );
+    let measured = summary_of(&body("free"), "k_w");
     assert_eq!(
         measured.status,
         AnalysisStatus::Unsafe,
         "releasing the aggregate does not discharge its member \
-         (premise P-B08-SHALLOW): {:?}",
+         (premise P-B08-SHALLOW, raw release): {:?}",
         measured.diagnostics
     );
     assert_eq!(leaks(&measured).len(), 1, "{:?}", measured.diagnostics);

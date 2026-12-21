@@ -264,6 +264,9 @@ const CASES: &[(&str, &str, &str)] = &[
          if (flag) { return 0; } obj = adopt(v); if (!obj) { um_value_destroy(v); } \
          return obj; }",
     ),
+    // Re-pinned by da68f6e89 (rule 124, P-B08-SHALLOW amended for a plain
+    // non-raw destructor): `um_object_destroy` states nothing about `value`,
+    // so the live linked value is withdrawn (`Unknown`), no longer a leak.
     (
         "control_06_inline_owner_destroyed_keeps_the_shallow_release",
         "",

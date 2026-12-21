@@ -442,6 +442,7 @@ import QCore.NullableRemoval
 import QCore.ObsReordering
 import QCore.ObservationLeakRefusal
 import QCore.ObservedWaitComposition
+import QCore.OffsetReturnRefusal
 import QCore.OnigmoContractPlugin
 import QCore.OpCallbacks
 import QCore.OpaqueCallbackSlots

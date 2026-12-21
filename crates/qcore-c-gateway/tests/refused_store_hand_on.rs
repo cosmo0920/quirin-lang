@@ -42,12 +42,25 @@ use qcore_c_gateway::legacy_c::{
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
 const DECLARATIONS: &str = "\
-void *q_alloc(void); void q_free(void *p); void q_consume(void *p);
+void *q_alloc(void); void q_free(void *p); void q_consume(void *p); void free(void *p);
 void *q_maybe_alloc(void); void q_nullable_free(void *p);
 void *bu_get(void *p); void *r_wrap(void *p);
 void *ssl_new(void); void ssl_set(void *s, int fd);
 struct N { void *ssl; int fd; int want_event; struct N *_next; };
 struct T { struct N *contexts; int x; };
+";
+
+/// A raw flat release (`free`, rule 124's raw arm): it releases exactly the
+/// object it is handed and never a member. Declared for the raw twin of the
+/// plain-destructor row re-pinned by da68f6e89.
+const RAW_FREE: &str = "\
+module contract;
+extern fn free(p: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(p, nonnull);
+    ensures normal resource_return_none();
+};
 ";
 
 fn contracts() -> ResourceContracts {
@@ -66,6 +79,7 @@ fn contracts() -> ResourceContracts {
             "r_return_call.qcore",
             include_str!("fixtures/contracts/r_return_call.qv"),
         ),
+        file("raw_free.qcore", RAW_FREE),
     ]))
     .expect("the fixture contracts load")
 }
@@ -224,14 +238,26 @@ fn an_object_the_refused_store_does_not_name_still_leaks() {
 /// An admitted store is untouched: into a live owner this body acquired the
 /// store records a field link (B08), and releasing the owner does not
 /// release the child (premise P-B08-SHALLOW), so the child still leaks.
+///
+/// Re-pinned by da68f6e89 (rule 124, P-B08-SHALLOW amended for a plain
+/// non-raw destructor): `q_free` states nothing about the owner's members, so
+/// the live linked child is withdrawn (`Unknown`, no leak); the store itself
+/// stays admitted. The raw `free` twin keeps the child's leak.
 #[test]
 fn a_store_into_a_released_body_owner_keeps_the_childs_leak() {
     if !clang_available() {
         return;
     }
-    let run = run(
+    let plain = run(
         "void subject(void) { struct T *o; struct N *n; o = q_alloc(); \
          n = q_alloc(); o->contexts = n; q_free(o); }",
+    );
+    assert_eq!(plain.status, AnalysisStatus::Unknown, "{plain:?}");
+    assert_eq!(plain.leaks(), 0, "{plain:?}");
+    assert!(!plain.refused_owner("o"), "{plain:?}");
+    let run = run(
+        "void subject(void) { struct T *o; struct N *n; o = q_alloc(); \
+         n = q_alloc(); o->contexts = n; free(o); }",
     );
     assert_eq!(run.status, AnalysisStatus::Unsafe, "{run:?}");
     assert_eq!(run.leaks(), 1, "{run:?}");

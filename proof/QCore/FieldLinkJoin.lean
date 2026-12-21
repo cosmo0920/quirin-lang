@@ -54,7 +54,19 @@ collections) is the existing one. That every other rule reports a refusal on a
 path where it leaves an identity unresolved (so the path is *unmodeled*) is a
 premise of the Rust code, reviewed, not proved; the floor makes a violation of
 it on a modeled path a refusal rather than a `Safe`. P-B08-SHALLOW and faithful
-extraction of C (trust boundary 28) are stated premises. `linkVectors`,
+extraction of C (trust boundary 28) are stated premises.
+
+## Rule 124 (da68f6e89): P-B08-SHALLOW amended for plain destructors
+
+P-B08-SHALLOW now governs only a **raw** flat release (`free`, `flb_free`,
+`cfl_free`, `mk_mem_free`, `rd_free`, `cio_mem_free`: `Action.release`). A
+**plain** non-raw declared destructor (`Action.plainRelease`, a
+`resource_released` declaration stating no member custody) may or may not
+release what its owner links, so where a linked child may be live at the call
+the release refuses and withdraws it: the exit is `Unknown` and never accuses
+it (`a_plain_release_withdraws_a_linked_live_child`), while a raw release still
+reports it (`the_branch_reports_the_straight_line_leak`). Where nothing live is
+linked, the plain release reads as the raw one (`a_plain_release_without_a_live_link_is_raw`). `linkVectors`,
 `escapeVectors`, `exitVectors` and `shapeVectors` bind the Rust tables and the
 gateway's verdicts on the pinned shapes mechanically
 (`tests/unit/field_link_join.rs`, `tests/field_link_join.rs`).
@@ -356,8 +368,11 @@ theorem an_unresolved_possibly_live_obligation_at_exit_is_never_safe
 /-! ## The pinned shapes -/
 
 inductive Action where
+  /-- A raw flat release of the owner (P-B08-SHALLOW). -/
   | release
   | escape
+  /-- A plain non-raw declared destructor of the owner (rule 124). -/
+  | plainRelease
   deriving DecidableEq, Repr
 
 /-- Whether a concrete path owes the child at the exit, after the owner's
@@ -365,10 +380,24 @@ action. -/
 def concreteLeak (p q : Path) : Action → Bool
   | .release => p.child == .live || q.child == .live
   | .escape => p.escapeOwner == .live || q.escapeOwner == .live
+  -- The worst case of a destructor whose member custody is unstated: it
+  -- releases nothing but the owner.
+  | .plainRelease => p.child == .live || q.child == .live
+
+/-- Rule 124's withdrawal: a plain destructor's release of an owner that links
+the child on some path while the child may be live. -/
+def plainWithdraws (p q : Path) : Bool :=
+  reachedOf p q &&
+    match statusOf p q with
+    | some s => s.live
+    | none => false
 
 /-- The repaired flow's verdict of one shape at its exit. -/
 def shapeModel (p q : Path) : Action → Verdict
   | .release => if leakReported (joinUnresolved p q) p q then .«unsafe» else .safe
+  | .plainRelease =>
+      if plainWithdraws p q then .unknown
+      else if leakReported (joinUnresolved p q) p q then .«unsafe» else .safe
   | .escape =>
       if !reachedOf p q then
         (if leakReported false p q then .«unsafe» else .safe)
@@ -379,7 +408,8 @@ def shapeModel (p q : Path) : Action → Verdict
 /-- The base flow: the join marked a one-sided child unresolved without a
 diagnostic, and the escape cascade escaped an exactly-live child regardless. -/
 def baseModel (p q : Path) : Action → Verdict
-  | .release => if leakReported (baseJoinUnresolved p q) p q then .«unsafe» else .safe
+  | .release | .plainRelease =>
+      if leakReported (baseJoinUnresolved p q) p q then .«unsafe» else .safe
   | .escape => if leakReported false p q && !reachedOf p q then .«unsafe» else .safe
 
 /-- **The repaired model never answers `Safe` over a concrete leak**, and
@@ -410,17 +440,49 @@ theorem the_base_flow_hides_the_leak :
       ∧ concreteLeak linkedLive unlinkedLive .escape = true := by
   decide
 
-/-- The ledger's fixture reports the same leak as its straight-line form. -/
+/-- The ledger's fixture reports the same leak as its straight-line form,
+through a raw release of the owner. -/
 theorem the_branch_reports_the_straight_line_leak :
     shapeModel linkedLive unlinkedReleased .release = .«unsafe»
       ∧ shapeModel linkedLive linkedLive .release = .«unsafe» := by
   decide
 
+/-- **Rule 124: a plain destructor withdraws a linked possibly-live child**:
+the exit is `Unknown`, never `Safe` and never an accusation. -/
+theorem a_plain_release_withdraws_a_linked_live_child (p q : Path)
+    (hr : reachedOf p q = true) (h : p.child = .live ∨ q.child = .live) :
+    shapeModel p q .plainRelease = .unknown := by
+  obtain ⟨s, hs, hl⟩ := (the_live_bit_names_a_concrete_live_path p q).2 h
+  simp [shapeModel, plainWithdraws, hr, hs, hl]
+
+/-- A plain destructor never accuses a child its owner links on some path. -/
+theorem a_plain_release_never_accuses_a_linked_child (p q : Path)
+    (hr : reachedOf p q = true) : shapeModel p q .plainRelease ≠ .«unsafe» := by
+  rcases p with ⟨l1, c1⟩
+  rcases q with ⟨l2, c2⟩
+  cases l1 <;> cases c1 <;> cases l2 <;> cases c2 <;> revert hr <;> decide
+
+/-- Where no possibly-live child is linked, a plain destructor reads as the raw
+release. -/
+theorem a_plain_release_without_a_live_link_is_raw (p q : Path)
+    (h : plainWithdraws p q = false) :
+    shapeModel p q .plainRelease = shapeModel p q .release := by
+  simp [shapeModel, h]
+
+/-- The ledger's fixture and its straight-line form through a plain
+destructor: both withdrawn. -/
+theorem the_plain_branch_and_straight_line_are_withdrawn :
+    shapeModel linkedLive unlinkedReleased .plainRelease = .unknown
+      ∧ shapeModel linkedLive linkedLive .plainRelease = .unknown := by
+  decide
+
 /-- `SHAPE_VECTORS` of `tests/field_link_join.rs`: the gateway's verdict on
 each pinned fixture. -/
 def shapeVectors : List (String × Verdict) := [
-  ("straight-line-release", .«unsafe»),
-  ("branch-release", .«unsafe»),
+  ("straight-line-release", .unknown),
+  ("branch-release", .unknown),
+  ("straight-line-raw-free", .«unsafe»),
+  ("branch-raw-free", .«unsafe»),
   ("both-arms-member-released", .safe),
   ("both-arms-escape", .safe),
   ("one-sided-escape", .unknown),
@@ -431,9 +493,11 @@ def shapeVectors : List (String × Verdict) := [
 /-- The model's verdict of each pinned shape: its two paths and the owner's
 action. -/
 def shapeVerdict : String → Verdict
-  | "straight-line-release" => shapeModel linkedLive linkedLive .release
-  | "branch-release" => shapeModel linkedLive unlinkedReleased .release
-  | "both-arms-member-released" => shapeModel linkedReleased linkedReleased .release
+  | "straight-line-release" => shapeModel linkedLive linkedLive .plainRelease
+  | "branch-release" => shapeModel linkedLive unlinkedReleased .plainRelease
+  | "straight-line-raw-free" => shapeModel linkedLive linkedLive .release
+  | "branch-raw-free" => shapeModel linkedLive unlinkedReleased .release
+  | "both-arms-member-released" => shapeModel linkedReleased linkedReleased .plainRelease
   | "both-arms-escape" => shapeModel linkedLive linkedLive .escape
   | "one-sided-escape" => shapeModel linkedLive unlinkedLive .escape
   | "released-arm-escape" => shapeModel linkedLive unlinkedReleased .escape

@@ -36,4 +36,8 @@ import QCore.FieldLinkJoin
 #print axioms QCore.FieldLinkJoin.the_model_accuses_only_concrete_leaks
 #print axioms QCore.FieldLinkJoin.the_base_flow_hides_the_leak
 #print axioms QCore.FieldLinkJoin.the_branch_reports_the_straight_line_leak
+#print axioms QCore.FieldLinkJoin.a_plain_release_withdraws_a_linked_live_child
+#print axioms QCore.FieldLinkJoin.a_plain_release_never_accuses_a_linked_child
+#print axioms QCore.FieldLinkJoin.a_plain_release_without_a_live_link_is_raw
+#print axioms QCore.FieldLinkJoin.the_plain_branch_and_straight_line_are_withdrawn
 #print axioms QCore.FieldLinkJoin.shape_vectors_hold

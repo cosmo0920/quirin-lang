@@ -14,7 +14,7 @@
 
 use super::*;
 
-const SOURCE: &str = "struct Ring { struct Ring *next, *prev; }; struct Item { int n; }; struct Owner { struct Ring head; struct Item *payload; }; static void reset(struct Ring *p) { p->next=p; p->prev=p; } struct Owner *make_owner(void); struct Item *make_child(void); void drop_owner(void *p); void drop_child(void *p); void inspect(struct Item *p);";
+const SOURCE: &str = "struct Ring { struct Ring *next, *prev; }; struct Item { int n; }; struct Owner { struct Ring head; struct Item *payload; }; static void reset(struct Ring *p) { p->next=p; p->prev=p; } struct Owner *make_owner(void); struct Item *make_child(void); void drop_owner(void *p); void drop_child(void *p); void inspect(struct Item *p); void free(void *p);";
 const START: &str = "struct Owner *p=make_owner(); struct Item *c=make_child(); p->payload=c;";
 
 fn contracts() -> ResourceContracts {
@@ -25,7 +25,9 @@ fn contracts() -> ResourceContracts {
             ResourceFunctionContract::new([], ResourceReturnMode::Owned { nullable: false }),
         );
     }
-    for name in ["drop_owner", "drop_child"] {
+    // `free` is a raw flat release (rule 124's raw arm), for the raw twins of
+    // the plain-destructor endings re-pinned by da68f6e89.
+    for name in ["drop_owner", "drop_child", "free"] {
         c.insert_contract(
             name,
             ResourceFunctionContract::new(
@@ -182,6 +184,8 @@ fn shallow_release_partial_escape_and_later_lifetime_violations_are_not_erased()
         "drop_owner(p);",
         "drop_child(c); drop_child(c); drop_owner(p);",
         "drop_owner(p); inspect(p->payload); drop_child(c);",
+        "free(p);",
+        "free(p); inspect(p->payload); drop_child(c);",
     ] {
         let source = format!("{SOURCE} void subject(void) {{ {START} reset(&p->head); {ending} }}");
         let Some(r) = analyze(&source, &contracts()) else {
@@ -193,7 +197,25 @@ fn shallow_release_partial_escape_and_later_lifetime_violations_are_not_erased()
             AnalysisStatus::Safe,
             "{ending}"
         );
+        // Re-pinned by da68f6e89 (rule 124, P-B08-SHALLOW amended for a plain
+        // non-raw destructor): `drop_owner` states nothing about `payload`, so
+        // the live linked child is withdrawn (`Unknown`, no leak). The raw
+        // `free` twin keeps the shallow release's leak.
         if ending == "drop_owner(p);" {
+            assert_eq!(
+                summary(&r).functions["subject"].status,
+                AnalysisStatus::Unknown,
+                "{r:?}"
+            );
+            assert!(
+                !summary(&r).functions["subject"]
+                    .diagnostics
+                    .iter()
+                    .any(|d| matches!(d.kind, LegacyDiagnosticKind::Leak { .. })),
+                "{r:?}"
+            );
+        }
+        if ending == "free(p);" {
             assert!(
                 summary(&r).functions["subject"]
                     .diagnostics

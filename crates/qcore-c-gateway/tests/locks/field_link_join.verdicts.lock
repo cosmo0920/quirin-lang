@@ -1,0 +1,219 @@
+{
+  "cases": {
+    "a_summary_over_a_one_sided_escape_is_not_validated#01": {
+      "contracts": "field_link_join",
+      "contracts_sha256": "c2d1f78f0adef657e33f758f46c4c63985c026c9e43000acde245fa34d02eae4",
+      "diagnostics": [
+        "9:Unsupported { description: \"field-link escape: a linked child may still be live on a path the escape does not carry it\" }"
+      ],
+      "entry": "k_chain",
+      "rule_citation": null,
+      "source_sha256": "75e433341b76152bdee4e658d3651c734dfab43ddeaa6855940f8f92c844ce14",
+      "verdict": "Unknown"
+    },
+    "a_summary_over_a_one_sided_escape_is_not_validated#02": {
+      "contracts": "field_link_join",
+      "contracts_sha256": "c2d1f78f0adef657e33f758f46c4c63985c026c9e43000acde245fa34d02eae4",
+      "diagnostics": [
+        "12:Unsupported { description: \"call to uncontracted function `k_build`\" }",
+        "13:UnknownAlias { variable: \"c\" }"
+      ],
+      "entry": "k_chain",
+      "rule_citation": null,
+      "source_sha256": "75e433341b76152bdee4e658d3651c734dfab43ddeaa6855940f8f92c844ce14",
+      "verdict": "Unknown"
+    },
+    "an_escape_cascade_over_a_mixed_linked_child_reports#01": {
+      "contracts": "field_link_join",
+      "contracts_sha256": "c2d1f78f0adef657e33f758f46c4c63985c026c9e43000acde245fa34d02eae4",
+      "diagnostics": [
+        "10:Unsupported { description: \"field-link escape: a linked child may still be live on a path the escape does not carry it\" }"
+      ],
+      "entry": "k_chain",
+      "rule_citation": null,
+      "source_sha256": "d098049d0e425c5bdc87eac282057995ec78c0a55b9e975e0284c1ad74de5b7d",
+      "verdict": "Unknown"
+    },
+    "an_escape_cascade_over_a_one_sided_live_child_is_not_safe#01": {
+      "contracts": "field_link_join",
+      "contracts_sha256": "c2d1f78f0adef657e33f758f46c4c63985c026c9e43000acde245fa34d02eae4",
+      "diagnostics": [
+        "9:Unsupported { description: \"field-link escape: a linked child may still be live on a path the escape does not carry it\" }"
+      ],
+      "entry": "k_chain",
+      "rule_citation": null,
+      "source_sha256": "4b29ddbb23d06c4c3bc84c7154bc6ef0fccd06b8dd8bd6d7b0b89571b0dae817",
+      "verdict": "Unknown"
+    },
+    "an_escape_cascade_over_a_one_sided_live_child_is_not_safe#02": {
+      "contracts": "field_link_join",
+      "contracts_sha256": "c2d1f78f0adef657e33f758f46c4c63985c026c9e43000acde245fa34d02eae4",
+      "diagnostics": [
+        "9:Unsupported { description: \"field-link escape: a linked child may still be live on a path the escape does not carry it\" }"
+      ],
+      "entry": "k_chain",
+      "rule_citation": null,
+      "source_sha256": "02f02da3d91342ea3151df829e6c93d5dfa54329ced2588ebc3f861534aedba4",
+      "verdict": "Unknown"
+    },
+    "linked_on_both_arms_then_released_stays_safe#01": {
+      "contracts": "field_link_join",
+      "contracts_sha256": "c2d1f78f0adef657e33f758f46c4c63985c026c9e43000acde245fa34d02eae4",
+      "diagnostics": [],
+      "entry": "k_chain",
+      "rule_citation": null,
+      "source_sha256": "67c136346447201c5edc481f03da1952e39effcc707373c7f8b5a6164a52573d",
+      "verdict": "Safe"
+    },
+    "linked_on_both_arms_then_released_stays_safe#02": {
+      "contracts": "field_link_join",
+      "contracts_sha256": "c2d1f78f0adef657e33f758f46c4c63985c026c9e43000acde245fa34d02eae4",
+      "diagnostics": [],
+      "entry": "k_chain",
+      "rule_citation": null,
+      "source_sha256": "816abd4b7f390ea04d6effe5230bc54231cad38100676e2e4f8cd7a21c7d5b77",
+      "verdict": "Safe"
+    },
+    "the_field_link_join_reports_the_straight_line_leak#01": {
+      "contracts": "field_link_join",
+      "contracts_sha256": "c2d1f78f0adef657e33f758f46c4c63985c026c9e43000acde245fa34d02eae4",
+      "diagnostics": [
+        "9:Unsupported { description: \"release of `b` through `k_drop` with linked fields; sub-field custody is unmodeled\" }"
+      ],
+      "entry": "k_chain",
+      "rule_citation": null,
+      "source_sha256": "819be5f43fc9a2cdf7e1317c0d874c9f84102f252ac1b7325587978c2c3e865e",
+      "verdict": "Unknown"
+    },
+    "the_field_link_join_reports_the_straight_line_leak#02": {
+      "contracts": "field_link_join",
+      "contracts_sha256": "c2d1f78f0adef657e33f758f46c4c63985c026c9e43000acde245fa34d02eae4",
+      "diagnostics": [
+        "9:Unsupported { description: \"release of `b` through `k_drop` with linked fields; sub-field custody is unmodeled\" }"
+      ],
+      "entry": "k_chain",
+      "rule_citation": null,
+      "source_sha256": "0aa57aa64a8ca31351952b861d05578fe4c5ae89808baccc3bc73a52d7df2323",
+      "verdict": "Unknown"
+    },
+    "the_field_link_join_reports_the_straight_line_leak_through_a_raw_free#01": {
+      "contracts": "field_link_join",
+      "contracts_sha256": "c2d1f78f0adef657e33f758f46c4c63985c026c9e43000acde245fa34d02eae4",
+      "diagnostics": [
+        "0:Leak { acquisition_line: 6 }"
+      ],
+      "entry": "k_chain",
+      "rule_citation": null,
+      "source_sha256": "810665c487317de8ead84e43ad177d826f073240c445fc9db2a91166f07b61e4",
+      "verdict": "Unsafe"
+    },
+    "the_field_link_join_reports_the_straight_line_leak_through_a_raw_free#02": {
+      "contracts": "field_link_join",
+      "contracts_sha256": "c2d1f78f0adef657e33f758f46c4c63985c026c9e43000acde245fa34d02eae4",
+      "diagnostics": [
+        "0:Leak { acquisition_line: 6 }"
+      ],
+      "entry": "k_chain",
+      "rule_citation": null,
+      "source_sha256": "f30f1b81221a27f0f396790a8595e57b9b47c16251129985b50d470c6ca35435",
+      "verdict": "Unsafe"
+    },
+    "the_pinned_shapes_decide_as_the_model#01": {
+      "contracts": "field_link_join",
+      "contracts_sha256": "c2d1f78f0adef657e33f758f46c4c63985c026c9e43000acde245fa34d02eae4",
+      "diagnostics": [
+        "9:Unsupported { description: \"release of `b` through `k_drop` with linked fields; sub-field custody is unmodeled\" }"
+      ],
+      "entry": "k_chain",
+      "rule_citation": null,
+      "source_sha256": "819be5f43fc9a2cdf7e1317c0d874c9f84102f252ac1b7325587978c2c3e865e",
+      "verdict": "Unknown"
+    },
+    "the_pinned_shapes_decide_as_the_model#02": {
+      "contracts": "field_link_join",
+      "contracts_sha256": "c2d1f78f0adef657e33f758f46c4c63985c026c9e43000acde245fa34d02eae4",
+      "diagnostics": [
+        "9:Unsupported { description: \"release of `b` through `k_drop` with linked fields; sub-field custody is unmodeled\" }"
+      ],
+      "entry": "k_chain",
+      "rule_citation": null,
+      "source_sha256": "0aa57aa64a8ca31351952b861d05578fe4c5ae89808baccc3bc73a52d7df2323",
+      "verdict": "Unknown"
+    },
+    "the_pinned_shapes_decide_as_the_model#03": {
+      "contracts": "field_link_join",
+      "contracts_sha256": "c2d1f78f0adef657e33f758f46c4c63985c026c9e43000acde245fa34d02eae4",
+      "diagnostics": [
+        "0:Leak { acquisition_line: 6 }"
+      ],
+      "entry": "k_chain",
+      "rule_citation": null,
+      "source_sha256": "810665c487317de8ead84e43ad177d826f073240c445fc9db2a91166f07b61e4",
+      "verdict": "Unsafe"
+    },
+    "the_pinned_shapes_decide_as_the_model#04": {
+      "contracts": "field_link_join",
+      "contracts_sha256": "c2d1f78f0adef657e33f758f46c4c63985c026c9e43000acde245fa34d02eae4",
+      "diagnostics": [
+        "0:Leak { acquisition_line: 6 }"
+      ],
+      "entry": "k_chain",
+      "rule_citation": null,
+      "source_sha256": "f30f1b81221a27f0f396790a8595e57b9b47c16251129985b50d470c6ca35435",
+      "verdict": "Unsafe"
+    },
+    "the_pinned_shapes_decide_as_the_model#05": {
+      "contracts": "field_link_join",
+      "contracts_sha256": "c2d1f78f0adef657e33f758f46c4c63985c026c9e43000acde245fa34d02eae4",
+      "diagnostics": [],
+      "entry": "k_chain",
+      "rule_citation": null,
+      "source_sha256": "67c136346447201c5edc481f03da1952e39effcc707373c7f8b5a6164a52573d",
+      "verdict": "Safe"
+    },
+    "the_pinned_shapes_decide_as_the_model#06": {
+      "contracts": "field_link_join",
+      "contracts_sha256": "c2d1f78f0adef657e33f758f46c4c63985c026c9e43000acde245fa34d02eae4",
+      "diagnostics": [],
+      "entry": "k_chain",
+      "rule_citation": null,
+      "source_sha256": "816abd4b7f390ea04d6effe5230bc54231cad38100676e2e4f8cd7a21c7d5b77",
+      "verdict": "Safe"
+    },
+    "the_pinned_shapes_decide_as_the_model#07": {
+      "contracts": "field_link_join",
+      "contracts_sha256": "c2d1f78f0adef657e33f758f46c4c63985c026c9e43000acde245fa34d02eae4",
+      "diagnostics": [
+        "9:Unsupported { description: \"field-link escape: a linked child may still be live on a path the escape does not carry it\" }"
+      ],
+      "entry": "k_chain",
+      "rule_citation": null,
+      "source_sha256": "4b29ddbb23d06c4c3bc84c7154bc6ef0fccd06b8dd8bd6d7b0b89571b0dae817",
+      "verdict": "Unknown"
+    },
+    "the_pinned_shapes_decide_as_the_model#08": {
+      "contracts": "field_link_join",
+      "contracts_sha256": "c2d1f78f0adef657e33f758f46c4c63985c026c9e43000acde245fa34d02eae4",
+      "diagnostics": [
+        "9:Unsupported { description: \"field-link escape: a linked child may still be live on a path the escape does not carry it\" }"
+      ],
+      "entry": "k_chain",
+      "rule_citation": null,
+      "source_sha256": "02f02da3d91342ea3151df829e6c93d5dfa54329ced2588ebc3f861534aedba4",
+      "verdict": "Unknown"
+    },
+    "the_pinned_shapes_decide_as_the_model#09": {
+      "contracts": "field_link_join",
+      "contracts_sha256": "c2d1f78f0adef657e33f758f46c4c63985c026c9e43000acde245fa34d02eae4",
+      "diagnostics": [
+        "10:Unsupported { description: \"field-link escape: a linked child may still be live on a path the escape does not carry it\" }"
+      ],
+      "entry": "k_chain",
+      "rule_citation": null,
+      "source_sha256": "d098049d0e425c5bdc87eac282057995ec78c0a55b9e975e0284c1ad74de5b7d",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "field_link_join"
+}

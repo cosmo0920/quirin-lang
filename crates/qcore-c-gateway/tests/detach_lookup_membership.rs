@@ -99,6 +99,9 @@ extern fn dt_alloc() -> ptr<mut, u8> contract {{
 extern fn dt_free(p: ptr<mut, u8>) -> unit contract {{
  requires resource_contract_v1; ensures normal resource_released(p, nullable); ensures normal resource_return_none();
 }};
+extern fn free(p: ptr<mut, u8>) -> unit contract {{
+ requires resource_contract_v1; ensures normal resource_released(p, nullable); ensures normal resource_return_none();
+}};
 extern fn dt_store(parent: ptr<mut, u8>, item: ptr<mut, u8>) -> unit contract {{
  requires resource_contract_v1; ensures normal resource_owned(parent, nonnull);
  ensures normal resource_stored(item, parent, nonnull); ensures normal resource_return_none();
@@ -114,7 +117,7 @@ extern fn dt_detach(parent: ptr<mut, u8>, item: ptr<mut, u8>) -> ptr<mut, u8> co
 }};
 "#))])).unwrap()
 }
-const DECLARATIONS: &str = "struct cJSON *dt_alloc(void); void dt_free(struct cJSON*); void dt_store(struct cJSON*,struct cJSON*); void dt_touch(struct cJSON*); struct cJSON *dt_detach(struct cJSON*,struct cJSON*);";
+const DECLARATIONS: &str = "struct cJSON *dt_alloc(void); void dt_free(struct cJSON*); void free(void*); void dt_store(struct cJSON*,struct cJSON*); void dt_touch(struct cJSON*); struct cJSON *dt_detach(struct cJSON*,struct cJSON*);";
 fn subject(body: &str) -> qcore_c_gateway::legacy_c::LegacyProgramSummary {
     qcore_c_gateway::legacy_c::analyze_legacy_c_translation_unit(
         &format!(
@@ -128,13 +131,29 @@ fn subject(body: &str) -> qcore_c_gateway::legacy_c::LegacyProgramSummary {
 }
 #[test]
 fn assigned_lookup_uses_existing_head_and_preserves_same_item_transfer() {
-    for body in [
+    // Re-pinned by da68f6e89 (rule 124, P-B08-SHALLOW amended for a plain
+    // non-raw destructor): in the first three rows `p->child` still links the
+    // detached live item when `dt_free(p)` runs, and `dt_free` states nothing
+    // about members, so the item is withdrawn there and the row is `Unknown`.
+    // Through a raw `free(p)` each of them is the `Safe` transfer it was.
+    let linked = [
         "struct cJSON *p=dt_alloc(); struct cJSON *i=dt_alloc(); dt_store(p,i); p->child=i; struct cJSON *s=get_array_item(p,0); struct cJSON *r=dt_detach(p,s); dt_free(p); dt_free(r);",
         "struct cJSON *p=dt_alloc(); struct cJSON *i=dt_alloc(); dt_store(p,i); p->child=i; struct cJSON *s=get_array_item(p,0); struct cJSON *a=s; struct cJSON *r=dt_detach(p,s); dt_free(p); dt_free(a);",
         "struct cJSON *p=dt_alloc(); struct cJSON *i=dt_alloc(); dt_store(p,i); p->child=i; struct cJSON *s=get_array_item(p,0); struct cJSON *t=get_array_item(p,0); struct cJSON *r=dt_detach(p,s); dt_free(p); dt_free(t);",
+    ];
+    for body in linked {
+        let program = subject(body);
+        assert_eq!(
+            program.functions["subject"].status,
+            AnalysisStatus::Unknown,
+            "{body}: {program:?}"
+        );
+    }
+    let raw = linked.map(|body| body.replace("dt_free(p);", "free(p);"));
+    for body in raw.iter().map(String::as_str).chain([
         "struct cJSON *p=dt_alloc(); p->child=0; struct cJSON *s=get_array_item(p,0); struct cJSON *r=dt_detach(p,s); dt_free(r); dt_free(p);",
         "struct cJSON *p=dt_alloc(); p->child=0; struct cJSON *s=get_array_item(p,100); struct cJSON *r=dt_detach(p,s); dt_free(r); dt_free(p);",
-    ] {
+    ]) {
         let program = subject(body);
         println!("assigned lookup: {program:#?}");
         assert_eq!(
@@ -228,8 +247,12 @@ fn retained_lookup_identity_and_transfer_replay_independently() {
         &["cjson_lookup_frame.h"],
     );
     let source = format!(
-        "#include \"cjson_lookup_frame.h\"\n{DECLARATIONS}\nvoid subject(void) {{ struct cJSON *p=dt_alloc(); struct cJSON *i=dt_alloc(); dt_store(p,i); p->child=i; struct cJSON *s=get_array_item(p,0); struct cJSON *r=dt_detach(p,s); dt_free(p); dt_free(r); }}"
+        "#include \"cjson_lookup_frame.h\"\n{DECLARATIONS}\nvoid subject(void) {{ struct cJSON *p=dt_alloc(); struct cJSON *i=dt_alloc(); dt_store(p,i); p->child=i; struct cJSON *s=get_array_item(p,0); struct cJSON *r=dt_detach(p,s); free(p); dt_free(r); }}"
     );
+    // Re-pinned by da68f6e89 (rule 124, P-B08-SHALLOW amended for a plain
+    // non-raw destructor): the replayed certificate releases the parent
+    // through a raw `free`; `dt_free(p)` there withdraws the still-linked
+    // detached item and the body is `Unknown`, with no certificate to replay.
     let outcome = analyze_unrestricted_c11(
         &C11TranslationUnit {
             source: &source,

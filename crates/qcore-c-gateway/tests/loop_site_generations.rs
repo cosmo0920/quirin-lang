@@ -404,14 +404,31 @@ struct k_box { int flag; struct k_item *item; struct k_item *spare; }; \
 struct k_box *k_make(int n); \
 struct k_item *k_take(int n); \
 void k_drop(struct k_box *b); \
-void k_release(struct k_item *i);";
+void k_release(struct k_item *i); \
+void free(void *p);";
+
+/// A raw flat release (`free`, rule 124's raw arm): it releases exactly the
+/// object it is handed and never a member. Declared for the raw twin of the
+/// plain-destructor rows re-pinned by da68f6e89.
+const RAW_FREE: &str = "\
+module contract;
+extern fn free(p: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(p, nonnull);
+    ensures normal resource_return_none();
+};
+";
 
 fn analyze_k(body: &str) -> Run {
     let source = format!("{K_DECLARATIONS} {body}");
-    let contracts = load_resource_contract_sources(&BTreeMap::from([(
-        "o04_b08_generic.qv".to_owned(),
-        include_str!("fixtures/contracts/o04_b08_generic.qv").to_owned(),
-    )]))
+    let contracts = load_resource_contract_sources(&BTreeMap::from([
+        (
+            "o04_b08_generic.qv".to_owned(),
+            include_str!("fixtures/contracts/o04_b08_generic.qv").to_owned(),
+        ),
+        ("raw_free.qv".to_owned(), RAW_FREE.to_owned()),
+    ]))
     .expect("the k contracts load");
     let outcome = analyze_unrestricted_c11(
         &C11TranslationUnit {
@@ -453,11 +470,55 @@ fn the_field_link_join_sibling_stays_fixed() {
     if !clang_available() {
         return;
     }
-    let straight = analyze_k(
+    // Re-pinned by da68f6e89 (rule 124, P-B08-SHALLOW amended for a plain
+    // non-raw destructor): through `k_drop`, which states nothing about its
+    // members, a live linked child is withdrawn at the release, so the
+    // straight and branch forms are `Unknown` with no leak. The raw `free`
+    // twins keep the measured leaks below.
+    let straight_plain = analyze_k(
         "void k_chain(int n) { struct k_item *it; struct k_box *b; \
          b = k_make(n); if (!b) return; \
          it = k_take(n); if (!it) { k_drop(b); return; } b->item = it; \
          k_drop(b); }",
+    );
+    assert_eq!(
+        straight_plain.status,
+        AnalysisStatus::Unknown,
+        "{straight_plain:?}"
+    );
+    assert_eq!(straight_plain.leaks(), 0, "{straight_plain:?}");
+    let branch_plain = analyze_k(
+        "void k_chain(int n) { struct k_item *it; struct k_box *b; \
+         b = k_make(n); if (!b) return; \
+         it = k_take(n); if (!it) { k_drop(b); return; } \
+         if (n) { b->item = it; } else { k_release(it); } \
+         k_drop(b); }",
+    );
+    assert_eq!(
+        branch_plain.status,
+        AnalysisStatus::Unknown,
+        "{branch_plain:?}"
+    );
+    assert_eq!(branch_plain.leaks(), 0, "{branch_plain:?}");
+    let looped_plain = analyze_k(
+        "void k_chain(int n) { struct k_item *it; struct k_box *b; int i; \
+         b = k_make(n); if (!b) return; \
+         for (i = 0; i < n; i++) { it = k_take(n); if (!it) break; b->item = it; } \
+         k_drop(b); }",
+    );
+    // The loop form keeps its answer: only the last generation is linked at
+    // `k_drop` and withdrawn; the overwritten earlier generations still leak.
+    assert_eq!(
+        looped_plain.status,
+        AnalysisStatus::Unsafe,
+        "{looped_plain:?}"
+    );
+    assert!(looped_plain.leaks() >= 1, "{looped_plain:?}");
+    let straight = analyze_k(
+        "void k_chain(int n) { struct k_item *it; struct k_box *b; \
+         b = k_make(n); if (!b) return; \
+         it = k_take(n); if (!it) { k_drop(b); return; } b->item = it; \
+         free(b); }",
     );
     assert_eq!(straight.status, AnalysisStatus::Unsafe, "{straight:?}");
     let branch = analyze_k(
@@ -465,7 +526,7 @@ fn the_field_link_join_sibling_stays_fixed() {
          b = k_make(n); if (!b) return; \
          it = k_take(n); if (!it) { k_drop(b); return; } \
          if (n) { b->item = it; } else { k_release(it); } \
-         k_drop(b); }",
+         free(b); }",
     );
     assert_eq!(branch.status, AnalysisStatus::Unsafe, "{branch:?}");
     assert_eq!(
@@ -477,7 +538,7 @@ fn the_field_link_join_sibling_stays_fixed() {
         "void k_chain(int n) { struct k_item *it; struct k_box *b; int i; \
          b = k_make(n); if (!b) return; \
          for (i = 0; i < n; i++) { it = k_take(n); if (!it) break; b->item = it; } \
-         k_drop(b); }",
+         free(b); }",
     );
     assert_eq!(looped.status, AnalysisStatus::Unsafe, "{looped:?}");
     assert!(looped.leaks() >= 1, "{looped:?}");

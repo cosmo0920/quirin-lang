@@ -90,3 +90,5 @@ a linked identity. Non-vacuity is audited in both directions. -/
 #print axioms QCore.AggregateStore.a_released_owner_flips_the_admitted_opaque_store
 #print axioms QCore.AggregateStore.a_caller_held_owner_flips_the_admitted_opaque_store
 #print axioms QCore.AggregateStore.the_member_classes_are_exclusive
+#print axioms QCore.AggregateStore.a_plain_destructor_withdraws_a_live_child
+#print axioms QCore.AggregateStore.no_release_of_the_aggregate_discharges_a_child

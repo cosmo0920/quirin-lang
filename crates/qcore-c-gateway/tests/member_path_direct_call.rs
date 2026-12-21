@@ -19,6 +19,9 @@
 //! callees of `fixtures/contracts/member_path_direct.qv` (trusted test
 //! assumptions: a `Safe` here is `Safe` over them and promotes nothing).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -44,6 +47,20 @@ void d_box_destroy_del(struct box *b, int del);
 void d_box_destroy_mode(struct box *b, d_mode_t mode);
 void d_box_drain(struct box *b);
 void d_box_destroy_deep(struct box *b);
+void free(void *p);
+";
+
+/// A raw flat release (`free`, rule 124's raw arm): it releases exactly the
+/// object it is handed and never a member. Declared for the raw twin of the
+/// plain-destructor control re-pinned by da68f6e89.
+const RAW_FREE: &str = "\
+module contract;
+extern fn free(p: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(p, nonnull);
+    ensures normal resource_return_none();
+};
 ";
 
 fn environment() -> ResourceContracts {
@@ -53,10 +70,10 @@ fn environment() -> ResourceContracts {
     } else {
         source.to_owned()
     };
-    load_resource_contract_sources(&BTreeMap::from([(
-        "member_path_direct.qv".to_owned(),
-        source,
-    )]))
+    load_resource_contract_sources(&BTreeMap::from([
+        ("member_path_direct.qv".to_owned(), source),
+        ("raw_free.qv".to_owned(), RAW_FREE.to_owned()),
+    ]))
     .expect("the fixture contracts load")
 }
 
@@ -114,6 +131,19 @@ fn row(source: &str) -> Row {
     }
     let summary = summary_of(&outcome).unwrap_or_else(|| panic!("no summary: {outcome:?}"));
     let row = &summary.functions["teardown"];
+    verdict_lock::record_running_case(
+        &text,
+        match row.status {
+            AnalysisStatus::Safe => "Safe",
+            AnalysisStatus::Pending => "Pending",
+            AnalysisStatus::Unknown => "Unknown",
+            AnalysisStatus::Unsafe => "Unsafe",
+        },
+        row.diagnostics
+            .iter()
+            .map(|diagnostic| format!("{:?}", diagnostic.kind))
+            .collect(),
+    );
     Row {
         status: row.status,
         unsupported: row
@@ -147,8 +177,17 @@ fn a_direct_call_of_a_destroyer_releases_what_its_stated_paths_hold() {
     // Control: a destroyer that states no path leaves the payload the
     // caller's (premise P-B08-SHALLOW), which then leaks.
     assert!(!row(&linking("d_box_free(b);")).safe());
-    // The caller releasing it itself is the control's repair.
-    assert!(row(&linking("d_box_free(b); d_item_free(it);")).safe());
+    // The caller releasing it itself was the control's repair. Re-pinned by
+    // da68f6e89 (rule 124, P-B08-SHALLOW amended for a plain non-raw
+    // destructor): `d_box_free` states no path, so it withdraws the live
+    // payload and the caller's own release no longer certifies (`Unknown`).
+    let repaired = row(&linking("d_box_free(b); d_item_free(it);"));
+    assert_eq!(repaired.status, AnalysisStatus::Unknown, "{repaired:?}");
+    // Through a raw `free` of the box the repair still certifies, and without
+    // it the payload still leaks.
+    assert!(row(&linking("free(b); d_item_free(it);")).safe());
+    let lost = row(&linking("free(b);"));
+    assert_eq!(lost.status, AnalysisStatus::Unsafe, "{lost:?}");
 }
 
 #[test]
@@ -206,4 +245,54 @@ fn an_unstated_path_keeps_its_refusal() {
     }
     let deep = row(&linking("d_box_destroy_deep(b);"));
     assert!(deep.refused_with("member-path-unstated"), "{deep:?}");
+}
+
+/// Every case the suite's tests analyse, replayed and pinned by
+/// `locks/member_path_direct_call.verdicts.lock` (verdict, complete diagnostic
+/// vector, source and contract digests; the contract digest is the fixture as
+/// committed, before the Windows `mode` spelling). Migrated by
+/// fix-main-tests-3 when da68f6e89's rule 124 re-pinned one of its
+/// expectations. The inline assertions stay.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let contracts_sha = verdict_lock::canonical_contracts_sha256(&[
+        (
+            "member_path_direct.qv",
+            include_str!("fixtures/contracts/member_path_direct.qv"),
+        ),
+        ("raw_free.qv", RAW_FREE),
+    ]);
+    let session = verdict_lock::replay_suite(
+        "member_path_direct_call",
+        "teardown",
+        "member_path_direct_call",
+        &contracts_sha,
+        &[
+            (
+                "a_direct_call_of_a_destroyer_releases_what_its_stated_paths_hold",
+                a_direct_call_of_a_destroyer_releases_what_its_stated_paths_hold as fn(),
+            ),
+            (
+                "a_guard_decided_by_a_constant_selects_its_arm",
+                a_guard_decided_by_a_constant_selects_its_arm as fn(),
+            ),
+            (
+                "a_guard_on_an_unknown_value_joins_and_refuses",
+                a_guard_on_an_unknown_value_joins_and_refuses as fn(),
+            ),
+            (
+                "a_double_release_after_the_call_refuses",
+                a_double_release_after_the_call_refuses as fn(),
+            ),
+            (
+                "an_unstated_path_keeps_its_refusal",
+                an_unstated_path_keeps_its_refusal as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/member_path_direct_call.verdicts.lock"));
 }

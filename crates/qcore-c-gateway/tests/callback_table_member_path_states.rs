@@ -105,6 +105,20 @@ int c_cb_stale(void *rk, void *rkq, struct op *rko);
 int c_cb_maybe(void *rk, void *rkq, struct op *rko);
 int c_cb_other(void *rk, void *rkq, struct op *rko);
 int c_cb_plain(void *rk, void *rkq, struct op *rko);
+void free(void *p);
+";
+
+/// A raw flat release (`free`, rule 124's raw arm): it releases exactly the
+/// object it is handed and never a member. Declared for the raw twin of the
+/// plain-destructor control re-pinned by da68f6e89.
+const RAW_FREE: &str = "\
+module contract;
+extern fn free(p: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(p, nonnull);
+    ensures normal resource_return_none();
+};
 ";
 
 /// Card MEMBER-PATH-INVOCATION-PREMISE: the invokers' bodies, each calling
@@ -123,6 +137,7 @@ fn environment() -> ResourceContracts {
             include_str!("fixtures/contracts/member_paths.qv").to_owned(),
         ),
         ("table_states.qv".to_owned(), TABLE.to_owned()),
+        ("raw_free.qv".to_owned(), RAW_FREE.to_owned()),
     ]))
     .expect("the fixture contracts load")
 }
@@ -323,7 +338,17 @@ fn a_table_candidate_stating_nothing_at_the_path_keeps_the_payload() {
             "o->payload = NULL; c_item_free(it); c_op_drop(o);",
         ));
         assert!(freed.safe(), "{candidates:?}: {freed:?}");
+        // Re-pinned by da68f6e89 (rule 124, P-B08-SHALLOW amended for a
+        // plain non-raw destructor): `c_op_drop` states nothing about the
+        // op's members, so the still-linked live payload is withdrawn
+        // (`Unknown`, not lost); through a raw `free` it is still lost.
         let lost = row(&table(candidates, "c_op_drop(o);"));
+        assert_eq!(
+            lost.status,
+            AnalysisStatus::Unknown,
+            "{candidates:?}: {lost:?}"
+        );
+        let lost = row(&table(candidates, "free(o);"));
         assert_eq!(
             lost.status,
             AnalysisStatus::Unsafe,
