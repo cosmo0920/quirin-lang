@@ -19978,14 +19978,17 @@ offset stay refused. `QCore.DerivedMemberReturn.member_offset_classifies_as_memb
      12o, 30). (2) **Offset returns.** An admitted `return` expression with
      no returned place and no modeled evaluation, whose binary `+` or `-` has
      a plain may-bind name as an operand (not a member name, not a name read
-     through or called), is lowered to the exit `OffsetReturn { bases }`.
+     through or called), or that is a typedef cast of one may-bind name
+     (`return (flb_sds_t) encoded;`, card 803126990, whose unconditional
+     refusal this rule narrows the same way), is lowered to the exit
+     `OffsetReturn { bases }`.
      Each transfer entry decides it per path: where some base binds a site
      whose status has the live bit, it is the `return` position's refusal
      (`Unknown`, the refused hand-on withdraws the base); otherwise it is the
      `NoOp` the admitted expression was. So `return header + 1;` in a
      header-prefixed allocator is `Unknown`, never a `Leak`, and `return j +
-     i;`, `return other->head->next;` and `return p + i;` over an untracked
-     pointer keep their answers. **Do not** widen either withdrawal to a
+     i;`, `return other->head->next;`, `return (int) val;` over a scalar and
+     `return p + i;` over an untracked pointer keep their answers. **Do not** widen either withdrawal to a
      raw release, a declaration stating member custody, a base that binds no
      live site, or a `-` that opens `->`. Neither part ever discharges or
      moves a verdict toward `Safe`. Premises stated, not proved: the raw list

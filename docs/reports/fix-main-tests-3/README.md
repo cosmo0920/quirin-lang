@@ -146,18 +146,62 @@ must-never-be-`Safe` cases in `tests/fixtures/adversarial_never_safe.json`:
 
 The Lean changes add no `sorry` and no project axiom.
 
+## Port onto `4e09a6df5` (branch `card/fix-main-tests-4`)
+
+`main` moved past `ee7b6e8ae` before the fix landed. The new commits are:
+
+- `803126990`: fail-closed unresolved and may-published escapes, and
+  typedef-cast returns;
+- `f2ef01c19`: Fluent Bit OTLP and `flb_hs_buf_acquire` contracts;
+- `4e09a6df5`: cast descriptor sentinels and open-coded counter zero checks.
+
+`cargo test -p qcore-c-gateway --no-fail-fast` at `4e09a6df5` exits 101:
+5,359 passed, 52 failed (50 distinct tests), 13 ignored. Compared with the 50
+da68f6e89 failures:
+
+- **one fewer:** `refusals_are_the_base_premise_and_controls_admit`, because
+  `803126990` stops reading the `-` of `->` as arithmetic;
+- **one new:** `scalar_statement_forms::a_volatile_object_keeps_its_refusal`.
+  `803126990`'s unconditional typedef-cast refusal also refused
+  `return (int) val;` over a scalar.
+
+The fix was carried over by cherry-picking `bdccb0629` and `524b22fec`; `main`
+was not merged. Three files conflicted:
+
+- **`legacy_c.rs`, the `Statement::Return` block.** Both sides are kept.
+  `803126990`'s `->` exclusion was already part of `offset_return_bases`. Its
+  typedef-cast return (`return (T) name;` with `name` a may-bind name) is now
+  `cast_return_binding`, and its name joins the bases of the same flow-based
+  `OffsetReturn`. The exit refuses where the name binds a live tracked
+  identity, which keeps `803126990`'s `Unknown` for
+  `return (flb_sds_t) encoded;`. Everywhere else it is the `NoOp` this return
+  lowered to before `803126990`. That restores `a_volatile_object_keeps_its_refusal`
+  with its existing expectation. Rule 124 now names the cast form.
+- **`function_fragment.rs`.** `FRAGMENT_SCHEMA_VERSION` is 12: the larger of
+  the two sides (11 on `main`, 10 on this branch) plus one.
+- **`function_linker.rs`.** The component cache key is 11 (10 on `main`, 9
+  on this branch).
+
+`803126990`'s escape change in `legacy_transfer.rs` merged without a
+conflict. The user's new tests pass unchanged:
+`inout_realloc_slot::declared_struct_destructor_and_offset_return_stay_unknown_while_raw_free_still_leaks`
+(including its `cast_return_encoded` row) and
+`legacy_summary::returning_unresolved_or_may_published_resource_refuses_unknown_instead_of_custody_conflict`.
+No lock digest changed because of the new commits, so no lock was re-synced.
+There are no new re-pins. Rule 124 is still free on `main`.
+
 ## Cache
 
-`FRAGMENT_SCHEMA_VERSION` goes from 9 to 10, and the component cache key goes
-from 8 to 9. The fragments now carry the appended `OffsetReturn` variant, and
-both withdrawals are narrower, so no object built at `da68f6e89` or
-`ee7b6e8ae` is reused. No test pins either number.
+`FRAGMENT_SCHEMA_VERSION` is 12 and the component cache key is 11. The
+fragments carry the appended `OffsetReturn` variant, and every withdrawal is
+narrower, so no object built at an earlier version is reused. No test pins
+either number.
 
 ## Evidence
 
 | Command | Exit | Count |
 |---|---|---|
-| `cargo test -p qcore-c-gateway --no-fail-fast` | 0 | 5,413 passed, 0 failed, 13 ignored |
+| `cargo test -p qcore-c-gateway --no-fail-fast` (ported tip) | 0 | 5,416 passed, 0 failed, 13 ignored |
 | `cargo test -p qcore-audit --no-fail-fast` | 0 | 583 passed, 0 failed |
 | `cargo fmt --all -- --check` | 0 | |
 | `cargo clippy -p qcore-c-gateway --all-targets -- -D warnings` (Linux, `x86_64-pc-windows-msvc`) | 0, 0 | |
@@ -167,6 +211,8 @@ both withdrawals are narrower, so no object built at `da68f6e89` or
 | LLP64 fixture scan over the changed tests | 1 | one pre-existing hit, `member_path_direct_call.rs:47` (`d_mode_t`; line 44 at `ee7b6e8ae`, where the scan counts it too); nothing added |
 | `python3 -m unittest discover -s scripts/tests` | 0 | 938 tests |
 | `python3 scripts/build_docs_index.py --check` | 0 | |
+| `python3 scripts/gen_rule_docs.py --check` (port) | 0 | |
+| `cargo test -p qcore-compiler --test qcore_contract_corpus`, `python3 providers/contracts.py check` (port, f2ef01c19's locks) | 0, 0 | 6 passed |
 
 No verdict lock outside `qcore-c-gateway` pins gateway verdicts. Nothing
 moved toward `Safe` except the 34 restorations to their `704dff641` answers.

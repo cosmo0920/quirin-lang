@@ -21,7 +21,9 @@ per-path decision `offset_return_instruction` in `legacy_transfer.rs`.
 
 An admitted `return` expression whose binary `+` or `-` has a plain name the
 body may bind as an operand (`return header + 1;` in a header-prefixed
-allocator) was the `NoOp` exit at 704dff641: the offset escapes the base's
+allocator), or that is a typedef cast of one such name (`return (flb_sds_t)
+encoded;`, card 803126990, `cast_return_binding`), was the `NoOp` exit at
+704dff641: the offset escapes the base's
 identity unmodeled, and the exit then accused the base as a `Leak`. The rule
 decides the exit per path: where some base binds a live tracked identity, the
 exit is the `return` position's refusal (`Unknown`; the refused hand-on
