@@ -36,7 +36,18 @@
 //!   marker in the line-marked stream, so it is refused as a forgery;
 //! * the two streams must carry the same occurrence sequence;
 //! * an occurrence presumed in any other file (a header, a `#line` rename);
-//! * `__builtin_FILE_NAME` when the spelled input has a directory part.
+//! * `__builtin_FILE_NAME` when the spelled input has a directory part,
+//!   unless (card CONF-17) the text names only `__builtin_FILE_NAME`
+//!   ([`file_name_only`]) and the last component is the same on every host
+//!   ([`portable_last_component`]): then the map's target is that component
+//!   ([`answer_spelling`]), which every launch computes from the text it
+//!   reads by the same substring test.
+//!
+//! Card CONF-17 also made the analysed source context's own Clang reads
+//! (`typed_access_path`'s unit AST, definition and declaration reads, layout
+//! dump and constants, and `link_call_type`'s view) carry the request's input
+//! identity: they were built with the default anonymous input, so their
+//! frontend answered `<stdin>` for a unit admitted under the map.
 //!
 //! Card CONF-11 (`CONF-GATEWAY-SOURCE-LINE-BUILTINS`): `__builtin_LINE` and
 //! `__builtin_COLUMN` also survive preprocessing, and the frontend answers them
@@ -64,6 +75,14 @@ const COLUMN: &str = "__builtin_COLUMN";
 /// source-location builtin read from standard input answers with the spelled
 /// input. `None` for every other transport, which keeps its argument list.
 ///
+/// `text` is the text this launch pipes to Clang's standard input. Card
+/// CONF-17: when every `__builtin_FILE` it spells is a `__builtin_FILE_NAME`
+/// ([`file_name_only`]), the map's target is the spelled input's last
+/// component ([`answer_spelling`]), because Clang answers
+/// `__builtin_FILE_NAME` by remapping the last component of `<stdin>`, which
+/// is `<stdin>` itself. Any other text keeps the CONF-08 target, the whole
+/// spelling, so a text without the builtin launches exactly as before.
+///
 /// Card FIX-WIN-BUILTIN-FILE: `-fmacro-prefix-map` alone also sets Clang's
 /// `UseTargetPathSeparator` (`CompilerInvocation.cpp`: it is on when any of
 /// `-ffile-compilation-dir`, `-fmacro-prefix-map` or `-ffile-reproducible` is
@@ -75,14 +94,60 @@ const COLUMN: &str = "__builtin_COLUMN";
 /// frontend-flag vocabulary admits none), so it answers the presumed name as
 /// spelled. `-fno-file-reproducible` turns the rewrite off, leaving the remap
 /// as the frontend's only difference from the direct compile.
-pub(crate) fn frontend_source_location_flags(input: &CSourceInput) -> Option<[String; 2]> {
+pub(crate) fn frontend_source_location_flags(
+    input: &CSourceInput,
+    text: &str,
+) -> Option<[String; 2]> {
     match input {
         CSourceInput::DeclaredFile { spelled, .. } => Some([
-            format!("-fmacro-prefix-map=<stdin>={spelled}"),
+            format!(
+                "-fmacro-prefix-map=<stdin>={}",
+                answer_spelling(spelled, text)
+            ),
             NO_TARGET_PATH_SEPARATOR.to_owned(),
         ]),
         CSourceInput::AnonymousText | CSourceInput::HistoricalStdin => None,
     }
+}
+
+/// Card CONF-17: the name the map answers for a declared input `spelled`
+/// read through `text`: its portable last component when `text` names only
+/// `__builtin_FILE_NAME` ([`file_name_only`]) and that component is portable
+/// ([`portable_last_component`]), else the whole spelling (card CONF-08).
+pub(crate) fn answer_spelling<'a>(spelled: &'a str, text: &str) -> &'a str {
+    if file_name_only(text) {
+        portable_last_component(spelled).unwrap_or(spelled)
+    } else {
+        spelled
+    }
+}
+
+/// Card CONF-17: whether `text` spells `__builtin_FILE` at least once and
+/// every such spelling is the start of `__builtin_FILE_NAME`. A substring
+/// test, not a lexer: a `__builtin_FILE` in a literal or a longer name
+/// (`__builtin_FILEX`) makes it `false`, so the answer stays the whole
+/// spelling and the admission, which reads the same test over the same text,
+/// refuses a `__builtin_FILE_NAME` against a directory part as before.
+pub(crate) fn file_name_only(text: &str) -> bool {
+    let mut found = false;
+    for (index, _) in text.match_indices(FILE) {
+        if !text[index + FILE.len()..].starts_with("_NAME") {
+            return false;
+        }
+        found = true;
+    }
+    found
+}
+
+/// Card CONF-17: the last component of `spelled`, when every host's Clang
+/// takes the same one. `llvm::sys::path::filename` splits at `/` only under
+/// POSIX and at `/` and `\` (after a drive's `:`) under Windows, so the part
+/// after the last `/` is the answer on both exactly when it holds no `\`
+/// and no `:`. It must also be a file name: not empty, `.` or `..`. `None`
+/// otherwise, which keeps the whole spelling and the refusal.
+pub(crate) fn portable_last_component(spelled: &str) -> Option<&str> {
+    let last = spelled.rsplit('/').next()?;
+    (!last.is_empty() && last != "." && last != ".." && !last.contains(['\\', ':'])).then_some(last)
 }
 
 /// Keeps Clang's `UseTargetPathSeparator` off beside the prefix map.
@@ -161,6 +226,12 @@ pub(crate) struct Facts {
     pub(crate) file_name_occurs: bool,
     /// The spelled input has a directory (or drive) part.
     pub(crate) spelled_has_directory: bool,
+    /// Card CONF-17: the `-E -P` text names only `__builtin_FILE_NAME`
+    /// ([`file_name_only`]), so its frontend's map answers the last component.
+    pub(crate) file_name_only: bool,
+    /// Card CONF-17: the spelled input's last component is the same on every
+    /// host ([`portable_last_component`]).
+    pub(crate) last_component_portable: bool,
 }
 
 /// The outcome (`QCore.SourceLocationBuiltins.Decision`).
@@ -206,7 +277,9 @@ impl Decision {
             }
             Self::RefusedFileNameWithDirectory => {
                 "`__builtin_FILE_NAME` names the last path component, and the declared input \
-                 has a directory part the standard-input frontend cannot strip"
+                 has a directory part the standard-input frontend cannot strip while the \
+                 text also names `__builtin_FILE` or the last component is not the same \
+                 on every host"
             }
             Self::RefusedLineColumnCoordinates => {
                 "the frontend answers `__builtin_LINE`/`__builtin_COLUMN` from the coordinates \
@@ -239,7 +312,12 @@ pub(crate) const fn decide(facts: Facts) -> Decision {
                 Decision::RefusedUnpairedStreams
             } else if !facts.all_presumed_main {
                 Decision::RefusedPresumedElsewhere
-            } else if facts.file_name_occurs && facts.spelled_has_directory {
+            } else if facts.file_name_occurs
+                && facts.spelled_has_directory
+                && !(facts.file_name_only && facts.last_component_portable)
+            {
+                // Card CONF-17: a text naming only `__builtin_FILE_NAME` is
+                // answered with the portable last component instead.
                 Decision::RefusedFileNameWithDirectory
             } else {
                 Decision::Answered
@@ -263,6 +341,8 @@ pub(crate) struct Scan {
     pub(crate) occurrences: Vec<Occurrence>,
     /// Lines holding a `#` outside a literal that are not `#pragma` lines.
     pub(crate) stray_hash_lines: usize,
+    /// Card CONF-17: [`file_name_only`] over the scanned text.
+    pub(crate) file_name_only: bool,
 }
 
 /// Scan preprocessed output line by line. Comments are gone from it and no C
@@ -273,7 +353,10 @@ pub(crate) struct Scan {
 /// made by a macro and could forge a marker in the marked stream, where the
 /// same tokens may land at a line start.
 pub(crate) fn scan(text: &str, read_markers: bool) -> Option<Scan> {
-    let mut result = Scan::default();
+    let mut result = Scan {
+        file_name_only: file_name_only(text),
+        ..Scan::default()
+    };
     let mut presumed: Option<String> = None;
     for (index, line) in text.split('\n').enumerate() {
         if read_markers
@@ -412,6 +495,8 @@ pub(crate) fn declared_file_facts(spelled: &str, plain: &Scan, marked: Option<&S
             .iter()
             .any(|occurrence| occurrence.builtin == Builtin::FileName),
         spelled_has_directory: has_directory_part(spelled),
+        file_name_only: plain.file_name_only,
+        last_component_portable: portable_last_component(spelled).is_some(),
     }
 }
 
@@ -484,6 +569,8 @@ pub(crate) fn admit_source_location_builtins(
                 .iter()
                 .any(|occurrence| occurrence.builtin == Builtin::FileName),
             spelled_has_directory: false,
+            file_name_only: plain.file_name_only,
+            last_component_portable: false,
         },
     };
     let decision = decide(facts);

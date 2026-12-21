@@ -255,7 +255,7 @@ fn validate_syntax(
         let mut command =
             crate::clang::command().map_err(LegacyCError::ProductionParserUnavailable)?;
         crate::clang::append_clang_cl_syntax_compat(&mut command);
-        unit.append_frontend_flags(&mut command);
+        unit.append_frontend_flags(&mut command, preprocessed_source);
         let dialect = unit
             .dialect
             .clang_invocation_argument()

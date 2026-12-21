@@ -193,7 +193,7 @@ static TARGETS: Mutex<BTreeMap<String, Option<TargetIntegerModel>>> = Mutex::new
 pub(crate) fn analysed_target() -> Option<TargetIntegerModel> {
     crate::typed_access_path::with_analysed_unit(|unit| {
         let mut command = crate::clang::command().ok()?;
-        unit.append_frontend_flags(&mut command);
+        unit.append_frontend_flags(&mut command, "");
         let key = format!("{command:?}");
         if let Some(found) = TARGETS.lock().ok()?.get(&key) {
             return found.clone();

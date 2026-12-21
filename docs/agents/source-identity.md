@@ -38,10 +38,19 @@ read. Rule numbers and anchors are stable; backticked paths are repository-relat
     sequence, a macro-made `#` in the `-E -P` text refuses as a possible forged
     marker, and `__builtin_FILE_NAME` refuses against a spelled input with a
     directory part, because Clang remaps after taking the last component of
-    `<stdin>`. An anonymous text still refuses, and `HistoricalStdin` keeps its
+    `<stdin>`, unless the text names only `__builtin_FILE_NAME` (the substring
+    test `file_name_only`, read by the admission and by every launch over the
+    text it pipes) and the part after the last `/` holds no `\` or `:`
+    (`portable_last_component`): then the map's target is that last component
+    (card CONF-17, `answer_spelling`, `file_name_only_with_directory_is_answered`);
+    a text naming both builtins against a directory part still refuses
+    (`both_builtins_with_directory_are_refused`). An anonymous text still refuses, and `HistoricalStdin` keeps its
     declared exemption (constraint 11). **Do not** read a declared unit's text
     in a frontend phase without `append_frontend_flags`, or that phase answers
-    `<stdin>`; **do not** pass the prefix map without `-fno-file-reproducible`;
+    `<stdin>`, and build an analysis-context unit with the request's own
+    `input` (card CONF-17: the `typed_access_path` reads were built with the
+    default anonymous input and answered `<stdin>`); **do not** compute the map's
+    target from any text but the one the launch pipes; **do not** pass the prefix map without `-fno-file-reproducible`;
     **do not** admit an occurrence the marked stream does not attribute. Proved as `answered_agrees_with_direct`
     (`QCore.SourceLocationBuiltins`), bound by
     `tests/vectors/source_location_builtins.vectors.json`. `__builtin_LINE` and
@@ -52,8 +61,11 @@ read. Rule numbers and anchors are stable; backticked paths are repository-relat
     (card CONF-11, `line_column_is_refused`). **Do not** admit one until a
     frontend reads line-marked coordinates
     (`CONF-GATEWAY-SOURCE-LINE-MARKED-FRONTEND`).
+    Header-borne and `#line`-renamed occurrences, and both builtins against a
+    directory part, still refuse (`CONF-GATEWAY-FILE-TRANSPORT-COPY-FRONTEND`).
     `conf-08-conf-gateway-file-transport`,
-    `conf-11-conf-gateway-source-line-builtins`, `fix-win-builtin-file`.
+    `conf-11-conf-gateway-source-line-builtins`, `fix-win-builtin-file`,
+    `conf-17-conf-gateway-file-transport-marked-frontend`.
 
 <a id="constraint-12"></a>
 

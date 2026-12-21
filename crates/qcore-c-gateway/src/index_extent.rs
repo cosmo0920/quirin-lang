@@ -235,7 +235,7 @@ fn target_facts(unit: &C11TranslationUnit<'_>) -> Result<BoundsTarget, String> {
     use std::io::Write;
     use std::process::Stdio;
     let mut command = crate::clang::command()?;
-    unit.append_frontend_flags(&mut command);
+    unit.append_frontend_flags(&mut command, "");
     let dialect = unit.dialect.clang_invocation_argument()?;
     command.args(["-x", "c", dialect, "-dM", "-E", "-"]);
     let key = format!("{command:?}");

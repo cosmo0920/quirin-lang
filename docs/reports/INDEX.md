@@ -357,6 +357,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [conf-16-member-prepass-source-location-fallback](conf-16-member-prepass-source-location-fallback/README.md) | CONF-16: the pre-pass fallback text gets the source-location refusal |
 
+| [conf-17-conf-gateway-file-transport-marked-frontend](conf-17-conf-gateway-file-transport-marked-frontend/README.md) | CONF-17: `__builtin_FILE_NAME` against a directory part, and the analysis context's input identity |
+
 | [conf07-integration](conf07-integration/README.md) | CONF07-INTEGRATION: CONF-07 |
 
 | [conf1-integration](conf1-integration/README.md) | CONF1-INTEGRATION: CONF-04, CONF-05, CONF-03, CONF-02, CONF-01 and FIX-WIN-UCRT-GATE |

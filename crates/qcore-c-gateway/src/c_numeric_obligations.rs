@@ -154,7 +154,7 @@ pub fn target_model(
     target: NumericTarget<'_>,
 ) -> Result<TargetIntegerModel, String> {
     let mut command = crate::clang::command()?;
-    unit.append_frontend_flags(&mut command);
+    unit.append_frontend_flags(&mut command, "");
     let declared = match target {
         NumericTarget::Default => None,
         NumericTarget::Declared(triple) => Some(triple),
@@ -232,7 +232,7 @@ pub fn typed_ast(
     target: NumericTarget<'_>,
 ) -> Result<Value, String> {
     let mut command = crate::clang::command()?;
-    unit.append_frontend_flags(&mut command);
+    unit.append_frontend_flags(&mut command, unit.source);
     if let Some(flag) = target.flag() {
         command.arg(flag);
     }
