@@ -5181,6 +5181,35 @@
       ]
     },
     {
+      "function": "flb_hs_buf_acquire",
+      "module": "fluent_bit/http_server_lifecycle.qv",
+      "contract_sha256": "a5766eb87bac8a65e978df9a35339a101f33af4c0718cfc52642c21334d39b9f",
+      "pinned_at": "2026-12-21T10:39:52Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/http_server/flb_hs.h",
+              "kind": "declaration",
+              "declaration_sha256": "0070f8df29554f365f5f1e881b32350029eea6db891aa5bfc96345ad23e88fb5"
+            },
+            {
+              "path": "src/http_server/flb_hs.c",
+              "kind": "definition",
+              "declaration_sha256": "0070f8df29554f365f5f1e881b32350029eea6db891aa5bfc96345ad23e88fb5",
+              "body_sha256": "1df1eb32a96867fb521403818e226d06abb05c35a311716596021d49f0c77d0e"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "flb_hs_response_send_string",
       "module": "fluent_bit/http_server_lifecycle.qv",
       "contract_sha256": "e70640190853d54016d5d4824e4a919ba6c8e673366157a839f387cfb996fa28",
@@ -11966,6 +11995,151 @@
       ]
     },
     {
+      "function": "flb_opentelemetry_logs_proto_destroy",
+      "module": "fluent_bit/opentelemetry/otel_json_log_ext.qv",
+      "contract_sha256": "f65e6e42f3586ea3974dd89e984bad0391f7835544d1c2db410123dde243f887",
+      "pinned_at": "2026-12-21T10:39:52Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_opentelemetry.h",
+              "kind": "declaration",
+              "declaration_sha256": "a3d46e45c09d4c9dd579317562e2bf26507a1ace9fdd55290fc9e59de6989ec9"
+            },
+            {
+              "path": "src/opentelemetry/flb_opentelemetry_otlp_proto.c",
+              "kind": "definition",
+              "declaration_sha256": "a3d46e45c09d4c9dd579317562e2bf26507a1ace9fdd55290fc9e59de6989ec9",
+              "body_sha256": "8394a7aa305af0038624086c0e21bc644bd01518a6c0cf5b3e04c74b747d7e4e"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "flb_opentelemetry_logs_to_otlp_proto",
+      "module": "fluent_bit/opentelemetry/otel_json_log_ext.qv",
+      "contract_sha256": "673ac76f01b6521fa923cd8eeee5de79b05184cd06636bd93e1c8fc7c60c05fa",
+      "pinned_at": "2026-12-21T10:39:52Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_opentelemetry.h",
+              "kind": "declaration",
+              "declaration_sha256": "ee9390cebeb461751cad4eca9c0218b28b082831aa30c644a1c2648296eee10e"
+            },
+            {
+              "path": "src/opentelemetry/flb_opentelemetry_otlp_proto.c",
+              "kind": "definition",
+              "declaration_sha256": "ee9390cebeb461751cad4eca9c0218b28b082831aa30c644a1c2648296eee10e",
+              "body_sha256": "1abdad3cdb8d4cd84a5aea409ef4ed2dda5b6b15327ee4b28663843a744611a4"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "flb_opentelemetry_metrics_msgpack_to_otlp_proto",
+      "module": "fluent_bit/opentelemetry/otel_json_log_ext.qv",
+      "contract_sha256": "a901874d4abc6e0c291edd78260a0b00402e2efdcbfc9181148a43d7b44846c6",
+      "pinned_at": "2026-12-21T10:39:52Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_opentelemetry.h",
+              "kind": "declaration",
+              "declaration_sha256": "088285aea5978e6ec822126e7632fbac059e10ebb1a63fdc3a53845ae188dd76"
+            },
+            {
+              "path": "src/opentelemetry/flb_opentelemetry_otlp_proto.c",
+              "kind": "definition",
+              "declaration_sha256": "088285aea5978e6ec822126e7632fbac059e10ebb1a63fdc3a53845ae188dd76",
+              "body_sha256": "65129b8c8883a390b09d6fa75af8d1c01a0095d1c4d31c1821a38b2c14986ce7"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "flb_opentelemetry_metrics_proto_destroy",
+      "module": "fluent_bit/opentelemetry/otel_json_log_ext.qv",
+      "contract_sha256": "e89331ba20b25da1c4974b1cd6e6d7b80dafee4f9c38ed2015401e451ebaeb89",
+      "pinned_at": "2026-12-21T10:39:52Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_opentelemetry.h",
+              "kind": "declaration",
+              "declaration_sha256": "c493cf233c07c814e0e043f25b9526e9202cde8eb26b6b3c9c3f05dd597b2944"
+            },
+            {
+              "path": "src/opentelemetry/flb_opentelemetry_otlp_proto.c",
+              "kind": "definition",
+              "declaration_sha256": "c493cf233c07c814e0e043f25b9526e9202cde8eb26b6b3c9c3f05dd597b2944",
+              "body_sha256": "46b75225ebe30cf2143fd5e19e954dc19f02a3d17596db360e96729475459fb1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "flb_opentelemetry_metrics_to_otlp_proto",
+      "module": "fluent_bit/opentelemetry/otel_json_log_ext.qv",
+      "contract_sha256": "03c1d0b25123db7ad358366516aa7b058b8b34a938edceae65d40c991bc06727",
+      "pinned_at": "2026-12-21T10:39:52Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_opentelemetry.h",
+              "kind": "declaration",
+              "declaration_sha256": "a33b38b6668f18fba788bb510f7cb151811ecc65b818dc26517660cb3ab25fbc"
+            },
+            {
+              "path": "src/opentelemetry/flb_opentelemetry_otlp_proto.c",
+              "kind": "definition",
+              "declaration_sha256": "a33b38b6668f18fba788bb510f7cb151811ecc65b818dc26517660cb3ab25fbc",
+              "body_sha256": "07d078c9d23e5f3812bbf9377f0626396c9a79733fc587902544210073fbcff9"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "flb_opentelemetry_protobuf_validate_with_budget",
       "module": "fluent_bit/opentelemetry/otel_json_log_ext.qv",
       "contract_sha256": "af5c560eba65009eab139dcff27b8de660c22a7b87911acc930f152b3dabb5f7",
@@ -11993,6 +12167,64 @@
               "kind": "definition",
               "declaration_sha256": "4afd04bbf1db549b6b8eff544d27036f804f59de202d82f26ea8967654980eeb",
               "body_sha256": "97a4d573013f54c0708ad120a39fb3811a7133b72b1626ddf21a343516ea29ff"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "flb_opentelemetry_traces_proto_destroy",
+      "module": "fluent_bit/opentelemetry/otel_json_log_ext.qv",
+      "contract_sha256": "16aa07c0eac522cc41f055edfc7491302d21aa419720a3704ec410743a2d9fb1",
+      "pinned_at": "2026-12-21T10:39:52Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_opentelemetry.h",
+              "kind": "declaration",
+              "declaration_sha256": "451f3fd03d3aaf7152a7df5f719faeac6a3c51a0e9582c482453025adbf87407"
+            },
+            {
+              "path": "src/opentelemetry/flb_opentelemetry_otlp_proto.c",
+              "kind": "definition",
+              "declaration_sha256": "451f3fd03d3aaf7152a7df5f719faeac6a3c51a0e9582c482453025adbf87407",
+              "body_sha256": "296b431f8c710ba1fd5c8bf760285e397f3de5ee730460fb3948a69681696fab"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "flb_opentelemetry_traces_to_otlp_proto",
+      "module": "fluent_bit/opentelemetry/otel_json_log_ext.qv",
+      "contract_sha256": "37924fa9b658d98b1eb35e45a81ae01b87fc0f24a797adda046c730cac5d5401",
+      "pinned_at": "2026-12-21T10:39:52Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_opentelemetry.h",
+              "kind": "declaration",
+              "declaration_sha256": "f2dbb4dc717c83a13bb5871a6d5c1424e2db9f40059c907c184d927b1aa28cfb"
+            },
+            {
+              "path": "src/opentelemetry/flb_opentelemetry_otlp_proto.c",
+              "kind": "definition",
+              "declaration_sha256": "f2dbb4dc717c83a13bb5871a6d5c1424e2db9f40059c907c184d927b1aa28cfb",
+              "body_sha256": "4df6d9347710927427e0183b5438f18a4ae1394a7e076e7f097cf5b99b69b4db"
             }
           ]
         }
