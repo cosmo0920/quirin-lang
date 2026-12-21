@@ -770,3 +770,35 @@ static int extract_nonzero_path_leaks(int n, int match_at) {
         );
     }
 }
+
+/// Regression for the non-monotone `MAX_ALIAS_TARGETS` widening loop on
+/// `src/flb_json.c` (`json_append_escaped_string` shape): a loop with >8
+/// distinct allocation sites feeding one variable must widen to Top once and
+/// terminate instead of oscillating (`0 -> 1..8 -> clear -> 0`) forever.
+#[test]
+fn loop_widening_past_max_alias_targets_terminates_monotonically() {
+    if !clang_available() {
+        return;
+    }
+    let src = "\
+static int ten_allocs_in_loop(int n, int kind) {
+    int i;
+    flb_sds_t s = 0;
+    for (i = 0; i < n; i++) {
+        if (kind == 0) { s = flb_sds_create_size(1); }
+        else if (kind == 1) { s = flb_sds_create_size(2); }
+        else if (kind == 2) { s = flb_sds_create_size(3); }
+        else if (kind == 3) { s = flb_sds_create_size(4); }
+        else if (kind == 4) { s = flb_sds_create_size(5); }
+        else if (kind == 5) { s = flb_sds_create_size(6); }
+        else if (kind == 6) { s = flb_sds_create_size(7); }
+        else if (kind == 7) { s = flb_sds_create_size(8); }
+        else if (kind == 8) { s = flb_sds_create_size(9); }
+        else { s = flb_sds_create_size(10); }
+        if (s != 0) { flb_sds_destroy(s); s = 0; }
+    }
+    return 0;
+}";
+    let (status, kinds) = analyze(src, "ten_allocs_in_loop");
+    assert_ne!(status, AnalysisStatus::Safe, "{kinds:?}");
+}

@@ -267,6 +267,11 @@ pub(super) struct AbstractState {
     /// schedule, as it was there (constraint 6).
     pub(super) refused_release_sites: BTreeSet<usize>,
     pub(super) widened: bool,
+    /// Variables whose alias target set exceeded `MAX_ALIAS_TARGETS` and was
+    /// widened to Top (`targets = ∅, unknown = true`). Joined by union so a
+    /// widened binding never re-accumulates targets and oscillates across loop
+    /// joins.
+    pub(super) widened_pointers: BTreeSet<String>,
     /// Whether some instruction on *this* path was refused or reported an
     /// unresolved effect (O04). It is the per-path counterpart of the
     /// function-wide `Unknown` status: a path carrying it can support no
@@ -484,6 +489,8 @@ impl AbstractState {
     /// generic arm.
     pub(super) fn join(&mut self, incoming: &Self, scalars: &BTreeSet<String>) -> bool {
         let before = self.clone();
+        self.widened_pointers
+            .extend(incoming.widened_pointers.iter().cloned());
         let variables = self
             .pointers
             .keys()
@@ -503,29 +510,42 @@ impl AbstractState {
                 self.pointers.remove(&variable);
                 continue;
             }
+            let already_widened = self.widened_pointers.contains(&variable);
             match (
                 self.pointers.get(&variable).cloned(),
                 incoming.pointers.get(&variable),
             ) {
                 (Some(mut current), Some(other)) => {
                     current.derivation = Derivation::join(&current, other);
-                    current.targets.extend(other.targets.iter().copied());
-                    current.unknown |= other.unknown;
-                    current.may_be_null |= other.may_be_null;
-                    if current.targets.len() > MAX_ALIAS_TARGETS {
+                    if already_widened {
                         current.targets.clear();
                         current.unknown = true;
-                        self.widened = true;
+                    } else {
+                        current.targets.extend(other.targets.iter().copied());
+                        current.unknown |= other.unknown;
+                        if current.targets.len() > MAX_ALIAS_TARGETS {
+                            current.targets.clear();
+                            current.unknown = true;
+                            self.widened = true;
+                            self.widened_pointers.insert(variable.clone());
+                        }
                     }
+                    current.may_be_null |= other.may_be_null;
                     self.pointers.insert(variable, current);
                 }
                 (Some(mut current), None) => {
+                    if already_widened {
+                        current.targets.clear();
+                    }
                     current.unknown = true;
                     current.may_be_null = true;
                     self.pointers.insert(variable, current);
                 }
                 (None, Some(other)) => {
                     let mut joined = other.clone();
+                    if already_widened {
+                        joined.targets.clear();
+                    }
                     joined.unknown = true;
                     joined.may_be_null = true;
                     self.pointers.insert(variable, joined);
