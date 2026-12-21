@@ -88,6 +88,8 @@ fn view<'a>(
         definitions: request.definitions.clone(),
         preprocessor_options: request.preprocessor_options.clone(),
         dialect,
+        // Card CONF-17: the unit's own input identity (rule 11ab).
+        input: request.input.clone(),
         ..C11TranslationUnit::default()
     }
 }

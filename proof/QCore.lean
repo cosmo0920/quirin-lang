@@ -379,6 +379,7 @@ import QCore.MemberPathInvocationPremise
 import QCore.MemberPathRelease
 import QCore.MemberPathUnitHelpers
 import QCore.MemberPrepassRoutes
+import QCore.MemberPrepassSourceLocation
 import QCore.MemberRelease
 import QCore.MemberReleaseCallee
 import QCore.MemberReleaseTypedMember
@@ -624,7 +625,9 @@ import QCore.ScalarAccessorCondition
 import QCore.ScalarAccessorReturn
 import QCore.ScalarBufferValues
 import QCore.ScalarCallKillPolicy
+import QCore.ScalarCallRecursion
 import QCore.ScalarCalls
+import QCore.ScalarCallsFieldWrite
 import QCore.ScalarComposedString
 import QCore.ScalarEpochTasks
 import QCore.ScalarGlobalAndMemberAddr
@@ -788,6 +791,7 @@ import QCore.Vectors.FunctionLinkerParityVectors
 import QCore.Vectors.FunctionTypedefAbiVectors
 import QCore.Vectors.IndexTraversalVectors
 import QCore.Vectors.LedgerSignednessVectors
+import QCore.Vectors.MemberPrepassSourceLocationVectors
 import QCore.Vectors.MutexSyncKindsVectors
 import QCore.Vectors.NestedTaskWorkersVectors
 import QCore.Vectors.NonNullArgumentPremiseVectors
@@ -814,6 +818,8 @@ import QCore.Vectors.ReturnCastViewVectors
 import QCore.Vectors.ReturnCodeHandOffVectors
 import QCore.Vectors.ReturnCorrelatedWriteVectors
 import QCore.Vectors.ReturnExpressionEvaluationVectors
+import QCore.Vectors.ScalarCallRecursionVectors
+import QCore.Vectors.ScalarCallsFieldWriteVectors
 import QCore.Vectors.ScalarGlobalAndMemberAddrVectors
 import QCore.Vectors.ScalarNoOpAliasReadVectors
 import QCore.Vectors.ScalarRouteBranchPruningVectors

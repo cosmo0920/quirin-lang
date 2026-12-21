@@ -72,7 +72,10 @@ theorem arguments_preserved (arity : Nat) (args frame : List Int)
 theorem wrong_arity_refuses (arity : Nat) (args : List Int) (h : args.length ≠ arity) :
     bindArguments arity args = none := by simp [bindArguments, h]
 
-/-- The rank is derived from graph DFS in Rust, never supplied by source. -/
+/-- The rank is derived from graph DFS in Rust, never supplied by source. Since
+card CONF-18 the DFS runs over the call graph's condensation: a recursive
+component is one node, and its recursion is admitted by
+`QCore.ScalarCallRecursion`'s budget rule rather than by a rank. -/
 def callsAdmitted (rank : Nat → Nat) (edges : List (Nat × Nat)) : Prop :=
   ∀ edge ∈ edges, rank edge.2 < rank edge.1
 

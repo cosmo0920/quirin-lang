@@ -82,9 +82,10 @@
         "docs/reports/pr2-lang-stack-and-raw-pointer/README.md",
         "docs/reports/archive/wave-48/w48-qr-scalar-types-r6/README.md",
         "docs/reports/archive/wave-48/w48-qr-floating-point/README.md",
-        "docs/reports/conf-03-conf-diagnostic-goldens/README.md"
+        "docs/reports/conf-03-conf-diagnostic-goldens/README.md",
+        "docs/reports/conf-18-conf-scalar-call-recursion/README.md"
       ],
-      "remaining_boundary": "On the base sequential route only i32 and unit results are typed and every other result type rejects at Q020 (crates/qcore-verification/src/driver.rs, OrdinaryTypes). The source profiles added since widen this per profile: source.scalar-calls.v1 returns any fixed-width, bool or floating SCALAR, unit or a copyable RECORD, and the task routes return SCALAR, own<Buffer[<T>]> or RECORD (implemented grammars; compiler/tests/scalar_types.rs, float_types.rs, source_record.rs, usable_records.rs, closures.rs, task_record_captures.rs; proof/AuditScalarTypes, AuditFloatTypes, AuditUsableRecords, AuditSourceRecord, AuditClosures, AuditTaskRecordCaptures). B02's residual flag is superseded: inconsistent exits are guarded by Q202/Q020 and call/result mismatch by Q020/Q013. V03's Q500-1..4 are pinned by the diagnostic golden corpus (CONF-03); only Q500-3 remains Q500-only (Q500-1 \u2192 Q020, Q500-2 \u2192 Q044, Q500-4 \u2192 Q600). V03 B-1 and B-2 stand for the base sequential subset. Runtime scalar branches (source.branch.v1; if/else and match on Result in scalar-calls) and copyable record call values are admitted; recursion (refused in qcore-core scalar_calls), indirect and closure-value calls (W48-QR-CLOSURE-VALUES), mutation in scalar-calls (immutable locals; W48-QR-SCALAR-CALLS-FIELD-WRITE) and general cross-profile composition remain outside. No type-checker soundness or whole-compiler refinement theorem."
+      "remaining_boundary": "On the base sequential route only i32 and unit results are typed and every other result type rejects at Q020 (crates/qcore-verification/src/driver.rs, OrdinaryTypes). The source profiles added since widen this per profile: source.scalar-calls.v1 returns any fixed-width, bool or floating SCALAR, unit or a copyable RECORD, and the task routes return SCALAR, own<Buffer[<T>]> or RECORD (implemented grammars; compiler/tests/scalar_types.rs, float_types.rs, source_record.rs, usable_records.rs, closures.rs, task_record_captures.rs; proof/AuditScalarTypes, AuditFloatTypes, AuditUsableRecords, AuditSourceRecord, AuditClosures, AuditTaskRecordCaptures). B02's residual flag is superseded: inconsistent exits are guarded by Q202/Q020 and call/result mismatch by Q020/Q013. V03's Q500-1..4 are pinned by the diagnostic golden corpus (CONF-03); only Q500-3 remains Q500-only (Q500-1 \u2192 Q020, Q500-2 \u2192 Q044, Q500-4 \u2192 Q600). V03 B-1 and B-2 stand for the base sequential subset. Runtime scalar branches (source.branch.v1; if/else and match on Result in scalar-calls) and copyable record call values are admitted; recursion is admitted in scalar-calls under the closed-run budget rule (CONF-18: executable module, closed run within depth 64 / 100000 calls / 100000 steps, every recursive function invoked; library recursion refuses; QCore.ScalarCallRecursion) and scalar field writes of record locals under `mut` (CONF-18; QCore.ScalarCallsFieldWrite); indirect and closure-value calls are outside this direct-call profile (closures are the task route's, W48-QR-CLOSURE-VALUES); general cross-profile composition remains outside. No type-checker soundness or whole-compiler refinement theorem."
     },
     {
       "id": "R05",
@@ -121,9 +122,10 @@
       "evidence": [
         "docs/reports/r0-3-source-validation/README.md",
         "docs/reports/remaining-v06/README.md",
-        "docs/reports/conf-01-conf-probe-matrices-gated/README.md"
+        "docs/reports/conf-01-conf-probe-matrices-gated/README.md",
+        "docs/reports/conf-19-conf-r07-literal-routes/README.md"
       ],
-      "remaining_boundary": "Full i32/i128 literal extrema are checked in every reachable signed route; arbitrary expression and result semantics are not added. Constant arithmetic is range-checked in the observation route and, since source.scalar-calls.v1 (93a95f4c9), in the source return route's checked i32 arithmetic (V06 rows A10, A11 and A25 now accept; A23 and A24, which leave i32, still refuse; CONF-01). Route (a3), the checked-task scalar operand, is pinned in both directions: compiler/tests/source_tasks.rs::actual_native_copy_worker_matches_reference_and_retains_scalar_extrema value-checks the minimum, the maximum and 42 natively, and ::checked_task_scalar_operand_refuses_literals_one_past_the_i32_extrema (card CONFORMANCE-RECONCILIATION) pins both out-of-range refusals. A reduced Lean model states the range rule (SourceValidation.signed_literal_is_in_range); no parser/Rust/C refinement proof is claimed. The fixed-width and floating-point literal routes added since are not inventoried under this requirement."
+      "remaining_boundary": "Full i32/i128 literal extrema are checked in every reachable signed route; arbitrary expression and result semantics are not added. Constant arithmetic is range-checked in the observation route and, since source.scalar-calls.v1 (93a95f4c9), in the source return route's checked i32 arithmetic (V06 rows A10, A11 and A25 now accept; A23 and A24, which leave i32, still refuse; CONF-01). Route (a3), the checked-task scalar operand, is pinned in both directions: compiler/tests/source_tasks.rs::actual_native_copy_worker_matches_reference_and_retains_scalar_extrema value-checks the minimum, the maximum and 42 natively, and ::checked_task_scalar_operand_refuses_literals_one_past_the_i32_extrema (card CONFORMANCE-RECONCILIATION) pins both out-of-range refusals. A reduced Lean model states the range rule (SourceValidation.signed_literal_is_in_range); no parser/Rust/C refinement proof is claimed. The fixed-width and floating-point literal routes added since V06 are inventoried by CONF-19 (docs/reports/conf-19-conf-r07-literal-routes/README.md): 14 positions over seven reading sites (source.scalar-calls.v1's checker; the extern route's argument and declared-outcome checks; the shared value-statement decision on the extern, task, buffer and composed string routes, and the extern and buffer float bindings; the task route's fixed-width literal reader, also reached from the composed epoch route; the buffer route's record-field check; the FFI route's literal check) admit MIN and MAX of i8, i16, i32, i64 and isize at recorded widths 32 and 64 (the FFI route at the host's width) and refuse one past each, and admit the largest finite and smallest subnormal f32/f64 magnitudes and refuse the 17-digit decimal just past each rounding tie, both signs, each refusal's code and message pinned (compiler/tests/r07_signed_literal_routes.rs). An i32 literal on the task route stays route (a3)'s (Q500) and an i32 buffer record field stays that route's i32 reader (Q051). The Lean model above states the i32/i128 rule only; CONF-19 adds no Lean."
     },
     {
       "id": "R08",
@@ -185,7 +187,7 @@
         "docs/reports/archive/early-waves/remaining-p03-f/README.md",
         "docs/reports/provider-launch-isolation/README.md"
       ],
-      "remaining_boundary": "Observation scope/module/bounds substitution rejects; native provenance is declared trusted evidence and whole-program/source-model refinement remains open. Identity is provenance, not attestation: the compiler executable, its environment and the filesystem are trusted. Individual headers are not enumerated - the dependency closure is bound by effect through preprocessed_source_sha256 under -E -P. The declared driver is recorded and, on the current route, required to be Clang (require_clang_driver), never checked for equivalence. The pinned Cycle19 compatibility route keeps CSourceInput::HistoricalStdin; it analyses a multi-configuration unit only under the configuration declared in contract/profiles/fluent-bit/pinned-configurations.json and refuses an undeclared one (CONF-07, QCore.PinnedConfigurationSelection), the generic configured routes refuse that choice and the current route analyses every configuration. The declared configuration is not yet recorded in the pinned artifacts (CONF-PINNED-ROUTE-CONFIGURATION-RECORD). The four archived 185-unit artifacts were re-measured and re-pinned (CORPUS-REPIN, then wave-9 and the live landing baselines). Syntax and typed-AST phases read the -E -P text from standard input; a declared file's __builtin_FILE/__builtin_FILE_NAME are answered from its spelled input through -fmacro-prefix-map and admitted only where presumed in that input (rule 11ab, CONF-08); header-borne or #line-renamed occurrences and __builtin_FILE_NAME against a directory part still reject (CONF-GATEWAY-FILE-TRANSPORT-MARKED-FRONTEND), and __builtin_LINE/__builtin_COLUMN are refused on every route but HistoricalStdin (rule 11ab, CONF-11; answering __builtin_LINE from line-marked coordinates is CONF-GATEWAY-SOURCE-LINE-MARKED-FRONTEND). P01-F2 is closed (embedded-template binding); its residuals are P01-F3-O. Confinement exists but is not a general OS sandbox: linux-confined-v1 (Landlock plus user and network namespaces), a cgroup pids quota for a declared max_execution_processes, and linux-admitted-v1 for admitted checkers (seccomp, Landlock ABI 3, descriptor closure); no memory/CPU cgroups, no seccomp on the confined profile, no manifest-declared policy and no confinement of qcore-audit itself (P03-F-O). Non-Linux refuses rather than partially enforcing; unenforced-legacy is still the default, now selectable by configuration."
+      "remaining_boundary": "Observation scope/module/bounds substitution rejects; native provenance is declared trusted evidence and whole-program/source-model refinement remains open. Identity is provenance, not attestation: the compiler executable, its environment and the filesystem are trusted. Individual headers are not enumerated - the dependency closure is bound by effect through preprocessed_source_sha256 under -E -P. The declared driver is recorded and, on the current route, required to be Clang (require_clang_driver), never checked for equivalence. The pinned Cycle19 compatibility route keeps CSourceInput::HistoricalStdin; it analyses a multi-configuration unit only under the configuration declared in contract/profiles/fluent-bit/pinned-configurations.json and refuses an undeclared one (CONF-07, QCore.PinnedConfigurationSelection), the generic configured routes refuse that choice and the current route analyses every configuration. The declared configuration is not yet recorded in the pinned artifacts (CONF-PINNED-ROUTE-CONFIGURATION-RECORD). The four archived 185-unit artifacts were re-measured and re-pinned (CORPUS-REPIN, then wave-9 and the live landing baselines). Syntax and typed-AST phases read the -E -P text from standard input; a declared file's __builtin_FILE/__builtin_FILE_NAME are answered from its spelled input through -fmacro-prefix-map and admitted only where presumed in that input (rule 11ab, CONF-08); __builtin_FILE_NAME against a directory part is answered with the portable last component when the text names only it (CONF-17); header-borne or #line-renamed occurrences and both builtins against a directory part still reject (CONF-GATEWAY-FILE-TRANSPORT-COPY-FRONTEND), and __builtin_LINE/__builtin_COLUMN are refused on every route but HistoricalStdin (rule 11ab, CONF-11; answering __builtin_LINE from line-marked coordinates is CONF-GATEWAY-SOURCE-LINE-MARKED-FRONTEND). The member and record-graph pre-passes read a unit's own -E -P text, when the gateway does not read it, only if that text names none of the four source-location builtins; otherwise the unit is unread (rule 12n, CONF-16). P01-F2 is closed (embedded-template binding); its residuals are P01-F3-O. Confinement exists but is not a general OS sandbox: linux-confined-v1 (Landlock plus user and network namespaces), a cgroup pids quota for a declared max_execution_processes, and linux-admitted-v1 for admitted checkers (seccomp, Landlock ABI 3, descriptor closure); no memory/CPU cgroups, no seccomp on the confined profile, no manifest-declared policy and no confinement of qcore-audit itself (P03-F-O). Non-Linux refuses rather than partially enforcing; unenforced-legacy is still the default, now selectable by configuration."
     }
   ],
   "validation": {
@@ -201,15 +203,15 @@
   "documentation_revision": "0.3",
   "open_followups": [
     {
-      "area": "CONF-GATEWAY-FILE-TRANSPORT-MARKED-FRONTEND",
-      "status": "Header-borne or #line-renamed __builtin_FILE and __builtin_FILE_NAME against a directory part are still refused, not answered",
-      "evidence": "docs/reports/conf-08-conf-gateway-file-transport/README.md",
+      "area": "CONF-GATEWAY-FILE-TRANSPORT-COPY-FRONTEND",
+      "status": "Header-borne or #line-renamed __builtin_FILE/__builtin_FILE_NAME, and both builtins against a directory part, are still refused, not answered",
+      "evidence": "docs/reports/conf-17-conf-gateway-file-transport-marked-frontend/README.md",
       "rank": 7,
       "rows": [
         "R10"
       ],
       "trackers": [
-        "CONF-GATEWAY-FILE-TRANSPORT-MARKED-FRONTEND"
+        "CONF-GATEWAY-FILE-TRANSPORT-COPY-FRONTEND"
       ]
     },
     {
@@ -223,44 +225,6 @@
       ],
       "trackers": [
         "MUTEX-SHARE-CROSS-TASK-BUFFER-ROUTE"
-      ]
-    },
-    {
-      "area": "CONF-SCALAR-CALL-RECURSION",
-      "status": "scalar-calls refuses recursion, mutation and closure values",
-      "evidence": "docs/reports/conformance-reconciliation/README.md",
-      "rank": 13,
-      "rows": [
-        "R04"
-      ],
-      "trackers": [
-        "CONF-SCALAR-CALL-RECURSION",
-        "W48-QR-SCALAR-CALLS-FIELD-WRITE",
-        "W48-QR-CLOSURE-VALUES"
-      ]
-    },
-    {
-      "area": "CONF-R07-LITERAL-ROUTES",
-      "status": "The fixed-width and floating-point literal routes are not inventoried under R07",
-      "evidence": "docs/reports/conformance-reconciliation/README.md",
-      "rank": 14,
-      "rows": [
-        "R07"
-      ],
-      "trackers": [
-        "CONF-R07-LITERAL-ROUTES"
-      ]
-    },
-    {
-      "area": "CONF-O00-RECENSUS",
-      "status": "The 38-row constructor-to-caller premise inventory was never re-censused",
-      "evidence": "docs/reports/conformance-reconciliation/README.md",
-      "rank": 15,
-      "rows": [
-        "W07"
-      ],
-      "trackers": [
-        "CONF-O00-RECENSUS"
       ]
     },
     {
@@ -951,8 +915,8 @@
       ],
       "discharge": "V04's 28-row matrix, V05's four loop probes, V06's 130 rows (plus 28 import-adapted task rows), V07's 41 probes (plus 23 import-adapted), D01's seven attribution rows and O00's eight gateway cases run as workspace tests pinning code, message and span; 84 CLI/API rows (77 at CONF-01's tip, seven more moved by CONF-04 and CONF-05 and re-pinned at integration in 744ca7b6a) and 3 gateway cases whose recorded outcome no longer reproduces each name the card that moved them.",
       "residual_trackers": [
-        "CONF-R07-LITERAL-ROUTES",
-        "CONF-O00-RECENSUS"
+        "O00-CHUNK-BACKEND-CONSTRUCTORS",
+        "O00-CALLER-SUCCESS-EXIT-RESIDUALS"
       ],
       "recorded_by": "CONF-01"
     },
@@ -1018,7 +982,7 @@
       ],
       "discharge": "A declared file's __builtin_FILE/__builtin_FILE_NAME are answered from its spelled input through -fmacro-prefix-map=<stdin>=<spelled> on every frontend phase and admitted by legacy_c::source_location::decide only where the line-marked stream presumes every occurrence in that input (rule 11ab; QCore.SourceLocationBuiltins.answered_agrees_with_direct, 17 decision-vector rows, Clang controls); anonymous stdin-transported units still refuse.",
       "residual_trackers": [
-        "CONF-GATEWAY-FILE-TRANSPORT-MARKED-FRONTEND",
+        "CONF-GATEWAY-FILE-TRANSPORT-COPY-FRONTEND",
         "CONF-GATEWAY-SOURCE-LINE-MARKED-FRONTEND"
       ],
       "recorded_by": "CONF2-INTEGRATION"
@@ -1094,6 +1058,62 @@
         "CONF-NESTED-WORKERS-SURFACE"
       ],
       "recorded_by": "CONF3-INTEGRATION"
+    },
+    {
+      "area": "CONF-GATEWAY-FILE-TRANSPORT-MARKED-FRONTEND",
+      "closed_by": [
+        "CONF-17"
+      ],
+      "evidence": [
+        "docs/reports/conf-17-conf-gateway-file-transport-marked-frontend/README.md"
+      ],
+      "discharge": "First slice: a declared file's __builtin_FILE_NAME against a spelled input with a directory part is answered with the portable last component when the text names only __builtin_FILE_NAME (legacy_c::source_location::answer_spelling; admission and every launch read the same substring test over the same text; QCore.SourceLocationBuiltins.file_name_only_with_directory_is_answered and both_builtins_with_directory_are_refused, 32 decision-vector rows), and the analysed source context's own Clang reads now carry the request's input identity (rule 11ab amended). Header-borne and #line-renamed occurrences and both builtins against a directory part still refuse.",
+      "residual_trackers": [
+        "CONF-GATEWAY-FILE-TRANSPORT-COPY-FRONTEND"
+      ],
+      "recorded_by": "CONF4-INTEGRATION"
+    },
+    {
+      "area": "CONF-SCALAR-CALL-RECURSION",
+      "closed_by": [
+        "CONF-18"
+      ],
+      "evidence": [
+        "docs/reports/conf-18-conf-scalar-call-recursion/README.md"
+      ],
+      "discharge": "source.scalar-calls.v1 admits recursion under the closed-run budget rule (scalar_calls::recursion_decision: executable module, closed entry run within depth 64 / 100000 invocations / 100000 steps, every recursive function invoked; library and unreached recursion refuse at Q020; QCore.ScalarCallRecursion, AuditScalarCallRecursion.lean) and scalar field writes of record locals under `mut` (W48-QR-SCALAR-CALLS-FIELD-WRITE retired; QCore.ScalarCallsFieldWrite); controls with native ASan/UBSan runs in compiler/tests/scalar_call_recursion.rs. Closure values are recorded as outside this direct-call profile (W48-QR-CLOSURE-VALUES amended, still open for the task route).",
+      "residual_trackers": [
+        "SCALAR-CALL-RECURSION-TERMINATION-MEASURE",
+        "W48-QR-CLOSURE-VALUES"
+      ],
+      "recorded_by": "CONF4-INTEGRATION"
+    },
+    {
+      "area": "CONF-R07-LITERAL-ROUTES",
+      "closed_by": [
+        "CONF-19"
+      ],
+      "evidence": [
+        "docs/reports/conf-19-conf-r07-literal-routes/README.md"
+      ],
+      "discharge": "Fourteen signed literal positions added since V06, over seven reading sites on source.scalar-calls.v1, the extern, task, composed epoch, buffer, composed string and FFI routes, are listed in R07 and tested (compiler/tests/r07_signed_literal_routes.rs): MIN and MAX of i8, i16, i32, i64 and isize at recorded widths 32 and 64 admitted and one past each refused (460 cases), and the largest finite and smallest subnormal f32/f64 magnitudes admitted and the decimal past each rounding tie refused, both signs (600 cases), every refusal's code and message pinned. CONF-01 already corrected R07's constant-arithmetic sentence.",
+      "residual_trackers": [],
+      "recorded_by": "CONF4-INTEGRATION"
+    },
+    {
+      "area": "CONF-O00-RECENSUS",
+      "closed_by": [
+        "CONF-20"
+      ],
+      "evidence": [
+        "docs/reports/conf-20-conf-o00-recensus/README.md"
+      ],
+      "discharge": "O00's 38-row premise inventory is re-derived at ee7b6e8ae as docs/reports/conf-20-conf-o00-recensus/premises-recensus.json beside O00's frozen premises.json: 15 assumed, 8 checked, 3 modeled, 12 not modeled; blockers B01, B03, B08 and B10 closed, B02, B04-B07, B09 and B11 open under named trackers; crates/qcore-c-gateway/tests/o00_premise_recensus.rs holds the record to the tree (rows, cited clauses, tests, rules, reports, open trackers and 63 gateway-site measurements over 35 sites). W07's model and mechanized cells are re-stated from it and stay absent.",
+      "residual_trackers": [
+        "O00-CHUNK-BACKEND-CONSTRUCTORS",
+        "O00-CALLER-SUCCESS-EXIT-RESIDUALS"
+      ],
+      "recorded_by": "CONF4-INTEGRATION"
     }
   ],
   "reconciliation_2026_12_17": {

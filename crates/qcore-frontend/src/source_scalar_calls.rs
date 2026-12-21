@@ -523,10 +523,11 @@ impl Reader<'_> {
                     self.locals.insert(name, id);
                     statements.push(Statement::Let(annotation, e));
                 }
-                // Card `W48-QR-USABLE-RECORDS`: a field write is refused here
-                // by name. This route's effect rows admit `io` and the typed
-                // error only, and a write derives `mut` on every route that
-                // spells one (`W48-QR-SCALAR-CALLS-FIELD-WRITE`).
+                // Card `CONF-18` (tracker `W48-QR-SCALAR-CALLS-FIELD-WRITE`):
+                // `NAME.F1.….Fn = EXPR;`, a write of one field of a record
+                // local, which derives `mut` as it does on every route that
+                // spells one. The checker decides the local, the path and the
+                // value's type.
                 Some(_)
                     if self
                         .tokens
@@ -536,9 +537,21 @@ impl Reader<'_> {
                             .take_while(|at| !symbol(self.tokens[*at], Symbol::Semicolon))
                             .any(|at| symbol(self.tokens[at], Symbol::Equal)) =>
                 {
-                    return Err(self.bad(
-                        "a field write is not a statement this route models: its effect rows admit `io` and `throws<ArithmeticError>` only, and a field write derives `mut` (`W48-QR-SCALAR-CALLS-FIELD-WRITE`); build the record you mean with a construction instead",
-                    ));
+                    let name = self.name()?;
+                    let slot = *self
+                        .locals
+                        .get(&name)
+                        .ok_or_else(|| self.bad("a field write names a record local"))?;
+                    let mut path = Vec::new();
+                    while self.take(Symbol::Dot) {
+                        path.push(self.name().map_err(|_| {
+                            self.bad("a field path names a declared field after each `.`")
+                        })?);
+                    }
+                    self.need(Symbol::Equal)?;
+                    let e = self.expression(0, 0)?;
+                    self.need(Symbol::Semicolon)?;
+                    statements.push(Statement::Write(slot, path, e));
                 }
                 Some(_) => {
                     let e = self.expression(0, 0)?;
@@ -828,6 +841,7 @@ pub fn lower(p: &SourceProgram) -> Result<Lowered, SourceDiagnostic> {
         let result = r.ty()?;
         let mut declared_io = None;
         let mut throws = false;
+        let mut declares_mut = false;
         let mut float_effects = std::collections::BTreeSet::new();
         if r.tokens.get(r.at).and_then(|t| word(t)) == Some("effects") {
             r.at += 1;
@@ -842,6 +856,8 @@ pub fn lower(p: &SourceProgram) -> Result<Lowered, SourceDiagnostic> {
                     let effect = r.name()?;
                     match effect.as_str() {
                         "io" if declared_io != Some(true) => declared_io = Some(true),
+                        // Card `CONF-18`: the permission a field write needs.
+                        "mut" if !declares_mut => declares_mut = true,
                         _ if FloatEffect::parse(&effect)
                             .is_some_and(|float| float_effects.insert(float)) => {}
                         "throws" if !throws => {
@@ -856,7 +872,7 @@ pub fn lower(p: &SourceProgram) -> Result<Lowered, SourceDiagnostic> {
                         }
                         _ => {
                             return Err(r.bad(
-                                "only the io effect, `throws<ArithmeticError>`, `partial_eq` and `partial_ord` are supported, each at most once",
+                                "only the io effect, `mut`, `throws<ArithmeticError>`, `partial_eq` and `partial_ord` are supported, each at most once",
                             ));
                         }
                     }
@@ -878,6 +894,7 @@ pub fn lower(p: &SourceProgram) -> Result<Lowered, SourceDiagnostic> {
         }
         functions.push(Function {
             declared_io,
+            declares_mut,
             throws,
             float_effects,
             parameters,

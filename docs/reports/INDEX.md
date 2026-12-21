@@ -355,6 +355,16 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [conf-15-conf-nested-workers](conf-15-conf-nested-workers/README.md) | CONF-15: nested workers on the scoped-task route |
 
+| [conf-16-member-prepass-source-location-fallback](conf-16-member-prepass-source-location-fallback/README.md) | CONF-16: the pre-pass fallback text gets the source-location refusal |
+
+| [conf-17-conf-gateway-file-transport-marked-frontend](conf-17-conf-gateway-file-transport-marked-frontend/README.md) | CONF-17: `__builtin_FILE_NAME` against a directory part, and the analysis context's input identity |
+
+| [conf-18-conf-scalar-call-recursion](conf-18-conf-scalar-call-recursion/README.md) | CONF-18: recursion and field writes on `source.scalar-calls.v1` |
+
+| [conf-19-conf-r07-literal-routes](conf-19-conf-r07-literal-routes/README.md) | CONF-19: R07's fixed-width and float literal routes, inventoried and pinned |
+
+| [conf-20-conf-o00-recensus](conf-20-conf-o00-recensus/README.md) | CONF-20: O00's constructor-to-caller premise inventory, re-censused |
+
 | [conf07-integration](conf07-integration/README.md) | CONF07-INTEGRATION: CONF-07 |
 
 | [conf1-integration](conf1-integration/README.md) | CONF1-INTEGRATION: CONF-04, CONF-05, CONF-03, CONF-02, CONF-01 and FIX-WIN-UCRT-GATE |
@@ -362,6 +372,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [conf2-integration](conf2-integration/README.md) | CONF2-INTEGRATION: CONF-09, CONF-10, CONF-08 and CONF-06 |
 
 | [conf3-integration](conf3-integration/README.md) | CONF3-INTEGRATION: CONF-11, CONF-14, CONF-13, CONF-12 and CONF-15 |
+
+| [conf4-integration](conf4-integration/README.md) | CONF4-INTEGRATION: CONF-16, CONF-17, CONF-18, CONF-19 and CONF-20 |
 
 | [configured-route-plugin-bindings](archive/language-and-tooling/configured-route-plugin-bindings/README.md) | CONFIGURED-ROUTE-PLUGIN-BINDINGS |
 

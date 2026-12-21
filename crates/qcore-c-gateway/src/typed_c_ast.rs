@@ -37,7 +37,7 @@ pub fn ast_declarations(
     unit: &C11TranslationUnit<'_>,
     function: &str,
 ) -> Result<Vec<Value>, String> {
-    let command = declarations_command(unit, function)?;
+    let command = declarations_command(source, unit, function)?;
     FILTERED_DECLARATIONS.with(|cache| {
         cache.get_or_launch(command, source, |command| {
             launch_declarations(command, source, crate::deep_unit_ast::default_values)
@@ -59,7 +59,7 @@ pub(crate) fn unit_declarations(
     unit: &C11TranslationUnit<'_>,
     filter: &str,
 ) -> Result<Vec<Value>, String> {
-    let command = declarations_command(unit, filter)?;
+    let command = declarations_command(source, unit, filter)?;
     UNIT_DECLARATIONS.with(|cache| {
         cache.get_or_launch(command, source, |command| {
             launch_declarations(command, source, crate::deep_unit_ast::values_from_slice)
@@ -70,12 +70,13 @@ pub(crate) fn unit_declarations(
 /// The filtered launch's command: the unit's frontend flags and Clang's
 /// substring name filter.
 fn declarations_command(
+    source: &str,
     unit: &C11TranslationUnit<'_>,
     function: &str,
 ) -> Result<std::process::Command, String> {
     let mut command = crate::clang::command()?;
     crate::clang::append_clang_cl_syntax_compat(&mut command);
-    unit.append_frontend_flags(&mut command);
+    unit.append_frontend_flags(&mut command, source);
     let dialect = unit.dialect.clang_invocation_argument()?;
     command.args([
         "-x",
@@ -163,7 +164,7 @@ pub(crate) fn translation_unit_ast_read<T>(
 ) -> Result<T, String> {
     let mut command = crate::clang::command()?;
     crate::clang::append_clang_cl_syntax_compat(&mut command);
-    unit.append_frontend_flags(&mut command);
+    unit.append_frontend_flags(&mut command, source);
     let dialect = unit.dialect.clang_invocation_argument()?;
     command.args([
         "-x",
@@ -271,7 +272,7 @@ pub(crate) fn translation_unit_ast_with<T>(
 ) -> Result<T, String> {
     let mut command = crate::clang::command()?;
     crate::clang::append_clang_cl_syntax_compat(&mut command);
-    unit.append_frontend_flags(&mut command);
+    unit.append_frontend_flags(&mut command, source);
     let dialect = unit.dialect.clang_invocation_argument()?;
     let mut child = command
         .args([
@@ -324,7 +325,7 @@ fn layout_dump(
 ) -> Result<String, String> {
     let mut command = crate::clang::command()?;
     crate::clang::append_clang_cl_syntax_compat(&mut command);
-    unit.append_frontend_flags(&mut command);
+    unit.append_frontend_flags(&mut command, source);
     let dialect = unit.dialect.clang_invocation_argument()?;
     let mut child = command
         .args([
@@ -370,7 +371,7 @@ pub(crate) fn filtered_declarations_uncached(
     filter: &str,
 ) -> Result<Vec<Value>, String> {
     launch_declarations(
-        declarations_command(unit, filter)?,
+        declarations_command(source, unit, filter)?,
         source,
         crate::deep_unit_ast::values_from_slice,
     )

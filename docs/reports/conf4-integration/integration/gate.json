@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/conf4 (CONF-16, CONF-17, CONF-18, CONF-19, CONF-20). Merged with --no-ff onto main 9fc134bad; conflicts only in generated docs/reports/INDEX.md and docs/reports/README.md (regenerated); one integration commit, f503aeb6b, adds the LegacyInstruction::OffsetReturn arm main's rule-124 fix (0edd2f505) left uncovered in compiler/examples/alias_aggregate_probe.rs (display-only; clippy --all-targets failed without it). Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on f503aeb6b (raw record private/conf4-gates/full/gate.json, overall exit 1): Rust 832 units, 11887 passed, 0 failed, 27 ignored; fmt, Clippy, submodules and both reevaluation examples exit 0; Lean 715 audits (711 before: AuditMemberPrepassSourceLocation, AuditScalarCallRecursion and AuditScalarCallsFieldWrite added by the cards, AuditOffsetReturnRefusal by main's 0edd2f505); provider fmt, Clippy, package build/verify-all/verify exit 0; provider tests 237 passed, 0 failed, 1 ignored (83 summaries); Python 938 tests with one failure, test_build_matrix_sections.test_the_derived_facts_are_recomputed_rather_than_carried (the committed matrix's Lean count 711 against 715 on disk), fixed by these records and rerun on the records tip with QUIRIN_LANDING_GATE=1. land.py publish is owed.",
+  "workspace_tests": 11887,
+  "provider_tests": 237,
+  "python_evidence_validator_tests": 938,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate on f503aeb6b (base 56f0bf31b): Rust 11887 passed, 0 failed, 27 ignored; providers 237 passed, 0 failed, 1 ignored; Lean 715 audits; Python 938 with the one expected Lean-count failure, fixed by the records commit and rerun on the records tip; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 715
+}

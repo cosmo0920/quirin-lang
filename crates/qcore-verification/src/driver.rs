@@ -8628,7 +8628,9 @@ fn compile_scalar_calls(
                     ),
                 }));
             }
-            let observed = checked.observe_values(id, &[]).map_err(report)?;
+            // Card `CONF-18`: the budget rule — the closed run completes within
+            // the route's bounds and invokes every recursive function.
+            let observed = checked.observe_admitted(id).map_err(report)?;
             let value = observed.value.unwrap_or(0);
             let c = qcore_core::scalar_calls_c_emit::emit(&checked, id).map_err(report)?;
             // The per-stream line trace, published beside the value exactly as
@@ -8664,6 +8666,9 @@ fn compile_scalar_calls(
                 lines,
             )
         } else {
+            // Card `CONF-18`: a library module publishes no closed run, so a
+            // recursive function there has no checked bound and refuses.
+            checked.admit_library().map_err(report)?;
             (None, None, None, None)
         };
     Ok(CompiledModule {

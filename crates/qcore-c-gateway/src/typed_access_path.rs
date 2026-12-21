@@ -765,6 +765,9 @@ pub(crate) fn definition_ast(function: &str) -> Option<Value> {
             definitions: context.request.definitions.clone(),
             preprocessor_options: context.request.preprocessor_options.clone(),
             dialect: context.dialect,
+            // Card CONF-17: the analysed unit's own input identity, so a
+            // declared file's frontend answers `__builtin_FILE` as admitted.
+            input: context.request.input.clone(),
             ..C11TranslationUnit::default()
         };
         let declarations =
@@ -887,6 +890,9 @@ pub(crate) fn appended_declarations(suffix: &str, filter: &str) -> Option<Vec<Va
             definitions: context.request.definitions.clone(),
             preprocessor_options: context.request.preprocessor_options.clone(),
             dialect: context.dialect,
+            // Card CONF-17: the analysed unit's own input identity, so a
+            // declared file's frontend answers `__builtin_FILE` as admitted.
+            input: context.request.input.clone(),
             ..C11TranslationUnit::default()
         };
         crate::typed_c_ast::unit_declarations(&probed, &unit, filter).ok()
@@ -908,6 +914,9 @@ pub(crate) fn analysed_unit_declarations(filter: &str) -> Option<Vec<Value>> {
             definitions: context.request.definitions.clone(),
             preprocessor_options: context.request.preprocessor_options.clone(),
             dialect: context.dialect,
+            // Card CONF-17: the analysed unit's own input identity, so a
+            // declared file's frontend answers `__builtin_FILE` as admitted.
+            input: context.request.input.clone(),
             ..C11TranslationUnit::default()
         };
         crate::typed_c_ast::unit_declarations(&context.source, &unit, filter).ok()
@@ -927,6 +936,9 @@ pub(crate) fn record_layout_dump() -> Option<String> {
             definitions: context.request.definitions.clone(),
             preprocessor_options: context.request.preprocessor_options.clone(),
             dialect: context.dialect,
+            // Card CONF-17: the analysed unit's own input identity, so a
+            // declared file's frontend answers `__builtin_FILE` as admitted.
+            input: context.request.input.clone(),
             ..C11TranslationUnit::default()
         };
         // Card GATEWAY-ANALYSIS-PATH-OPTIMIZATION: one launch per unit,
@@ -959,6 +971,9 @@ pub(crate) fn analysed_unit_constants(
             definitions: context.request.definitions.clone(),
             preprocessor_options: context.request.preprocessor_options.clone(),
             dialect: context.dialect,
+            // Card CONF-17: the analysed unit's own input identity, so a
+            // declared file's frontend answers `__builtin_FILE` as admitted.
+            input: context.request.input.clone(),
             ..C11TranslationUnit::default()
         };
         crate::layout_extents::clang_constants(&context.source, &unit, expressions)
@@ -978,6 +993,9 @@ fn unit_ast(context: &SourceContext) -> Option<&AstIndex> {
                 definitions: context.request.definitions.clone(),
                 preprocessor_options: context.request.preprocessor_options.clone(),
                 dialect: context.dialect,
+                // Card CONF-17: the analysed unit's own input identity, so a
+                // declared file's frontend answers `__builtin_FILE` as admitted.
+                input: context.request.input.clone(),
                 ..C11TranslationUnit::default()
             };
             UNIT_ASTS.with(|asts| {
@@ -1116,6 +1134,9 @@ pub(crate) fn with_analysed_unit<T>(f: impl FnOnce(&C11TranslationUnit<'_>) -> T
             definitions: context.request.definitions.clone(),
             preprocessor_options: context.request.preprocessor_options.clone(),
             dialect: context.dialect,
+            // Card CONF-17: the analysed unit's own input identity, so a
+            // declared file's frontend answers `__builtin_FILE` as admitted.
+            input: context.request.input.clone(),
             ..C11TranslationUnit::default()
         }))
     })

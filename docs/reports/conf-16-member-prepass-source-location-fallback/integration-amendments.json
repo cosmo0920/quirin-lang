@@ -1,0 +1,17 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "CONF-16",
+  "base": "ee7b6e8ae",
+  "measured_tip": "7eb5157b9",
+  "increment_paragraph": "**CONF-16 (MEMBER-PREPASS-SOURCE-LOCATION-FALLBACK, 2026-12-21).** The [card](../../reports/conf-16-member-prepass-source-location-fallback/README.md) gives the member-facts pre-pass (rule 12n) and the outer selection's record graph (rule 31) the source-location refusal on their fallback text. Where the gateway's preprocessing does not read a unit, both read the unit's own `-E -P` text as an anonymous text, whose standard-input frontend answers `__builtin_LINE`/`__builtin_COLUMN` from that text's coordinates and `__builtin_FILE`/`__builtin_FILE_NAME` with `<stdin>`; measured at base, a `__builtin_LINE` unit refused by rule 11ab (and one in an unread dialect) still yielded member facts and a record graph. `member_prepass::read_unit_text`, shared by both, now refuses a fallback text naming any of the four (`fallback_route`, a substring test that covers every occurrence the gateway's scan finds), so the unit is unread: it opens every member and its loader reaches every record. `QCore.MemberPrepassSourceLocation` proves the fallback reads only what the gateway's admission would admit and never what it refuses, and that a refused unit keeps the run set open and reaches every record; 4 decision-vector rows. Measured: the pinned Fluent Bit tree, libevent and Clang's resource headers name none of the builtins (glibc's only use is C++-only), so no production fallback fact is affected and no verdict moves.",
+  "status_edits": [],
+  "profiles": [],
+  "ledger": [
+    {
+      "id": "MEMBER-PREPASS-SOURCE-LOCATION-FALLBACK",
+      "operation": "retire",
+      "source": "docs/reports/conf-16-member-prepass-source-location-fallback/README.md",
+      "why": "DISCHARGED by CONF-16 through both arms of its DISCHARGE line. Fail-closed arm: member_prepass::read_unit_text (now shared by read_facts_in and outer_selection::read_graph) refuses the own -E -P fallback text when it names __builtin_FILE, __builtin_FILE_NAME, __builtin_LINE or __builtin_COLUMN (fallback_route, names_source_location_builtin), so the unit is unread (opens every member under rule 12n; its loader reaches every record under rule 31). QCore.MemberPrepassSourceLocation: own_text_is_admitted_by_the_gateway, fallback_never_reads_what_the_gateway_refuses, an_anonymous_occurrence_is_refused_on_both, a_refused_fallback_keeps_the_member_open, a_refused_fallback_reaches_every_record, route_vectors_hold (4 rows). Clang controls: a_fallback_text_naming_a_source_location_builtin_is_not_read (c11 gateway-refused and c89 gateway-unread routes; both were read at base) and a_fallback_text_naming_no_source_location_builtin_is_read. Measured statement: the Fluent Bit pin 66910c10a4d7eafa810b84229cf2dcf7b0f26f97, third_party/libevent and Clang 21.1.8's resource headers hold no occurrence and glibc's assert.h use is C++-only, so no production fallback fact was load-bearing; no pinned or production verdict moves."
+    }
+  ]
+}

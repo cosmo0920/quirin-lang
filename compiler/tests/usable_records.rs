@@ -436,8 +436,8 @@ fn a_record_parameter_takes_the_record_by_value_only() {
 }
 
 /// A record of one type where another is taken, a record in arithmetic or a
-/// line, an incomplete construction, a field write, and a throwing function
-/// returning a record are refused.
+/// line, an incomplete construction, a field write under a row without `mut`,
+/// and a throwing function returning a record are refused.
 #[test]
 fn the_scalar_calls_record_boundaries_refuse() {
     let types = "type P { x: i32, y: i32 }\ntype Q { x: i32, y: i32 }\n";
@@ -485,7 +485,9 @@ fn the_scalar_calls_record_boundaries_refuse() {
             "    let p = P { x: 1, y: 2 };\n    p.x = 3;\n    let v = get(p);\n    print dec v;\n",
         )),
         "Q020",
-        "W48-QR-SCALAR-CALLS-FIELD-WRITE",
+        // Card `CONF-18` admits the field write (`W48-QR-SCALAR-CALLS-FIELD-WRITE`);
+        // it derives `mut`, and this entry's explicit row lists `io` only.
+        "derives `mut`",
     );
     refused_with(
         compile(&program(
