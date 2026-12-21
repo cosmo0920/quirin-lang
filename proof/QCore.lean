@@ -379,6 +379,7 @@ import QCore.MemberPathInvocationPremise
 import QCore.MemberPathRelease
 import QCore.MemberPathUnitHelpers
 import QCore.MemberPrepassRoutes
+import QCore.MemberPrepassSourceLocation
 import QCore.MemberRelease
 import QCore.MemberReleaseCallee
 import QCore.MemberReleaseTypedMember
@@ -788,6 +789,7 @@ import QCore.Vectors.FunctionLinkerParityVectors
 import QCore.Vectors.FunctionTypedefAbiVectors
 import QCore.Vectors.IndexTraversalVectors
 import QCore.Vectors.LedgerSignednessVectors
+import QCore.Vectors.MemberPrepassSourceLocationVectors
 import QCore.Vectors.MutexSyncKindsVectors
 import QCore.Vectors.NestedTaskWorkersVectors
 import QCore.Vectors.NonNullArgumentPremiseVectors

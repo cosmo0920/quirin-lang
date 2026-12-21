@@ -339,23 +339,11 @@ pub fn select_for_route(
     })
 }
 
-/// Read one unit's record graph, as the member pre-pass reads a unit.
+/// Read one unit's record graph, as the member pre-pass reads a unit
+/// (card CONF-16: a fallback text naming a deferred source-location builtin
+/// is not read, so the loader reaches every record).
 fn read_graph(entry: &CompileEntry) -> Result<RecordGraph, String> {
-    let source = fs::read_to_string(&entry.file).map_err(|error| error.to_string())?;
-    if let Ok(unit) = crate::member_prepass::c_unit(entry, &source)
-        && let Ok(preprocessed) = qcore_c_gateway::legacy_c::preprocess_unrestricted_c11(&unit)
-    {
-        return qcore_c_gateway::outer_record_graph::read_unit(&preprocessed, &unit);
-    }
-    let preprocessed = crate::member_prepass::preprocess_own(entry, &["-E", "-P"])?;
-    qcore_c_gateway::outer_record_graph::read_unit(
-        &preprocessed,
-        &qcore_c_gateway::legacy_c::C11TranslationUnit {
-            source: &preprocessed,
-            dialect: crate::member_prepass::dialect_of(entry),
-            ..Default::default()
-        },
-    )
+    crate::member_prepass::read_unit_text(entry, qcore_c_gateway::outer_record_graph::read_unit)
 }
 
 fn reach_value(reach: &Reach) -> Value {

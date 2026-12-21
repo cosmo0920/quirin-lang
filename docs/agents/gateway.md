@@ -7439,7 +7439,14 @@ non-raw destructor withdraws the still-held child instead (`Unknown`).
     the run's set, a closed empty set invokes nothing (E1,
     `callback_contracts::decide_run`), a member that is not a
     function-pointer member of a record the run defines refuses, a unit that
-    names a token but is not read opens every member, and the profile's
+    names a token but is not read opens every member (card CONF-16: a unit
+    the gateway's preprocessing does not read falls back to its own `-E -P`
+    text only when that text names no `__builtin_FILE`, `__builtin_FILE_NAME`,
+    `__builtin_LINE` or `__builtin_COLUMN`, which a standard-input frontend
+    would answer from the text's coordinates or with `<stdin>`; otherwise it
+    is unread, `member_prepass::read_unit_text`,
+    `QCore.MemberPrepassSourceLocation.fallback_never_reads_what_the_gateway_refuses`,
+    `a_refused_fallback_keeps_the_member_open`, `route_vectors_hold`), and the profile's
     `member-facts-scope.json` names the units outside the program with their
     evidence (the unlinked `rdkafka++` wrapper; generated units and units
     whose generated headers are absent from the pinned inputs, their raw
@@ -12161,7 +12168,10 @@ that only when every arriving edge has it.
     (`qcore_c_gateway::outer_record_graph`): typed pointers, embedded records,
     arrays, the reverse `container_of` edge of an embedded record; a `void *`,
     an undefined or location-named record, a held loader or an unread unit
-    reaches every record. Under each scenario (each contract alone, and
+    reaches every record (card CONF-16: the loader's unit is read as the
+    member pre-pass reads it, so a fallback text naming a deferred
+    source-location builtin is unread,
+    `QCore.MemberPrepassSourceLocation.a_refused_fallback_reaches_every_record`). Under each scenario (each contract alone, and
     `all`) a reached fact contributes `Pending`
     (`PendingReason::OuterContract`, reason `rests on outer contract
     NAME@DIGEST`, category `outer-contract`) when the contract is in force and an

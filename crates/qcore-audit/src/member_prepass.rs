@@ -56,6 +56,11 @@
 //! the unit is preprocessed and read like any other, and a unit that then
 //! cannot be read opens every member
 //! (`QCore.MemberPrepassRoutes.a_stale_exclusion_never_closes_a_member`).
+//!
+//! Card **CONF-16** (`MEMBER-PREPASS-SOURCE-LOCATION-FALLBACK`, rule 12n,
+//! amended in place): a unit the gateway's preprocessing does not read falls
+//! back to its own `-E -P` text only when that text names no deferred
+//! source-location builtin ([`read_unit_text`]); otherwise it is unread.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -751,21 +756,103 @@ fn read_facts_in(
         }
         Ok(facts)
     };
-    let source = fs::read_to_string(&entry.file).map_err(|error| error.to_string())?;
-    if let Ok(unit) = c_unit(entry, &source)
-        && let Ok(preprocessed) = qcore_c_gateway::legacy_c::preprocess_unrestricted_c11(&unit)
-    {
-        return read(&preprocessed, &unit);
+    read_unit_text(entry, read)
+}
+
+/// Card CONF-16 (`MEMBER-PREPASS-SOURCE-LOCATION-FALLBACK`, rule 12n): the
+/// route a unit's text is read through (`QCore.MemberPrepassSourceLocation.Route`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum FallbackRoute {
+    /// The gateway's own preprocessing read the unit, with its admissions.
+    Gateway,
+    /// The unit's own `-E -P` text, read as an anonymous text.
+    OwnText,
+    /// No facts: the own text names a deferred source-location builtin.
+    Refused,
+}
+
+/// The route decision (`QCore.MemberPrepassSourceLocation.route`), bound by
+/// `tests/vectors/member_prepass_source_location.vectors.json`. Pure: the
+/// caller measures whether the gateway read the unit and whether the own
+/// text names a deferred source-location builtin.
+pub(crate) const fn fallback_route(
+    gateway_read: bool,
+    names_source_location: bool,
+) -> FallbackRoute {
+    if gateway_read {
+        FallbackRoute::Gateway
+    } else if names_source_location {
+        FallbackRoute::Refused
+    } else {
+        FallbackRoute::OwnText
     }
+}
+
+/// The spellings every deferred source-location builtin starts with
+/// (`__builtin_FILE` also covers `__builtin_FILE_NAME`).
+const SOURCE_LOCATION_PREFIXES: [&str; 3] =
+    ["__builtin_FILE", "__builtin_LINE", "__builtin_COLUMN"];
+
+/// Whether a text names a deferred source-location builtin anywhere, a
+/// literal or a longer identifier included. The fallback text is read as an
+/// anonymous text, for which the gateway's admission
+/// (`legacy_c::source_location::decide`) refuses every occurrence, and it
+/// skips the scan only for a text naming none of these spellings; this
+/// substring test is true of every text the gateway's scan finds an
+/// occurrence in, so it refuses at least what the gateway refuses
+/// (`QCore.MemberPrepassSourceLocation.own_text_is_admitted_by_the_gateway`).
+pub(crate) fn names_source_location_builtin(text: &str) -> bool {
+    SOURCE_LOCATION_PREFIXES
+        .iter()
+        .any(|name| text.contains(name))
+}
+
+/// Read a unit's text for the pre-passes (this one and the outer selection's
+/// record graph, `outer_selection::read_graph`): through the gateway's own
+/// preprocessing where its compile command is one the gateway reads (with
+/// every admission, rule 11ab among them), and otherwise from the text its
+/// recorded command preprocesses (`-E -P`), read as an anonymous text.
+///
+/// Card CONF-16: the frontend that reads that anonymous text from standard
+/// input answers a deferred source-location builtin from the text's
+/// coordinates (`__builtin_LINE`, `__builtin_COLUMN`) or with `<stdin>`
+/// (`__builtin_FILE`, `__builtin_FILE_NAME`), not as the build does. The
+/// gateway refuses every such occurrence in an anonymous text, and the
+/// fallback now refuses the same way: a text naming one yields no facts, so
+/// the unit is unread and opens every member (rule 12n) or reaches every
+/// record (rule 31), never a fact from wrong coordinates.
+pub(crate) fn read_unit_text<T>(
+    entry: &CompileEntry,
+    read: impl FnOnce(&str, &C11TranslationUnit<'_>) -> Result<T, String>,
+) -> Result<T, String> {
+    let source = fs::read_to_string(&entry.file).map_err(|error| error.to_string())?;
+    let gateway = c_unit(entry, &source).and_then(|unit| {
+        qcore_c_gateway::legacy_c::preprocess_unrestricted_c11(&unit)
+            .map(|preprocessed| (preprocessed, unit))
+            .map_err(|error| error.to_string())
+    });
+    let gateway_refusal = match gateway {
+        Ok((preprocessed, unit)) => return read(&preprocessed, &unit),
+        Err(why) => why,
+    };
     let preprocessed = preprocess_own(entry, &["-E", "-P"])?;
-    read(
-        &preprocessed,
-        &C11TranslationUnit {
-            source: &preprocessed,
-            dialect: dialect_of(entry),
-            ..Default::default()
-        },
-    )
+    match fallback_route(false, names_source_location_builtin(&preprocessed)) {
+        FallbackRoute::Refused => Err(format!(
+            "the gateway did not read it ({gateway_refusal}), and its own `-E -P` text \
+             names a deferred source-location builtin (`__builtin_FILE`, \
+             `__builtin_FILE_NAME`, `__builtin_LINE` or `__builtin_COLUMN`), which the \
+             standard-input frontend would answer from that text's coordinates or with \
+             `<stdin>` (card CONF-16, rule 11ab)"
+        )),
+        FallbackRoute::Gateway | FallbackRoute::OwnText => read(
+            &preprocessed,
+            &C11TranslationUnit {
+                source: &preprocessed,
+                dialect: dialect_of(entry),
+                ..Default::default()
+            },
+        ),
+    }
 }
 
 /// What the pre-pass read, and its evidence for the sidecar.
@@ -1452,6 +1539,120 @@ pub fn check_handoff_constants(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Card CONF-16: single-source binding of
+    /// `QCore.MemberPrepassSourceLocation.route` to [`fallback_route`].
+    #[test]
+    fn member_prepass_source_location_decision_vectors_hold() {
+        let vf = crate::linker_parity::decision_vectors::VectorFile::from_json(include_str!(
+            "../tests/vectors/member_prepass_source_location.vectors.json"
+        ));
+        let mut harness = vf.harness();
+        harness.assert_table(
+            "route",
+            |row| {
+                match fallback_route(row.bool("gatewayRead"), row.bool("namesSourceLocation")) {
+                    FallbackRoute::Gateway => "gateway",
+                    FallbackRoute::OwnText => "ownText",
+                    FallbackRoute::Refused => "refused",
+                }
+                .to_owned()
+            },
+            |row| row.expected_str().to_owned(),
+        );
+        harness.finish();
+    }
+
+    #[test]
+    fn the_source_location_scan_names_every_spelling() {
+        for text in [
+            "int a = __builtin_LINE();",
+            "int b = __builtin_COLUMN();",
+            "const char *c = __builtin_FILE();",
+            "const char *d = __builtin_FILE_NAME();",
+            // Literals and longer identifiers are refused too (a superset of
+            // the gateway's identifier scan).
+            "const char *e = \"__builtin_LINE\";",
+            "int __builtin_LINEX;",
+        ] {
+            assert!(names_source_location_builtin(text), "{text}");
+        }
+        for text in [
+            "int f(void) { return __LINE__; }",
+            "int __builtin_expect;",
+            "",
+        ] {
+            assert!(!names_source_location_builtin(text), "{text}");
+        }
+    }
+
+    /// A unit directory with `src/unit.c` and a compile entry for it under
+    /// the configured Clang and `standard`.
+    fn fallback_unit(name: &str, source: &str, standard: &str) -> (PathBuf, CompileEntry) {
+        let root = std::env::temp_dir().join(format!(
+            "qcore-conf16-{name}-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("src")).unwrap();
+        fs::write(root.join("src/unit.c"), source).unwrap();
+        let command = qcore_c_gateway::clang_command().unwrap();
+        let compiler = command.get_program().to_str().unwrap().replace('\\', "/");
+        let entry = CompileEntry {
+            directory: root.clone(),
+            command: format!("\"{compiler}\" -std={standard} -c src/unit.c"),
+            file: root.join("src/unit.c"),
+        };
+        (root, entry)
+    }
+
+    const LINE_UNIT: &str = "enum conf16_at { CONF16_AT = __builtin_LINE() };\n\
+        enum conf16_at conf16_where(void) { return CONF16_AT; }\n";
+    const PLAIN_UNIT: &str = "enum conf16_at { CONF16_AT = 7 };\n\
+        enum conf16_at conf16_where(void) { return CONF16_AT; }\n";
+
+    /// Card CONF-16, negative controls: a unit the gateway refuses for its
+    /// `__builtin_LINE` (rule 11ab), and one whose command the gateway does
+    /// not read (`-std=c89`), whose own `-E -P` text names the builtin, yield
+    /// no member facts and no record graph: the unit is unread.
+    #[test]
+    fn a_fallback_text_naming_a_source_location_builtin_is_not_read() {
+        for standard in ["c11", "c89"] {
+            let (root, entry) = fallback_unit(&format!("line-{standard}"), LINE_UNIT, standard);
+            let why = read_facts(&entry).expect_err("a fallback text with __builtin_LINE is read");
+            assert!(why.contains("card CONF-16"), "{why}");
+            let graph = read_unit_text(&entry, qcore_c_gateway::outer_record_graph::read_unit);
+            assert!(graph.is_err(), "the record graph read a refused text");
+            let _ = fs::remove_dir_all(root);
+        }
+    }
+
+    /// Card CONF-16, positive controls: the same unit with a literal
+    /// enumerator is read on the gateway route (`-std=c11`) and on the
+    /// fallback route (`-std=c89`, which the gateway does not read), with the
+    /// enumerator's value.
+    #[test]
+    fn a_fallback_text_naming_no_source_location_builtin_is_read() {
+        for standard in ["c11", "c89"] {
+            let (root, entry) = fallback_unit(&format!("plain-{standard}"), PLAIN_UNIT, standard);
+            let facts = read_facts(&entry).unwrap_or_else(|why| panic!("{standard}: {why}"));
+            assert_eq!(
+                facts
+                    .typed_constants
+                    .get("CONF16_AT")
+                    .and_then(|by| by.get("enum conf16_at")),
+                Some(&7),
+                "{standard}: {:?}",
+                facts.typed_constants
+            );
+            assert!(
+                read_unit_text(&entry, qcore_c_gateway::outer_record_graph::read_unit).is_ok(),
+                "{standard}"
+            );
+            let _ = fs::remove_dir_all(root);
+        }
+    }
 
     #[test]
     fn a_dependency_rule_lists_its_files_without_the_target() {
