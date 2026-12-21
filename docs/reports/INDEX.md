@@ -363,6 +363,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [conf-19-conf-r07-literal-routes](conf-19-conf-r07-literal-routes/README.md) | CONF-19: R07's fixed-width and float literal routes, inventoried and pinned |
 
+| [conf-20-conf-o00-recensus](conf-20-conf-o00-recensus/README.md) | CONF-20: O00's constructor-to-caller premise inventory, re-censused |
+
 | [conf07-integration](conf07-integration/README.md) | CONF07-INTEGRATION: CONF-07 |
 
 | [conf1-integration](conf1-integration/README.md) | CONF1-INTEGRATION: CONF-04, CONF-05, CONF-03, CONF-02, CONF-01 and FIX-WIN-UCRT-GATE |

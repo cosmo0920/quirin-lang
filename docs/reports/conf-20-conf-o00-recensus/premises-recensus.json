@@ -1,0 +1,1704 @@
+{
+ "schema": "quirin-o00-premise-recensus/1",
+ "card": "CONF-20",
+ "revision": "ee7b6e8aeaa1a07937b816c5fb757b0b1ed09f12",
+ "frozen_inventory": "docs/reports/remaining-o00/premises.json",
+ "frozen_inventory_note": "O00's file is a frozen archive (evidence rule 21); this re-census is published beside it and edits nothing in it.",
+ "classes": {
+  "assumed": "a trusted declaration, inherited contract or computed unenforced premise that is in force on some route at this premise's site; not derived from the C body",
+  "checked": "established from the C body by a gateway rule on the byte-verbatim region, by a bounded source composition, or by a gated native observation; each such row states its bound",
+  "modeled": "stated in a declared vocabulary that a checker reads (a lifecycle or source-policy contract, a contract-view relation), but neither applied on the gateway route at this site nor checked against the body",
+  "not_modeled": "no in-force declaration, rule or model states it, or the gateway refuses the statement that carries it"
+ },
+ "premise_sets": {
+  "neighbours": "crates/qcore-c-gateway/tests/neighbours.rs real_contracts(): production text for the logging family, name accessor, routes-mask helpers, hash-table publication, the six residency/helper neighbours and the cio_chunk_open/cio_chunk_close pair; fixture premises (o04_path.qv, o04_b08_callees.qr, hash_contracts_callees.qr) for the rest",
+  "production-lists": "the neighbours set with mk_list_add and mk_list_del taken from providers/qcore-provider-libevent/contracts/monkey/intrusive_list.qv instead of the borrowed-only fixture text"
+ },
+ "measured_on": "the O04 byte-verbatim regions (crates/qcore-c-gateway/tests/fixtures/o04, Fluent Bit 90a010910e5b3328f496cc20fadc937547133439, digest-pinned); gateway_sites lines are the analyzer's preprocessed lines",
+ "production_measurement": "not re-measured by this card; production statements cite docs/reports/fb-chunk-lifecycle-contracts (fluent-bit-system route, Fluent Bit 046accf6, measured tree b8470dedb)",
+ "rows": [
+  {
+   "id": "R01",
+   "premise": "cio_chunk_open hands the caller owned custody of a nullable chunk pointer",
+   "identity": "ID-P/chunk-object",
+   "o00": {
+    "status": "assumed_inert",
+    "origin": "declared_contract_v1",
+    "derivability": "not_derivable_without_new_premise",
+    "blocker": "B01"
+   },
+   "class": "assumed",
+   "basis": "The declared owned nullable result is in force and now reached at the caller: the constructor call binds `chunk` and every cleanup arm discharges it on the byte-verbatim regions. The constructor's own body is not checked against it.",
+   "evidence": [
+    {
+     "kind": "declaration",
+     "module": "providers/qcore-provider-chunkio/contracts/chunkio/resource_open_close.qv",
+     "function": "cio_chunk_open",
+     "clauses": [
+      "ensures normal resource_return_owned(nullable);"
+     ]
+    },
+    {
+     "kind": "test",
+     "ref": "crates/qcore-c-gateway/tests/o00_gateway_probe_replay.rs::o00_gateway_probe_cases_replay_with_their_recorded_or_attributed_outcome"
+    },
+    {
+     "kind": "test",
+     "ref": "crates/qcore-c-gateway/tests/o04_constructor_caller.rs::the_caller_cleanup_arms_discharge_the_constructed_chunk"
+    },
+    {
+     "kind": "test",
+     "ref": "crates/qcore-c-gateway/tests/o04_constructor_caller.rs::the_constructor_body_does_not_discharge_its_own_declared_contract"
+    },
+    {
+     "kind": "report",
+     "ref": "docs/reports/fb-chunk-lifecycle-contracts/CENSUS.md",
+     "note": "production (fluent-bit-system route, Fluent Bit 046accf6, measured tree b8470dedb): the declaration is in force for the flb_input_chunk_create row, whose first leaf is at src/flb_input_chunk.c:2610, after the constructor call"
+    }
+   ],
+   "gateway_sites": [
+    {
+     "function": "flb_input_chunk_create",
+     "line": 206,
+     "premise_sets": [
+      "neighbours",
+      "production-lists"
+     ],
+     "outcome": "admitted",
+     "diagnostics": []
+    }
+   ],
+   "trackers": [],
+   "blocker": "B01"
+  },
+  {
+   "id": "R02",
+   "premise": "ctx, st, name, flags, size and err stay borrowed across cio_chunk_open",
+   "identity": "ID-P/borrowed-inputs",
+   "o00": {
+    "status": "assumed_inert",
+    "origin": "declared_contract_v1",
+    "derivability": "not_derivable_without_new_premise",
+    "blocker": "B01"
+   },
+   "class": "assumed",
+   "basis": "Every input position is declared Borrowed and the member-read actuals `storage->cio`, `storage->stream` are admitted as Borrowed actuals (C02-P), so the call is consulted.",
+   "evidence": [
+    {
+     "kind": "declaration",
+     "module": "providers/qcore-provider-chunkio/contracts/chunkio/resource_open_close.qv",
+     "function": "cio_chunk_open",
+     "clauses": [
+      "ensures normal resource_borrowed(ctx);",
+      "ensures normal resource_borrowed(stream);",
+      "ensures normal resource_borrowed(err);"
+     ]
+    },
+    {
+     "kind": "report",
+     "ref": "docs/reports/archive/early-waves/remaining-c02-p/README.md"
+    }
+   ],
+   "gateway_sites": [
+    {
+     "function": "flb_input_chunk_create",
+     "line": 206,
+     "premise_sets": [
+      "neighbours",
+      "production-lists"
+     ],
+     "outcome": "admitted",
+     "diagnostics": []
+    }
+   ],
+   "trackers": [],
+   "blocker": "B01"
+  },
+  {
+   "id": "R03",
+   "premise": "the chunk returned on success is ALSO linked into st->chunks, so the returned pointer is not sole custody",
+   "identity": "ID-L/stream-containment",
+   "o00": {
+    "status": "not_modeled",
+    "origin": "derivable_from_source",
+    "derivability": "derivable_with_named_feature",
+    "blocker": "B02"
+   },
+   "class": "not_modeled",
+   "basis": "The constructor body's own link is now applied (with the production intrusive-list declarations the `mk_list_add` at the constructor's line 167 is admitted as a publication), but the interface fact - an owned result already linked into a container its formal reaches - has no result mode; the in-force declaration states a sole owned result.",
+   "evidence": [
+    {
+     "kind": "declaration",
+     "module": "providers/qcore-provider-chunkio/contracts/chunkio/resource_open_close.qv",
+     "function": "cio_chunk_open",
+     "clauses": [
+      "ensures normal resource_return_owned(nullable);"
+     ]
+    },
+    {
+     "kind": "declaration",
+     "module": "providers/qcore-provider-libevent/contracts/monkey/intrusive_list.qv",
+     "function": "mk_list_add",
+     "clauses": [
+      "ensures normal resource_published(entry, head);"
+     ]
+    }
+   ],
+   "gateway_sites": [
+    {
+     "function": "cio_chunk_open",
+     "line": 167,
+     "premise_sets": [
+      "production-lists"
+     ],
+     "outcome": "admitted",
+     "diagnostics": []
+    },
+    {
+     "function": "cio_chunk_open",
+     "line": 190,
+     "premise_sets": [
+      "neighbours",
+      "production-lists"
+     ],
+     "outcome": "refused",
+     "diagnostics": [
+      "unknown_alias: ch",
+      "unsupported: nullable resource `ch` used by a non-null contract"
+     ]
+    }
+   ],
+   "trackers": [
+    "FB-RETURN-LINKED-ELEMENT"
+   ],
+   "blocker": "B02"
+  },
+  {
+   "id": "R04",
+   "premise": "cio_chunk_close releases the chunk (nonnull)",
+   "identity": "ID-P/chunk-object",
+   "o00": {
+    "status": "assumed",
+    "origin": "declared_contract_v1",
+    "derivability": "not_derivable_without_new_premise",
+    "blocker": null
+   },
+   "class": "assumed",
+   "basis": "The v1 release is in force and reached on resolved identities on all four cleanup arms; it is a checked projection of the chunk_destructor lifecycle contract (CONTRACT-VIEW-PROJECTION-CHECK). A member-read receiver (`cio_chunk_close(ic->chunk, del)`, probe O-E) is refused by rule 38i (member-release-through-formal).",
+   "evidence": [
+    {
+     "kind": "declaration",
+     "module": "providers/qcore-provider-chunkio/contracts/chunkio/resource_open_close.qv",
+     "function": "cio_chunk_close",
+     "clauses": [
+      "ensures normal resource_released(chunk, nonnull);"
+     ]
+    },
+    {
+     "kind": "code",
+     "path": "crates/qcore-contract/src/contract_views.rs",
+     "contains": "detailed: \"chunkio/chunk_destructor.qv\",\n        view: \"chunkio/resource_open_close.qv\","
+    },
+    {
+     "kind": "test",
+     "ref": "crates/qcore-contract/tests/contract_views.rs::the_chunk_close_views_are_checked_and_mutations_refuse"
+    },
+    {
+     "kind": "rule",
+     "ref": "docs/agents/rules/38i.md"
+    }
+   ],
+   "gateway_sites": [
+    {
+     "function": "flb_input_chunk_create",
+     "line": 216,
+     "premise_sets": [
+      "neighbours",
+      "production-lists"
+     ],
+     "outcome": "admitted",
+     "diagnostics": []
+    },
+    {
+     "function": "flb_input_chunk_create",
+     "line": 223,
+     "premise_sets": [
+      "neighbours",
+      "production-lists"
+     ],
+     "outcome": "admitted",
+     "diagnostics": []
+    },
+    {
+     "function": "flb_input_chunk_create",
+     "line": 229,
+     "premise_sets": [
+      "neighbours",
+      "production-lists"
+     ],
+     "outcome": "admitted",
+     "diagnostics": []
+    },
+    {
+     "function": "flb_input_chunk_create",
+     "line": 248,
+     "premise_sets": [
+      "neighbours",
+      "production-lists"
+     ],
+     "outcome": "admitted",
+     "diagnostics": []
+    }
+   ],
+   "trackers": [
+    "MEMBER-CUSTODY-THROUGH-FORMAL-PARENT"
+   ],
+   "blocker": null
+  },
+  {
+   "id": "R05",
+   "premise": "chunk_is_live at close",
+   "identity": "ID-P/chunk-object",
+   "o00": {
+    "status": "assumed",
+    "origin": "declared_contract_v2_unloaded",
+    "derivability": "not_derivable_without_new_premise",
+    "blocker": null
+   },
+   "class": "assumed",
+   "basis": "Loaded now (no longer an unloaded v2 text): the checked projection of chunk_destructor.qv onto the in-force v1 view computes the liveness entry condition (r024) as an Environment premise the v1 checker does not enforce.",
+   "evidence": [
+    {
+     "kind": "code",
+     "path": "crates/qcore-contract/src/contract_views.rs",
+     "contains": "\"quant-condition-entry:r024:"
+    },
+    {
+     "kind": "declaration",
+     "module": "providers/qcore-provider-chunkio/contracts/chunkio/chunk_destructor.qv",
+     "function": "cio_chunk_close",
+     "clauses": [
+      "quant condition entry #r024("
+     ]
+    }
+   ],
+   "gateway_sites": [],
+   "trackers": [
+    "CONTRACT-VIEW-UNENFORCED-PREMISES"
+   ],
+   "blocker": null
+  },
+  {
+   "id": "R06",
+   "premise": "chunk_is_not_busy at close",
+   "identity": "ID-P/chunk-object",
+   "o00": {
+    "status": "assumed",
+    "origin": "declared_contract_v2_unloaded",
+    "derivability": "not_derivable_without_new_premise",
+    "blocker": null
+   },
+   "class": "assumed",
+   "basis": "Loaded now (no longer an unloaded v2 text): the checked projection of chunk_destructor.qv onto the in-force v1 view computes the not-busy entry condition (r025) as an Environment premise the v1 checker does not enforce.",
+   "evidence": [
+    {
+     "kind": "code",
+     "path": "crates/qcore-contract/src/contract_views.rs",
+     "contains": "\"quant-condition-entry:r025:"
+    },
+    {
+     "kind": "declaration",
+     "module": "providers/qcore-provider-chunkio/contracts/chunkio/chunk_destructor.qv",
+     "function": "cio_chunk_close",
+     "clauses": [
+      "quant condition entry #r025("
+     ]
+    }
+   ],
+   "gateway_sites": [],
+   "trackers": [
+    "CONTRACT-VIEW-UNENFORCED-PREMISES"
+   ],
+   "blocker": null
+  },
+  {
+   "id": "R07",
+   "premise": "chunk_has_no_task_or_route_custody at close (exclusivity)",
+   "identity": "ID-PB/publication",
+   "o00": {
+    "status": "assumed",
+    "origin": "declared_contract_v2_unloaded",
+    "derivability": "not_derivable_without_new_premise",
+    "blocker": null
+   },
+   "class": "assumed",
+   "basis": "Loaded now (no longer an unloaded v2 text): the checked projection of chunk_destructor.qv onto the in-force v1 view computes the no task or route custody entry condition (r023) as an Environment premise the v1 checker does not enforce.",
+   "evidence": [
+    {
+     "kind": "code",
+     "path": "crates/qcore-contract/src/contract_views.rs",
+     "contains": "\"quant-condition-entry:r023:"
+    },
+    {
+     "kind": "declaration",
+     "module": "providers/qcore-provider-chunkio/contracts/chunkio/chunk_destructor.qv",
+     "function": "cio_chunk_close",
+     "clauses": [
+      "quant condition entry #r023("
+     ]
+    }
+   ],
+   "gateway_sites": [],
+   "trackers": [
+    "CONTRACT-VIEW-UNENFORCED-PREMISES"
+   ],
+   "blocker": null
+  },
+  {
+   "id": "R08",
+   "premise": "close removes the stream link and the context link, releases name and object, decrements the counter",
+   "identity": "ID-P/ID-N/ID-L/ID-C",
+   "o00": {
+    "status": "assumed",
+    "origin": "declared_contract_v2_unloaded",
+    "derivability": "not_derivable_without_new_premise",
+    "blocker": null
+   },
+   "class": "modeled",
+   "basis": "Stated as the lifecycle contract's ensures (backend closed, stream and context links removed, name and object released, counter decremented). contract_views checks that they entail the v1 release; the pinned-source lifecycle compositions of cio_chunk_close cover its null and memory paths only, and nothing applies these effects on the gateway route.",
+   "evidence": [
+    {
+     "kind": "declaration",
+     "module": "providers/qcore-provider-chunkio/contracts/chunkio/chunk_destructor.qv",
+     "function": "cio_chunk_close",
+     "clauses": [
+      "ensures normal stream_link_is_removed;",
+      "ensures normal context_chunk_counter_is_decremented;"
+     ]
+    },
+    {
+     "kind": "report",
+     "ref": "docs/reports/w43-chunk-source-profile/README.md"
+    },
+    {
+     "kind": "report",
+     "ref": "docs/reports/cycle19-native-teardown/README.md",
+     "note": "native leg, harness caller only"
+    }
+   ],
+   "gateway_sites": [],
+   "trackers": [
+    "CHUNK-LIFECYCLE-CLOSE-PATHS-UNCOVERED"
+   ],
+   "blocker": null
+  },
+  {
+   "id": "R09",
+   "premise": "malloc yields a fresh owned nullable resource",
+   "identity": "ID-P/chunk-object",
+   "o00": {
+    "status": "assumed",
+    "origin": "declared_contract_v1",
+    "derivability": "not_derivable_without_new_premise",
+    "blocker": null
+   },
+   "class": "assumed",
+   "basis": "libc malloc's owned nullable result is in force at the constructor's allocation, which carries no diagnostic.",
+   "evidence": [
+    {
+     "kind": "declaration",
+     "module": "providers/quirin-provider-libc/contracts/libc/memory.qv",
+     "function": "malloc",
+     "clauses": [
+      "ensures normal resource_return_owned(nullable);"
+     ]
+    }
+   ],
+   "gateway_sites": [
+    {
+     "function": "cio_chunk_open",
+     "line": 154,
+     "premise_sets": [
+      "neighbours",
+      "production-lists"
+     ],
+     "outcome": "admitted",
+     "diagnostics": []
+    }
+   ],
+   "trackers": [],
+   "blocker": null
+  },
+  {
+   "id": "R10",
+   "premise": "ch->name = strdup(name) is a fresh child allocation whose NULL result is never tested",
+   "identity": "ID-N/chunk-name",
+   "o00": {
+    "status": "not_modeled",
+    "origin": "derivable_from_source",
+    "derivability": "derivable_with_named_feature",
+    "blocker": null
+   },
+   "class": "assumed",
+   "basis": "strdup's owned nullable result is declared, and the typed member store `ch->name = strdup(name)` is admitted (custody moves into `ch`). The untested NULL is a null-safety question, a property beside custody that this route does not decide.",
+   "evidence": [
+    {
+     "kind": "declaration",
+     "module": "providers/quirin-provider-libc/contracts/libc/string.qv",
+     "function": "strdup",
+     "clauses": [
+      "ensures normal resource_return_owned(nullable);"
+     ]
+    },
+    {
+     "kind": "report",
+     "ref": "docs/reports/cycle19-constructor-failures/README.md",
+     "note": "native leg: chunk succeeds with a null name"
+    }
+   ],
+   "gateway_sites": [
+    {
+     "function": "cio_chunk_open",
+     "line": 159,
+     "premise_sets": [
+      "neighbours",
+      "production-lists"
+     ],
+     "outcome": "admitted",
+     "diagnostics": []
+    }
+   ],
+   "trackers": [],
+   "blocker": null
+  },
+  {
+   "id": "R11",
+   "premise": "the backend-failure arm unlinks _head then frees name then frees the object, exactly once each",
+   "identity": "ID-P/ID-N/ID-L",
+   "o00": {
+    "status": "checked_bounded",
+    "origin": "native_observation",
+    "derivability": "derivable_with_named_feature",
+    "blocker": null
+   },
+   "class": "checked",
+   "basis": "Checked natively only (injected arms at a harness caller). Statically, with the production list declarations the unlink at 177 and `free(ch)` at 179 carry no diagnostic, but `free(ch->name)` at 178 is refused, so the arm is not decided on the gateway route.",
+   "evidence": [
+    {
+     "kind": "report",
+     "ref": "docs/reports/cycle19-constructor-failures/README.md"
+    },
+    {
+     "kind": "report",
+     "ref": "docs/reports/cycle19-file-constructor-failures/README.md"
+    }
+   ],
+   "gateway_sites": [
+    {
+     "function": "cio_chunk_open",
+     "line": 177,
+     "premise_sets": [
+      "neighbours"
+     ],
+     "outcome": "refused",
+     "diagnostics": [
+      "unsupported: call to uncontracted function `mk_list_del`"
+     ]
+    },
+    {
+     "function": "cio_chunk_open",
+     "line": 177,
+     "premise_sets": [
+      "production-lists"
+     ],
+     "outcome": "admitted",
+     "diagnostics": []
+    },
+    {
+     "function": "cio_chunk_open",
+     "line": 178,
+     "premise_sets": [
+      "neighbours",
+      "production-lists"
+     ],
+     "outcome": "refused",
+     "diagnostics": [
+      "unsupported: indirect memory access is outside the resource projection"
+     ]
+    },
+    {
+     "function": "cio_chunk_open",
+     "line": 179,
+     "premise_sets": [
+      "neighbours",
+      "production-lists"
+     ],
+     "outcome": "admitted",
+     "diagnostics": []
+    }
+   ],
+   "trackers": [],
+   "blocker": null,
+   "note": "bound: native, harness caller only (unchanged from O00)"
+  },
+  {
+   "id": "R12",
+   "premise": "free(NULL) is well defined, so a null ch->name does not make the rollback arm ill-formed",
+   "identity": "ID-N/chunk-name",
+   "o00": {
+    "status": "assumed",
+    "origin": "declared_contract_v1",
+    "derivability": "not_derivable_without_new_premise",
+    "blocker": null
+   },
+   "class": "assumed",
+   "basis": "libc free's nullable release is in force.",
+   "evidence": [
+    {
+     "kind": "declaration",
+     "module": "providers/quirin-provider-libc/contracts/libc/memory.qv",
+     "function": "free",
+     "clauses": [
+      "ensures normal resource_released(ptr, nullable);"
+     ]
+    }
+   ],
+   "gateway_sites": [],
+   "trackers": [],
+   "blocker": null
+  },
+  {
+   "id": "R13",
+   "premise": "mk_list_add transfers containment into the stream list and conserves live resources",
+   "identity": "ID-L/stream-containment",
+   "o00": {
+    "status": "not_modeled",
+    "origin": "absent",
+    "derivability": "not_derivable_without_new_premise",
+    "blocker": "B03"
+   },
+   "class": "assumed",
+   "basis": "mk_list_add is now declared (W45-FB-RETRY-LIFETIME, 4c6495be1) with a container publication; the declaration is applied at calls but never checked against the static inline body.",
+   "evidence": [
+    {
+     "kind": "declaration",
+     "module": "providers/qcore-provider-libevent/contracts/monkey/intrusive_list.qv",
+     "function": "mk_list_add",
+     "clauses": [
+      "ensures normal resource_published(entry, head);"
+     ]
+    },
+    {
+     "kind": "report",
+     "ref": "docs/reports/archive/waves-40-47/w45-fb-retry-lifetime/README.md"
+    }
+   ],
+   "gateway_sites": [
+    {
+     "function": "cio_chunk_open",
+     "line": 167,
+     "premise_sets": [
+      "production-lists"
+     ],
+     "outcome": "admitted",
+     "diagnostics": []
+    }
+   ],
+   "trackers": [
+    "W45-CONTAINER-CLAUSE-BODY-CHECK"
+   ],
+   "blocker": "B03"
+  },
+  {
+   "id": "R14",
+   "premise": "mk_list_del releases no object and requires entry_is_live, exclusive_link_access, live reciprocal neighbours and entry distinct from neighbours",
+   "identity": "ID-L/stream-containment",
+   "o00": {
+    "status": "assumed",
+    "origin": "declared_contract_v2_unloaded",
+    "derivability": "not_derivable_without_new_premise",
+    "blocker": null
+   },
+   "class": "modeled",
+   "basis": "The entry conditions stay in the ChunkIO frame contract list_unlink.qv; contract_views checks it against the in-force v1 view (resource_unpublished) for signature agreement only (LifecycleProfiles), and the v1 view applied at the rollback unlink states none of them.",
+   "evidence": [
+    {
+     "kind": "declaration",
+     "module": "providers/qcore-provider-chunkio/contracts/chunkio/list_unlink.qv",
+     "function": "mk_list_del",
+     "clauses": []
+    },
+    {
+     "kind": "declaration",
+     "module": "providers/qcore-provider-libevent/contracts/monkey/intrusive_list.qv",
+     "function": "mk_list_del",
+     "clauses": [
+      "ensures normal resource_unpublished(entry);"
+     ]
+    },
+    {
+     "kind": "code",
+     "path": "crates/qcore-contract/src/contract_views.rs",
+     "contains": "detailed: \"chunkio/list_unlink.qv\",\n        view: \"monkey/intrusive_list.qv\",\n        check: RelationCheck::LifecycleProfiles,"
+    }
+   ],
+   "gateway_sites": [
+    {
+     "function": "cio_chunk_open",
+     "line": 177,
+     "premise_sets": [
+      "production-lists"
+     ],
+     "outcome": "admitted",
+     "diagnostics": []
+    }
+   ],
+   "trackers": [],
+   "blocker": null
+  },
+  {
+   "id": "R15",
+   "premise": "_state_head is linked only on the success exit, so the rollback arm's single mk_list_del is complete",
+   "identity": "ID-L/stream-containment",
+   "o00": {
+    "status": "not_modeled",
+    "origin": "derivable_from_source",
+    "derivability": "derivable_with_named_feature",
+    "blocker": null
+   },
+   "class": "not_modeled",
+   "basis": "The `_state_head` links on the success exit are refused (the constructor's `ch` is unresolved there), so the asymmetry the rollback arm relies on is not decided.",
+   "evidence": [],
+   "gateway_sites": [
+    {
+     "function": "cio_chunk_open",
+     "line": 185,
+     "premise_sets": [
+      "neighbours",
+      "production-lists"
+     ],
+     "outcome": "refused",
+     "diagnostics": [
+      "unknown_alias: ch"
+     ]
+    },
+    {
+     "function": "cio_chunk_open",
+     "line": 188,
+     "premise_sets": [
+      "neighbours",
+      "production-lists"
+     ],
+     "outcome": "refused",
+     "diagnostics": [
+      "unknown_alias: ch"
+     ]
+    }
+   ],
+   "trackers": [
+    "O00-CHUNK-BACKEND-CONSTRUCTORS"
+   ],
+   "blocker": null
+  },
+  {
+   "id": "R16",
+   "premise": "cio_file_open publishes cf into ch->backend before all of its own failure arms, and those arms free cf without clearing ch->backend",
+   "identity": "ID-B/backend-child",
+   "o00": {
+    "status": "not_modeled",
+    "origin": "derivable_from_source",
+    "derivability": "not_derivable_without_new_premise",
+    "blocker": "B04"
+   },
+   "class": "not_modeled",
+   "basis": "cio_file_open has no declaration in any provider module, so the constructor's backend call is refused and the cross-function backend invariant is stated by no pass.",
+   "evidence": [],
+   "gateway_sites": [
+    {
+     "function": "cio_chunk_open",
+     "line": 170,
+     "premise_sets": [
+      "neighbours",
+      "production-lists"
+     ],
+     "outcome": "refused",
+     "diagnostics": [
+      "unsupported: call to uncontracted function `cio_file_open`"
+     ]
+    }
+   ],
+   "trackers": [
+    "O00-CHUNK-BACKEND-CONSTRUCTORS"
+   ],
+   "blocker": "B04"
+  },
+  {
+   "id": "R17",
+   "premise": "cf->path custody moves into cf at cio_file.c:685; every failure arm frees path exactly once",
+   "identity": "ID-Q/backend-path",
+   "o00": {
+    "status": "not_modeled",
+    "origin": "derivable_from_source",
+    "derivability": "derivable_with_named_feature",
+    "blocker": null
+   },
+   "class": "not_modeled",
+   "basis": "cio_file_open is undeclared and its body's path custody was not re-measured by this card; no rule states the path hand-off into cf.",
+   "evidence": [],
+   "gateway_sites": [
+    {
+     "function": "cio_chunk_open",
+     "line": 170,
+     "premise_sets": [
+      "neighbours",
+      "production-lists"
+     ],
+     "outcome": "refused",
+     "diagnostics": [
+      "unsupported: call to uncontracted function `cio_file_open`"
+     ]
+    }
+   ],
+   "trackers": [
+    "O00-CHUNK-BACKEND-CONSTRUCTORS"
+   ],
+   "blocker": null
+  },
+  {
+   "id": "R18",
+   "premise": "cio_memfs_open is the alternative child constructor selected by st->type",
+   "identity": "ID-B/backend-child",
+   "o00": {
+    "status": "assumed",
+    "origin": "profile_trust",
+    "derivability": "derivable_with_named_feature",
+    "blocker": null
+   },
+   "class": "not_modeled",
+   "basis": "cio_memfs_open has no declaration, so the memory-backend constructor call is refused; the backend selection is not a trusted profile premise on this route any more but an unmodeled call.",
+   "evidence": [],
+   "gateway_sites": [
+    {
+     "function": "cio_chunk_open",
+     "line": 174,
+     "premise_sets": [
+      "neighbours",
+      "production-lists"
+     ],
+     "outcome": "refused",
+     "diagnostics": [
+      "unsupported: call to uncontracted function `cio_memfs_open`"
+     ]
+    }
+   ],
+   "trackers": [
+    "O00-CHUNK-BACKEND-CONSTRUCTORS"
+   ],
+   "blocker": null
+  },
+  {
+   "id": "R19",
+   "premise": "a SUCCESSFUL cio_chunk_open can return a chunk with fd == -1 and map == NULL (the resource-limit arm)",
+   "identity": "ID-D/descriptor + ID-M/mapping",
+   "o00": {
+    "status": "not_modeled",
+    "origin": "derivable_from_source",
+    "derivability": "derivable_with_named_feature",
+    "blocker": "B05"
+   },
+   "class": "not_modeled",
+   "basis": "The residency declarations (chunk_residency.qv) state cio_chunk_is_up/cio_chunk_up_force/cio_chunk_down as Borrowed with a log-callback reach; no clause states a successful open without descriptor or mapping. W45-FB-BACKLOG-CIO-RETURN-CODES measured that a return-code custody disposition is inadmissible (every code leaves the chunk borrowed); what varies is residency state.",
+   "evidence": [
+    {
+     "kind": "declaration",
+     "module": "providers/qcore-provider-chunkio/contracts/chunkio/chunk_residency.qv",
+     "function": "cio_chunk_up_force",
+     "clauses": [
+      "ensures normal resource_borrowed(ch);"
+     ]
+    },
+    {
+     "kind": "report",
+     "ref": "docs/reports/w45-fb-backlog-cio-residency-state/README.md"
+    }
+   ],
+   "gateway_sites": [],
+   "trackers": [
+    "W45-FB-BACKLOG-CIO-RESIDENCY-STATE"
+   ],
+   "blocker": "B05"
+  },
+  {
+   "id": "R20",
+   "premise": "_cio_file_up returns CIO_ERROR with the descriptor still open when cio_file_update_size fails or when mmap_file returns CIO_ERROR",
+   "identity": "ID-D/descriptor",
+   "o00": {
+    "status": "checked_bounded",
+    "origin": "native_observation",
+    "derivability": "derivable_with_named_feature",
+    "blocker": null
+   },
+   "class": "checked",
+   "basis": "Unchanged: a native observation at a harness caller.",
+   "evidence": [
+    {
+     "kind": "report",
+     "ref": "docs/reports/cycle19-reopen-failures/README.md"
+    }
+   ],
+   "gateway_sites": [],
+   "trackers": [],
+   "blocker": null,
+   "note": "bound: native, harness caller only"
+  },
+  {
+   "id": "R21",
+   "premise": "on CIO_CORRUPTED or CIO_RETRY, _cio_file_up closes the descriptor it opened",
+   "identity": "ID-D/descriptor",
+   "o00": {
+    "status": "not_modeled",
+    "origin": "derivable_from_source",
+    "derivability": "derivable_with_named_feature",
+    "blocker": null
+   },
+   "class": "not_modeled",
+   "basis": "Read from source by W45-FB-BACKLOG-CIO-RETURN-CODES and recorded as residency state no resource-v1 clause states.",
+   "evidence": [
+    {
+     "kind": "report",
+     "ref": "docs/reports/w45-fb-backlog-cio-return-codes/README.md"
+    }
+   ],
+   "gateway_sites": [],
+   "trackers": [
+    "W45-FB-BACKLOG-CIO-RESIDENCY-STATE"
+   ],
+   "blocker": null
+  },
+  {
+   "id": "R22",
+   "premise": "the caller tests only ret == -1, so CIO_RETRY (-2) and CIO_CORRUPTED (-3) continue into the success path with set_down = FLB_TRUE",
+   "identity": "ID-D/ID-M",
+   "o00": {
+    "status": "not_modeled",
+    "origin": "derivable_from_source",
+    "derivability": "derivable_with_named_feature",
+    "blocker": "B06"
+   },
+   "class": "not_modeled",
+   "basis": "The caller's `ret == -1` test is a branch on a Borrowed residency query with no result partition, so the CIO_RETRY/CIO_CORRUPTED continuation is not distinguished; the up_force call itself is refused on the production text (log callback reach).",
+   "evidence": [],
+   "gateway_sites": [
+    {
+     "function": "flb_input_chunk_create",
+     "line": 214,
+     "premise_sets": [
+      "neighbours",
+      "production-lists"
+     ],
+     "outcome": "refused",
+     "diagnostics": [
+      "unsupported: call to `cio_chunk_up_force`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (no store into `cio_options.log_cb` in this unit names a function) (callback-member-open)"
+     ]
+    }
+   ],
+   "trackers": [
+    "W45-FB-BACKLOG-CIO-RESIDENCY-STATE",
+    "W46-FLUENT-METADATA-CALLBACK-EFFECT"
+   ],
+   "blocker": "B06"
+  },
+  {
+   "id": "R23",
+   "premise": "cio_file_close unmaps, closes the descriptor, optionally deletes the backing file, then frees cf->path and cf",
+   "identity": "ID-D/ID-M/ID-Q/ID-B",
+   "o00": {
+    "status": "assumed",
+    "origin": "declared_contract_v2_unloaded",
+    "derivability": "not_derivable_without_new_premise",
+    "blocker": null
+   },
+   "class": "checked",
+   "basis": "A bounded source composition (P04-COMPOSE-A, re-established by the packaged ChunkIO process) checks cio_file_close's release of the backend C allocation and path storage; it explicitly leaves the mapping and descriptor cleanup unresolved and never reads freeing the path as backing deletion. Native legs as in O00.",
+   "evidence": [
+    {
+     "kind": "code",
+     "path": "crates/qcore-verification/src/file_close_composition.rs",
+     "contains": "freeing the C path storage is never accepted as successful backing"
+    },
+    {
+     "kind": "test",
+     "ref": "providers/conformance/tests/file_close_composition_capability.rs::real_package_composes_two_levels_without_admitting_false_contracts"
+    },
+    {
+     "kind": "report",
+     "ref": "docs/reports/archive/early-waves/remaining-p04-compose-a/README.md"
+    },
+    {
+     "kind": "report",
+     "ref": "docs/reports/cycle19-file-close/README.md"
+    }
+   ],
+   "gateway_sites": [],
+   "trackers": [],
+   "blocker": null,
+   "note": "bound: the C allocation half only; descriptor, mapping and backing deletion are not established"
+  },
+  {
+   "id": "R24",
+   "premise": "cio_file_native_map stores MAP_FAILED (non-NULL) into cf->map when mmap fails",
+   "identity": "ID-M/mapping",
+   "o00": {
+    "status": "checked_bounded",
+    "origin": "native_observation",
+    "derivability": "derivable_with_named_feature",
+    "blocker": null
+   },
+   "class": "checked",
+   "basis": "Unchanged: a native observation at a harness caller; its consequence for a later up/down is registered separately.",
+   "evidence": [
+    {
+     "kind": "report",
+     "ref": "docs/reports/cycle19-reopen-failures/README.md"
+    }
+   ],
+   "gateway_sites": [],
+   "trackers": [
+    "W45-FB-CIO-MAP-FAILED-STATE"
+   ],
+   "blocker": null,
+   "note": "bound: native, harness caller only"
+  },
+  {
+   "id": "R25",
+   "premise": "munmap_file releases the mapping and decrements the up counter only when cf->map != NULL and the unmap returns CIO_OK",
+   "identity": "ID-M/mapping",
+   "o00": {
+    "status": "assumed",
+    "origin": "declared_contract_v2_unloaded",
+    "derivability": "not_derivable_without_new_premise",
+    "blocker": null
+   },
+   "class": "checked",
+   "basis": "The nested unmap composition checks munmap_file's bookkeeping paths (native call iff mapped, counter decrement iff the native unmap succeeded, result -1 otherwise) under the unmap_wrapper.qv requires; the declaration itself says its full body and frame are not yet proved.",
+   "evidence": [
+    {
+     "kind": "declaration",
+     "module": "providers/qcore-provider-chunkio/contracts/chunkio/unmap_wrapper.qv",
+     "function": "unmap_file_outcomes",
+     "clauses": [
+      "ensures normal counter_decrements == native_succeeded;"
+     ]
+    },
+    {
+     "kind": "code",
+     "path": "crates/qcore-c-gateway/src/composition_source.rs",
+     "contains": "(\"munmap_file\", \"int (struct cio_ctx *, struct cio_chunk *)\")"
+    },
+    {
+     "kind": "report",
+     "ref": "docs/reports/cycle19-file-unmap-failures/README.md"
+    }
+   ],
+   "gateway_sites": [],
+   "trackers": [],
+   "blocker": null,
+   "note": "bound: conditional on nine named requires; OS unmap behaviour not observed by the composition"
+  },
+  {
+   "id": "R26",
+   "premise": "cio_chunk_down at flb_input_chunk.c:2602 releases exactly the descriptor and mapping the caller's own up_force acquired",
+   "identity": "ID-D/ID-M",
+   "o00": {
+    "status": "not_modeled",
+    "origin": "derivable_from_source",
+    "derivability": "derivable_with_named_feature",
+    "blocker": "B07"
+   },
+   "class": "not_modeled",
+   "basis": "cio_chunk_down is declared Borrowed (no release of descriptor or mapping), and on the production text its call at the success exit is refused by the open log-callback set.",
+   "evidence": [
+    {
+     "kind": "declaration",
+     "module": "providers/qcore-provider-chunkio/contracts/chunkio/chunk_residency.qv",
+     "function": "cio_chunk_down",
+     "clauses": [
+      "ensures normal resource_borrowed(ch);"
+     ]
+    }
+   ],
+   "gateway_sites": [
+    {
+     "function": "flb_input_chunk_create",
+     "line": 259,
+     "premise_sets": [
+      "neighbours",
+      "production-lists"
+     ],
+     "outcome": "refused",
+     "diagnostics": [
+      "unsupported: call to `cio_chunk_down`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (no store into `cio_options.log_cb` in this unit names a function) (callback-member-open)"
+     ]
+    }
+   ],
+   "trackers": [
+    "W45-FB-BACKLOG-CIO-RESIDENCY-STATE",
+    "W46-FLUENT-METADATA-CALLBACK-EFFECT"
+   ],
+   "blocker": "B07"
+  },
+  {
+   "id": "R27",
+   "premise": "the chunk counters require counter_is_live, exclusive_counter_access, c_unsigned_matches_usize, counter_in_range and counter_below_maximum",
+   "identity": "ID-C/context-counters",
+   "o00": {
+    "status": "assumed",
+    "origin": "declared_contract_v2_unloaded",
+    "derivability": "not_derivable_without_new_premise",
+    "blocker": null
+   },
+   "class": "modeled",
+   "basis": "The counter requires stay in counters.qv, a source-policy text read by the ChunkIO teardown source boundary (memory backend only); the counter call in the constructor is consulted under a Borrowed declaration that states none of them.",
+   "evidence": [
+    {
+     "kind": "declaration",
+     "module": "providers/qcore-provider-chunkio/contracts/chunkio/counters.qv",
+     "function": "cio_chunk_counter_total_add",
+     "clauses": []
+    },
+    {
+     "kind": "code",
+     "path": "crates/quirin-source-analysis/src/chunkio/teardown_source.rs",
+     "contains": "Only the bounded"
+    }
+   ],
+   "gateway_sites": [
+    {
+     "function": "cio_chunk_open",
+     "line": 183,
+     "premise_sets": [
+      "neighbours",
+      "production-lists"
+     ],
+     "outcome": "admitted",
+     "diagnostics": []
+    }
+   ],
+   "trackers": [],
+   "blocker": null
+  },
+  {
+   "id": "R28",
+   "premise": "total_chunks is incremented only after backend success, so the rollback arm need not decrement",
+   "identity": "ID-C/context-counters",
+   "o00": {
+    "status": "checked_bounded",
+    "origin": "native_observation",
+    "derivability": "derivable_with_named_feature",
+    "blocker": null
+   },
+   "class": "checked",
+   "basis": "Unchanged: a native observation at a harness caller.",
+   "evidence": [
+    {
+     "kind": "report",
+     "ref": "docs/reports/cycle19-unsupported-constructors/README.md"
+    }
+   ],
+   "gateway_sites": [],
+   "trackers": [],
+   "blocker": null,
+   "note": "bound: native, harness caller only"
+  },
+  {
+   "id": "R29",
+   "premise": "flb_calloc yields a fresh owned nullable resource and flb_free releases it (nullable)",
+   "identity": "ID-IC/ID-RM",
+   "o00": {
+    "status": "assumed",
+    "origin": "declared_contract_v1",
+    "derivability": "not_derivable_without_new_premise",
+    "blocker": null
+   },
+   "class": "assumed",
+   "basis": "flb_calloc and flb_free inherit libc calloc/free (CONTRACT-INHERIT-ADOPTION); the allocator view is a checked projection of the native allocator contract under the pinned ordinary_allocator_profile premise.",
+   "evidence": [
+    {
+     "kind": "declaration",
+     "module": "providers/quirin-provider-fluent-bit/contracts/fluent_bit/resource_memory.qv",
+     "function": "flb_calloc",
+     "clauses": [
+      "contract inherit libc::calloc;"
+     ]
+    },
+    {
+     "kind": "test",
+     "ref": "crates/qcore-contract/tests/contract_views.rs::the_allocator_view_follows_from_the_native_evaluated_contract_and_mutations_refuse"
+    }
+   ],
+   "gateway_sites": [
+    {
+     "function": "flb_input_chunk_create",
+     "line": 226,
+     "premise_sets": [
+      "neighbours",
+      "production-lists"
+     ],
+     "outcome": "admitted",
+     "diagnostics": []
+    },
+    {
+     "function": "flb_input_chunk_create",
+     "line": 243,
+     "premise_sets": [
+      "neighbours",
+      "production-lists"
+     ],
+     "outcome": "admitted",
+     "diagnostics": []
+    }
+   ],
+   "trackers": [
+    "CONTRACT-VIEW-UNENFORCED-PREMISES"
+   ],
+   "blocker": null
+  },
+  {
+   "id": "R30",
+   "premise": "ic->chunk = chunk transfers chunk custody into the caller's own aggregate",
+   "identity": "ID-PB/publication",
+   "o00": {
+    "status": "not_modeled",
+    "origin": "derivable_from_source",
+    "derivability": "derivable_with_named_feature",
+    "blocker": "B08"
+   },
+   "class": "checked",
+   "basis": "The typed aggregate store (O04-B08, 2718e6f24) decides `ic->chunk = chunk` on the byte-verbatim body as a field link of `chunk` into `ic`; production lists no leaf at src/flb_input_chunk.c:2581 (046accf6).",
+   "evidence": [
+    {
+     "kind": "test",
+     "ref": "crates/qcore-c-gateway/tests/o04_b08.rs::an_aggregate_store_and_its_branch_condition_discharge_every_exit"
+    },
+    {
+     "kind": "report",
+     "ref": "docs/reports/archive/early-waves/remaining-o04-b08/README.md"
+    },
+    {
+     "kind": "report",
+     "ref": "docs/reports/fb-chunk-lifecycle-contracts/CENSUS.md",
+     "note": "no leaf at the store line 2581 on the system route"
+    }
+   ],
+   "gateway_sites": [
+    {
+     "function": "flb_input_chunk_create",
+     "line": 235,
+     "premise_sets": [
+      "neighbours",
+      "production-lists"
+     ],
+     "outcome": "admitted",
+     "diagnostics": []
+    }
+   ],
+   "trackers": [],
+   "blocker": "B08",
+   "note": "bound: the store is decided; the containment it creates is not exclusive custody (P-B08-SHALLOW)"
+  },
+  {
+   "id": "R31",
+   "premise": "mk_list_add(&ic->_head, &in->chunks) publishes ic into the input instance's chunk list",
+   "identity": "ID-PB/publication",
+   "o00": {
+    "status": "not_modeled",
+    "origin": "absent",
+    "derivability": "not_derivable_without_new_premise",
+    "blocker": "B03"
+   },
+   "class": "assumed",
+   "basis": "mk_list_add is declared (R13) and applied at the success exit; with the production list declarations the publication of `ic` is refused because `ic` owns field-linked children rule 12d does not carry, and production (046accf6) reports `ic` unresolved at 2611.",
+   "evidence": [
+    {
+     "kind": "declaration",
+     "module": "providers/qcore-provider-libevent/contracts/monkey/intrusive_list.qv",
+     "function": "mk_list_add",
+     "clauses": [
+      "ensures normal resource_published(entry, head);"
+     ]
+    },
+    {
+     "kind": "rule",
+     "ref": "docs/agents/rules/12d.md"
+    },
+    {
+     "kind": "report",
+     "ref": "docs/reports/fb-chunk-lifecycle-contracts/CENSUS.md",
+     "note": "leaf: unresolved resource identity `ic` (src/flb_input_chunk.c:2611)"
+    }
+   ],
+   "gateway_sites": [
+    {
+     "function": "flb_input_chunk_create",
+     "line": 257,
+     "premise_sets": [
+      "neighbours"
+     ],
+     "outcome": "admitted",
+     "diagnostics": []
+    },
+    {
+     "function": "flb_input_chunk_create",
+     "line": 257,
+     "premise_sets": [
+      "production-lists"
+     ],
+     "outcome": "refused",
+     "diagnostics": [
+      "unsupported: publication by `mk_list_add` of `ic`, which owns linked objects"
+     ]
+    }
+   ],
+   "trackers": [
+    "O00-CALLER-SUCCESS-EXIT-RESIDUALS"
+   ],
+   "blocker": "B03"
+  },
+  {
+   "id": "R32",
+   "premise": "msgpack_packer_init(&ic->mp_pck, ic, flb_input_chunk_write) installs a callback that retains ic",
+   "identity": "ID-PB/publication",
+   "o00": {
+    "status": "not_modeled",
+    "origin": "absent",
+    "derivability": "not_derivable_without_new_premise",
+    "blocker": "B09"
+   },
+   "class": "assumed",
+   "basis": "msgpack_packer_init is now declared (CG22-CALLBACK-REGISTRY-CONTRACT, 56ce837d7): `pk` retains `data` and registers `callback`. On production (046accf6) the call is refused at 2610 (indirect memory access); the reduced fixture prelude declares `callback` as `void *`, so the production declaration is withdrawn there (abi-parameter-type-disagreement) and the fixture premise sets keep the borrowed-only fixture declaration.",
+   "evidence": [
+    {
+     "kind": "declaration",
+     "module": "providers/quirin-provider-msgpack/contracts/msgpack/packer.qv",
+     "function": "msgpack_packer_init",
+     "clauses": [
+      "ensures normal resource_retained_by(data, pk);",
+      "ensures normal resource_callback_registered(callback, pk);"
+     ]
+    },
+    {
+     "kind": "report",
+     "ref": "docs/reports/archive/gateway-and-clang/cg22-callback-registry-contract/README.md"
+    },
+    {
+     "kind": "report",
+     "ref": "docs/reports/fb-chunk-lifecycle-contracts/CENSUS.md",
+     "note": "leaf: indirect memory access (src/flb_input_chunk.c:2610)"
+    }
+   ],
+   "gateway_sites": [
+    {
+     "function": "flb_input_chunk_create",
+     "line": 256,
+     "premise_sets": [
+      "neighbours",
+      "production-lists"
+     ],
+     "outcome": "admitted",
+     "diagnostics": []
+    }
+   ],
+   "trackers": [
+    "O00-CALLER-SUCCESS-EXIT-RESIDUALS"
+   ],
+   "blocker": "B09"
+  },
+  {
+   "id": "R33",
+   "premise": "flb_hash_table_add(..., ic, 0) publishes ic into a table with its own destructor policy",
+   "identity": "ID-PB/publication",
+   "o00": {
+    "status": "not_modeled",
+    "origin": "absent",
+    "derivability": "not_derivable_without_new_premise",
+    "blocker": "B10"
+   },
+   "class": "assumed",
+   "basis": "flb_hash_table_add is declared Borrowed under the enforced literal premise `val_size == 0` (HASH-CONTRACTS, a312585fb; clause form HASH-CLAUSE); the four publications decide on the fixture and carry no production leaf. Retention by the table remains unmodeled.",
+   "evidence": [
+    {
+     "kind": "declaration",
+     "module": "providers/quirin-provider-fluent-bit/contracts/fluent_bit/hash_table_publication.qv",
+     "function": "flb_hash_table_add",
+     "clauses": [
+      "requires resource_literal_argument(val_size, 0);"
+     ]
+    },
+    {
+     "kind": "test",
+     "ref": "crates/qcore-c-gateway/tests/hash_contracts.rs::the_four_publications_decide_under_the_production_declaration"
+    }
+   ],
+   "gateway_sites": [
+    {
+     "function": "flb_input_chunk_create",
+     "line": 262,
+     "premise_sets": [
+      "neighbours",
+      "production-lists"
+     ],
+     "outcome": "admitted",
+     "diagnostics": []
+    },
+    {
+     "function": "flb_input_chunk_create",
+     "line": 266,
+     "premise_sets": [
+      "neighbours",
+      "production-lists"
+     ],
+     "outcome": "admitted",
+     "diagnostics": []
+    },
+    {
+     "function": "flb_input_chunk_create",
+     "line": 270,
+     "premise_sets": [
+      "neighbours",
+      "production-lists"
+     ],
+     "outcome": "admitted",
+     "diagnostics": []
+    },
+    {
+     "function": "flb_input_chunk_create",
+     "line": 273,
+     "premise_sets": [
+      "neighbours",
+      "production-lists"
+     ],
+     "outcome": "admitted",
+     "diagnostics": []
+    }
+   ],
+   "trackers": [
+    "HASH-CONTRACTS-O"
+   ],
+   "blocker": "B10"
+  },
+  {
+   "id": "R34",
+   "premise": "flb_input_chunk_destroy discharges chunk, routes_mask and ic",
+   "identity": "ID-P/ID-IC/ID-RM",
+   "o00": {
+    "status": "not_modeled",
+    "origin": "derivable_from_source",
+    "derivability": "derivable_with_named_feature",
+    "blocker": null
+   },
+   "class": "assumed",
+   "basis": "flb_input_chunk_destroy is now declared against its body (900d84c6f): unpublishes and releases `ic`. Its body is not checked against the declaration on production (row Unknown, 19 leaves at 046accf6), and its `cio_chunk_close(ic->chunk, del)` keeps rule 38i's member-release-through-formal refusal (probe O-E).",
+   "evidence": [
+    {
+     "kind": "declaration",
+     "module": "providers/quirin-provider-fluent-bit/contracts/fluent_bit/input_chunk_destroy.qv",
+     "function": "flb_input_chunk_destroy",
+     "clauses": [
+      "ensures normal resource_released(ic, nonnull);"
+     ]
+    },
+    {
+     "kind": "rule",
+     "ref": "docs/agents/rules/38i.md"
+    },
+    {
+     "kind": "report",
+     "ref": "docs/reports/fb-chunk-lifecycle-contracts/CENSUS.md",
+     "note": "flb_input_chunk_destroy: Unknown, 19 leaves"
+    }
+   ],
+   "gateway_sites": [],
+   "trackers": [
+    "MEMBER-CUSTODY-THROUGH-FORMAL-PARENT"
+   ],
+   "blocker": null
+  },
+  {
+   "id": "R35",
+   "premise": "*err is a scalar out slot carrying no custody",
+   "identity": "ID-E/error-out-slot",
+   "o00": {
+    "status": "not_modeled",
+    "origin": "derivable_from_source",
+    "derivability": "derivable_with_named_feature",
+    "blocker": null
+   },
+   "class": "checked",
+   "basis": "The constructor's `err` is declared Borrowed, and the scalar store `*err = CIO_OK` in the constructor body carries no diagnostic (O00's archived 'store through `*err` without an out-parameter contract' is gone).",
+   "evidence": [
+    {
+     "kind": "declaration",
+     "module": "providers/qcore-provider-chunkio/contracts/chunkio/resource_open_close.qv",
+     "function": "cio_chunk_open",
+     "clauses": [
+      "ensures normal resource_borrowed(err);"
+     ]
+    }
+   ],
+   "gateway_sites": [
+    {
+     "function": "cio_chunk_open",
+     "line": 173,
+     "premise_sets": [
+      "neighbours",
+      "production-lists"
+     ],
+     "outcome": "admitted",
+     "diagnostics": []
+    }
+   ],
+   "trackers": [],
+   "blocker": null,
+   "note": "bound: byte-verbatim fixture region"
+  },
+  {
+   "id": "R36",
+   "premise": "the evidence-v2 chunk-lifecycle obligation inventory applies to this C source",
+   "identity": "cross-cutting",
+   "o00": {
+    "status": "not_modeled",
+    "origin": "model_only",
+    "derivability": "not_derivable_without_new_premise",
+    "blocker": "B11"
+   },
+   "class": "not_modeled",
+   "basis": "Narrowed: W43-CHUNK-SOURCE-PROFILE re-derives lifecycle compositions from digest-bound copies of the pinned ChunkIO units, but only cio_chunk_close and cio_chunk_close_stream carry one; neither cio_chunk_open nor flb_input_chunk_create does.",
+   "evidence": [
+    {
+     "kind": "report",
+     "ref": "docs/reports/w43-chunk-source-profile/README.md"
+    }
+   ],
+   "gateway_sites": [],
+   "trackers": [
+    "CHUNK-LIFECYCLE-COMPOSITION-FIXTURE-BOUND"
+   ],
+   "blocker": "B11"
+  },
+  {
+   "id": "R37",
+   "premise": "the configured source-contract route can express cio_chunk_open or flb_input_chunk_create",
+   "identity": "cross-cutting",
+   "o00": {
+    "status": "not_modeled",
+    "origin": "profile_trust",
+    "derivability": "not_derivable_without_new_premise",
+    "blocker": null
+   },
+   "class": "not_modeled",
+   "basis": "The source-contract route still refuses a pointer-result function.",
+   "evidence": [
+    {
+     "kind": "code",
+     "path": "crates/qcore-c-gateway/src/boolean_source.rs",
+     "contains": "outside single borrowed chunk / int-or-void-result source profile"
+    }
+   ],
+   "gateway_sites": [],
+   "trackers": [],
+   "blocker": null,
+   "note": "boundary of the source-contract route; no tracker"
+  },
+  {
+   "id": "R38",
+   "premise": "W4 can publish a validated custody summary for any function on this path",
+   "identity": "cross-cutting",
+   "o00": {
+    "status": "not_modeled",
+    "origin": "derivable_from_source",
+    "derivability": "not_derivable_without_new_premise",
+    "blocker": null
+   },
+   "class": "not_modeled",
+   "basis": "W4 still publishes only for a body that re-analyses Safe with no diagnostic; on the byte-verbatim regions cio_chunk_open keeps 12 (neighbours) / 11 (production lists) diagnostics and flb_input_chunk_create 2 / 4.",
+   "evidence": [
+    {
+     "kind": "code",
+     "path": "crates/qcore-c-gateway/src/legacy_summary.rs",
+     "contains": "the body is fully modeled and defect-free (`Safe`, no diagnostics)"
+    }
+   ],
+   "gateway_sites": [],
+   "trackers": [],
+   "blocker": null,
+   "note": "follows the rows above; no own tracker"
+  }
+ ],
+ "blockers": [
+  {
+   "id": "B01",
+   "status": "closed",
+   "closed_by": [
+    "C02-P (12103a8e4)"
+   ],
+   "evidence": "probe O-A Safe (o00_gateway_probe_replay); constructor call admitted at the caller's line 206 under both premise sets; production row's first leaf after the call",
+   "rows": [
+    "R01",
+    "R02"
+   ],
+   "title": "The constructor call statement is rejected before the contract is consulted",
+   "trackers": []
+  },
+  {
+   "id": "B02",
+   "status": "open",
+   "trackers": [
+    "FB-RETURN-LINKED-ELEMENT"
+   ],
+   "evidence": "no result mode states an owned result already linked into a container its formal reaches",
+   "rows": [
+    "R03"
+   ],
+   "title": "Constructor publication into st->chunks is unmodeled and in tension with the declared owned result",
+   "closed_by": []
+  },
+  {
+   "id": "B03",
+   "status": "closed",
+   "closed_by": [
+    "W45-FB-RETRY-LIFETIME (4c6495be1)"
+   ],
+   "evidence": "mk_list_add declared with resource_published; the body check of the declaration is open (W45-CONTAINER-CLAUSE-BODY-CHECK) and the caller's publication of `ic` is refused by rule 12d (O00-CALLER-SUCCESS-EXIT-RESIDUALS)",
+   "rows": [
+    "R13",
+    "R31"
+   ],
+   "title": "mk_list_add has no declaration in contract/qcore",
+   "trackers": []
+  },
+  {
+   "id": "B04",
+   "status": "open",
+   "trackers": [
+    "O00-CHUNK-BACKEND-CONSTRUCTORS"
+   ],
+   "evidence": "cio_file_open undeclared; the constructor's backend call refuses",
+   "rows": [
+    "R16"
+   ],
+   "title": "ch->backend is published before cio_file_open's own failure arms and left dangling by them",
+   "closed_by": []
+  },
+  {
+   "id": "B05",
+   "status": "open",
+   "trackers": [
+    "W45-FB-BACKLOG-CIO-RESIDENCY-STATE"
+   ],
+   "evidence": "residency post-states are state, not custody, and no clause states them",
+   "rows": [
+    "R19"
+   ],
+   "title": "A successful construction may yield no descriptor and no mapping",
+   "closed_by": []
+  },
+  {
+   "id": "B06",
+   "status": "open",
+   "trackers": [
+    "W45-FB-BACKLOG-CIO-RESIDENCY-STATE"
+   ],
+   "evidence": "a return-code custody disposition for cio_chunk_up_force is inadmissible (W45-FB-BACKLOG-CIO-RETURN-CODES); the up_force call refuses on the production text",
+   "rows": [
+    "R22"
+   ],
+   "title": "Caller tests only ret == -1, so CIO_RETRY and CIO_CORRUPTED reach the success path",
+   "closed_by": []
+  },
+  {
+   "id": "B07",
+   "status": "open",
+   "trackers": [
+    "W45-FB-BACKLOG-CIO-RESIDENCY-STATE",
+    "W46-FLUENT-METADATA-CALLBACK-EFFECT"
+   ],
+   "evidence": "cio_chunk_down declared Borrowed; its call refuses on the production text (callback-member-open)",
+   "rows": [
+    "R26"
+   ],
+   "title": "cio_chunk_down at the success exit releases descriptor and mapping whose acquisition is unmodeled",
+   "closed_by": []
+  },
+  {
+   "id": "B08",
+   "status": "closed",
+   "closed_by": [
+    "O04-B08 (2718e6f24)"
+   ],
+   "evidence": "probe O-G Safe; `ic->chunk = chunk` admitted at the caller's line 235; no production leaf at 2581",
+   "rows": [
+    "R30"
+   ],
+   "title": "Pointer-field custody transfer ic->chunk = chunk is outside C02's scalar whitelist",
+   "trackers": []
+  },
+  {
+   "id": "B09",
+   "status": "open",
+   "closed_by": [
+    "CG22-CALLBACK-REGISTRY-CONTRACT (56ce837d7), declaration only"
+   ],
+   "trackers": [
+    "O00-CALLER-SUCCESS-EXIT-RESIDUALS"
+   ],
+   "evidence": "the retention and registration are declared; the production call site refuses (indirect memory access at 2610)",
+   "rows": [
+    "R32"
+   ],
+   "title": "Callback publication: msgpack_packer_init retains ic"
+  },
+  {
+   "id": "B10",
+   "status": "closed",
+   "closed_by": [
+    "HASH-CONTRACTS (a312585fb)"
+   ],
+   "trackers": [
+    "HASH-CONTRACTS-O"
+   ],
+   "evidence": "the four publications decide under the literal-0 premise; the table's retention stays unmodeled (HASH-CONTRACTS-O)",
+   "rows": [
+    "R33"
+   ],
+   "title": "Container publication: flb_hash_table_add retains ic under four alternative event types"
+  },
+  {
+   "id": "B11",
+   "status": "open",
+   "trackers": [
+    "CHUNK-LIFECYCLE-COMPOSITION-FIXTURE-BOUND"
+   ],
+   "evidence": "narrowed by W43-CHUNK-SOURCE-PROFILE; no composition for cio_chunk_open or flb_input_chunk_create",
+   "rows": [
+    "R36"
+   ],
+   "title": "The chunk-lifecycle obligation inventory is derived over QCore source, not over the pinned C",
+   "closed_by": []
+  }
+ ],
+ "tally": {
+  "total": 38,
+  "by_class": {
+   "assumed": 15,
+   "checked": 8,
+   "modeled": 3,
+   "not_modeled": 12
+  },
+  "o00_by_status": {
+   "assumed_inert": 2,
+   "not_modeled": 19,
+   "assumed": 13,
+   "checked_bounded": 4
+  }
+ }
+}
