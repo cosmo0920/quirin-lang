@@ -373,6 +373,9 @@ fn instruction(instruction: &LegacyInstruction) -> String {
         LegacyInstruction::DerivedMemberReturn { base, kind } => {
             format!("DerivedMemberReturn {base} ({kind:?})")
         }
+        LegacyInstruction::OffsetReturn { bases, .. } => {
+            format!("OffsetReturn [{}]", bases.join(", "))
+        }
     }
 }
 
