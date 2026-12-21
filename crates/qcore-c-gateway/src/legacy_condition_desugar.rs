@@ -1174,9 +1174,9 @@ impl Parser<'_> {
         if state.function.is_empty() {
             return Some(callee.to_owned());
         }
-        let definitions = state
-            .definitions
-            .get_or_insert_with(|| unit_definitions(tokens));
+        let definitions = state.definitions.get_or_insert_with(|| {
+            super::tu_scan_cache_unit_definitions(|| unit_definitions(tokens))
+        });
         if !definitions.contains(callee) {
             return None;
         }

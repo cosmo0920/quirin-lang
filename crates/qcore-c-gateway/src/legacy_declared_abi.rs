@@ -515,7 +515,7 @@ impl AbiAgreement {
                 ..Self::default()
             };
         }
-        let Ok(declared) = contract_loader::declared_abi_signatures_of(contracts) else {
+        let Ok(declared) = contract_loader::declared_abi_signatures_of_cached(contracts) else {
             // Poisoned: refuse every contracted callee rather than compare none.
             return Self {
                 withdrawn: names

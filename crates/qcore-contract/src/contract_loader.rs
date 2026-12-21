@@ -1499,10 +1499,50 @@ pub fn declared_abi_signatures(
 pub fn declared_abi_signatures_of(
     contracts: &ResourceContracts,
 ) -> Result<BTreeMap<String, DeclaredAbiSignature>, String> {
-    if contracts.source_assumptions().is_empty() {
-        return Ok(BTreeMap::new());
+    declared_abi_signatures_of_cached(contracts).map(|abis| (*abis).clone())
+}
+
+/// Cached variant of [`declared_abi_signatures_of`] returning a shared `Arc`
+/// to avoid re-lexing and re-parsing the entire `.qv` contract corpus on every
+/// call-site ABI check. Bounded thread-local cache keyed by exact source map
+/// equality (100% collision-free, zero semantic change).
+pub fn declared_abi_signatures_of_cached(
+    contracts: &ResourceContracts,
+) -> Result<std::sync::Arc<BTreeMap<String, DeclaredAbiSignature>>, String> {
+    use std::cell::RefCell;
+    use std::sync::Arc;
+
+    type CacheEntry = (
+        BTreeMap<String, String>,
+        Arc<BTreeMap<String, DeclaredAbiSignature>>,
+    );
+
+    thread_local! {
+        static ABI_CACHE: RefCell<Vec<CacheEntry>> = const { RefCell::new(Vec::new()) };
     }
-    declared_abi_signatures(contracts.source_assumptions())
+
+    let sources = contracts.source_assumptions();
+    if sources.is_empty() {
+        return Ok(Arc::new(BTreeMap::new()));
+    }
+    if let Some(hit) = ABI_CACHE.with(|cache| {
+        let cache = cache.borrow();
+        cache
+            .iter()
+            .find(|(cached_sources, _)| cached_sources == sources)
+            .map(|(_, abis)| Arc::clone(abis))
+    }) {
+        return Ok(hit);
+    }
+    let parsed = Arc::new(declared_abi_signatures(sources)?);
+    ABI_CACHE.with(|cache| {
+        let mut cache = cache.borrow_mut();
+        if cache.len() >= 4 {
+            cache.remove(0);
+        }
+        cache.push((sources.clone(), Arc::clone(&parsed)));
+    });
+    Ok(parsed)
 }
 
 /// The literal-argument premises `sources` declares, keyed by function name

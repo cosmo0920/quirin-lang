@@ -32,6 +32,11 @@
 
 use std::cell::RefCell;
 use std::collections::BTreeSet;
+use std::sync::Arc;
+
+/// Cheap copy-on-write snapshot of the thread's consultation log, returned by
+/// [`snapshot`] and handed back to [`restore`].
+pub type ConsultedSnapshot = Option<Arc<Consulted>>;
 
 /// What one log noted: every name looked up, by whether the lookup found a
 /// declaration in the environment it was asked.
@@ -77,7 +82,7 @@ pub fn note_null_premise(name: &str) {
         if let Some(current) = log.borrow_mut().as_mut()
             && !current.null_premises.contains(name)
         {
-            current.null_premises.insert(name.to_owned());
+            Arc::make_mut(current).null_premises.insert(name.to_owned());
         }
     });
 }
@@ -90,34 +95,45 @@ pub fn note_relied(name: &str) {
         if let Some(current) = log.borrow_mut().as_mut()
             && !current.relied.contains(name)
         {
-            current.relied.insert(name.to_owned());
+            Arc::make_mut(current).relied.insert(name.to_owned());
         }
     });
 }
 
 thread_local! {
-    static LOG: RefCell<Option<Consulted>> = const { RefCell::new(None) };
+    static LOG: RefCell<Option<Arc<Consulted>>> = const { RefCell::new(None) };
 }
 
 /// Start a fresh log on this thread and return the enclosing one (if any),
 /// which the matching [`close`] restores.
 #[must_use]
 pub fn open() -> Option<Consulted> {
-    LOG.with(|log| log.borrow_mut().replace(Consulted::default()))
+    LOG.with(|log| {
+        log.borrow_mut()
+            .replace(Arc::new(Consulted::default()))
+            .map(Arc::unwrap_or_clone)
+    })
 }
 
 /// End the current log, restore `enclosing`, and return what the ended log
 /// noted (empty when none was open).
 pub fn close(enclosing: Option<Consulted>) -> Consulted {
-    LOG.with(|log| std::mem::replace(&mut *log.borrow_mut(), enclosing).unwrap_or_default())
+    LOG.with(|log| {
+        std::mem::replace(&mut *log.borrow_mut(), enclosing.map(Arc::new))
+            .map(Arc::unwrap_or_clone)
+            .unwrap_or_default()
+    })
 }
 
 /// Add `consulted` to the current log, when one is open (an inner log's
 /// names are the enclosing consumer's consultations too).
 pub fn absorb(consulted: &Consulted) {
+    if consulted.is_empty() {
+        return;
+    }
     LOG.with(|log| {
         if let Some(current) = log.borrow_mut().as_mut() {
-            current.absorb(consulted);
+            Arc::make_mut(current).absorb(consulted);
         }
     });
 }
@@ -129,12 +145,17 @@ pub fn note(name: &str, found: bool) {
         let Some(current) = log.as_mut() else {
             return;
         };
-        let set = if found {
-            &mut current.found
+        let already = if found {
+            current.found.contains(name)
         } else {
-            &mut current.missed
+            current.missed.contains(name)
         };
-        if !set.contains(name) {
+        if !already {
+            let set = if found {
+                &mut Arc::make_mut(current).found
+            } else {
+                &mut Arc::make_mut(current).missed
+            };
             set.insert(name.to_owned());
         }
     });
@@ -146,16 +167,18 @@ pub fn is_open() -> bool {
     LOG.with(|log| log.borrow().is_some())
 }
 
-/// A copy of the current log on this thread (`None` when none is open), for a
-/// classification probe to hand back to [`restore`] if it declines.
+/// A copy-on-write snapshot of the current log on this thread (`None` when
+/// none is open), for a classification probe to hand back to [`restore`] if it
+/// declines. O(1) (`Arc::clone`).
 #[must_use]
-pub fn snapshot() -> Option<Consulted> {
+pub fn snapshot() -> ConsultedSnapshot {
     LOG.with(|log| log.borrow().clone())
 }
 
 /// Restore the current log on this thread to `saved` (`None` when none was
 /// open at [`snapshot`]), dropping every consultation noted since the snapshot.
-pub fn restore(saved: &Option<Consulted>) {
+/// O(1) (`Arc::clone`).
+pub fn restore(saved: &ConsultedSnapshot) {
     LOG.with(|log| log.borrow_mut().clone_from(saved));
 }
 

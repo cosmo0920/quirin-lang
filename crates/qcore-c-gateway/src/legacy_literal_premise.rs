@@ -196,6 +196,38 @@ impl LiteralPremises {
     /// direction, so a text the loader cannot read must refuse every contracted
     /// call instead.
     pub(super) fn read(contracts: &ResourceContracts) -> Self {
+        use std::cell::RefCell;
+
+        thread_local! {
+            static PREMISES_CACHE: RefCell<Vec<(BTreeMap<String, String>, LiteralPremises)>> =
+                const { RefCell::new(Vec::new()) };
+        }
+
+        let sources = contracts.source_assumptions();
+        if sources.is_empty() {
+            return Self::default();
+        }
+        if let Some(hit) = PREMISES_CACHE.with(|cache| {
+            cache
+                .borrow()
+                .iter()
+                .find(|(cached_sources, _)| cached_sources == sources)
+                .map(|(_, cached)| cached.clone())
+        }) {
+            return hit;
+        }
+        let premises = Self::read_uncached(contracts);
+        PREMISES_CACHE.with(|cache| {
+            let mut cache = cache.borrow_mut();
+            if cache.len() >= 4 {
+                cache.remove(0);
+            }
+            cache.push((sources.clone(), premises.clone()));
+        });
+        premises
+    }
+
+    fn read_uncached(contracts: &ResourceContracts) -> Self {
         let mut premises = Self::default();
         if contracts
             .source_assumptions()
@@ -637,7 +669,10 @@ pub(super) fn restrict_to_declared_literals(
     // Card FQ-35: the caller's array objects, read once and only when a
     // non-null arm is to be decided.
     let mut arrays: Option<BTreeSet<String>> = None;
-    for index in 0..tokens.len() {
+    let (scan_start, scan_end) = super::find_function_body(tokens, caller)
+        .and_then(|(start, _)| super::matching(tokens, start, "{", "}").map(|end| (start, end + 1)))
+        .unwrap_or((0, tokens.len()));
+    for index in scan_start..scan_end {
         if tokens.get(index + 1).is_none_or(|token| token.text != "(") {
             continue;
         }

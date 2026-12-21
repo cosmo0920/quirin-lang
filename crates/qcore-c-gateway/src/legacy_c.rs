@@ -3745,6 +3745,79 @@ pub(crate) fn analyze_legacy_c_translation_unit_selected_partial(
     Ok(analysis)
 }
 
+#[derive(Default)]
+struct TuScanCache {
+    typed_model: Option<crate::typed_field_access::TypedAccessModel>,
+    typedef_spelled: Option<std::sync::Arc<BTreeSet<String>>>,
+    unit_definitions: Option<BTreeSet<String>>,
+}
+
+thread_local! {
+    static TU_SCAN_CACHE: std::cell::RefCell<Option<TuScanCache>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+struct TuScanCacheGuard(Option<TuScanCache>);
+
+impl TuScanCacheGuard {
+    fn open() -> Self {
+        let prev = TU_SCAN_CACHE.with(|cell| cell.borrow_mut().replace(TuScanCache::default()));
+        Self(prev)
+    }
+}
+
+impl Drop for TuScanCacheGuard {
+    fn drop(&mut self) {
+        let prev = self.0.take();
+        TU_SCAN_CACHE.with(|cell| {
+            *cell.borrow_mut() = prev;
+        });
+    }
+}
+
+fn tu_scan_cache_typed_model(
+    compute: impl FnOnce() -> crate::typed_field_access::TypedAccessModel,
+) -> crate::typed_field_access::TypedAccessModel {
+    TU_SCAN_CACHE.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        if let Some(cache) = slot.as_mut() {
+            return cache.typed_model.get_or_insert_with(compute).clone();
+        }
+        drop(slot);
+        compute()
+    })
+}
+
+pub(crate) fn tu_scan_cache_typedef_spelled(
+    compute: impl FnOnce() -> BTreeSet<String>,
+) -> std::sync::Arc<BTreeSet<String>> {
+    TU_SCAN_CACHE.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        if let Some(cache) = slot.as_mut() {
+            return std::sync::Arc::clone(
+                cache
+                    .typedef_spelled
+                    .get_or_insert_with(|| std::sync::Arc::new(compute())),
+            );
+        }
+        drop(slot);
+        std::sync::Arc::new(compute())
+    })
+}
+
+pub(super) fn tu_scan_cache_unit_definitions(
+    compute: impl FnOnce() -> BTreeSet<String>,
+) -> BTreeSet<String> {
+    TU_SCAN_CACHE.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        if let Some(cache) = slot.as_mut() {
+            return cache.unit_definitions.get_or_insert_with(compute).clone();
+        }
+        drop(slot);
+        compute()
+    })
+}
+
 fn analyze_translation_unit_under_holds(
     source: &str,
     entry: &str,
@@ -3767,6 +3840,7 @@ fn analyze_translation_unit_under_holds(
     // is analysed under, before any withdrawal, for the body evidence.
     let input = contracts;
     let _typed_path_source = crate::typed_access_path::enter_source(source, dialect, request);
+    let _tu_scan_cache = TuScanCacheGuard::open();
     let (tokens, conditionals) = tokenize_with_conditionals(source);
     // Card W45-PARENTHESISED-CALLEE: every body's `(f)(x)` is rewritten to
     // `f(x)` first, so the hold, both withdrawals, W4 and every classifier
@@ -4494,30 +4568,37 @@ fn build_function_cfg_unscoped(
     let handoff_returns = handoff_direct_route::stored_returns(tokens, contracts);
     census_stage("handoff-direct", tokens, handoff_returns.as_ref());
     let tokens = handoff_returns.as_deref().unwrap_or(tokens);
-    let class_environment = relational_route::class_environment(tokens, contracts);
+    // Scope environment-minting presence scans to this function's own body
+    // slice rather than the entire preprocessed translation unit, avoiding
+    // full `ResourceContracts::clone()` when only unrelated headers mention a
+    // retaining/relational/owned-unless callee.
+    let body_slice = find_function_body(tokens, function)
+        .and_then(|(start, _)| matching(tokens, start, "{", "}").map(|end| &tokens[start..=end]))
+        .unwrap_or(tokens);
+    let class_environment = relational_route::class_environment(body_slice, contracts);
     let contracts = class_environment.as_ref().unwrap_or(contracts);
     // Card CALLEE-RETENTION-CLASS1 (rule 12t): the custody contract of every
-    // retaining declaration the stream names, under its minted name. The
+    // retaining declaration the body names, under its minted name. The
     // identity on an environment with none.
-    let retaining_environment = retained_by_route::retaining_environment(tokens, contracts);
+    let retaining_environment = retained_by_route::retaining_environment(body_slice, contracts);
     let contracts = retaining_environment.as_ref().unwrap_or(contracts);
     // Card MEMBER-EFFECT-SUMMARY (rule 38j): every member-effect contract the
-    // stream names, under its minted name, read only by the direct-call route.
-    let member_effect_environment = member_effect::minted_environment(tokens, contracts);
+    // body names, under its minted name, read only by the direct-call route.
+    let member_effect_environment = member_effect::minted_environment(body_slice, contracts);
     let contracts = member_effect_environment.as_ref().unwrap_or(contracts);
     // Card CG10-OWNED-OUT-PARAMETER-MEMBER-SLOT (rule 72): every out-slot
-    // contract the stream names, under its minted name with the slot read as
+    // contract the body names, under its minted name with the slot read as
     // data, read only by rule 72's lowering.
-    let owned_out_environment = crate::owned_out_member::minted_environment(tokens, contracts);
+    let owned_out_environment = crate::owned_out_member::minted_environment(body_slice, contracts);
     let contracts = owned_out_environment.as_ref().unwrap_or(contracts);
     // Card OUT-SLOT-CONDITIONAL-DELIVERY (rule 85): both readings of every
-    // keep-or-deliver summary the stream names, read only by its call route.
-    let keep_or_deliver_environment = keep_or_deliver::minted_environment(tokens, contracts);
+    // keep-or-deliver summary the body names, read only by its call route.
+    let keep_or_deliver_environment = keep_or_deliver::minted_environment(body_slice, contracts);
     let contracts = keep_or_deliver_environment.as_ref().unwrap_or(contracts);
     // Card R130-CFL-ARENA-EXT (rule 111): the heap reading of every
-    // owned-unless declaration the stream names, under its minted name, read
+    // owned-unless declaration the body names, under its minted name, read
     // only by its direct-call route.
-    let owned_unless_environment = owned_unless::minted_environment(tokens, contracts);
+    let owned_unless_environment = owned_unless::minted_environment(body_slice, contracts);
     let contracts = owned_unless_environment.as_ref().unwrap_or(contracts);
     let normalized = out_alias::normalize(tokens, function, contracts);
     census_stage("out-alias", tokens, normalized.as_ref());
@@ -5219,7 +5300,7 @@ fn typed_access_facts(
         .iter()
         .map(|token| token.text.as_str())
         .collect::<Vec<_>>();
-    let model = TypedAccessModel::read(&texts);
+    let model = tu_scan_cache_typed_model(|| TypedAccessModel::read(&texts));
     let body = match (
         function_parameter_range(tokens, function, body_start),
         matching(tokens, body_start, "{", "}"),

@@ -665,8 +665,8 @@ pub(crate) const fn edge_fact(
 /// descriptor that is exactly the launder constraint 10 closed for pointers,
 /// and the call is refused instead.
 pub(crate) fn declared_callees(contracts: &ResourceContracts) -> BTreeSet<String> {
-    qcore_contract::contract_loader::declared_abi_signatures_of(contracts)
-        .map(|signatures| signatures.into_keys().collect())
+    qcore_contract::contract_loader::declared_abi_signatures_of_cached(contracts)
+        .map(|signatures| signatures.keys().cloned().collect())
         .unwrap_or_default()
 }
 

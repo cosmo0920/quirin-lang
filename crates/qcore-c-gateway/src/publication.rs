@@ -708,7 +708,8 @@ pub(crate) fn value_names(
     file_objects: &BTreeSet<String>,
     formals: &BTreeSet<String>,
 ) -> BTreeSet<String> {
-    let typedef_spelled = typedef_spelled_names(unit);
+    let typedef_spelled =
+        crate::legacy_c::tu_scan_cache_typedef_spelled(|| typedef_spelled_names(unit));
     formals
         .iter()
         .chain(declared)

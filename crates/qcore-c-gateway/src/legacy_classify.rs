@@ -2351,24 +2351,11 @@ impl Parser<'_> {
     /// record copy (`RECORD_ABI_TYPE`, e.g. `*log_event->body` passed to
     /// `msgpack_pack_object`), which is borrowed-only and transfers no custody.
     fn is_borrowed_record_actual(&self, function: &str, index: usize, argument: &[&str]) -> bool {
-        let Ok(abis) = qcore_contract::contract_loader::declared_abi_signatures_of(self.contracts)
-        else {
-            return false;
-        };
-        let abi_name = crate::retained_by::retained_callee(function).unwrap_or(function);
-        let Some(abi) = abis.get(abi_name) else {
-            return false;
-        };
-        if abi.parameters.get(index).map(String::as_str)
-            != Some(qcore_contract::contract_loader::RECORD_ABI_TYPE)
-        {
-            return false;
-        }
         let arg = strip_parentheses(argument);
         if arg.contains(&"&") || arg.contains(&"=") || arg.contains(&"(") {
             return false;
         }
-        match arg {
+        let shape_ok = match arg {
             ["*", base, "->", member] | ["*", base, "-", ">", member]
                 if is_identifier(base)
                     && is_identifier(member)
@@ -2384,7 +2371,21 @@ impl Parser<'_> {
             }
             [base] if is_identifier(base) => true,
             _ => false,
+        };
+        if !shape_ok {
+            return false;
         }
+        let Ok(abis) =
+            qcore_contract::contract_loader::declared_abi_signatures_of_cached(self.contracts)
+        else {
+            return false;
+        };
+        let abi_name = crate::retained_by::retained_callee(function).unwrap_or(function);
+        let Some(abi) = abis.get(abi_name) else {
+            return false;
+        };
+        abi.parameters.get(index).map(String::as_str)
+            == Some(qcore_contract::contract_loader::RECORD_ABI_TYPE)
     }
 
     /// Whether `argument` is `&NAME` of one automatic stack object at a

@@ -54,7 +54,7 @@
 //! so a declined probe's contract lookups do not enter the row's dependencies.
 //! Parity rows and censuses outside the parser stay recorded.
 
-use qcore_schemas::contract_consultation::{self, Consulted};
+use qcore_schemas::contract_consultation;
 
 use super::{Parser, call_argument_access::ArgumentProbe, container_publication::OriginsLowering};
 use crate::variadic_tail_actuals::TailReading;
@@ -194,7 +194,7 @@ pub(super) struct ParserProbeState {
     /// Not restored (monotone); checked: a probe never leaves a frame pushed.
     list_frame_count: usize,
     /// The thread's contract consultation log (rule 13f), restored on decline.
-    consultations: Option<Consulted>,
+    consultations: contract_consultation::ConsultedSnapshot,
     reading_site_checkpoint: Option<crate::contract_dependencies::ReadingCheckpoint>,
 }
 
