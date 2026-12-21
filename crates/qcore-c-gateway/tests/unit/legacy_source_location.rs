@@ -70,6 +70,8 @@ fn decide_vectors_hold() {
                 all_presumed_main: row.bool("all_presumed_main"),
                 file_name_occurs: row.bool("file_name_occurs"),
                 spelled_has_directory: row.bool("spelled_has_directory"),
+                file_name_only: row.bool("file_name_only"),
+                last_component_portable: row.bool("last_component_portable"),
             });
             // `Decision::admits` is `QCore.SourceLocationBuiltins.admits`.
             assert_eq!(
@@ -203,8 +205,9 @@ fn declared_file_facts_follow_both_streams() {
         decide(declared_file_facts("src/unit.c", &plain, Some(&shorter))),
         Decision::RefusedUnpairedStreams
     );
-    // `__builtin_FILE_NAME` in the main file: a bare spelling answers, a
-    // directory part does not.
+    // `__builtin_FILE_NAME` in the main file: a bare spelling answers, and
+    // (card CONF-17) so does a directory part when the text names only
+    // `__builtin_FILE_NAME` and the last component is portable.
     let name = "# 1 \"unit.c\"\nconst char *f(void) { return __builtin_FILE_NAME(); }\n";
     let plain = scan(&plain_of(name), false).unwrap();
     let marked = scan(name, true).unwrap();
@@ -214,9 +217,93 @@ fn declared_file_facts_follow_both_streams() {
     );
     let name_dir = name.replace("\"unit.c\"", "\"src/unit.c\"");
     let marked = scan(&name_dir, true).unwrap();
+    assert!(plain.file_name_only);
+    assert_eq!(
+        decide(declared_file_facts("src/unit.c", &plain, Some(&marked))),
+        Decision::Answered
+    );
+    // A last component two hosts would split differently still refuses.
+    let name_backslash = name.replace("\"unit.c\"", "\"src/a\\\\unit.c\"");
+    let marked = scan(&name_backslash, true).unwrap();
+    assert_eq!(
+        decide(declared_file_facts("src/a\\unit.c", &plain, Some(&marked))),
+        Decision::RefusedFileNameWithDirectory
+    );
+    // Both builtins against a directory part: one map cannot answer both.
+    let both = "# 1 \"src/unit.c\"\nconst char *f(void) { return __builtin_FILE_NAME(); }\n\
+                const char *g(void) { return __builtin_FILE(); }\n";
+    let plain = scan(&plain_of(both), false).unwrap();
+    assert!(!plain.file_name_only);
+    let marked = scan(both, true).unwrap();
     assert_eq!(
         decide(declared_file_facts("src/unit.c", &plain, Some(&marked))),
         Decision::RefusedFileNameWithDirectory
+    );
+    // A `__builtin_FILE` spelled only in a literal is no occurrence, but the
+    // substring test still sees it, so the answer stays the whole spelling
+    // and the `FILE_NAME` occurrence refuses: the admission and every
+    // launch read the same test.
+    let literal = "# 1 \"src/unit.c\"\nconst char *f(void) { return __builtin_FILE_NAME(); }\n\
+                   const char *s = \"__builtin_FILE\";\n";
+    let plain = scan(&plain_of(literal), false).unwrap();
+    assert_eq!(plain.occurrences.len(), 1);
+    assert!(!plain.file_name_only);
+    let marked = scan(literal, true).unwrap();
+    assert_eq!(
+        decide(declared_file_facts("src/unit.c", &plain, Some(&marked))),
+        Decision::RefusedFileNameWithDirectory
+    );
+}
+
+/// Card CONF-17: the substring test the admission and every launch share.
+#[test]
+fn file_name_only_reads_every_builtin_file_spelling() {
+    assert!(file_name_only("__builtin_FILE_NAME()"));
+    assert!(file_name_only(
+        "a = __builtin_FILE_NAME(); b = __builtin_FILE_NAME();"
+    ));
+    assert!(!file_name_only(""));
+    assert!(!file_name_only("int plain;"));
+    assert!(!file_name_only("__builtin_FILE()"));
+    assert!(!file_name_only("__builtin_FILE_NAME(); __builtin_FILE();"));
+    assert!(!file_name_only("__builtin_FILEX; __builtin_FILE_NAME();"));
+    assert!(!file_name_only("__builtin_FILE"));
+}
+
+/// Card CONF-17: the last component every host's Clang takes alike.
+#[test]
+fn the_portable_last_component_is_the_part_after_the_last_slash() {
+    for (spelled, expected) in [
+        ("unit.c", Some("unit.c")),
+        ("src/unit.c", Some("unit.c")),
+        ("/abs/src/unit.c", Some("unit.c")),
+        ("./unit.c", Some("unit.c")),
+        ("src//unit.c", Some("unit.c")),
+        ("C:/work/src/unit.c", Some("unit.c")),
+        // Windows splits at `\`, POSIX does not.
+        ("src\\unit.c", None),
+        ("src/a\\unit.c", None),
+        // A drive-relative name: Windows strips `C:`, POSIX does not.
+        ("C:unit.c", None),
+        ("src/", None),
+        ("src/.", None),
+        ("src/..", None),
+        ("", None),
+    ] {
+        assert_eq!(portable_last_component(spelled), expected, "{spelled}");
+    }
+    assert_eq!(
+        answer_spelling("src/unit.c", "__builtin_FILE_NAME()"),
+        "unit.c"
+    );
+    assert_eq!(
+        answer_spelling("src/unit.c", "__builtin_FILE()"),
+        "src/unit.c"
+    );
+    assert_eq!(answer_spelling("src/unit.c", "int plain;"), "src/unit.c");
+    assert_eq!(
+        answer_spelling("src\\unit.c", "__builtin_FILE_NAME()"),
+        "src\\unit.c"
     );
 }
 
@@ -225,24 +312,38 @@ fn only_a_declared_file_carries_the_prefix_map() {
     // Card FIX-WIN-BUILTIN-FILE: the map is always followed by
     // `-fno-file-reproducible`, which keeps Clang from rewriting the remapped
     // name with the target's separator (`src\unit.c` under a Windows target).
+    let declared = CSourceInput::DeclaredFile {
+        spelled: "src/unit.c".to_owned(),
+        directory: std::path::PathBuf::from("/work"),
+    };
+    for text in ["", "int plain;", "__builtin_FILE()"] {
+        assert_eq!(
+            frontend_source_location_flags(&declared, text),
+            Some([
+                "-fmacro-prefix-map=<stdin>=src/unit.c".to_owned(),
+                "-fno-file-reproducible".to_owned(),
+            ])
+        );
+    }
+    // Card CONF-17: a text naming only `__builtin_FILE_NAME` maps to the
+    // last component.
     assert_eq!(
-        frontend_source_location_flags(&CSourceInput::DeclaredFile {
-            spelled: "src/unit.c".to_owned(),
-            directory: std::path::PathBuf::from("/work"),
-        }),
+        frontend_source_location_flags(&declared, "__builtin_FILE_NAME()"),
         Some([
-            "-fmacro-prefix-map=<stdin>=src/unit.c".to_owned(),
+            "-fmacro-prefix-map=<stdin>=unit.c".to_owned(),
             "-fno-file-reproducible".to_owned(),
         ])
     );
-    assert_eq!(
-        frontend_source_location_flags(&CSourceInput::AnonymousText),
-        None
-    );
-    assert_eq!(
-        frontend_source_location_flags(&CSourceInput::HistoricalStdin),
-        None
-    );
+    for text in ["", "__builtin_FILE()", "__builtin_FILE_NAME()"] {
+        assert_eq!(
+            frontend_source_location_flags(&CSourceInput::AnonymousText, text),
+            None
+        );
+        assert_eq!(
+            frontend_source_location_flags(&CSourceInput::HistoricalStdin, text),
+            None
+        );
+    }
     for spelled in ["unit.c", "src/unit.c", "src\\unit.c", "C:unit.c"] {
         assert_eq!(
             has_directory_part(spelled),
@@ -409,7 +510,7 @@ fn the_typed_ast_phase_folds_the_spelled_answer() {
 }
 
 #[test]
-fn builtin_file_name_answers_a_bare_spelling_and_refuses_a_directory() {
+fn builtin_file_name_answers_a_bare_spelling_and_a_directory() {
     if !clang_available() {
         return;
     }
@@ -422,12 +523,88 @@ fn builtin_file_name_answers_a_bare_spelling_and_refuses_a_directory() {
     // whole spelling, so the mapped answer is the direct one.
     let unit = fixture.declared_from("src", "unit.c", &source);
     validate_unrestricted_c11(&unit).unwrap();
-    // Spelled `src/unit.c`: the direct answer is `unit.c`, the mapped one
-    // would be `src/unit.c`, so the unit is refused before any phase runs.
+    // Card CONF-17: spelled `src/unit.c`, the direct answer is `unit.c`.
+    // The text names only `__builtin_FILE_NAME`, so the frontend's map
+    // answers the last component, and the syntax phase checks it.
     let unit = fixture.declared("src/unit.c", &source);
-    let reason = refusal(&unit);
+    assert!(direct_compile_accepts(&fixture.directory, "src/unit.c"));
+    validate_unrestricted_c11(&unit).unwrap();
+    // The same from an absolute spelling, as a compilation database writes it.
+    let absolute = fixture.directory.join("src/unit.c");
+    let absolute = absolute.to_str().unwrap();
+    if portable_last_component(absolute) == Some("unit.c") {
+        validate_unrestricted_c11(&fixture.declared(absolute, &source)).unwrap();
+    } else {
+        // A Windows host's temporary directory spells `\\`: refused, not guessed.
+        assert!(refusal(&fixture.declared(absolute, &source)).contains("directory part"));
+    }
+    // The twin asserting the CONF-08 answer, the whole spelling, is rejected
+    // by the syntax phase: the frontend no longer answers it.
+    let whole = format!(
+        "{}const char *name(void) {{ return __builtin_FILE_NAME(); }}\n",
+        asserts_answer("__builtin_FILE_NAME()", "src/unit.c")
+    );
+    assert!(matches!(
+        validate_unrestricted_c11(&fixture.declared("src/unit.c", &whole)),
+        Err(LegacyCError::ProductionParserRejected(_))
+    ));
+    // Both builtins against a directory part: one map cannot answer both,
+    // so the unit is still refused before any phase runs.
+    let both = format!("{source}const char *file(void) {{ return __builtin_FILE(); }}\n");
+    let reason = refusal(&fixture.declared("src/unit.c", &both));
     assert!(reason.contains("__builtin_FILE_NAME"), "{reason}");
     assert!(reason.contains("directory part"), "{reason}");
+}
+
+/// Card CONF-17: the typed AST folds the last component for a text naming
+/// only `__builtin_FILE_NAME` (`unit.c`, 6 characters; the CONF-08 map would
+/// fold `src/unit.c`, 10).
+#[test]
+fn the_typed_ast_phase_folds_the_last_component() {
+    if !clang_available() {
+        return;
+    }
+    let fixture = Fixture::new("ast-name");
+    let source = "char probe[__builtin_strlen(__builtin_FILE_NAME()) + 1];\n";
+    let unit = fixture.declared("src/unit.c", source);
+    let preprocessed = validate_unrestricted_c11(&unit).unwrap();
+    let ast = crate::typed_c_ast::translation_unit_ast(&preprocessed, &unit).unwrap();
+    let text = ast.to_string();
+    assert!(text.contains("\"char[7]\""), "{text}");
+    assert!(!text.contains("\"char[11]\""), "{text}");
+}
+
+/// Card CONF-17 (rule 11ab's "do not read a declared unit's text in a
+/// frontend phase without `append_frontend_flags`"): the analysed source
+/// context's own Clang reads carry the request's input identity. At base
+/// they were built with the default (anonymous) input, so the analysis AST
+/// answered `<stdin>` (7 characters, `char[8]`) for a unit admitted with
+/// `src/unit.c` (10, `char[11]`).
+#[test]
+fn the_analysed_source_context_answers_as_the_admitted_frontend() {
+    if !clang_available() {
+        return;
+    }
+    let fixture = Fixture::new("context");
+    let source = "void f(void) { char probe[__builtin_strlen(__builtin_FILE()) + 1]; \
+                  probe[0] = 0; }\n";
+    let unit = fixture.declared("src/unit.c", source);
+    let preprocessed = validate_unrestricted_c11(&unit).unwrap();
+    let request = crate::legacy_c::LegacyCertificateRequest {
+        include_paths: Vec::new(),
+        definitions: Vec::new(),
+        preprocessor_options: Vec::new(),
+        input: unit.input.clone(),
+    };
+    let _scope = crate::typed_access_path::enter_source(
+        &preprocessed,
+        crate::legacy_c::CCompilerDialect::C11,
+        Some(&request),
+    );
+    let definition = crate::typed_access_path::definition_ast("f").unwrap();
+    let text = definition.to_string();
+    assert!(text.contains("\"char[11]\""), "{text}");
+    assert!(!text.contains("\"char[8]\""), "{text}");
 }
 
 #[test]

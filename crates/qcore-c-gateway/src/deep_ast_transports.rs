@@ -330,7 +330,7 @@ mod tests {
             ..C11TranslationUnit::default()
         };
         let mut command = crate::clang::command().expect("Clang");
-        unit.append_frontend_flags(&mut command);
+        unit.append_frontend_flags(&mut command, source);
         let output = command
             .args([
                 "-x",

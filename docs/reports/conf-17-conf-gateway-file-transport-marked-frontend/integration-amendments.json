@@ -1,0 +1,31 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "CONF-17",
+  "base": "ee7b6e8ae",
+  "measured_tip": "ee7b6e8ae",
+  "increment_paragraph": "**CONF-17 (CONF-GATEWAY-FILE-TRANSPORT-MARKED-FRONTEND, first slice, 2026-12-21).** The [card](../../reports/conf-17-conf-gateway-file-transport-marked-frontend/README.md) answers a declared file's `__builtin_FILE_NAME` against a spelled input with a directory part, the common compilation-database shape, when the text names only `__builtin_FILE_NAME`: `legacy_c::source_location::answer_spelling` maps `<stdin>` to the spelled input's portable last component (no `\\` or `:` after the last `/`), and `append_frontend_flags` now takes the text each launch pipes so the admission (`decide`, new facts `file_name_only` and `last_component_portable`) and every launch read the same substring test over the same text. It also fixes a CONF-08 soundness defect: the analysed source context's own Clang reads (`typed_access_path`'s unit AST, definition, declaration, layout, constant and target reads, and `link_call_type`'s view) were built with the default anonymous input and answered `<stdin>` (measured: `char[8]` where the direct compile folds `char[11]`); they now carry the request's input identity (rule 11ab amended). `QCore.SourceLocationBuiltins` restates `answered_agrees_with_direct` over `answerSpelling` and adds `file_name_only_with_directory_is_answered` and `both_builtins_with_directory_are_refused`, bound by 32 decision-vector rows (8 new; the 24 existing keep their outcomes). Header-borne and `#line`-renamed occurrences, and both builtins against a directory part, still refuse (CONF-GATEWAY-FILE-TRANSPORT-COPY-FRONTEND). No pinned expectation moves; the pinned sources hold no occurrence.",
+  "status_edits": [],
+  "profiles": [],
+  "ledger": [
+    {
+      "id": "CONF-GATEWAY-FILE-TRANSPORT-MARKED-FRONTEND",
+      "operation": "retire",
+      "source": "docs/reports/conf-17-conf-gateway-file-transport-marked-frontend/README.md",
+      "why": "DISCHARGED in its soundly implementable first slice by CONF-17: __builtin_FILE_NAME against a spelled input with a directory part is answered when the text names only __builtin_FILE_NAME and the last component is portable (legacy_c::source_location::answer_spelling, file_name_only, portable_last_component; QCore.SourceLocationBuiltins.answered_agrees_with_direct restated, file_name_only_with_directory_is_answered, both_builtins_with_directory_are_refused; 32 decision-vector rows; Clang control builtin_file_name_answers_a_bare_spelling_and_a_directory moved from refused to answered, also under a Windows-target Clang), and the analysed source context's Clang reads now carry the request's input identity (the_analysed_source_context_answers_as_the_admitted_frontend: char[8] at base, char[11] at tip). The remainder (header-borne and #line-renamed occurrences, both builtins against a directory part) is CONF-GATEWAY-FILE-TRANSPORT-COPY-FRONTEND."
+    },
+    {
+      "id": "CONF-GATEWAY-FILE-TRANSPORT-COPY-FRONTEND",
+      "operation": "register",
+      "source": "docs/reports/conf-17-conf-gateway-file-transport-marked-frontend/README.md",
+      "recorded_by": "CONF-17",
+      "title": "Header-borne or #line-renamed __builtin_FILE/__builtin_FILE_NAME, and both builtins against a directory part, are still refused, not answered",
+      "text": "Card CONF-17 answers __builtin_FILE_NAME against a directory part when the text names only it (the map's target is the portable last component, rule 11ab), but one -fmacro-prefix-map target per launch cannot answer (1) an occurrence the line-marked stream presumes in another file (a header's inline function, a #line rename), (2) __builtin_FILE and __builtin_FILE_NAME together against a directory part, or (3) an unportable last component (a \\ or : after the last /), so legacy_c::source_location::decide still refuses them. Measured with Clang 21.1.8 (CONF-17 README): the line-marked text as frontend input moves JSON offsets and lines off the analysed -E -P text; the -E -P text written under a temporary root with a prefix map back keeps offsets but names the temporary path in JSON loc.file and in every anonymous type spelling, which no prefix map remaps; running Clang from a temporary root holding the copy at the presumed relative path (or -Xclang -remap-file <P>;<copy> for an absolute path the host has) answers both builtins per occurrence with no map and spells anonymous types as the direct compile does (struct (unnamed struct at src/../inc/g.h:3:1)), but needs every frontend launch to read a file instead of standard input, which the clang_reuse launch caches key on. DISCHARGE: when every occurrence is presumed in one file P, the frontend phases of that unit read a digest-bound copy of the -E -P text through that transport (every launch site, the analysis context's included, and the frontend launches outside the gateway that build their own C11TranslationUnit swept), with the AST and type spellings it changes measured against the pinned corpus, the refusals lifted only where QCore.SourceLocationBuiltins proves the answer the direct compile's, and the header and #line Clang controls in crates/qcore-c-gateway/tests/unit/legacy_source_location.rs moved from refused to answered (also under a Windows-target Clang)."
+    },
+    {
+      "id": "CONF-GATEWAY-SOURCE-LINE-MARKED-FRONTEND",
+      "operation": "amend",
+      "source": "docs/reports/conf-17-conf-gateway-file-transport-marked-frontend/README.md",
+      "text": "CONF-17 retired CONF-GATEWAY-FILE-TRANSPORT-MARKED-FRONTEND after answering __builtin_FILE_NAME against a directory part with a map target, which reads no line-marked coordinate; the frontend that reads a presumed-file copy is now CONF-GATEWAY-FILE-TRANSPORT-COPY-FRONTEND, and this entry depends on it instead."
+    }
+  ]
+}

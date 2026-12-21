@@ -44,7 +44,19 @@ comments and markers. No prefix map rewrites a coordinate, so `admission`
 refuses any unit holding one (`lineColumnOccurs`) on every route but the pinned
 historical one, ahead of every other check. `Coordinate` below models why: the
 analysed and presumed coordinates are distinct measurements, and the measured
-Clang 21.1.8 witness (line 4 answered 2) shows they disagree. -/
+Clang 21.1.8 witness (line 4 answered 2) shows they disagree.
+
+Card `CONF-17` (`CONF-GATEWAY-FILE-TRANSPORT-MARKED-FRONTEND`, first slice): the
+map's target is no longer always the whole spelling. When the text a launch
+reads names only `__builtin_FILE_NAME` (`fileNameOnly`, Rust's substring test
+`file_name_only`, which the admission and every launch read over the same
+text) and the spelled input's last component is the same on every host
+(`lastComponentPortable`), the target is that last component
+(`answerSpelling`), so `__builtin_FILE_NAME` against a directory part is
+answered. A text naming both builtins against a directory part still refuses:
+one map cannot answer both. `answered_agrees_with_direct` is restated over
+`answerSpelling`; the CONF-08 target is its `fileNameOnly = false` case
+(`answer_spelling_without_file_name_only`). -/
 
 /-- A path, as its components. -/
 abbrev Path := List String
@@ -121,6 +133,10 @@ structure Facts where
   allPresumedMain : Bool
   fileNameOccurs : Bool
   spelledHasDirectory : Bool
+  /-- Card `CONF-17`: the text names only `__builtin_FILE_NAME`. -/
+  fileNameOnly : Bool
+  /-- Card `CONF-17`: the spelled input's last component is host-independent. -/
+  lastComponentPortable : Bool
   deriving DecidableEq, Repr
 
 /-- `source_location::decide`. -/
@@ -136,7 +152,8 @@ def admission (f : Facts) : Decision :=
       else if f.forgedMarker then .refusedForgedMarker
       else if !f.streamsPair then .refusedUnpairedStreams
       else if !f.allPresumedMain then .refusedPresumedElsewhere
-      else if f.fileNameOccurs && f.spelledHasDirectory then .refusedFileNameWithDirectory
+      else if f.fileNameOccurs && f.spelledHasDirectory
+          && !(f.fileNameOnly && f.lastComponentPortable) then .refusedFileNameWithDirectory
       else .answered
 
 /-- `Decision::admits`. -/
@@ -144,11 +161,19 @@ def admits : Decision → Bool
   | .noOccurrence | .historicalExemption | .answered => true
   | _ => false
 
+/-- Card `CONF-17`: the map's target, `source_location::answer_spelling`: the
+last component when the text names only `__builtin_FILE_NAME` and that
+component is portable, else the whole spelling (card `CONF-08`). -/
+def answerSpelling (spelled : Path) (fileNameOnly portable : Bool) : Path :=
+  if fileNameOnly && portable then lastComponent spelled else spelled
+
 /-- The facts `declared_file_facts` measures for a declared-file unit whose
 streams pair, with no forged marker: the occurrences' presumed files are read
 from the line-marked stream. The modelled occurrences are the FILE builtins
-(`Builtin`), so no coordinate builtin occurs. -/
-def declaredFacts (spelled : Path) (occurrences : List Occurrence) : Facts where
+(`Builtin`), so no coordinate builtin occurs. `fileNameOnly` and `portable`
+are the substring test and the portability check, measured by Rust. -/
+def declaredFacts (spelled : Path) (occurrences : List Occurrence)
+    (fileNameOnly portable : Bool) : Facts where
   input := .declaredFile
   occurs := !occurrences.isEmpty
   lineColumnOccurs := false
@@ -157,6 +182,8 @@ def declaredFacts (spelled : Path) (occurrences : List Occurrence) : Facts where
   allPresumedMain := occurrences.all (fun o => o.presumed == spelled)
   fileNameOccurs := occurrences.any (fun o => o.builtin == .fileName)
   spelledHasDirectory := Decidable.decide (1 < spelled.length)
+  fileNameOnly := fileNameOnly
+  lastComponentPortable := portable
 
 /-! ### Why the map is needed -/
 
@@ -182,13 +209,22 @@ theorem last_component_of_bare (p : Path) (h : p.length ≤ 1) :
 
 /-! ### Soundness of the admission -/
 
+/-- The CONF-08 target is the `fileNameOnly = false` case. -/
+theorem answer_spelling_without_file_name_only (spelled : Path) (portable : Bool) :
+    answerSpelling spelled false portable = spelled := by
+  simp [answerSpelling]
+
 /-- **Every answered occurrence is answered as the direct compile answers
 it.** When the decision on a declared-file unit's measured facts is
-`answered`, the mapped standard-input frontend and the direct compile agree on
-every occurrence. -/
+`answered`, the standard-input frontend mapped to `answerSpelling` and the
+direct compile agree on every occurrence. `hfo` is the substring test's
+guarantee: a text it reads as naming only `__builtin_FILE_NAME` holds no
+`__builtin_FILE` occurrence. -/
 theorem answered_agrees_with_direct (spelled : Path) (occurrences : List Occurrence)
-    (h : admission (declaredFacts spelled occurrences) = .answered) :
-    ∀ o ∈ occurrences, mappedAnswer spelled o.builtin = directAnswer o := by
+    (fo portable : Bool) (hfo : fo = true → ∀ o ∈ occurrences, o.builtin = .fileName)
+    (h : admission (declaredFacts spelled occurrences fo portable) = .answered) :
+    ∀ o ∈ occurrences,
+      mappedAnswer (answerSpelling spelled fo portable) o.builtin = directAnswer o := by
   intro o mem
   have hMain : occurrences.all (fun o => o.presumed == spelled) = true := by
     cases hm : occurrences.all (fun o => o.presumed == spelled) with
@@ -197,8 +233,8 @@ theorem answered_agrees_with_direct (spelled : Path) (occurrences : List Occurre
       simp only [admission, declaredFacts, hm] at h
       split at h <;> simp_all
   have hName : ¬ (occurrences.any (fun o => o.builtin == .fileName) = true
-      ∧ 1 < spelled.length) := by
-    intro ⟨hn, hd⟩
+      ∧ 1 < spelled.length ∧ (fo && portable) = false) := by
+    intro ⟨hn, hd, hfp⟩
     simp only [admission, declaredFacts, hMain, hn] at h
     split at h <;> simp_all
   have hp : o.presumed = spelled := by
@@ -206,18 +242,71 @@ theorem answered_agrees_with_direct (spelled : Path) (occurrences : List Occurre
     simpa using this
   rw [mapped_answer_is_spelled]
   cases hb : o.builtin with
-  | file => simp [directAnswer, hb, hp]
+  | file =>
+    have hfp : (fo && portable) = false := by
+      cases hf : fo
+      · rfl
+      · have := hfo hf o mem
+        rw [hb] at this
+        cases this
+    simp [directAnswer, hb, hp, answerSpelling, hfp]
   | fileName =>
     have hAny : occurrences.any (fun o => o.builtin == .fileName) = true :=
       List.any_eq_true.mpr ⟨o, mem, by simp [hb]⟩
-    have hLen : spelled.length ≤ 1 := Nat.not_lt.mp (fun hd => hName ⟨hAny, hd⟩)
-    simp [directAnswer, hb, hp, last_component_of_bare spelled hLen]
+    cases hfp : (fo && portable) with
+    | true => simp [directAnswer, hb, hp, answerSpelling, hfp]
+    | false =>
+      have hLen : spelled.length ≤ 1 :=
+        Nat.not_lt.mp (fun hd => hName ⟨hAny, hd, hfp⟩)
+      simp [directAnswer, hb, hp, answerSpelling, hfp, last_component_of_bare spelled hLen]
+
+/-- **Card `CONF-17`: `__builtin_FILE_NAME` against a directory part is
+answered** when the text names only it, the component is portable, and every
+occurrence is presumed in the spelled input. -/
+theorem file_name_only_with_directory_is_answered (spelled : Path)
+    (occurrences : List Occurrence) (hne : occurrences ≠ [])
+    (hMain : ∀ o ∈ occurrences, o.presumed = spelled) :
+    admission (declaredFacts spelled occurrences true true) = .answered := by
+  have hAll : occurrences.all (fun o => o.presumed == spelled) = true :=
+    List.all_eq_true.mpr (fun o mem => by simp [hMain o mem])
+  have hOcc : (!occurrences.isEmpty) = true := by
+    cases occurrences with
+    | nil => exact absurd rfl hne
+    | cons _ _ => rfl
+  simp [admission, declaredFacts, hAll, hOcc]
+
+/-- **Fail-closed: both builtins against a directory part still refuse.** A
+unit holding a `__builtin_FILE` and a `__builtin_FILE_NAME` occurrence, with a
+spelled input that has a directory part, is never answered, whatever the
+measured `fileNameOnly` the substring test may give (it cannot be `true`). -/
+theorem both_builtins_with_directory_are_refused (spelled : Path)
+    (occurrences : List Occurrence) (fo portable : Bool)
+    (hfo : fo = true → ∀ o ∈ occurrences, o.builtin = .fileName)
+    (f n : Occurrence) (hf : f ∈ occurrences) (hfb : f.builtin = .file)
+    (hn : n ∈ occurrences) (hnb : n.builtin = .fileName) (hd : 1 < spelled.length) :
+    admission (declaredFacts spelled occurrences fo portable) ≠ .answered := by
+  intro h
+  have hfo' : fo = false := by
+    cases hc : fo
+    · rfl
+    · have := hfo hc f hf
+      rw [hfb] at this
+      cases this
+  have hAny : occurrences.any (fun o => o.builtin == .fileName) = true :=
+    List.any_eq_true.mpr ⟨n, hn, by simp [hnb]⟩
+  have hOcc : (!occurrences.isEmpty) = true := by
+    cases occurrences with
+    | nil => cases hf
+    | cons _ _ => rfl
+  simp only [admission, declaredFacts, hAny, hfo', hOcc] at h
+  split at h <;> simp_all <;> split at h <;> simp_all
 
 /-- An occurrence presumed in any other file (a header, a `#line` rename) is
 never answered. -/
 theorem presumed_elsewhere_is_refused (spelled : Path) (occurrences : List Occurrence)
+    (fo portable : Bool)
     (o : Occurrence) (mem : o ∈ occurrences) (h : o.presumed ≠ spelled) :
-    admission (declaredFacts spelled occurrences) ≠ .answered := by
+    admission (declaredFacts spelled occurrences fo portable) ≠ .answered := by
   intro hd
   have hAll : occurrences.all (fun o => o.presumed == spelled) = true := by
     cases hm : occurrences.all (fun o => o.presumed == spelled) with
@@ -240,11 +329,13 @@ theorem answered_requires_every_check (f : Facts) (h : admission f = .answered) 
     f.input = .declaredFile ∧ f.occurs = true ∧ f.lineColumnOccurs = false
       ∧ f.forgedMarker = false
       ∧ f.streamsPair = true ∧ f.allPresumedMain = true
-      ∧ (f.fileNameOccurs && f.spelledHasDirectory) = false := by
+      ∧ (f.fileNameOccurs && f.spelledHasDirectory
+          && !(f.fileNameOnly && f.lastComponentPortable)) = false := by
   unfold admission at h
   cases ho : f.occurs <;> cases hi : f.input <;> cases hl : f.lineColumnOccurs <;>
     cases hf : f.forgedMarker <;> cases hs : f.streamsPair <;> cases hm : f.allPresumedMain <;>
-    cases hn : f.fileNameOccurs <;> cases hd : f.spelledHasDirectory <;> simp_all
+    cases hn : f.fileNameOccurs <;> cases hd : f.spelledHasDirectory <;>
+    cases hfo : f.fileNameOnly <;> cases hp : f.lastComponentPortable <;> simp_all
 
 /-- Every declared-file refusal is a refusal: none admits. -/
 theorem declared_file_admits_only_when_answered (f : Facts)
@@ -253,6 +344,7 @@ theorem declared_file_admits_only_when_answered (f : Facts)
   unfold admission
   cases hl : f.lineColumnOccurs <;> cases hf : f.forgedMarker <;> cases hs : f.streamsPair <;>
     cases hm : f.allPresumedMain <;> cases hn : f.fileNameOccurs <;> cases hd : f.spelledHasDirectory <;>
+    cases hfo : f.fileNameOnly <;> cases hp : f.lastComponentPortable <;>
     simp [hi, ho, admits]
 
 /-- The pinned historical route's exemption is unchanged (constraint 11): it
@@ -263,7 +355,8 @@ theorem historical_exemption_only_on_historical (f : Facts)
   unfold admission at h
   cases ho : f.occurs <;> cases hi : f.input <;> cases hl : f.lineColumnOccurs <;>
     cases hf : f.forgedMarker <;> cases hs : f.streamsPair <;> cases hm : f.allPresumedMain <;>
-    cases hn : f.fileNameOccurs <;> cases hd : f.spelledHasDirectory <;> simp_all
+    cases hn : f.fileNameOccurs <;> cases hd : f.spelledHasDirectory <;>
+    cases hfo : f.fileNameOnly <;> cases hp : f.lastComponentPortable <;> simp_all
 
 /-! ### Card `CONF-11`: the coordinate builtins -/
 
@@ -381,15 +474,17 @@ theorem no_file_reproducible_wins (a b c : Bool) :
 after Clang's path processing**, for every target-style rewrite: the gateway's
 frontend and the direct compile both leave the name unprocessed. -/
 theorem processed_answered_agrees_with_direct (norm : Path → Path) (spelled : Path)
-    (occurrences : List Occurrence)
-    (h : admission (declaredFacts spelled occurrences) = .answered) :
+    (occurrences : List Occurrence) (fo portable : Bool)
+    (hfo : fo = true → ∀ o ∈ occurrences, o.builtin = .fileName)
+    (h : admission (declaredFacts spelled occurrences fo portable) = .answered) :
     ∀ o ∈ occurrences,
-      processPath gatewayUsesTargetSeparator norm (mappedAnswer spelled o.builtin)
+      processPath gatewayUsesTargetSeparator norm
+          (mappedAnswer (answerSpelling spelled fo portable) o.builtin)
         = processPath directUsesTargetSeparator norm (directAnswer o) := by
   intro o mem
   simp only [processPath, the_gateway_keeps_the_rewrite_off,
     direct_keeps_the_presumed_name]
-  exact answered_agrees_with_direct spelled occurrences h o mem
+  exact answered_agrees_with_direct spelled occurrences fo portable hfo h o mem
 
 /-- POSIX `remove_dots` on components: `.` components are dropped. -/
 def posixRemoveDots (p : Path) : Path := p.filter (· ≠ ".")

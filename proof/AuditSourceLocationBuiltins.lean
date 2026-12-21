@@ -23,7 +23,10 @@ import QCore.Vectors.SourceLocationBuiltinsVectors
 #print axioms QCore.SourceLocationBuiltins.unmapped_file_is_wrong
 #print axioms QCore.SourceLocationBuiltins.mapped_answer_is_spelled
 #print axioms QCore.SourceLocationBuiltins.last_component_of_bare
+#print axioms QCore.SourceLocationBuiltins.answer_spelling_without_file_name_only
 #print axioms QCore.SourceLocationBuiltins.answered_agrees_with_direct
+#print axioms QCore.SourceLocationBuiltins.file_name_only_with_directory_is_answered
+#print axioms QCore.SourceLocationBuiltins.both_builtins_with_directory_are_refused
 #print axioms QCore.SourceLocationBuiltins.presumed_elsewhere_is_refused
 #print axioms QCore.SourceLocationBuiltins.anonymous_text_is_refused
 #print axioms QCore.SourceLocationBuiltins.answered_requires_every_check

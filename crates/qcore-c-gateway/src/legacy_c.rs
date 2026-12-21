@@ -2185,7 +2185,9 @@ impl CFrontendFlag {
 }
 
 impl C11TranslationUnit<'_> {
-    pub(crate) fn append_frontend_flags(&self, command: &mut std::process::Command) {
+    /// Append the unit's frontend flags for a launch that reads `text` from
+    /// standard input (`""` for a launch that reads no unit text).
+    pub(crate) fn append_frontend_flags(&self, command: &mut std::process::Command, text: &str) {
         for option in &self.preprocessor_options {
             if let CPreprocessorOption::FrontendFlag(flag) = option {
                 flag.append_to(command);
@@ -2194,7 +2196,9 @@ impl C11TranslationUnit<'_> {
         // Card CONF-08: a declared file's frontend answers a deferred
         // source-location builtin with its spelled input, not `<stdin>`.
         // Card FIX-WIN-BUILTIN-FILE: with Clang's target path separator off.
-        if let Some(flags) = source_location::frontend_source_location_flags(&self.input) {
+        // Card CONF-17: with the last component when `text` names only
+        // `__builtin_FILE_NAME`.
+        if let Some(flags) = source_location::frontend_source_location_flags(&self.input, text) {
             command.args(flags);
         }
     }
