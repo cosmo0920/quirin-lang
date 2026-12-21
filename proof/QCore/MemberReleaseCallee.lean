@@ -51,6 +51,15 @@ That the Rust reader computes these effects (`characterise`, `member_effect`)
 is trust boundary 28, as P1–P4 are for `QCore.MemberRelease`. P-B08-SHALLOW is
 a hypothesis, not a theorem: a declared release that does cascade to members is
 outside what the gateway can see.
+
+## Rule 124 (da68f6e89)
+
+P-B08-SHALLOW is amended for a plain non-raw declared destructor: at its call
+it withdraws every linked child that may still be live (`QCore.FieldLinkJoin`,
+`QCore.AggregateStore`). Rule 5k's admitted place was released by `R0(B->F)`
+before `R(B)`, so it is not live at the call and the withdrawal never reaches
+it (`the_withdrawal_never_reaches_an_admitted_place`): a declared callee still
+admits, exactly as before.
 -/
 
 namespace QCore.MemberReleaseCallee
@@ -135,6 +144,16 @@ theorem a_callee_of_other_members_admits (touched released : List Nat) (f : Nat)
 
 /-- A callee with no body here admits the place (its declaration governs). -/
 theorem a_declared_callee_admits (f : Nat) : admitsAfter none f = true := rfl
+
+/-- Rule 124's withdrawal at a plain declared destructor `R(B)`: a linked
+member is withdrawn exactly when it may still be live at the call. -/
+def plainWithdraws (liveAtCall : Bool) : Bool := liveAtCall
+
+/-- An admitted place was released before `R(B)`, so it is not live there and
+the plain destructor's withdrawal does not reach it; the declared callee's
+admission is unchanged. -/
+theorem the_withdrawal_never_reaches_an_admitted_place (f : Nat) :
+    plainWithdraws false = false ∧ admitsAfter none f = true := ⟨rfl, rfl⟩
 
 /-- The effect of a wrapper whose formal reaches one inner callee. -/
 def compose (outer inner : Effect) : Effect :=

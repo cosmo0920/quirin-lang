@@ -389,6 +389,16 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
             "written-on-return-over-tracked-slot",
         ],
     },
+    // --- da68f6e89, narrowed by fix-main-tests-3 (rule 124) ---
+    RuleEntryPoint {
+        rule_id: "124",
+        entry_point: "legacy_transfer::apply_contract_call / legacy_transfer::offset_return_instruction",
+        adversarial_case_ids: &[
+            "plain-destructor-linked-live-child",
+            "plain-destructor-then-caller-frees-child",
+            "offset-return-of-a-live-allocation",
+        ],
+    },
     // --- Card FQ-29 (rule 74ua) ---
     RuleEntryPoint {
         rule_id: "74ua",

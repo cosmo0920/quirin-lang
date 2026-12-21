@@ -1201,7 +1201,24 @@ pub enum LegacyInstruction {
         base: String,
         kind: derived_member_return::DerivedMemberKind,
     },
+    /// A `return` whose admitted expression is pointer arithmetic over a name
+    /// this body may bind (`return header + 1;` in a header-prefixed
+    /// allocator). Decided at the exit by [`transfer`]: where some `bases`
+    /// name binds a live tracked identity, the offset escapes that identity
+    /// unmodeled, so the node is the `return` position's refusal
+    /// ([`Self::Unknown`] with `writes`), whose refused hand-on withdraws the
+    /// identity rather than accusing it; otherwise it is the `NoOp` the
+    /// admitted expression always was. Appended to preserve every existing
+    /// serialized instruction discriminant.
+    OffsetReturn {
+        bases: Vec<String>,
+        writes: RefusedWrites,
+    },
 }
+
+/// The refusal text of a `return` expression the projection does not model.
+pub(crate) const RETURN_EXPRESSION_REFUSAL: &str =
+    "unmodeled call, aggregate or indirect access in return expression";
 
 /// Card **W43-INDEX-TRAVERSAL**: what a pointer step does to the pointer's
 /// position in its object, as far as the rule commits to it.
@@ -7213,38 +7230,46 @@ impl Parser<'_> {
                 } else {
                     canonical_place(&texts)
                 };
-                // Pointer-arithmetic return (e.g. `return header + 1;`) or
-                // typedef-cast return (e.g. `return (flb_sds_t) encoded;`):
-                // not resource-neutral — refuse as `Unsupported` so
-                // `refused_operands` withdraws the escaped base (`Unknown`,
-                // never `Safe`) instead of accusing `Leak`.
-                // Note: `texts` is unfused, so exclude `->` (`"-"`, `">"`).
-                let has_pointer_arith = texts
-                    .iter()
-                    .enumerate()
-                    .any(|(i, t)| *t == "+" || (*t == "-" && texts.get(i + 1) != Some(&">")))
-                    && texts
-                        .iter()
-                        .any(|t| is_identifier(t) && self.typed_types.may_bind(t));
-                let has_cast_binding = texts.first() == Some(&"(")
-                    && texts
-                        .iter()
-                        .position(|t| *t == ")")
-                        .and_then(|close| texts.get(close + 1..))
-                        .is_some_and(|rest| {
-                            matches!(
-                                rest,
-                                [ident] if is_identifier(ident) && self.typed_types.may_bind(ident)
-                            )
-                        });
-                let returns_unmodeled_binding = returned_place.is_none()
+                let expression_supported = strict || untracked_pointer;
+                // Pointer-arithmetic return (e.g. `return header + 1;` in
+                // header-prefixed allocators, da68f6e89) or typedef-cast return
+                // of a bindable name (e.g. `return (flb_sds_t) encoded;`,
+                // 803126990): where such a base binds a live tracked identity at
+                // the exit, the value escapes it unmodeled; `OffsetReturn`
+                // refuses it there as `Unsupported` so `refused_operands`
+                // withdraws the escaped base (`Unknown`, never `Safe`) instead of
+                // accusing `Leak`, and is the admitted expression's `NoOp`
+                // everywhere else (rule 124). `texts` is unfused, so the `-` of
+                // `->` is no operator (`offset_return_bases`).
+                let offset_bases = if expression_supported
+                    && returned_place.is_none()
                     && returned_evaluation.is_none()
-                    && (has_pointer_arith || has_cast_binding);
+                {
+                    let mut bases = self.offset_return_bases(&texts);
+                    if let Some(name) = self.cast_return_binding(&texts)
+                        && !bases.contains(&name)
+                    {
+                        bases.push(name);
+                    }
+                    bases
+                } else {
+                    Vec::new()
+                };
+                let returned_evaluation = if offset_bases.is_empty() {
+                    returned_evaluation
+                } else {
+                    Some((
+                        LegacyInstruction::OffsetReturn {
+                            bases: offset_bases,
+                            writes: self.expression_writes(&expression),
+                        },
+                        false,
+                    ))
+                };
                 Statement::Return {
                     line,
                     writes: self.expression_writes(&expression),
-                    expression_supported: (strict || untracked_pointer)
-                        && !returns_unmodeled_binding,
+                    expression_supported,
                     returned_place,
                     returned_evaluation: returned_evaluation
                         .as_ref()
@@ -7257,6 +7282,59 @@ impl Parser<'_> {
                 }
             }
         }
+    }
+
+    /// The operands of a binary `+` or `-` in a `return` expression that are
+    /// plain names this body may bind: the possible bases of a pointer offset
+    /// (`header + 1`, `1 + header`). A `-` that opens `->` is no operator, a
+    /// member name (after `.` or `->`) is no base, and a name read through
+    /// (`p->len`, `p[i]`, `p.f`) or called (`f(…)`) contributes a value, never
+    /// itself. Whether a base binds a tracked identity is decided per path by
+    /// [`transfer`]; a name that binds none there leaves the `return` exactly
+    /// the `NoOp` it was.
+    /// Card 803126990: the bindable name of a typedef-cast return
+    /// `(T) name` (`return (flb_sds_t) encoded;`), a possible base whose
+    /// identity the cast hands on unmodeled. Decided per path as
+    /// [`Self::offset_return_bases`]'s bases are.
+    fn cast_return_binding(&self, texts: &[&str]) -> Option<String> {
+        if texts.first() != Some(&"(") {
+            return None;
+        }
+        let close = texts.iter().position(|t| *t == ")")?;
+        match texts.get(close + 1..)? {
+            [name] if is_identifier(name) && self.typed_types.may_bind(name) => {
+                Some((*name).to_owned())
+            }
+            _ => None,
+        }
+    }
+
+    fn offset_return_bases(&self, texts: &[&str]) -> Vec<String> {
+        let arithmetic = |index: usize| {
+            matches!(texts.get(index), Some(&("+" | "-")))
+                && texts.get(index + 1) != Some(&">")
+                && !matches!(texts.get(index + 1), Some(&("+" | "-")))
+                && (index == 0 || !matches!(texts.get(index - 1), Some(&("+" | "-"))))
+        };
+        let mut bases = Vec::new();
+        for (index, text) in texts.iter().enumerate() {
+            if !is_identifier(text) || !self.typed_types.may_bind(text) {
+                continue;
+            }
+            let member = index > 0
+                && (texts[index - 1] == "."
+                    || (texts[index - 1] == ">" && index > 1 && texts[index - 2] == "-"));
+            let read_through = matches!(texts.get(index + 1), Some(&("(" | "[" | ".")))
+                || (texts.get(index + 1) == Some(&"-") && texts.get(index + 2) == Some(&">"));
+            if member || read_through {
+                continue;
+            }
+            let operand = arithmetic(index + 1) || (index > 0 && arithmetic(index - 1));
+            if operand && !bases.iter().any(|base| base == text) {
+                bases.push((*text).to_owned());
+            }
+        }
+        bases
     }
 
     /// Rule 119 (card R135-3): on the derived-return CFG only, lower a

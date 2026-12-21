@@ -15,12 +15,12 @@
       "contracts": "nullable",
       "contracts_sha256": "bcca680f707fa6aac83e03bd23e89839606cea8970ba7cfc4c3562856bc6c1ef",
       "diagnostics": [
-        "Leak"
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
       ],
       "entry": "m_hash",
       "rule_citation": null,
       "source_sha256": "d2c3cc797f5647002a1aebe697e9beec3407126e625342c8497577d0de218bc9",
-      "verdict": "Unsafe"
+      "verdict": "Unknown"
     },
     "member_reads_caller": {
       "contracts": "nullable",

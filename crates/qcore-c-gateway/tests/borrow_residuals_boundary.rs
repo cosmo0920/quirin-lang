@@ -59,13 +59,27 @@ void y_retire_late(const volatile void *seen, struct y_item *dead); \
 void y_close(struct y_item *dead, int delete); \
 void y_hand_over(struct y_item *gone, const volatile void *seen); \
 void y_fill(struct y_item **destination); \
-void y_fill_from(struct y_item **destination, const volatile void *seen);";
+void y_fill_from(struct y_item **destination, const volatile void *seen); \
+void free(void *p);";
+
+/// A raw flat release (`free`, rule 124's raw arm): it releases exactly the
+/// object it is handed and never a member. Declared for the raw twin of the
+/// plain-destructor row re-pinned by da68f6e89.
+const RAW_FREE: &str = "\
+module contract;
+extern fn free(p: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(p, nonnull);
+    ensures normal resource_return_none();
+};
+";
 
 fn contracts() -> qcore_c_gateway::legacy_c::ResourceContracts {
-    load_resource_contract_sources(&BTreeMap::from([(
-        "borrow_residuals.qcore".to_owned(),
-        CONTRACTS.to_owned(),
-    )]))
+    load_resource_contract_sources(&BTreeMap::from([
+        ("borrow_residuals.qcore".to_owned(), CONTRACTS.to_owned()),
+        ("raw_free.qcore".to_owned(), RAW_FREE.to_owned()),
+    ]))
     .expect("the residual contract fixture loads")
 }
 
@@ -311,14 +325,29 @@ fn a_bound_read_of_a_released_child_keeps_o04_s_refusal() {
 /// the owner, and the pre-existing leak of the child is still reported. The
 /// complete vector is asserted, so nothing was swallowed.
 ///
-/// BASE and now: `Unsafe`, `[leak, unknown_alias:b]`.
+/// BASE: `Unsafe`, `[leak, unknown_alias:b]`. Re-pinned by da68f6e89 (rule
+/// 124, P-B08-SHALLOW amended for a plain non-raw destructor): `y_drop` states
+/// nothing about its members, so the live linked child is withdrawn there and
+/// the answer is `Unknown`, `[unknown_alias:b, unsupported]`. The raw `free`
+/// twin keeps the base answer, leak included.
 #[test]
 fn a_bound_read_through_a_released_owner_keeps_its_whole_answer() {
+    let body = |release: &str| {
+        format!(
+            "void w(int n) {{ struct y_box *b; struct y_item *c; b = y_make(n); \
+             if (!b) {{ return; }} c = y_take(n); if (!c) {{ y_drop(b); return; }} \
+             b->item = c; {release}(b); y_probe(b->item); }}"
+        )
+    };
     preserved(
         "released owner",
-        "void w(int n) { struct y_box *b; struct y_item *c; b = y_make(n); if (!b) { return; } \
-         c = y_take(n); if (!c) { y_drop(b); return; } b->item = c; y_drop(b); \
-         y_probe(b->item); }",
+        &body("y_drop"),
+        AnalysisStatus::Unknown,
+        &["unknown_alias:b", "unsupported"],
+    );
+    preserved(
+        "released owner, raw free",
+        &body("free"),
         AnalysisStatus::Unsafe,
         &["leak", "unknown_alias:b"],
     );

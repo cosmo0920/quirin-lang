@@ -207,6 +207,38 @@ pub enum Registration {
     Undecided,
 }
 
+/// The single-name objects whose member custody a call's declaration states:
+/// the object of its release arms (rule 12o), of a callback invocation's
+/// member-path states (rule 30), of a member invocation decided at the
+/// transfer (rules 13w, 14e, composed by rule 30) or of a direct call's
+/// member-path states (rule 30 at a direct call). Each linked path of such an
+/// object is decided or refused by [`apply`] after the call's own custody
+/// effects.
+pub(super) fn member_stated_objects(operands: &Operands) -> BTreeSet<String> {
+    let single = |object: &[String]| match object {
+        [name] => Some(name.clone()),
+        _ => None,
+    };
+    operands
+        .arms
+        .iter()
+        .filter_map(|arms| single(&arms.object))
+        .chain(
+            operands
+                .member_paths
+                .iter()
+                .filter_map(|paths| single(&paths.object)),
+        )
+        .chain(operands.member_uses.iter().map(|use_| use_.object.clone()))
+        .chain(
+            operands
+                .direct_member_paths
+                .iter()
+                .filter_map(|direct| single(&direct.object)),
+        )
+        .collect()
+}
+
 /// Hook 4: join the registrations of an arriving path.
 pub(super) fn join(
     mine: &mut BTreeMap<RegistryKey, Registration>,

@@ -36,6 +36,9 @@ extern fn dt_alloc() -> ptr<mut, u8> contract {
 extern fn dt_free(p: ptr<mut, u8>) -> unit contract {
  requires resource_contract_v1; ensures normal resource_released(p, nullable); ensures normal resource_return_none();
 };
+extern fn free(p: ptr<mut, u8>) -> unit contract {
+ requires resource_contract_v1; ensures normal resource_released(p, nullable); ensures normal resource_return_none();
+};
 extern fn dt_store(parent: ptr<mut, u8>, item: ptr<mut, u8>) -> unit contract {
  requires resource_contract_v1; ensures normal resource_owned(parent, nonnull);
  ensures normal resource_stored(item, parent, nonnull); ensures normal resource_return_none();
@@ -44,7 +47,7 @@ extern fn dt_touch(parent: ptr<mut, u8>) -> unit contract {
  requires resource_contract_v1; ensures normal resource_borrowed(parent); ensures normal resource_return_none();
 };
 "#;
-const DECLARATIONS: &str = "struct cJSON *dt_alloc(void); void dt_free(struct cJSON*); void dt_store(struct cJSON*,struct cJSON*); void dt_touch(struct cJSON*);";
+const DECLARATIONS: &str = "struct cJSON *dt_alloc(void); void dt_free(struct cJSON*); void free(void*); void dt_store(struct cJSON*,struct cJSON*); void dt_touch(struct cJSON*);";
 const REPRESENTATION: &str = "#parent in #live && (quant all #c in #owned(#parent): #c in #children(#parent)) && (quant all #c in #children(#parent): #c in #owned(#parent) && #c in #live) && (quant all #c in #child(#parent): #c in #first(#parent)) && (quant all #c in #first(#parent): #c in #child(#parent)) && (quant all #b in #children(#parent): quant all #a in #pred(#parent, #b): #b in #next(#a)) && (quant all #c in #children(#parent): #c in #next_reach(#c) -> #false) && ((quant all #c in #child(#parent): #false) -> quant all #c in #children(#parent): #false) && ((quant all #c in #children(#parent): #false) -> quant all #c in #child(#parent): #false) && (quant all #b in #children(#parent): quant all #a in #pred(#parent, #b): #a in #prev(#b)) && (quant all #f in #first(#parent): quant all #l in #last(#parent): #l in #prev(#f)) && #nodup(#parent) && (quant all #c in #children(#parent): quant all #y in #next(#c) | #prev(#c): #y in #children(#parent) && #y in #live) && (quant all #l in #last(#parent): quant all #y in #next(#l): #false) && (#parent in #children(#parent) -> #false) && #concurrent |-> #keeps_links(#parent)";
 const ARRAY_WRAPPERS: [&str; 2] = ["cJSON_DetachItemFromArray", "cJSON_DeleteItemFromArray"];
 const OBJECT_WRAPPERS: [&str; 4] = [
@@ -255,8 +258,20 @@ fn subject(body: &str) -> LegacyProgramSummary {
 
 #[test]
 fn decimal_constant_callers_transport_the_existing_identity() {
+    // Re-pinned by da68f6e89 (rule 124, P-B08-SHALLOW amended for a plain
+    // non-raw destructor): `p->child` still links the detached live item when
+    // `dt_free(p)` runs, and `dt_free` states nothing about members, so the
+    // item is withdrawn there (`Unknown`). The raw `free(p)` twin below is
+    // the `Safe` transport this row pinned.
+    let linked = "struct cJSON *p=dt_alloc(); struct cJSON *i=dt_alloc(); dt_store(p,i); p->child=i; struct cJSON *r=cJSON_DetachItemFromArray(p,0); dt_free(p); dt_free(r);";
+    let program = subject(linked);
+    assert_eq!(
+        status(&program, "subject"),
+        AnalysisStatus::Unknown,
+        "{linked}: {program:?}"
+    );
     for body in [
-        "struct cJSON *p=dt_alloc(); struct cJSON *i=dt_alloc(); dt_store(p,i); p->child=i; struct cJSON *r=cJSON_DetachItemFromArray(p,0); dt_free(p); dt_free(r);",
+        "struct cJSON *p=dt_alloc(); struct cJSON *i=dt_alloc(); dt_store(p,i); p->child=i; struct cJSON *r=cJSON_DetachItemFromArray(p,0); free(p); dt_free(r);",
         "struct cJSON *p=dt_alloc(); struct cJSON *i=dt_alloc(); struct cJSON *r; dt_store(p,i); p->child=i; r=cJSON_DetachItemFromArray(p,0); dt_free(r); dt_free(p);",
         "struct cJSON *p=dt_alloc(); struct cJSON *i=dt_alloc(); dt_store(p,i); p->child=i; cJSON_DeleteItemFromArray(p,0); dt_free(p);",
         "struct cJSON *p=dt_alloc(); p->child=0; cJSON_DeleteItemFromArray(p,0); dt_free(p);",

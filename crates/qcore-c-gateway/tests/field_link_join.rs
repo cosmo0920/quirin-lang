@@ -21,6 +21,9 @@
 //! trusted test assumptions and promotes nothing. "Base" in a comment is
 //! `a235ead6`, before the repair.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -36,7 +39,21 @@ struct k_box *k_make(int n); \
 struct k_item *k_take(int n); \
 void k_drop(struct k_box *b); \
 void k_release(struct k_item *i); \
-void k_adopt(struct k_item *i);";
+void k_adopt(struct k_item *i); \
+void free(void *p);";
+
+/// A raw flat release (`free`): it releases exactly the object it is handed
+/// and never a member, so a still-linked live child stays the caller's and is
+/// reported (rule 124's raw arm). Added beside the `k_*` surface for the twins
+/// of the plain-destructor shapes.
+const RAW_FREE: &str = "\
+extern fn free(p: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(p, nonnull);
+    ensures normal resource_return_none();
+};
+";
 
 fn clang_available() -> bool {
     match qcore_c_gateway::clang_command() {
@@ -92,10 +109,16 @@ fn summary_of(outcome: &UnrestrictedLegacyResult) -> &LegacyProgramSummary {
 /// `body` is on its own line, so a diagnostic's line names it.
 fn analyze_in(body: &str, function: &str) -> Run {
     let source = format!("{K_DECLARATIONS}\n{body}\n");
-    let contracts = load_resource_contract_sources(&BTreeMap::from([(
-        "o04_b08_generic.qv".to_owned(),
-        include_str!("fixtures/contracts/o04_b08_generic.qv").to_owned(),
-    )]))
+    let contracts = load_resource_contract_sources(&BTreeMap::from([
+        (
+            "o04_b08_generic.qv".to_owned(),
+            include_str!("fixtures/contracts/o04_b08_generic.qv").to_owned(),
+        ),
+        (
+            "raw_free.qv".to_owned(),
+            format!("module contract;\n{RAW_FREE}"),
+        ),
+    ]))
     .expect("the k contracts load");
     let outcome = analyze_unrestricted_c11(
         &C11TranslationUnit {
@@ -118,6 +141,15 @@ fn analyze_in(body: &str, function: &str) -> Run {
         _ => Vec::new(),
     };
     let result = &summary_of(&outcome).functions[function];
+    verdict_lock::record_running_case(
+        &source,
+        verdict_name(result.status),
+        result
+            .diagnostics
+            .iter()
+            .map(|diagnostic| format!("{}:{:?}", diagnostic.line, diagnostic.kind))
+            .collect(),
+    );
     Run {
         status: result.status,
         diagnostics: result
@@ -161,15 +193,40 @@ fn box_body(rest: &str) -> String {
 /// discharge the child, so the arm that linked it leaks it. The base answered
 /// `Safe` (the join marked the child unresolved and nothing reported it); the
 /// repair reports the leak exactly as the straight-line form does.
+///
+/// Re-pinned by da68f6e89 (rule 124, P-B08-SHALLOW amended for a plain
+/// non-raw destructor): `k_drop` states nothing about its members, so the
+/// possibly-live linked child is withdrawn (`Unknown`, no leak) at the call;
+/// the raw `free` twin keeps the reported leak.
 #[test]
 fn the_field_link_join_reports_the_straight_line_leak() {
     if !clang_available() {
         return;
     }
     let straight = analyze(&void_body("b->item = it;\nk_drop(b);"));
-    assert_eq!(straight.status, AnalysisStatus::Unsafe, "{straight:?}");
+    assert_eq!(straight.status, AnalysisStatus::Unknown, "{straight:?}");
+    assert!(straight.refused(K_DROP_WITHDRAWN), "{straight:?}");
+    assert!(straight.leaks().is_empty(), "{straight:?}");
     let branch = analyze(&void_body(
         "if (n) { b->item = it; } else { k_release(it); }\nk_drop(b);",
+    ));
+    assert_eq!(branch.status, AnalysisStatus::Unknown, "{branch:?}");
+    assert!(branch.refused(K_DROP_WITHDRAWN), "{branch:?}");
+    assert!(branch.leaks().is_empty(), "{branch:?}");
+}
+
+/// The raw twin of the ledger's fixture: a raw `free` of the owner releases
+/// only the owner, so the arm that linked the child leaks it, reported exactly
+/// as the straight-line form is.
+#[test]
+fn the_field_link_join_reports_the_straight_line_leak_through_a_raw_free() {
+    if !clang_available() {
+        return;
+    }
+    let straight = analyze(&void_body("b->item = it;\nfree(b);"));
+    assert_eq!(straight.status, AnalysisStatus::Unsafe, "{straight:?}");
+    let branch = analyze(&void_body(
+        "if (n) { b->item = it; } else { k_release(it); }\nfree(b);",
     ));
     assert_eq!(branch.status, AnalysisStatus::Unsafe, "{branch:?}");
     // The same leak as the straight-line form: the child's acquisition (line
@@ -177,6 +234,11 @@ fn the_field_link_join_reports_the_straight_line_leak() {
     assert_eq!(straight.leaks(), vec![(0, 6)], "{straight:?}");
     assert_eq!(branch.leaks(), straight.leaks(), "{branch:?}");
 }
+
+/// The withdrawal a plain non-raw destructor's release of an owner with a live
+/// linked child reports (rule 124).
+const K_DROP_WITHDRAWN: &str =
+    "release of `b` through `k_drop` with linked fields; sub-field custody is unmodeled";
 
 /// Control: linked on both arms, then the destructor sequence releases the
 /// member through its link and then the owner. Every obligation discharges on
@@ -270,16 +332,30 @@ const ESCAPE_REFUSED: &str =
 /// pinned shapes, shared with `QCore.FieldLinkJoin.shapeVectors` (the model's
 /// verdict of each shape's two paths and the owner's action).
 const SHAPE_VECTORS: &[(&str, bool, &str, &str)] = &[
+    // Re-pinned by da68f6e89 (rule 124, P-B08-SHALLOW amended): `k_drop` is
+    // a plain non-raw destructor, so the live linked child is withdrawn.
     (
         "straight-line-release",
         false,
         "b->item = it;\nk_drop(b);",
-        "unsafe",
+        "unknown",
     ),
     (
         "branch-release",
         false,
         "if (n) { b->item = it; } else { k_release(it); }\nk_drop(b);",
+        "unknown",
+    ),
+    (
+        "straight-line-raw-free",
+        false,
+        "b->item = it;\nfree(b);",
+        "unsafe",
+    ),
+    (
+        "branch-raw-free",
+        false,
+        "if (n) { b->item = it; } else { k_release(it); }\nfree(b);",
         "unsafe",
     ),
     (
@@ -373,4 +449,69 @@ fn b08_lean_shape_vectors_match_the_rust_table() {
             (*rust_shape, *rust_verdict)
         );
     }
+}
+
+fn verdict_name(status: AnalysisStatus) -> &'static str {
+    match status {
+        AnalysisStatus::Safe => "Safe",
+        AnalysisStatus::Pending => "Pending",
+        AnalysisStatus::Unknown => "Unknown",
+        AnalysisStatus::Unsafe => "Unsafe",
+    }
+}
+
+/// Every case the suite's tests analyse, replayed and pinned by
+/// `locks/field_link_join.verdicts.lock` (verdict, complete diagnostic vector,
+/// source and contract digests). Migrated by fix-main-tests-3 when da68f6e89's
+/// rule 124 re-pinned two of its expectations. The inline assertions stay.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let contracts_sha = verdict_lock::canonical_contracts_sha256(&[
+        (
+            "o04_b08_generic.qv",
+            include_str!("fixtures/contracts/o04_b08_generic.qv"),
+        ),
+        ("raw_free.qv", &format!("module contract;\n{RAW_FREE}")),
+    ]);
+    let session = verdict_lock::replay_suite(
+        "field_link_join",
+        "k_chain",
+        "field_link_join",
+        &contracts_sha,
+        &[
+            (
+                "the_field_link_join_reports_the_straight_line_leak",
+                the_field_link_join_reports_the_straight_line_leak as fn(),
+            ),
+            (
+                "the_field_link_join_reports_the_straight_line_leak_through_a_raw_free",
+                the_field_link_join_reports_the_straight_line_leak_through_a_raw_free as fn(),
+            ),
+            (
+                "linked_on_both_arms_then_released_stays_safe",
+                linked_on_both_arms_then_released_stays_safe as fn(),
+            ),
+            (
+                "an_escape_cascade_over_a_one_sided_live_child_is_not_safe",
+                an_escape_cascade_over_a_one_sided_live_child_is_not_safe as fn(),
+            ),
+            (
+                "an_escape_cascade_over_a_mixed_linked_child_reports",
+                an_escape_cascade_over_a_mixed_linked_child_reports as fn(),
+            ),
+            (
+                "a_summary_over_a_one_sided_escape_is_not_validated",
+                a_summary_over_a_one_sided_escape_is_not_validated as fn(),
+            ),
+            (
+                "the_pinned_shapes_decide_as_the_model",
+                the_pinned_shapes_decide_as_the_model as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/field_link_join.verdicts.lock"));
 }

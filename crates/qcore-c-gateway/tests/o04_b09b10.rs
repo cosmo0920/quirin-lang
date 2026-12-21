@@ -176,15 +176,30 @@ void m_visit(void *p); \
 int m_borrow(struct m_box *b); \
 void m_reap(void *p);";
 
+/// A raw flat release (`free`, rule 124's raw arm): it releases exactly the
+/// object it is handed and never a member. Declared beside the generic surface
+/// for the raw twins of the plain-destructor rows re-pinned by da68f6e89.
+const RAW_FREE: &str = "\
+extern fn free(p: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(p, nonnull);
+    ensures normal resource_return_none();
+};
+";
+
 fn analyze_generic(body: &str, entry: &str) -> UnrestrictedLegacyResult {
-    let source = format!("{DECLARATIONS} {body}");
+    let source = format!("{DECLARATIONS} void free(void *p); {body}");
     analyze_unrestricted_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         entry,
-        &load("o04_b09b10_generic.qcore", GENERIC_CONTRACTS),
+        &load(
+            "o04_b09b10_generic.qcore",
+            &format!("{GENERIC_CONTRACTS}\n{RAW_FREE}"),
+        ),
     )
     .unwrap_or_else(|error| panic!("generic fixture rejected by Clang: {error:?}\n{source}"))
 }
@@ -250,6 +265,11 @@ fn a_member_address_at_a_borrowed_position_discharges_every_exit() {
 
 /// Precision in the defect direction too: admitting the member addresses does
 /// not hide the missing release.
+///
+/// Re-pinned by da68f6e89 (rule 124, P-B08-SHALLOW amended for a plain
+/// non-raw destructor): `m_drop` states nothing about its members, so the
+/// live linked child is withdrawn (`Unknown`, no leak). The raw `free` twin
+/// keeps the defect-direction claim: the admitted addresses hide no leak.
 #[test]
 fn an_admitted_member_address_does_not_hide_a_leak() {
     if !clang_available() {
@@ -259,10 +279,18 @@ fn an_admitted_member_address_does_not_hide_a_leak() {
         format!("void m_g2(void) {{ {LINKED} m_visit(&b->pad); m_visit(&b->count); m_drop(b); }}");
     let summary = summary_of(&body, "m_g2");
     assert_eq!(
-        leaks(&summary).len(),
+        summary.status,
+        AnalysisStatus::Unknown,
+        "{:?}",
+        summary.diagnostics
+    );
+    assert!(leaks(&summary).is_empty(), "{:?}", summary.diagnostics);
+    let raw = summary_of(&body.replace("m_drop(b); }", "free(b); }"), "m_g2");
+    assert_eq!(
+        leaks(&raw).len(),
         1,
         "the unreleased child is reported: {:?}",
-        summary.diagnostics
+        raw.diagnostics
     );
 }
 
@@ -460,13 +488,24 @@ fn a_link_surviving_the_aggregate_is_reported_not_discharged() {
     if !clang_available() {
         return;
     }
+    // Re-pinned by da68f6e89 (rule 124, P-B08-SHALLOW amended for a plain
+    // non-raw destructor): `m_drop` withdraws the live linked child (`Unknown`,
+    // no leak, never discharged); the raw `free` twin still reports it.
     let body = format!("void m_c6(void) {{ {LINKED} m_drop(b); }}");
     let summary = summary_of(&body, "m_c6");
     assert_eq!(
-        leaks(&summary).len(),
+        summary.status,
+        AnalysisStatus::Unknown,
+        "{:?}",
+        summary.diagnostics
+    );
+    assert!(leaks(&summary).is_empty(), "{:?}", summary.diagnostics);
+    let raw = summary_of(&format!("void m_c6(void) {{ {LINKED} free(b); }}"), "m_c6");
+    assert_eq!(
+        leaks(&raw).len(),
         1,
         "the still-linked child is reported: {:?}",
-        summary.diagnostics
+        raw.diagnostics
     );
 }
 

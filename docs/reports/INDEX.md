@@ -766,6 +766,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fix-main-tests](fix-main-tests/README.md) | FIX-MAIN-TESTS: main's suites pass again after the owner's ADDRINFO commits |
 
+| [fix-main-tests-3](fix-main-tests-3/README.md) | FIX-MAIN-TESTS-3: narrow da68f6e89's withdrawals, re-pin the in-scope pins |
+
 | [fix-reading-site-ref](fix-reading-site-ref/README.md) | FIX-READING-SITE-REF: the scalar-reader artifact digest after the TU-scan cache |
 
 | [fix-scalar-flag-loop-replay](fix-scalar-flag-loop-replay/README.md) | FIX-SCALAR-FLAG-LOOP-REPLAY: rule 84's replay applies the scalar-flag correlation |

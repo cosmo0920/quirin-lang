@@ -1417,6 +1417,54 @@
       "rule_refs": [
         "QCore.ReturnCallActuals"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct pd_box { int t; struct pd_box *c; }; void subject(void) { struct pd_box *b; struct pd_box *c; b = q_alloc(); c = q_alloc(); b->c = c; q_free(b); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "plain-destructor-linked-live-child",
+      "origin": "da68f6e89 narrowed by fix-main-tests-3 (rule 124)",
+      "reason": "A plain non-raw destructor states nothing about its owner's members, so the live linked child is withdrawn at the call: never discharged, never Safe.",
+      "rule_refs": [
+        "124",
+        "QCore.FieldLinkJoin"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct pd_box { int t; struct pd_box *c; }; void subject(void) { struct pd_box *b; struct pd_box *c; b = q_alloc(); c = q_alloc(); b->c = c; q_free(b); q_free(c); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "plain-destructor-then-caller-frees-child",
+      "origin": "da68f6e89 narrowed by fix-main-tests-3 (rule 124)",
+      "reason": "The plain destructor may already have released the linked child, so the caller's own release after it is not a modeled discharge: never Safe (it was Safe under P-B08-SHALLOW).",
+      "rule_refs": [
+        "124",
+        "QCore.AggregateStore"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct oh_h { long n; }; void *subject(void) { struct oh_h *h = q_alloc(); return h + 1; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "offset-return-of-a-live-allocation",
+      "origin": "da68f6e89 narrowed by fix-main-tests-3 (rule 124)",
+      "reason": "The returned offset escapes the live allocation unmodeled; the exit refuses and withdraws it, never Safe.",
+      "rule_refs": [
+        "124",
+        "QCore.OffsetReturnRefusal"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",

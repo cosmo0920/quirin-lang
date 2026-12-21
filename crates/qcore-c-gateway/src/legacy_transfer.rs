@@ -3286,6 +3286,52 @@ pub(super) fn reject_unsanctioned_store(
 /// Card **CG25-RESOURCE-KINDS** (rule 11v): every transfer, then the status
 /// witnesses: a name the instruction writes witnesses nothing any more, and an
 /// in-place initialiser's status destination starts witnessing its site.
+/// What an [`LegacyInstruction::OffsetReturn`] is on a path reaching it in
+/// `state`: the `return` position's refusal where some base binds a live
+/// tracked identity (the offset escapes it unmodeled), else the `NoOp` the
+/// admitted expression always was.
+fn offset_return_instruction(
+    state: &AbstractState,
+    bases: &[String],
+    writes: &RefusedWrites,
+) -> LegacyInstruction {
+    let escapes_tracked = bases.iter().any(|base| {
+        state.pointers.get(base).is_some_and(|pointer| {
+            pointer.targets.iter().any(|site| {
+                state
+                    .resources
+                    .get(site)
+                    .is_some_and(|&status| status & LIVE != 0)
+            })
+        })
+    });
+    if escapes_tracked {
+        LegacyInstruction::Unknown {
+            description: super::RETURN_EXPRESSION_REFUSAL.to_owned(),
+            writes: writes.clone(),
+        }
+    } else {
+        LegacyInstruction::NoOp
+    }
+}
+
+/// `node` with its [`LegacyInstruction::OffsetReturn`] decided on this
+/// path ([`offset_return_instruction`]); `None` for every other node. Each
+/// transfer entry point reads the decided node, so no rule below it ever
+/// meets the undecided variant.
+pub(super) fn decide_offset_return(
+    node: &LegacyCfgNode,
+    state: &AbstractState,
+) -> Option<LegacyCfgNode> {
+    let LegacyInstruction::OffsetReturn { bases, writes } = &node.instruction else {
+        return None;
+    };
+    Some(LegacyCfgNode {
+        instruction: offset_return_instruction(state, bases, writes),
+        ..node.clone()
+    })
+}
+
 pub(super) fn transfer(
     function: &str,
     node: &LegacyCfgNode,
@@ -3295,6 +3341,10 @@ pub(super) fn transfer(
     alias: &NodeAliasFacts,
     diagnostics: &mut BTreeSet<LegacyDiagnostic>,
 ) -> AbstractState {
+    // An offset `return` is decided against this path's bindings and is then
+    // exactly one of the two instructions it stands for.
+    let decided = decide_offset_return(node, &state);
+    let node = decided.as_ref().unwrap_or(node);
     // Card SLOT-MOVE-AND-INTERIOR-BORROW (rules 12x, 12y): reads of
     // invalidated names refuse, and mutations end the borrows they may reach.
     let lookup_result = context
@@ -3533,6 +3583,8 @@ pub(super) fn transfer_dispatch(
     alias: &NodeAliasFacts,
     diagnostics: &mut BTreeSet<LegacyDiagnostic>,
 ) -> AbstractState {
+    let decided = decide_offset_return(node, &state);
+    let node = decided.as_ref().unwrap_or(node);
     let base = |node: &LegacyCfgNode,
                 state: AbstractState,
                 diagnostics: &mut BTreeSet<LegacyDiagnostic>| {
@@ -4164,6 +4216,8 @@ pub(super) fn transfer_base(
     alias: &NodeAliasFacts,
     diagnostics: &mut BTreeSet<LegacyDiagnostic>,
 ) -> AbstractState {
+    let decided = decide_offset_return(node, &state);
+    let node = decided.as_ref().unwrap_or(node);
     // The old route stays authoritative wherever it discharges. Only its
     // flow refusal consults the independently read scalar plan. Both probes
     // start from the same state and isolate every observable they can move:
@@ -5077,6 +5131,10 @@ pub(super) fn transfer_base(
         _ => None,
     };
     match &node.instruction {
+        // Decided at entry ([`decide_offset_return`]).
+        LegacyInstruction::OffsetReturn { .. } => {
+            unreachable!("an offset return is decided at the transfer entry")
+        }
         LegacyInstruction::Acquire { destination, site } => {
             state.resources.insert(*site, LIVE);
             state.pointers.insert(
@@ -5397,6 +5455,14 @@ pub(super) fn transfer_base(
                 &mut state,
                 diagnostics,
             );
+            // The objects whose member custody this call's declaration
+            // states (member-path states or release arms), decided by the
+            // callback route after the call's own effects.
+            let member_stated = retention
+                .as_ref()
+                .and_then(|operands| operands.callbacks.as_deref())
+                .map(callback_route::member_stated_objects)
+                .unwrap_or_default();
             // Card O04-TRACE: the admitted nested call's declared effects, in
             // order, before the enclosing call's. It produces nothing, so its
             // produced-site vector is empty by construction.
@@ -5412,6 +5478,7 @@ pub(super) fn transfer_base(
                     &mut state,
                     acquisition_lines,
                     &context.site_kinds,
+                    &BTreeSet::new(),
                     diagnostics,
                 );
             }
@@ -5467,6 +5534,7 @@ pub(super) fn transfer_base(
                         &mut state,
                         acquisition_lines,
                         &context.site_kinds,
+                        &member_stated,
                         diagnostics,
                     );
                 }
@@ -5511,6 +5579,7 @@ pub(super) fn transfer_base(
                         &mut state,
                         acquisition_lines,
                         &context.site_kinds,
+                        &member_stated,
                         diagnostics,
                     );
                     if let Some(selecting) = selecting {
@@ -6676,6 +6745,7 @@ pub(super) fn apply_contract_call(
     state: &mut AbstractState,
     acquisition_lines: &BTreeMap<usize, usize>,
     kinds: &BTreeMap<usize, ResourceKind>,
+    member_stated: &BTreeSet<String>,
     diagnostics: &mut BTreeSet<LegacyDiagnostic>,
 ) {
     // A restored result needs exact membership before any parameter effect.
@@ -6874,12 +6944,18 @@ pub(super) fn apply_contract_call(
                 // and withdraw live `field_links` children so `report_leaks`
                 // does not promote unmodeled sub-field custody into a
                 // false-positive `Leak` (`Unsafe`). Raw allocators still
-                // accuse leaked linked fields.
+                // accuse leaked linked fields. A declaration that states the
+                // member custody of `source` (member-path states or release
+                // arms, `member_stated`) is not this case: the callback route
+                // decides or refuses each linked path after this call.
                 let is_raw_flat_free = matches!(
                     called,
                     "free" | "flb_free" | "cfl_free" | "mk_mem_free" | "rd_free" | "cio_mem_free"
                 );
-                if !is_raw_flat_free && let Some(pointer) = state.pointers.get(source) {
+                if !is_raw_flat_free
+                    && !member_stated.contains(source)
+                    && let Some(pointer) = state.pointers.get(source)
+                {
                     let mut linked_children = BTreeSet::new();
                     for &owner in &pointer.targets {
                         if let Some(fields) = state.field_links.get(&owner) {

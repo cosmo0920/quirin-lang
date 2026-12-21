@@ -251,7 +251,8 @@ fn a_nonnull_declaration_over_the_nullable_route_keeps_its_conflict() {
 /// derived-result route refuses a tracked local allocation, so nothing here
 /// can clear a conflict: the defining row is never `Safe`. Measured: base and
 /// this card `Unsafe` (a provisional allegation of this synthetic projection,
-/// not an upstream claim).
+/// not an upstream claim). Since da68f6e89 (rule 124's offset-return rule)
+/// `Unknown`: the offset of the live allocation refuses and withdraws it.
 #[test]
 fn a_fresh_allocation_offset_is_never_safe() {
     if !clang_available() {
@@ -439,6 +440,9 @@ fn verdict_lock_matches() {
             "nonnull",
             "char *m_hash(struct m_file *ins) { return (ins->map + 2); }",
         ),
+        // Re-pinned by da68f6e89 (rule 124's offset-return rule): `return c + 2;`
+        // with `c` a live tracked allocation refuses and withdraws `c`
+        // (`Unknown`), no longer a `Leak`.
         (
             "fresh_allocation_offset",
             "nullable",

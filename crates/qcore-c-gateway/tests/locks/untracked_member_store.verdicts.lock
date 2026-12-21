@@ -110,12 +110,12 @@
       "contracts": "untracked_member_store",
       "contracts_sha256": "7412bfdefd3014b4122a63165a5a4f477b62a8febc9af4a39a6e7ddccef063ba",
       "diagnostics": [
-        "leak"
+        "unsupported:release of `obj` through `um_object_destroy` with linked fields; sub-field custody is unmodeled"
       ],
       "entry": "w",
       "rule_citation": null,
       "source_sha256": "cb249e84402333ab809fd97ead2497f91700f4cdbaa1dda4091375490c7a51ee",
-      "verdict": "Unsafe"
+      "verdict": "Unknown"
     },
     "helper_01_adopting_body_row_unchanged": {
       "contracts": "untracked_member_store",

@@ -50,7 +50,9 @@ stored one. It is deliberately **not** the `contained` relation a declared
   declared destructor obligation, so a child still live there stays live and is
   reported as the residual it is. This is premise **P-B08-SHALLOW**; it is an
   explicit assumption about what a declared release means, and it is **not
-  proved here**;
+  proved here**. Rule 124 (da68f6e89) narrows it to a raw flat release: a
+  plain non-raw declared destructor withdraws a possibly-live linked child
+  instead (`a_plain_destructor_withdraws_a_live_child`);
 * overwriting a member replaces its link and leaves the previously stored
   identity exactly as it was, so a second store never discharges the first.
 
@@ -383,8 +385,12 @@ theorem a_null_value_never_links (s : Store) (o : Owner)
 inductive OwnerEvent where
   /-- The aggregate is published: returned, or consumed by a contracted call. -/
   | escape
-  /-- The aggregate is released by a declared `resource_released` destructor. -/
+  /-- The aggregate is released by a raw flat release (`free`, `flb_free`,
+      `cfl_free`, `mk_mem_free`, `rd_free`, `cio_mem_free`). -/
   | release
+  /-- Rule 124 (da68f6e89): the aggregate is released by a plain non-raw
+      declared destructor, whose declaration states no member custody. -/
+  | plainRelease
   deriving DecidableEq
 
 /-- The linked child's disposition after the event, under premise
@@ -396,10 +402,15 @@ inductive OwnerEvent where
     released identity when its aggregate escapes is a hazard this projection
     will not decide in either direction.
 
-    Releasing does **not** cascade. A declared release names exactly one
-    identity and a plain C field store carries no declared destructor
-    obligation, so the child keeps its disposition — which is what makes a
-    still-live child the reported residual it is. -/
+    A raw release does **not** cascade. It names exactly one identity and a
+    plain C field store carries no declared destructor obligation, so the
+    child keeps its disposition — which is what makes a still-live child the
+    reported residual it is.
+
+    Rule 124 amends P-B08-SHALLOW for a plain non-raw destructor: it may or
+    may not release what the aggregate links, so a child that may be live is
+    withdrawn (`unresolved`: never reported, never discharged); any other
+    child keeps its disposition. -/
 def childAfter (e : OwnerEvent) (child : Disposition) : Disposition :=
   match e with
   | OwnerEvent.escape =>
@@ -409,6 +420,10 @@ def childAfter (e : OwnerEvent) (child : Disposition) : Disposition :=
     | Disposition.absent => Disposition.absent
     | _ => Disposition.unresolved
   | OwnerEvent.release => child
+  | OwnerEvent.plainRelease =>
+    match child with
+    | Disposition.live => Disposition.unresolved
+    | _ => child
 
 /-- The containment edge's positive half: publishing the aggregate carries its
     live child away, so the success exit reports no leak for it. -/
@@ -440,6 +455,18 @@ theorem a_released_aggregate_changes_no_child (child : Disposition) :
 theorem a_released_aggregate_never_discharges_a_live_child :
     childAfter OwnerEvent.release Disposition.live = Disposition.live := by
   rfl
+
+/-- Rule 124: a plain destructor withdraws a live linked child; it is never
+    discharged and never left to be accused. -/
+theorem a_plain_destructor_withdraws_a_live_child :
+    childAfter OwnerEvent.plainRelease Disposition.live = Disposition.unresolved := by
+  rfl
+
+/-- Neither release manufactures a discharge. -/
+theorem no_release_of_the_aggregate_discharges_a_child (e : OwnerEvent)
+    (child : Disposition) (h : child ≠ Disposition.released) :
+    childAfter e child ≠ Disposition.released := by
+  cases e <;> cases child <;> simp_all [childAfter]
 
 /-- Overwriting a member replaces its link and leaves the previously stored
     identity exactly as it was, so a second store never discharges the first —

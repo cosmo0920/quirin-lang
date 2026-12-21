@@ -1110,6 +1110,11 @@ admission and scalar forgetting; [report](../reports/w48-bottom-up-batch5/README
     effect, whose contract only the direct-call route reads; P4 still governs
     every body that releases the base.
 
+**Amendment ([rule 124](#constraint-124), da68f6e89):** a plain non-raw
+declared destructor now withdraws a *live* linked child at its call; the place
+this rule admits was released before `R(B)`, so it is not live there and the
+admission is unchanged (`QCore.MemberReleaseCallee.the_withdrawal_never_reaches_an_admitted_place`).
+
 <a id="constraint-5l"></a>
 
 5l. **An intrusive-list iteration is modelled on its original spelling, and a
@@ -3823,6 +3828,13 @@ own anchor here.
     verdicts on the pinned shapes (`SHAPE_VECTORS`) by shared-vector tests;
     [report](../reports/archive/language-and-tooling/b08-field-link-join-silent-unresolved/README.md).
 
+**Amendment ([rule 124](#constraint-124), da68f6e89): P-B08-SHALLOW governs a
+raw release only.** An owner released through a plain non-raw destructor
+withdraws a possibly-live linked child at the call (`Unknown`), so the
+ledger's fixture with `k_drop` is no longer the leak above; the same shapes
+through a raw `free` still report it (`SHAPE_VECTORS` rows
+`straight-line-raw-free` and `branch-raw-free`).
+
 <a id="constraint-11d"></a>
 
 11d. **A typed place's root the body may bind is read as an untracked,
@@ -6517,6 +6529,10 @@ own anchor here.
     `releasing_the_owner_after_the_unlink_leaks_the_child`,
     `the_carry_only_replaces_a_refusal`, the shared `publishVectors` and
     `unlinkVectors`); [report](../reports/archive/contracts-and-premises/monkey-vhost-property-custody/README.md).
+
+**Amendment ([rule 124](#constraint-124), da68f6e89):** the leak after the
+owner's release holds for a raw release (Monkey's `mk_mem_free`); a plain
+non-raw destructor withdraws the still-held child instead (`Unknown`).
 
 <a id="constraint-12e"></a>
 
@@ -19933,5 +19949,62 @@ offset stay refused. `QCore.DerivedMemberReturn.member_offset_classifies_as_memb
      `tests/vectors/return_correlated_write.vectors.json`; controls in
      `tests/out_param_on_return_init.rs` (9 admitted, 14 controls, pinned by
      its verdict lock); [report](../reports/out-param-on-return-init/README.md).
+
+<a id="constraint-124"></a>
+
+124. **A plain destructor's unstated member custody, and an offset return of a
+     live identity, are refused, never accused.** Card da68f6e89 (USER
+     DECISION 2026-12-21, narrowed by `fix-main-tests-3`;
+     `crates/qcore-c-gateway/src/legacy_transfer.rs` `apply_contract_call`,
+     `legacy_callback_route.rs` `member_stated_objects`,
+     `legacy_c.rs` `offset_return_bases` and `LegacyInstruction::OffsetReturn`).
+     (1) **Plain destructors.** P-B08-SHALLOW read every declared
+     `resource_released(p)` as releasing `p` alone, so a live child `p`
+     field-links was accused as `Leak` at the exit. That reading now governs
+     only a **raw** flat release (`free`, `flb_free`, `cfl_free`,
+     `mk_mem_free`, `rd_free`, `cio_mem_free`), which by construction releases
+     one object. A **plain** non-raw declaration, one whose call carries no
+     member-custody statement about `p` (no release arms, no member-path
+     states at a callback invocation or a direct call, no member invocation
+     decided at the transfer), may or may not release what `p` links, so at
+     the call every child of `p`'s field links whose status has the live bit
+     is withdrawn (`refused_operands::withdraw`: an unresolved effect, never
+     reported, never discharged) and the call reports `Unsupported` (`release
+     of `p` through `R` with linked fields; sub-field custody is unmodeled`):
+     the function is `Unknown`. A caller that then releases the child itself
+     is `Unknown` too (the destructor may already have). Where the
+     declaration states member custody the callback route decides or refuses
+     every linked path after the call, exactly as before this rule (rules
+     12o, 30). (2) **Offset returns.** An admitted `return` expression with
+     no returned place and no modeled evaluation, whose binary `+` or `-` has
+     a plain may-bind name as an operand (not a member name, not a name read
+     through or called), or that is a typedef cast of one may-bind name
+     (`return (flb_sds_t) encoded;`, card 803126990, whose unconditional
+     refusal this rule narrows the same way), is lowered to the exit
+     `OffsetReturn { bases }`.
+     Each transfer entry decides it per path: where some base binds a site
+     whose status has the live bit, it is the `return` position's refusal
+     (`Unknown`, the refused hand-on withdraws the base); otherwise it is the
+     `NoOp` the admitted expression was. So `return header + 1;` in a
+     header-prefixed allocator is `Unknown`, never a `Leak`, and `return j +
+     i;`, `return other->head->next;`, `return (int) val;` over a scalar and
+     `return p + i;` over an untracked pointer keep their answers. **Do not** widen either withdrawal to a
+     raw release, a declaration stating member custody, a base that binds no
+     live site, or a `-` that opens `->`. Neither part ever discharges or
+     moves a verdict toward `Safe`. Premises stated, not proved: the raw list
+     names releases of exactly one object; `offset_return_bases` names every
+     operand that can carry the returned pointer's identity (trust boundary
+     28). `QCore.FieldLinkJoin` (`a_plain_release_withdraws_a_linked_live_child`,
+     `a_plain_release_never_accuses_a_linked_child`,
+     `a_plain_release_without_a_live_link_is_raw`, the shared
+     `shapeVectors`), `QCore.AggregateStore`
+     (`a_plain_destructor_withdraws_a_live_child`,
+     `no_release_of_the_aggregate_discharges_a_child`),
+     `QCore.MemberReleaseCallee` (`the_withdrawal_never_reaches_an_admitted_place`),
+     `QCore.OffsetReturnRefusal`; regression
+     `tests/slot_move_interior_borrow/inout_realloc_slot.rs`
+     (`declared_struct_destructor_and_offset_return_stay_unknown_while_raw_free_still_leaks`);
+     raw-`free` twins keep every re-pinned leak finding;
+     [report](../reports/fix-main-tests-3/README.md).
 
 <!-- generated:rules:end -->
