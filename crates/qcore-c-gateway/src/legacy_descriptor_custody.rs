@@ -543,11 +543,27 @@ impl Comparison {
 }
 
 /// The literal a validity test compares against: `0` or `-1`, possibly in
-/// matched parentheses. Every other spelling is not a validity test.
+/// matched parentheses and/or behind a scalar typedef cast (e.g.
+/// `((flb_sockfd_t) -1)` from `FLB_INVALID_SOCKET`). Every other spelling is
+/// not a validity test.
 fn sentinel_literal(tokens: &[&str]) -> Option<i8> {
-    match strip_parentheses(tokens) {
+    let stripped = strip_parentheses(tokens);
+    match stripped {
         ["0"] => Some(0),
         ["-", "1"] => Some(-1),
+        ["(", ..] => {
+            let close = stripped.iter().position(|t| *t == ")")?;
+            let ty = &stripped[1..close];
+            if ty.is_empty()
+                || !ty.iter().all(|t| {
+                    is_identifier(t)
+                        || matches!(*t, "signed" | "unsigned" | "int" | "long" | "short")
+                })
+            {
+                return None;
+            }
+            sentinel_literal(&stripped[close + 1..])
+        }
         _ => None,
     }
 }
@@ -838,5 +854,19 @@ mod tests {
         assert_eq!(reads("conns [ fd ] . flags = 0"), Some("fd".to_owned()));
         assert_eq!(reads("( * fds ) . fd = 0"), None);
         assert_eq!(reads("struct k_conn * fd = 0"), None);
+    }
+
+    #[test]
+    fn validity_test_accepts_cast_sentinel_literal() {
+        let set = names(&["fd"]);
+        let cond = ["fd", "=", "=", "(", "(", "flb_sockfd_t", ")", "-", "1", ")"];
+        assert_eq!(
+            validity_test(&cond, &set),
+            Some(ValidityTest {
+                source: "fd".to_owned(),
+                when_true: ValidityFact::Invalid,
+                when_false: ValidityFact::Valid,
+            })
+        );
     }
 }

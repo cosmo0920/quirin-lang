@@ -1033,7 +1033,7 @@ fn component_cache_key(
             )
         })
         .collect();
-    let encoded = serde_json::to_vec(&(9u32, member_ids, symbol_slice))
+    let encoded = serde_json::to_vec(&(10u32, member_ids, symbol_slice))
         .map_err(|e| format!("component cache key encode: {e}"))?;
     Ok(qcore_schemas::sha256_hex(&encoded))
 }

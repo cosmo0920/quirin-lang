@@ -1159,9 +1159,21 @@ impl Walker<'_> {
             } => {
                 let mut taken = Vec::new();
                 let mut skipped = Vec::new();
-                let member_cmp = member_comparison(&self.texts[condition.0..condition.1]);
+                let cond_texts = &self.texts[condition.0..condition.1];
+                let member_cmp = member_comparison(cond_texts);
+                let zero_checked = open_coded_zero_checks(cond_texts, &self.unit.counters);
                 for state in states {
-                    for (state, _) in self.expression(*condition, state) {
+                    for (mut state, _) in self.expression(*condition, state) {
+                        for (formal, counter) in &zero_checked {
+                            if state.pending.remove(*formal).is_some() {
+                                state.counts.insert(
+                                    (*formal).to_owned(),
+                                    Count::Undecided(format!(
+                                        "open-coded zero check on `{formal}->{counter}`"
+                                    )),
+                                );
+                            }
+                        }
                         let (may_true, may_false) = self.decide(*condition, &state);
                         if may_true {
                             if !state.entry_frozen
@@ -1975,6 +1987,38 @@ fn why_of(count: Option<&Count>) -> String {
     }
 }
 
+/// Detect open-coded zero checks on a declared counter member inside an `if`
+/// condition (e.g. `buffer->users == 0`, `buffer->users <= 0`, `0 == buffer->users`),
+/// returning `(formal, counter)` pairs. Used to transition a pending drop to
+/// `Count::Undecided` (`Unknown`, never `Safe`) rather than accusing an
+/// unchecked-drop `Unsafe` violation when the body performs its own release check.
+fn open_coded_zero_checks<'a>(
+    texts: &[&'a str],
+    counters: &BTreeSet<String>,
+) -> Vec<(&'a str, &'a str)> {
+    let mut found = Vec::new();
+    for i in 0..texts.len() {
+        if i + 4 < texts.len()
+            && is_identifier(texts[i])
+            && texts[i + 1] == "->"
+            && counters.contains(texts[i + 2])
+            && matches!(texts[i + 3], "==" | "<=")
+            && texts[i + 4] == "0"
+        {
+            found.push((texts[i], texts[i + 2]));
+        } else if i + 4 < texts.len()
+            && texts[i] == "0"
+            && matches!(texts[i + 1], "==" | ">=")
+            && is_identifier(texts[i + 2])
+            && texts[i + 3] == "->"
+            && counters.contains(texts[i + 4])
+        {
+            found.push((texts[i + 2], texts[i + 4]));
+        }
+    }
+    found
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2036,5 +2080,22 @@ mod tests {
         assert_eq!(literal_of(&words("( - 1 )")), Some(-1));
         assert_eq!(literal_of(&words("0")), Some(0));
         assert_eq!(literal_of(&words("x")), None);
+    }
+
+    #[test]
+    fn open_coded_zero_check_detects_counter_release_guard() {
+        let counters = BTreeSet::from(["users".to_owned()]);
+        assert_eq!(
+            open_coded_zero_checks(
+                &words("buffer -> users == 0 && buffer -> pending_free == 1"),
+                &counters
+            ),
+            vec![("buffer", "users")]
+        );
+        assert_eq!(
+            open_coded_zero_checks(&words("0 == buffer -> users"), &counters),
+            vec![("buffer", "users")]
+        );
+        assert!(open_coded_zero_checks(&words("buffer -> users > 0"), &counters).is_empty());
     }
 }
