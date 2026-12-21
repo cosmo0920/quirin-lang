@@ -373,6 +373,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [conf3-integration](conf3-integration/README.md) | CONF3-INTEGRATION: CONF-11, CONF-14, CONF-13, CONF-12 and CONF-15 |
 
+| [conf4-integration](conf4-integration/README.md) | CONF4-INTEGRATION: CONF-16, CONF-17, CONF-18, CONF-19 and CONF-20 |
+
 | [configured-route-plugin-bindings](archive/language-and-tooling/configured-route-plugin-bindings/README.md) | CONFIGURED-ROUTE-PLUGIN-BINDINGS |
 
 | [confined-exit-precedence](archive/language-and-tooling/confined-exit-precedence/README.md) | Confined process failure precedence |
