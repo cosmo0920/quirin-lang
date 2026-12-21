@@ -2090,3 +2090,41 @@ fn returning_a_released_resource_still_accuses_custody_conflict() {
     let live = base("void *subject(void) { void *p = q_alloc(); return p; }");
     assert_eq!(live.status, AnalysisStatus::Safe);
 }
+
+#[test]
+fn returning_unresolved_or_may_published_resource_refuses_unknown_instead_of_custody_conflict() {
+    const Q_PUB: (&str, &str) = (
+        "pub.qv",
+        r#"module contract;
+extern fn q_pub(entry: ptr<mut, u8>, head: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(entry);
+    ensures normal resource_borrowed(head);
+    ensures normal resource_published(entry, head);
+    ensures normal resource_return_none();
+};
+"#,
+    );
+    // Shape of `flb_config_format.c::flb_cf_section_create`: conditional
+    // member store through a formal (`cf->service = s`) followed by container
+    // publication (`mk_list_add(&s->_head, &cf->sections)`) and `return s;`.
+    // Must refuse fail-closed (`Unknown`) without accusing `CustodyConflict`.
+    let source = "struct node { void *head; };\n\
+        struct holder { struct node *service; void *sections; };\n\
+        struct node *subject(struct holder *cf, int flag) {\n\
+            struct node *s = q_alloc();\n\
+            if (!s) return 0;\n\
+            if (flag) {\n\
+                cf->service = s;\n\
+            }\n\
+            q_pub(&s->head, &cf->sections);\n\
+            return s;\n\
+        }";
+    let result = analyze(source, &[Q_BASE, Q_PUB]);
+    assert_eq!(result.status, AnalysisStatus::Unknown);
+    assert!(!has(&result, "subject", |kind| matches!(
+        kind,
+        LegacyDiagnosticKind::CustodyConflict { .. } | LegacyDiagnosticKind::Leak { .. }
+    )));
+}

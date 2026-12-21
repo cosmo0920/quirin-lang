@@ -6486,6 +6486,29 @@ fn resource_action(
             continue;
         }
         if escape && status != LIVE {
+            if status & RELEASED == 0
+                && status & CONTAINED == 0
+                && !state.forget_marked.contains_key(&site)
+                && (state.unresolved_effect_sites.contains(&site)
+                    || state.published_may.contains(&site))
+            {
+                diagnostics.insert(LegacyDiagnostic {
+                    function: function.to_owned(),
+                    line,
+                    kind: LegacyDiagnosticKind::Unsupported {
+                        description: format!(
+                            "transfer of `{source}`, whose custody is unresolved after a refused or publishing operation"
+                        ),
+                    },
+                });
+                let withdrawn = AbstractPointer {
+                    targets: BTreeSet::from([site]),
+                    ..AbstractPointer::default()
+                };
+                mark_unresolved_effect(state, &withdrawn);
+                state.unmodeled = true;
+                continue;
+            }
             diagnostics.insert(LegacyDiagnostic {
                 function: function.to_owned(),
                 line,

@@ -862,6 +862,12 @@ static void *pool_alloc_offset(size_t n) {
     struct hdr *h = xcalloc(1, sizeof(struct hdr) + n);
     if (!h) { return 0; }
     return h + 1;
+}
+typedef char *cfl_sds_t;
+static flb_sds_t cast_return_encoded(void) {
+    cfl_sds_t encoded = flb_sds_create_size(16);
+    if (!encoded) { return 0; }
+    return (flb_sds_t) encoded;
 }";
     let extra_qv = r#"
 module contract;
@@ -943,5 +949,12 @@ contract {
     assert!(
         !off_kinds.iter().any(|k| k.contains("Leak")),
         "offset return `h + 1` must stay Unknown without false Leak: {off_kinds:?}"
+    );
+
+    let (cast_status, cast_kinds) = run("cast_return_encoded");
+    assert_eq!(cast_status, AnalysisStatus::Unknown, "{cast_kinds:?}");
+    assert!(
+        !cast_kinds.iter().any(|k| k.contains("Leak")),
+        "typedef-cast return `(flb_sds_t) encoded` must stay Unknown without false Leak: {cast_kinds:?}"
     );
 }

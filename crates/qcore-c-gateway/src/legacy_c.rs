@@ -7213,20 +7213,38 @@ impl Parser<'_> {
                 } else {
                     canonical_place(&texts)
                 };
-                // Pointer-arithmetic return (e.g. `return header + 1;` in
-                // header-prefixed allocators): not resource-neutral — refuse
-                // as `Unsupported` so `refused_operands` withdraws the escaped
-                // base (`Unknown`, never `Safe`) instead of accusing `Leak`.
-                let returns_pointer_offset = returned_place.is_none()
-                    && returned_evaluation.is_none()
-                    && texts.iter().any(|t| matches!(*t, "+" | "-"))
+                // Pointer-arithmetic return (e.g. `return header + 1;`) or
+                // typedef-cast return (e.g. `return (flb_sds_t) encoded;`):
+                // not resource-neutral — refuse as `Unsupported` so
+                // `refused_operands` withdraws the escaped base (`Unknown`,
+                // never `Safe`) instead of accusing `Leak`.
+                // Note: `texts` is unfused, so exclude `->` (`"-"`, `">"`).
+                let has_pointer_arith = texts
+                    .iter()
+                    .enumerate()
+                    .any(|(i, t)| *t == "+" || (*t == "-" && texts.get(i + 1) != Some(&">")))
                     && texts
                         .iter()
                         .any(|t| is_identifier(t) && self.typed_types.may_bind(t));
+                let has_cast_binding = texts.first() == Some(&"(")
+                    && texts
+                        .iter()
+                        .position(|t| *t == ")")
+                        .and_then(|close| texts.get(close + 1..))
+                        .is_some_and(|rest| {
+                            matches!(
+                                rest,
+                                [ident] if is_identifier(ident) && self.typed_types.may_bind(ident)
+                            )
+                        });
+                let returns_unmodeled_binding = returned_place.is_none()
+                    && returned_evaluation.is_none()
+                    && (has_pointer_arith || has_cast_binding);
                 Statement::Return {
                     line,
                     writes: self.expression_writes(&expression),
-                    expression_supported: (strict || untracked_pointer) && !returns_pointer_offset,
+                    expression_supported: (strict || untracked_pointer)
+                        && !returns_unmodeled_binding,
                     returned_place,
                     returned_evaluation: returned_evaluation
                         .as_ref()
