@@ -92,6 +92,8 @@ struct Emitter<'a> {
     indent: String,
     /// The float renderings used, `(hex, type)` (card `W48-QR-FLOATING-POINT`).
     renderers: BTreeSet<(bool, ScalarType)>,
+    /// The current function's local slot types (card `CONF-18`).
+    locals: Vec<Type>,
 }
 fn c_type(checked: &Checked, ty: Type) -> String {
     match ty {
@@ -419,6 +421,27 @@ impl Emitter<'_> {
             }
             TStatement::Flush => {
                 self.line(&io_emit::flush(Stream::Err));
+            }
+            // Card `CONF-18`: one scalar member of the record local, written
+            // with the value at its type.
+            TStatement::Write(slot, path, expr) => {
+                let v = self.expr(expr);
+                let Some(Type::Record(mut id)) = self.locals.get(*slot).copied() else {
+                    unreachable!("a checked field write names a record local")
+                };
+                let mut access = format!("v{slot}");
+                for field in path {
+                    access = format!("{access}.{}", record_member(checked, id, *field));
+                    if let Some((_, Type::Record(inner))) = checked
+                        .program()
+                        .records
+                        .get(id)
+                        .and_then(|record| record.fields.get(*field))
+                    {
+                        id = *inner;
+                    }
+                }
+                self.line(&format!("{access} = {v};"));
             }
         }
     }
@@ -760,9 +783,11 @@ pub fn fragments(checked: &Checked) -> Vec<Fragment> {
         throws: false,
         indent: "    ".into(),
         renderers: BTreeSet::new(),
+        locals: Vec::new(),
     };
     for (id, f) in checked.typed().iter().enumerate() {
         e.throws = f.throws;
+        e.locals = f.locals.clone();
         writeln!(e.text, "{} {{", signature(checked, id)).unwrap();
         if f.throws {
             e.line("int q_error = 0;");
@@ -806,7 +831,9 @@ pub fn fragments(checked: &Checked) -> Vec<Fragment> {
 /// Entry contribution, without a C main declaration or closing brace. An
 /// entry that may raise exits with `80 + tag` when it does.
 pub fn entry_body(checked: &Checked, entry: usize) -> Result<String, Refusal> {
-    checked.observe_values(entry, &[])?;
+    // Card `CONF-18`: the entry is emitted only under the budget rule, so the
+    // C repeats a closed run that completed within the route's bounds.
+    checked.observe_admitted(entry)?;
     let mut body = String::from("    (void)&q_scalar_narrow;\n    (void)&q_scalar_div;\n");
     for id in 0..checked.typed().len() {
         writeln!(body, "    (void)&q_scalar_fn_{id};").unwrap();

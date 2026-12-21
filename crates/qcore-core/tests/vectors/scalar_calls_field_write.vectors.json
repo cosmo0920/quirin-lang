@@ -1,0 +1,107 @@
+{
+  "lean_audit": "AuditScalarCallsFieldWrite.lean",
+  "lean_module": "QCore.ScalarCallsFieldWrite",
+  "module": "scalar_calls_field_write",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 8,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "row_present"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "declares_mut"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "required"
+        }
+      ],
+      "lean_fn": "mutRowAdmitted",
+      "lean_output_type": "Bool",
+      "name": "mut_row_admitted",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "norow_nomut_free",
+          "input": {
+            "declares_mut": false,
+            "required": false,
+            "row_present": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "norow_nomut_required",
+          "input": {
+            "declares_mut": false,
+            "required": true,
+            "row_present": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "norow_mut_free",
+          "input": {
+            "declares_mut": true,
+            "required": false,
+            "row_present": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "norow_mut_required",
+          "input": {
+            "declares_mut": true,
+            "required": true,
+            "row_present": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "row_nomut_free",
+          "input": {
+            "declares_mut": false,
+            "required": false,
+            "row_present": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "row_nomut_required",
+          "input": {
+            "declares_mut": false,
+            "required": true,
+            "row_present": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "row_mut_free",
+          "input": {
+            "declares_mut": true,
+            "required": false,
+            "row_present": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "row_mut_required",
+          "input": {
+            "declares_mut": true,
+            "required": true,
+            "row_present": true
+          }
+        }
+      ]
+    }
+  ]
+}

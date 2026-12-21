@@ -625,7 +625,9 @@ import QCore.ScalarAccessorCondition
 import QCore.ScalarAccessorReturn
 import QCore.ScalarBufferValues
 import QCore.ScalarCallKillPolicy
+import QCore.ScalarCallRecursion
 import QCore.ScalarCalls
+import QCore.ScalarCallsFieldWrite
 import QCore.ScalarComposedString
 import QCore.ScalarEpochTasks
 import QCore.ScalarGlobalAndMemberAddr
@@ -816,6 +818,8 @@ import QCore.Vectors.ReturnCastViewVectors
 import QCore.Vectors.ReturnCodeHandOffVectors
 import QCore.Vectors.ReturnCorrelatedWriteVectors
 import QCore.Vectors.ReturnExpressionEvaluationVectors
+import QCore.Vectors.ScalarCallRecursionVectors
+import QCore.Vectors.ScalarCallsFieldWriteVectors
 import QCore.Vectors.ScalarGlobalAndMemberAddrVectors
 import QCore.Vectors.ScalarNoOpAliasReadVectors
 import QCore.Vectors.ScalarRouteBranchPruningVectors

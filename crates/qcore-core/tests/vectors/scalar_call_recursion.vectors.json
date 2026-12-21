@@ -1,0 +1,200 @@
+{
+  "lean_audit": "AuditScalarCallRecursion.lean",
+  "lean_module": "QCore.ScalarCallRecursion",
+  "module": "scalar_call_recursion",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 16,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "recursive"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "executable"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "run_completed"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "every_recursive_reached"
+        }
+      ],
+      "lean_fn": "recursionDecision",
+      "lean_output_type": "Decision",
+      "name": "recursion_decision",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "admitted",
+          "id": "acyclic_lib_norun_unreached",
+          "input": {
+            "every_recursive_reached": false,
+            "executable": false,
+            "recursive": false,
+            "run_completed": false
+          }
+        },
+        {
+          "expected": "admitted",
+          "id": "acyclic_lib_norun_reached",
+          "input": {
+            "every_recursive_reached": true,
+            "executable": false,
+            "recursive": false,
+            "run_completed": false
+          }
+        },
+        {
+          "expected": "admitted",
+          "id": "acyclic_lib_run_unreached",
+          "input": {
+            "every_recursive_reached": false,
+            "executable": false,
+            "recursive": false,
+            "run_completed": true
+          }
+        },
+        {
+          "expected": "admitted",
+          "id": "acyclic_lib_run_reached",
+          "input": {
+            "every_recursive_reached": true,
+            "executable": false,
+            "recursive": false,
+            "run_completed": true
+          }
+        },
+        {
+          "expected": "refuseRun",
+          "id": "acyclic_exe_norun_unreached",
+          "input": {
+            "every_recursive_reached": false,
+            "executable": true,
+            "recursive": false,
+            "run_completed": false
+          }
+        },
+        {
+          "expected": "refuseRun",
+          "id": "acyclic_exe_norun_reached",
+          "input": {
+            "every_recursive_reached": true,
+            "executable": true,
+            "recursive": false,
+            "run_completed": false
+          }
+        },
+        {
+          "expected": "admitted",
+          "id": "acyclic_exe_run_unreached",
+          "input": {
+            "every_recursive_reached": false,
+            "executable": true,
+            "recursive": false,
+            "run_completed": true
+          }
+        },
+        {
+          "expected": "admitted",
+          "id": "acyclic_exe_run_reached",
+          "input": {
+            "every_recursive_reached": true,
+            "executable": true,
+            "recursive": false,
+            "run_completed": true
+          }
+        },
+        {
+          "expected": "refuseLibrary",
+          "id": "rec_lib_norun_unreached",
+          "input": {
+            "every_recursive_reached": false,
+            "executable": false,
+            "recursive": true,
+            "run_completed": false
+          }
+        },
+        {
+          "expected": "refuseLibrary",
+          "id": "rec_lib_norun_reached",
+          "input": {
+            "every_recursive_reached": true,
+            "executable": false,
+            "recursive": true,
+            "run_completed": false
+          }
+        },
+        {
+          "expected": "refuseLibrary",
+          "id": "rec_lib_run_unreached",
+          "input": {
+            "every_recursive_reached": false,
+            "executable": false,
+            "recursive": true,
+            "run_completed": true
+          }
+        },
+        {
+          "expected": "refuseLibrary",
+          "id": "rec_lib_run_reached",
+          "input": {
+            "every_recursive_reached": true,
+            "executable": false,
+            "recursive": true,
+            "run_completed": true
+          }
+        },
+        {
+          "expected": "refuseRun",
+          "id": "rec_exe_norun_unreached",
+          "input": {
+            "every_recursive_reached": false,
+            "executable": true,
+            "recursive": true,
+            "run_completed": false
+          }
+        },
+        {
+          "expected": "refuseRun",
+          "id": "rec_exe_norun_reached",
+          "input": {
+            "every_recursive_reached": true,
+            "executable": true,
+            "recursive": true,
+            "run_completed": false
+          }
+        },
+        {
+          "expected": "refuseUnreached",
+          "id": "rec_exe_run_unreached",
+          "input": {
+            "every_recursive_reached": false,
+            "executable": true,
+            "recursive": true,
+            "run_completed": true
+          }
+        },
+        {
+          "expected": "admitted",
+          "id": "rec_exe_run_reached",
+          "input": {
+            "every_recursive_reached": true,
+            "executable": true,
+            "recursive": true,
+            "run_completed": true
+          }
+        }
+      ]
+    }
+  ]
+}

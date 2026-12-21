@@ -263,7 +263,7 @@ artifact and checking boundary.
 |---|---|---|
 | `source.structural` | `parse_source_program`, `elaborate_source` | Broad structural declaration/statement AST, delimiter matching, lexical name resolution, parameter usage-grade parsing, and unconditional `quant` dimension/axis validation (`Q000`–`Q016`). |
 | `source.exec12` | `compile_files`, `quirin check`, `quirin emit` (`driver`) | Base sequential cleanup route: `qcore_acquire`, `qcore_check`, `drop`, `move`, `i32`/`unit` literal returns, and pure zero-argument direct calls (`§L14`). |
-| `source.scalar-calls.v1` | `source_scalar_calls` (`OrdinaryTypes`, `Q020`) | Fixed-width integers (`bool`, `i8..u64`, `isize`, `usize`), IEEE `f32`/`f64`, non-wrapping checked arithmetic, `ArithmeticError` (`?`, `match`, `raise`), acyclic value calls, copyable scalar records across calls, `print(expr)`, and `std.io` lines (`§L14.0`). |
+| `source.scalar-calls.v1` | `source_scalar_calls` (`OrdinaryTypes`, `Q020`) | Fixed-width integers (`bool`, `i8..u64`, `isize`, `usize`), IEEE `f32`/`f64`, non-wrapping checked arithmetic, `ArithmeticError` (`?`, `match`, `raise`), value calls (recursion under the closed-run budget rule, `CONF-18`), copyable scalar records across calls with scalar field writes under `mut`, `print(expr)`, and `std.io` lines (`§L14.0`). |
 | `source.resource-calls.v1` | `source_resource_calls` (`Q020`, `Q051`–`Q057`) | Closed acyclic helper functions carrying `own<bytes> use one`, whole-call `borrow<bytes>` / `lend<bytes>`, and `i32` scalars; derived minimum extents and zero-stranded-owner allocation-failure checks (`§L14.B.4`). |
 | `source.string.v1` | `source_std_string` (`StandardString`, `Q068`–`Q073`, `Q075`–`Q079`) | Opt-in `std.string` immutable UTF-8 `{ ptr, len }` views: checked UTF-8 literals and code-point slicing, raw byte output with `std.io`/`std.logger`, static `concat(...)`, and range-wise `borrow_utf8(b, low, high)` over `std.buffer` with loop-window checking (`§L14.B.1`). |
 | `source.buffer.v1` | `source_std_buffer` (`StandardBuffer`, `Q051`–`Q057`) | Opt-in `std.buffer` owned `bytes(N)` storage (`1..=4096`), `extent(b)`, statically checked byte reads/writes, disjoint `lend(b, low, high)` write leases with coordinate rebasing, check-time scalar/float value statements, and bounded `for` loops (`§L14.B.2`). |
@@ -2845,10 +2845,12 @@ fn main() -> i32 effects { alloc, mut } {
    - **`source.scalar-calls.v1` (`W48-QR-USABLE-RECORDS`):** modules declaring
      copyable scalar/float records with no buffer and `> 1` function pass and
      return records **by value** (`struct qcore_record_NAME`); owning `bytes`
-     fields (`W48-QR-OWNED-RECORD-ACROSS-CALL`), field writes
-     (`W48-QR-SCALAR-CALLS-FIELD-WRITE`), and record results on
+     fields (`W48-QR-OWNED-RECORD-ACROSS-CALL`), whole-record field writes
+     (`W48-QR-RECORD-FIELD-WHOLE-WRITE`), and record results on
      `throws<ArithmeticError>` functions (`W48-QR-RECORD-THROWS-RESULT`) refuse
-     at `Q020`.
+     at `Q020`. A scalar field write of a record local is admitted
+     (`CONF-18`): it derives `mut`, inferred when the row is omitted and
+     listed by an explicit row, and writes the frame's own by-value copy.
    - **Scoped tasks (`W48-QR-TASK-RECORD-CAPTURES`, `§L16`):** records of
      scalars, floats, nested records, and `own<Buffer<T>>` leaves cross `spawn`
      leaf-by-leaf (`copy` for pure scalar/float records, `move` for owning

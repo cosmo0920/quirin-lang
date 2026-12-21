@@ -1,0 +1,43 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "CONF-18",
+ "base": "ee7b6e8ae",
+ "measured_tip": "07d4b8d25",
+ "increment_paragraph": "**Scalar calls recurse under a budget rule and write record fields (2026-12-21).** [CONF-18](../../reports/conf-18-conf-scalar-call-recursion/README.md) admits recursion on `source.scalar-calls.v1`: a function in a cycle of the call graph is admitted when the module is executable, its closed entry run completes within depth 64, 100000 invocations and 100000 steps, and that run invokes every recursive function (`scalar_calls::recursion_decision`); the emitted C repeats that run, and library recursion or an unreached recursive function refuses at `Q020`. Effects close over each recursive component, with a post-check of closure on every call edge. A new invocation bound (`MAX_CALLS`) closes a base gap: zero-argument `match` chains were not charged by the step bound. The same card admits the scalar field write `NAME.PATH = EXPR;` of a record local, deriving `mut` (inferred when the row is absent, listed by an explicit row) and writing the frame's own by-value copy. `QCore.ScalarCallRecursion` and `QCore.ScalarCallsFieldWrite` state the rules (`admitted_recursion_is_bounded`, `charge_refuses_deep`, `charge_refuses_long`, `closed_along_paths`, `write_reads_back`, `callee_write_refuses_caller_row`), bound by decision vectors; Lean audits +2. No gateway verdict, lock or golden moved; on the route, bounded recursion and field writes move from refusal to admission, a run over 100000 invocations moves to refusal, and the `usable_records` field-write row keeps `Q020` with the `mut` reason. `CONF-SCALAR-CALL-RECURSION` and `W48-QR-SCALAR-CALLS-FIELD-WRITE` are retired; closure values are recorded as outside this direct-call profile.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "CONF-SCALAR-CALL-RECURSION",
+   "operation": "retire",
+   "source": "docs/reports/conf-18-conf-scalar-call-recursion/README.md",
+   "why": "DISCHARGED by CONF-18: source.scalar-calls.v1 admits recursion under a checked budget rule (crates/qcore-core/src/scalar_calls.rs::{recursion_decision, Checked::observe_admitted, Checked::admit_library, components, effects_closed, MAX_CALLS}; crates/qcore-verification/src/driver.rs::compile_scalar_calls): executable module, closed entry run within depth 64 / 100000 invocations / 100000 steps, every recursive function invoked; library recursion and unreached recursive functions refuse at Q020. Lean QCore.ScalarCallRecursion (admitted_recursion_is_bounded, library_recursion_refused, admitted_iff, charge_some_sound, charge_refuses_deep, charge_refuses_long, admitted_run_within_route_bounds, sum_62_admitted, sum_63_refused, closed_along_paths, cycle_members_agree), audited in AuditScalarCallRecursion.lean and bound by crates/qcore-core/tests/vectors/scalar_call_recursion.vectors.json; controls in compiler/tests/scalar_call_recursion.rs with native ASan/UBSan runs. The field-write tracker is retired by the same card and closure values are recorded as this direct-call profile's boundary (W48-QR-CLOSURE-VALUES amended); the residual is SCALAR-CALL-RECURSION-TERMINATION-MEASURE."
+  },
+  {
+   "id": "W48-QR-SCALAR-CALLS-FIELD-WRITE",
+   "operation": "retire",
+   "source": "docs/reports/conf-18-conf-scalar-call-recursion/README.md",
+   "why": "DISCHARGED by CONF-18: `NAME.F1.….Fn = EXPR;` writes one scalar field of a record local on source.scalar-calls.v1 with EXPR checked at the field's type (crates/qcore-frontend/src/source_scalar_calls.rs, crates/qcore-core/src/scalar_calls.rs Statement::Write/TStatement::Write, scalar_calls_c_emit.rs), deriving `mut`, which this route's rows now admit: inferred when the row is absent, required in an explicit row (mut_row_admitted), propagated to callers like io. Lean QCore.ScalarCallsFieldWrite (write_reads_back, write_preserves_others, explicit_row_without_mut_refuses_write, callee_write_refuses_caller_row), bound by crates/qcore-core/tests/vectors/scalar_calls_field_write.vectors.json; controls compiler/tests/scalar_call_recursion.rs::{a_field_write_under_mut_is_admitted_and_runs_natively, field_write_boundaries_refuse}. A whole record field write stays W48-QR-RECORD-FIELD-WHOLE-WRITE."
+  },
+  {
+   "id": "W48-QR-CLOSURE-VALUES",
+   "operation": "amend",
+   "source": "docs/reports/conf-18-conf-scalar-call-recursion/README.md",
+   "text": "Amended by CONF-18: recorded as outside source.scalar-calls.v1, the direct-call profile with no function-typed value, parameter or call through a value; R04 no longer lists closure values as a scalar-calls gap. The entry stays open for the task route as stated."
+  },
+  {
+   "id": "W48-QR-RECORD-FIELD-WHOLE-WRITE",
+   "operation": "amend",
+   "source": "docs/reports/conf-18-conf-scalar-call-recursion/README.md",
+   "text": "Amended by CONF-18: source.scalar-calls.v1 now writes scalar fields of a record local and refuses a whole record field write by this name too (`Q020`)."
+  },
+  {
+   "id": "SCALAR-CALL-RECURSION-TERMINATION-MEASURE",
+   "operation": "register",
+   "source": "docs/reports/conf-18-conf-scalar-call-recursion/README.md",
+   "recorded_by": "CONF-18",
+   "title": "Scalar-calls recursion outside a closed run has no termination rule",
+   "text": "CONF-18 admits recursion on source.scalar-calls.v1 only under the closed-run budget rule (scalar_calls::recursion_decision): a recursive function in a `module library;`, or one the closed entry run never invokes, refuses at Q020 because no run bounds it. DISCHARGE: a checked termination measure for functions entered with unknown arguments (e.g. a parameter that strictly decreases on every recursive call toward a guard-checked base case, or a declared fuel argument), with Lean parity in QCore.ScalarCallRecursion and controls for a library recursion admitted and a non-decreasing one refused."
+  }
+ ],
+ "profiles": []
+}
