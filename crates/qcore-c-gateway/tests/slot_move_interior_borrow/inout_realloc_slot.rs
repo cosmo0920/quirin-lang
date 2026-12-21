@@ -802,3 +802,146 @@ static int ten_allocs_in_loop(int n, int kind) {
     let (status, kinds) = analyze(src, "ten_allocs_in_loop");
     assert_ne!(status, AnalysisStatus::Safe, "{kinds:?}");
 }
+
+/// Regression for Class A (`flb_aws_credentials_destroy`,
+/// `flb_decompression_context_destroy`, `flb_ml_destroy`,
+/// `flb_ml_parser_destroy`) and Class C (`return header + 1;` in `flb_mp.c`):
+/// 1. A declared struct destructor (`resource_released`) called on an owner
+///    with live `field_links` stays fail-closed `Unknown` (never `Safe`)
+///    without promoting its linked fields into a false-positive `Leak`.
+/// 2. Raw `flb_free` on an owner with live `field_links` still reports `Leak`.
+/// 3. Returning `header + 1` refuses as `Unsupported` (`Unknown`, never `Safe`)
+///    and withdraws `header` instead of accusing `Leak`.
+#[test]
+fn declared_struct_destructor_and_offset_return_stay_unknown_while_raw_free_still_leaks() {
+    if !clang_available() {
+        return;
+    }
+    let src = "\
+struct creds {
+    flb_sds_t access_key;
+    flb_sds_t secret_key;
+};
+struct hdr {
+    unsigned long long size;
+};
+void *xcalloc(size_t n, size_t sz);
+void flb_free(void *p);
+void creds_destroy(struct creds *c);
+static struct creds *create_creds_ok(void) {
+    struct creds *c = xcalloc(1, sizeof(struct creds));
+    if (!c) { return 0; }
+    c->access_key = flb_sds_create_size(16);
+    if (!c->access_key) {
+        creds_destroy(c);
+        return 0;
+    }
+    c->secret_key = flb_sds_create_size(16);
+    if (!c->secret_key) {
+        creds_destroy(c);
+        return 0;
+    }
+    return c;
+}
+static struct creds *create_creds_raw_free_leaks(void) {
+    struct creds *c = xcalloc(1, sizeof(struct creds));
+    if (!c) { return 0; }
+    c->access_key = flb_sds_create_size(16);
+    if (!c->access_key) {
+        flb_free(c);
+        return 0;
+    }
+    c->secret_key = flb_sds_create_size(16);
+    if (!c->secret_key) {
+        flb_free(c);
+        return 0;
+    }
+    return c;
+}
+static void *pool_alloc_offset(size_t n) {
+    struct hdr *h = xcalloc(1, sizeof(struct hdr) + n);
+    if (!h) { return 0; }
+    return h + 1;
+}";
+    let extra_qv = r#"
+module contract;
+
+extern fn xcalloc(n: usize, sz: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(n);
+    ensures normal resource_borrowed(sz);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_free(p: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(p, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn creds_destroy(c: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(c, nullable);
+    ensures normal resource_return_none();
+};
+"#;
+    let sds_qv = include_str!(
+        "../../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/sds_lifetime.qv"
+    );
+    let contracts = load_resource_contract_sources(&BTreeMap::from([
+        ("sds_lifetime.qv".to_owned(), sds_qv.to_owned()),
+        (
+            "inout_realloc_extra.qv".to_owned(),
+            EXTRA_CONTRACTS.to_owned(),
+        ),
+        ("class_ac_extra.qv".to_owned(), extra_qv.to_owned()),
+    ]))
+    .expect("contracts load");
+    let source = format!("{SDS_PRELUDE}\n{src}\n");
+    let run = |function: &str| {
+        let result = analyze_unrestricted_c11(
+            &C11TranslationUnit {
+                source: &source,
+                ..Default::default()
+            },
+            function,
+            &contracts,
+        )
+        .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
+        let summary = summary_of(&result)
+            .expect("program summary")
+            .functions
+            .get(function)
+            .unwrap_or_else(|| panic!("missing function `{function}`"));
+        let kinds: Vec<String> = summary
+            .diagnostics
+            .iter()
+            .map(|d| format!("{:?}", d.kind))
+            .collect();
+        (summary.status, kinds)
+    };
+
+    let (ok_status, ok_kinds) = run("create_creds_ok");
+    assert_eq!(ok_status, AnalysisStatus::Unknown, "{ok_kinds:?}");
+    assert!(
+        !ok_kinds.iter().any(|k| k.contains("Leak")),
+        "declared struct destructor must not emit false child Leak: {ok_kinds:?}"
+    );
+
+    let (raw_status, raw_kinds) = run("create_creds_raw_free_leaks");
+    assert_eq!(raw_status, AnalysisStatus::Unsafe, "{raw_kinds:?}");
+    assert!(
+        raw_kinds.iter().any(|k| k.contains("Leak")),
+        "raw flb_free with live field_links must still report Leak: {raw_kinds:?}"
+    );
+
+    let (off_status, off_kinds) = run("pool_alloc_offset");
+    assert_eq!(off_status, AnalysisStatus::Unknown, "{off_kinds:?}");
+    assert!(
+        !off_kinds.iter().any(|k| k.contains("Leak")),
+        "offset return `h + 1` must stay Unknown without false Leak: {off_kinds:?}"
+    );
+}

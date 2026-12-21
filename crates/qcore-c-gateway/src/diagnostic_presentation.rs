@@ -172,7 +172,22 @@ pub fn diagnostic_description(
         ),
         // Card W45-FB-RETRY-LIFETIME: a refuted counted-user obligation.
         // Provisional, like every other defect category here.
-        LegacyDiagnosticKind::CountedUser { description } => ("counted_user", description.clone()),
+        // Remap any embedded `(line <preprocessed>)` reference to the source
+        // location so reports never leak raw preprocessed line numbers.
+        LegacyDiagnosticKind::CountedUser { description } => {
+            let mapped = if let Some(prefix_idx) = description.find("(line ")
+                && let Some(rel_end) = description[prefix_idx + 6..].find(')')
+                && let Ok(raw_line) =
+                    description[prefix_idx + 6..prefix_idx + 6 + rel_end].parse::<usize>()
+            {
+                let before = &description[..prefix_idx];
+                let after = &description[prefix_idx + 6 + rel_end + 1..];
+                format!("{before}({}){after}", site(raw_line))
+            } else {
+                description.clone()
+            };
+            ("counted_user", mapped)
+        }
         LegacyDiagnosticKind::SummaryConflict { inferred, declared } => (
             "summary_conflict",
             format!(

@@ -7201,15 +7201,26 @@ impl Parser<'_> {
                     line,
                     returned_evaluation,
                 );
+                let returned_place = if untracked_pointer {
+                    None
+                } else {
+                    canonical_place(&texts)
+                };
+                // Pointer-arithmetic return (e.g. `return header + 1;` in
+                // header-prefixed allocators): not resource-neutral — refuse
+                // as `Unsupported` so `refused_operands` withdraws the escaped
+                // base (`Unknown`, never `Safe`) instead of accusing `Leak`.
+                let returns_pointer_offset = returned_place.is_none()
+                    && returned_evaluation.is_none()
+                    && texts.iter().any(|t| matches!(*t, "+" | "-"))
+                    && texts
+                        .iter()
+                        .any(|t| is_identifier(t) && self.typed_types.may_bind(t));
                 Statement::Return {
                     line,
                     writes: self.expression_writes(&expression),
-                    expression_supported: strict || untracked_pointer,
-                    returned_place: if untracked_pointer {
-                        None
-                    } else {
-                        canonical_place(&texts)
-                    },
+                    expression_supported: (strict || untracked_pointer) && !returns_pointer_offset,
+                    returned_place,
                     returned_evaluation: returned_evaluation
                         .as_ref()
                         .map(|(instruction, _)| Box::new(instruction.clone())),

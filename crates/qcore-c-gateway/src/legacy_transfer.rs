@@ -6844,6 +6844,46 @@ pub(super) fn apply_contract_call(
                     report_unsupported_contract(function, line, called, diagnostics);
                     continue;
                 };
+                // A struct destructor contract (`resource_released(p, ...)`)
+                // other than a raw flat allocator (`free` / `flb_free` / etc.)
+                // does not state whether it also frees `p`'s linked fields.
+                // Fail-closed: record `Unsupported` (`Unknown`, never `Safe`)
+                // and withdraw live `field_links` children so `report_leaks`
+                // does not promote unmodeled sub-field custody into a
+                // false-positive `Leak` (`Unsafe`). Raw allocators still
+                // accuse leaked linked fields.
+                let is_raw_flat_free = matches!(
+                    called,
+                    "free" | "flb_free" | "cfl_free" | "mk_mem_free" | "rd_free" | "cio_mem_free"
+                );
+                if !is_raw_flat_free && let Some(pointer) = state.pointers.get(source) {
+                    let mut linked_children = BTreeSet::new();
+                    for &owner in &pointer.targets {
+                        if let Some(fields) = state.field_links.get(&owner) {
+                            for &child in fields.values().flatten() {
+                                if state
+                                    .resources
+                                    .get(&child)
+                                    .is_some_and(|&status| status & LIVE != 0)
+                                {
+                                    linked_children.insert(child);
+                                }
+                            }
+                        }
+                    }
+                    if !linked_children.is_empty() {
+                        diagnostics.insert(LegacyDiagnostic {
+                            function: function.to_owned(),
+                            line,
+                            kind: LegacyDiagnosticKind::Unsupported {
+                                description: format!(
+                                    "release of `{source}` through `{called}` with linked fields; sub-field custody is unmodeled"
+                                ),
+                            },
+                        });
+                        refused_operands::withdraw(state, &linked_children);
+                    }
+                }
                 apply_resource_action(
                     function,
                     line,
