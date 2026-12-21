@@ -205,4 +205,29 @@ insert:
 
 ## Gate
 
-GATE_TABLE_PENDING
+The scoped card gate is `sh private/toolchain/env.sh python3 scripts/gate_scope.py --base ee7b6e8ae`.
+It ran on tip `9e08177eb`, with logs in `private/gate/` (`gate.json`). All 10
+steps passed (`GATE_EXIT=0`).
+
+| step | exit | counts |
+|---|---|---|
+| submodules | 0 | 1 submodule |
+| fmt | 0 | |
+| clippy (Linux, workspace) | 0 | |
+| clippy `qcore-verification` and `quirin-audit-plugin-measure` test targets | 0 | |
+| Lean (proof root changed, so the full `check_lean_audits.py` in the lean slot) | 0 | 712 audits |
+| Python suite | 0 | 938 tests |
+| rust suite (`run_test_binaries.py`, 5 packages and 8 targets) | 0 | 252 units, 3,015 passed, 0 failed, 9 ignored |
+| `reevaluation_probe` | 0 | |
+| `reevaluation_followup` | 0 | |
+
+Also run:
+
+| check | exit | log |
+|---|---|---|
+| Windows-target Clippy (`--target x86_64-pc-windows-msvc -p qcore-audit --all-targets -D warnings`) | 0 | `private/clippy-win.log` |
+| scoped Lean build and audit of the new module (`gate_lean.py`) | 0 | 1 audit, 9 entries |
+| LLP64 fixture scan over the changed files | 0 (0 counted) | |
+| `gen_decision_vectors.py --check` | 0 | 71 vector files |
+| `apply_amendments.py --check` | 0 | |
+| `check_report_hygiene.py` | 0 | |
