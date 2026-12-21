@@ -171,4 +171,21 @@ here.
 
 ## Gate
 
-See the table below, filled in at the gated tip.
+Scoped card gate, `scripts/gate_scope.py --base ee7b6e8ae --out private/gate`
+(never `--full`), at `5fcaac001`. Gate exit 0, 6 steps passed.
+
+| Step | Exit | Counts |
+|---|---:|---|
+| submodules | 0 | 1 |
+| fmt | 0 | |
+| Clippy (`qcore-audit` and `qcore-compiler` test targets) | 0 | |
+| Python suite | 0 | 938 tests |
+| rust-suite (5 selected test targets, including this one) | 0 | 19 passed, 0 failed, 0 ignored |
+| Lean | not planned | no `proof/` change |
+| provider gate | not planned | no `providers/` change |
+
+Windows-target Clippy (`cargo clippy --target x86_64-pc-windows-msvc -p
+qcore-compiler --test r07_signed_literal_routes -- -D warnings`) exits 0. The
+LLP64 fixture scan over the new test file counts 0. `apply_amendments.py
+--check` and `check_report_hygiene.py` pass, and `scripts/r07_row.py` exits 0
+without `--write`.
