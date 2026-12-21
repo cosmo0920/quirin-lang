@@ -1,0 +1,75 @@
+{
+  "cases": {
+    "neighbours/cio_chunk_open": {
+      "contracts": "conf20-neighbours",
+      "contracts_sha256": "fd354b4a41b0a13eb72e8c64cf3014060991c176c6d5ff2c3ead04116bb8beb6",
+      "diagnostics": [
+        "160:unknown_alias: ctx",
+        "161:unknown_alias: st",
+        "170:unsupported: call to uncontracted function `cio_file_open`",
+        "174:unsupported: call to uncontracted function `cio_memfs_open`",
+        "176:unknown_alias: backend",
+        "177:unsupported: call to uncontracted function `mk_list_del`",
+        "178:unsupported: indirect memory access is outside the resource projection",
+        "182:unsupported: indirect memory access is outside the resource projection",
+        "185:unknown_alias: ch",
+        "188:unknown_alias: ch",
+        "190:unknown_alias: ch",
+        "190:unsupported: nullable resource `ch` used by a non-null contract"
+      ],
+      "entry": "flb_input_chunk_create",
+      "rule_citation": null,
+      "source_sha256": "7f446303c831d6dc987fc307e3370ba4b4e20d93ed0f788e6058b564095a9072",
+      "verdict": "Unknown"
+    },
+    "neighbours/flb_input_chunk_create": {
+      "contracts": "conf20-neighbours",
+      "contracts_sha256": "fd354b4a41b0a13eb72e8c64cf3014060991c176c6d5ff2c3ead04116bb8beb6",
+      "diagnostics": [
+        "214:unsupported: call to `cio_chunk_up_force`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (no store into `cio_options.log_cb` in this unit names a function) (callback-member-open)",
+        "259:unsupported: call to `cio_chunk_down`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (no store into `cio_options.log_cb` in this unit names a function) (callback-member-open)"
+      ],
+      "entry": "flb_input_chunk_create",
+      "rule_citation": null,
+      "source_sha256": "7f446303c831d6dc987fc307e3370ba4b4e20d93ed0f788e6058b564095a9072",
+      "verdict": "Unknown"
+    },
+    "production-lists/cio_chunk_open": {
+      "contracts": "conf20-production-lists",
+      "contracts_sha256": "3c4dcae3fb791027aea5ff6d667d651865d03502bf4bb70bac23f22442ae16d6",
+      "diagnostics": [
+        "160:unknown_alias: ctx",
+        "161:unknown_alias: st",
+        "170:unsupported: call to uncontracted function `cio_file_open`",
+        "174:unsupported: call to uncontracted function `cio_memfs_open`",
+        "176:unknown_alias: backend",
+        "178:unsupported: indirect memory access is outside the resource projection",
+        "182:unsupported: indirect memory access is outside the resource projection",
+        "185:unknown_alias: ch",
+        "188:unknown_alias: ch",
+        "190:unknown_alias: ch",
+        "190:unsupported: nullable resource `ch` used by a non-null contract"
+      ],
+      "entry": "flb_input_chunk_create",
+      "rule_citation": null,
+      "source_sha256": "7f446303c831d6dc987fc307e3370ba4b4e20d93ed0f788e6058b564095a9072",
+      "verdict": "Unknown"
+    },
+    "production-lists/flb_input_chunk_create": {
+      "contracts": "conf20-production-lists",
+      "contracts_sha256": "3c4dcae3fb791027aea5ff6d667d651865d03502bf4bb70bac23f22442ae16d6",
+      "diagnostics": [
+        "214:unsupported: call to `cio_chunk_up_force`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (no store into `cio_options.log_cb` in this unit names a function) (callback-member-open)",
+        "257:unsupported: publication by `mk_list_add` of `ic`, which owns linked objects",
+        "259:unsupported: call to `cio_chunk_down`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (no store into `cio_options.log_cb` in this unit names a function) (callback-member-open)",
+        "275:unsupported: transfer of `ic`, which a container holds after its publication"
+      ],
+      "entry": "flb_input_chunk_create",
+      "rule_citation": null,
+      "source_sha256": "7f446303c831d6dc987fc307e3370ba4b4e20d93ed0f788e6058b564095a9072",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "o00_premise_recensus"
+}
