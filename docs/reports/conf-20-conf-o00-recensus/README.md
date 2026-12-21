@@ -251,4 +251,22 @@ this suite fails until the row is re-classed, by design.
 
 ## Gate
 
-GATE_TABLE_PLACEHOLDER
+Scoped card gate at `64695626f` (base `ee7b6e8ae`), through
+`private/toolchain/env.sh`; logs are under this worktree's `private/gate/`.
+
+| Step | Command | Exit | Counts |
+|---|---|---|---|
+| plan | `scripts/gate_scope.py --base ee7b6e8ae` | 0 | 12 rust-suite test targets, lean none, provider gate no |
+| submodules | `git submodule status --recursive` | 0 | 1 submodule |
+| fmt | `cargo fmt --all -- --check` | 0 | - |
+| clippy (5 packages) | `cargo clippy -p <crate> --test <targets> -- -D warnings` | 0 | qcore-audit, qcore-c-gateway, qcore-compiler, qcore-verification, quirin-audit-plugin-measure |
+| python | `python3 -m unittest discover -s scripts/tests` | 0 | 938 tests, 0 skipped |
+| rust-suite | `scripts/run_test_binaries.py --targets <12>` | 0 | 12 units, 71 passed, 0 failed, 0 ignored |
+| gate | `gate_scope.py` | 0 | 9 steps passed |
+| Windows clippy | `cargo clippy -p qcore-c-gateway --test o00_premise_recensus --target x86_64-pc-windows-msvc -- -D warnings` (build slot) | 0 | `private/win-clippy.log` |
+| amendments | `scripts/apply_amendments.py integration-amendments.json --check` | 0 | - |
+| hygiene | `scripts/check_report_hygiene.py` | 0 | - |
+| LLP64 scan | `llp64_fixture_scan.py --stdin` over the test and the JSON | 0 | 0 counted, 0 found (no C fixture added) |
+| lock sync | `scripts/gateway_verdicts.py sync --suite o00_premise_recensus` | 0 | 4 cases written, all `Unknown` |
+
+No Lean step was planned (no `proof/` change), so no Lean audit was run.

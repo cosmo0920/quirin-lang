@@ -2,7 +2,7 @@
  "schema": "quirin-amendments/2",
  "card": "CONF-20",
  "base": "ee7b6e8ae",
- "measured_tip": "ee7b6e8ae",
+ "measured_tip": "64695626f",
  "increment_paragraph": "**O00 premise inventory re-censused (CONF-20).** [CONF-20](../../reports/conf-20-conf-o00-recensus/README.md) discharges CONF-O00-RECENSUS: card O00's 38 constructor-to-caller premises are re-derived at ee7b6e8ae beside O00's frozen premises.json (premises-recensus.json): 15 assumed, 8 checked, 3 modeled, 12 not modeled, with O00-B01, B03, B08 and B10 closed by their cards and B02, B04-B07, B09 and B11 open under named trackers (two new: O00-CHUNK-BACKEND-CONSTRUCTORS, O00-CALLER-SUCCESS-EXIT-RESIDUALS). crates/qcore-c-gateway/tests/o00_premise_recensus.rs holds the record to the tree: rows and tally against O00, 69 cited declarations, clauses, tests, rules, reports and code strings, open trackers, and 63 gateway-site measurements on the O04 byte-verbatim regions under NEIGHBOURS' premise set and with the production intrusive-list declarations, both functions' diagnostic vectors verdict-locked. Under the production list text the caller's publication and return of `ic` refuse (rules 12d and 3), which the borrowed-only fixture proxy does not show. No source, verdict, contract or Lean changed; production was not re-measured.",
  "status_edits": [],
  "ledger": [
