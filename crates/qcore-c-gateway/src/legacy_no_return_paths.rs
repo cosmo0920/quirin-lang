@@ -111,6 +111,7 @@ pub(super) fn called(instruction: &LegacyInstruction, out: &mut Vec<String>) {
         | LegacyInstruction::EscapeIfOwned { .. }
         | LegacyInstruction::ExactFormalReturn { .. }
         | LegacyInstruction::DerivedMemberReturn { .. }
+        | LegacyInstruction::OffsetReturn { .. }
         | LegacyInstruction::BranchOnNull { .. }
         | LegacyInstruction::BranchOnValidity { .. }
         | LegacyInstruction::BranchOnResult { .. }

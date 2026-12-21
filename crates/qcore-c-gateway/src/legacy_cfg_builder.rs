@@ -347,6 +347,7 @@ impl CfgBuilder {
                         **call,
                         LegacyInstruction::ExactFormalReturn { .. }
                             | LegacyInstruction::DerivedMemberReturn { .. }
+                            | LegacyInstruction::OffsetReturn { .. }
                     ) {
                         return self.push((**call).clone(), Vec::new(), *line, true);
                     }
@@ -362,9 +363,7 @@ impl CfgBuilder {
                 }
                 let instruction = if !*expression_supported {
                     LegacyInstruction::Unknown {
-                        description:
-                            "unmodeled call, aggregate or indirect access in return expression"
-                                .to_owned(),
+                        description: super::RETURN_EXPRESSION_REFUSAL.to_owned(),
                         writes: writes.clone(),
                     }
                 } else if let Some(source) = returned_place {

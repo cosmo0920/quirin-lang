@@ -485,6 +485,9 @@ pub(crate) fn admits_descriptor_read(
         // Card CELL-GUARD-RESULT-RANGE-CHECKED: a status witness's test reads
         // no descriptor; never a descriptor read's statement.
         | LegacyInstruction::BranchOnResult { .. }
+        // A `return` read as the `NoOp` it was, or refused: either way it
+        // states nothing about a descriptor on its line.
+        | LegacyInstruction::OffsetReturn { .. }
         | LegacyInstruction::NoOp => false,
     }
 }
