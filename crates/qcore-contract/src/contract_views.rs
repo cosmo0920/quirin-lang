@@ -84,6 +84,8 @@ pub struct ViewDeclaration {
     /// The declaration's own source text.
     #[serde(skip)]
     text: String,
+    #[serde(skip)]
+    platform_scope: qcore_schemas::contract::PlatformScope,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -186,6 +188,33 @@ impl ViewDeclaration {
             is_unsafe: word("unsafe"),
             tokens: declaration.tokens.clone(),
             text: text.to_owned(),
+            platform_scope: qcore_schemas::contract::PlatformScope {
+                platforms: declaration
+                    .platforms
+                    .iter()
+                    .map(|p| match p {
+                        qcore_frontend::frontend::SourcePlatform::Nt => {
+                            qcore_schemas::contract::ContractPlatform::Nt
+                        }
+                        qcore_frontend::frontend::SourcePlatform::Linux => {
+                            qcore_schemas::contract::ContractPlatform::Linux
+                        }
+                        qcore_frontend::frontend::SourcePlatform::Darwin => {
+                            qcore_schemas::contract::ContractPlatform::Darwin
+                        }
+                        qcore_frontend::frontend::SourcePlatform::FreeBsd => {
+                            qcore_schemas::contract::ContractPlatform::FreeBsd
+                        }
+                        qcore_frontend::frontend::SourcePlatform::Lp64 => {
+                            qcore_schemas::contract::ContractPlatform::Lp64
+                        }
+                        qcore_frontend::frontend::SourcePlatform::Llp64 => {
+                            qcore_schemas::contract::ContractPlatform::Llp64
+                        }
+                    })
+                    .collect(),
+                negated: declaration.platform_negated,
+            },
         })
     }
 
@@ -3110,6 +3139,19 @@ fn check_registry_with_sources(
         }
     }
     for pair in pairs.difference(&registered) {
+        let is_platform_specialization = find_declaration(&declarations, &pair.0, &pair.1)
+            .ok()
+            .zip(find_declaration(&declarations, &pair.0, &pair.2).ok())
+            .is_some_and(|(a, b)| {
+                let sa = &a.platform_scope;
+                let sb = &b.platform_scope;
+                (!sa.is_unrestricted() && sb.is_unrestricted())
+                    || (sa.is_unrestricted() && !sb.is_unrestricted())
+                    || (!sa.is_unrestricted() && !sb.is_unrestricted() && !sa.overlaps(sb))
+            });
+        if is_platform_specialization {
+            continue;
+        }
         errors.push(format!(
             "unregistered multi-module declaration: `{}` in {} and {}; add \
              `quant #view_of <module>;` to the view declaration, register a checked relation \

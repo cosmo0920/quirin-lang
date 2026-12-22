@@ -81,7 +81,7 @@ use crate::prepare_json::PyJson;
 /// Usage text of `quirin-audit prepare`.
 pub const USAGE: &str = "usage: quirin-audit prepare [--fluent-bit DIR] [--revision REV] \
 [--output DIR] [--clang PATH] [--clangxx PATH] [--cmake PATH] [--repository DIR] \
-[--build-jobs N] [--link] [--verbose] [--run [--jobs N] [--no-function-linker] [--clear-cache] [--fluent-bit-core | --fb-core | --fluent-bit-plugin | --fb-plugin | --fb-input-plugin | --fb-output-plugin | --fb-filter-plugin | --fb-other-plugin | --fb-windows-plugin] [-- CURRENT-ARGUMENTS...]]
+[--build-jobs N] [--link] [--verbose] [--run [--jobs N] [--no-function-linker] [--clear-cache] [--fluent-bit-core | --fb-core | --fluent-bit-windows-core | --fb-windows-core | --fluent-bit-plugin | --fb-plugin | --fb-input-plugin | --fb-output-plugin | --fb-filter-plugin | --fb-other-plugin | --fb-windows-plugin] [-- CURRENT-ARGUMENTS...]]
        quirin-audit prepare clang-build [--fluent-bit DIR] [--revision REV] [--output DIR] \
 [--clang PATH] [--clangxx PATH] [--cmake PATH] [--repository DIR] [--build-jobs N] [--link] [--verbose]
        quirin-audit prepare monkey --fluent-bit DIR [--output DIR] [--clang PATH] \
@@ -89,6 +89,10 @@ pub const USAGE: &str = "usage: quirin-audit prepare [--fluent-bit DIR] [--revis
 
 /// Fluent Bit core selection wired by `--fluent-bit-core` / `--fb-core`.
 const FLUENT_BIT_CORE_SELECTION: &str = "contract/profiles/fluent-bit/core-throttle-selection.json";
+
+/// Windows Fluent Bit core selection wired by `--fluent-bit-windows-core` / `--fb-windows-core`.
+const FLUENT_BIT_WINDOWS_CORE_SELECTION: &str =
+    "contract/profiles/fluent-bit/core-windows-selection.json";
 
 /// Composed Fluent Bit plugin selection (disjoint union of input, output,
 /// filter, and other plugin selections) wired by `--fluent-bit-plugin` / `--fb-plugin`.
@@ -177,6 +181,7 @@ enum Step {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum CheckerPreset {
     Core,
+    WindowsCore,
     Plugin,
     InputPlugin,
     OutputPlugin,
@@ -189,6 +194,7 @@ impl CheckerPreset {
     fn from_flag(flag: &str) -> Option<Self> {
         match flag {
             "--fluent-bit-core" | "--fb-core" => Some(Self::Core),
+            "--fluent-bit-windows-core" | "--fb-windows-core" => Some(Self::WindowsCore),
             "--fluent-bit-plugin" | "--fb-plugin" => Some(Self::Plugin),
             "--fluent-bit-input-plugin" | "--fb-input-plugin" => Some(Self::InputPlugin),
             "--fluent-bit-output-plugin" | "--fb-output-plugin" => Some(Self::OutputPlugin),
@@ -202,6 +208,7 @@ impl CheckerPreset {
     const fn selection(self) -> &'static str {
         match self {
             Self::Core => FLUENT_BIT_CORE_SELECTION,
+            Self::WindowsCore => FLUENT_BIT_WINDOWS_CORE_SELECTION,
             Self::Plugin => FLUENT_BIT_PLUGIN_SELECTION,
             Self::InputPlugin => FLUENT_BIT_INPUT_PLUGIN_SELECTION,
             Self::OutputPlugin => FLUENT_BIT_OUTPUT_PLUGIN_SELECTION,
@@ -214,6 +221,7 @@ impl CheckerPreset {
     const fn label(self) -> &'static str {
         match self {
             Self::Core => "--fluent-bit-core / --fb-core",
+            Self::WindowsCore => "--fluent-bit-windows-core / --fb-windows-core",
             Self::Plugin => "--fluent-bit-plugin / --fb-plugin",
             Self::InputPlugin => "--fb-input-plugin",
             Self::OutputPlugin => "--fb-output-plugin",
@@ -224,7 +232,7 @@ impl CheckerPreset {
     }
 
     const fn is_plugin(self) -> bool {
-        !matches!(self, Self::Core)
+        !matches!(self, Self::Core | Self::WindowsCore)
     }
 }
 
@@ -2095,6 +2103,11 @@ mod tests {
         for (flag, selection) in [
             ("--fb-core", FLUENT_BIT_CORE_SELECTION),
             ("--fluent-bit-core", FLUENT_BIT_CORE_SELECTION),
+            ("--fb-windows-core", FLUENT_BIT_WINDOWS_CORE_SELECTION),
+            (
+                "--fluent-bit-windows-core",
+                FLUENT_BIT_WINDOWS_CORE_SELECTION,
+            ),
             ("--fb-plugin", FLUENT_BIT_PLUGIN_SELECTION),
             ("--fluent-bit-plugin", FLUENT_BIT_PLUGIN_SELECTION),
             ("--fb-input-plugin", FLUENT_BIT_INPUT_PLUGIN_SELECTION),

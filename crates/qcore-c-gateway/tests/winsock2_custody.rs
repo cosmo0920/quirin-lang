@@ -1,0 +1,241 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! End-to-end Winsock2 LLP64 (`x86_64-pc-windows-msvc`) custody test:
+//! verifies that `libc/socket.qv` (POSIX) and `libc/win32/winsock2.qv`
+//! (`[[quant #platform Windows]]`) coexist in one environment, resolve cleanly
+//! per target triple, recognize `INVALID_SOCKET` (`(SOCKET)(~0)`), certify
+//! balanced `socket`/`send`/`closesocket` flows as `Safe`, and accuse leaks,
+//! double closes, and use-after-`closesocket`.
+
+use std::collections::BTreeMap;
+
+use qcore_c_gateway::c_frontend_identity::CTargetTriple;
+use qcore_c_gateway::legacy_c::{
+    AnalysisStatus, C11TranslationUnit, CCompilerDialect, CFrontendFlag, CPreprocessorOption,
+    LegacyDiagnosticKind, LegacyFunctionScope, UnrestrictedLegacyResult, analyze_unrestricted_c11,
+};
+use qcore_contract::contract_loader::load_resource_contract_sources;
+
+const POSIX_SOCKET_QV: &str =
+    include_str!("../../../providers/quirin-provider-libc/contracts/libc/socket.qv");
+const POSIX_UNISTD_QV: &str =
+    include_str!("../../../providers/quirin-provider-libc/contracts/libc/unistd.qv");
+const WINSOCK2_QV: &str =
+    include_str!("../../../providers/quirin-provider-libc/contracts/libc/win32/winsock2.qv");
+
+const WINSOCK_SOURCE: &str = "
+typedef unsigned __int64 UINT_PTR, *PUINT_PTR; // llp64-scan: allow (explicit LLP64 --target=x86_64-pc-windows-msvc)
+typedef UINT_PTR (__stdcall *LPOFNHOOKPROC)(int);
+typedef UINT_PTR SOCKET;
+#define INVALID_SOCKET (SOCKET)(~0)
+
+__declspec(dllimport) SOCKET __stdcall socket(int af, int type, int protocol);
+__declspec(dllimport) int __stdcall send(SOCKET s, const char *buf, int len, int flags);
+__declspec(dllimport) int __stdcall closesocket(SOCKET s);
+__declspec(dllimport) int __stdcall WSAGetLastError(void);
+
+int balanced_winsock(const char *buf) {
+    SOCKET s = socket(2, 1, 0);
+    if (s == INVALID_SOCKET) {
+        return -1;
+    }
+    send(s, buf, 4, 0);
+    closesocket(s);
+    return 0;
+}
+
+int leaked_winsock(const char *buf) {
+    SOCKET s = socket(2, 1, 0);
+    if (s == INVALID_SOCKET) {
+        return -1;
+    }
+    send(s, buf, 4, 0);
+    return 0;
+}
+
+int use_after_closesocket(const char *buf) {
+    SOCKET s = socket(2, 1, 0);
+    if (s == INVALID_SOCKET) {
+        return -1;
+    }
+    closesocket(s);
+    send(s, buf, 4, 0);
+    return 0;
+}
+
+int double_closesocket(void) {
+    SOCKET s = socket(2, 1, 0);
+    if (s == INVALID_SOCKET) {
+        return -1;
+    }
+    closesocket(s);
+    closesocket(s);
+    return 0;
+}
+
+int wsa_error_check(void) {
+    int err = WSAGetLastError();
+    if (err == 0) {
+        return 0;
+    }
+    return -1;
+}
+";
+
+const POSIX_SOURCE: &str = "
+typedef __SIZE_TYPE__ size_t;
+typedef __PTRDIFF_TYPE__ ssize_t;
+
+int socket(int domain, int type, int protocol);
+ssize_t send(int fd, const void *buf, size_t len, int flags);
+int close(int fd);
+
+int balanced_posix(const char *buf) {
+    int fd = socket(2, 1, 0);
+    if (fd < 0) {
+        return -1;
+    }
+    send(fd, buf, 4, 0);
+    close(fd);
+    return 0;
+}
+";
+
+fn combined_contracts() -> qcore_c_gateway::legacy_c::ResourceContracts {
+    load_resource_contract_sources(&BTreeMap::from([
+        ("libc/socket.qv".to_owned(), POSIX_SOCKET_QV.to_owned()),
+        ("libc/unistd.qv".to_owned(), POSIX_UNISTD_QV.to_owned()),
+        ("libc/win32/winsock2.qv".to_owned(), WINSOCK2_QV.to_owned()),
+    ]))
+    .expect("POSIX + Winsock2 contracts load together without duplicate collision")
+}
+
+fn clang_available() -> bool {
+    qcore_c_gateway::clang_command().is_ok()
+}
+
+fn target_options(triple: &str) -> Vec<CPreprocessorOption> {
+    vec![CPreprocessorOption::FrontendFlag(CFrontendFlag::Target(
+        CTargetTriple::parse(triple).expect("valid target triple"),
+    ))]
+}
+
+#[test]
+fn winsock2_custody_certifies_balanced_and_accuses_glitches() {
+    if !clang_available() {
+        return;
+    }
+    let contracts = combined_contracts();
+    let unit = C11TranslationUnit {
+        source: WINSOCK_SOURCE,
+        dialect: CCompilerDialect::C17,
+        preprocessor_options: target_options("x86_64-pc-windows-msvc"),
+        function_scope: LegacyFunctionScope::MainSourceDefinitions,
+        ..Default::default()
+    };
+    let result = analyze_unrestricted_c11(&unit, "balanced_winsock", &contracts)
+        .expect("Winsock2 unit analyses under LLP64");
+    let summary = match &result {
+        UnrestrictedLegacyResult::Safe(certificate) => &certificate.summary,
+        UnrestrictedLegacyResult::Unsafe(summary) => summary,
+        UnrestrictedLegacyResult::Unknown {
+            partial: Some(summary),
+            ..
+        } => summary,
+        other => panic!("no per-function summary: {other:?}"),
+    };
+
+    assert_eq!(
+        summary.functions["balanced_winsock"].status,
+        AnalysisStatus::Safe,
+        "balanced_winsock must be Safe: {:?}",
+        summary.functions["balanced_winsock"]
+    );
+    assert_eq!(
+        summary.functions["wsa_error_check"].status,
+        AnalysisStatus::Safe,
+        "wsa_error_check must be Safe: {:?}",
+        summary.functions["wsa_error_check"]
+    );
+
+    assert_eq!(
+        summary.functions["leaked_winsock"].status,
+        AnalysisStatus::Unsafe,
+        "leaked_winsock must be Unsafe: {:?}",
+        summary.functions["leaked_winsock"]
+    );
+    assert!(
+        summary.functions["leaked_winsock"]
+            .diagnostics
+            .iter()
+            .any(|d| matches!(d.kind, LegacyDiagnosticKind::Leak { .. })),
+        "leaked_winsock must report Leak: {:?}",
+        summary.functions["leaked_winsock"].diagnostics
+    );
+
+    assert_eq!(
+        summary.functions["use_after_closesocket"].status,
+        AnalysisStatus::Unsafe,
+        "use_after_closesocket must be Unsafe: {:?}",
+        summary.functions["use_after_closesocket"]
+    );
+    assert!(
+        summary.functions["use_after_closesocket"]
+            .diagnostics
+            .iter()
+            .any(|d| matches!(d.kind, LegacyDiagnosticKind::UseAfterClose { .. })),
+        "use_after_closesocket must report UseAfterClose: {:?}",
+        summary.functions["use_after_closesocket"].diagnostics
+    );
+
+    assert_eq!(
+        summary.functions["double_closesocket"].status,
+        AnalysisStatus::Unsafe,
+        "double_closesocket must be Unsafe: {:?}",
+        summary.functions["double_closesocket"]
+    );
+    assert!(
+        summary.functions["double_closesocket"]
+            .diagnostics
+            .iter()
+            .any(|d| matches!(d.kind, LegacyDiagnosticKind::DoubleRelease { .. })),
+        "double_closesocket must report DoubleRelease: {:?}",
+        summary.functions["double_closesocket"].diagnostics
+    );
+}
+
+#[test]
+fn posix_socket_stays_intact_on_linux_when_winsock2_is_loaded() {
+    if !clang_available() {
+        return;
+    }
+    let contracts = combined_contracts();
+    let unit = C11TranslationUnit {
+        source: POSIX_SOURCE,
+        dialect: CCompilerDialect::C17,
+        preprocessor_options: target_options("x86_64-pc-linux-gnu"),
+        function_scope: LegacyFunctionScope::MainSourceDefinitions,
+        ..Default::default()
+    };
+    let result = analyze_unrestricted_c11(&unit, "balanced_posix", &contracts)
+        .expect("POSIX unit analyses under LP64");
+    let UnrestrictedLegacyResult::Safe(certificate) = result else {
+        panic!("balanced_posix must be Safe on LP64 Linux: {result:?}");
+    };
+    assert_eq!(
+        certificate.summary.functions["balanced_posix"].status,
+        AnalysisStatus::Safe
+    );
+}

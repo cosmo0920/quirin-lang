@@ -509,7 +509,7 @@ fn read_manifest(
             ));
         }
         Some(spelling) => {
-            let base_path = base.join(spelling);
+            let base_path = lexical_normalize(&base.join(spelling));
             let bytes = fs::read(&base_path)
                 .map_err(|e| refuse(&origin, format!("{}: {e}", base_path.display())))?;
             Some((
@@ -1342,4 +1342,29 @@ fn refuse_dependency_cycles(
                 .join(", ")
         ),
     ))
+}
+
+/// Lexically normalize a path (removing `.` and collapsing `normal/..`, and
+/// canonicalizing platform separators via `Path::components`) so Windows paths
+/// assembled from JSON `/` spellings and `Path::join` `\` spellings compare
+/// identically when the same manifest is reloaded.
+fn lexical_normalize(path: &Path) -> PathBuf {
+    let mut normalized = PathBuf::new();
+    for component in path.components() {
+        match component {
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir => {
+                if matches!(
+                    normalized.components().next_back(),
+                    Some(std::path::Component::Normal(_))
+                ) {
+                    normalized.pop();
+                } else {
+                    normalized.push(component.as_os_str());
+                }
+            }
+            other => normalized.push(other.as_os_str()),
+        }
+    }
+    normalized
 }

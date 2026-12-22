@@ -1187,6 +1187,11 @@ fn load_resource_contract_sources_strict(
     // Card QUIRIN-AUDIT-CONNECT: the declared contract dependencies of every
     // declaration that states one, pending declarations included.
     let mut contract_dependencies = BTreeMap::new();
+    // Track the platform scope of the first declaration inserted into
+    // `contracts.functions()` so disjoint `[[quant #platform ...]]` overrides
+    // (e.g. Winsock2 on Windows beside POSIX `libc/socket.qv`) can coexist
+    // commutatively while overlapping scopes still refuse fail-closed.
+    let mut function_scopes = BTreeMap::<String, qcore_schemas::contract::PlatformScope>::new();
     for (path, source) in sources {
         reject_retired_premise_directive(path, source)?;
         reject_unresolved_inclusion(path, source)?;
@@ -1207,10 +1212,10 @@ fn load_resource_contract_sources_strict(
         for declaration in parsed.declarations {
             let decl = &declaration.value;
             let context = format!("{path}: {} at byte {}", decl.name, declaration.span.start);
+            let scope = platform_scope_of(decl);
             // Card VERDICT-CONTRACT-DEPENDENCIES: a duplicate check of the
             // loader is not a consultation, so it reads the maps directly.
-            if contracts.functions().contains_key(&decl.name)
-                || pending.contains_key(&decl.name)
+            if pending.contains_key(&decl.name)
                 || contracts.relational().contains_key(&decl.name)
                 || contracts.retaining().contains_key(&decl.name)
                 || contracts.guarded_retaining().contains_key(&decl.name)
@@ -1219,6 +1224,46 @@ fn load_resource_contract_sources_strict(
                     .contains_key(&decl.name)
             {
                 return Ok(Err(context));
+            }
+            if contracts.functions().contains_key(&decl.name) {
+                let existing_scope = function_scopes.get(&decl.name).cloned().unwrap_or_default();
+                let loaded =
+                    load_function_in(decl, &aliases).map_err(|e| format!("{context}: {e}"))?;
+                let is_plain = loaded.ffi.is_none()
+                    && loaded.relational.is_none()
+                    && loaded.owned_unless.is_none()
+                    && loaded.retaining.is_none()
+                    && loaded.review.is_empty();
+                if !is_plain {
+                    return Ok(Err(context));
+                }
+                if scope.is_unrestricted() {
+                    if existing_scope.is_unrestricted() {
+                        return Ok(Err(context));
+                    }
+                    // Promote the earlier platform-scoped declaration into
+                    // `platform_functions` and install this unrestricted
+                    // declaration as the default.
+                    if let Some(prev) = contracts.remove_contract(&decl.name) {
+                        contracts.insert_platform_contract(&decl.name, existing_scope, prev);
+                    }
+                    contracts.insert_contract(&decl.name, loaded.contract);
+                    function_scopes.insert(decl.name.clone(), scope);
+                    continue;
+                }
+                // Incoming declaration is platform-scoped: refuse if its scope
+                // overlaps any existing platform override or a non-default base.
+                let overlaps_existing_override = contracts
+                    .platform_functions()
+                    .get(&decl.name)
+                    .is_some_and(|variants| variants.iter().any(|v| v.scope.overlaps(&scope)));
+                let overlaps_base =
+                    !existing_scope.is_unrestricted() && existing_scope.overlaps(&scope);
+                if overlaps_existing_override || overlaps_base {
+                    return Ok(Err(context));
+                }
+                contracts.insert_platform_contract(&decl.name, scope, loaded.contract);
+                continue;
             }
             let loaded = load_function_in(decl, &aliases).map_err(|e| format!("{context}: {e}"))?;
             if let Some(revision) = loaded.revision {
@@ -1269,6 +1314,7 @@ fn load_resource_contract_sources_strict(
                 contracts.insert_written_on_return(&decl.name, loaded.written);
             } else if loaded.review.is_empty() {
                 contracts.insert_contract(&decl.name, loaded.contract);
+                function_scopes.insert(decl.name.clone(), scope);
                 // Card OUT-PARAM-ON-RETURN-INIT: beside its custody entry.
                 contracts.insert_written_on_return(&decl.name, loaded.written);
             } else {
@@ -1309,10 +1355,33 @@ struct ModuleReading {
     declarations: Vec<DeclarationReading>,
 }
 
+fn platform_scope_of(
+    decl: &qcore_frontend::frontend::SourceDeclaration,
+) -> qcore_schemas::contract::PlatformScope {
+    use qcore_frontend::frontend::SourcePlatform;
+    use qcore_schemas::contract::{ContractPlatform, PlatformScope};
+    PlatformScope {
+        platforms: decl
+            .platforms
+            .iter()
+            .map(|p| match p {
+                SourcePlatform::Nt => ContractPlatform::Nt,
+                SourcePlatform::Linux => ContractPlatform::Linux,
+                SourcePlatform::Darwin => ContractPlatform::Darwin,
+                SourcePlatform::FreeBsd => ContractPlatform::FreeBsd,
+                SourcePlatform::Lp64 => ContractPlatform::Lp64,
+                SourcePlatform::Llp64 => ContractPlatform::Llp64,
+            })
+            .collect(),
+        negated: decl.platform_negated,
+    }
+}
+
 struct DeclarationReading {
     name: String,
     /// `PATH: NAME at byte N`, the prefix of every error about it.
     context: String,
+    scope: qcore_schemas::contract::PlatformScope,
     loaded: Result<LoadedDeclaration, String>,
 }
 
@@ -1336,11 +1405,13 @@ fn read_module(path: &str, source: &str) -> Result<ModuleReading, String> {
     let mut declarations = Vec::new();
     for declaration in parsed.declarations {
         let decl = &declaration.value;
+        let scope = platform_scope_of(decl);
         let loaded = load_function_in(decl, &aliases);
         let failed = loaded.is_err();
         declarations.push(DeclarationReading {
             name: decl.name.clone(),
             context: format!("{path}: {} at byte {}", decl.name, declaration.span.start),
+            scope,
             loaded,
         });
         if failed {
@@ -1476,16 +1547,88 @@ pub fn non_local_exit_callees(
 pub fn declared_abi_signatures(
     sources: &BTreeMap<String, String>,
 ) -> Result<BTreeMap<String, DeclaredAbiSignature>, String> {
-    let mut signatures = BTreeMap::new();
-    each_loaded_declaration(sources, |name, context, loaded| {
-        if signatures
-            .insert(name.to_owned(), loaded.abi.clone())
-            .is_some()
-        {
-            return Err(format!("{context}: duplicate function contract"));
+    declared_abi_signatures_for_target(sources, None)
+}
+
+/// Target-aware variant of [`declared_abi_signatures`]: when a function has a
+/// platform-scoped override (`[[quant #platform ...]]`) matching `target`,
+/// returns that override's declared ABI signature; overlapping scopes still
+/// fail closed as duplicates.
+pub fn declared_abi_signatures_for_target(
+    sources: &BTreeMap<String, String>,
+    target: Option<&str>,
+) -> Result<BTreeMap<String, DeclaredAbiSignature>, String> {
+    use qcore_schemas::contract::PlatformScope;
+    let mut default_abis = BTreeMap::<String, (PlatformScope, DeclaredAbiSignature)>::new();
+    let mut platform_abis = BTreeMap::<String, Vec<(PlatformScope, DeclaredAbiSignature)>>::new();
+    for (path, source) in sources {
+        let reading = module_reading(path, source);
+        let reading = reading.as_ref().as_ref().map_err(Clone::clone)?;
+        for declaration in &reading.declarations {
+            let loaded = declaration
+                .loaded
+                .as_ref()
+                .map_err(|e| format!("{}: {e}", declaration.context))?;
+            let name = &declaration.name;
+            let scope = &declaration.scope;
+            if let Some((existing_scope, _)) = default_abis.get(name) {
+                if scope.is_unrestricted() {
+                    if existing_scope.is_unrestricted() {
+                        return Err(format!(
+                            "{}: duplicate function contract",
+                            declaration.context
+                        ));
+                    }
+                    let (prev_scope, prev_abi) = default_abis.remove(name).unwrap();
+                    platform_abis
+                        .entry(name.clone())
+                        .or_default()
+                        .push((prev_scope, prev_abi));
+                    default_abis.insert(name.clone(), (scope.clone(), loaded.abi.clone()));
+                } else {
+                    let overlaps_override = platform_abis
+                        .get(name)
+                        .is_some_and(|vs| vs.iter().any(|(s, _)| s.overlaps(scope)));
+                    let overlaps_base =
+                        !existing_scope.is_unrestricted() && existing_scope.overlaps(scope);
+                    if overlaps_override || overlaps_base {
+                        return Err(format!(
+                            "{}: duplicate function contract",
+                            declaration.context
+                        ));
+                    }
+                    platform_abis
+                        .entry(name.clone())
+                        .or_default()
+                        .push((scope.clone(), loaded.abi.clone()));
+                }
+            } else {
+                default_abis.insert(name.clone(), (scope.clone(), loaded.abi.clone()));
+            }
         }
-        Ok(())
-    })?;
+    }
+    let mut signatures: BTreeMap<String, DeclaredAbiSignature> = default_abis
+        .into_iter()
+        .map(|(name, (_, abi))| (name, abi))
+        .collect();
+    if let Some(triple) = target {
+        for (name, variants) in platform_abis {
+            let matching: Vec<&DeclaredAbiSignature> = variants
+                .iter()
+                .filter(|(scope, _)| scope.matches_target_triple(triple))
+                .map(|(_, abi)| abi)
+                .collect();
+            match matching.as_slice() {
+                [only] => {
+                    signatures.insert(name, (*only).clone());
+                }
+                [] => {}
+                _ => {
+                    signatures.remove(&name);
+                }
+            }
+        }
+    }
     Ok(signatures)
 }
 
@@ -1505,7 +1648,7 @@ pub fn declared_abi_signatures_of(
 /// Cached variant of [`declared_abi_signatures_of`] returning a shared `Arc`
 /// to avoid re-lexing and re-parsing the entire `.qv` contract corpus on every
 /// call-site ABI check. Bounded thread-local cache keyed by exact source map
-/// equality (100% collision-free, zero semantic change).
+/// equality and active target triple (100% collision-free, zero semantic change).
 pub fn declared_abi_signatures_of_cached(
     contracts: &ResourceContracts,
 ) -> Result<std::sync::Arc<BTreeMap<String, DeclaredAbiSignature>>, String> {
@@ -1514,6 +1657,7 @@ pub fn declared_abi_signatures_of_cached(
 
     type CacheEntry = (
         BTreeMap<String, String>,
+        Option<String>,
         Arc<BTreeMap<String, DeclaredAbiSignature>>,
     );
 
@@ -1525,22 +1669,29 @@ pub fn declared_abi_signatures_of_cached(
     if sources.is_empty() {
         return Ok(Arc::new(BTreeMap::new()));
     }
+    let active_target = contracts.active_target();
     if let Some(hit) = ABI_CACHE.with(|cache| {
         let cache = cache.borrow();
         cache
             .iter()
-            .find(|(cached_sources, _)| cached_sources == sources)
-            .map(|(_, abis)| Arc::clone(abis))
+            .find(|(cached_sources, cached_target, _)| {
+                cached_sources == sources && cached_target.as_deref() == active_target
+            })
+            .map(|(_, _, abis)| Arc::clone(abis))
     }) {
         return Ok(hit);
     }
-    let parsed = Arc::new(declared_abi_signatures(sources)?);
+    let parsed = Arc::new(declared_abi_signatures_for_target(sources, active_target)?);
     ABI_CACHE.with(|cache| {
         let mut cache = cache.borrow_mut();
         if cache.len() >= 4 {
             cache.remove(0);
         }
-        cache.push((sources.clone(), Arc::clone(&parsed)));
+        cache.push((
+            sources.clone(),
+            active_target.map(str::to_owned),
+            Arc::clone(&parsed),
+        ));
     });
     Ok(parsed)
 }
@@ -5444,8 +5595,11 @@ fn kind_agrees(kind: ResourceKind, word: Option<ValidityWord>, ty: &str) -> Resu
             )
         });
     }
-    if kind.is_integer() && ty != "i32" {
-        return Err(format!("a {} position requires `i32`", kind.spelling()));
+    if kind.is_integer() && !matches!(ty, "i32" | "usize" | "isize") {
+        return Err(format!(
+            "a {} position requires `i32`, `usize`, or `isize`",
+            kind.spelling()
+        ));
     }
     if !kind.is_heap() && !kind.is_integer() && !ty.starts_with("ptr<") {
         return Err(format!(
@@ -5591,7 +5745,9 @@ fn predicate_call(source: &str) -> Result<Vec<String>, String> {
 pub fn declaration_hypotheses(
     sources: &BTreeMap<String, String>,
 ) -> Result<BTreeMap<String, qcore_schemas::hypothesis::Graph>, String> {
-    let mut graphs = BTreeMap::new();
+    use qcore_schemas::contract::PlatformScope;
+    let mut graphs = BTreeMap::<String, (PlatformScope, qcore_schemas::hypothesis::Graph)>::new();
+    let mut platform_scopes = BTreeMap::<String, Vec<PlatformScope>>::new();
     // Independent graph replay deliberately bypasses the memoized module
     // readings used by hot-path metadata queries.
     for (path, source) in sources {
@@ -5600,10 +5756,39 @@ pub fn declaration_hypotheses(
             let loaded = declaration
                 .loaded
                 .map_err(|e| format!("{}: {e}", declaration.context))?;
-            if graphs.insert(declaration.name, loaded.hypotheses).is_some() {
-                return Err("hypothesis: duplicate declaration".into());
+            let scope = declaration.scope;
+            if let Some((existing_scope, _)) = graphs.get(&declaration.name) {
+                if scope.is_unrestricted() {
+                    if existing_scope.is_unrestricted() {
+                        return Err("hypothesis: duplicate declaration".into());
+                    }
+                    let (prev_scope, _) = graphs.remove(&declaration.name).unwrap();
+                    platform_scopes
+                        .entry(declaration.name.clone())
+                        .or_default()
+                        .push(prev_scope);
+                    graphs.insert(declaration.name, (scope, loaded.hypotheses));
+                } else {
+                    let overlaps_override = platform_scopes
+                        .get(&declaration.name)
+                        .is_some_and(|vs| vs.iter().any(|s| s.overlaps(&scope)));
+                    let overlaps_base =
+                        !existing_scope.is_unrestricted() && existing_scope.overlaps(&scope);
+                    if overlaps_override || overlaps_base {
+                        return Err("hypothesis: duplicate declaration".into());
+                    }
+                    platform_scopes
+                        .entry(declaration.name)
+                        .or_default()
+                        .push(scope);
+                }
+            } else {
+                graphs.insert(declaration.name, (scope, loaded.hypotheses));
             }
         }
     }
-    Ok(graphs)
+    Ok(graphs
+        .into_iter()
+        .map(|(name, (_, graph))| (name, graph))
+        .collect())
 }

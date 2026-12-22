@@ -122,6 +122,36 @@
       "pinned_at": "2026-12-18T06:47:56Z"
     },
     {
+      "function": "WSACleanup",
+      "module": "libc/win32/winsock2.qv",
+      "contract_sha256": "60646195116bcb56f8a62be6ddc14d71b7f290c91ea216ac3885e24c9fe1aa8f",
+      "pinned_at": "2026-12-22T07:44:47Z"
+    },
+    {
+      "function": "WSAGetLastError",
+      "module": "libc/win32/winsock2.qv",
+      "contract_sha256": "2ecd9696a74f47e9b6d1ddf886e53e77b41892b1212c7dc9160c49a44ea909dc",
+      "pinned_at": "2026-12-22T07:44:47Z"
+    },
+    {
+      "function": "WSAPoll",
+      "module": "libc/win32/winsock2.qv",
+      "contract_sha256": "98b6d13a82a78c93f96b1a5e373e6ed25909e888bee2fc053726f4e3c8f59fc1",
+      "pinned_at": "2026-12-22T07:44:47Z"
+    },
+    {
+      "function": "WSASetLastError",
+      "module": "libc/win32/winsock2.qv",
+      "contract_sha256": "443ce2699e4d619273ae3cbf6fb9ef69cab4507ce37c13bb4b4f9077dc4f60c2",
+      "pinned_at": "2026-12-22T07:44:47Z"
+    },
+    {
+      "function": "WSAStartup",
+      "module": "libc/win32/winsock2.qv",
+      "contract_sha256": "8f872b09bae418a0a31d9816be52d9bc7804cc6df0541225a82d5e18436c295b",
+      "pinned_at": "2026-12-22T07:44:47Z"
+    },
+    {
       "function": "WaitForSingleObject",
       "module": "libc/win32/win32_handles.qv",
       "contract_sha256": "8253523b736c4245676c68df1b6b78fd9ca1f6660201145e5785a4bc0a9eb126",
@@ -165,9 +195,9 @@
     },
     {
       "function": "accept",
-      "module": "libc/socket.qv",
-      "contract_sha256": "d3e93498132e18ca469a29f8bb7168d196f73d596d37bc607bebac1ae7a57bfa",
-      "pinned_at": "2026-12-03T04:20:07Z"
+      "module": "libc/win32/winsock2.qv",
+      "contract_sha256": "eff13274f6e5b4ea5e8c9ad07b628d5d90b1b82ba4e7c130ff3175bbcf3c0415",
+      "pinned_at": "2026-12-22T07:44:47Z"
     },
     {
       "function": "accept4",
@@ -207,9 +237,9 @@
     },
     {
       "function": "bind",
-      "module": "libc/socket.qv",
-      "contract_sha256": "d914ef7089b106eb0096813e8bff851625eee4ce40946f586d2a634eb6272a9c",
-      "pinned_at": "2026-12-03T04:20:07Z"
+      "module": "libc/win32/winsock2.qv",
+      "contract_sha256": "984faf8b29ac448ee5fd483a0146ac5668457be7783ae954487328ec74c43b67",
+      "pinned_at": "2026-12-22T07:44:47Z"
     },
     {
       "function": "bsearch",
@@ -272,6 +302,12 @@
       "pinned_at": "2026-10-25T18:10:00Z"
     },
     {
+      "function": "closesocket",
+      "module": "libc/win32/winsock2.qv",
+      "contract_sha256": "435ff77edbd1140751760135e18e289b6f39b34f9cf010175f750c7d3a450a46",
+      "pinned_at": "2026-12-22T07:44:47Z"
+    },
+    {
       "function": "cnd_broadcast",
       "module": "libc/threads.qv",
       "contract_sha256": "9b5244c5a2d5b83c8072bde01b6361d963f25ee5d79a278bff00afc8776d8edd",
@@ -297,9 +333,9 @@
     },
     {
       "function": "connect",
-      "module": "libc/socket.qv",
-      "contract_sha256": "45a8583022dc14d8f3beafd6da6937a9276ef3c0beca99eb49125976c6e9ed1b",
-      "pinned_at": "2026-12-03T04:20:07Z"
+      "module": "libc/win32/winsock2.qv",
+      "contract_sha256": "3b08884943ef14ff25fd68a09c976dcc15559e09f5bdc5e94ceacb8d52adfcad",
+      "pinned_at": "2026-12-22T07:44:47Z"
     },
     {
       "function": "dlclose",
@@ -483,9 +519,9 @@
     },
     {
       "function": "getpeername",
-      "module": "libc/socket.qv",
-      "contract_sha256": "886a32d461d5b3175a62eeeb65f827ca8b6aca7d4ea0bc0761ac2ddb88a90484",
-      "pinned_at": "2026-10-25T18:10:00Z"
+      "module": "libc/win32/winsock2.qv",
+      "contract_sha256": "fab6bfcdca49c6cc4da4dcfd13f49669285782412777c447b6b2b52b84d1b7a4",
+      "pinned_at": "2026-12-22T07:44:47Z"
     },
     {
       "function": "getpid",
@@ -519,15 +555,15 @@
     },
     {
       "function": "getsockname",
-      "module": "libc/socket.qv",
-      "contract_sha256": "b9db896784e7f80c8d97bb49dcf6b9b974a731df5e375ba50770c601fd7ea97d",
-      "pinned_at": "2026-12-03T04:20:07Z"
+      "module": "libc/win32/winsock2.qv",
+      "contract_sha256": "1b52b62bf3a05f1cca26c923abee960506c5e96f2acfe49b9d775acde73db483",
+      "pinned_at": "2026-12-22T07:44:47Z"
     },
     {
       "function": "getsockopt",
-      "module": "libc/socket.qv",
-      "contract_sha256": "e918f6dbbb7eecff033d173e08380c677aa7250dcbeb0213fc429996e5b84616",
-      "pinned_at": "2026-10-25T18:10:00Z"
+      "module": "libc/win32/winsock2.qv",
+      "contract_sha256": "b8d39c76e7da08869f321f30a7d79a1a23481b8ac59b6e296cbcadeb9818c902",
+      "pinned_at": "2026-12-22T07:44:47Z"
     },
     {
       "function": "gettimeofday",
@@ -554,10 +590,22 @@
       "pinned_at": "2026-12-03T04:06:04Z"
     },
     {
+      "function": "inet_ntop",
+      "module": "libc/win32/winsock2.qv",
+      "contract_sha256": "a30b7572664cd2f67021c06d52b307c1ffa31e96cbb87d49c6101229af81d1ca",
+      "pinned_at": "2026-12-22T07:44:47Z"
+    },
+    {
       "function": "inet_pton",
       "module": "libc/socket.qv",
       "contract_sha256": "885f92288911cd35224e4b67bb67c3058ce75464a927da80f4801fe696330d34",
       "pinned_at": "2026-12-10T10:34:54Z"
+    },
+    {
+      "function": "ioctlsocket",
+      "module": "libc/win32/winsock2.qv",
+      "contract_sha256": "7425cdf21494579af063a6eb9474d71a25a2d90e230f7484a8e8886b5b59c23e",
+      "pinned_at": "2026-12-22T07:44:47Z"
     },
     {
       "function": "isatty",
@@ -573,9 +621,9 @@
     },
     {
       "function": "listen",
-      "module": "libc/socket.qv",
-      "contract_sha256": "3fc18d3b40796f1e8297afa490eda1ec1e11834a0404c5a67747798ee617f739",
-      "pinned_at": "2026-10-25T18:10:00Z"
+      "module": "libc/win32/winsock2.qv",
+      "contract_sha256": "37351ab2497f1cebf3833707e1715a56a6cfe9e82f77ac129c04c296051b6a14",
+      "pinned_at": "2026-12-22T07:44:47Z"
     },
     {
       "function": "localtime_r",
@@ -666,6 +714,12 @@
       "module": "libc/socket.qv",
       "contract_sha256": "b49efadd62efeafd271c408a44311de26a57edf30b081684e84da25d30a5b957",
       "pinned_at": "2026-10-25T18:10:00Z"
+    },
+    {
+      "function": "ntohs",
+      "module": "libc/win32/winsock2.qv",
+      "contract_sha256": "6d65033111b44a2b881667df3068fb625a1ce0847fe53eb086cbab39762741bc",
+      "pinned_at": "2026-12-22T07:44:47Z"
     },
     {
       "function": "open",
@@ -903,15 +957,15 @@
     },
     {
       "function": "recv",
-      "module": "libc/socket.qv",
-      "contract_sha256": "d5b2f4b329eb5c226bfa3be67fa56ac5ea8ea160f157b11bcebcba8816d67220",
-      "pinned_at": "2026-10-25T18:10:00Z"
+      "module": "libc/win32/winsock2.qv",
+      "contract_sha256": "370485ada8062d530d1e51f3887a80c437af33b51238b384dba7fbc145630383",
+      "pinned_at": "2026-12-22T07:44:47Z"
     },
     {
       "function": "recvfrom",
-      "module": "libc/socket.qv",
-      "contract_sha256": "405d80e1c74a5fc58b2cbfae3f1d3f68a13fa7baa895e432a9de96b1b667a8d4",
-      "pinned_at": "2026-12-03T04:20:07Z"
+      "module": "libc/win32/winsock2.qv",
+      "contract_sha256": "1bb7e8952affaf1af7f89987bf81d602bcc9bf4f7add2feafaba5f1769051bf5",
+      "pinned_at": "2026-12-22T07:44:47Z"
     },
     {
       "function": "regcomp",
@@ -951,9 +1005,9 @@
     },
     {
       "function": "send",
-      "module": "libc/socket.qv",
-      "contract_sha256": "038a3b393e8423d54b66b282a8d53459320f7b7876fca96d84ff8b781bb38890",
-      "pinned_at": "2026-10-25T18:10:00Z"
+      "module": "libc/win32/winsock2.qv",
+      "contract_sha256": "3bf54aa35cde019d97deef5221bdfaf04603950f4555dbfb40585d951cd899d0",
+      "pinned_at": "2026-12-22T07:44:47Z"
     },
     {
       "function": "sendfile",
@@ -969,9 +1023,9 @@
     },
     {
       "function": "sendto",
-      "module": "libc/socket.qv",
-      "contract_sha256": "e09764793e4b5d53a53a770bb74121204e41b75fd0d8c9af7dc02fafd36d06be",
-      "pinned_at": "2026-12-03T04:20:07Z"
+      "module": "libc/win32/winsock2.qv",
+      "contract_sha256": "39085da6e02471531dfca122ca53474759b58e03b6a6c68465086c298aa8d070",
+      "pinned_at": "2026-12-22T07:44:47Z"
     },
     {
       "function": "setegid",
@@ -999,15 +1053,15 @@
     },
     {
       "function": "setsockopt",
-      "module": "libc/socket.qv",
-      "contract_sha256": "5d6820ca9e63c6be63a23707ca955439ab2df603dd655b7363e687e3f4ff0fd6",
-      "pinned_at": "2026-10-25T18:10:00Z"
+      "module": "libc/win32/winsock2.qv",
+      "contract_sha256": "242baa7f374261ee0793aaf7f5c683eb0a0dbed98044a05be1d54a8f1ee226dc",
+      "pinned_at": "2026-12-22T07:44:47Z"
     },
     {
       "function": "shutdown",
-      "module": "libc/socket.qv",
-      "contract_sha256": "7ef3cc13f06c8e4f18413fd2f2cd9957e7a2357a913646742ca2dac9db037499",
-      "pinned_at": "2026-11-04T16:14:29Z"
+      "module": "libc/win32/winsock2.qv",
+      "contract_sha256": "2f3f00116cbd9f94686e4536c2244b36fb41996eefc689ea41ac495bb405f64c",
+      "pinned_at": "2026-12-22T07:44:47Z"
     },
     {
       "function": "sigaddset",
@@ -1047,9 +1101,9 @@
     },
     {
       "function": "socket",
-      "module": "libc/socket.qv",
-      "contract_sha256": "e14c95429745ee7ed469e50acbbadf3970f26ec585347c9164b870205a246a15",
-      "pinned_at": "2026-10-25T18:10:00Z"
+      "module": "libc/win32/winsock2.qv",
+      "contract_sha256": "6aea8efbeee65236a350a09daa2def57c2a1cad44362664518671090f50172b5",
+      "pinned_at": "2026-12-22T07:44:47Z"
     },
     {
       "function": "sprintf",

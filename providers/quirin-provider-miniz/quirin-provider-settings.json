@@ -27,7 +27,7 @@
     "name": "quirin-provider-miniz",
     "namespace": "miniz",
     "published": {
-      "miniz/miniz.qv": "f4a012547c3dc71b151827b5fa1959f8b58da5ab6fb51fa026b311792a8b3cf6"
+      "miniz/miniz.qv": "ac335330d5ecc4c95bd346e3daeb79ce3b398b90351af4339030869d2db4b872"
     },
     "resource_view": [
       "miniz/miniz.qv"

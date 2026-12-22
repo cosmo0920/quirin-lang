@@ -3167,6 +3167,29 @@ fn analyze_preprocessed_unrestricted_c11(
     homes: &[CrossUnitHomeEvidence],
 ) -> Result<UnrestrictedLegacyResult, LegacyCError> {
     crate::contract_dependencies::primary_source(&preprocessed_source);
+    let unit_target = request
+        .preprocessor_options
+        .iter()
+        .find_map(|opt| match opt {
+            CPreprocessorOption::FrontendFlag(CFrontendFlag::Target(t)) => {
+                Some(t.spelled().to_owned())
+            }
+            _ => None,
+        })
+        .or_else(|| {
+            crate::clang::ClangIdentity::capture()
+                .ok()
+                .map(|id| id.target().to_owned())
+        });
+    let specialized_contracts;
+    let contracts = if let Some(ref triple) = unit_target
+        && !contracts.platform_functions().is_empty()
+    {
+        specialized_contracts = contracts.specialize_for_target(triple);
+        &specialized_contracts
+    } else {
+        contracts
+    };
     cross_unit::check_imports(&preprocessed_source, contracts, homes).map_err(|reason| {
         LegacyCError::ProductionParserRejected(format!("cross-unit import refused: {reason}"))
     })?;

@@ -992,6 +992,7 @@
         "libc/time.qv",
         "libc/unistd.qv",
         "libc/win32/win32_handles.qv",
+        "libc/win32/winsock2.qv",
         "libc/zero_filled.qv"
       ],
       "published": {
@@ -1017,7 +1018,8 @@
         "libc/threads.qv",
         "libc/time.qv",
         "libc/unistd.qv",
-        "libc/win32/win32_handles.qv"
+        "libc/win32/win32_handles.qv",
+        "libc/win32/winsock2.qv"
       ],
       "bounds_view": [
         "libc/null_deref.qv",

@@ -1134,6 +1134,101 @@ pub struct ResourceContracts {
     /// before.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     written_on_return: BTreeMap<String, Vec<crate::relational_post::WrittenOnReturn>>,
+    /// Platform-scoped contract overrides (`[[quant #platform ...]]`) for
+    /// functions whose C ABI differs across target platforms (e.g., POSIX
+    /// `socket`/`send`/`recv` vs Winsock2 `SOCKET` on Windows). Omitted when
+    /// empty so every environment without platform overrides serializes
+    /// byte-for-byte as before.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    platform_functions: BTreeMap<String, Vec<PlatformScopedContract>>,
+    /// Target triple active on a target-specialized clone produced by
+    /// [`Self::specialize_for_target`]. Omitted when `None`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    active_target: Option<String>,
+}
+
+/// Target platform tag from `[[quant #platform ...]]`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ContractPlatform {
+    Nt,
+    Linux,
+    Darwin,
+    FreeBsd,
+    Lp64,
+    Llp64,
+}
+
+/// Platform scope attached to a `[[quant #platform ...]]` contract declaration.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlatformScope {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub platforms: Vec<ContractPlatform>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub negated: bool,
+}
+
+impl PlatformScope {
+    #[must_use]
+    pub fn is_unrestricted(&self) -> bool {
+        self.platforms.is_empty()
+    }
+
+    /// Whether this scope admits the target described by `triple`.
+    #[must_use]
+    pub fn matches_target_triple(&self, triple: &str) -> bool {
+        if self.platforms.is_empty() {
+            return true;
+        }
+        let lower = triple.to_ascii_lowercase();
+        let is_windows = lower.contains("windows")
+            || lower.contains("win32")
+            || lower.contains("mingw")
+            || lower.contains("msvc");
+        let is_linux = lower.contains("linux");
+        let is_darwin =
+            lower.contains("darwin") || lower.contains("macos") || lower.contains("apple");
+        let is_freebsd = lower.contains("freebsd");
+        let is_64 = lower.starts_with("x86_64")
+            || lower.starts_with("aarch64")
+            || lower.starts_with("arm64")
+            || lower.starts_with("riscv64")
+            || lower.starts_with("powerpc64")
+            || lower.starts_with("s390x");
+        let is_llp64 = is_windows && is_64;
+        let is_lp64 = !is_windows && is_64 && (is_linux || is_darwin || is_freebsd);
+        let any_hit = self.platforms.iter().any(|p| match p {
+            ContractPlatform::Nt => is_windows,
+            ContractPlatform::Linux => is_linux,
+            ContractPlatform::Darwin => is_darwin,
+            ContractPlatform::FreeBsd => is_freebsd,
+            ContractPlatform::Lp64 => is_lp64,
+            ContractPlatform::Llp64 => is_llp64,
+        });
+        if self.negated { !any_hit } else { any_hit }
+    }
+
+    /// Conservative overlap check across the standard 64-bit host targets:
+    /// two platform-scoped declarations overlap if any target admits both.
+    #[must_use]
+    pub fn overlaps(&self, other: &Self) -> bool {
+        const PROBES: [&str; 4] = [
+            "x86_64-pc-linux-gnu",
+            "x86_64-apple-darwin",
+            "x86_64-unknown-freebsd",
+            "x86_64-pc-windows-msvc",
+        ];
+        PROBES
+            .iter()
+            .any(|triple| self.matches_target_triple(triple) && other.matches_target_triple(triple))
+    }
+}
+
+/// A platform-scoped contract variant stored beside the default contract table.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlatformScopedContract {
+    pub scope: PlatformScope,
+    pub contract: ResourceFunctionContract,
 }
 
 /// Card MEASURE-LOOKUP-RECORD-REUSE: the derived `Debug` output, field for
@@ -1195,11 +1290,74 @@ impl std::fmt::Debug for ResourceContracts {
         if !self.written_on_return.is_empty() {
             formatter.field("written_on_return", &self.written_on_return);
         }
+        if !self.platform_functions.is_empty() {
+            formatter.field("platform_functions", &self.platform_functions);
+        }
+        if let Some(target) = &self.active_target {
+            formatter.field("active_target", target);
+        }
         formatter.finish()
     }
 }
 
 impl ResourceContracts {
+    /// Record a platform-scoped contract override (`[[quant #platform ...]]`).
+    pub fn insert_platform_contract(
+        &mut self,
+        name: impl Into<String>,
+        scope: PlatformScope,
+        contract: ResourceFunctionContract,
+    ) {
+        self.platform_functions
+            .entry(name.into())
+            .or_default()
+            .push(PlatformScopedContract { scope, contract });
+    }
+
+    /// Remove a function from the default table (used when promoting an
+    /// earlier platform-scoped entry into `platform_functions`).
+    pub fn remove_contract(&mut self, name: &str) -> Option<ResourceFunctionContract> {
+        self.functions.remove(name)
+    }
+
+    /// Platform-scoped contract overrides keyed by function name.
+    #[must_use]
+    pub fn platform_functions(&self) -> &BTreeMap<String, Vec<PlatformScopedContract>> {
+        &self.platform_functions
+    }
+
+    /// The target triple active on a target-specialized clone, if any.
+    #[must_use]
+    pub fn active_target(&self) -> Option<&str> {
+        self.active_target.as_deref()
+    }
+
+    /// Produce a target-specialized environment for `triple`: every function
+    /// with a unique matching `[[quant #platform ...]]` override replaces its
+    /// default entry; if more than one override matches the same target, the
+    /// function is removed fail-closed.
+    #[must_use]
+    pub fn specialize_for_target(&self, triple: &str) -> Self {
+        let mut copy = self.clone();
+        copy.active_target = Some(triple.to_owned());
+        for (name, variants) in &self.platform_functions {
+            let matching: Vec<&PlatformScopedContract> = variants
+                .iter()
+                .filter(|variant| variant.scope.matches_target_triple(triple))
+                .collect();
+            match matching.as_slice() {
+                [only] => {
+                    copy.functions.insert(name.clone(), only.contract.clone());
+                }
+                [] => {}
+                _ => {
+                    // Fail-closed on ambiguous platform matches.
+                    copy.functions.remove(name);
+                }
+            }
+        }
+        copy
+    }
     /// Card MEASURE-LOOKUP-RECORD-REUSE: a copy of this environment with a
     /// fresh lookup recorder, which records every read of the copy and of
     /// its clones; the copy answers every read exactly as this one does.
@@ -1368,6 +1526,8 @@ impl ResourceContracts {
             keep_or_deliver: BTreeMap::new(),
             owned_unless: BTreeMap::new(),
             written_on_return: BTreeMap::new(),
+            platform_functions: BTreeMap::new(),
+            active_target: None,
         }
     }
 

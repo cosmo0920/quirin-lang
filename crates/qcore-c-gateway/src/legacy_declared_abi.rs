@@ -950,6 +950,12 @@ fn read_typedefs(texts: &[&str]) -> BTreeMap<String, TypedefTarget> {
                 entry.push(resolved);
             }
         };
+        if let Some(multi) = read_multi_typedef_declarators(slice) {
+            for (name, resolved) in multi {
+                record(name, resolved);
+            }
+            continue;
+        }
         match read_typedef_declarator(slice) {
             Some((name, resolved)) if resolved != TypedefTarget::Unresolved => {
                 record(name, resolved);
@@ -1329,6 +1335,56 @@ fn read_typedef_declarator<'a>(slice: &[&'a str]) -> Option<(&'a str, TypedefTar
     Some((last, resolved))
 }
 
+/// Simple comma-separated multi-declarator typedefs such as Windows SDK
+/// `typedef unsigned __int64 UINT_PTR, *PUINT_PTR;` or
+/// `typedef unsigned long DWORD, *PDWORD, *LPDWORD;`.
+///
+/// Only flat declarator lists (no `(`, `)`, `[`, `]`, `{`, `}`) where every
+/// trailing declarator is `[*...] NAME` are admitted; any other shape returns
+/// `None` so the caller's fail-closed `unread_typedef_names` path records every
+/// declared name as unreadable.
+fn read_multi_typedef_declarators<'a>(slice: &[&'a str]) -> Option<Vec<(&'a str, TypedefTarget)>> {
+    if !slice.contains(&",")
+        || slice
+            .iter()
+            .any(|text| matches!(*text, "(" | ")" | "[" | "]" | "{" | "}"))
+    {
+        return None;
+    }
+    let mut parts = slice.split(|text| *text == ",");
+    let first = parts.next()?;
+    let first_name = first.last().copied().filter(|last| is_c_identifier(last))?;
+    let first_body = &first[..first.len() - 1];
+    let first_stars = first_body.iter().rev().take_while(|t| **t == "*").count();
+    let specifiers_slice = &first_body[..first_body.len() - first_stars];
+    if specifiers_slice.is_empty() || specifiers_slice.contains(&"*") {
+        return None;
+    }
+    let specifiers: Vec<String> = specifiers_slice.iter().map(|t| (*t).to_owned()).collect();
+    let mut results = vec![(
+        first_name,
+        TypedefTarget::Declarator {
+            specifiers: specifiers.clone(),
+            stars: first_stars,
+        },
+    )];
+    for part in parts {
+        let name = part.last().copied().filter(|last| is_c_identifier(last))?;
+        let prefix = &part[..part.len() - 1];
+        if !prefix.iter().all(|t| *t == "*") {
+            return None;
+        }
+        results.push((
+            name,
+            TypedefTarget::Declarator {
+                specifiers: specifiers.clone(),
+                stars: prefix.len(),
+            },
+        ));
+    }
+    Some(results)
+}
+
 /// `typedef RET (*NAME)(PARAMETERS)` — nothing else.
 ///
 /// Only a single pointer level is committed to. A `typedef RET (**NAME)(…)`,
@@ -1345,8 +1401,11 @@ fn read_function_pointer_typedef<'a>(slice: &[&'a str]) -> Option<(&'a str, Type
         return None;
     }
     let declarator_open = matching_open(slice, declarator_close)?;
-    let ["*", name] = &slice[declarator_open + 1..declarator_close] else {
-        return None;
+    let name = match &slice[declarator_open + 1..declarator_close] {
+        ["*", name]
+        | ["__cdecl" | "__stdcall" | "__fastcall", "*", name]
+        | ["*", "__cdecl" | "__stdcall" | "__fastcall", name] => *name,
+        _ => return None,
     };
     if !is_c_identifier(name) {
         return None;

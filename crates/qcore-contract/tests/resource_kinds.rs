@@ -215,7 +215,7 @@ fn every_other_placement_rejects_the_module() {
                  ensures normal resource_kind(p, descriptor);\n    \
                  ensures normal resource_return_none();\n",
             ),
-            "a descriptor position requires `i32`",
+            "a descriptor position requires `i32`, `usize`, or `isize`",
         ),
         (
             "a descriptor on a wider integer",
@@ -225,7 +225,7 @@ fn every_other_placement_rejects_the_module() {
                  ensures normal resource_kind(fd, descriptor);\n    \
                  ensures normal resource_return_none();\n",
             ),
-            "a descriptor position requires `i32`",
+            "a descriptor position requires `i32`, `usize`, or `isize`",
         ),
         (
             "a stream on an integer",

@@ -545,15 +545,19 @@ impl Comparison {
     }
 }
 
-/// The literal a validity test compares against: `0` or `-1`, possibly in
-/// matched parentheses and/or behind a scalar typedef cast (e.g.
-/// `((flb_sockfd_t) -1)` from `FLB_INVALID_SOCKET`). Every other spelling is
-/// not a validity test.
+/// The literal a validity test compares against: `0`, `-1`, or `~0` (Winsock2
+/// `INVALID_SOCKET` = `(SOCKET)(~0)`), possibly in matched parentheses and/or
+/// behind a scalar typedef cast (e.g. `((flb_sockfd_t) -1)` from
+/// `FLB_INVALID_SOCKET` or `((SOCKET)(~0))` from `INVALID_SOCKET`). Every other
+/// spelling is not a validity test.
 fn sentinel_literal(tokens: &[&str]) -> Option<i8> {
     let stripped = strip_parentheses(tokens);
     match stripped {
         ["0"] => Some(0),
         ["-", "1"] => Some(-1),
+        ["~", zero] if matches!(*zero, "0" | "0u" | "0U" | "0ul" | "0UL" | "0ull" | "0ULL") => {
+            Some(-1)
+        }
         ["(", ..] => {
             let close = stripped.iter().position(|t| *t == ")")?;
             let ty = &stripped[1..close];
