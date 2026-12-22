@@ -950,6 +950,12 @@ fn read_typedefs(texts: &[&str]) -> BTreeMap<String, TypedefTarget> {
                 entry.push(resolved);
             }
         };
+        if let Some(multi) = read_aggregate_typedefs(slice) {
+            for (name, resolved) in multi {
+                record(name, resolved);
+            }
+            continue;
+        }
         if let Some(multi) = read_multi_typedef_declarators(slice) {
             for (name, resolved) in multi {
                 record(name, resolved);
@@ -1468,6 +1474,47 @@ fn read_function_typedef<'a>(mut slice: &[&'a str]) -> Option<(&'a str, TypedefT
 /// composes with a separate `typedef struct TAG TAG;` instead of colliding with
 /// it. An untagged one has no specifier spelling and is recorded as
 /// [`TypedefTarget::Aggregate`].
+/// Multi-declarator aggregate typedefs such as Windows SDK
+/// `typedef struct addrinfo { ... } ADDRINFOA, *PADDRINFOA;` or
+/// `typedef struct pollfd { ... } WSAPOLLFD, *PWSAPOLLFD, *LPWSAPOLLFD;`.
+fn read_aggregate_typedefs<'a>(slice: &[&'a str]) -> Option<Vec<(&'a str, TypedefTarget)>> {
+    let kind = *slice.first()?;
+    if !matches!(kind, "struct" | "union" | "enum") {
+        return None;
+    }
+    let (tag, brace) = match (slice.get(1), slice.get(2)) {
+        (Some(tag), Some(&"{")) if is_c_identifier(tag) => (*tag, 2),
+        _ => return None,
+    };
+    let close = matching_close(slice, brace)?;
+    let rest = &slice[close + 1..];
+    if !rest.contains(&",")
+        || rest
+            .iter()
+            .any(|text| matches!(*text, "(" | ")" | "[" | "]" | "{" | "}"))
+    {
+        return None;
+    }
+    let mut results = Vec::new();
+    for part in rest.split(|text| *text == ",") {
+        let stars = part.iter().take_while(|text| **text == "*").count();
+        let [name] = &part[stars..] else {
+            return None;
+        };
+        if !is_c_identifier(name) {
+            return None;
+        }
+        results.push((
+            *name,
+            TypedefTarget::Declarator {
+                specifiers: vec![kind.to_owned(), tag.to_owned()],
+                stars,
+            },
+        ));
+    }
+    (!results.is_empty()).then_some(results)
+}
+
 fn read_aggregate_typedef<'a>(slice: &[&'a str]) -> Option<(&'a str, TypedefTarget)> {
     let kind = *slice.first()?;
     if !matches!(kind, "struct" | "union" | "enum") {
@@ -2279,9 +2326,17 @@ fn resolve_typedef(
     {
         match resolve_typedef(inner, typedefs, depth + 1) {
             Some(TypedefTarget::Declarator {
-                specifiers: deeper,
+                specifiers: mut deeper,
                 stars: deeper_stars,
             }) => {
+                // Preserve pointee `const` across scalar typedef aliases such as
+                // Windows SDK `typedef char CHAR; typedef const CHAR *PCSTR;`.
+                if deeper_stars == 0
+                    && specifiers.iter().any(|word| word == "const")
+                    && !deeper.iter().any(|word| word == "const")
+                {
+                    deeper.insert(0, "const".to_owned());
+                }
                 return Some(TypedefTarget::Declarator {
                     specifiers: deeper,
                     stars: deeper_stars + stars,

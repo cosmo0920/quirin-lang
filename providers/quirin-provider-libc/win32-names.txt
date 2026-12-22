@@ -30,6 +30,8 @@ WSASetLastError
 WSAStartup
 WaitForSingleObject
 WideCharToMultiByte
+_errno
+_snprintf
 closesocket
 inet_ntop
 ioctlsocket

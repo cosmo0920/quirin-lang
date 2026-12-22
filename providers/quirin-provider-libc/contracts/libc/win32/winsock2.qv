@@ -316,3 +316,23 @@ contract {
     ensures normal resource_borrowed(size);
     ensures normal resource_return_none();
 };
+
+[[quant #platform Windows]]
+extern fn _errno() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_return_none();
+};
+
+[[quant #platform Windows]]
+extern fn _snprintf(buf: ptr<mut, u8>, count: usize, format: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_borrowed(format);
+    ensures normal resource_variadic_borrowed_tail();
+    ensures normal resource_return_none();
+};

@@ -1653,6 +1653,57 @@
       "premises": {},
       "sha256": "a08d45b8f1bf7b376b94223ee39aceaef8786594a1bc09602a2cf9dc5d5be94a"
     },
+    "monkey/win32_evutil.qv": {
+      "clause_count": 10,
+      "declaration_count": 3,
+      "declarations": [
+        {
+          "clauses": 4,
+          "name": "evutil_closesocket",
+          "resource_mode": {
+            "parameter_kinds": {
+              "0": "descriptor"
+            },
+            "parameters": [
+              {
+                "released": {
+                  "nullable": false
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "evutil_make_socket_nonblocking",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "evutil_socket_geterror",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "69c2a24597404ad701debb89a3657a149ddd2338e9b45db216e66f18f41d1beb"
+    },
     "monkey/wrapper_paths.qv": {
       "clause_count": 72,
       "declaration_count": 15,
@@ -1766,7 +1817,8 @@
     "monkey/scalar_observation.qv",
     "monkey/server_core.qv",
     "monkey/string.qv",
-    "monkey/vhost_set.qv"
+    "monkey/vhost_set.qv",
+    "monkey/win32_evutil.qv"
   ],
   "schema_version": 2
 }

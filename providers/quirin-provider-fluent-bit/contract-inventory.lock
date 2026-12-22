@@ -11126,6 +11126,132 @@
       "premise_bindings": [],
       "premises": {},
       "sha256": "9fae0062d26fbc045e9a49524f31f762ee131d80b1efd61a5474a334783c2d49"
+    },
+    "fluent_bit/win32_net_pipe.qv": {
+      "clause_count": 37,
+      "declaration_count": 8,
+      "declarations": [
+        {
+          "clauses": 5,
+          "name": "flb_wsa_get_last_error_print",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_pipe_close",
+          "resource_mode": {
+            "parameter_kinds": {
+              "0": "descriptor"
+            },
+            "parameters": [
+              {
+                "released": {
+                  "nullable": false
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_pipe_set_nonblocking",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_net_socket_nonblocking",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_net_socket_set_rcvtimeout",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 8,
+          "name": "flb_net_socket_address_info",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_net_accept",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            },
+            "result_kind": "descriptor"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "flb_net_udp_connect",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            },
+            "result_kind": "descriptor"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "bfea84e32db0a73a9970dab3c0e40f5130bd637ddbe77ad6c90f0561c3664003"
     }
   },
   "outer_view": [
@@ -11236,7 +11362,8 @@
     "fluent_bit/unicode/unicode_conv.qv",
     "fluent_bit/unicode/unicode_file_fstore_ha.qv",
     "fluent_bit/unicode_file_fstore_ha.qv",
-    "fluent_bit/wasm.qv"
+    "fluent_bit/wasm.qv",
+    "fluent_bit/win32_net_pipe.qv"
   ],
   "schema_version": 2
 }

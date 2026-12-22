@@ -3210,8 +3210,8 @@
       "sha256": "430ece2fd1f426cbf3d94ab6f744a24eaf898e88cbbf1068e90e204372f923e3"
     },
     "libc/win32/winsock2.qv": {
-      "clause_count": 139,
-      "declaration_count": 23,
+      "clause_count": 149,
+      "declaration_count": 25,
       "declarations": [
         {
           "clauses": 7,
@@ -3524,13 +3524,35 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "_errno",
+          "resource_mode": {
+            "parameters": [],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 7,
+          "name": "_snprintf",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "00f8d8042d1d9f9fb539b38578b2ea07643ead20458de37cc011797ab7cd7e00"
+      "sha256": "53b05547a4e9ea8c9a6cd04f1c087a9be69a2a90bc492193a337ba58997ca4dc"
     },
     "libc/zero_filled.qv": {
       "clause_count": 2,

@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Windows (`_WIN32`, LLP64) Fluent Bit networking and pipe helper contracts,
+// where `flb_sockfd_t` and `flb_pipefd_t` are `evutil_socket_t` (`intptr_t` =
+// `isize`) and `unsigned long` is `u32`.
+//
+// Each declaration carries `[[quant #platform Windows]]` so non-Windows targets
+// keep the existing LP64 `i32`/`u64` declarations in `file_net_socket.qv`,
+// `downstream_conn_net_accept.qv`, `ingest_filter_task_sqldb.qv`, and
+// `pipe_event_channel.qv` unchanged.
+
+[[quant #platform Windows]]
+extern fn flb_wsa_get_last_error_print(errnum: i32, file: ptr<const, u8>, line: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(errnum);
+    ensures normal resource_borrowed(file);
+    ensures normal resource_borrowed(line);
+    ensures normal resource_return_none();
+};
+
+[[quant #platform Windows]]
+extern fn flb_pipe_close(fd: isize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(fd, valid);
+    ensures normal resource_kind(fd, descriptor);
+    ensures normal resource_return_none();
+};
+
+[[quant #platform Windows]]
+extern fn flb_pipe_set_nonblocking(fd: isize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_return_none();
+};
+
+[[quant #platform Windows]]
+extern fn flb_net_socket_nonblocking(fd: isize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_return_none();
+};
+
+[[quant #platform Windows]]
+extern fn flb_net_socket_set_rcvtimeout(fd: isize, timeout_in_seconds: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(timeout_in_seconds);
+    ensures normal resource_return_none();
+};
+
+[[quant #platform Windows]]
+extern fn flb_net_socket_address_info(
+    fd: isize,
+    address: ptr<mut, u8>,
+    port_output_buffer: ptr<mut, u8>,
+    str_output_buffer: ptr<mut, u8>,
+    str_output_buffer_size: i32,
+    str_output_data_size: ptr<mut, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(address);
+    ensures normal resource_borrowed(port_output_buffer);
+    ensures normal resource_borrowed(str_output_buffer);
+    ensures normal resource_borrowed(str_output_buffer_size);
+    ensures normal resource_borrowed(str_output_data_size);
+    ensures normal resource_return_none();
+};
+
+[[quant #platform Windows]]
+extern fn flb_net_accept(server_fd: isize) -> isize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(server_fd);
+    ensures normal resource_return_owned(sentinel);
+    ensures normal resource_return_kind(descriptor);
+};
+
+[[quant #platform Windows]]
+extern fn flb_net_udp_connect(
+    host: ptr<const, u8>,
+    port: u32,
+    source_addr: ptr<mut, u8>
+) -> isize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(host);
+    ensures normal resource_borrowed(port);
+    ensures normal resource_borrowed(source_addr);
+    ensures normal resource_return_owned(sentinel);
+    ensures normal resource_return_kind(descriptor);
+};

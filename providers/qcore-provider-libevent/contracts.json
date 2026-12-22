@@ -23,6 +23,7 @@
     "contracts/monkey/wait_failure_policy.qv": "26f45d80a0e930bc44b9b308182a74f98b3709f1b28ed0c894a61e91073c8633",
     "contracts/monkey/wait_identity_policy.qv": "52dadbe99576d93282c4bbf4b29583a35360d91ff9f8f82564999bbaf5fbf115",
     "contracts/monkey/wait_source_policy.qv": "a08d45b8f1bf7b376b94223ee39aceaef8786594a1bc09602a2cf9dc5d5be94a",
+    "contracts/monkey/win32_evutil.qv": "69c2a24597404ad701debb89a3657a149ddd2338e9b45db216e66f18f41d1beb",
     "contracts/monkey/wrapper_paths.qv": "7f4aedfc8d0b6d26a29935ac6297ea295150b4229e6d6248eac6d0193c63162b"
   },
   "includes": {

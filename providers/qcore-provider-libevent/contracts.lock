@@ -10,7 +10,7 @@
       "function": "MK_EVENT_NEW",
       "module": "monkey/scalar_observation.qv",
       "contract_sha256": "02b7a311ef042c3ca2bb07a3fe5f3e79306868934dd7a5af2a339408a3f586e8",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -33,6 +33,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -50,7 +54,7 @@
       "function": "_mk_event_add",
       "module": "monkey/server_core.qv",
       "contract_sha256": "1029d65b4bf89c38341fbf92ac9f4c7920546aa5a8d59b9132cee409480c2999",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -65,6 +69,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -106,7 +114,7 @@
       "function": "_mk_event_channel_create",
       "module": "monkey/server_core.qv",
       "contract_sha256": "d6d6de0691577a9f2248bda23209336be32ca0678276d3e67a8d38ee9b23fd55",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -121,6 +129,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -162,7 +174,7 @@
       "function": "_mk_event_channel_destroy",
       "module": "monkey/server_core.qv",
       "contract_sha256": "0f0c090a0a0a09116795c34ff0f277e85bcc03ffaa3e25b3e26e3f3b12be4109",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -177,6 +189,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -218,7 +234,7 @@
       "function": "_mk_event_del",
       "module": "monkey/server_core.qv",
       "contract_sha256": "a910ba3b3f750bd61adc3908a20cec8d6d348ff9c2ae1345b033e62b72caa0ad",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -233,6 +249,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -274,7 +294,7 @@
       "function": "_mk_event_inject",
       "module": "monkey/server_core.qv",
       "contract_sha256": "70f9c8f69b5122656ef1514f813095ca4e8249d360c63f7864183ab8f7e9873a",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -289,6 +309,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -330,7 +354,7 @@
       "function": "_mk_event_loop_create",
       "module": "monkey/server_core.qv",
       "contract_sha256": "47c69fa5d79a7c8551f295e41de60e4c15c1d40af56add5f0a2e77200c74a5eb",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -345,6 +369,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -386,7 +414,7 @@
       "function": "_mk_event_loop_destroy",
       "module": "monkey/server_core.qv",
       "contract_sha256": "0feefa7299283e5642623f0cbfcf4ba39678e415fdb58e4459268dc35779170a",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -401,6 +429,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -442,7 +474,7 @@
       "function": "_mk_event_timeout_create",
       "module": "monkey/server_core.qv",
       "contract_sha256": "ba3ae808a26d4fb45f6303de9d630ea362f8189a21962108ed2c9955c8b559b2",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -457,6 +489,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -504,7 +540,7 @@
       "function": "_mk_event_timeout_destroy",
       "module": "monkey/server_core.qv",
       "contract_sha256": "a37c7b1be5c270448d2215d091f4cfdb0f7b64d9093993d8b00e75823d011bc0",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -519,6 +555,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -560,7 +600,7 @@
       "function": "_mk_event_wait_2",
       "module": "monkey/server_core.qv",
       "contract_sha256": "c15f5fe6f1054375a3f3a154a54a78e6cf26edea16ec0776521cfe73577a69dc",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -575,6 +615,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -616,7 +660,7 @@
       "function": "_mk_string_search",
       "module": "monkey/scalar_observation.qv",
       "contract_sha256": "cd5674f1153f26704a4091a26dba7bedeffc43399ea31309a5993932aed22844",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -639,6 +683,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -656,7 +704,7 @@
       "function": "event_base_get_features",
       "module": "monkey/scalar_observation.qv",
       "contract_sha256": "310fa234b79e708ce7ac225ef5c0cf1e46a614fbfab342d43c22185c18cf9ca8",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -679,6 +727,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -722,7 +774,7 @@
       "function": "event_get_struct_event_size",
       "module": "monkey/scalar_observation.qv",
       "contract_sha256": "0d50d2726f380d35bc0e89761fb2120abf1538316507ae6bbd0142f0ade69cd9",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -745,6 +797,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -788,7 +844,7 @@
       "function": "event_get_version_number",
       "module": "monkey/scalar_observation.qv",
       "contract_sha256": "8971b73e495e3a98b807077ee758e660c3b18b1acf4b15b29b668981a0c060d5",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -811,6 +867,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -851,10 +911,97 @@
       ]
     },
     {
+      "function": "evutil_closesocket",
+      "module": "monkey/win32_evutil.qv",
+      "contract_sha256": "28a125b36589b4f305a21bdb76ffd35281865fa1ed2b03a7c35a337ad7e27c44",
+      "pinned_at": "2026-12-22T08:34:51Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/monkey/mk_core/deps/libevent/evutil.c",
+              "kind": "definition",
+              "declaration_sha256": "4519202345947cc620ad1439ebfe35ae2620d736eb5d1f1d2281d9d04d33fe9c",
+              "body_sha256": "32b5c87f0a345a0cae896f35683163bccc32838ee2b83aead306ebd036704c92"
+            },
+            {
+              "path": "lib/monkey/mk_core/deps/libevent/include/event2/util.h",
+              "kind": "declaration",
+              "declaration_sha256": "d43f17ded66770a9a1ae56f7c30844b6ed49e73704749eceb6ba46f757e73675"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "evutil_make_socket_nonblocking",
+      "module": "monkey/win32_evutil.qv",
+      "contract_sha256": "6ff244e21f37e0dd7c1051d9079559afcb8437a48d752402424fb591e1e1d817",
+      "pinned_at": "2026-12-22T08:34:51Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/monkey/mk_core/deps/libevent/evutil.c",
+              "kind": "definition",
+              "declaration_sha256": "5a6b5e314bd2742c8a869603d9d2d108b0680f99bbf0eea6af0b8811c063d0a4",
+              "body_sha256": "66fb6960ba09c315be4c38e96a39c948a2d8f4afad8071ae44347acc8c29b5c5"
+            },
+            {
+              "path": "lib/monkey/mk_core/deps/libevent/include/event2/util.h",
+              "kind": "declaration",
+              "declaration_sha256": "2a97c2fa844beb68a4733a9811c74bf7d975c69057e5016cee8317805c88e8a1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "evutil_socket_geterror",
+      "module": "monkey/win32_evutil.qv",
+      "contract_sha256": "61bae1cacf31d609bd98727e698348e27b1161d736c39e97d90372b7464ba4db",
+      "pinned_at": "2026-12-22T08:34:51Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/monkey/mk_core/deps/libevent/evutil.c",
+              "kind": "definition",
+              "declaration_sha256": "be467ecd94671ea50cdfcb82f92005d1902fe61f834b59bfb9afe70b3ceb2fd5",
+              "body_sha256": "907e18825fec9c6bd53f565c60b165b47ed4e18b5f11dc05ad3563786a8431e9"
+            },
+            {
+              "path": "lib/monkey/mk_core/deps/libevent/include/event2/util.h",
+              "kind": "declaration",
+              "declaration_sha256": "076c8cff48c27bb17295e33f825fb0dfcb8e512421374644d842633b3dbaf159"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "mk_event_add",
       "module": "monkey/event_loop.qv",
       "contract_sha256": "9abfe3729e91feb08b851445e0e83e14bc3cfa5e2466a2ddfb00a1ea48cac3e2",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -881,6 +1028,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -903,7 +1054,7 @@
       "function": "mk_event_channel_create",
       "module": "monkey/event_loop.qv",
       "contract_sha256": "c35a1f29a20f705a826a780d35e24aee345953cb4968a4394226ed2ff4783351",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -930,6 +1081,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -952,7 +1107,7 @@
       "function": "mk_event_channel_destroy",
       "module": "monkey/event_loop.qv",
       "contract_sha256": "de1f6937f825d59e04f7442c16b1ed5b7f2c8f124f1cf2a1fcff208bd6b04d58",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -979,6 +1134,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -1001,7 +1160,7 @@
       "function": "mk_event_del",
       "module": "monkey/event_loop.qv",
       "contract_sha256": "96daa6f2ccb2e6ca5972d15ad3b78ca7bb28bd70297b625079916b8f84a945af",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1028,6 +1187,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -1050,7 +1213,7 @@
       "function": "mk_event_loop_create",
       "module": "monkey/event_loop.qv",
       "contract_sha256": "6060d7c3beff934866328944e660de729c6c2442d15cabf860fdc7fc30226887",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1077,6 +1240,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -1099,7 +1266,7 @@
       "function": "mk_event_loop_destroy",
       "module": "monkey/event_loop.qv",
       "contract_sha256": "58738af2b603efd9fe4bbf149d69726ffe3d5d3c34310a6e34b34d74c07697d4",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1126,6 +1293,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -1148,7 +1319,7 @@
       "function": "mk_event_timeout_create",
       "module": "monkey/event_loop.qv",
       "contract_sha256": "0e4a15cd3886ef6234c7d18cf51b3f2c5fa294dcce07cc2b7a1540cf89413c2b",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1175,6 +1346,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -1197,7 +1372,7 @@
       "function": "mk_event_timeout_destroy",
       "module": "monkey/event_loop.qv",
       "contract_sha256": "aca7371798ba77050657522ff8d7ac8c8d6a0bbe5afd9839e82909be67d8169f",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1224,6 +1399,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -1246,7 +1425,7 @@
       "function": "mk_event_timeout_disable",
       "module": "monkey/event_loop.qv",
       "contract_sha256": "63b15a48345013857697af078f519cf8b856ea5e4f84dbd19ebcf56acd64249a",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1273,6 +1452,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -1295,7 +1478,7 @@
       "function": "mk_event_wait",
       "module": "monkey/event_loop.qv",
       "contract_sha256": "71ff6949f549c0ca1eb99bf1dea5dff5724c6d105f6eb64635b089cd74af05f4",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1322,6 +1505,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -1344,7 +1531,7 @@
       "function": "mk_fifo_destroy",
       "module": "monkey/server_core.qv",
       "contract_sha256": "f28c811cfea5d54b74de942dbb2656c74b0168c4d652312aeecbc127001b33cd",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1359,6 +1546,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -1381,7 +1572,7 @@
       "function": "mk_fifo_queue_destroy",
       "module": "monkey/intrusive_list.qv",
       "contract_sha256": "80d78ceb3d95ef4bd5e4ea82848e46b622d9ac3e3d7d70a1b8a726994d053155",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1404,6 +1595,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -1426,7 +1621,7 @@
       "function": "mk_fifo_queue_destroy_all",
       "module": "monkey/server_core.qv",
       "contract_sha256": "22c6bf42e3660d7bfedbd9c2c9bf7f3061159d56c18d72b761c3901648c9f2af",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1441,6 +1636,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -1458,7 +1657,7 @@
       "function": "mk_fifo_send",
       "module": "monkey/server_core.qv",
       "contract_sha256": "ef2080a88db706f674668f2704fbc28f6e406f3212c1026117d45a3dd03e74c4",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1473,6 +1672,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -1495,7 +1698,7 @@
       "function": "mk_file_get_info",
       "module": "monkey/rconf_file_header.qv",
       "contract_sha256": "42eb7ce022c078051296d87ff7e5dafd6f6521a64dddb1181fd4bf4c99e5c0c5",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1510,6 +1713,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -1532,7 +1739,7 @@
       "function": "mk_header_prepare",
       "module": "monkey/rconf_file_header.qv",
       "contract_sha256": "e70381bd8e3714b3e89deab2a2bcb3ea1bfbb759b92cd9899164c2397e4eea41",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1547,6 +1754,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -1569,7 +1780,7 @@
       "function": "mk_header_set_http_status",
       "module": "monkey/rconf_file_header.qv",
       "contract_sha256": "9ece001650c82e763d64dd61fe5aa7501306467a477d3766869dac8b561c03de",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1584,6 +1795,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -1606,7 +1821,7 @@
       "function": "mk_http_thread_destroy",
       "module": "monkey/intrusive_list.qv",
       "contract_sha256": "8690b21f7eadd0456e779e464c5915cfacce9633c0fbecb7fd1afcb067b75cb0",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1629,6 +1844,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -1651,7 +1870,7 @@
       "function": "mk_iov_create",
       "module": "monkey/server_core.qv",
       "contract_sha256": "958ac1fceda03bba7ffe752d8c48593ff176dfa4f261e0099a3a1177d2a7bb73",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1666,6 +1885,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -1688,7 +1911,7 @@
       "function": "mk_iov_free",
       "module": "monkey/server_core.qv",
       "contract_sha256": "b6fd3ea9063330a82fb206c21ee611de3a2e19464423a7f78acb6130e4ec6303",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1703,6 +1926,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -1725,7 +1952,7 @@
       "function": "mk_iov_free_marked",
       "module": "monkey/server_core.qv",
       "contract_sha256": "6da711cfcec3572c87e240ca8b0b988005d5f303bd5d363533001dc49a4de301",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1740,6 +1967,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -1762,7 +1993,7 @@
       "function": "mk_iov_send",
       "module": "monkey/server_core.qv",
       "contract_sha256": "e82ed58f27ee2b9cdd6e52411914aa86cd0a87e7f4201abc942351cacee0b066",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1777,6 +2008,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -1799,7 +2034,7 @@
       "function": "mk_list_add",
       "module": "monkey/intrusive_list.qv",
       "contract_sha256": "748bf3d90bd350fe94aeb48d10bcd5efab02f4cbbec9c2093d113352288bf493",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1822,6 +2057,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -1861,7 +2100,7 @@
       "function": "mk_list_del",
       "module": "monkey/intrusive_list.qv",
       "contract_sha256": "507931da3352aced60a7f9f6956c920fbde74253949416a2eb473f52304c48a1",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1884,6 +2123,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -1907,7 +2150,7 @@
       "function": "mk_list_init",
       "module": "monkey/rconf_file_header.qv",
       "contract_sha256": "acf81bd10d655e768a765ab20e863b6082f3b9421320d8dc49c4e0f56609299e",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1922,6 +2165,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -1945,7 +2192,7 @@
       "function": "mk_list_size",
       "module": "monkey/server_core.qv",
       "contract_sha256": "4380c258cf5079f50da598319688785dd6f3adf5442d4cd00058bde46ee5244c",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1960,6 +2207,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -1983,7 +2234,7 @@
       "function": "mk_mem_alloc",
       "module": "monkey/memory.qv",
       "contract_sha256": "30b051b31acb3878b8134da69e16c51e24b4eee30e44654a1b28bbef026f6902",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2006,6 +2257,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -2039,7 +2294,7 @@
       "function": "mk_mem_alloc_z",
       "module": "monkey/memory.qv",
       "contract_sha256": "8364d7deffc38b4c9777e9a827b5bb20e22ffde71d2948f4f33990df55062d15",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2062,6 +2317,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -2079,7 +2338,7 @@
       "function": "mk_mem_free",
       "module": "monkey/memory.qv",
       "contract_sha256": "2774440c44b71b2b2c8ba5daa323d1d7efcb962cc64c74219354cc66a10b91bf",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2102,6 +2361,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -2124,7 +2387,7 @@
       "function": "mk_mem_realloc",
       "module": "monkey/server_core.qv",
       "contract_sha256": "778d6f942e327e306f573e2eb79a8cfa1136334025e3e64af1a01f37a0fb0497",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2139,6 +2402,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -2156,7 +2423,7 @@
       "function": "mk_net_init",
       "module": "monkey/server_core.qv",
       "contract_sha256": "0d89c58fd5ff4d9cf749213ccf00c82d5339844b1260f8a6d101216f24b9b2cb",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2171,6 +2438,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -2193,7 +2464,7 @@
       "function": "mk_plugin_exit_worker",
       "module": "monkey/server_core.qv",
       "contract_sha256": "ad73e1cb8ce5dac06e5cc60b81ddf2b271656805a53b3b9e27fbc0ebf9099dc3",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2208,6 +2479,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -2230,7 +2505,7 @@
       "function": "mk_plugin_lookup",
       "module": "monkey/server_core.qv",
       "contract_sha256": "71139d8b7a771e8ff36a96c8c15f5d33b3903c2a31a548eeaa62fe32ec00c20f",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2245,6 +2520,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -2267,7 +2546,7 @@
       "function": "mk_print",
       "module": "monkey/logging.qv",
       "contract_sha256": "bf96bbef5b4ac3bfcc773cbfb0b54761fe6500133a8a46dd7c5e51c63caff481",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2290,6 +2569,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -2312,7 +2595,7 @@
       "function": "mk_ptr_free",
       "module": "monkey/rconf_file_header.qv",
       "contract_sha256": "35f694fa3283190b3db01475d1c527c78de9269d82bddcdb8d8cc7e5f505ac1c",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2327,6 +2610,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -2349,7 +2636,7 @@
       "function": "mk_ptr_reset",
       "module": "monkey/rconf_file_header.qv",
       "contract_sha256": "fce2e9472dbf057b6164a73f32ad7de5142c09d3565eb5cf34c7b8a07e01f49c",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2364,6 +2651,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -2381,7 +2672,7 @@
       "function": "mk_rconf_free",
       "module": "monkey/rconf_file_header.qv",
       "contract_sha256": "60aef6bffea59fc4a8c560894badb4abedfea5ffa29b78015d4648e65fd01677",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2396,6 +2687,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -2418,7 +2713,7 @@
       "function": "mk_rconf_open",
       "module": "monkey/rconf_file_header.qv",
       "contract_sha256": "d197ce3c12829697de75d6f979f604e854f38710ac527a76142586979c7a9224",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2433,6 +2728,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -2455,7 +2754,7 @@
       "function": "mk_rconf_section_get",
       "module": "monkey/rconf_file_header.qv",
       "contract_sha256": "fb18501691b9a11570bf8ba18d5f01c55118c25f9dfaf6b32222d09302b62f24",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2470,6 +2769,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -2492,7 +2795,7 @@
       "function": "mk_sched_broadcast_signal",
       "module": "monkey/server_core.qv",
       "contract_sha256": "13963b45b2971966188837e70853cd6182e9b473d18babcce3dd3f3f5df90119",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2507,6 +2810,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -2529,7 +2836,7 @@
       "function": "mk_sched_get_connection",
       "module": "monkey/server_core.qv",
       "contract_sha256": "d1d4d7684aac6a2a455777bea8f8bef57df27bf5150611659a3d2562834a2462",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2544,6 +2851,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -2566,7 +2877,7 @@
       "function": "mk_server_cork_flag",
       "module": "monkey/server_core.qv",
       "contract_sha256": "89ddf6f0343221c7388f0f02601d99e6f119029295d7203c51998e6e0b6bfedb",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2581,6 +2892,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -2598,7 +2913,7 @@
       "function": "mk_socket_create",
       "module": "monkey/server_core.qv",
       "contract_sha256": "c2a9eb1b38a8afddef7b200ff120c86853eedc7fa6ba5cb2bfb6bcb14486f1b8",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2613,6 +2928,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -2635,7 +2954,7 @@
       "function": "mk_string_char_search",
       "module": "monkey/scalar_observation.qv",
       "contract_sha256": "814f7c3ed560a6bb72a7b24e51a8b84b9087776af608545aa0b18817d29adf5f",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2658,6 +2977,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -2680,7 +3003,7 @@
       "function": "mk_string_char_search_r",
       "module": "monkey/scalar_observation.qv",
       "contract_sha256": "1e5bc5ed672fb519b45e396edf59f697ac450c739afe41660b36b391e0d9361b",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2703,6 +3026,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -2725,7 +3052,7 @@
       "function": "mk_string_copy_substr",
       "module": "monkey/rconf_file_header.qv",
       "contract_sha256": "16aa3076e69440559901cf5ff415ea5a7315d649fd58da899e37f3e5649ef8c3",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2740,6 +3067,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -2762,7 +3093,7 @@
       "function": "mk_string_dup",
       "module": "monkey/string.qv",
       "contract_sha256": "a4bb3f9d3fc75626f1a9a2d1327cce70b3901ed918b8ad92d177fbc4159fb99e",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2785,6 +3116,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -2828,7 +3163,7 @@
       "function": "mk_string_split_free",
       "module": "monkey/rconf_file_header.qv",
       "contract_sha256": "2abd6fca0dd33151236a920e8f03ed4753dcfa485c45f3ba2ff16d8fd87b75b8",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2843,6 +3178,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -2865,7 +3204,7 @@
       "function": "mk_thread_destroy",
       "module": "monkey/intrusive_list.qv",
       "contract_sha256": "8fe5562c6fae52ab8332093fb3f1f696a9183509a7ee45c452c92a30b3ee0e96",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2888,6 +3227,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -2911,7 +3254,7 @@
       "function": "mk_utils_libc_error",
       "module": "monkey/logging.qv",
       "contract_sha256": "72ea3ca55194e4970fb552b6d32a20c613aa390d43ea7c910f96fa26d3322d0c",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2934,6 +3277,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -2951,7 +3298,7 @@
       "function": "mk_utils_worker_rename",
       "module": "monkey/rconf_file_header.qv",
       "contract_sha256": "7d4242f820c281165b8836a896179c0de714fcaa80fed17789ca9301291e331a",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2966,6 +3313,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -2988,7 +3339,7 @@
       "function": "mk_vhost_close",
       "module": "monkey/server_core.qv",
       "contract_sha256": "4a059be7d9c39979c7a0ad6b9fd064927d33e0908b530ca6c3c533deb52f4067",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3003,6 +3354,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -3025,7 +3380,7 @@
       "function": "mk_vhost_destroy",
       "module": "monkey/server_core.qv",
       "contract_sha256": "d56d67e69eaffbe824e955c53d1c4960b5a8adcadaccea6e48ae5c00d64b0758",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3057,6 +3412,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -3079,7 +3438,7 @@
       "function": "mk_vhost_fdt_close",
       "module": "monkey/server_core.qv",
       "contract_sha256": "607a044571fac284f71ca6ed3bbc89f70243c47e647012d865fa4cbcbc13ca5d",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3106,6 +3465,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -3123,7 +3486,7 @@
       "function": "mk_vhost_free_all",
       "module": "monkey/server_core.qv",
       "contract_sha256": "c0fc299dc585eab7a21c5c7c9488601c207b5df968901e796acdd02f4bffcd70",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-22T08:34:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3138,6 +3501,10 @@
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
+            },
+            {
+              "kind": "git",
+              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [

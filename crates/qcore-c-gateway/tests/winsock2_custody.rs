@@ -36,15 +36,23 @@ const WINSOCK2_QV: &str =
     include_str!("../../../providers/quirin-provider-libc/contracts/libc/win32/winsock2.qv");
 
 const WINSOCK_SOURCE: &str = "
+typedef char CHAR;
+typedef const CHAR *LPCSTR, *PCSTR;
+typedef void *PVOID;
+typedef int INT;
 typedef unsigned __int64 UINT_PTR, *PUINT_PTR; // llp64-scan: allow (explicit LLP64 --target=x86_64-pc-windows-msvc)
 typedef UINT_PTR (__stdcall *LPOFNHOOKPROC)(int);
 typedef UINT_PTR SOCKET;
+typedef struct addrinfo { int ai_flags; } ADDRINFOA, *PADDRINFOA;
 #define INVALID_SOCKET (SOCKET)(~0)
 
 __declspec(dllimport) SOCKET __stdcall socket(int af, int type, int protocol);
 __declspec(dllimport) int __stdcall send(SOCKET s, const char *buf, int len, int flags);
 __declspec(dllimport) int __stdcall closesocket(SOCKET s);
 __declspec(dllimport) int __stdcall WSAGetLastError(void);
+__declspec(dllimport) INT __stdcall getaddrinfo(PCSTR node, PCSTR service, const ADDRINFOA *hints, PADDRINFOA *res);
+__declspec(dllimport) void __stdcall freeaddrinfo(PADDRINFOA res);
+__declspec(dllimport) INT __stdcall inet_pton(INT family, PCSTR src, PVOID dst);
 
 int balanced_winsock(const char *buf) {
     SOCKET s = socket(2, 1, 0);
@@ -91,6 +99,18 @@ int wsa_error_check(void) {
         return 0;
     }
     return -1;
+}
+
+int balanced_getaddrinfo(PCSTR host, PVOID out_ip) {
+    PADDRINFOA res = 0;
+    if (inet_pton(2, host, out_ip) <= 0) {
+        return -1;
+    }
+    if (getaddrinfo(host, 0, 0, &res) != 0) {
+        return -1;
+    }
+    freeaddrinfo(res);
+    return 0;
 }
 ";
 
@@ -168,6 +188,12 @@ fn winsock2_custody_certifies_balanced_and_accuses_glitches() {
         AnalysisStatus::Safe,
         "wsa_error_check must be Safe: {:?}",
         summary.functions["wsa_error_check"]
+    );
+    assert_eq!(
+        summary.functions["balanced_getaddrinfo"].status,
+        AnalysisStatus::Safe,
+        "balanced_getaddrinfo must be Safe: {:?}",
+        summary.functions["balanced_getaddrinfo"]
     );
 
     assert_eq!(

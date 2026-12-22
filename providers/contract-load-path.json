@@ -107,6 +107,7 @@
         "monkey/wait_failure_policy.qv",
         "monkey/wait_identity_policy.qv",
         "monkey/wait_source_policy.qv",
+        "monkey/win32_evutil.qv",
         "monkey/wrapper_paths.qv"
       ],
       "published": {},
@@ -169,7 +170,8 @@
         "monkey/scalar_observation.qv",
         "monkey/server_core.qv",
         "monkey/string.qv",
-        "monkey/vhost_set.qv"
+        "monkey/vhost_set.qv",
+        "monkey/win32_evutil.qv"
       ],
       "bounds_view": [
         "monkey/result_range.qv"
@@ -467,7 +469,8 @@
         "fluent_bit/unicode/unicode_conv.qv",
         "fluent_bit/unicode/unicode_file_fstore_ha.qv",
         "fluent_bit/unicode_file_fstore_ha.qv",
-        "fluent_bit/wasm.qv"
+        "fluent_bit/wasm.qv",
+        "fluent_bit/win32_net_pipe.qv"
       ],
       "published": {
         "fluent_bit/instance_registry.qv": "10e292683be549bb062f3561f503082f502eeef7ee775dbc2f4b3936133a6842"
@@ -930,7 +933,8 @@
         "fluent_bit/unicode/unicode_conv.qv",
         "fluent_bit/unicode/unicode_file_fstore_ha.qv",
         "fluent_bit/unicode_file_fstore_ha.qv",
-        "fluent_bit/wasm.qv"
+        "fluent_bit/wasm.qv",
+        "fluent_bit/win32_net_pipe.qv"
       ],
       "bounds_view": [
         "fluent_bit/null_deref.qv",

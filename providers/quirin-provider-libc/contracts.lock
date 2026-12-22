@@ -182,6 +182,18 @@
       "pinned_at": "2026-12-10T10:43:22Z"
     },
     {
+      "function": "_errno",
+      "module": "libc/win32/winsock2.qv",
+      "contract_sha256": "70fb28442a6a83aa0a83fa93dfa40fd3de6c960319c1ffd0c303e717cd745070",
+      "pinned_at": "2026-12-22T08:34:51Z"
+    },
+    {
+      "function": "_snprintf",
+      "module": "libc/win32/winsock2.qv",
+      "contract_sha256": "6150356b7cebd7fc62520d8292ae9fc7dd6e959a4aade4f0adbcf616ec116087",
+      "pinned_at": "2026-12-22T08:34:51Z"
+    },
+    {
       "function": "abort",
       "module": "libc/stdlib.qv",
       "contract_sha256": "16ed9eb63e63bbb6b546a8cdd62c347f4ec2312c9c4e5688819ca403716fd65f",
