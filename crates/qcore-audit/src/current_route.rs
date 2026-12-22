@@ -720,13 +720,11 @@ pub fn run_current_route_with_options(
             }
         },
     };
-    // Parallel-race pass (`c.parallel.race.v1`): enabled by `--parallel-races`
-    // or `#import std.contract.parallel;` in any loaded contract module.
-    let mut parallel_race_failures = 0usize;
-    if let Some(parallel_table) = crate::parallel_race_pass::resolve_parallel_contracts(
+    let parallel_table = crate::parallel_race_pass::resolve_parallel_contracts(
         audit.contracts(),
         route.parallel_races,
-    )? {
+    )?;
+    let run_parallel_pass = |table: &qcore_contract::parallel_contract::ParallelContractTable| -> Result<usize, String> {
         let parallel_entries: Vec<CompileEntry> = tasks
             .iter()
             .filter_map(|task| match task.input {
@@ -734,13 +732,10 @@ pub fn run_current_route_with_options(
                 TaskInput::Absent(_) | TaskInput::NotLinked(_, _) => None,
             })
             .collect();
-        let report = crate::parallel_race_pass::run_for_entries(
-            &parallel_entries,
-            &parallel_table,
-            verbose,
-        )?;
-        parallel_race_failures = crate::parallel_race_pass::unsafe_count(&report);
-    }
+        let report =
+            crate::parallel_race_pass::run_for_entries(&parallel_entries, table, verbose)?;
+        Ok(crate::parallel_race_pass::unsafe_count(&report))
+    };
     if let Some(fragments_dir) = function_linker_dir {
         let linker_failures = run_function_linker_route(
             route,
@@ -751,6 +746,10 @@ pub fn run_current_route_with_options(
             fragments_dir,
             verbose,
         )?;
+        let parallel_race_failures = match &parallel_table {
+            Some(table) => run_parallel_pass(table)?,
+            None => 0,
+        };
         return Ok(linker_failures || parallel_race_failures != 0);
     }
     if let Some(options) = checkpoints {
@@ -915,6 +914,10 @@ pub fn run_current_route_with_options(
             route.monkey_source_report,
             route.binding_directory,
         )?;
+        let parallel_race_failures = match &parallel_table {
+            Some(table) => run_parallel_pass(table)?,
+            None => 0,
+        };
         return Ok(counts.gateway_failures != 0 || parallel_race_failures != 0);
     }
     let mut printed_headers = 0;
@@ -1111,7 +1114,11 @@ pub fn run_current_route_with_options(
         route.monkey_source_report,
         route.binding_directory,
     )?;
-    Ok(counts.gateway_failures != 0)
+    let parallel_race_failures = match &parallel_table {
+        Some(table) => run_parallel_pass(table)?,
+        None => 0,
+    };
+    Ok(counts.gateway_failures != 0 || parallel_race_failures != 0)
 }
 
 /// Card FB-LEDGER-ROUTE-WIRING (rule 92): the ledger property over the run's

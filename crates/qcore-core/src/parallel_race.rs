@@ -83,6 +83,10 @@ pub struct SpawnSite {
     /// True when the spawn occurs inside a loop (multiple concurrent workers
     /// of the same entry may run simultaneously).
     pub in_loop: bool,
+    /// True when each loop iteration passes a disjoint indexed slot
+    /// (e.g. `&runtime->workers[i]`), so sibling workers do not alias each
+    /// other's per-slot fields.
+    pub arg_is_indexed_slot: bool,
 }
 
 /// One free/destroy site on a tracked root.
@@ -198,7 +202,7 @@ pub fn check_parallel_program(
             .entry(spawn.entry_function.clone())
             .or_insert(0);
         *count += 1;
-        if spawn.in_loop || *count > 1 {
+        if (spawn.in_loop && !spawn.arg_is_indexed_slot) || *count > 1 {
             entry_multi.insert(spawn.entry_function.clone());
         }
         // BFS from entry_function over direct_calls.
@@ -243,8 +247,10 @@ pub fn check_parallel_program(
     // 2. Check worker-reachable functions (unmodeled + guarded_by + immutable).
     let mut worker_accesses_by_field: BTreeMap<String, Vec<(&FieldAccess, BTreeSet<String>)>> =
         BTreeMap::new();
-    let mut master_post_spawn_accesses_by_field: BTreeMap<String, Vec<&FieldAccess>> =
-        BTreeMap::new();
+    let mut master_post_spawn_accesses_by_field: BTreeMap<
+        String,
+        Vec<(&FieldAccess, BTreeSet<String>)>,
+    > = BTreeMap::new();
 
     // Determine which master functions spawn a thread_confined worker.
     let mut master_spawners: BTreeMap<String, Vec<&SpawnSite>> = BTreeMap::new();
@@ -442,7 +448,7 @@ pub fn check_parallel_program(
                 master_post_spawn_accesses_by_field
                     .entry(access.field.clone())
                     .or_default()
-                    .push(access);
+                    .push((access, spawned_entries.clone()));
             }
         }
 
@@ -478,10 +484,14 @@ pub fn check_parallel_program(
     // 4. Unconstrained concurrent conflict check (master vs worker, and
     //    worker vs worker when multiple instances of an entry can run).
     for (field, w_accesses) in &worker_accesses_by_field {
-        // Master vs. worker conflict.
+        // Master vs. worker conflict (only when that master actually spawns one
+        // of the worker entries reaching `wa`).
         if let Some(m_accesses) = master_post_spawn_accesses_by_field.get(field) {
-            for (wa, _) in w_accesses {
-                for ma in m_accesses {
+            for (wa, w_entries) in w_accesses {
+                for (ma, m_entries) in m_accesses {
+                    if !w_entries.iter().any(|e| m_entries.contains(e)) {
+                        continue;
+                    }
                     let has_write = wa.kind == AccessKind::Write || ma.kind == AccessKind::Write;
                     let common_lock = wa
                         .must_held_locks
@@ -581,6 +591,7 @@ mod tests {
             arg_root: "ctx".into(),
             thread_id: Some("tid".into()),
             in_loop: false,
+            arg_is_indexed_slot: false,
         });
         master.releases.push(ReleaseSite {
             function: "master".into(),
@@ -642,6 +653,7 @@ mod tests {
             arg_root: "ctx".into(),
             thread_id: Some("tid".into()),
             in_loop: false,
+            arg_is_indexed_slot: false,
         });
         master.releases.push(ReleaseSite {
             function: "master".into(),
@@ -670,6 +682,7 @@ mod tests {
             arg_root: "ctx".into(),
             thread_id: Some("tid".into()),
             in_loop: false,
+            arg_is_indexed_slot: false,
         });
         let mut worker = mk_summary("worker");
         worker

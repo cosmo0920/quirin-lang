@@ -190,6 +190,10 @@ struct FlowState {
     checked_joined: BTreeSet<String>,
     /// Formal parameters and locals directly aliased from them (`ctx = arg;`).
     param_aliases: BTreeSet<String>,
+    /// Most recent spawn result variable -> spawned `arg_root`, so a
+    /// spawn-failure check (`if (!th)` / `if (ret != 0)` / `if (ret < 0)`)
+    /// clears `arg_root` on the failure branch.
+    spawn_result_roots: BTreeMap<String, String>,
 }
 
 impl FlowState {
@@ -252,15 +256,14 @@ fn walk_block(
                 if tokens.get(idx + 1).is_some_and(|t| t.text == "(")
                     && let Some(close_cond) = matching(tokens, idx + 1, "(", ")")
                 {
-                    scan_expr_tokens(
-                        &tokens[idx + 2..close_cond],
-                        function,
-                        contracts,
-                        in_loop,
-                        state,
-                        summary,
-                    );
+                    let cond_tokens = &tokens[idx + 2..close_cond];
+                    scan_expr_tokens(cond_tokens, function, contracts, in_loop, state, summary);
                     let mut then_state = state.clone();
+                    if let Some(failed_root) =
+                        spawn_failure_root_in_condition(cond_tokens, &state.spawn_result_roots)
+                    {
+                        then_state.spawned_roots.remove(&failed_root);
+                    }
                     let next_after_then = walk_single_stmt(
                         tokens,
                         close_cond + 1,
@@ -465,11 +468,22 @@ fn scan_expr_tokens(
             if let Some((entry_idx, arg_idx, tid_idx)) = contracts.spawn_of(callee) {
                 let entry_fn = args.get(entry_idx).and_then(|a| extract_simple_ident(a));
                 let arg_root = args.get(arg_idx).and_then(|a| extract_simple_ident(a));
+                let arg_is_indexed_slot = args
+                    .get(arg_idx)
+                    .is_some_and(|a| arg_has_array_subscript(a));
                 let tid = tid_idx
                     .and_then(|ti| args.get(ti))
                     .and_then(|a| extract_tid_key(a));
                 if let (Some(entry_function), Some(arg_root)) = (entry_fn, arg_root) {
                     state.spawned_roots.insert(arg_root.clone(), tid.clone());
+                    // If the spawn result is assigned (`ret = pthread_create(...)` or
+                    // `th = flb_tp_thread_create(...)`), remember `ret -> arg_root`
+                    // so `if (ret != 0)` / `if (!th)` clears `arg_root` on the failure arm.
+                    if i >= 2 && tokens[i - 1].text == "=" && is_ident(&tokens[i - 2].text) {
+                        state
+                            .spawn_result_roots
+                            .insert(tokens[i - 2].text.clone(), arg_root.clone());
+                    }
                     summary.spawns.push(SpawnSite {
                         caller: function.to_owned(),
                         line: call_line,
@@ -477,6 +491,7 @@ fn scan_expr_tokens(
                         arg_root,
                         thread_id: tid,
                         in_loop,
+                        arg_is_indexed_slot,
                     });
                 } else {
                     summary.unmodeled_reasons.insert(format!(
@@ -709,8 +724,8 @@ fn extract_tid_key(arg: &[Token]) -> Option<String> {
     None
 }
 
-/// Extract the lock field name from `&ctx->lock`, `&ctx.lock`, `ctx->lock`, or
-/// plain `lock`.
+/// Extract the lock field name from `&ctx->lock`, `&ctx.lock`, `ctx->lock`,
+/// `&runtime->workers[i].mutex`, or plain `lock`.
 fn extract_lock_field(arg: &[Token]) -> Option<String> {
     let mut slice = arg;
     while slice.first().is_some_and(|t| t.text == "&") {
@@ -734,7 +749,40 @@ fn extract_lock_field(arg: &[Token]) -> Option<String> {
     {
         return Some(slice[2].text.clone());
     }
+    // `&base->arr[i].mutex` or `a->b.mutex` -> trailing `.field`
+    if let Some(dot_pos) = slice.iter().rposition(|t| t.text == ".")
+        && let Some(member) = slice.get(dot_pos + 1)
+        && dot_pos + 2 == slice.len()
+        && is_ident(&member.text)
+    {
+        return Some(member.text.clone());
+    }
     None
+}
+
+fn arg_has_array_subscript(arg: &[Token]) -> bool {
+    arg.iter().any(|t| t.text == "[")
+}
+
+/// Detect a spawn-failure test on a recorded spawn result variable:
+/// `!th`, `th == NULL`, `th == 0`, `ret != 0`, `ret < 0`, `ret == -1`.
+fn spawn_failure_root_in_condition(
+    cond: &[Token],
+    spawn_result_roots: &BTreeMap<String, String>,
+) -> Option<String> {
+    if spawn_result_roots.is_empty() {
+        return None;
+    }
+    let texts: Vec<&str> = cond.iter().map(|t| t.text.as_str()).collect();
+    match texts.as_slice() {
+        ["!", name] => spawn_result_roots.get(*name).cloned(),
+        [name, "!", "=", "0"]
+        | [name, "<", "0"]
+        | [name, "=", "=", "NULL"]
+        | [name, "=", "=", "0"]
+        | [name, "=", "=", "-", "1"] => spawn_result_roots.get(*name).cloned(),
+        _ => None,
+    }
 }
 
 fn is_release_callee(callee: &str) -> bool {
