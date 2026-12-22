@@ -725,13 +725,26 @@ pub fn run_current_route_with_options(
         route.parallel_races,
     )?;
     let run_parallel_pass = |table: &qcore_contract::parallel_contract::ParallelContractTable| -> Result<usize, String> {
-        let parallel_entries: Vec<CompileEntry> = tasks
-            .iter()
-            .filter_map(|task| match task.input {
-                TaskInput::Configured(entry) => Some(entry.clone()),
-                TaskInput::Absent(_) | TaskInput::NotLinked(_, _) => None,
-            })
-            .collect();
+        // Include the full compile database (`entries`) alongside selected
+        // tasks so cross-TU plugin callback implementations (e.g.
+        // `cb_worker_init` / `cb_worker_exit` in `plugins/`) are resolved and
+        // audited rather than left unresolved.
+        let mut seen = std::collections::BTreeSet::new();
+        let mut parallel_entries: Vec<CompileEntry> = Vec::new();
+        for task in &tasks {
+            if let TaskInput::Configured(entry) = task.input
+                && seen.insert(entry.file.clone())
+            {
+                parallel_entries.push(entry.clone());
+            }
+        }
+        for entry in &entries {
+            if entry.file.extension().and_then(|e| e.to_str()) == Some("c")
+                && seen.insert(entry.file.clone())
+            {
+                parallel_entries.push(entry.clone());
+            }
+        }
         let report =
             crate::parallel_race_pass::run_for_entries(&parallel_entries, table, verbose)?;
         Ok(crate::parallel_race_pass::unsafe_count(&report))

@@ -120,6 +120,13 @@ pub struct ParallelFunctionSummary {
     pub formal_params: Vec<String>,
     pub spawns: Vec<SpawnSite>,
     pub direct_calls: BTreeSet<String>,
+    /// Indirect member callback calls (`x->FIELD(...)` or `x.FIELD(...)`),
+    /// stored as `(field_name, line)`. Resolved against program-wide callback
+    /// registrations; any call with zero resolved targets stays `Unknown`.
+    pub callback_calls: Vec<(String, usize)>,
+    /// Function pointers stored into struct fields (`x->FIELD = fn;` or
+    /// `.FIELD = fn`), mapped as `field_name -> { fn_name }`.
+    pub callback_registrations: BTreeMap<String, BTreeSet<String>>,
     pub accesses: Vec<FieldAccess>,
     pub releases: Vec<ReleaseSite>,
     pub unmodeled_reasons: BTreeSet<String>,
@@ -181,6 +188,22 @@ pub fn check_parallel_program(
     let mut diagnostics = Vec::new();
     let mut verdict = ParallelVerdict::Safe;
 
+    // 0. Aggregate program-wide member callback registrations (only keeping
+    //    targets whose function body exists in `summaries`).
+    let mut callback_targets: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for summary in summaries.values() {
+        for (field, funcs) in &summary.callback_registrations {
+            for target in funcs {
+                if summaries.contains_key(target) {
+                    callback_targets
+                        .entry(field.clone())
+                        .or_default()
+                        .insert(target.clone());
+                }
+            }
+        }
+    }
+
     // 1. Collect all spawn sites and determine worker-reachable functions.
     let mut spawns: Vec<&SpawnSite> = Vec::new();
     for summary in summaries.values() {
@@ -205,7 +228,7 @@ pub fn check_parallel_program(
         if (spawn.in_loop && !spawn.arg_is_indexed_slot) || *count > 1 {
             entry_multi.insert(spawn.entry_function.clone());
         }
-        // BFS from entry_function over direct_calls.
+        // BFS from entry_function over direct_calls and resolved callback_calls.
         let mut queue = VecDeque::new();
         queue.push_back(spawn.entry_function.clone());
         let mut visited = BTreeSet::new();
@@ -221,6 +244,15 @@ pub fn check_parallel_program(
                 for callee in &summary.direct_calls {
                     if !visited.contains(callee) {
                         queue.push_back(callee.clone());
+                    }
+                }
+                for (field, _) in &summary.callback_calls {
+                    if let Some(targets) = callback_targets.get(field) {
+                        for target in targets {
+                            if !visited.contains(target) {
+                                queue.push_back(target.clone());
+                            }
+                        }
                     }
                 }
             }
@@ -297,6 +329,22 @@ pub fn check_parallel_program(
                         reason: reason.clone(),
                     },
                 });
+            }
+            for (field, line) in &summary.callback_calls {
+                if !callback_targets.contains_key(field) {
+                    verdict = verdict.join(ParallelVerdict::Unknown);
+                    diagnostics.push(ParallelDiagnostic {
+                        function: summary.function.clone(),
+                        unit_path: summary.unit_path.clone(),
+                        line: *line,
+                        verdict: ParallelVerdict::Unknown,
+                        kind: ParallelDiagnosticKind::Unmodeled {
+                            reason: format!(
+                                "unresolved member callback call `{field}` at line {line}"
+                            ),
+                        },
+                    });
+                }
             }
         }
 
