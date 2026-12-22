@@ -131,6 +131,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/libc/win32/win32_handles.qv"),
     ),
     (
+        "libc/win32/winsock2.qv",
+        include_str!("../contracts/libc/win32/winsock2.qv"),
+    ),
+    (
         "libc/zero_filled.qv",
         include_str!("../contracts/libc/zero_filled.qv"),
     ),

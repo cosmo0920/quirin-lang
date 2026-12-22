@@ -547,6 +547,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         "fluent_bit/wasm.qv",
         include_str!("../contracts/fluent_bit/wasm.qv"),
     ),
+    (
+        "fluent_bit/win32_net_pipe.qv",
+        include_str!("../contracts/fluent_bit/win32_net_pipe.qv"),
+    ),
 ];
 
 /// The source text of one owned module, by logical path.
