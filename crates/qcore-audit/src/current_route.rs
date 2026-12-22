@@ -97,6 +97,10 @@ pub struct CurrentRoute<'a> {
     /// library caller supplies for checker plugins; the command line supplies
     /// none (`PluginCheckers::default()`).
     pub plugin_checkers: crate::user_plugins::PluginCheckers<'a>,
+    /// Enable the `c.parallel.race.v1` master-worker race checker explicitly
+    /// (`--parallel-races`); also auto-enabled when any loaded contract module
+    /// carries `#import std.contract.parallel;`.
+    pub parallel_races: bool,
 }
 
 /// One configured-route compilation configuration, in selection order.
@@ -716,8 +720,29 @@ pub fn run_current_route_with_options(
             }
         },
     };
+    // Parallel-race pass (`c.parallel.race.v1`): enabled by `--parallel-races`
+    // or `#import std.contract.parallel;` in any loaded contract module.
+    let mut parallel_race_failures = 0usize;
+    if let Some(parallel_table) = crate::parallel_race_pass::resolve_parallel_contracts(
+        audit.contracts(),
+        route.parallel_races,
+    )? {
+        let parallel_entries: Vec<CompileEntry> = tasks
+            .iter()
+            .filter_map(|task| match task.input {
+                TaskInput::Configured(entry) => Some(entry.clone()),
+                TaskInput::Absent(_) | TaskInput::NotLinked(_, _) => None,
+            })
+            .collect();
+        let report = crate::parallel_race_pass::run_for_entries(
+            &parallel_entries,
+            &parallel_table,
+            verbose,
+        )?;
+        parallel_race_failures = crate::parallel_race_pass::unsafe_count(&report);
+    }
     if let Some(fragments_dir) = function_linker_dir {
-        return run_function_linker_route(
+        let linker_failures = run_function_linker_route(
             route,
             &audit,
             &root,
@@ -725,7 +750,8 @@ pub fn run_current_route_with_options(
             cross_unit_links.as_ref(),
             fragments_dir,
             verbose,
-        );
+        )?;
+        return Ok(linker_failures || parallel_race_failures != 0);
     }
     if let Some(options) = checkpoints {
         let unresolved = groups
@@ -889,7 +915,7 @@ pub fn run_current_route_with_options(
             route.monkey_source_report,
             route.binding_directory,
         )?;
-        return Ok(counts.gateway_failures != 0);
+        return Ok(counts.gateway_failures != 0 || parallel_race_failures != 0);
     }
     let mut printed_headers = 0;
     let dispatch = task_dispatch(&tasks);

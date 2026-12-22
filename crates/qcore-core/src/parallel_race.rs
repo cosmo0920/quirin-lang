@@ -1,0 +1,669 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! Semantic kernel for `c.parallel.race.v1` — master-worker data-race and
+//! cross-thread use-after-free checking over `quant #parallel` contracts.
+//!
+//! Mirrors `proof/QCore/ParallelRace.lean`.
+//!
+//! Four-value verdict composition (`Safe < Unknown < Unsafe`, §L21.2):
+//! - `Safe`: every concurrent access to a `quant #parallel` root is discharged
+//!   by a declared `guarded_by` mutex in `must_held`, `immutable` read-only
+//!   discipline, or `thread_confined` ownership with a checked join before
+//!   master reuse/free, and no concurrent path has unmodeled control/aliasing.
+//! - `Unsafe`: a validated reachable violation (unguarded access to a
+//!   `guarded_by` field, write to an `immutable` field, master access to a
+//!   `thread_confined` object before join, free/destroy before checked join,
+//!   or an unsynchronized concurrent read/write or write/write conflict).
+//! - `Unknown`: fail-closed on unmodeled control flow (`goto`, uncontracted
+//!   indirect call, unreadable lock expression, or missing discipline on a
+//!   concurrently accessed root without a proved conflict).
+
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+
+/// Verdict for `c.parallel.race.v1` (`Safe < Unknown < Unsafe`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ParallelVerdict {
+    Safe,
+    Unknown,
+    Unsafe,
+}
+
+impl ParallelVerdict {
+    #[must_use]
+    pub fn join(self, other: Self) -> Self {
+        if self >= other { self } else { other }
+    }
+}
+
+/// Read vs. write access kind.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum AccessKind {
+    Read,
+    Write,
+}
+
+/// One field access on a tracked root inside a function body.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct FieldAccess {
+    pub function: String,
+    pub line: usize,
+    pub root: String,
+    pub field: String,
+    pub kind: AccessKind,
+    /// Lock field names guaranteed to be held on every path reaching this site.
+    pub must_held_locks: BTreeSet<String>,
+    /// True if this access occurs after a spawn of `root` on the master thread
+    /// and before a checked join of that spawned worker.
+    pub after_spawn_before_join: bool,
+}
+
+/// One thread-spawn site (`pthread_create`, `flb_worker_create`, etc.).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct SpawnSite {
+    pub caller: String,
+    pub line: usize,
+    pub entry_function: String,
+    pub arg_root: String,
+    pub thread_id: Option<String>,
+    /// True when the spawn occurs inside a loop (multiple concurrent workers
+    /// of the same entry may run simultaneously).
+    pub in_loop: bool,
+}
+
+/// One free/destroy site on a tracked root.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct ReleaseSite {
+    pub function: String,
+    pub line: usize,
+    pub target: String,
+    /// Thread IDs proved joined on every path reaching this release.
+    pub checked_joined: BTreeSet<String>,
+    /// True if a spawn of `target` happened earlier in this function.
+    pub after_spawn: bool,
+}
+
+/// Synchronization discipline declared for a field or root via `quant #parallel`.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ParallelDiscipline {
+    /// `quant #parallel guarded_by #ARG.FIELD, #ARG.LOCK;`
+    GuardedBy { field: String, lock_field: String },
+    /// `quant #parallel immutable #ARG.FIELD;`
+    Immutable { field: String },
+    /// `quant #parallel thread_confined #ARG;`
+    ThreadConfined,
+}
+
+/// Per-function parallel-race summary extracted from one C function body.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ParallelFunctionSummary {
+    pub function: String,
+    pub unit_path: String,
+    pub formal_params: Vec<String>,
+    pub spawns: Vec<SpawnSite>,
+    pub direct_calls: BTreeSet<String>,
+    pub accesses: Vec<FieldAccess>,
+    pub releases: Vec<ReleaseSite>,
+    pub unmodeled_reasons: BTreeSet<String>,
+}
+
+/// Classification of a parallel-race diagnostic.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ParallelDiagnosticKind {
+    /// Access to a `guarded_by` field without the required lock in `must_held`.
+    UnguardedAccess {
+        field: String,
+        required_lock: String,
+        kind: AccessKind,
+    },
+    /// Write to an `immutable` field on a concurrent path.
+    ImmutableWrite { field: String },
+    /// Master thread accessed a `thread_confined` root after spawn before join.
+    ConfinedMasterAccess { field: String, kind: AccessKind },
+    /// Master thread freed/destroyed a `quant #parallel` root before joining
+    /// its spawned worker.
+    FreeBeforeJoin { target: String },
+    /// Unsynchronized concurrent read/write or write/write on an unconstrained
+    /// field across threads with disjoint `must_held` locks.
+    UnsynchronizedRace {
+        field: String,
+        other_function: String,
+        other_line: usize,
+    },
+    /// Fail-closed refusal (`Unknown`).
+    Unmodeled { reason: String },
+}
+
+/// One diagnostic emitted by `check_parallel_program`.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct ParallelDiagnostic {
+    pub function: String,
+    pub unit_path: String,
+    pub line: usize,
+    pub verdict: ParallelVerdict,
+    pub kind: ParallelDiagnosticKind,
+}
+
+/// Complete parallel-race audit result over a program.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ParallelAuditReport {
+    pub verdict: ParallelVerdict,
+    pub worker_entries: BTreeSet<String>,
+    pub checked_functions: usize,
+    pub diagnostics: Vec<ParallelDiagnostic>,
+}
+
+/// Check a program's `ParallelFunctionSummary` table against declared
+/// `ParallelDiscipline`s (keyed by worker entry or function name).
+#[must_use]
+pub fn check_parallel_program(
+    summaries: &BTreeMap<String, ParallelFunctionSummary>,
+    disciplines: &BTreeMap<String, Vec<ParallelDiscipline>>,
+) -> ParallelAuditReport {
+    let mut diagnostics = Vec::new();
+    let mut verdict = ParallelVerdict::Safe;
+
+    // 1. Collect all spawn sites and determine worker-reachable functions.
+    let mut spawns: Vec<&SpawnSite> = Vec::new();
+    for summary in summaries.values() {
+        for spawn in &summary.spawns {
+            spawns.push(spawn);
+        }
+    }
+
+    let mut worker_entries: BTreeSet<String> = BTreeSet::new();
+    // Map each worker-reachable function -> set of worker entry roots that reach it.
+    let mut worker_reachable: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    // Map each entry -> whether multiple concurrent instances can run (loop spawn or >1 spawn).
+    let mut entry_spawn_count: BTreeMap<String, usize> = BTreeMap::new();
+    let mut entry_multi: BTreeSet<String> = BTreeSet::new();
+
+    for spawn in &spawns {
+        worker_entries.insert(spawn.entry_function.clone());
+        let count = entry_spawn_count
+            .entry(spawn.entry_function.clone())
+            .or_insert(0);
+        *count += 1;
+        if spawn.in_loop || *count > 1 {
+            entry_multi.insert(spawn.entry_function.clone());
+        }
+        // BFS from entry_function over direct_calls.
+        let mut queue = VecDeque::new();
+        queue.push_back(spawn.entry_function.clone());
+        let mut visited = BTreeSet::new();
+        while let Some(func) = queue.pop_front() {
+            if !visited.insert(func.clone()) {
+                continue;
+            }
+            worker_reachable
+                .entry(func.clone())
+                .or_default()
+                .insert(spawn.entry_function.clone());
+            if let Some(summary) = summaries.get(&func) {
+                for callee in &summary.direct_calls {
+                    if !visited.contains(callee) {
+                        queue.push_back(callee.clone());
+                    }
+                }
+            }
+        }
+    }
+
+    // Helper: collect all disciplines applying to a worker entry (or function).
+    let disciplines_for =
+        |func: &str, entries: Option<&BTreeSet<String>>| -> Vec<ParallelDiscipline> {
+            let mut out = Vec::new();
+            if let Some(d) = disciplines.get(func) {
+                out.extend(d.iter().cloned());
+            }
+            if let Some(entries) = entries {
+                for entry in entries {
+                    if let Some(d) = disciplines.get(entry) {
+                        out.extend(d.iter().cloned());
+                    }
+                }
+            }
+            out
+        };
+
+    // 2. Check worker-reachable functions (unmodeled + guarded_by + immutable).
+    let mut worker_accesses_by_field: BTreeMap<String, Vec<(&FieldAccess, BTreeSet<String>)>> =
+        BTreeMap::new();
+    let mut master_post_spawn_accesses_by_field: BTreeMap<String, Vec<&FieldAccess>> =
+        BTreeMap::new();
+
+    // Determine which master functions spawn a thread_confined worker.
+    let mut master_spawners: BTreeMap<String, Vec<&SpawnSite>> = BTreeMap::new();
+    for spawn in &spawns {
+        master_spawners
+            .entry(spawn.caller.clone())
+            .or_default()
+            .push(spawn);
+    }
+
+    let mut checked_functions = BTreeSet::new();
+
+    for (func, entries) in &worker_reachable {
+        checked_functions.insert(func.clone());
+        let Some(summary) = summaries.get(func) else {
+            verdict = verdict.join(ParallelVerdict::Unknown);
+            diagnostics.push(ParallelDiagnostic {
+                function: func.clone(),
+                unit_path: String::new(),
+                line: 0,
+                verdict: ParallelVerdict::Unknown,
+                kind: ParallelDiagnosticKind::Unmodeled {
+                    reason: format!(
+                        "spawned worker entry `{func}` has no body in the audited translation units"
+                    ),
+                },
+            });
+            continue;
+        };
+
+        for reason in &summary.unmodeled_reasons {
+            verdict = verdict.join(ParallelVerdict::Unknown);
+            diagnostics.push(ParallelDiagnostic {
+                function: summary.function.clone(),
+                unit_path: summary.unit_path.clone(),
+                line: 0,
+                verdict: ParallelVerdict::Unknown,
+                kind: ParallelDiagnosticKind::Unmodeled {
+                    reason: reason.clone(),
+                },
+            });
+        }
+
+        let active = disciplines_for(func, Some(entries));
+        for access in &summary.accesses {
+            let mut covered_by_discipline = false;
+            for disc in &active {
+                match disc {
+                    ParallelDiscipline::GuardedBy { field, lock_field }
+                        if *field == access.field =>
+                    {
+                        covered_by_discipline = true;
+                        if !access.must_held_locks.contains(lock_field) {
+                            verdict = verdict.join(ParallelVerdict::Unsafe);
+                            diagnostics.push(ParallelDiagnostic {
+                                function: summary.function.clone(),
+                                unit_path: summary.unit_path.clone(),
+                                line: access.line,
+                                verdict: ParallelVerdict::Unsafe,
+                                kind: ParallelDiagnosticKind::UnguardedAccess {
+                                    field: access.field.clone(),
+                                    required_lock: lock_field.clone(),
+                                    kind: access.kind,
+                                },
+                            });
+                        }
+                    }
+                    ParallelDiscipline::Immutable { field } if *field == access.field => {
+                        covered_by_discipline = true;
+                        if access.kind == AccessKind::Write {
+                            verdict = verdict.join(ParallelVerdict::Unsafe);
+                            diagnostics.push(ParallelDiagnostic {
+                                function: summary.function.clone(),
+                                unit_path: summary.unit_path.clone(),
+                                line: access.line,
+                                verdict: ParallelVerdict::Unsafe,
+                                kind: ParallelDiagnosticKind::ImmutableWrite {
+                                    field: access.field.clone(),
+                                },
+                            });
+                        }
+                    }
+                    ParallelDiscipline::ThreadConfined => {
+                        covered_by_discipline = true;
+                    }
+                    _ => {}
+                }
+            }
+            if !covered_by_discipline {
+                worker_accesses_by_field
+                    .entry(access.field.clone())
+                    .or_default()
+                    .push((access, entries.clone()));
+            }
+        }
+    }
+
+    // 3. Check master spawner functions (post-spawn accesses & releases before join).
+    for (caller, caller_spawns) in &master_spawners {
+        checked_functions.insert(caller.clone());
+        let Some(summary) = summaries.get(caller) else {
+            continue;
+        };
+
+        for reason in &summary.unmodeled_reasons {
+            verdict = verdict.join(ParallelVerdict::Unknown);
+            diagnostics.push(ParallelDiagnostic {
+                function: summary.function.clone(),
+                unit_path: summary.unit_path.clone(),
+                line: 0,
+                verdict: ParallelVerdict::Unknown,
+                kind: ParallelDiagnosticKind::Unmodeled {
+                    reason: reason.clone(),
+                },
+            });
+        }
+
+        let spawned_entries: BTreeSet<String> = caller_spawns
+            .iter()
+            .map(|s| s.entry_function.clone())
+            .collect();
+        let active = disciplines_for(caller, Some(&spawned_entries));
+        let is_confined = active
+            .iter()
+            .any(|d| matches!(d, ParallelDiscipline::ThreadConfined));
+
+        for access in &summary.accesses {
+            if !access.after_spawn_before_join {
+                continue;
+            }
+            if is_confined {
+                verdict = verdict.join(ParallelVerdict::Unsafe);
+                diagnostics.push(ParallelDiagnostic {
+                    function: summary.function.clone(),
+                    unit_path: summary.unit_path.clone(),
+                    line: access.line,
+                    verdict: ParallelVerdict::Unsafe,
+                    kind: ParallelDiagnosticKind::ConfinedMasterAccess {
+                        field: access.field.clone(),
+                        kind: access.kind,
+                    },
+                });
+                continue;
+            }
+            let mut covered = false;
+            for disc in &active {
+                match disc {
+                    ParallelDiscipline::GuardedBy { field, lock_field }
+                        if *field == access.field =>
+                    {
+                        covered = true;
+                        if !access.must_held_locks.contains(lock_field) {
+                            verdict = verdict.join(ParallelVerdict::Unsafe);
+                            diagnostics.push(ParallelDiagnostic {
+                                function: summary.function.clone(),
+                                unit_path: summary.unit_path.clone(),
+                                line: access.line,
+                                verdict: ParallelVerdict::Unsafe,
+                                kind: ParallelDiagnosticKind::UnguardedAccess {
+                                    field: access.field.clone(),
+                                    required_lock: lock_field.clone(),
+                                    kind: access.kind,
+                                },
+                            });
+                        }
+                    }
+                    ParallelDiscipline::Immutable { field } if *field == access.field => {
+                        covered = true;
+                        if access.kind == AccessKind::Write {
+                            verdict = verdict.join(ParallelVerdict::Unsafe);
+                            diagnostics.push(ParallelDiagnostic {
+                                function: summary.function.clone(),
+                                unit_path: summary.unit_path.clone(),
+                                line: access.line,
+                                verdict: ParallelVerdict::Unsafe,
+                                kind: ParallelDiagnosticKind::ImmutableWrite {
+                                    field: access.field.clone(),
+                                },
+                            });
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            if !covered {
+                master_post_spawn_accesses_by_field
+                    .entry(access.field.clone())
+                    .or_default()
+                    .push(access);
+            }
+        }
+
+        // Join-before-free check on every release of a spawned arg_root.
+        for release in &summary.releases {
+            if !release.after_spawn {
+                continue;
+            }
+            for spawn in caller_spawns {
+                if spawn.arg_root != release.target {
+                    continue;
+                }
+                let joined = spawn
+                    .thread_id
+                    .as_ref()
+                    .is_some_and(|tid| release.checked_joined.contains(tid));
+                if !joined {
+                    verdict = verdict.join(ParallelVerdict::Unsafe);
+                    diagnostics.push(ParallelDiagnostic {
+                        function: summary.function.clone(),
+                        unit_path: summary.unit_path.clone(),
+                        line: release.line,
+                        verdict: ParallelVerdict::Unsafe,
+                        kind: ParallelDiagnosticKind::FreeBeforeJoin {
+                            target: release.target.clone(),
+                        },
+                    });
+                }
+            }
+        }
+    }
+
+    // 4. Unconstrained concurrent conflict check (master vs worker, and
+    //    worker vs worker when multiple instances of an entry can run).
+    for (field, w_accesses) in &worker_accesses_by_field {
+        // Master vs. worker conflict.
+        if let Some(m_accesses) = master_post_spawn_accesses_by_field.get(field) {
+            for (wa, _) in w_accesses {
+                for ma in m_accesses {
+                    let has_write = wa.kind == AccessKind::Write || ma.kind == AccessKind::Write;
+                    let common_lock = wa
+                        .must_held_locks
+                        .iter()
+                        .any(|l| ma.must_held_locks.contains(l));
+                    if has_write && !common_lock {
+                        verdict = verdict.join(ParallelVerdict::Unsafe);
+                        diagnostics.push(ParallelDiagnostic {
+                            function: wa.function.clone(),
+                            unit_path: summaries
+                                .get(&wa.function)
+                                .map(|s| s.unit_path.clone())
+                                .unwrap_or_default(),
+                            line: wa.line,
+                            verdict: ParallelVerdict::Unsafe,
+                            kind: ParallelDiagnosticKind::UnsynchronizedRace {
+                                field: field.clone(),
+                                other_function: ma.function.clone(),
+                                other_line: ma.line,
+                            },
+                        });
+                    }
+                }
+            }
+        }
+
+        // Worker vs. worker conflict (when an entry is spawned >1 times or in a loop).
+        for (i, (wa1, entries1)) in w_accesses.iter().enumerate() {
+            for (j, (wa2, entries2)) in w_accesses.iter().enumerate() {
+                if j < i {
+                    continue;
+                }
+                let concurrent_workers = entries1.iter().any(|e1| {
+                    entries2
+                        .iter()
+                        .any(|e2| e1 != e2 || entry_multi.contains(e1))
+                });
+                if !concurrent_workers {
+                    continue;
+                }
+                let has_write = wa1.kind == AccessKind::Write || wa2.kind == AccessKind::Write;
+                let common_lock = wa1
+                    .must_held_locks
+                    .iter()
+                    .any(|l| wa2.must_held_locks.contains(l));
+                if has_write && !common_lock {
+                    verdict = verdict.join(ParallelVerdict::Unsafe);
+                    diagnostics.push(ParallelDiagnostic {
+                        function: wa1.function.clone(),
+                        unit_path: summaries
+                            .get(&wa1.function)
+                            .map(|s| s.unit_path.clone())
+                            .unwrap_or_default(),
+                        line: wa1.line,
+                        verdict: ParallelVerdict::Unsafe,
+                        kind: ParallelDiagnosticKind::UnsynchronizedRace {
+                            field: field.clone(),
+                            other_function: wa2.function.clone(),
+                            other_line: wa2.line,
+                        },
+                    });
+                }
+            }
+        }
+    }
+
+    diagnostics.sort();
+    diagnostics.dedup();
+
+    ParallelAuditReport {
+        verdict,
+        worker_entries,
+        checked_functions: checked_functions.len(),
+        diagnostics,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn mk_summary(name: &str) -> ParallelFunctionSummary {
+        ParallelFunctionSummary {
+            function: name.to_owned(),
+            unit_path: "test.c".to_owned(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn guarded_by_with_lock_held_is_safe_and_without_lock_is_unsafe() {
+        let mut master = mk_summary("master");
+        master.spawns.push(SpawnSite {
+            caller: "master".into(),
+            line: 10,
+            entry_function: "worker".into(),
+            arg_root: "ctx".into(),
+            thread_id: Some("tid".into()),
+            in_loop: false,
+        });
+        master.releases.push(ReleaseSite {
+            function: "master".into(),
+            line: 20,
+            target: "ctx".into(),
+            checked_joined: BTreeSet::from(["tid".into()]),
+            after_spawn: true,
+        });
+
+        let mut worker = mk_summary("worker");
+        worker.accesses.push(FieldAccess {
+            function: "worker".into(),
+            line: 5,
+            root: "ctx".into(),
+            field: "count".into(),
+            kind: AccessKind::Write,
+            must_held_locks: BTreeSet::from(["lock".into()]),
+            after_spawn_before_join: false,
+        });
+
+        let disciplines = BTreeMap::from([(
+            "worker".into(),
+            vec![ParallelDiscipline::GuardedBy {
+                field: "count".into(),
+                lock_field: "lock".into(),
+            }],
+        )]);
+
+        let summaries = BTreeMap::from([
+            ("master".into(), master.clone()),
+            ("worker".into(), worker.clone()),
+        ]);
+        let ok = check_parallel_program(&summaries, &disciplines);
+        assert_eq!(ok.verdict, ParallelVerdict::Safe, "{:?}", ok.diagnostics);
+
+        // Drop the lock -> must become Unsafe(UnguardedAccess).
+        let mut unlocked_worker = worker;
+        unlocked_worker.accesses[0].must_held_locks.clear();
+        let bad_summaries = BTreeMap::from([
+            ("master".into(), master),
+            ("worker".into(), unlocked_worker),
+        ]);
+        let bad = check_parallel_program(&bad_summaries, &disciplines);
+        assert_eq!(bad.verdict, ParallelVerdict::Unsafe);
+        assert!(bad.diagnostics.iter().any(|d| matches!(
+            d.kind,
+            ParallelDiagnosticKind::UnguardedAccess { ref field, .. } if field == "count"
+        )));
+    }
+
+    #[test]
+    fn free_before_join_is_unsafe() {
+        let mut master = mk_summary("master");
+        master.spawns.push(SpawnSite {
+            caller: "master".into(),
+            line: 10,
+            entry_function: "worker".into(),
+            arg_root: "ctx".into(),
+            thread_id: Some("tid".into()),
+            in_loop: false,
+        });
+        master.releases.push(ReleaseSite {
+            function: "master".into(),
+            line: 15,
+            target: "ctx".into(),
+            checked_joined: BTreeSet::new(),
+            after_spawn: true,
+        });
+        let worker = mk_summary("worker");
+        let summaries = BTreeMap::from([("master".into(), master), ("worker".into(), worker)]);
+        let report = check_parallel_program(&summaries, &BTreeMap::new());
+        assert_eq!(report.verdict, ParallelVerdict::Unsafe);
+        assert!(report.diagnostics.iter().any(|d| matches!(
+            d.kind,
+            ParallelDiagnosticKind::FreeBeforeJoin { ref target } if target == "ctx"
+        )));
+    }
+
+    #[test]
+    fn unmodeled_worker_stays_unknown_fail_closed() {
+        let mut master = mk_summary("master");
+        master.spawns.push(SpawnSite {
+            caller: "master".into(),
+            line: 10,
+            entry_function: "worker".into(),
+            arg_root: "ctx".into(),
+            thread_id: Some("tid".into()),
+            in_loop: false,
+        });
+        let mut worker = mk_summary("worker");
+        worker
+            .unmodeled_reasons
+            .insert("unmodeled goto in worker".into());
+        let summaries = BTreeMap::from([("master".into(), master), ("worker".into(), worker)]);
+        let report = check_parallel_program(&summaries, &BTreeMap::new());
+        assert_eq!(report.verdict, ParallelVerdict::Unknown);
+    }
+}

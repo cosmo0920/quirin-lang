@@ -1,0 +1,39 @@
+-- SPDX-License-Identifier: Apache-2.0
+--
+-- Licensed under the Apache License, Version 2.0 (the "License");
+-- you may not use this file except in compliance with the License.
+-- You may obtain a copy of the License at
+--
+--     http://www.apache.org/licenses/LICENSE-2.0
+--
+-- Unless required by applicable law or agreed to in writing, software
+-- distributed under the License is distributed on an "AS IS" BASIS,
+-- WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+-- See the License for the specific language governing permissions and
+-- limitations under the License.
+
+import QCore.ParallelRace
+
+/-! Audited companion to `c.parallel.race.v1` (`quant #parallel` contracts):
+    verifies verdict-join lattice laws and fail-closed monotonicity,
+    mutual-exclusion lockset soundness (`guarded_by`), lockset intersection
+    preservation, immutability race-freedom (`immutable`), thread-confinement /
+    join-before-free disjointness (`thread_confined`, `FreeBeforeJoin`), and
+    checker refusal theorems with zero project axioms and zero placeholders. -/
+
+#print axioms QCore.ParallelRace.verdict_join_comm
+#print axioms QCore.ParallelRace.verdict_join_assoc
+#print axioms QCore.ParallelRace.verdict_join_idem
+#print axioms QCore.ParallelRace.verdict_join_unknown_never_safe_left
+#print axioms QCore.ParallelRace.verdict_join_unknown_never_safe_right
+#print axioms QCore.ParallelRace.verdict_join_unsafe_absorbing_left
+#print axioms QCore.ParallelRace.verdict_join_unsafe_absorbing_right
+#print axioms QCore.ParallelRace.guarded_by_excludes_concurrent_access
+#print axioms QCore.ParallelRace.lockset_intersection_preserves_soundness
+#print axioms QCore.ParallelRace.immutable_excludes_data_race
+#print axioms QCore.ParallelRace.checked_join_excludes_concurrent_master_access_and_uaf
+#print axioms QCore.ParallelRace.unmodeled_never_certifies_safe
+#print axioms QCore.ParallelRace.unguarded_guarded_by_reports_unsafe
+#print axioms QCore.ParallelRace.immutable_write_reports_unsafe
+#print axioms QCore.ParallelRace.free_before_join_reports_unsafe
+#print axioms QCore.ParallelRace.free_after_checked_join_is_safe

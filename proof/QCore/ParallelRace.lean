@@ -1,0 +1,208 @@
+-- SPDX-License-Identifier: Apache-2.0
+--
+-- Licensed under the Apache License, Version 2.0 (the "License");
+-- you may not use this file except in compliance with the License.
+-- You may obtain a copy of the License at
+--
+--     http://www.apache.org/licenses/LICENSE-2.0
+--
+-- Unless required by applicable law or agreed to in writing, software
+-- distributed under the License is distributed on an "AS IS" BASIS,
+-- WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+-- See the License for the specific language governing permissions and
+-- limitations under the License.
+
+/-!
+# Parallel-Race Soundness Model (`c.parallel.race.v1`)
+
+Mathematical companion to `qcore_core::parallel_race` and `quant #parallel`
+contracts (`guarded_by`, `immutable`, `thread_confined`, `spawn`, `join`).
+
+Proves:
+1. The verdict join lattice (`Safe < Unknown < Unsafe`) is commutative,
+   associative, idempotent, fail-closed (`Unknown` never joins to `Safe`), and
+   `Unsafe`-absorbing.
+2. Mutual-exclusion lockset soundness: two distinct threads holding the same
+   mutex under a single-owner lock map cannot access a `guarded_by` field
+   simultaneously, and lockset intersection at CFG joins preserves soundness.
+3. Immutability soundness: read-only accesses (`immutable`) never form a
+   read-write or write-write data race.
+4. Thread-confinement and join-before-free soundness: a `thread_confined`
+   object accessed by a worker only while `Running` and by the master only
+   before spawn or after a checked `Joined` barrier cannot suffer a concurrent
+   access or cross-thread use-after-free.
+5. Checker soundness: unmodeled paths never certify `Safe`, and unguarded
+   `guarded_by` / `immutable` write / `FreeBeforeJoin` violations report
+   `Unsafe`.
+-/
+
+namespace QCore.ParallelRace
+
+/-- Three-value verdict for `c.parallel.race.v1` (`Safe < Unknown < Unsafe`). -/
+inductive Verdict where
+  | Safe
+  | Unknown
+  | Unsafe
+  deriving DecidableEq, Repr
+
+/-- Lattice join on `Verdict` (`Safe < Unknown < Unsafe`). -/
+def Verdict.join : Verdict → Verdict → Verdict
+  | .Unsafe, _ => .Unsafe
+  | _, .Unsafe => .Unsafe
+  | .Unknown, _ => .Unknown
+  | _, .Unknown => .Unknown
+  | .Safe, .Safe => .Safe
+
+theorem verdict_join_comm (a b : Verdict) : Verdict.join a b = Verdict.join b a := by
+  cases a <;> cases b <;> rfl
+
+theorem verdict_join_assoc (a b c : Verdict) :
+    Verdict.join (Verdict.join a b) c = Verdict.join a (Verdict.join b c) := by
+  cases a <;> cases b <;> cases c <;> rfl
+
+theorem verdict_join_idem (a : Verdict) : Verdict.join a a = a := by
+  cases a <;> rfl
+
+theorem verdict_join_unknown_never_safe_left (v : Verdict) :
+    Verdict.join .Unknown v ≠ .Safe := by
+  cases v <;> decide
+
+theorem verdict_join_unknown_never_safe_right (v : Verdict) :
+    Verdict.join v .Unknown ≠ .Safe := by
+  cases v <;> decide
+
+theorem verdict_join_unsafe_absorbing_left (v : Verdict) :
+    Verdict.join .Unsafe v = .Unsafe := by
+  cases v <;> rfl
+
+theorem verdict_join_unsafe_absorbing_right (v : Verdict) :
+    Verdict.join v .Unsafe = .Unsafe := by
+  cases v <;> rfl
+
+/-- Read vs. write memory access kind. -/
+inductive AccessKind where
+  | Read
+  | Write
+  deriving DecidableEq, Repr
+
+/-- Two concurrent accesses conflict iff at least one is a write. -/
+def conflicting (k1 k2 : AccessKind) : Prop :=
+  k1 = .Write ∨ k2 = .Write
+
+/-- Soundness of a `must_held` lockset predicate for thread `t` under a
+    single-owner mutex map `owner : Lock → Option Thread`. -/
+def mustHeldSound {Thread Lock : Type}
+    (held : Lock → Prop) (t : Thread) (owner : Lock → Option Thread) : Prop :=
+  ∀ l, held l → owner l = some t
+
+/-- Mutual exclusion: two distinct threads cannot simultaneously hold the same
+    lock `l` under a single-owner mutex map. -/
+theorem guarded_by_excludes_concurrent_access {Thread Lock : Type}
+    {t1 t2 : Thread} {l : Lock}
+    {held1 held2 : Lock → Prop}
+    {owner : Lock → Option Thread}
+    (hNe : t1 ≠ t2)
+    (hSound1 : mustHeldSound held1 t1 owner)
+    (hSound2 : mustHeldSound held2 t2 owner)
+    (h1 : held1 l)
+    (h2 : held2 l) : False := by
+  have ho1 : owner l = some t1 := hSound1 l h1
+  have ho2 : owner l = some t2 := hSound2 l h2
+  rw [ho1] at ho2
+  injection ho2 with hEq
+  exact hNe hEq
+
+/-- CFG join preserves `must_held` soundness: intersecting two sound locksets
+    yields a lockset that is sound on every incoming path. -/
+theorem lockset_intersection_preserves_soundness {Thread Lock : Type}
+    {t : Thread} {heldA heldB : Lock → Prop}
+    {owner : Lock → Option Thread}
+    (hA : mustHeldSound heldA t owner) :
+    mustHeldSound (fun l => heldA l ∧ heldB l) t owner := by
+  intro l ⟨hInA, _⟩
+  exact hA l hInA
+
+/-- Immutability soundness: if neither concurrent access is a write, no data
+    race (`conflicting`) can occur. -/
+theorem immutable_excludes_data_race {k1 k2 : AccessKind}
+    (h1 : k1 ≠ .Write) (h2 : k2 ≠ .Write) : ¬ conflicting k1 k2 := by
+  intro hConf
+  cases hConf with
+  | inl hw1 => exact h1 hw1
+  | inr hw2 => exact h2 hw2
+
+/-- Lifecycle phase of a spawned worker thread relative to the master. -/
+inductive ThreadPhase where
+  | BeforeSpawn
+  | Running
+  | Joined
+  deriving DecidableEq, Repr
+
+/-- A worker executes only while `Running`. -/
+def workerActive (p : ThreadPhase) : Prop := p = .Running
+
+/-- A master respects `thread_confined` / join-before-free iff it accesses or
+    frees the object only in `BeforeSpawn` or `Joined`. -/
+def masterSafePhase (p : ThreadPhase) : Prop :=
+  p = .BeforeSpawn ∨ p = .Joined
+
+/-- Thread-confinement and join-before-free soundness: the master's safe phases
+    are strictly disjoint from the worker's active phase, ruling out both
+    concurrent master-worker access and cross-thread use-after-free. -/
+theorem checked_join_excludes_concurrent_master_access_and_uaf
+    {p : ThreadPhase}
+    (hWorker : workerActive p)
+    (hMaster : masterSafePhase p) : False := by
+  rw [workerActive] at hWorker
+  cases hMaster with
+  | inl hBefore => rw [hWorker] at hBefore; cases hBefore
+  | inr hJoined => rw [hWorker] at hJoined; cases hJoined
+
+/-- Discipline attached to a field/root by `quant #parallel`. -/
+inductive Discipline (Lock : Type) where
+  | GuardedBy (lock : Lock)
+  | Immutable
+  | ThreadConfined
+  deriving DecidableEq, Repr
+
+/-- Single-access checker matching `qcore_core::parallel_race`. -/
+def checkWorkerAccess {Lock : Type} [DecidableEq Lock]
+    (disc : Discipline Lock) (kind : AccessKind) (mustHeld : List Lock) : Verdict :=
+  match disc with
+  | .GuardedBy l => if l ∈ mustHeld then .Safe else .Unsafe
+  | .Immutable => if kind = .Write then .Unsafe else .Safe
+  | .ThreadConfined => .Safe
+
+/-- Single-release join-before-free checker matching `qcore_core::parallel_race`. -/
+def checkMasterRelease (afterSpawn : Bool) (checkedJoined : Bool) : Verdict :=
+  if afterSpawn && !checkedJoined then .Unsafe else .Safe
+
+/-- Fold an unmodeled-control flag into a verdict (fail-closed). -/
+def applyUnmodeled (unmodeled : Bool) (v : Verdict) : Verdict :=
+  if unmodeled then Verdict.join .Unknown v else v
+
+theorem unmodeled_never_certifies_safe (v : Verdict) :
+    applyUnmodeled true v ≠ .Safe := by
+  simp [applyUnmodeled]
+  exact verdict_join_unknown_never_safe_left v
+
+theorem unguarded_guarded_by_reports_unsafe {Lock : Type} [DecidableEq Lock]
+    {l : Lock} {kind : AccessKind} {mustHeld : List Lock}
+    (hNotHeld : l ∉ mustHeld) :
+    checkWorkerAccess (.GuardedBy l) kind mustHeld = .Unsafe := by
+  simp [checkWorkerAccess, hNotHeld]
+
+theorem immutable_write_reports_unsafe {Lock : Type} [DecidableEq Lock]
+    {mustHeld : List Lock} :
+    checkWorkerAccess (Lock := Lock) .Immutable .Write mustHeld = .Unsafe := by
+  rfl
+
+theorem free_before_join_reports_unsafe :
+    checkMasterRelease true false = .Unsafe := by
+  rfl
+
+theorem free_after_checked_join_is_safe :
+    checkMasterRelease true true = .Safe := by
+  rfl
+
+end QCore.ParallelRace

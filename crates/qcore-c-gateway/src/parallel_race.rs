@@ -1,0 +1,862 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! Existing-C parallel-race extractor and cross-TU analyzer (`c.parallel.race.v1`).
+//!
+//! Reads C translation units with the gateway tokenizer, extracts per-function
+//! [`ParallelFunctionSummary`] records driven by [`ParallelContractTable`]
+//! (`quant #parallel` contracts), and delegates race / join-before-free
+//! verification to [`qcore_core::parallel_race::check_parallel_program`].
+//!
+//! Fail-closed: `goto`, indirect function-pointer calls, and unreadable lock
+//! arguments record `unmodeled_reasons` so affected concurrent paths never
+//! report `Safe`.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use qcore_contract::parallel_contract::{ParallelClause, ParallelContractTable};
+use qcore_core::parallel_race::{
+    AccessKind, FieldAccess, ParallelDiscipline, ParallelFunctionSummary, ReleaseSite, SpawnSite,
+    check_parallel_program,
+};
+pub use qcore_core::parallel_race::{
+    ParallelAuditReport, ParallelDiagnostic, ParallelDiagnosticKind, ParallelVerdict,
+};
+
+use crate::legacy_c::{Token, matching, tokenize_with_conditionals};
+
+const C_KEYWORDS: &[&str] = &[
+    "if", "else", "for", "while", "do", "switch", "case", "default", "return", "break", "continue",
+    "goto", "sizeof", "struct", "union", "enum", "typedef", "static", "extern", "inline", "const",
+    "volatile", "void", "char", "short", "int", "long", "float", "double", "signed", "unsigned",
+    "_Bool", "bool",
+];
+
+fn is_ident(s: &str) -> bool {
+    let mut chars = s.chars();
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    (first.is_ascii_alphabetic() || first == '_')
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+        && !C_KEYWORDS.contains(&s)
+}
+
+/// Extract per-function [`ParallelFunctionSummary`] records from one C
+/// translation unit (`unit_path`, `source`).
+#[must_use]
+pub fn extract_unit_parallel_summaries(
+    unit_path: &str,
+    source: &str,
+    contracts: &ParallelContractTable,
+) -> BTreeMap<String, ParallelFunctionSummary> {
+    let (tokens, _) = tokenize_with_conditionals(source);
+    let mut out = BTreeMap::new();
+
+    let mut idx = 0usize;
+    while idx < tokens.len() {
+        // Locate top-level function definitions: `NAME ( params ) { body }`.
+        if is_ident(&tokens[idx].text)
+            && tokens.get(idx + 1).is_some_and(|t| t.text == "(")
+            && let Some(close_paren) = matching(&tokens, idx + 1, "(", ")")
+            && tokens.get(close_paren + 1).is_some_and(|t| t.text == "{")
+            && let Some(close_brace) = matching(&tokens, close_paren + 1, "{", "}")
+        {
+            let func_name = tokens[idx].text.clone();
+            let params = extract_param_names(&tokens[idx + 2..close_paren]);
+            let body = &tokens[close_paren + 2..close_brace];
+
+            let mut summary = ParallelFunctionSummary {
+                function: func_name.clone(),
+                unit_path: unit_path.to_owned(),
+                formal_params: params,
+                ..Default::default()
+            };
+            let mut state = FlowState::default();
+            walk_block(body, &func_name, contracts, false, &mut state, &mut summary);
+            out.insert(func_name, summary);
+            idx = close_brace + 1;
+            continue;
+        }
+        idx += 1;
+    }
+
+    out
+}
+
+/// Extract per-function summaries across multiple C translation units and run
+/// the cross-TU parallel-race checker (`c.parallel.race.v1`).
+#[must_use]
+pub fn analyze_c_units_parallel(
+    units: &[(String, String)],
+    contracts: &ParallelContractTable,
+) -> ParallelAuditReport {
+    let mut all_summaries = BTreeMap::new();
+    for (unit_path, source) in units {
+        let unit_summaries = extract_unit_parallel_summaries(unit_path, source, contracts);
+        all_summaries.extend(unit_summaries);
+    }
+    let disciplines = disciplines_from_contracts(contracts);
+    check_parallel_program(&all_summaries, &disciplines)
+}
+
+/// Convert [`ParallelContractTable`] clauses into kernel [`ParallelDiscipline`]s.
+#[must_use]
+pub fn disciplines_from_contracts(
+    contracts: &ParallelContractTable,
+) -> BTreeMap<String, Vec<ParallelDiscipline>> {
+    let mut out: BTreeMap<String, Vec<ParallelDiscipline>> = BTreeMap::new();
+    for (func, contract) in &contracts.functions {
+        let mut list = Vec::new();
+        for clause in &contract.clauses {
+            match clause {
+                ParallelClause::GuardedBy {
+                    field, lock_field, ..
+                } => {
+                    list.push(ParallelDiscipline::GuardedBy {
+                        field: field.clone(),
+                        lock_field: lock_field.clone(),
+                    });
+                }
+                ParallelClause::Immutable { field, .. } => {
+                    list.push(ParallelDiscipline::Immutable {
+                        field: field.clone(),
+                    });
+                }
+                ParallelClause::ThreadConfined { .. } => {
+                    list.push(ParallelDiscipline::ThreadConfined);
+                }
+                _ => {}
+            }
+        }
+        if !list.is_empty() {
+            out.insert(func.clone(), list);
+        }
+    }
+    out
+}
+
+fn extract_param_names(tokens: &[Token]) -> Vec<String> {
+    let mut params = Vec::new();
+    let mut current: Vec<&str> = Vec::new();
+    let mut depth = 0usize;
+    for tok in tokens {
+        match tok.text.as_str() {
+            "(" => depth += 1,
+            ")" => depth = depth.saturating_sub(1),
+            "," if depth == 0 => {
+                if let Some(name) = last_ident(&current) {
+                    params.push(name.to_owned());
+                }
+                current.clear();
+            }
+            other => {
+                if depth == 0 {
+                    current.push(other);
+                }
+            }
+        }
+    }
+    if let Some(name) = last_ident(&current) {
+        params.push(name.to_owned());
+    }
+    params
+}
+
+fn last_ident<'a>(slice: &[&'a str]) -> Option<&'a str> {
+    slice.iter().rev().copied().find(|s| is_ident(s))
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct FlowState {
+    must_held_locks: BTreeSet<String>,
+    /// Roots spawned so far -> optional thread_id handle.
+    spawned_roots: BTreeMap<String, Option<String>>,
+    /// Thread IDs guaranteed joined on every path reaching this point.
+    checked_joined: BTreeSet<String>,
+}
+
+impl FlowState {
+    fn join_with(&mut self, other: &Self) {
+        self.must_held_locks
+            .retain(|lock| other.must_held_locks.contains(lock));
+        self.checked_joined
+            .retain(|tid| other.checked_joined.contains(tid));
+        for (root, tid) in &other.spawned_roots {
+            self.spawned_roots
+                .entry(root.clone())
+                .or_insert_with(|| tid.clone());
+        }
+    }
+
+    fn is_live_concurrent_root(&self, root: &str) -> bool {
+        let Some(tid_opt) = self.spawned_roots.get(root) else {
+            return false;
+        };
+        match tid_opt {
+            Some(tid) => !self.checked_joined.contains(tid),
+            None => true,
+        }
+    }
+}
+
+fn walk_block(
+    tokens: &[Token],
+    function: &str,
+    contracts: &ParallelContractTable,
+    in_loop: bool,
+    state: &mut FlowState,
+    summary: &mut ParallelFunctionSummary,
+) {
+    let mut idx = 0usize;
+    while idx < tokens.len() {
+        let text = tokens[idx].text.as_str();
+        match text {
+            "{" => {
+                if let Some(close) = matching(tokens, idx, "{", "}") {
+                    walk_block(
+                        &tokens[idx + 1..close],
+                        function,
+                        contracts,
+                        in_loop,
+                        state,
+                        summary,
+                    );
+                    idx = close + 1;
+                    continue;
+                }
+            }
+            "if" => {
+                if tokens.get(idx + 1).is_some_and(|t| t.text == "(")
+                    && let Some(close_cond) = matching(tokens, idx + 1, "(", ")")
+                {
+                    scan_expr_tokens(
+                        &tokens[idx + 2..close_cond],
+                        function,
+                        contracts,
+                        in_loop,
+                        state,
+                        summary,
+                    );
+                    let mut then_state = state.clone();
+                    let next_after_then = walk_single_stmt(
+                        tokens,
+                        close_cond + 1,
+                        function,
+                        contracts,
+                        in_loop,
+                        &mut then_state,
+                        summary,
+                    );
+                    if tokens
+                        .get(next_after_then)
+                        .is_some_and(|t| t.text == "else")
+                    {
+                        let mut else_state = state.clone();
+                        let next_after_else = walk_single_stmt(
+                            tokens,
+                            next_after_then + 1,
+                            function,
+                            contracts,
+                            in_loop,
+                            &mut else_state,
+                            summary,
+                        );
+                        then_state.join_with(&else_state);
+                        *state = then_state;
+                        idx = next_after_else;
+                    } else {
+                        state.join_with(&then_state);
+                        idx = next_after_then;
+                    }
+                    continue;
+                }
+            }
+            "for" | "while" => {
+                if tokens.get(idx + 1).is_some_and(|t| t.text == "(")
+                    && let Some(close_cond) = matching(tokens, idx + 1, "(", ")")
+                {
+                    scan_expr_tokens(
+                        &tokens[idx + 2..close_cond],
+                        function,
+                        contracts,
+                        true,
+                        state,
+                        summary,
+                    );
+                    let mut loop_state = state.clone();
+                    let next = walk_single_stmt(
+                        tokens,
+                        close_cond + 1,
+                        function,
+                        contracts,
+                        true,
+                        &mut loop_state,
+                        summary,
+                    );
+                    state.join_with(&loop_state);
+                    idx = next;
+                    continue;
+                }
+            }
+            "goto" => {
+                summary
+                    .unmodeled_reasons
+                    .insert(format!("unmodeled `goto` at line {}", tokens[idx].line));
+            }
+            _ => {}
+        }
+
+        // Plain statement up to `;` (respecting parentheses).
+        let stmt_end = find_stmt_end(tokens, idx);
+        scan_expr_tokens(
+            &tokens[idx..stmt_end],
+            function,
+            contracts,
+            in_loop,
+            state,
+            summary,
+        );
+        idx = if stmt_end < tokens.len() && tokens[stmt_end].text == ";" {
+            stmt_end + 1
+        } else {
+            stmt_end.max(idx + 1)
+        };
+    }
+}
+
+fn walk_single_stmt(
+    tokens: &[Token],
+    start: usize,
+    function: &str,
+    contracts: &ParallelContractTable,
+    in_loop: bool,
+    state: &mut FlowState,
+    summary: &mut ParallelFunctionSummary,
+) -> usize {
+    if start >= tokens.len() {
+        return start;
+    }
+    if tokens[start].text == "{"
+        && let Some(close) = matching(tokens, start, "{", "}")
+    {
+        walk_block(
+            &tokens[start + 1..close],
+            function,
+            contracts,
+            in_loop,
+            state,
+            summary,
+        );
+        return close + 1;
+    }
+    let end = find_stmt_end(tokens, start);
+    scan_expr_tokens(
+        &tokens[start..end],
+        function,
+        contracts,
+        in_loop,
+        state,
+        summary,
+    );
+    if end < tokens.len() && tokens[end].text == ";" {
+        end + 1
+    } else {
+        end.max(start + 1)
+    }
+}
+
+fn find_stmt_end(tokens: &[Token], start: usize) -> usize {
+    let mut depth = 0usize;
+    let mut i = start;
+    while i < tokens.len() {
+        match tokens[i].text.as_str() {
+            "(" => depth += 1,
+            ")" => depth = depth.saturating_sub(1),
+            ";" | "{" | "}" if depth == 0 => return i,
+            _ => {}
+        }
+        i += 1;
+    }
+    tokens.len()
+}
+
+fn scan_expr_tokens(
+    tokens: &[Token],
+    function: &str,
+    contracts: &ParallelContractTable,
+    in_loop: bool,
+    state: &mut FlowState,
+    summary: &mut ParallelFunctionSummary,
+) {
+    let mut i = 0usize;
+    while i < tokens.len() {
+        // Indirect call via `(*fp)(...)` -> fail-closed unmodeled.
+        if tokens[i].text == "("
+            && tokens.get(i + 1).is_some_and(|t| t.text == "*")
+            && let Some(close_fp) = matching(tokens, i, "(", ")")
+            && tokens.get(close_fp + 1).is_some_and(|t| t.text == "(")
+        {
+            summary.unmodeled_reasons.insert(format!(
+                "indirect function-pointer call at line {}",
+                tokens[i].line
+            ));
+        }
+
+        // Direct call: `ident ( args... )`
+        if is_ident(&tokens[i].text)
+            && tokens.get(i + 1).is_some_and(|t| t.text == "(")
+            && let Some(close_paren) = matching(tokens, i + 1, "(", ")")
+        {
+            let callee = tokens[i].text.as_str();
+            let call_line = tokens[i].line;
+            let args = split_call_args(&tokens[i + 2..close_paren]);
+
+            let is_primitive = contracts.spawn_of(callee).is_some()
+                || contracts.join_of(callee).is_some()
+                || contracts.lock_of(callee).is_some()
+                || contracts.unlock_of(callee).is_some()
+                || is_release_callee(callee);
+
+            // Check if this is an indirect call via struct member (`x->cb(...)`).
+            let is_member_call = (i >= 2 && tokens[i - 2].text == "-" && tokens[i - 1].text == ">")
+                || (i >= 1 && tokens[i - 1].text == ".");
+            if is_member_call {
+                summary.unmodeled_reasons.insert(format!(
+                    "indirect member callback call `{callee}` at line {call_line}"
+                ));
+            } else if !is_primitive {
+                summary.direct_calls.insert(callee.to_owned());
+            }
+
+            if let Some((entry_idx, arg_idx, tid_idx)) = contracts.spawn_of(callee) {
+                let entry_fn = args.get(entry_idx).and_then(|a| extract_simple_ident(a));
+                let arg_root = args.get(arg_idx).and_then(|a| extract_simple_ident(a));
+                let tid = tid_idx
+                    .and_then(|ti| args.get(ti))
+                    .and_then(|a| extract_tid_key(a));
+                if let (Some(entry_function), Some(arg_root)) = (entry_fn, arg_root) {
+                    state.spawned_roots.insert(arg_root.clone(), tid.clone());
+                    summary.spawns.push(SpawnSite {
+                        caller: function.to_owned(),
+                        line: call_line,
+                        entry_function,
+                        arg_root,
+                        thread_id: tid,
+                        in_loop,
+                    });
+                } else {
+                    summary.unmodeled_reasons.insert(format!(
+                        "unreadable spawn arguments to `{callee}` at line {call_line}"
+                    ));
+                }
+                i = close_paren + 1;
+                continue;
+            }
+
+            if let Some(tid_idx) = contracts.join_of(callee) {
+                if let Some(tid) = args.get(tid_idx).and_then(|a| extract_tid_key(a)) {
+                    state.checked_joined.insert(tid);
+                } else {
+                    summary.unmodeled_reasons.insert(format!(
+                        "unreadable join thread-id argument to `{callee}` at line {call_line}"
+                    ));
+                }
+                i = close_paren + 1;
+                continue;
+            }
+
+            if let Some(lock_idx) = contracts.lock_of(callee) {
+                if let Some(lock_field) = args.get(lock_idx).and_then(|a| extract_lock_field(a)) {
+                    state.must_held_locks.insert(lock_field);
+                } else {
+                    summary.unmodeled_reasons.insert(format!(
+                        "unreadable lock argument to `{callee}` at line {call_line}"
+                    ));
+                }
+                i = close_paren + 1;
+                continue;
+            }
+
+            if let Some(lock_idx) = contracts.unlock_of(callee) {
+                if let Some(lock_field) = args.get(lock_idx).and_then(|a| extract_lock_field(a)) {
+                    state.must_held_locks.remove(&lock_field);
+                } else {
+                    state.must_held_locks.clear();
+                    summary.unmodeled_reasons.insert(format!(
+                        "unreadable unlock argument to `{callee}` at line {call_line}"
+                    ));
+                }
+                i = close_paren + 1;
+                continue;
+            }
+
+            if is_release_callee(callee)
+                && let Some(target) = args.first().and_then(|a| extract_simple_ident(a))
+            {
+                let after_spawn = state.spawned_roots.contains_key(&target);
+                summary.releases.push(ReleaseSite {
+                    function: function.to_owned(),
+                    line: call_line,
+                    target,
+                    checked_joined: state.checked_joined.clone(),
+                    after_spawn,
+                });
+                i = close_paren + 1;
+                continue;
+            }
+        }
+
+        // Field access: `root -> field` (lexer emits `-`, `>`) or `root . field`.
+        if is_ident(&tokens[i].text) {
+            let member = if tokens.get(i + 1).is_some_and(|t| t.text == "-")
+                && tokens.get(i + 2).is_some_and(|t| t.text == ">")
+                && tokens.get(i + 3).is_some_and(|t| is_ident(&t.text))
+            {
+                Some((tokens[i].text.as_str(), tokens[i + 3].text.as_str(), i + 4))
+            } else if tokens.get(i + 1).is_some_and(|t| t.text == ".")
+                && tokens.get(i + 2).is_some_and(|t| is_ident(&t.text))
+            {
+                Some((tokens[i].text.as_str(), tokens[i + 2].text.as_str(), i + 3))
+            } else {
+                None
+            };
+
+            if let Some((root, field, after)) = member {
+                // Member function-pointer call (`ctx->callback(...)`) -> fail-closed.
+                let is_addr_of = i > 0 && tokens[i - 1].text == "&";
+                let is_call = tokens.get(after).is_some_and(|t| t.text == "(");
+                if is_call {
+                    summary.unmodeled_reasons.insert(format!(
+                        "indirect member callback call `{field}` at line {}",
+                        tokens[i].line
+                    ));
+                } else if !is_addr_of {
+                    let is_write = is_write_context(tokens, i, after);
+                    summary.accesses.push(FieldAccess {
+                        function: function.to_owned(),
+                        line: tokens[i].line,
+                        root: root.to_owned(),
+                        field: field.to_owned(),
+                        kind: if is_write {
+                            AccessKind::Write
+                        } else {
+                            AccessKind::Read
+                        },
+                        must_held_locks: state.must_held_locks.clone(),
+                        after_spawn_before_join: state.is_live_concurrent_root(root),
+                    });
+                }
+                i = after;
+                continue;
+            }
+        }
+
+        i += 1;
+    }
+}
+
+fn is_write_context(tokens: &[Token], start: usize, after: usize) -> bool {
+    // Prefix `++` / `--`
+    if start >= 2
+        && ((tokens[start - 2].text == "+" && tokens[start - 1].text == "+")
+            || (tokens[start - 2].text == "-" && tokens[start - 1].text == "-"))
+    {
+        return true;
+    }
+    let Some(next) = tokens.get(after).map(|t| t.text.as_str()) else {
+        return false;
+    };
+    let next2 = tokens.get(after + 1).map(|t| t.text.as_str());
+    match (next, next2) {
+        ("=", Some("=")) => false, // `==`
+        ("=", _) => true,          // `=`
+        ("+", Some("+")) | ("-", Some("-")) => true,
+        ("+" | "-" | "*" | "/" | "%" | "&" | "|" | "^", Some("=")) => true,
+        _ => false,
+    }
+}
+
+fn split_call_args(tokens: &[Token]) -> Vec<&[Token]> {
+    let mut args = Vec::new();
+    let mut start = 0usize;
+    let mut depth = 0usize;
+    for (i, tok) in tokens.iter().enumerate() {
+        match tok.text.as_str() {
+            "(" => depth += 1,
+            ")" => depth = depth.saturating_sub(1),
+            "," if depth == 0 => {
+                args.push(&tokens[start..i]);
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    if start < tokens.len() {
+        args.push(&tokens[start..]);
+    }
+    args
+}
+
+/// Extract the primary identifier from an argument expression, stripping
+/// leading `&` and C casts like `(void *) ctx`.
+fn extract_simple_ident(arg: &[Token]) -> Option<String> {
+    let mut slice = arg;
+    loop {
+        if slice.first().is_some_and(|t| t.text == "&") {
+            slice = &slice[1..];
+            continue;
+        }
+        // Strip leading cast `( ... )` when followed by more tokens.
+        if slice.first().is_some_and(|t| t.text == "(")
+            && let Some(close) = matching(slice, 0, "(", ")")
+            && close + 1 < slice.len()
+        {
+            slice = &slice[close + 1..];
+            continue;
+        }
+        break;
+    }
+    if slice.len() == 1 && is_ident(&slice[0].text) {
+        return Some(slice[0].text.clone());
+    }
+    None
+}
+
+/// Extract a thread-id key from `&tid`, `tid`, `&ctx->tid`, `ctx->tid`.
+fn extract_tid_key(arg: &[Token]) -> Option<String> {
+    let mut slice = arg;
+    while slice.first().is_some_and(|t| t.text == "&") {
+        slice = &slice[1..];
+    }
+    if slice.len() == 1 && is_ident(&slice[0].text) {
+        return Some(slice[0].text.clone());
+    }
+    if slice.len() == 4
+        && is_ident(&slice[0].text)
+        && slice[1].text == "-"
+        && slice[2].text == ">"
+        && is_ident(&slice[3].text)
+    {
+        return Some(format!("{}.{}", slice[0].text, slice[3].text));
+    }
+    if slice.len() == 3
+        && is_ident(&slice[0].text)
+        && slice[1].text == "."
+        && is_ident(&slice[2].text)
+    {
+        return Some(format!("{}.{}", slice[0].text, slice[2].text));
+    }
+    None
+}
+
+/// Extract the lock field name from `&ctx->lock`, `&ctx.lock`, `ctx->lock`, or
+/// plain `lock`.
+fn extract_lock_field(arg: &[Token]) -> Option<String> {
+    let mut slice = arg;
+    while slice.first().is_some_and(|t| t.text == "&") {
+        slice = &slice[1..];
+    }
+    if slice.len() == 1 && is_ident(&slice[0].text) {
+        return Some(slice[0].text.clone());
+    }
+    if slice.len() == 4
+        && is_ident(&slice[0].text)
+        && slice[1].text == "-"
+        && slice[2].text == ">"
+        && is_ident(&slice[3].text)
+    {
+        return Some(slice[3].text.clone());
+    }
+    if slice.len() == 3
+        && is_ident(&slice[0].text)
+        && slice[1].text == "."
+        && is_ident(&slice[2].text)
+    {
+        return Some(slice[2].text.clone());
+    }
+    None
+}
+
+fn is_release_callee(callee: &str) -> bool {
+    matches!(callee, "free" | "flb_free" | "pthread_mutex_destroy") || callee.ends_with("_destroy")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use qcore_contract::parallel_contract::{builtin_parallel_contracts, load_parallel_contracts};
+    use qcore_core::parallel_race::{ParallelDiagnosticKind, ParallelVerdict};
+
+    fn contracts_with_worker(worker_qv: &str) -> ParallelContractTable {
+        let mut table = builtin_parallel_contracts().expect("builtin parallel contracts");
+        let extra = load_parallel_contracts(&BTreeMap::from([(
+            "worker.qv".to_owned(),
+            worker_qv.to_owned(),
+        )]))
+        .expect("worker parallel contract");
+        table.extend(extra).expect("merge parallel contracts");
+        table
+    }
+
+    #[test]
+    fn guarded_worker_with_lock_and_join_is_safe() {
+        let contracts = contracts_with_worker(
+            r#"
+module contract;
+#import std.contract.parallel;
+
+extern fn worker_fn(ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel for #ctx;
+    quant #parallel guarded_by #ctx.count, #ctx.lock;
+    quant #parallel immutable #ctx.limit;
+};
+"#,
+        );
+        let c_src = r#"
+void *worker_fn(void *arg) {
+    struct job *ctx = arg;
+    int lim = ctx->limit;
+    pthread_mutex_lock(&ctx->lock);
+    ctx->count = ctx->count + lim;
+    pthread_mutex_unlock(&ctx->lock);
+    return 0;
+}
+
+int run_master(struct job *ctx) {
+    pthread_t tid;
+    pthread_create(&tid, 0, worker_fn, ctx);
+    pthread_join(tid, 0);
+    flb_free(ctx);
+    return 0;
+}
+"#;
+        let report = analyze_c_units_parallel(&[("job.c".into(), c_src.into())], &contracts);
+        assert_eq!(
+            report.verdict,
+            ParallelVerdict::Safe,
+            "{:?}",
+            report.diagnostics
+        );
+        assert!(report.worker_entries.contains("worker_fn"));
+    }
+
+    #[test]
+    fn unlocked_worker_write_and_immutable_write_report_unsafe() {
+        let contracts = contracts_with_worker(
+            r#"
+module contract;
+#import std.contract.parallel;
+
+extern fn worker_fn(ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel for #ctx;
+    quant #parallel guarded_by #ctx.count, #ctx.lock;
+    quant #parallel immutable #ctx.limit;
+};
+"#,
+        );
+        let c_src = r#"
+void *worker_fn(void *arg) {
+    struct job *ctx = arg;
+    ctx->count = 1;
+    ctx->limit = 2;
+    return 0;
+}
+
+int run_master(struct job *ctx) {
+    pthread_t tid;
+    flb_worker_create(worker_fn, ctx, &tid, 0);
+    flb_free(ctx);
+    return 0;
+}
+"#;
+        let report = analyze_c_units_parallel(&[("job.c".into(), c_src.into())], &contracts);
+        assert_eq!(report.verdict, ParallelVerdict::Unsafe);
+        assert!(report.diagnostics.iter().any(|d| matches!(
+            d.kind,
+            ParallelDiagnosticKind::UnguardedAccess { ref field, .. } if field == "count"
+        )));
+        assert!(report.diagnostics.iter().any(|d| matches!(
+            d.kind,
+            ParallelDiagnosticKind::ImmutableWrite { ref field } if field == "limit"
+        )));
+        assert!(report.diagnostics.iter().any(|d| matches!(
+            d.kind,
+            ParallelDiagnosticKind::FreeBeforeJoin { ref target } if target == "ctx"
+        )));
+    }
+
+    #[test]
+    fn thread_confined_master_access_before_join_reports_unsafe() {
+        let contracts = contracts_with_worker(
+            r#"
+module contract;
+#import std.contract.parallel;
+
+extern fn worker_fn(ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel thread_confined #ctx;
+};
+"#,
+        );
+        let c_src = r#"
+void *worker_fn(void *arg) {
+    struct job *ctx = arg;
+    ctx->count = 1;
+    return 0;
+}
+
+int run_master(struct job *ctx) {
+    pthread_t tid;
+    pthread_create(&tid, 0, worker_fn, ctx);
+    ctx->count = 2;
+    pthread_join(tid, 0);
+    flb_free(ctx);
+    return 0;
+}
+"#;
+        let report = analyze_c_units_parallel(&[("job.c".into(), c_src.into())], &contracts);
+        assert_eq!(report.verdict, ParallelVerdict::Unsafe);
+        assert!(report.diagnostics.iter().any(|d| matches!(
+            d.kind,
+            ParallelDiagnosticKind::ConfinedMasterAccess { ref field, .. } if field == "count"
+        )));
+    }
+
+    #[test]
+    fn indirect_call_in_worker_refuses_unknown_fail_closed() {
+        let contracts = builtin_parallel_contracts().unwrap();
+        let c_src = r#"
+void *worker_fn(void *arg) {
+    struct job *ctx = arg;
+    ctx->callback(ctx);
+    return 0;
+}
+
+int run_master(struct job *ctx) {
+    pthread_t tid;
+    pthread_create(&tid, 0, worker_fn, ctx);
+    pthread_join(tid, 0);
+    return 0;
+}
+"#;
+        let report = analyze_c_units_parallel(&[("job.c".into(), c_src.into())], &contracts);
+        assert_eq!(report.verdict, ParallelVerdict::Unknown);
+    }
+}

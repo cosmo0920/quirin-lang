@@ -787,6 +787,7 @@ fn clauses_of(declaration: &SourceDeclaration) -> Vec<Clause> {
                         // Card OUTER-CONTRACT: the expression starts at
                         // `#outer`, so `quant` re-renders it as written.
                         SourceContractClauseKind::QuantOuter => "quant".to_owned(),
+                        SourceContractClauseKind::QuantParallel => "quant".to_owned(),
                         SourceContractClauseKind::QuantConditionBinding => "quant".into(),
                         SourceContractClauseKind::QuantConditionBlock { negated, .. } => {
                             if *negated {

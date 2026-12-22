@@ -371,6 +371,7 @@ impl Fixture {
                 selection: None,
                 library_providers: None,
                 plugin_checkers: checkers,
+                parallel_races: false,
             },
             options.as_ref(),
         )

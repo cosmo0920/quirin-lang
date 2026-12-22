@@ -40,6 +40,7 @@ pub mod audit_ir_store;
 pub mod diagnostic_presentation;
 pub mod function_fragment;
 pub mod function_linker;
+pub mod parallel_race;
 // Card CG19-ATOMIC-SOURCE-ROUTE (gateway rule 11i): C atomics routed to the
 // core weak-memory model.
 pub mod atomic_source_route;

@@ -492,6 +492,7 @@ import QCore.ParentTeardown
 import QCore.ParenthesisedCallee
 import QCore.ParenthesisedMemberOperand
 import QCore.ParenthesisedWriteReaders
+import QCore.ParallelRace
 import QCore.PassCorrelatedLoop
 import QCore.PinnedConfigurationSelection
 import QCore.PipeDesugaring

@@ -216,6 +216,14 @@ pub enum SourceContractClauseKind {
     /// rejects it. Before this card the spelling was a parse error (`#` is no
     /// exit selector).
     QuantOuter,
+    /// Parallel-race contract clause (`requires parallel_contract_v1;`):
+    /// `quant #parallel for #ARG;`, `quant #parallel spawn #ENTRY(#ARG) [-> #TID];`,
+    /// `quant #parallel join #TID;`, `quant #parallel lock #LOCK;`,
+    /// `quant #parallel unlock #LOCK;`, `quant #parallel guarded_by #ARG.FIELD, #ARG.LOCK;`,
+    /// `quant #parallel immutable #ARG.FIELD;`, or `quant #parallel thread_confined #ARG;`.
+    /// The expression starts at `#parallel`. Only `qcore_contract::parallel_contract`
+    /// reads it; every other consumer rejects or skips it.
+    QuantParallel,
     /// A read-only contract-local Boolean binding, `quant #C = (EXPR);`.
     QuantConditionBinding,
     /// A scoped conditional prerequisite/protocol block. Inner clauses retain
@@ -1994,6 +2002,13 @@ impl<'a> SourceParser<'a> {
                 // Card OUTER-CONTRACT: `quant #outer …;`, read whole (from
                 // `#outer`) by the outer contract v1 loader alone.
                 (SourceContractClauseKind::QuantOuter, cursor + 1)
+            } else if self.word(cursor, "quant")
+                && self.symbol(cursor + 1, Symbol::Hash)
+                && self.word(cursor + 2, "parallel")
+            {
+                // Parallel-race contract (`c.parallel.race.v1`): `quant #parallel …;`,
+                // read whole (from `#parallel`) by `qcore_contract::parallel_contract`.
+                (SourceContractClauseKind::QuantParallel, cursor + 1)
             } else if self.word(cursor, "quant")
                 && self.symbol(cursor + 2, Symbol::Hash)
                 && !["normal", "any", "error"]

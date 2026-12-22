@@ -247,6 +247,7 @@ struct Options {
     clear_cache: bool,
     preset: Option<CheckerPreset>,
     contract_scan_mode: Option<crate::contract_revision::ContractScanMode>,
+    parallel_races: bool,
 }
 
 impl Options {
@@ -336,6 +337,19 @@ fn parse(arguments: &[String]) -> Result<(Step, Options), String> {
             index += 1;
             continue;
         }
+        if flag == "--parallel-races" {
+            if step != Step::All {
+                return Err(format!(
+                    "--parallel-races applies to `prepare --run`\n{USAGE}"
+                ));
+            }
+            if options.parallel_races {
+                return Err("--parallel-races is given twice".into());
+            }
+            options.parallel_races = true;
+            index += 1;
+            continue;
+        }
         if let Some(preset) = CheckerPreset::from_flag(flag) {
             if step != Step::All {
                 return Err(format!("{flag} applies to `prepare --run`\n{USAGE}"));
@@ -421,6 +435,9 @@ fn parse(arguments: &[String]) -> Result<(Step, Options), String> {
     }
     if options.no_function_linker && !options.run {
         return Err("--no-function-linker controls the chained audit; it needs --run".into());
+    }
+    if options.parallel_races && !options.run {
+        return Err("--parallel-races controls the chained audit; it needs --run".into());
     }
     if let Some(preset) = options.preset
         && !options.run
@@ -1569,6 +1586,14 @@ fn chained_current_arguments(
     }
     if let Some(scan_mode) = options.contract_scan_mode {
         current.extend(["--contract-scan-mode".into(), scan_mode.as_str().into()]);
+    }
+    if options.parallel_races
+        && !options
+            .forwarded
+            .iter()
+            .any(|arg| arg == "--parallel-races")
+    {
+        current.push("--parallel-races".into());
     }
     if options.verbose
         && !options

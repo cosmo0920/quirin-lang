@@ -31,8 +31,9 @@ use qcore_c_gateway::legacy_c::{
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
+// No `#include <stddef.h>`: system headers expand to different line counts on
+// Linux vs. Windows, which shifts `acquisition_line` in the verdict lock.
 const PRELUDE: &str = "\
-#include <stddef.h>
 struct item { int x; };
 struct box { struct item *payload; struct item *aux; };
 typedef enum { D_KEEP = 0, D_FREE = 1 } d_mode_t;

@@ -61,6 +61,7 @@ pub mod list_finiteness;
 pub mod load_path_manifest;
 pub mod local_condition;
 pub mod outer_contract;
+pub mod parallel_contract;
 pub mod profile_loader;
 
 mod profile_json;

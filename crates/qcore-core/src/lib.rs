@@ -76,6 +76,7 @@ pub mod null_triage;
 pub mod obs_reordering;
 pub mod os_endpoint;
 pub mod ownership;
+pub mod parallel_race;
 pub mod prelude;
 // Card CG29-EXECUTION-COVERAGE-AND-RECLAMATION (gateway rule 11z).
 pub mod reclamation;

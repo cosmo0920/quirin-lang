@@ -1,0 +1,591 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! Parallel-race contract loader (`c.parallel.race.v1`): parses and validates
+//! `requires parallel_contract_v1;` declarations carrying `quant #parallel …;`
+//! clauses.
+//!
+//! Supported forms (every `#PARAM` must name a formal parameter of the
+//! enclosing `extern fn`):
+//!
+//! - `quant #parallel for #ARG;` — `#ARG` crosses a thread boundary.
+//! - `quant #parallel spawn #ENTRY(#ARG);` or
+//!   `quant #parallel spawn #ENTRY(#ARG) -> #TID;` — thread creation wrapper.
+//! - `quant #parallel join #TID;` — thread join barrier on `#TID`.
+//! - `quant #parallel lock #LOCK;` / `quant #parallel unlock #LOCK;` — mutex
+//!   acquire / release operations.
+//! - `quant #parallel guarded_by #ARG.FIELD, #ARG.LOCK;` — concurrent accesses
+//!   to `#ARG.FIELD` must hold `#ARG.LOCK` in `must_held`.
+//! - `quant #parallel immutable #ARG.FIELD;` — `#ARG.FIELD` is read-only after
+//!   parallel publication.
+//! - `quant #parallel thread_confined #ARG;` — `#ARG` is exclusively owned by
+//!   the spawned worker until a checked join.
+//!
+//! Contracts are trusted assumptions, never verified facts. Fail-closed: any
+//! malformed `quant #parallel` clause or unknown parameter rejects the load.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use qcore_frontend::frontend::{DeclarationKind, SourceContractClauseKind, parse_source_program};
+use serde::{Deserialize, Serialize};
+
+/// Selector clause marking a parallel-race contract declaration.
+pub const PARALLEL_CONTRACT_V1_SELECTOR: &str = "parallel_contract_v1";
+
+/// Module import that automatically enables the parallel-race checker in
+/// `quirin-audit` (`#import std.contract.parallel;`).
+pub const STD_CONTRACT_PARALLEL_IMPORT: &str = "std.contract.parallel";
+
+/// Built-in POSIX pthread parallel-race contracts (`contract/parallel/pthread_parallel.qv`).
+pub const BUILTIN_PTHREAD_PARALLEL_QV: &str =
+    include_str!("../../../contract/parallel/pthread_parallel.qv");
+
+/// Built-in Fluent Bit worker & lock parallel-race contracts
+/// (`contract/parallel/fluent_bit_worker_parallel.qv`).
+pub const BUILTIN_FLUENT_BIT_WORKER_PARALLEL_QV: &str =
+    include_str!("../../../contract/parallel/fluent_bit_worker_parallel.qv");
+
+/// One parsed, parameter-validated `quant #parallel` clause.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum ParallelClause {
+    /// `quant #parallel for #ARG;`
+    SharedRoot { param: String, param_index: usize },
+    /// `quant #parallel spawn #ENTRY(#ARG) [-> #TID];`
+    Spawn {
+        entry_param: String,
+        entry_index: usize,
+        arg_param: String,
+        arg_index: usize,
+        thread_id_param: Option<String>,
+        thread_id_index: Option<usize>,
+    },
+    /// `quant #parallel join #TID;`
+    Join { param: String, param_index: usize },
+    /// `quant #parallel lock #LOCK;`
+    Lock { param: String, param_index: usize },
+    /// `quant #parallel unlock #LOCK;`
+    Unlock { param: String, param_index: usize },
+    /// `quant #parallel guarded_by #ARG.FIELD, #LOCK_ARG.LOCK_FIELD;`
+    GuardedBy {
+        param: String,
+        param_index: usize,
+        field: String,
+        lock_param: String,
+        lock_param_index: usize,
+        lock_field: String,
+    },
+    /// `quant #parallel immutable #ARG.FIELD;`
+    Immutable {
+        param: String,
+        param_index: usize,
+        field: String,
+    },
+    /// `quant #parallel thread_confined #ARG;`
+    ThreadConfined { param: String, param_index: usize },
+}
+
+/// Validated parallel-race contract for one `extern fn`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ParallelFunctionContract {
+    pub function: String,
+    pub source_file: String,
+    pub params: Vec<String>,
+    pub clauses: Vec<ParallelClause>,
+}
+
+/// Collection of validated parallel-race contracts keyed by C function name.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ParallelContractTable {
+    pub functions: BTreeMap<String, ParallelFunctionContract>,
+    /// True when any loaded contract file carried `#import std.contract.parallel;`.
+    #[serde(default)]
+    pub enabled_by_import: bool,
+}
+
+impl ParallelContractTable {
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.functions.is_empty()
+    }
+
+    /// Merge another validated table into `self`, refusing conflicting
+    /// duplicate declarations fail-closed.
+    pub fn extend(&mut self, other: Self) -> Result<(), String> {
+        self.enabled_by_import |= other.enabled_by_import;
+        for (name, contract) in other.functions {
+            if let Some(existing) = self.functions.get(&name)
+                && existing.clauses != contract.clauses
+            {
+                return Err(format!(
+                    "parallel-contract-conflict: `{name}` declared with different clauses in `{}` and `{}`",
+                    existing.source_file, contract.source_file
+                ));
+            }
+            self.functions.insert(name, contract);
+        }
+        Ok(())
+    }
+
+    /// Return the spawn role for `function`, if declared.
+    #[must_use]
+    pub fn spawn_of(&self, function: &str) -> Option<(usize, usize, Option<usize>)> {
+        self.functions.get(function)?.clauses.iter().find_map(|c| {
+            if let ParallelClause::Spawn {
+                entry_index,
+                arg_index,
+                thread_id_index,
+                ..
+            } = c
+            {
+                Some((*entry_index, *arg_index, *thread_id_index))
+            } else {
+                None
+            }
+        })
+    }
+
+    /// Return the join thread-id parameter index for `function`, if declared.
+    #[must_use]
+    pub fn join_of(&self, function: &str) -> Option<usize> {
+        self.functions.get(function)?.clauses.iter().find_map(|c| {
+            if let ParallelClause::Join { param_index, .. } = c {
+                Some(*param_index)
+            } else {
+                None
+            }
+        })
+    }
+
+    /// Return the mutex parameter index for a declared `lock` function.
+    #[must_use]
+    pub fn lock_of(&self, function: &str) -> Option<usize> {
+        self.functions.get(function)?.clauses.iter().find_map(|c| {
+            if let ParallelClause::Lock { param_index, .. } = c {
+                Some(*param_index)
+            } else {
+                None
+            }
+        })
+    }
+
+    /// Return the mutex parameter index for a declared `unlock` function.
+    #[must_use]
+    pub fn unlock_of(&self, function: &str) -> Option<usize> {
+        self.functions.get(function)?.clauses.iter().find_map(|c| {
+            if let ParallelClause::Unlock { param_index, .. } = c {
+                Some(*param_index)
+            } else {
+                None
+            }
+        })
+    }
+}
+
+/// Load and validate all `parallel_contract_v1` declarations from a map of
+/// `file_name -> .qv source`. Declarations without `requires parallel_contract_v1;`
+/// and without `quant #parallel` clauses are skipped cleanly; any declaration
+/// carrying `quant #parallel` without `requires parallel_contract_v1;` is
+/// rejected fail-closed.
+pub fn load_parallel_contracts(
+    sources: &BTreeMap<String, String>,
+) -> Result<ParallelContractTable, String> {
+    let mut table = ParallelContractTable::default();
+
+    for (file, source) in sources {
+        // Fast skip for files that mention neither the selector, `#parallel`,
+        // nor `#import std.contract.parallel;`.
+        if !source.contains(PARALLEL_CONTRACT_V1_SELECTOR)
+            && !source.contains("#parallel")
+            && !source.contains(STD_CONTRACT_PARALLEL_IMPORT)
+        {
+            continue;
+        }
+        let program = parse_source_program(source)
+            .map_err(|err| format!("{file}: failed to parse parallel contract: {err:?}"))?;
+
+        let file_imports_parallel = program
+            .imports()
+            .iter()
+            .any(|imp| imp.value == STD_CONTRACT_PARALLEL_IMPORT);
+        table.enabled_by_import |= file_imports_parallel;
+
+        for decl in &program.declarations {
+            let func = &decl.value;
+            if func.kind != DeclarationKind::ExternFunction {
+                continue;
+            }
+            let Some(contract) = &func.function_contract else {
+                continue;
+            };
+            let has_selector = contract.clauses.iter().any(|clause| {
+                clause.value.kind == SourceContractClauseKind::Requires
+                    && clause.value.expression_source.trim() == PARALLEL_CONTRACT_V1_SELECTOR
+            });
+            let parallel_clauses: Vec<&str> = contract
+                .clauses
+                .iter()
+                .filter(|clause| clause.value.kind == SourceContractClauseKind::QuantParallel)
+                .map(|clause| clause.value.expression_source.as_str())
+                .collect();
+
+            if !has_selector && parallel_clauses.is_empty() {
+                continue;
+            }
+            if !has_selector {
+                return Err(format!(
+                    "{file}: `{}` uses `quant #parallel` without `requires {PARALLEL_CONTRACT_V1_SELECTOR};`",
+                    func.name
+                ));
+            }
+            if parallel_clauses.is_empty() {
+                return Err(format!(
+                    "{file}: `{}` declares `requires {PARALLEL_CONTRACT_V1_SELECTOR};` with no `quant #parallel` clauses",
+                    func.name
+                ));
+            }
+
+            let params: Vec<String> = func
+                .parameters
+                .iter()
+                .map(|p| p.name.value.clone())
+                .collect();
+            let param_index = |name: &str| -> Result<usize, String> {
+                params
+                    .iter()
+                    .position(|p| p == name)
+                    .ok_or_else(|| {
+                        format!(
+                            "{file}: `{}` references unknown parameter `#{name}` in `quant #parallel` (parameters: {})",
+                            func.name,
+                            params.join(", ")
+                        )
+                    })
+            };
+
+            let mut parsed_clauses = Vec::with_capacity(parallel_clauses.len());
+            let mut seen = BTreeSet::new();
+            for raw in parallel_clauses {
+                let parsed = parse_parallel_clause(raw, &param_index)
+                    .map_err(|msg| format!("{file}: `{}`: {msg}", func.name))?;
+                if !seen.insert(parsed.clone()) {
+                    return Err(format!(
+                        "{file}: `{}`: duplicate `quant #parallel` clause `{raw}`",
+                        func.name
+                    ));
+                }
+                parsed_clauses.push(parsed);
+            }
+
+            let entry = ParallelFunctionContract {
+                function: func.name.clone(),
+                source_file: file.clone(),
+                params,
+                clauses: parsed_clauses,
+            };
+            let mut single = ParallelContractTable::default();
+            single.functions.insert(entry.function.clone(), entry);
+            table.extend(single)?;
+        }
+    }
+
+    Ok(table)
+}
+
+fn strip_hash_ident(s: &str) -> Result<&str, String> {
+    let trimmed = s.trim();
+    let Some(ident) = trimmed.strip_prefix('#') else {
+        return Err(format!("expected `#PARAM`, found `{trimmed}`"));
+    };
+    if ident.is_empty() || !ident.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+        return Err(format!("invalid parameter identifier `{trimmed}`"));
+    }
+    Ok(ident)
+}
+
+fn parse_hash_member(s: &str) -> Result<(&str, &str), String> {
+    let trimmed = s.trim();
+    let Some((lhs, rhs)) = trimmed.split_once('.') else {
+        return Err(format!("expected `#PARAM.FIELD`, found `{trimmed}`"));
+    };
+    let param = strip_hash_ident(lhs)?;
+    let field = rhs.trim();
+    if field.is_empty() || !field.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+        return Err(format!("invalid field identifier in `{trimmed}`"));
+    }
+    Ok((param, field))
+}
+
+fn parse_parallel_clause(
+    raw: &str,
+    param_index: &dyn Fn(&str) -> Result<usize, String>,
+) -> Result<ParallelClause, String> {
+    let rest = raw
+        .trim()
+        .strip_prefix("#parallel")
+        .ok_or_else(|| format!("expected `#parallel ...`, found `{raw}`"))?
+        .trim();
+
+    if let Some(arg) = rest
+        .strip_prefix("for")
+        .filter(|r| r.starts_with(char::is_whitespace))
+    {
+        let param = strip_hash_ident(arg)?;
+        let idx = param_index(param)?;
+        return Ok(ParallelClause::SharedRoot {
+            param: param.to_owned(),
+            param_index: idx,
+        });
+    }
+
+    if let Some(arg) = rest
+        .strip_prefix("thread_confined")
+        .filter(|r| r.starts_with(char::is_whitespace))
+    {
+        let param = strip_hash_ident(arg)?;
+        let idx = param_index(param)?;
+        return Ok(ParallelClause::ThreadConfined {
+            param: param.to_owned(),
+            param_index: idx,
+        });
+    }
+
+    if let Some(arg) = rest
+        .strip_prefix("join")
+        .filter(|r| r.starts_with(char::is_whitespace))
+    {
+        let param = strip_hash_ident(arg)?;
+        let idx = param_index(param)?;
+        return Ok(ParallelClause::Join {
+            param: param.to_owned(),
+            param_index: idx,
+        });
+    }
+
+    if let Some(arg) = rest
+        .strip_prefix("lock")
+        .filter(|r| r.starts_with(char::is_whitespace))
+    {
+        let param = strip_hash_ident(arg)?;
+        let idx = param_index(param)?;
+        return Ok(ParallelClause::Lock {
+            param: param.to_owned(),
+            param_index: idx,
+        });
+    }
+
+    if let Some(arg) = rest
+        .strip_prefix("unlock")
+        .filter(|r| r.starts_with(char::is_whitespace))
+    {
+        let param = strip_hash_ident(arg)?;
+        let idx = param_index(param)?;
+        return Ok(ParallelClause::Unlock {
+            param: param.to_owned(),
+            param_index: idx,
+        });
+    }
+
+    if let Some(arg) = rest
+        .strip_prefix("immutable")
+        .filter(|r| r.starts_with(char::is_whitespace))
+    {
+        let (param, field) = parse_hash_member(arg)?;
+        let idx = param_index(param)?;
+        return Ok(ParallelClause::Immutable {
+            param: param.to_owned(),
+            param_index: idx,
+            field: field.to_owned(),
+        });
+    }
+
+    if let Some(arg) = rest
+        .strip_prefix("guarded_by")
+        .filter(|r| r.starts_with(char::is_whitespace))
+    {
+        let Some((target, lock)) = arg.split_once(',') else {
+            return Err(format!(
+                "expected `quant #parallel guarded_by #ARG.FIELD, #ARG.LOCK;`, found `{raw}`"
+            ));
+        };
+        let (param, field) = parse_hash_member(target)?;
+        let (lock_param, lock_field) = parse_hash_member(lock)?;
+        let idx = param_index(param)?;
+        let lock_idx = param_index(lock_param)?;
+        return Ok(ParallelClause::GuardedBy {
+            param: param.to_owned(),
+            param_index: idx,
+            field: field.to_owned(),
+            lock_param: lock_param.to_owned(),
+            lock_param_index: lock_idx,
+            lock_field: lock_field.to_owned(),
+        });
+    }
+
+    if let Some(arg) = rest
+        .strip_prefix("spawn")
+        .filter(|r| r.starts_with(char::is_whitespace))
+    {
+        let (call_part, tid_part) = match arg.split_once("->") {
+            Some((lhs, rhs)) => (lhs.trim(), Some(rhs.trim())),
+            None => (arg.trim(), None),
+        };
+        let Some((entry_raw, inside)) = call_part.split_once('(') else {
+            return Err(format!(
+                "expected `quant #parallel spawn #ENTRY(#ARG) [-> #TID];`, found `{raw}`"
+            ));
+        };
+        let Some(arg_raw) = inside.strip_suffix(')') else {
+            return Err(format!(
+                "expected closing `)` in `quant #parallel spawn`, found `{raw}`"
+            ));
+        };
+        let entry_param = strip_hash_ident(entry_raw)?;
+        let arg_param = strip_hash_ident(arg_raw)?;
+        let entry_index = param_index(entry_param)?;
+        let arg_index = param_index(arg_param)?;
+        let (thread_id_param, thread_id_index) = match tid_part {
+            Some(tid) => {
+                let p = strip_hash_ident(tid)?;
+                (Some(p.to_owned()), Some(param_index(p)?))
+            }
+            None => (None, None),
+        };
+        return Ok(ParallelClause::Spawn {
+            entry_param: entry_param.to_owned(),
+            entry_index,
+            arg_param: arg_param.to_owned(),
+            arg_index,
+            thread_id_param,
+            thread_id_index,
+        });
+    }
+
+    Err(format!(
+        "unknown `quant #parallel` form `{raw}` (expected `for`, `spawn`, `join`, `lock`, `unlock`, `guarded_by`, `immutable`, or `thread_confined`)"
+    ))
+}
+
+/// Load the built-in POSIX pthread and Fluent Bit worker parallel-race
+/// contracts.
+pub fn builtin_parallel_contracts() -> Result<ParallelContractTable, String> {
+    load_parallel_contracts(&BTreeMap::from([
+        (
+            "contract/parallel/pthread_parallel.qv".to_owned(),
+            BUILTIN_PTHREAD_PARALLEL_QV.to_owned(),
+        ),
+        (
+            "contract/parallel/fluent_bit_worker_parallel.qv".to_owned(),
+            BUILTIN_FLUENT_BIT_WORKER_PARALLEL_QV.to_owned(),
+        ),
+    ]))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_all_parallel_clause_forms() {
+        let src = r#"
+module contract;
+
+extern fn pthread_create(tid: ptr<mut, u8>, attr: ptr<const, u8>, start: fnptr, arg: ptr<mut, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel spawn #start(#arg) -> #tid;
+    quant #parallel for #arg;
+};
+
+extern fn pthread_join(tid: u64, retval: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel join #tid;
+};
+
+extern fn pthread_mutex_lock(m: ptr<mut, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel lock #m;
+};
+
+extern fn pthread_mutex_unlock(m: ptr<mut, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel unlock #m;
+};
+
+extern fn worker_entry(ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel for #ctx;
+    quant #parallel guarded_by #ctx.count, #ctx.lock;
+    quant #parallel immutable #ctx.config;
+    quant #parallel thread_confined #ctx;
+};
+"#;
+        let table = load_parallel_contracts(&BTreeMap::from([(
+            "parallel.qv".to_owned(),
+            src.to_owned(),
+        )]))
+        .expect("valid parallel contracts must parse");
+        assert_eq!(table.spawn_of("pthread_create"), Some((2, 3, Some(0))));
+        assert_eq!(table.join_of("pthread_join"), Some(0));
+        assert_eq!(table.lock_of("pthread_mutex_lock"), Some(0));
+        assert_eq!(table.unlock_of("pthread_mutex_unlock"), Some(0));
+        assert_eq!(table.functions["worker_entry"].clauses.len(), 4);
+    }
+
+    #[test]
+    fn rejects_unknown_parameter_fail_closed() {
+        let src = r#"
+module contract;
+extern fn worker(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel for #missing;
+};
+"#;
+        let err = load_parallel_contracts(&BTreeMap::from([("bad.qv".to_owned(), src.to_owned())]))
+            .unwrap_err();
+        assert!(err.contains("unknown parameter `#missing`"), "{err}");
+    }
+
+    #[test]
+    fn rejects_quant_parallel_without_selector_fail_closed() {
+        let src = r#"
+module contract;
+extern fn worker(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #parallel for #ctx;
+};
+"#;
+        let err = load_parallel_contracts(&BTreeMap::from([("bad.qv".to_owned(), src.to_owned())]))
+            .unwrap_err();
+        assert!(err.contains("parallel_contract_v1"), "{err}");
+    }
+
+    #[test]
+    fn builtin_pthread_and_fluent_bit_parallel_contracts_parse_cleanly() {
+        let table = builtin_parallel_contracts().expect("builtin parallel contracts must parse");
+        assert!(table.enabled_by_import);
+        assert_eq!(table.spawn_of("pthread_create"), Some((2, 3, Some(0))));
+        assert_eq!(table.join_of("pthread_join"), Some(0));
+        assert_eq!(table.lock_of("pthread_mutex_lock"), Some(0));
+        assert_eq!(table.unlock_of("pthread_mutex_unlock"), Some(0));
+        assert_eq!(table.spawn_of("flb_worker_create"), Some((0, 1, Some(2))));
+        assert_eq!(table.lock_of("flb_lock_acquire"), Some(0));
+        assert_eq!(table.unlock_of("flb_lock_release"), Some(0));
+    }
+}

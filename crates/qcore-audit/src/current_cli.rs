@@ -133,6 +133,9 @@ struct CurrentConfig {
     /// Contract pin scan mode (`strict`, `signature`, or `loose`).
     #[serde(default)]
     contract_scan_mode: Option<crate::contract_revision::ContractScanMode>,
+    /// Enable the `c.parallel.race.v1` master-worker race checker.
+    #[serde(default)]
+    parallel_races: Option<bool>,
     /// Named only to be refused with a reason: this route admits no process
     /// package or source-contract evidence.
     #[serde(default)]
@@ -165,6 +168,7 @@ struct Settings {
     resume: Option<bool>,
     function_linker_dir: Option<PathBuf>,
     contract_scan_mode: Option<crate::contract_revision::ContractScanMode>,
+    parallel_races: Option<bool>,
     verbose: bool,
 }
 
@@ -219,6 +223,13 @@ fn parse_command_line(
             "--selection" => set_path(&mut settings.selection, flag, value)?,
             "--checkpoint-dir" => set_path(&mut settings.checkpoint_dir, flag, value)?,
             "--function-linker" => set_path(&mut settings.function_linker_dir, flag, value)?,
+            "--parallel-races" => {
+                if settings.parallel_races.is_some() {
+                    return Err("--parallel-races is given twice".into());
+                }
+                settings.parallel_races = Some(true);
+                takes_value = false;
+            }
             "--verbose" | "-v" => {
                 settings.verbose = true;
                 takes_value = false;
@@ -363,6 +374,7 @@ fn read_config(path: &Path) -> Result<(Settings, Vec<u8>), String> {
             resume: config.resume,
             function_linker_dir: anchor_all(config.function_linker_dir),
             contract_scan_mode: config.contract_scan_mode,
+            parallel_races: config.parallel_races,
             verbose: false,
         },
         bytes,
@@ -739,6 +751,12 @@ fn run(arguments: &[String]) -> Result<bool, String> {
         configuration.contract_scan_mode,
     )?
     .unwrap_or_default();
+    let parallel_races = one(
+        "parallel_races",
+        command_line.parallel_races,
+        configuration.parallel_races,
+    )?
+    .unwrap_or(false);
     if checkpoints.is_some() && function_linker_dir.is_some() {
         return Err(
             "--checkpoint-dir and --function-linker are exclusive execution modes; give one".into(),
@@ -763,6 +781,7 @@ fn run(arguments: &[String]) -> Result<bool, String> {
             selection: selection.as_ref(),
             library_providers: resolved_library_table.as_ref(),
             plugin_checkers: crate::user_plugins::PluginCheckers::default(),
+            parallel_races,
         },
         checkpoints.as_ref(),
         function_linker_dir.as_deref(),

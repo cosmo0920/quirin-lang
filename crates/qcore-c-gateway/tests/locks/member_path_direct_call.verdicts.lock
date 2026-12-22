@@ -6,7 +6,7 @@
       "diagnostics": [],
       "entry": "teardown",
       "rule_citation": null,
-      "source_sha256": "b75e9a3e30a780765f19458dfd9a3430a31613358ead7fb8fbdeb76410356032",
+      "source_sha256": "37467b47e3f3750725a2e25cca32f7679cb51680d1b5c883c77bc41f59677457",
       "verdict": "Safe"
     },
     "a_direct_call_of_a_destroyer_releases_what_its_stated_paths_hold#02": {
@@ -15,7 +15,7 @@
       "diagnostics": [],
       "entry": "teardown",
       "rule_citation": null,
-      "source_sha256": "981d5ec776deb59323fc9b5887480aa59e5734648fbe856890360168d5061d4a",
+      "source_sha256": "4cbfb212604784a0f1d0a941e31397842483947cb02e34bdf787d9d1416b4482",
       "verdict": "Safe"
     },
     "a_direct_call_of_a_destroyer_releases_what_its_stated_paths_hold#03": {
@@ -25,8 +25,9 @@
         "Unsupported { description: \"release of `b` through `d_box_free` with linked fields; sub-field custody is unmodeled\" }"
       ],
       "entry": "teardown",
+      "input_rewritten_under": "124",
       "rule_citation": null,
-      "source_sha256": "ff2830d73ef58694bad87dc8a90cbcfee3c46c3af0ae9c9520b74b04b80c5c32",
+      "source_sha256": "d517c1c871bea10f85f532cd806d2a4295ea46f9aad3cfdce7e354c78f01080e",
       "verdict": "Unknown"
     },
     "a_direct_call_of_a_destroyer_releases_what_its_stated_paths_hold#04": {
@@ -36,8 +37,9 @@
         "Unsupported { description: \"release of `b` through `d_box_free` with linked fields; sub-field custody is unmodeled\" }"
       ],
       "entry": "teardown",
+      "input_rewritten_under": "124",
       "rule_citation": null,
-      "source_sha256": "88b46e7c0c6737a1954947665053584581247e0d604783f5627ddef28f771cef",
+      "source_sha256": "a3e6903ca36579f944b8653a60afffc6d6340b79bc403f47b3c79786e9aa8369",
       "verdict": "Unknown"
     },
     "a_direct_call_of_a_destroyer_releases_what_its_stated_paths_hold#05": {
@@ -46,18 +48,19 @@
       "diagnostics": [],
       "entry": "teardown",
       "rule_citation": null,
-      "source_sha256": "fc7fbb0f7312467bd542ff195a6d1900a5ce22a17e70f2ce617928efa1fd196c",
+      "source_sha256": "2143a6554f73553a2f9b2e9b80e1d7c26052f7433d8cab339883159b447a5b48",
       "verdict": "Safe"
     },
     "a_direct_call_of_a_destroyer_releases_what_its_stated_paths_hold#06": {
       "contracts": "member_path_direct_call",
       "contracts_sha256": "c212106b953d4f0bc0db09025741b6003e35c29a4e027d6b446eb4d486d2f776",
       "diagnostics": [
-        "Leak { acquisition_line: 25 }"
+        "Leak { acquisition_line: 16 }"
       ],
       "entry": "teardown",
+      "input_rewritten_under": "124",
       "rule_citation": null,
-      "source_sha256": "15896d11cdd05f83ce18600f6b4d75494fcf74277978e1ecba9789b007d2bae3",
+      "source_sha256": "45ba632524eaeee7edfc969151a46baf23fd284e3ec3c98ba593444594555afd",
       "verdict": "Unsafe"
     },
     "a_double_release_after_the_call_refuses#01": {
@@ -67,8 +70,9 @@
         "Unsupported { description: \"`it` designates an object a call took through a member path it left stale, and releasing or handing it on again is a double release (member-path-double-release)\" }"
       ],
       "entry": "teardown",
+      "input_rewritten_under": "124",
       "rule_citation": null,
-      "source_sha256": "5b0f906cb75c5974ee2402e7f1af69d750663bd259759b59ab68567a2e7a8920",
+      "source_sha256": "26daa9c61dee77d02616e78b69e6d3997acd3011de4be6f1bfeaded32a64760f",
       "verdict": "Unknown"
     },
     "a_double_release_after_the_call_refuses#02": {
@@ -77,18 +81,19 @@
       "diagnostics": [],
       "entry": "teardown",
       "rule_citation": null,
-      "source_sha256": "2379faa4a2fdebfc37061ad0a4048cd5221375d3dd4625933960dfe19f4a79c3",
+      "source_sha256": "54fc9c194abf41acb2d56319a5cdb85c064e7b3144b9cecf342aa18cf8e1f183",
       "verdict": "Safe"
     },
     "a_double_release_after_the_call_refuses#03": {
       "contracts": "member_path_direct_call",
       "contracts_sha256": "c212106b953d4f0bc0db09025741b6003e35c29a4e027d6b446eb4d486d2f776",
       "diagnostics": [
-        "DoubleRelease { acquisition_line: 25 }"
+        "DoubleRelease { acquisition_line: 16 }"
       ],
       "entry": "teardown",
+      "input_rewritten_under": "124",
       "rule_citation": null,
-      "source_sha256": "eac5095c1a2466588711c7511ce1470ebd973de412f06aeb8e58d8911a2d804d",
+      "source_sha256": "aec9773865960f69ff95a15476e038894a0d83630411e2f0fe3ca8154d772cbb",
       "verdict": "Unsafe"
     },
     "a_guard_decided_by_a_constant_selects_its_arm#01": {
@@ -97,7 +102,7 @@
       "diagnostics": [],
       "entry": "teardown",
       "rule_citation": null,
-      "source_sha256": "f1dfd943e91fc4deda45fb2505b7e6eaed3ec785994fc1a48043a27b6d946e5e",
+      "source_sha256": "514fdea1c20c03c54d4c4e0c9ab66c1ace805c20e6a9e2c7f78302c31151bedd",
       "verdict": "Safe"
     },
     "a_guard_decided_by_a_constant_selects_its_arm#02": {
@@ -106,18 +111,19 @@
       "diagnostics": [],
       "entry": "teardown",
       "rule_citation": null,
-      "source_sha256": "1994e0d91d5c57b9380da996e633ff27feaec7f19e1ec0f78c26beb6d85bf30a",
+      "source_sha256": "2413c7fe8485753c91b4f830ca856beb8afa21eeb2d6bd372f1f366cb13875f9",
       "verdict": "Safe"
     },
     "a_guard_decided_by_a_constant_selects_its_arm#03": {
       "contracts": "member_path_direct_call",
       "contracts_sha256": "c212106b953d4f0bc0db09025741b6003e35c29a4e027d6b446eb4d486d2f776",
       "diagnostics": [
-        "Leak { acquisition_line: 25 }"
+        "Leak { acquisition_line: 16 }"
       ],
       "entry": "teardown",
+      "input_rewritten_under": "124",
       "rule_citation": null,
-      "source_sha256": "e3dd361a09ffad09d6bc3ec9b59a8c03bb52dbde6baea8a744878bf154e8cc8f",
+      "source_sha256": "e6bad9886e6ee34fd8cac29ab8aa2ebf98d6bfbe7d42cf4c581c2723963f92e0",
       "verdict": "Unsafe"
     },
     "a_guard_decided_by_a_constant_selects_its_arm#04": {
@@ -126,7 +132,7 @@
       "diagnostics": [],
       "entry": "teardown",
       "rule_citation": null,
-      "source_sha256": "43992c33426148878c0c71c8483dbb7bae4d40650b4d93341cb8c4d28e9eacca",
+      "source_sha256": "cc7abd2fa007010838ff49f231d503b5b1a7d61b2d26a309f060da80cdf7070c",
       "verdict": "Safe"
     },
     "a_guard_decided_by_a_constant_selects_its_arm#05": {
@@ -135,7 +141,7 @@
       "diagnostics": [],
       "entry": "teardown",
       "rule_citation": null,
-      "source_sha256": "8f5c1b2dda1350631b75b69a8e8b403e6ac7f2c3a14fea2a4c7481fbc71caa73",
+      "source_sha256": "1e9576e5f8cfa3a27fcfae009c4d709006655132020fff97edd71fc32dcff598",
       "verdict": "Safe"
     },
     "a_guard_on_an_unknown_value_joins_and_refuses#01": {
@@ -145,8 +151,9 @@
         "Unsupported { description: \"call to `d_box_destroy_del`: the call does not decide whether `b->payload` is taken (member-path-undecided)\" }"
       ],
       "entry": "teardown",
+      "input_rewritten_under": "124",
       "rule_citation": null,
-      "source_sha256": "c967363ac20cc733ca22b0710fa9f1069ebf3bf5e17e711e4b74671e76803eed",
+      "source_sha256": "df900ee7925f70946391884bdb2444b7f729412c0b197fdd13ab199ee2b88252",
       "verdict": "Unknown"
     },
     "a_guard_on_an_unknown_value_joins_and_refuses#02": {
@@ -156,8 +163,9 @@
         "Unsupported { description: \"call to `d_box_destroy_del`: the call does not decide whether `b->payload` is taken (member-path-undecided)\" }"
       ],
       "entry": "teardown",
+      "input_rewritten_under": "124",
       "rule_citation": null,
-      "source_sha256": "d7eca7731eb709f404a3ee5f2208f0f04627fb8e94f94c3ef03aa46948e96d48",
+      "source_sha256": "70dab6234c397c8a3e9e7b96d0a7f1132eb5e7693e50bebb2218953479fcfeb8",
       "verdict": "Unknown"
     },
     "a_guard_on_an_unknown_value_joins_and_refuses#03": {
@@ -167,8 +175,9 @@
         "Unsupported { description: \"call to `d_box_destroy_maybe`: the call does not decide whether `b->payload` is taken (member-path-undecided)\" }"
       ],
       "entry": "teardown",
+      "input_rewritten_under": "124",
       "rule_citation": null,
-      "source_sha256": "1b481ee12472e8a5bb3d64e4109fb95270e85a45aba6254781ddf22a99ea0bf5",
+      "source_sha256": "f5c540000bf7fda96ce54419cee284de8e4f6a9ba7bbc178636cc2223e762251",
       "verdict": "Unknown"
     },
     "an_unstated_path_keeps_its_refusal#01": {
@@ -178,8 +187,9 @@
         "Unsupported { description: \"call to `d_box_destroy_deep`: no state of the declaration in force names `b->payload` as one path (member-path-unstated)\" }"
       ],
       "entry": "teardown",
+      "input_rewritten_under": "124",
       "rule_citation": null,
-      "source_sha256": "f464ca1c739f065c8a67563d4ad5313c3339d03b5cef4337ee58d84e52690851",
+      "source_sha256": "5afffd1062ab0fad7b6a7e6e04be10a5a7fdf2d488074d37637272222ec33e0d",
       "verdict": "Unknown"
     }
   },

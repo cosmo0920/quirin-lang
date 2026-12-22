@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+#import std.contract.parallel;
+
+// Fluent Bit master-worker thread and lock parallel-race contracts (`c.parallel.race.v1`).
+// Signatures match `include/fluent-bit/flb_worker.h` and `include/fluent-bit/flb_lock.h`
+// at pinned Fluent Bit revision `da48bebbd878116853252914d9766491449e770f`.
+
+extern fn flb_worker_create(
+    func: fnptr,
+    arg: ptr<mut, u8>,
+    tid: ptr<mut, u8>,
+    config: ptr<mut, u8>
+) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel spawn #func(#arg) -> #tid;
+    quant #parallel for #arg;
+};
+
+extern fn flb_lock_acquire(lock: ptr<mut, u8>, retry_limit: usize, retry_delay: usize) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel lock #lock;
+};
+
+extern fn flb_lock_release(lock: ptr<mut, u8>, retry_limit: usize, retry_delay: usize) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel unlock #lock;
+};
