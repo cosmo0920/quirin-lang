@@ -1262,6 +1262,10 @@ fn prepare_all(
         None
     };
     let windows_plugin_mode = options.preset == Some(CheckerPreset::WindowsPlugin);
+    let windows_preset = matches!(
+        options.preset,
+        Some(CheckerPreset::WindowsPlugin | CheckerPreset::WindowsCore)
+    );
     if options.checker_selection().is_some() && !windows_plugin_mode {
         let audit_bin = executable.as_deref().ok_or(
             "--fluent-bit-core / --fb-core / --fluent-bit-plugin / --fb-plugin requires --run",
@@ -1282,8 +1286,7 @@ fn prepare_all(
         output: Some(&output),
         tools,
         build_jobs: jobs,
-        skip_native_build: windows_plugin_mode
-            && crate::compile_db::is_clang_cl_driver(&tools.clang),
+        skip_native_build: windows_preset && crate::compile_db::is_clang_cl_driver(&tools.clang),
     })?;
     if clang_build.pin != pin {
         return Err("the Fluent Bit revision moved during preparation".into());
@@ -1297,7 +1300,7 @@ fn prepare_all(
     }
     println!("{}", clang_build.config_path.display());
     let monkey_output = clang_build.output.join("monkey");
-    let monkey = if windows_plugin_mode {
+    let monkey = if windows_preset {
         None
     } else {
         let monkey_started = Instant::now();
