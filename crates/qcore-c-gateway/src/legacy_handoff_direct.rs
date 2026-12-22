@@ -36,6 +36,7 @@
 //!    reading is made.
 
 use std::cell::RefCell;
+use std::collections::BTreeSet;
 
 use qcore_schemas::contract::{ResourceContracts, ResourceParameterMode};
 use qcore_schemas::handoff::{HandOff, Owner};
@@ -94,17 +95,22 @@ pub(super) fn stored_returns(
     tokens: &[Token],
     contracts: &ResourceContracts,
 ) -> Option<Vec<Token>> {
-    let retaining = contracts.retaining();
-    if !retaining
-        .values()
-        .any(|declared| declared.handoff.is_some())
+    // Card ADMIN-UNIT-SLOWDOWN: the hand-off names once; the scan below reads
+    // the whole unit at every CFG build.
+    let handoffs = contracts
+        .retaining()
+        .iter()
+        .filter(|(_, declared)| declared.handoff.is_some())
+        .map(|(name, _)| name.as_str())
+        .collect::<BTreeSet<_>>();
+    if handoffs.is_empty()
         || !tokens
             .iter()
-            .any(|token| handoff_of(contracts, &token.text).is_some())
+            .any(|token| handoffs.contains(token.text.as_str()))
     {
         return None;
     }
-    let is_callee = |name: &str| handoff_of(contracts, name).is_some();
+    let is_callee = |name: &str| handoffs.contains(name);
     super::relational_route::stored_returns_with(
         tokens,
         &is_callee,

@@ -45,7 +45,7 @@
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use crate::callback_member_closure::{Closure, Flow, MemberFacts, Prepared, closure_prepared};
 
@@ -74,6 +74,10 @@ pub struct RunMemberFacts {
     prepared: OnceLock<Prepared>,
     /// Every function the facts name as a value, built once.
     named_functions: OnceLock<BTreeSet<String>>,
+    /// Card ADMIN-UNIT-SLOWDOWN: every member's closure already computed
+    /// ([`Self::closure`]). Like `prepared`, it rests on the facts above not
+    /// changing once one was asked for.
+    closures: Mutex<BTreeMap<String, Closure>>,
 }
 
 impl RunMemberFacts {
@@ -87,6 +91,7 @@ impl RunMemberFacts {
             checked: BTreeSet::new(),
             prepared: OnceLock::new(),
             named_functions: OnceLock::new(),
+            closures: Mutex::default(),
         }
     }
 
@@ -155,6 +160,8 @@ impl RunMemberFacts {
             .into_iter()
             .filter(|(unit, _)| self.unread.contains_key(unit))
             .collect();
+        // A scoped unit opens fewer members than an unread one.
+        self.closures = Mutex::default();
         self
     }
 
@@ -272,7 +279,31 @@ impl RunMemberFacts {
 
     /// The run's closure of `member`: open while any unread unit opens it
     /// ([`Self::opens`]).
+    ///
+    /// Card ADMIN-UNIT-SLOWDOWN: computed once per member. The answer reads
+    /// only this value's facts and `member`, records nothing, and every CFG
+    /// build of a body calling a member's invoker asks for it again.
     pub fn closure(&self, member: &str) -> Closure {
+        let kept = |closures: &Mutex<BTreeMap<String, Closure>>| {
+            closures
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .get(member)
+                .cloned()
+        };
+        if let Some(closure) = kept(&self.closures) {
+            return closure;
+        }
+        // Computed outside the lock: two threads may both compute it, equally.
+        let closure = self.compute_closure(member);
+        self.closures
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(member.to_owned(), closure.clone());
+        closure
+    }
+
+    fn compute_closure(&self, member: &str) -> Closure {
         let views = self.units.iter().collect::<Vec<_>>();
         let (result, tokens) = closure_prepared(&views, self.prepared(), member);
         let opening = self.opening_over(&tokens);
@@ -497,6 +528,30 @@ mod tests {
             .with_scoped(tokens, BTreeMap::from([("y.cpp".to_owned(), set(&["T"]))]));
         assert!(stray.scoped.is_empty());
         assert_eq!(stray.closure("T.f"), Ok(set(&["h"])));
+    }
+
+    /// Card ADMIN-UNIT-SLOWDOWN: a kept answer is the computed one, open or
+    /// closed, per member; scoping an unread unit drops the kept answers.
+    #[test]
+    fn a_kept_closure_is_the_computed_one_and_scoping_drops_it() {
+        let mut unit = MemberFacts::default();
+        for (member, name) in [("T.f", "h"), ("U.g", "g")] {
+            unit.stores.insert(
+                member.to_owned(),
+                BTreeSet::from([Flow::Function { name: name.into() }]),
+            );
+        }
+        let unread = BTreeMap::from([("x.cpp".to_owned(), "not C".to_owned())]);
+        let run = RunMemberFacts::new(vec![unit.clone()], unread);
+        for member in ["T.f", "U.g", "T.f", "V.none", "V.none"] {
+            assert_eq!(run.closure(member), run.compute_closure(member), "{member}");
+        }
+        assert!(run.closure("T.f").is_err());
+        let mut tokens = closure_tokens(&[&unit], "T.f");
+        tokens.extend(closure_tokens(&[&unit], "U.g"));
+        let scoped = run.with_scoped(tokens, BTreeMap::from([("x.cpp".to_owned(), set(&["U"]))]));
+        assert_eq!(scoped.closure("T.f"), Ok(set(&["h"])));
+        assert!(scoped.closure("U.g").is_err());
     }
 
     #[test]
