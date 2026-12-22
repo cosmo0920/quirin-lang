@@ -1,8 +1,8 @@
 # R126-INTEGRATION: integration decisions for batch r126
 
 This page records what the integrator changed while assembling
-`integrate/r126`, beyond merging the cards. The landing gate record is added
-when the batch lands.
+`integrate/r126`, beyond merging the cards. The batch landed on 2026-12-04
+(`8aa8cea30`) without its gate record; see [Gate evidence](#gate-evidence).
 
 ## Contents
 
@@ -45,3 +45,26 @@ AUDIT-WALL-TIME-MEASURE, on main `daf3593ce` (which introduced declarative
 - **Load path.** One merge left `providers/contract-load-path.json` without
   its views; `providers/contracts.py sync` regenerated them, equal to main's
   plus the five new Fluent Bit modules.
+
+## Gate evidence
+
+The record is late and does not come from the r126 tip. On 2026-12-22 the full
+landing gate ran on main `8632e6a7f`, which contains `8aa8cea30` and every
+later landing up to `integrate/conf4`; all 14 steps exited 0
+([gate.json](integration/gate.json)):
+
+| Step | Result |
+|---|---|
+| Rust suite | 11,887 passed, 0 failed, 27 ignored (832 units) |
+| Provider tests | 237 passed, 0 failed, 1 ignored |
+| Lean | 715 audits |
+| Python | 938 tests |
+| fmt, Clippy, submodules, provider fmt/Clippy/package, both reevaluation examples | exit 0 |
+
+It shows the batch's content passes on that commit together with the later
+changes. It says nothing about the tree at `8aa8cea30`.
+
+The route measurements of #27, #28, #29 and #31 stopped at the 2 h stall
+limit. A full opt-in `current` run now completes (`8632e6a7f`, Fluent Bit
+`1a9b0d532`, 16 jobs, exit 0, 2,709.7 s), but no base-against-tip comparison of
+those cards was made, so their row movement stays unmeasured.

@@ -1,0 +1,13 @@
+{
+  "note": "Late landing evidence for batch r126 (integrate/r126, merged as 8aa8cea30 on 2026-12-04: MISSING-CONTRACTS-27 to -31, AUDIT-DISPATCH-WINDOW-SERIALISES-HEAVY-UNITS, AUDIT-WALL-TIME-MEASURE), whose report promised a gate record that was never added. USER DECISION 2026-12-22: \"commit the gate evidence\". This gate did NOT run on the r126 tip: it ran on main 8632e6a7f on 2026-12-22, which contains 8aa8cea30 and every later landing up to integrate/conf4. It shows that the batch's content passes as it stands on that commit, with every later change; it says nothing about the tree at 8aa8cea30. Full landing gate via scripts/gate_scope.py --base 53a2ad246 --full --landing through private/toolchain/env.sh (raw record private/gate-8632e6a7f/gate/gate.json, overall exit 0, 14 steps, clean tree): Rust 832 units / 878 summaries, 11887 passed, 0 failed, 27 ignored; providers 83 summaries, 237 passed, 0 failed, 1 ignored; Lean 715 audits; Python 938 tests, 0 failed, 0 skipped; fmt, Clippy, submodules, provider fmt, provider Clippy, provider package build, verify-all and verify, and both reevaluation examples exit 0. The stalled route measurements of cards #27, #28, #29 and #31 are not replaced: a full opt-in current run at 16 jobs completed on the same commit (exit 0, 2709.7 s), but no base-against-tip comparison was made. Pinned-route parity (quirin-audit measure --declared) was not run.",
+  "workspace_tests": 11887,
+  "provider_tests": 237,
+  "python_evidence_validator_tests": 938,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate on main 8632e6a7f (base 53a2ad246), not on the r126 tip: 14 steps exit 0; Rust 11887 passed, 0 failed, 27 ignored; providers 237 passed, 0 failed, 1 ignored; Lean 715 audits; Python 938 tests",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 715
+}
