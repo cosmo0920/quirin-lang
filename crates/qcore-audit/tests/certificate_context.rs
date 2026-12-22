@@ -420,6 +420,90 @@ fn coherent_substitution_and_missing_provenance_fail_closed() {
     );
 }
 
+/// A `[[quant #platform ...]]` declaration anywhere in the environment makes
+/// the analyzer specialise it to the unit's target. The accepting side derives
+/// the same environment from the prepared request, so a Safe unit stays Safe;
+/// a certificate over the unspecialised environment is still another context.
+#[test]
+fn a_platform_scoped_declaration_does_not_unbind_a_safe_certificate() {
+    let Some(fixture) = Fixture::new() else {
+        return;
+    };
+    let release = |scope: &str, parameter: &str| {
+        format!(
+            "module contract;\n{scope}extern fn q_close(h: {parameter}) -> i32\ncontract {{\n    \
+             requires resource_contract_v1;\n    ensures normal resource_borrowed(h);\n    \
+             ensures normal resource_return_none();\n}};\n"
+        )
+    };
+    let contracts = load_resource_contract_sources(&BTreeMap::from([
+        ("fixture/alloc.qv".to_owned(), CONTRACT.to_owned()),
+        ("fixture/close.qv".to_owned(), release("", "i32")),
+        (
+            "fixture/win32/close.qv".to_owned(),
+            release("[[quant #platform Windows]]\n", "isize"),
+        ),
+    ]))
+    .unwrap();
+    assert_eq!(contracts.platform_functions()["q_close"].len(), 1);
+    let profile = digest("profile-v1");
+    let unit = fixture.unit();
+    let prepared = prepare_translation_unit(&unit);
+    let identity = fixture.identity(
+        &fixture.entry(&[]),
+        &unit,
+        &prepared,
+        dependencies(&digest("contract-v1"), &profile),
+    );
+    let mut report = AuditReport::new("fixture-revision");
+    let mut counts = AuditCounts::default();
+    project_prepared_unit(
+        "fixture",
+        "src/unit.c",
+        &prepared,
+        &contracts,
+        PreparedAuditCertificateContext {
+            compile_task_identity: &identity,
+            source_profile_sha256: &profile,
+        },
+        &mut report,
+        &mut counts,
+    )
+    .unwrap();
+    assert_eq!((counts.safe_units, counts.unknown_units), (1, 0));
+
+    let policy = AuditContractTrustPolicy::DeclaredSourcesAreTrustedAssumptions;
+    let UnrestrictedLegacyResult::Safe(mut certificate) =
+        analyze_prepared_translation_unit(&prepared, "alpha", &contracts).unwrap()
+    else {
+        panic!("expected Safe");
+    };
+    let expected = expected_audit_certificate_context(
+        &prepared,
+        identity.clone(),
+        &contracts,
+        &profile,
+        policy,
+    )
+    .unwrap();
+    let check = |certificate: &_| {
+        check_audit_legacy_safety_certificate_in_context(
+            certificate,
+            &identity,
+            &profile,
+            policy,
+            &expected,
+        )
+    };
+    check(&certificate).unwrap();
+    certificate.contracts = contracts.clone();
+    assert!(
+        check(&certificate)
+            .unwrap_err()
+            .contains("contract/profile/trust identity")
+    );
+}
+
 #[test]
 fn configured_projection_retains_a_refused_context_as_unknown() {
     let Some(fixture) = Fixture::new() else {

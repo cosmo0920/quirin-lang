@@ -2894,6 +2894,11 @@ fn check_source_shape(
 pub struct RegistryReport {
     pub census: Vec<CensusEntry>,
     pub relations: Vec<RelationEvidence>,
+    /// The census pairs that need no relation because the two declarations are
+    /// for different targets (`[[quant #platform ...]]` beside the default, or
+    /// disjoint scopes): never both in force for one unit.
+    #[serde(skip)]
+    pub platform_pairs: usize,
 }
 
 /// A single pinned multi-module view relation in `providers/contract-views.lock`.
@@ -3138,6 +3143,7 @@ fn check_registry_with_sources(
             ));
         }
     }
+    let mut platform_pairs = 0;
     for pair in pairs.difference(&registered) {
         let is_platform_specialization = find_declaration(&declarations, &pair.0, &pair.1)
             .ok()
@@ -3150,6 +3156,7 @@ fn check_registry_with_sources(
                     || (!sa.is_unrestricted() && !sb.is_unrestricted() && !sa.overlaps(sb))
             });
         if is_platform_specialization {
+            platform_pairs += 1;
             continue;
         }
         errors.push(format!(
@@ -3203,7 +3210,14 @@ fn check_registry_with_sources(
         }
     }
     if errors.is_empty() {
-        Ok((RegistryReport { census, relations }, declared_pairs))
+        Ok((
+            RegistryReport {
+                census,
+                relations,
+                platform_pairs,
+            },
+            declared_pairs,
+        ))
     } else {
         Err(errors)
     }

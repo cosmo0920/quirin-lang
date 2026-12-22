@@ -21,7 +21,8 @@
 use crate::compile_db::CompileTaskIdentity;
 use qcore_c_gateway::legacy_c::{
     LegacyCertificateExpectedContext, LegacySafetyCertificate, PreparedTranslationUnit,
-    check_legacy_safety_certificate_for, legacy_certificate_expected_context_from_prepared,
+    check_legacy_safety_certificate_for, contracts_for_unit_target,
+    legacy_certificate_expected_context_from_prepared,
 };
 use qcore_schemas::contract::ResourceContracts;
 use serde::Serialize;
@@ -182,8 +183,15 @@ pub fn expected_audit_certificate_context(
     compile_task_identity.validate_prepared_binding(prepared)?;
     let target = legacy_certificate_expected_context_from_prepared(prepared)
         .map_err(|error| error.to_string())?;
-    let trust_context =
-        AuditTrustContextIdentity::derive(contracts, source_profile_sha256, contract_trust_policy)?;
+    // The analyzer reads the contracts under the unit's own target; the caller
+    // derives that environment from its prepared request, never from the
+    // certificate.
+    let contracts = contracts_for_unit_target(prepared.preprocessor_options(), contracts);
+    let trust_context = AuditTrustContextIdentity::derive(
+        &contracts,
+        source_profile_sha256,
+        contract_trust_policy,
+    )?;
     trust_context.validate_compile_task(&compile_task_identity)?;
     Ok(ExpectedAuditCertificateContext {
         target,

@@ -34,7 +34,9 @@
 //!   (`functions`, `pending_review`, `relational` or `retaining`), or `null`
 //!   when that loader refuses the module; and `resource_mode`, the loaded
 //!   function-map contract (serialized `ResourceFunctionContract`) of a
-//!   `functions` declaration, `null` for every other;
+//!   `functions` declaration, `null` for every other; and `platform_scope`,
+//!   the `[[quant #platform ...]]` scope of a declaration that states one
+//!   (absent otherwise);
 //! - `other_declarations` (same card): the names of the module's
 //!   declarations that are not `extern fn` (`resource type`, `error`, `quant
 //!   axis`, ...), in source order.
@@ -50,7 +52,7 @@ use std::{collections::BTreeMap, path::PathBuf};
 
 use qcore_contract::{
     contract_inclusion::elaborate_contract_module,
-    contract_loader::{load_resource_contract_sources, module_premises},
+    contract_loader::{load_resource_contract_sources, module_premises, platform_scope_of},
     load_path_manifest::load_contract_load_path_manifest,
 };
 use qcore_frontend::{
@@ -140,26 +142,36 @@ fn module_record(
             .function_contract
             .as_ref()
             .ok_or_else(|| at(format!("{} has no contract", declaration.value.name)))?;
-        declarations.push((declaration.value.name.clone(), contract.clauses.len()));
+        declarations.push((
+            declaration.value.name.clone(),
+            contract.clauses.len(),
+            platform_scope_of(&declaration.value),
+        ));
     }
     let names = declarations
         .iter()
-        .map(|(name, _)| name.clone())
+        .map(|(name, _, _)| name.clone())
         .collect::<Vec<_>>();
     let tables = resource_tables(logical, &text, &names).map_err(at)?;
     let declarations = declarations
         .into_iter()
-        .map(|(name, clauses)| {
+        .map(|(name, clauses, scope)| {
             let (table, mode) = match tables.as_ref() {
                 Some(tables) => (Some(tables[&name].0), tables[&name].1.clone()),
                 None => (None, Value::Null),
             };
-            json!({
+            let mut record = json!({
                 "name": name,
                 "clauses": clauses,
                 "resource_table": table,
                 "resource_mode": mode,
-            })
+            });
+            // Written only when stated, so an unscoped record is unchanged.
+            if !scope.is_unrestricted() {
+                record["platform_scope"] =
+                    serde_json::to_value(&scope).expect("a platform scope serializes");
+            }
+            record
         })
         .collect::<Vec<_>>();
     let mut inherits = Vec::new();

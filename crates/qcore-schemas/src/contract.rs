@@ -1446,6 +1446,12 @@ impl ResourceContracts {
                 tables["cross_unit_relational_imports"] =
                     serde_json::to_value(import).map_err(|error| error.to_string())?;
             }
+            // Likewise a `[[quant #platform ...]]` override: the analyzer reads
+            // it in place of the default entry under its target.
+            if let Some(overrides) = self.platform_functions.get(name) {
+                tables["platform_functions"] =
+                    serde_json::to_value(overrides).map_err(|error| error.to_string())?;
+            }
             entries.insert(name.clone(), tables);
         }
         let value = serde_json::json!({

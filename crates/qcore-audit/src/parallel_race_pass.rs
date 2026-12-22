@@ -148,7 +148,6 @@ fn collect_c_files_recursive(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), S
 }
 
 /// Standalone `quirin-audit parallel-races` entry point.
-#[must_use]
 pub fn main(arguments: Vec<String>) -> ExitCode {
     let mut source_dir: Option<PathBuf> = None;
     let mut compile_db: Option<PathBuf> = None;

@@ -25,8 +25,12 @@ use qcore_c_gateway::c_frontend_identity::CTargetTriple;
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, CCompilerDialect, CFrontendFlag, CPreprocessorOption,
     LegacyDiagnosticKind, LegacyFunctionScope, UnrestrictedLegacyResult, analyze_unrestricted_c11,
+    check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
+
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 const POSIX_SOCKET_QV: &str =
     include_str!("../../../providers/quirin-provider-libc/contracts/libc/socket.qv");
@@ -278,6 +282,40 @@ fn winsock2_custody_certifies_balanced_and_accuses_glitches() {
     );
 }
 
+/// A unit that is Safe as a whole is issued a certificate over the contracts
+/// specialised to its target, and that certificate replays: the reload of the
+/// declared sources is specialised to the same target.
+#[test]
+fn a_wholly_safe_windows_unit_is_certified() {
+    if !clang_available() {
+        return;
+    }
+    let contracts = combined_contracts();
+    // Plain declarations: a unit certificate needs every file-scope construct
+    // enumerated, which `__declspec` prototypes are not.
+    let unit = C11TranslationUnit {
+        source: "typedef unsigned __int64 SOCKET;\n\
+                 SOCKET socket(int af, int type, int protocol);\n\
+                 int closesocket(SOCKET s);\n\
+                 int balanced_winsock(void) {\n    SOCKET s = socket(2, 1, 0);\n    \
+                 if (s == (SOCKET)(~0)) {\n        return -1;\n    }\n    \
+                 closesocket(s);\n    return 0;\n}\n",
+        dialect: CCompilerDialect::C17,
+        preprocessor_options: target_options("x86_64-pc-windows-msvc"),
+        function_scope: LegacyFunctionScope::MainSourceDefinitions,
+        ..Default::default()
+    };
+    let result = analyze_unrestricted_c11(&unit, "balanced_winsock", &contracts).unwrap();
+    let UnrestrictedLegacyResult::Safe(certificate) = result else {
+        panic!("the balanced unit must be Safe: {result:?}");
+    };
+    check_legacy_safety_certificate(&certificate).unwrap();
+    // The same certificate does not replay as another target's.
+    let mut other = certificate.clone();
+    other.contracts = contracts.specialize_for_target("x86_64-pc-linux-gnu");
+    assert!(check_legacy_safety_certificate(&other).is_err());
+}
+
 #[test]
 fn posix_socket_stays_intact_on_linux_when_winsock2_is_loaded() {
     if !clang_available() {
@@ -300,4 +338,64 @@ fn posix_socket_stays_intact_on_linux_when_winsock2_is_loaded() {
         certificate.summary.functions["balanced_posix"].status,
         AnalysisStatus::Safe
     );
+}
+
+/// Every function of both units, under the target each is written for (user
+/// decision 3: a new gateway integration test ships a verdict lock).
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let contracts = combined_contracts();
+    let sha = verdict_lock::canonical_contracts_sha256(&[
+        ("libc/socket.qv", POSIX_SOCKET_QV),
+        ("libc/unistd.qv", POSIX_UNISTD_QV),
+        ("libc/win32/winsock2.qv", WINSOCK2_QV),
+        ("libc/win32/win32_handles.qv", WIN32_HANDLES_QV),
+    ]);
+    let mut session = verdict_lock::VerdictLockSession::new("winsock2_custody");
+    for (source, triple, entry) in [
+        (WINSOCK_SOURCE, "x86_64-pc-windows-msvc", "balanced_winsock"),
+        (POSIX_SOURCE, "x86_64-pc-linux-gnu", "balanced_posix"),
+    ] {
+        let unit = C11TranslationUnit {
+            source,
+            dialect: CCompilerDialect::C17,
+            preprocessor_options: target_options(triple),
+            function_scope: LegacyFunctionScope::MainSourceDefinitions,
+            ..Default::default()
+        };
+        let result = analyze_unrestricted_c11(&unit, entry, &contracts).expect("the unit analyses");
+        let summary = match &result {
+            UnrestrictedLegacyResult::Safe(certificate) => &certificate.summary,
+            UnrestrictedLegacyResult::Unsafe(summary) => summary,
+            UnrestrictedLegacyResult::Unknown {
+                partial: Some(summary),
+                ..
+            } => summary,
+            other => panic!("no per-function summary: {other:?}"),
+        };
+        for (name, function) in &summary.functions {
+            session.record(
+                name,
+                name,
+                "libc/socket+unistd+win32/winsock2+win32_handles",
+                &sha,
+                source,
+                match function.status {
+                    AnalysisStatus::Safe => "Safe",
+                    AnalysisStatus::Pending => "Pending",
+                    AnalysisStatus::Unknown => "Unknown",
+                    AnalysisStatus::Unsafe => "Unsafe",
+                },
+                function
+                    .diagnostics
+                    .iter()
+                    .map(|diagnostic| format!("{:?}", diagnostic.kind))
+                    .collect(),
+            );
+        }
+    }
+    session.verify_or_emit(include_str!("locks/winsock2_custody.verdicts.lock"));
 }

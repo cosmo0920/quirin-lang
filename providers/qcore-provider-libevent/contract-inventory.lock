@@ -1660,6 +1660,11 @@
         {
           "clauses": 4,
           "name": "evutil_closesocket",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameter_kinds": {
               "0": "descriptor"
@@ -1678,6 +1683,11 @@
         {
           "clauses": 3,
           "name": "evutil_make_socket_nonblocking",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed"
@@ -1689,6 +1699,11 @@
         {
           "clauses": 3,
           "name": "evutil_socket_geterror",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed"

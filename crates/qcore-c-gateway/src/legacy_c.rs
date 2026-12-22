@@ -3150,6 +3150,39 @@ fn census_frontend_flags(options: &[CPreprocessorOption]) -> Vec<String> {
         .collect()
 }
 
+/// The contract environment a unit prepared under `options` is analysed with:
+/// `contracts` specialised to the unit's target (its explicit `--target`, else
+/// the frontend's default), or `contracts` itself when no declaration states a
+/// `[[quant #platform ...]]` scope or the target is unknown. The analyzer
+/// issues certificates over this environment, so a caller that holds the
+/// loaded contracts independently must apply it before comparing the two.
+pub fn contracts_for_unit_target<'a>(
+    options: &[CPreprocessorOption],
+    contracts: &'a ResourceContracts,
+) -> std::borrow::Cow<'a, ResourceContracts> {
+    use std::borrow::Cow;
+    if contracts.platform_functions().is_empty() {
+        return Cow::Borrowed(contracts);
+    }
+    let target = options
+        .iter()
+        .find_map(|option| match option {
+            CPreprocessorOption::FrontendFlag(CFrontendFlag::Target(target)) => {
+                Some(target.spelled().to_owned())
+            }
+            _ => None,
+        })
+        .or_else(|| {
+            crate::clang::ClangIdentity::capture()
+                .ok()
+                .map(|identity| identity.target().to_owned())
+        });
+    match target {
+        Some(triple) => Cow::Owned(contracts.specialize_for_target(&triple)),
+        None => Cow::Borrowed(contracts),
+    }
+}
+
 // This private boundary spells out the exact retained PreparedTranslationUnit
 // evidence used by certificate issuance. Keeping the fields explicit avoids a
 // second, subtly different snapshot type at the trust boundary.
@@ -3167,29 +3200,8 @@ fn analyze_preprocessed_unrestricted_c11(
     homes: &[CrossUnitHomeEvidence],
 ) -> Result<UnrestrictedLegacyResult, LegacyCError> {
     crate::contract_dependencies::primary_source(&preprocessed_source);
-    let unit_target = request
-        .preprocessor_options
-        .iter()
-        .find_map(|opt| match opt {
-            CPreprocessorOption::FrontendFlag(CFrontendFlag::Target(t)) => {
-                Some(t.spelled().to_owned())
-            }
-            _ => None,
-        })
-        .or_else(|| {
-            crate::clang::ClangIdentity::capture()
-                .ok()
-                .map(|id| id.target().to_owned())
-        });
-    let specialized_contracts;
-    let contracts = if let Some(ref triple) = unit_target
-        && !contracts.platform_functions().is_empty()
-    {
-        specialized_contracts = contracts.specialize_for_target(triple);
-        &specialized_contracts
-    } else {
-        contracts
-    };
+    let specialized_contracts = contracts_for_unit_target(&request.preprocessor_options, contracts);
+    let contracts = specialized_contracts.as_ref();
     cross_unit::check_imports(&preprocessed_source, contracts, homes).map_err(|reason| {
         LegacyCError::ProductionParserRejected(format!("cross-unit import refused: {reason}"))
     })?;

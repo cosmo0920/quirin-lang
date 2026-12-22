@@ -546,7 +546,13 @@ fn the_sidecar_reproduces_the_provider_selection() {
     let root = fixture.0.clone();
     assert_eq!(
         selection["profile_contract_manifest"]["path"],
-        json!(root.join("profiles/sample").join("../../contracts.json"))
+        // Joined a component at a time: the CLI normalises the profile directory
+        // it was given, so on Windows it is spelled with the platform separator.
+        json!(
+            root.join("profiles")
+                .join("sample")
+                .join("../../contracts.json")
+        )
     );
     // Names, versions, roles and the closure.
     let crates = selection["crates"].as_array().unwrap();

@@ -1355,7 +1355,9 @@ struct ModuleReading {
     declarations: Vec<DeclarationReading>,
 }
 
-fn platform_scope_of(
+/// The `[[quant #platform ...]]` scope a declaration states; unrestricted when
+/// it states none. The inventory locks record it (`platform_scope`).
+pub fn platform_scope_of(
     decl: &qcore_frontend::frontend::SourceDeclaration,
 ) -> qcore_schemas::contract::PlatformScope {
     use qcore_frontend::frontend::SourcePlatform;
@@ -1872,7 +1874,14 @@ pub fn check_source_assumptions(contracts: &ResourceContracts) -> Result<(), Str
     }
     if !contracts.source_assumptions().is_empty() {
         let loaded = load_resource_contract_sources(contracts.source_assumptions())?;
+        // A target-specialised environment is the reload specialised to the
+        // same target; its overrides are the declared ones either way.
+        let loaded = match contracts.active_target() {
+            Some(triple) => loaded.specialize_for_target(triple),
+            None => loaded,
+        };
         if loaded.functions() != &crate::contract_revision::in_force_before_pins(contracts)?
+            || loaded.platform_functions() != contracts.platform_functions()
             || loaded.pending_review() != contracts.pending_review()
             || loaded.declared_revisions() != contracts.declared_revisions()
             || loaded.library_versions() != contracts.library_versions()

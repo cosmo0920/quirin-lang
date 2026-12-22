@@ -84,11 +84,15 @@ pub struct LockTotals {
     pub relational: usize,
     pub retaining: usize,
     pub owned_unless: usize,
+    /// Function-map declarations beside another of the same name, told apart
+    /// by disjoint `[[quant #platform ...]]` scopes: loaded into the
+    /// platform-override table, not the function map.
+    pub platform_overrides: usize,
 }
 
 impl LockTotals {
     /// The totals as `(field, value)` pairs, in `LOCK_TOTAL_FIELDS` order.
-    pub fn fields(&self) -> [(&'static str, usize); 12] {
+    pub fn fields(&self) -> [(&'static str, usize); 13] {
         [
             ("crates", self.crates),
             ("corpus_modules", self.corpus_modules),
@@ -102,6 +106,7 @@ impl LockTotals {
             ("relational", self.relational),
             ("retaining", self.retaining),
             ("owned_unless", self.owned_unless),
+            ("platform_overrides", self.platform_overrides),
         ]
     }
 }
@@ -123,6 +128,36 @@ fn strings<'a>(value: &'a Value, what: &str) -> Result<Vec<&'a str>, String> {
         .collect()
 }
 
+/// The 64-bit hosts a lock's `platform_scope` admits, with the tags each host
+/// answers to: `PlatformScope::overlaps`' probes, restated so that this reader
+/// stays independent of the loader it checks.
+const PLATFORM_HOSTS: [(&str, [&str; 2]); 4] = [
+    ("linux", ["linux", "lp64"]),
+    ("darwin", ["darwin", "lp64"]),
+    ("freebsd", ["free_bsd", "lp64"]),
+    ("windows", ["nt", "llp64"]),
+];
+
+/// The hosts a declaration is for: all of them without a `platform_scope`. An
+/// unknown tag, or a scope naming no platform, is refused.
+fn platform_hosts(declaration: &Value) -> Result<BTreeSet<&'static str>, String> {
+    let scope = &declaration["platform_scope"];
+    if scope.is_null() {
+        return Ok(PLATFORM_HOSTS.iter().map(|(host, _)| *host).collect());
+    }
+    let tags = strings(&scope["platforms"], "platform_scope.platforms")?;
+    let known = |tag: &&str| PLATFORM_HOSTS.iter().any(|(_, of)| of.contains(tag));
+    if tags.is_empty() || !tags.iter().all(known) {
+        return Err(format!("platform scope {scope}"));
+    }
+    let negated = scope["negated"].as_bool().unwrap_or(false);
+    Ok(PLATFORM_HOSTS
+        .iter()
+        .filter(|(_, of)| tags.iter().any(|tag| of.contains(tag)) != negated)
+        .map(|(host, _)| *host)
+        .collect())
+}
+
 /// The aggregate counts of `repository`'s inventory locks, panicking on a
 /// lock [`try_lock_totals`] refuses.
 pub fn lock_totals(repository: &Path) -> LockTotals {
@@ -138,7 +173,8 @@ pub fn try_lock_totals(repository: &Path) -> Result<LockTotals, String> {
 /// The function-map mode each lock records (`resource_mode`, the serialized
 /// `ResourceFunctionContract` of a `functions` declaration), by function name,
 /// panicking on a lock [`try_lock_totals`] refuses. A function-map name in
-/// two locked modules is refused too.
+/// two locked modules is refused too, unless their platform scopes admit no
+/// common host; the unscoped declaration is then the function map's.
 pub fn function_modes(repository: &Path) -> BTreeMap<String, Value> {
     try_lock_contents(repository)
         .map(|(_, modes)| modes)
@@ -150,6 +186,9 @@ pub fn try_lock_contents(
     repository: &Path,
 ) -> Result<(LockTotals, BTreeMap<String, Value>), String> {
     let mut modes = BTreeMap::new();
+    // Per function-map name, the hosts of each scoped declaration and whether
+    // an unscoped one is present.
+    let mut scoped = BTreeMap::<String, (bool, Vec<BTreeSet<&str>>)>::new();
     let load_path_file = repository.join("providers/contract-load-path.json");
     let load_path = read_json(&load_path_file)?;
     let base = load_path_file.parent().unwrap();
@@ -230,10 +269,30 @@ pub fn try_lock_contents(
                     let function = declaration["name"]
                         .as_str()
                         .ok_or_else(|| format!("{name}:{logical}: a declaration names nothing"))?;
-                    if modes.insert(function.to_owned(), mode.clone()).is_some() {
+                    let hosts = platform_hosts(declaration)
+                        .map_err(|error| format!("{name}:{logical}: {function}: {error}"))?;
+                    let unscoped = declaration["platform_scope"].is_null();
+                    let (has_default, others) = scoped.entry(function.to_owned()).or_default();
+                    // The loader's rule: one unscoped default at most, and no
+                    // two scoped declarations for one host.
+                    if (unscoped && *has_default)
+                        || (!unscoped && others.iter().any(|other| !other.is_disjoint(&hosts)))
+                    {
                         return Err(format!(
                             "{name}:{logical}: {function} is in the function map twice"
                         ));
+                    }
+                    let first = !*has_default && others.is_empty();
+                    if unscoped {
+                        *has_default = true;
+                    } else {
+                        others.push(hosts);
+                    }
+                    if first || unscoped {
+                        modes.insert(function.to_owned(), mode.clone());
+                    }
+                    if !first {
+                        totals.platform_overrides += 1;
                     }
                 }
                 tables.push(table);
@@ -262,5 +321,7 @@ pub fn try_lock_contents(
             }
         }
     }
+    // An override is a `functions` declaration, but not a second name in the map.
+    totals.functions -= totals.platform_overrides;
     Ok((totals, modes))
 }

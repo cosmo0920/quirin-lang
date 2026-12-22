@@ -109,7 +109,8 @@ fn every_registered_relation_holds_on_the_corpus() {
     .unwrap();
     assert_eq!(
         qcore_contract::contract_views::census_pairs(&report.census).len(),
-        report.relations.len()
+        // The rest are declarations for different targets, never both in force.
+        report.relations.len() + report.platform_pairs
     );
     // No premise is silently dropped from any entailment: only `flb_realloc`
     // and `flb_realloc_z`'s size-arithmetic inequalities (`size > 0`,

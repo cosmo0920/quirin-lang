@@ -876,7 +876,8 @@ def maintain_views_lock(root, sync=False):
 # loader loads its module alone (`functions`, `pending_review`, `relational`,
 # `retaining`, `owned_unless` (card R130-CFL-ARENA-EXT); null when the loader refuses the module) with, for a
 # `functions` declaration, its `resource_mode` (the loaded contract,
-# serialized; the function-map mode pin), and each file its
+# serialized; the function-map mode pin) and, when it states one, its
+# `platform_scope` (`[[quant #platform ...]]`), and each file its
 # `other_declarations`, the non-`extern fn` declaration names. The corpus
 # tests derive their aggregate counts from these locks
 # (`tests/support/contract_locks.rs`, `scripts/contract_corpus.py`
@@ -920,7 +921,10 @@ def inventory_lock(root, record, facts):
         fact = facts[name]
         declarations = [{"name": d["name"], "clauses": d["clauses"],
                          "resource_table": d["resource_table"],
-                         "resource_mode": d["resource_mode"]} for d in fact["declarations"]]
+                         "resource_mode": d["resource_mode"],
+                         # Only for a `[[quant #platform ...]]` declaration.
+                         **({"platform_scope": d["platform_scope"]}
+                            if "platform_scope" in d else {})} for d in fact["declarations"]]
         # A module the v1 loader accepts gives every declaration a table; one
         # it refuses gives none (contract_inventory's `resource_tables`).
         tables = {d["resource_table"] for d in declarations}

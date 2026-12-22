@@ -196,12 +196,17 @@ fn tree_record(logical: &str, path: &Path) -> Value {
                 .and_then(|contracts| contracts.functions().get(&d.value.name))
                 .map(|contract| serde_json::to_value(contract).unwrap())
                 .unwrap_or(Value::Null);
-            json!({
+            let mut record = json!({
                 "clauses": contract.clauses.len(),
                 "name": d.value.name,
                 "resource_mode": mode,
                 "resource_table": table_of(&d.value.name),
-            })
+            });
+            let scope = qcore_contract::contract_loader::platform_scope_of(&d.value);
+            if !scope.is_unrestricted() {
+                record["platform_scope"] = serde_json::to_value(&scope).unwrap();
+            }
+            record
         })
         .collect::<Vec<_>>();
     let other_declarations = parsed

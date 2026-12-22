@@ -59,7 +59,12 @@ fn every_multi_module_declaration_is_a_registered_checked_relation() {
                 errors.join("\n")
             )
         });
-    assert_eq!(census_pairs(&report.census).len(), report.relations.len());
+    // Every pair is a checked relation, or the two declarations are for
+    // different targets and are never both in force.
+    assert_eq!(
+        census_pairs(&report.census).len(),
+        report.relations.len() + report.platform_pairs
+    );
 }
 
 /// The library's own corpus reader and this test's discovery agree module for

@@ -102,6 +102,22 @@
                 ],
                 "result": "none"
               }
+            },
+            {
+              "name": "f",
+              "clauses": 2,
+              "resource_table": "functions",
+              "resource_mode": {
+                "parameters": [
+                  "owned"
+                ],
+                "result": "none"
+              },
+              "platform_scope": {
+                "platforms": [
+                  "nt"
+                ]
+              }
             }
           ],
           "other_declarations": []
@@ -115,13 +131,14 @@
     "qcore_provider_modules": 1,
     "quirin_provider_modules": 2,
     "resource_view_modules": 2,
-    "v1_declarations": 5,
+    "v1_declarations": 6,
     "rejected_declarations": 3,
     "functions": 2,
     "pending_review": 1,
     "relational": 1,
     "retaining": 1,
-    "owned_unless": 0
+    "owned_unless": 0,
+    "platform_overrides": 1
   },
   "refusals": [
     {
@@ -380,6 +397,177 @@
         }
       },
       "contains": "a resource mode outside the function map, or none inside it"
+    },
+    {
+      "why": "a second unscoped declaration of one function",
+      "crate": "qcore-provider-lib",
+      "replace": {
+        "files": {
+          "lib/c.qv": {
+            "declarations": [
+              {
+                "name": "p",
+                "clauses": 2,
+                "resource_table": "pending_review",
+                "resource_mode": null
+              },
+              {
+                "name": "q",
+                "clauses": 2,
+                "resource_table": "relational",
+                "resource_mode": null
+              },
+              {
+                "name": "r",
+                "clauses": 2,
+                "resource_table": "functions",
+                "resource_mode": {
+                  "parameters": [
+                    "borrowed"
+                  ],
+                  "result": "none"
+                }
+              },
+              {
+                "name": "f",
+                "clauses": 2,
+                "resource_table": "functions",
+                "resource_mode": {
+                  "parameters": [
+                    "owned"
+                  ],
+                  "result": "none"
+                }
+              }
+            ],
+            "other_declarations": []
+          }
+        }
+      },
+      "contains": "lib/c.qv: f is in the function map twice"
+    },
+    {
+      "why": "two scoped declarations for one host",
+      "crate": "qcore-provider-lib",
+      "replace": {
+        "files": {
+          "lib/c.qv": {
+            "declarations": [
+              {
+                "name": "p",
+                "clauses": 2,
+                "resource_table": "pending_review",
+                "resource_mode": null
+              },
+              {
+                "name": "q",
+                "clauses": 2,
+                "resource_table": "relational",
+                "resource_mode": null
+              },
+              {
+                "name": "r",
+                "clauses": 2,
+                "resource_table": "functions",
+                "resource_mode": {
+                  "parameters": [
+                    "borrowed"
+                  ],
+                  "result": "none"
+                }
+              },
+              {
+                "name": "f",
+                "clauses": 2,
+                "resource_table": "functions",
+                "resource_mode": {
+                  "parameters": [
+                    "owned"
+                  ],
+                  "result": "none"
+                },
+                "platform_scope": {
+                  "platforms": [
+                    "nt"
+                  ]
+                }
+              },
+              {
+                "name": "f",
+                "clauses": 2,
+                "resource_table": "functions",
+                "resource_mode": {
+                  "parameters": [
+                    "owned"
+                  ],
+                  "result": "none"
+                },
+                "platform_scope": {
+                  "platforms": [
+                    "linux"
+                  ],
+                  "negated": true
+                }
+              }
+            ],
+            "other_declarations": []
+          }
+        }
+      },
+      "contains": "lib/c.qv: f is in the function map twice"
+    },
+    {
+      "why": "an unknown platform tag",
+      "crate": "qcore-provider-lib",
+      "replace": {
+        "files": {
+          "lib/c.qv": {
+            "declarations": [
+              {
+                "name": "p",
+                "clauses": 2,
+                "resource_table": "pending_review",
+                "resource_mode": null
+              },
+              {
+                "name": "q",
+                "clauses": 2,
+                "resource_table": "relational",
+                "resource_mode": null
+              },
+              {
+                "name": "r",
+                "clauses": 2,
+                "resource_table": "functions",
+                "resource_mode": {
+                  "parameters": [
+                    "borrowed"
+                  ],
+                  "result": "none"
+                }
+              },
+              {
+                "name": "f",
+                "clauses": 2,
+                "resource_table": "functions",
+                "resource_mode": {
+                  "parameters": [
+                    "owned"
+                  ],
+                  "result": "none"
+                },
+                "platform_scope": {
+                  "platforms": [
+                    "windows"
+                  ]
+                }
+              }
+            ],
+            "other_declarations": []
+          }
+        }
+      },
+      "contains": "platform scope"
     }
   ],
   "function_modes": {

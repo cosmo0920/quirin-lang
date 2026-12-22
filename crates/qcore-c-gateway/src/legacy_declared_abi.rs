@@ -2381,7 +2381,13 @@ fn resolve_typedef(
             }) => {
                 // Preserve pointee `const` across scalar typedef aliases such as
                 // Windows SDK `typedef char CHAR; typedef const CHAR *PCSTR;`.
+                // Scalars only: a chain ending at a record still drops it, and
+                // reviewed contracts state that reading (`OnigEncoding`,
+                // `const OnigEncodingType *`, is declared `ptr<mut, u8>`).
                 if deeper_stars == 0
+                    && !deeper
+                        .iter()
+                        .any(|word| matches!(word.as_str(), "struct" | "union" | "enum"))
                     && specifiers.iter().any(|word| word == "const")
                     && !deeper.iter().any(|word| word == "const")
                 {

@@ -1569,6 +1569,13 @@
         {
           "clauses": 4,
           "name": "basename",
+          "platform_scope": {
+            "platforms": [
+              "linux",
+              "darwin",
+              "free_bsd"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed"
@@ -1587,6 +1594,11 @@
         {
           "clauses": 4,
           "name": "__xpg_basename",
+          "platform_scope": {
+            "platforms": [
+              "linux"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed"
@@ -2910,6 +2922,11 @@
         {
           "clauses": 4,
           "name": "CloseHandle",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               {
@@ -2925,6 +2942,11 @@
         {
           "clauses": 4,
           "name": "LocalFree",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               {
@@ -2940,6 +2962,11 @@
         {
           "clauses": 6,
           "name": "HeapAlloc",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -2957,6 +2984,11 @@
         {
           "clauses": 6,
           "name": "HeapFree",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -2974,6 +3006,11 @@
         {
           "clauses": 4,
           "name": "EvtClose",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               {
@@ -2989,6 +3026,11 @@
         {
           "clauses": 4,
           "name": "PdhCloseQuery",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               {
@@ -3004,6 +3046,11 @@
         {
           "clauses": 4,
           "name": "RegCloseKey",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               {
@@ -3019,6 +3066,11 @@
         {
           "clauses": 4,
           "name": "CloseEventLog",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               {
@@ -3034,6 +3086,11 @@
         {
           "clauses": 3,
           "name": "GetLastError",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [],
             "result": "none"
@@ -3043,6 +3100,11 @@
         {
           "clauses": 4,
           "name": "SetLastError",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed"
@@ -3054,6 +3116,11 @@
         {
           "clauses": 5,
           "name": "WaitForSingleObject",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -3066,6 +3133,11 @@
         {
           "clauses": 3,
           "name": "GetProcessHeap",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [],
             "result": "none"
@@ -3075,6 +3147,11 @@
         {
           "clauses": 5,
           "name": "LocalAlloc",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -3091,6 +3168,11 @@
         {
           "clauses": 9,
           "name": "MultiByteToWideChar",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -3107,6 +3189,11 @@
         {
           "clauses": 11,
           "name": "WideCharToMultiByte",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -3125,6 +3212,11 @@
         {
           "clauses": 8,
           "name": "RegOpenKeyExA",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -3140,6 +3232,11 @@
         {
           "clauses": 9,
           "name": "RegQueryValueExA",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -3156,6 +3253,11 @@
         {
           "clauses": 6,
           "name": "PdhOpenQueryW",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -3169,6 +3271,11 @@
         {
           "clauses": 4,
           "name": "PdhCollectQueryData",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed"
@@ -3180,6 +3287,11 @@
         {
           "clauses": 4,
           "name": "PdhRemoveCounter",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed"
@@ -3191,6 +3303,11 @@
         {
           "clauses": 7,
           "name": "PdhParseCounterPathW",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -3205,12 +3322,22 @@
         {
           "clauses": 15,
           "name": "NtCreateFile",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": null,
           "resource_table": "relational"
         },
         {
           "clauses": 8,
           "name": "NtSetInformationFile",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -3226,6 +3353,11 @@
         {
           "clauses": 4,
           "name": "RtlNtStatusToDosError",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed"
@@ -3237,6 +3369,11 @@
         {
           "clauses": 4,
           "name": "GetFileType",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed"
@@ -3248,6 +3385,11 @@
         {
           "clauses": 7,
           "name": "GetFileInformationByHandleEx",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -3262,6 +3404,11 @@
         {
           "clauses": 7,
           "name": "SetFileInformationByHandle",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -3276,12 +3423,22 @@
         {
           "clauses": 8,
           "name": "GetFullPathNameW",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": null,
           "resource_table": "retaining"
         },
         {
           "clauses": 6,
           "name": "_open_osfhandle",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -3299,6 +3456,11 @@
         {
           "clauses": 4,
           "name": "LoadLibraryA",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed"
@@ -3314,6 +3476,11 @@
         {
           "clauses": 4,
           "name": "FreeLibrary",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               {
@@ -3329,6 +3496,11 @@
         {
           "clauses": 5,
           "name": "GetProcAddress",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -3341,6 +3513,11 @@
         {
           "clauses": 4,
           "name": "wcslen",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed"
@@ -3352,6 +3529,11 @@
         {
           "clauses": 5,
           "name": "wcscmp",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -3364,6 +3546,11 @@
         {
           "clauses": 6,
           "name": "wcsncmp",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -3377,6 +3564,11 @@
         {
           "clauses": 6,
           "name": "_wcsnicmp",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -3390,6 +3582,11 @@
         {
           "clauses": 5,
           "name": "wcscspn",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -3402,6 +3599,11 @@
         {
           "clauses": 5,
           "name": "wcschr",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -3421,6 +3623,11 @@
         {
           "clauses": 5,
           "name": "wcsrchr",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -3440,6 +3647,11 @@
         {
           "clauses": 5,
           "name": "wcspbrk",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -3470,6 +3682,11 @@
         {
           "clauses": 7,
           "name": "socket",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -3488,6 +3705,11 @@
         {
           "clauses": 7,
           "name": "accept",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -3506,6 +3728,11 @@
         {
           "clauses": 5,
           "name": "closesocket",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameter_kinds": {
               "0": "descriptor"
@@ -3524,6 +3751,11 @@
         {
           "clauses": 6,
           "name": "bind",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -3537,6 +3769,11 @@
         {
           "clauses": 6,
           "name": "connect",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -3550,6 +3787,11 @@
         {
           "clauses": 5,
           "name": "listen",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -3562,6 +3804,11 @@
         {
           "clauses": 5,
           "name": "shutdown",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -3574,6 +3821,11 @@
         {
           "clauses": 8,
           "name": "setsockopt",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -3589,6 +3841,11 @@
         {
           "clauses": 8,
           "name": "getsockopt",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -3604,6 +3861,11 @@
         {
           "clauses": 6,
           "name": "getsockname",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -3617,6 +3879,11 @@
         {
           "clauses": 6,
           "name": "getpeername",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -3630,6 +3897,11 @@
         {
           "clauses": 7,
           "name": "send",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -3644,6 +3916,11 @@
         {
           "clauses": 7,
           "name": "recv",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -3658,6 +3935,11 @@
         {
           "clauses": 9,
           "name": "sendto",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -3674,6 +3956,11 @@
         {
           "clauses": 9,
           "name": "recvfrom",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -3690,6 +3977,11 @@
         {
           "clauses": 6,
           "name": "ioctlsocket",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -3703,6 +3995,11 @@
         {
           "clauses": 3,
           "name": "WSAGetLastError",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [],
             "result": "none"
@@ -3712,6 +4009,11 @@
         {
           "clauses": 4,
           "name": "WSASetLastError",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed"
@@ -3723,6 +4025,11 @@
         {
           "clauses": 5,
           "name": "WSAStartup",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -3735,6 +4042,11 @@
         {
           "clauses": 3,
           "name": "WSACleanup",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [],
             "result": "none"
@@ -3744,6 +4056,11 @@
         {
           "clauses": 6,
           "name": "WSAPoll",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -3757,6 +4074,11 @@
         {
           "clauses": 4,
           "name": "ntohs",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed"
@@ -3768,6 +4090,11 @@
         {
           "clauses": 7,
           "name": "inet_ntop",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -3782,6 +4109,11 @@
         {
           "clauses": 3,
           "name": "_errno",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [],
             "result": "none"
@@ -3791,6 +4123,11 @@
         {
           "clauses": 7,
           "name": "_snprintf",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",

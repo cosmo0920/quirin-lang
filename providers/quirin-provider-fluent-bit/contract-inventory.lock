@@ -8783,6 +8783,11 @@
         {
           "clauses": 3,
           "name": "winevtlog_open",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed"
@@ -8798,6 +8803,11 @@
         {
           "clauses": 3,
           "name": "winevtlog_close",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               {
@@ -8813,6 +8823,11 @@
         {
           "clauses": 4,
           "name": "winevtlog_open_all",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -8829,6 +8844,11 @@
         {
           "clauses": 3,
           "name": "winevtlog_close_all",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               {
@@ -8844,6 +8864,11 @@
         {
           "clauses": 5,
           "name": "winevtlog_read",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -8857,6 +8882,11 @@
         {
           "clauses": 5,
           "name": "winevtlog_sqlite_load",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -8870,6 +8900,11 @@
         {
           "clauses": 5,
           "name": "winevtlog_sqlite_save",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -8883,6 +8918,11 @@
         {
           "clauses": 4,
           "name": "winevtlog_try_reconnect",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -8895,6 +8935,11 @@
         {
           "clauses": 3,
           "name": "winevtlog_event_template_cache_destroy",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed"
@@ -11134,6 +11179,11 @@
         {
           "clauses": 5,
           "name": "flb_wsa_get_last_error_print",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -11147,6 +11197,11 @@
         {
           "clauses": 4,
           "name": "flb_pipe_close",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameter_kinds": {
               "0": "descriptor"
@@ -11165,6 +11220,11 @@
         {
           "clauses": 3,
           "name": "flb_pipe_set_nonblocking",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed"
@@ -11176,6 +11236,11 @@
         {
           "clauses": 3,
           "name": "flb_net_socket_nonblocking",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed"
@@ -11187,6 +11252,11 @@
         {
           "clauses": 4,
           "name": "flb_net_socket_set_rcvtimeout",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -11199,6 +11269,11 @@
         {
           "clauses": 8,
           "name": "flb_net_socket_address_info",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -11215,6 +11290,11 @@
         {
           "clauses": 4,
           "name": "flb_net_accept",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed"
@@ -11231,6 +11311,11 @@
         {
           "clauses": 6,
           "name": "flb_net_udp_connect",
+          "platform_scope": {
+            "platforms": [
+              "nt"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed",

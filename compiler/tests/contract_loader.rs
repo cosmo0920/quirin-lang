@@ -2006,11 +2006,25 @@ fn every_corpus_module_outside_the_v1_vocabulary_is_rejected_not_skipped() {
     );
     assert_eq!(loaded.functions().len(), totals.functions);
     assert_eq!(
+        loaded
+            .platform_functions()
+            .values()
+            .map(Vec::len)
+            .sum::<usize>(),
+        totals.platform_overrides
+    );
+    assert_eq!(
         loaded.functions().len()
             + loaded.pending_review().len()
             + loaded.relational().len()
             + loaded.retaining().len()
-            + loaded.owned_unless_declarations().len(),
+            + loaded.owned_unless_declarations().len()
+            // A `[[quant #platform ...]]` declaration beside the default one.
+            + loaded
+                .platform_functions()
+                .values()
+                .map(Vec::len)
+                .sum::<usize>(),
         v1_declarations
     );
 

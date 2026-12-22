@@ -53,7 +53,23 @@ LOCK_SCHEMA = 2
 RESOURCE_TABLES = ("functions", "pending_review", "relational", "retaining", "owned_unless")
 LOCK_TOTAL_FIELDS = ("crates", "corpus_modules", "qcore_provider_modules",
                      "quirin_provider_modules", "resource_view_modules", "v1_declarations",
-                     "rejected_declarations", *RESOURCE_TABLES)
+                     "rejected_declarations", *RESOURCE_TABLES, "platform_overrides")
+# The 64-bit hosts a declaration's `platform_scope` admits, with the tags each
+# answers to (`PlatformScope::overlaps`' probes; contract_locks.rs restates them).
+PLATFORM_HOSTS = {"linux": {"linux", "lp64"}, "darwin": {"darwin", "lp64"},
+                  "freebsd": {"free_bsd", "lp64"}, "windows": {"nt", "llp64"}}
+
+
+def platform_hosts(declaration):
+    """The hosts a lock declaration is for: all without a `platform_scope`."""
+    scope = declaration.get("platform_scope")
+    if scope is None:
+        return set(PLATFORM_HOSTS)
+    tags = set(scope.get("platforms", ()))
+    if not tags or not tags <= set().union(*PLATFORM_HOSTS.values()):
+        raise ValueError(f"platform scope {scope}")
+    return {host for host, of in PLATFORM_HOSTS.items()
+            if bool(tags & of) != scope.get("negated", False)}
 
 
 def lock_totals(repository):
@@ -68,6 +84,7 @@ def lock_totals(repository):
     its declarations' tables."""
     load_path_file = Path(repository) / "providers/contract-load-path.json"
     totals = dict.fromkeys(LOCK_TOTAL_FIELDS, 0)
+    scoped = {}  # function-map name -> [has an unscoped default, hosts per scoped one]
     for record in json.loads(load_path_file.read_text())["crates"]:
         name = record["name"]
         lock_file = (load_path_file.parent / record["contracts"]).parent / "contract-inventory.lock"
@@ -94,6 +111,24 @@ def lock_totals(repository):
                    for d in entry["declarations"]):
                 raise ValueError(f"{name}:{logical}: a resource mode outside the function "
                                  "map, or none inside it")
+            # One name is one function-map entry; a second declaration is an
+            # override only where the loader accepts it: one unscoped default
+            # at most, and no two scoped declarations for one host.
+            for declaration in entry["declarations"]:
+                if declaration["resource_table"] != "functions":
+                    continue
+                hosts = platform_hosts(declaration)
+                unscoped = declaration.get("platform_scope") is None
+                seen = scoped.setdefault(declaration["name"], [False, []])
+                if (seen[0] if unscoped else any(other & hosts for other in seen[1])):
+                    raise ValueError(f"{name}:{logical}: {declaration['name']} is in the "
+                                     "function map twice")
+                if seen[0] or seen[1]:
+                    totals["platform_overrides"] += 1
+                if unscoped:
+                    seen[0] = True
+                else:
+                    seen[1].append(hosts)
             others = len(entry["other_declarations"])
             accepted = bool(tables) and None not in tables and others == 0
             if (logical in view) != accepted:
@@ -103,6 +138,8 @@ def lock_totals(repository):
             for table in RESOURCE_TABLES:
                 totals[table] += tables.count(table)
                 totals["v1_declarations"] += tables.count(table)
+    # An override is a `functions` declaration, but not a second name in the map.
+    totals["functions"] -= totals["platform_overrides"]
     return totals
 
 
