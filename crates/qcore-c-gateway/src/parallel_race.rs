@@ -87,7 +87,21 @@ pub fn extract_unit_parallel_summaries(
                 param_aliases: params.into_iter().collect(),
                 ..Default::default()
             };
-            walk_block(body, &func_name, contracts, false, &mut state, &mut summary);
+            let mut gotos = GotoTable::default();
+            walk_block(
+                body,
+                &func_name,
+                contracts,
+                false,
+                &mut state,
+                &mut gotos,
+                &mut summary,
+            );
+            for label in gotos.pending.keys() {
+                summary
+                    .unmodeled_reasons
+                    .insert(format!("unresolved `goto {label}`"));
+            }
             out.insert(func_name, summary);
             idx = close_brace + 1;
             continue;
@@ -218,6 +232,11 @@ impl FlowState {
             .extend(other.deferred_roots.iter().cloned());
         self.param_aliases
             .extend(other.param_aliases.iter().cloned());
+        for (k, v) in &other.spawn_result_roots {
+            self.spawn_result_roots
+                .entry(k.clone())
+                .or_insert_with(|| v.clone());
+        }
         self.loop_fresh_allocs
             .extend(other.loop_fresh_allocs.iter().cloned());
     }
@@ -237,19 +256,91 @@ impl FlowState {
     }
 }
 
+/// Forward `goto LABEL;` state table for one function body.
+///
+/// Forward jumps join their outgoing [`FlowState`] into `pending[LABEL]` and
+/// merge when `LABEL:` is reached. Any backward jump (targeting a label already
+/// in `seen_labels`) or unresolved jump (still in `pending` at function end)
+/// records an `unmodeled_reasons` entry (fail-closed).
+#[derive(Default)]
+struct GotoTable {
+    pending: BTreeMap<String, FlowState>,
+    seen_labels: BTreeSet<String>,
+}
+
+impl GotoTable {
+    fn record_jump(
+        &mut self,
+        label: &str,
+        line: usize,
+        state: &FlowState,
+        summary: &mut ParallelFunctionSummary,
+    ) {
+        if self.seen_labels.contains(label) {
+            summary
+                .unmodeled_reasons
+                .insert(format!("unmodeled backward `goto {label}` at line {line}"));
+            return;
+        }
+        match self.pending.get_mut(label) {
+            Some(existing) => existing.join_with(state),
+            None => {
+                self.pending.insert(label.to_owned(), state.clone());
+            }
+        }
+    }
+}
+
 /// Walk a block of statements. Returns `true` if control unconditionally exits
-/// the block (`return`, `break`, `continue`, or `goto`).
+/// the block (`return`, `break`, `continue`, or `goto`) with no subsequent
+/// reachable label resuming fallthrough.
 fn walk_block(
     tokens: &[Token],
     function: &str,
     contracts: &ParallelContractTable,
     in_loop: bool,
     state: &mut FlowState,
+    gotos: &mut GotoTable,
     summary: &mut ParallelFunctionSummary,
 ) -> bool {
     let mut idx = 0usize;
+    let mut dead = false;
     while idx < tokens.len() {
         let text = tokens[idx].text.as_str();
+
+        // Label definition: `LABEL :` (excluding `case` / `default`).
+        if is_ident(text) && tokens.get(idx + 1).is_some_and(|t| t.text == ":") {
+            gotos.seen_labels.insert(text.to_owned());
+            if let Some(incoming) = gotos.pending.remove(text) {
+                if dead {
+                    *state = incoming;
+                    dead = false;
+                } else {
+                    state.join_with(&incoming);
+                }
+            }
+            idx += 2;
+            continue;
+        }
+
+        // Skip unreachable statements after `return`/`goto` until a label
+        // resumes execution (still stepping cleanly over balanced blocks).
+        if dead {
+            if text == "{"
+                && let Some(close) = matching(tokens, idx, "{", "}")
+            {
+                idx = close + 1;
+                continue;
+            }
+            let stmt_end = find_stmt_end(tokens, idx);
+            idx = if stmt_end < tokens.len() && tokens[stmt_end].text == ";" {
+                stmt_end + 1
+            } else {
+                stmt_end.max(idx + 1)
+            };
+            continue;
+        }
+
         match text {
             "{" => {
                 if let Some(close) = matching(tokens, idx, "{", "}") {
@@ -259,10 +350,11 @@ fn walk_block(
                         contracts,
                         in_loop,
                         state,
+                        gotos,
                         summary,
                     );
                     if exited {
-                        return true;
+                        dead = true;
                     }
                     idx = close + 1;
                     continue;
@@ -288,6 +380,7 @@ fn walk_block(
                         contracts,
                         in_loop,
                         &mut then_state,
+                        gotos,
                         summary,
                     );
                     if tokens
@@ -302,10 +395,11 @@ fn walk_block(
                             contracts,
                             in_loop,
                             &mut else_state,
+                            gotos,
                             summary,
                         );
                         match (then_exited, else_exited) {
-                            (true, true) => return true,
+                            (true, true) => dead = true,
                             (true, false) => *state = else_state,
                             (false, true) => *state = then_state,
                             (false, false) => {
@@ -345,6 +439,7 @@ fn walk_block(
                         contracts,
                         true,
                         &mut loop_state,
+                        gotos,
                         summary,
                     );
                     state.join_with(&loop_state);
@@ -353,9 +448,24 @@ fn walk_block(
                 }
             }
             "goto" => {
-                summary
-                    .unmodeled_reasons
-                    .insert(format!("unmodeled `goto` at line {}", tokens[idx].line));
+                let stmt_end = find_stmt_end(tokens, idx);
+                if let Some(label_tok) = tokens.get(idx + 1)
+                    && is_ident(&label_tok.text)
+                {
+                    gotos.record_jump(&label_tok.text, tokens[idx].line, state, summary);
+                } else {
+                    summary.unmodeled_reasons.insert(format!(
+                        "unmodeled computed `goto` at line {}",
+                        tokens[idx].line
+                    ));
+                }
+                dead = true;
+                idx = if stmt_end < tokens.len() && tokens[stmt_end].text == ";" {
+                    stmt_end + 1
+                } else {
+                    stmt_end.max(idx + 1)
+                };
+                continue;
             }
             _ => {}
         }
@@ -366,9 +476,9 @@ fn walk_block(
         scan_expr_tokens(stmt, function, contracts, in_loop, state, summary);
         if matches!(
             stmt.first().map(|t| t.text.as_str()),
-            Some("return" | "break" | "continue" | "goto")
+            Some("return" | "break" | "continue")
         ) {
-            return true;
+            dead = true;
         }
         idx = if stmt_end < tokens.len() && tokens[stmt_end].text == ";" {
             stmt_end + 1
@@ -376,9 +486,10 @@ fn walk_block(
             stmt_end.max(idx + 1)
         };
     }
-    false
+    dead
 }
 
+#[allow(clippy::too_many_arguments)]
 fn walk_single_stmt(
     tokens: &[Token],
     start: usize,
@@ -386,6 +497,7 @@ fn walk_single_stmt(
     contracts: &ParallelContractTable,
     in_loop: bool,
     state: &mut FlowState,
+    gotos: &mut GotoTable,
     summary: &mut ParallelFunctionSummary,
 ) -> (usize, bool) {
     if start >= tokens.len() {
@@ -400,16 +512,35 @@ fn walk_single_stmt(
             contracts,
             in_loop,
             state,
+            gotos,
             summary,
         );
         return (close + 1, exited);
     }
     let end = find_stmt_end(tokens, start);
     let stmt = &tokens[start..end];
+    if stmt.first().is_some_and(|t| t.text == "goto") {
+        if let Some(label_tok) = stmt.get(1)
+            && is_ident(&label_tok.text)
+        {
+            gotos.record_jump(&label_tok.text, stmt[0].line, state, summary);
+        } else {
+            summary.unmodeled_reasons.insert(format!(
+                "unmodeled computed `goto` at line {}",
+                stmt[0].line
+            ));
+        }
+        let next = if end < tokens.len() && tokens[end].text == ";" {
+            end + 1
+        } else {
+            end.max(start + 1)
+        };
+        return (next, true);
+    }
     scan_expr_tokens(stmt, function, contracts, in_loop, state, summary);
     let exited = matches!(
         stmt.first().map(|t| t.text.as_str()),
-        Some("return" | "break" | "continue" | "goto")
+        Some("return" | "break" | "continue")
     );
     let next = if end < tokens.len() && tokens[end].text == ";" {
         end + 1
@@ -1044,5 +1175,120 @@ int run_master(struct job *ctx) {
 "#;
         let report = analyze_c_units_parallel(&[("job.c".into(), c_src.into())], &contracts);
         assert_eq!(report.verdict, ParallelVerdict::Unknown);
+    }
+
+    #[test]
+    fn forward_goto_cleanup_joins_locksets_soundly() {
+        let contracts = contracts_with_worker(
+            r#"
+module contract;
+#import std.contract.parallel;
+
+extern fn worker_ok(ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel for #ctx;
+    quant #parallel guarded_by #ctx.state, #ctx.lock;
+};
+
+extern fn worker_bad(ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel for #ctx;
+    quant #parallel guarded_by #ctx.state, #ctx.lock;
+};
+"#,
+        );
+        // Both paths into `error_lock:` hold `ctx->lock` -> Safe.
+        let safe_src = r#"
+void *worker_ok(void *arg) {
+    struct job *ctx = arg;
+    pthread_mutex_lock(&ctx->lock);
+    if (ctx->ready) {
+        goto error_lock;
+    }
+    ctx->state = 1;
+    pthread_mutex_unlock(&ctx->lock);
+    return 0;
+error_lock:
+    ctx->state = 2;
+    pthread_mutex_unlock(&ctx->lock);
+    return 0;
+}
+
+int run_master(struct job *ctx) {
+    pthread_t tid;
+    pthread_create(&tid, 0, worker_ok, ctx);
+    pthread_join(tid, 0);
+    return 0;
+}
+"#;
+        let ok = analyze_c_units_parallel(&[("ok.c".into(), safe_src.into())], &contracts);
+        assert_eq!(ok.verdict, ParallelVerdict::Safe, "{:?}", ok.diagnostics);
+
+        // One path jumps to `error_lock:` WITHOUT holding `ctx->lock` -> Unsafe!
+        let bad_src = r#"
+void *worker_bad(void *arg) {
+    struct job *ctx = arg;
+    if (ctx->ready) {
+        goto error_lock;
+    }
+    pthread_mutex_lock(&ctx->lock);
+    ctx->state = 1;
+    pthread_mutex_unlock(&ctx->lock);
+    return 0;
+error_lock:
+    ctx->state = 2;
+    pthread_mutex_unlock(&ctx->lock);
+    return 0;
+}
+
+int run_master(struct job *ctx) {
+    pthread_t tid;
+    pthread_create(&tid, 0, worker_bad, ctx);
+    pthread_join(tid, 0);
+    return 0;
+}
+"#;
+        let bad = analyze_c_units_parallel(&[("bad.c".into(), bad_src.into())], &contracts);
+        assert_eq!(
+            bad.verdict,
+            ParallelVerdict::Unsafe,
+            "{:?}",
+            bad.diagnostics
+        );
+        assert!(bad.diagnostics.iter().any(|d| matches!(
+            d.kind,
+            ParallelDiagnosticKind::UnguardedAccess { ref field, .. } if field == "state"
+        )));
+    }
+
+    #[test]
+    fn backward_goto_refuses_unknown_fail_closed() {
+        let contracts = builtin_parallel_contracts().unwrap();
+        let c_src = r#"
+void *worker_fn(void *arg) {
+    struct job *ctx = arg;
+retry:
+    if (ctx->ready) {
+        goto retry;
+    }
+    return 0;
+}
+
+int run_master(struct job *ctx) {
+    pthread_t tid;
+    pthread_create(&tid, 0, worker_fn, ctx);
+    pthread_join(tid, 0);
+    return 0;
+}
+"#;
+        let report = analyze_c_units_parallel(&[("job.c".into(), c_src.into())], &contracts);
+        assert_eq!(
+            report.verdict,
+            ParallelVerdict::Unknown,
+            "{:?}",
+            report.diagnostics
+        );
     }
 }
