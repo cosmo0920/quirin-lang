@@ -2,7 +2,7 @@
   "cases": {
     "balanced_heap": {
       "contracts": "win32_handles+in_winevtlog",
-      "contracts_sha256": "1a9b87ffdff84099ed4f9418ac5e52ada98084867e67af09eb4fe7c2765e4a44",
+      "contracts_sha256": "1ce17b21b0b69704486a0692be9357b79d59c38a7e6f9ea9d61992f2d32b2d44",
       "diagnostics": [],
       "entry": "balanced_heap",
       "rule_citation": null,
@@ -11,7 +11,7 @@
     },
     "balanced_winevtlog": {
       "contracts": "win32_handles+in_winevtlog",
-      "contracts_sha256": "1a9b87ffdff84099ed4f9418ac5e52ada98084867e67af09eb4fe7c2765e4a44",
+      "contracts_sha256": "1ce17b21b0b69704486a0692be9357b79d59c38a7e6f9ea9d61992f2d32b2d44",
       "diagnostics": [],
       "entry": "balanced_winevtlog",
       "rule_citation": null,
@@ -20,7 +20,7 @@
     },
     "leaked_heap": {
       "contracts": "win32_handles+in_winevtlog",
-      "contracts_sha256": "1a9b87ffdff84099ed4f9418ac5e52ada98084867e67af09eb4fe7c2765e4a44",
+      "contracts_sha256": "1ce17b21b0b69704486a0692be9357b79d59c38a7e6f9ea9d61992f2d32b2d44",
       "diagnostics": [
         "Leak { acquisition_line: 24 }"
       ],

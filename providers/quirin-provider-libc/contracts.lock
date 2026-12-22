@@ -26,10 +26,40 @@
       "pinned_at": "2026-12-18T06:47:56Z"
     },
     {
+      "function": "FreeLibrary",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "ea3a8e522d693a553fb7daeb16359607edf1d962661382718bbb46c5970fd3e3",
+      "pinned_at": "2026-12-22T09:41:50Z"
+    },
+    {
+      "function": "GetFileInformationByHandleEx",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "8b61969c445df01206ff7a847118c153c34db1eb3882212b576b2541500c0b43",
+      "pinned_at": "2026-12-22T09:41:50Z"
+    },
+    {
+      "function": "GetFileType",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "8d7788f3dfffbf14ce9f7c04e3c5ac9a852805d63eb19241c324c509cd96c19c",
+      "pinned_at": "2026-12-22T09:41:50Z"
+    },
+    {
+      "function": "GetFullPathNameW",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "e7f0b7292d149d5d4968d4e738cbb7a4fca4c4d1a769184b60b8d9ebe61bf6d9",
+      "pinned_at": "2026-12-22T09:41:50Z"
+    },
+    {
       "function": "GetLastError",
       "module": "libc/win32/win32_handles.qv",
       "contract_sha256": "d5f913e27b42115742984950074cfd61b304806aa23a105804a580238a8bf568",
       "pinned_at": "2026-12-18T06:47:56Z"
+    },
+    {
+      "function": "GetProcAddress",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "38abea553f08e67280c4aabfe9a80c0faca79c890ca3e653a6a4c613c3914018",
+      "pinned_at": "2026-12-22T09:41:50Z"
     },
     {
       "function": "GetProcessHeap",
@@ -50,6 +80,12 @@
       "pinned_at": "2026-12-18T06:47:56Z"
     },
     {
+      "function": "LoadLibraryA",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "6ed7520901385a07ffd81331a7ec2f65ee04ff3d09f7c636da1fd66237e74aaf",
+      "pinned_at": "2026-12-22T09:41:50Z"
+    },
+    {
       "function": "LocalAlloc",
       "module": "libc/win32/win32_handles.qv",
       "contract_sha256": "309b934bc0973f911e16251e28828f87b98e54253580a3edc1be805c32841158",
@@ -66,6 +102,18 @@
       "module": "libc/win32/win32_handles.qv",
       "contract_sha256": "97e20f69c5b981e46d5e501a401e5451029ddf2a421ce1c14f98c0a25c56d1c1",
       "pinned_at": "2026-12-18T09:25:20Z"
+    },
+    {
+      "function": "NtCreateFile",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "a68ebe1604381af38e31b7f60e1503b2ed9585e0958254a14a55e15fc12cb99a",
+      "pinned_at": "2026-12-22T09:41:50Z"
+    },
+    {
+      "function": "NtSetInformationFile",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "566a9ec3065ce31254cd30de5d8b2555f254be938b7e623c24df0ed2f569f7a0",
+      "pinned_at": "2026-12-22T09:41:50Z"
     },
     {
       "function": "PdhCloseQuery",
@@ -114,6 +162,18 @@
       "module": "libc/win32/win32_handles.qv",
       "contract_sha256": "5293a3c2ed8645391555de9c83f9f95d88908b28f87bc550c19bfa54faa5c15c",
       "pinned_at": "2026-12-18T09:25:20Z"
+    },
+    {
+      "function": "RtlNtStatusToDosError",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "b7e540d9b9dc44ebf1d62c05ba341258fcb2fc99f25914497ae47dc03c5ede29",
+      "pinned_at": "2026-12-22T09:41:50Z"
+    },
+    {
+      "function": "SetFileInformationByHandle",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "75207c4bb8e1361546711a34cfe82bce621e74bcf7d68b5aed9ae8491aa56ed5",
+      "pinned_at": "2026-12-22T09:41:50Z"
     },
     {
       "function": "SetLastError",
@@ -188,10 +248,22 @@
       "pinned_at": "2026-12-22T08:34:51Z"
     },
     {
+      "function": "_open_osfhandle",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "eb99530ef00e5d77b20cda3581a68dd183b9dd06cb183e23fa5ea2b432f2f673",
+      "pinned_at": "2026-12-22T09:41:50Z"
+    },
+    {
       "function": "_snprintf",
       "module": "libc/win32/winsock2.qv",
       "contract_sha256": "6150356b7cebd7fc62520d8292ae9fc7dd6e959a4aade4f0adbcf616ec116087",
       "pinned_at": "2026-12-22T08:34:51Z"
+    },
+    {
+      "function": "_wcsnicmp",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "2a1c30b4d54e5fcbc96d6df0ea516b58f81e45939fd1d71acb1c356fac0b8897",
+      "pinned_at": "2026-12-22T09:41:50Z"
     },
     {
       "function": "abort",
@@ -1386,6 +1458,48 @@
       "module": "libc/stdio.qv",
       "contract_sha256": "344cd5692eaad20afdb7f17e2c627951f0fd9a3ef2a73abb4d06dba3022d2675",
       "pinned_at": "2026-10-25T18:10:00Z"
+    },
+    {
+      "function": "wcschr",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "35586fcc66bb9a1fdecc84029221b58edeeb7a46678ab1c703e67c7b30977621",
+      "pinned_at": "2026-12-22T09:41:50Z"
+    },
+    {
+      "function": "wcscmp",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "a271473c91f83f8a1b3f985b62d390cecc8322e442db36e9504bd79560b421f7",
+      "pinned_at": "2026-12-22T09:41:50Z"
+    },
+    {
+      "function": "wcscspn",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "9c0a876ffa5e89a53c2973e31cb1b5c577f272aa6d8f118182ebc3b0fa016ec1",
+      "pinned_at": "2026-12-22T09:41:50Z"
+    },
+    {
+      "function": "wcslen",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "dd378a5f2e9d648e42043ea7fa836d8354b067e13ee7bd946eab87198659f8b0",
+      "pinned_at": "2026-12-22T09:41:50Z"
+    },
+    {
+      "function": "wcsncmp",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "9b55e54daa8277f785fda1f54460d05027e0cb02783649b7b6b046b175d79ecb",
+      "pinned_at": "2026-12-22T09:41:50Z"
+    },
+    {
+      "function": "wcspbrk",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "c08dbe53704558cacf6dc92374152df07b196c3a63cefbe4730bd3b81c1794ef",
+      "pinned_at": "2026-12-22T09:41:50Z"
+    },
+    {
+      "function": "wcsrchr",
+      "module": "libc/win32/win32_handles.qv",
+      "contract_sha256": "eae729c7dde86bcdaa5e69034c3daf7a53514c92dd4ee62ae58f710d3a68799a",
+      "pinned_at": "2026-12-22T09:41:50Z"
     },
     {
       "function": "write",

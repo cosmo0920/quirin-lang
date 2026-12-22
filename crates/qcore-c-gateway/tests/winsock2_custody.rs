@@ -34,12 +34,23 @@ const POSIX_UNISTD_QV: &str =
     include_str!("../../../providers/quirin-provider-libc/contracts/libc/unistd.qv");
 const WINSOCK2_QV: &str =
     include_str!("../../../providers/quirin-provider-libc/contracts/libc/win32/winsock2.qv");
+const WIN32_HANDLES_QV: &str =
+    include_str!("../../../providers/quirin-provider-libc/contracts/libc/win32/win32_handles.qv");
 
 const WINSOCK_SOURCE: &str = "
 typedef char CHAR;
 typedef const CHAR *LPCSTR, *PCSTR;
+typedef const CHAR *LPCCH, *PCCH;
+typedef unsigned short WCHAR;
+typedef WCHAR *NWPSTR, *LPWSTR, *PWSTR;
 typedef void *PVOID;
+typedef void *HANDLE;
 typedef int INT;
+typedef int BOOL;
+typedef unsigned int UINT;
+typedef unsigned long DWORD; // llp64-scan: allow (explicit LLP64 --target=x86_64-pc-windows-msvc)
+typedef __declspec(dllimport) BOOL (__stdcall *PFN_CERT_IS_WEAK_HASH)(DWORD dwFlags);
+typedef DWORD (__stdcall PM_CLOSE_PROC)(void);
 typedef unsigned __int64 UINT_PTR, *PUINT_PTR; // llp64-scan: allow (explicit LLP64 --target=x86_64-pc-windows-msvc)
 typedef UINT_PTR (__stdcall *LPOFNHOOKPROC)(int);
 typedef UINT_PTR SOCKET;
@@ -53,6 +64,9 @@ __declspec(dllimport) int __stdcall WSAGetLastError(void);
 __declspec(dllimport) INT __stdcall getaddrinfo(PCSTR node, PCSTR service, const ADDRINFOA *hints, PADDRINFOA *res);
 __declspec(dllimport) void __stdcall freeaddrinfo(PADDRINFOA res);
 __declspec(dllimport) INT __stdcall inet_pton(INT family, PCSTR src, PVOID dst);
+__declspec(dllimport) BOOL __stdcall CloseHandle(HANDLE hObject);
+__declspec(dllimport) DWORD __stdcall GetLastError(void);
+__declspec(dllimport) int __stdcall MultiByteToWideChar(UINT CodePage, DWORD dwFlags, LPCCH lpMultiByteStr, int cbMultiByte, LPWSTR lpWideCharStr, int cchWideChar);
 
 int balanced_winsock(const char *buf) {
     SOCKET s = socket(2, 1, 0);
@@ -112,6 +126,18 @@ int balanced_getaddrinfo(PCSTR host, PVOID out_ip) {
     freeaddrinfo(res);
     return 0;
 }
+
+int win32_handle_and_error_check(LPCCH src, LPWSTR dst, HANDLE h) {
+    DWORD err = GetLastError();
+    int n = MultiByteToWideChar(65001, 0, src, -1, dst, 16);
+    if (err != 0 || n == 0) {
+        return -1;
+    }
+    if (h != 0) {
+        CloseHandle(h);
+    }
+    return 0;
+}
 ";
 
 const POSIX_SOURCE: &str = "
@@ -138,8 +164,12 @@ fn combined_contracts() -> qcore_c_gateway::legacy_c::ResourceContracts {
         ("libc/socket.qv".to_owned(), POSIX_SOCKET_QV.to_owned()),
         ("libc/unistd.qv".to_owned(), POSIX_UNISTD_QV.to_owned()),
         ("libc/win32/winsock2.qv".to_owned(), WINSOCK2_QV.to_owned()),
+        (
+            "libc/win32/win32_handles.qv".to_owned(),
+            WIN32_HANDLES_QV.to_owned(),
+        ),
     ]))
-    .expect("POSIX + Winsock2 contracts load together without duplicate collision")
+    .expect("POSIX + Winsock2 + Win32 handles contracts load together without duplicate collision")
 }
 
 fn clang_available() -> bool {
@@ -194,6 +224,12 @@ fn winsock2_custody_certifies_balanced_and_accuses_glitches() {
         AnalysisStatus::Safe,
         "balanced_getaddrinfo must be Safe: {:?}",
         summary.functions["balanced_getaddrinfo"]
+    );
+    assert_eq!(
+        summary.functions["win32_handle_and_error_check"].status,
+        AnalysisStatus::Safe,
+        "win32_handle_and_error_check must be Safe: {:?}",
+        summary.functions["win32_handle_and_error_check"]
     );
 
     assert_eq!(

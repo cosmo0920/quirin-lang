@@ -277,3 +277,251 @@ contract {
     ensures normal resource_borrowed(dwFlags);
     ensures normal resource_return_none();
 };
+
+// NT / Win32 file handle and path helpers (LLP64: `NTSTATUS` = `LONG` = `i32`,
+// `ULONG`/`DWORD`/`ACCESS_MASK` = `u32`, C enums = `i32` under MSVC).
+
+[[quant #platform Windows]]
+extern fn NtCreateFile(
+    FileHandle: ptr<mut, ptr<mut, u8>>,
+    DesiredAccess: u32,
+    ObjectAttributes: ptr<mut, u8>,
+    IoStatusBlock: ptr<mut, u8>,
+    AllocationSize: ptr<mut, u8>,
+    FileAttributes: u32,
+    ShareAccess: u32,
+    CreateDisposition: u32,
+    CreateOptions: u32,
+    EaBuffer: ptr<mut, u8>,
+    EaLength: u32
+) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_on_return(ge, 0, resource_out(FileHandle, nonnull));
+    ensures normal resource_on_return(lt, 0, resource_borrowed(FileHandle));
+    ensures normal resource_borrowed(DesiredAccess);
+    ensures normal resource_borrowed(ObjectAttributes);
+    ensures normal resource_borrowed(IoStatusBlock);
+    ensures normal resource_borrowed(AllocationSize);
+    ensures normal resource_borrowed(FileAttributes);
+    ensures normal resource_borrowed(ShareAccess);
+    ensures normal resource_borrowed(CreateDisposition);
+    ensures normal resource_borrowed(CreateOptions);
+    ensures normal resource_borrowed(EaBuffer);
+    ensures normal resource_borrowed(EaLength);
+    ensures normal resource_return_none();
+};
+
+[[quant #platform Windows]]
+extern fn NtSetInformationFile(
+    file: ptr<mut, u8>,
+    io_status: ptr<mut, u8>,
+    information: ptr<mut, u8>,
+    length: u32,
+    information_class: i32
+) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(file);
+    ensures normal resource_borrowed(io_status);
+    ensures normal resource_borrowed(information);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_borrowed(information_class);
+    ensures normal resource_return_none();
+};
+
+[[quant #platform Windows]]
+extern fn RtlNtStatusToDosError(Status: i32) -> u32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(Status);
+    ensures normal resource_return_none();
+};
+
+[[quant #platform Windows]]
+extern fn GetFileType(hFile: ptr<mut, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(hFile);
+    ensures normal resource_return_none();
+};
+
+[[quant #platform Windows]]
+extern fn GetFileInformationByHandleEx(
+    hFile: ptr<mut, u8>,
+    FileInformationClass: i32,
+    lpFileInformation: ptr<mut, u8>,
+    dwBufferSize: u32
+) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(hFile);
+    ensures normal resource_borrowed(FileInformationClass);
+    ensures normal resource_borrowed(lpFileInformation);
+    ensures normal resource_borrowed(dwBufferSize);
+    ensures normal resource_return_none();
+};
+
+[[quant #platform Windows]]
+extern fn SetFileInformationByHandle(
+    hFile: ptr<mut, u8>,
+    FileInformationClass: i32,
+    lpFileInformation: ptr<mut, u8>,
+    dwBufferSize: u32
+) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(hFile);
+    ensures normal resource_borrowed(FileInformationClass);
+    ensures normal resource_borrowed(lpFileInformation);
+    ensures normal resource_borrowed(dwBufferSize);
+    ensures normal resource_return_none();
+};
+
+[[quant #platform Windows]]
+extern fn GetFullPathNameW(
+    lpFileName: ptr<const, u8>,
+    nBufferLength: u32,
+    lpBuffer: ptr<mut, u8>,
+    lpFilePart: ptr<mut, ptr<mut, u8>>
+) -> u32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(lpFileName);
+    ensures normal resource_borrowed(nBufferLength);
+    ensures normal resource_borrowed(lpBuffer);
+    ensures normal resource_borrowed(lpFilePart);
+    ensures normal resource_out_derived(lpFilePart, lpBuffer, nullable);
+    ensures normal resource_return_none();
+};
+
+[[quant #platform Windows]]
+extern fn _open_osfhandle(_OSFileHandle: isize, _Flags: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(_OSFileHandle);
+    ensures normal resource_borrowed(_Flags);
+    ensures normal resource_return_owned(sentinel);
+    ensures normal resource_return_kind(descriptor);
+};
+
+// Win32 dynamic-library loading (`HMODULE` = opaque pointer, `FARPROC` = `fnptr`).
+
+[[quant #platform Windows]]
+extern fn LoadLibraryA(lpLibFileName: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(lpLibFileName);
+    ensures normal resource_return_owned(nullable);
+};
+
+[[quant #platform Windows]]
+extern fn FreeLibrary(hLibModule: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_released(hLibModule, nullable);
+    ensures normal resource_return_none();
+};
+
+[[quant #platform Windows]]
+extern fn GetProcAddress(hModule: ptr<mut, u8>, lpProcName: ptr<const, u8>) -> fnptr
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(hModule);
+    ensures normal resource_borrowed(lpProcName);
+    ensures normal resource_return_none();
+};
+
+// Wide-character string helpers (`<wchar.h>`, LLP64: `wchar_t` = `unsigned short` = `u16`).
+
+[[quant #platform Windows]]
+extern fn wcslen(s: ptr<const, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+};
+
+[[quant #platform Windows]]
+extern fn wcscmp(s1: ptr<const, u8>, s2: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(s1);
+    ensures normal resource_borrowed(s2);
+    ensures normal resource_return_none();
+};
+
+[[quant #platform Windows]]
+extern fn wcsncmp(s1: ptr<const, u8>, s2: ptr<const, u8>, n: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(s1);
+    ensures normal resource_borrowed(s2);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_return_none();
+};
+
+[[quant #platform Windows]]
+extern fn _wcsnicmp(s1: ptr<const, u8>, s2: ptr<const, u8>, n: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(s1);
+    ensures normal resource_borrowed(s2);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_return_none();
+};
+
+[[quant #platform Windows]]
+extern fn wcscspn(s: ptr<const, u8>, reject: ptr<const, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(reject);
+    ensures normal resource_return_none();
+};
+
+[[quant #platform Windows]]
+extern fn wcschr(s: ptr<const, u8>, c: u16) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(c);
+    ensures normal resource_return_interior(s, nullable);
+};
+
+[[quant #platform Windows]]
+extern fn wcsrchr(s: ptr<const, u8>, c: u16) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(c);
+    ensures normal resource_return_interior(s, nullable);
+};
+
+[[quant #platform Windows]]
+extern fn wcspbrk(s: ptr<const, u8>, accept: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(accept);
+    ensures normal resource_return_interior(s, nullable);
+};

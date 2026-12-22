@@ -1416,7 +1416,18 @@ fn read_function_pointer_typedef<'a>(slice: &[&'a str]) -> Option<(&'a str, Type
     if !is_c_identifier(name) {
         return None;
     }
-    let head = &slice[..declarator_open];
+    let mut head = &slice[..declarator_open];
+    // Strip leading known non-type MSVC `__declspec(...)` groups (e.g.
+    // `<wincrypt.h>`'s `typedef __declspec(dllimport) BOOL (__stdcall *PFN_...)(...)`)
+    // so they do not fall through to `unread_typedef_names` and poison `BOOL`.
+    while head.first() == Some(&"__declspec") && head.get(1) == Some(&"(") {
+        let close = matching_close(head, 1)?;
+        let inner = &head[2..close];
+        if !is_known_non_type_declspec(inner) {
+            return None;
+        }
+        head = &head[close + 1..];
+    }
     if head.is_empty()
         || head
             .iter()
@@ -1447,17 +1458,26 @@ fn read_function_typedef<'a>(mut slice: &[&'a str]) -> Option<(&'a str, TypedefT
     let before = parameters_open.checked_sub(1)?;
     let (name, head_end) = if slice[before] == ")" {
         let declarator_open = matching_open(slice, before)?;
-        let [name] = &slice[declarator_open + 1..before] else {
-            return None;
+        let name = match &slice[declarator_open + 1..before] {
+            [name] | ["__cdecl" | "__stdcall" | "__fastcall", name] => *name,
+            _ => return None,
         };
-        (*name, declarator_open)
+        (name, declarator_open)
     } else {
         (slice[before], before)
     };
     if !is_c_identifier(name) {
         return None;
     }
-    let head = &slice[..head_end];
+    let mut head = &slice[..head_end];
+    while head.first() == Some(&"__declspec") && head.get(1) == Some(&"(") {
+        let close = matching_close(head, 1)?;
+        let inner = &head[2..close];
+        if !is_known_non_type_declspec(inner) {
+            return None;
+        }
+        head = &head[close + 1..];
+    }
     if head.is_empty()
         || head
             .iter()
@@ -1694,12 +1714,17 @@ fn read_declaration(
     if cdecl_count > 1 {
         return Some(Err(AbiRefusal::UnreadableDeclaration));
     }
+    let has_stdcall = prefix.contains(&"__stdcall");
     let prefix = prefix
         .iter()
         .copied()
         .filter(|word| !matches!(*word, "__cdecl" | "__stdcall" | "__fastcall"))
         .collect::<Vec<_>>();
-    let result = if cdecl_count == 1 && has_target_dependent_long(&prefix, typedefs) {
+    let allow_llp64_stdcall_long = has_stdcall && active_unit_is_llp64();
+    let result = if cdecl_count == 1
+        && !allow_llp64_stdcall_long
+        && has_target_dependent_long(&prefix, typedefs)
+    {
         None
     } else {
         project_declarator(&prefix, typedefs, true)
@@ -1752,7 +1777,10 @@ fn read_declaration(
         // A K&R identifier list declares no types at all: every group is a bare
         // name. It is not a prototype and cannot be compared.
         projected.push(
-            if cdecl_count == 1 && has_target_dependent_long(group, typedefs) {
+            if cdecl_count == 1
+                && !allow_llp64_stdcall_long
+                && has_target_dependent_long(group, typedefs)
+            {
                 None
             } else {
                 project_parameter(group, typedefs)
@@ -1810,26 +1838,48 @@ fn validate_leading_declspecs(texts: &[&str], mut cursor: usize) -> Result<(), A
             break;
         }
         let inner = &texts[open + 1..close];
-        let known = matches!(
-            inner,
-            ["allocator"
-                | "restrict"
-                | "dllimport"
-                | "dllexport"
-                | "noreturn"
-                | "nothrow"
-                | "noalias"
-                | "deprecated"]
-        ) || (inner.len() == 4
-            && inner[0] == "deprecated"
-            && inner[1] == "("
-            && inner[3] == ")");
-        if !known {
+        if !is_known_non_type_declspec(inner) {
             return Err(AbiRefusal::UnreadableDeclaration);
         }
         cursor = open - 1;
     }
     Ok(())
+}
+
+fn is_known_non_type_declspec(inner: &[&str]) -> bool {
+    matches!(
+        inner,
+        ["allocator"
+            | "restrict"
+            | "dllimport"
+            | "dllexport"
+            | "noreturn"
+            | "nothrow"
+            | "noalias"
+            | "deprecated"]
+    ) || (inner.len() == 4 && inner[0] == "deprecated" && inner[1] == "(" && inner[3] == ")")
+}
+
+/// Whether the currently analysed translation unit has an explicit Windows/MSVC
+/// LLP64 target (`--target=*windows*`/`*msvc*` or `clang-cl`, with Clang
+/// confirming 32-bit `long`). Standalone ABI census calls and untargeted
+/// `clang` invocations return `false`, preserving the conservative
+/// `has_target_dependent_long` refusal.
+fn active_unit_is_llp64() -> bool {
+    let Some(options) = crate::typed_access_path::analysed_unit_preprocessor_options() else {
+        return false;
+    };
+    let explicit_windows_target = options.iter().any(|opt| {
+        matches!(
+            opt,
+            crate::legacy_c::CPreprocessorOption::FrontendFlag(
+                crate::legacy_c::CFrontendFlag::Target(t)
+            ) if t.spelled().to_ascii_lowercase().contains("windows")
+                || t.spelled().to_ascii_lowercase().contains("msvc")
+        )
+    });
+    let clang_cl = crate::clang::command().is_ok_and(|cmd| crate::clang::is_clang_cl(&cmd));
+    (explicit_windows_target || clang_cl) && crate::c_numeric::active_plain_long_width() == Some(32)
 }
 
 /// Ordinary `long` differs between LP64 and MSVC LLP64. A newly readable
