@@ -1666,7 +1666,12 @@ pub struct LegacyCfg {
     /// `log_key_found = FLB_TRUE;`), enabling sound `site ⇒ flag != 0`
     /// correlation across loops and `break` statements.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub nonzero_scalar_writes: BTreeMap<LegacyNodeId, String>,
+    pub nonzero_scalar_writes: BTreeMap<LegacyNodeId, (String, bool)>,
+    /// CFG `Branch` nodes whose condition is a simple `name == 1`, `1 == name`,
+    /// `name != 1`, or `1 != name` test on a non-address-taken, non-volatile
+    /// automatic scalar (`LegacyNodeId -> (scalar_name, true_is_eq_one)`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub scalar_eq_one_branches: BTreeMap<LegacyNodeId, (String, bool)>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -5054,6 +5059,13 @@ fn build_function_cfg_unscoped(
                 &scalars,
                 &is_volatile,
             );
+            cfg.scalar_eq_one_branches = collect_scalar_eq_one_branches(
+                &cfg,
+                &tokens[body_start + 1..body_end],
+                &parser.frame_protected,
+                &scalars,
+                &is_volatile,
+            );
         }
     }
     // A copy of an unbound *formal* pointer keeps its unresolved-alias answer:
@@ -5162,7 +5174,7 @@ fn build_function_cfg_unscoped(
 /// Parse a non-zero integer or boolean constant token slice (after stripping
 /// outer parentheses): accepts `true`, `!0`, or a non-zero integer literal
 /// (`1`, `2`, `0x1`, `1U`, etc.).
-fn is_nonzero_scalar_literal(mut rhs: &[&str]) -> bool {
+fn nonzero_scalar_literal_value(mut rhs: &[&str]) -> Option<u128> {
     while rhs.len() >= 2 && rhs.first() == Some(&"(") && rhs.last() == Some(&")") {
         let mut depth = 0usize;
         let mut matched_outer = true;
@@ -5186,40 +5198,41 @@ fn is_nonzero_scalar_literal(mut rhs: &[&str]) -> bool {
         }
     }
     match rhs {
-        ["true"] | ["!", "0"] => true,
+        ["true"] | ["!", "0"] => Some(1),
         [lit] => {
             let trimmed = lit.trim_end_matches(['u', 'U', 'l', 'L']);
-            if let Some(hex) = trimmed
+            let parsed = if let Some(hex) = trimmed
                 .strip_prefix("0x")
                 .or_else(|| trimmed.strip_prefix("0X"))
             {
-                u128::from_str_radix(hex, 16).is_ok_and(|v| v != 0)
+                u128::from_str_radix(hex, 16).ok()
             } else if let Some(bin) = trimmed
                 .strip_prefix("0b")
                 .or_else(|| trimmed.strip_prefix("0B"))
             {
-                u128::from_str_radix(bin, 2).is_ok_and(|v| v != 0)
+                u128::from_str_radix(bin, 2).ok()
             } else {
-                trimmed.parse::<u128>().is_ok_and(|v| v != 0)
-            }
+                trimmed.parse::<u128>().ok()
+            };
+            parsed.filter(|&v| v != 0)
         }
-        _ => false,
+        _ => None,
     }
 }
 
 /// Collect CFG nodes that assign a non-zero constant to a non-address-taken,
 /// non-volatile automatic scalar (`name = 1;` / `name = FLB_TRUE;`), mapping
-/// `LegacyNodeId -> scalar_name`. Fail-closed: if a line has multiple writes
-/// or multiple `ForgetScalar` nodes for `name`, that line is skipped.
+/// `LegacyNodeId -> (scalar_name, is_one)`. Fail-closed: if a line has multiple
+/// writes or multiple `ForgetScalar` nodes for `name`, that line is skipped.
 fn collect_nonzero_scalar_writes(
     cfg: &LegacyCfg,
     body_tokens: &[Token],
     frame_protected: &BTreeSet<String>,
     scalars: &BTreeSet<String>,
     is_volatile: &dyn Fn(&str) -> bool,
-) -> BTreeMap<LegacyNodeId, String> {
+) -> BTreeMap<LegacyNodeId, (String, bool)> {
     let mut line_writes: BTreeMap<(usize, String), usize> = BTreeMap::new();
-    let mut line_nonzero: BTreeMap<(usize, String), usize> = BTreeMap::new();
+    let mut line_nonzero: BTreeMap<(usize, String), (usize, bool)> = BTreeMap::new();
 
     // Split body tokens into top-level statement slices separated by `;`, `{`, `}`.
     let mut start = 0usize;
@@ -5243,8 +5256,10 @@ fn collect_nonzero_scalar_writes(
                         let key = (first.line, name.to_owned());
                         *line_writes.entry(key.clone()).or_insert(0) += 1;
                         let rhs: Vec<&str> = stmt[2..].iter().map(|t| t.text.as_str()).collect();
-                        if is_nonzero_scalar_literal(&rhs) {
-                            *line_nonzero.entry(key).or_insert(0) += 1;
+                        if let Some(val) = nonzero_scalar_literal_value(&rhs) {
+                            let entry = line_nonzero.entry(key).or_insert((0, true));
+                            entry.0 += 1;
+                            entry.1 &= val == 1;
                         }
                     }
                 }
@@ -5255,7 +5270,7 @@ fn collect_nonzero_scalar_writes(
     }
 
     let mut out = BTreeMap::new();
-    for ((line, name), count) in line_nonzero {
+    for ((line, name), (count, is_one)) in line_nonzero {
         if count != 1 || line_writes.get(&(line, name.clone())) != Some(&1) {
             continue;
         }
@@ -5273,7 +5288,144 @@ fn collect_nonzero_scalar_writes(
             })
             .collect();
         if matching_nodes.len() == 1 {
-            out.insert(matching_nodes[0], name);
+            out.insert(matching_nodes[0], (name, is_one));
+        }
+    }
+    out
+}
+
+/// Collect CFG `Branch` nodes whose `if (...)` condition is a simple
+/// `name == 1`, `1 == name`, `name != 1`, or `1 != name` test on a
+/// non-address-taken, non-volatile automatic scalar, mapping
+/// `LegacyNodeId -> (scalar_name, true_is_eq_one)`.
+fn collect_scalar_eq_one_branches(
+    cfg: &LegacyCfg,
+    body_tokens: &[Token],
+    frame_protected: &BTreeSet<String>,
+    scalars: &BTreeSet<String>,
+    is_volatile: &dyn Fn(&str) -> bool,
+) -> BTreeMap<LegacyNodeId, (String, bool)> {
+    let mut line_ifs: BTreeMap<usize, usize> = BTreeMap::new();
+    let mut line_conds: BTreeMap<usize, (String, bool)> = BTreeMap::new();
+
+    for (idx, tok) in body_tokens.iter().enumerate() {
+        if tok.text != "if" {
+            continue;
+        }
+        *line_ifs.entry(tok.line).or_insert(0) += 1;
+        let open = idx + 1;
+        if body_tokens.get(open).is_none_or(|t| t.text != "(") {
+            continue;
+        }
+        let Some(close) = matching(body_tokens, open, "(", ")") else {
+            continue;
+        };
+        let mut cond: Vec<&str> = body_tokens[open + 1..close]
+            .iter()
+            .map(|t| t.text.as_str())
+            .collect();
+        // Strip outer matching parentheses around the whole condition.
+        while cond.len() >= 2 && cond.first() == Some(&"(") && cond.last() == Some(&")") {
+            let mut depth = 0usize;
+            let mut matched_outer = true;
+            for (pos, &piece) in cond.iter().enumerate() {
+                match piece {
+                    "(" => depth += 1,
+                    ")" => {
+                        depth = depth.saturating_sub(1);
+                        if depth == 0 && pos + 1 < cond.len() {
+                            matched_outer = false;
+                            break;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            if matched_outer {
+                cond = cond[1..cond.len() - 1].to_vec();
+            } else {
+                break;
+            }
+        }
+        // Locate a single top-level `==` or `!=` operator. The lexer splits
+        // two-character operators into single-character tokens (`"="`, `"="`
+        // and `"!"`, `"="`).
+        let mut op_pos: Option<(usize, bool)> = None;
+        let mut depth = 0usize;
+        let mut ambiguous = false;
+        let mut pos = 0usize;
+        while pos < cond.len() {
+            match cond[pos] {
+                "(" => depth += 1,
+                ")" => depth = depth.saturating_sub(1),
+                "=" if depth == 0 && cond.get(pos + 1) == Some(&"=") => {
+                    if op_pos.is_some() {
+                        ambiguous = true;
+                        break;
+                    }
+                    op_pos = Some((pos, true));
+                    pos += 2;
+                    continue;
+                }
+                "!" if depth == 0 && cond.get(pos + 1) == Some(&"=") => {
+                    if op_pos.is_some() {
+                        ambiguous = true;
+                        break;
+                    }
+                    op_pos = Some((pos, false));
+                    pos += 2;
+                    continue;
+                }
+                "&" | "|" | "?" | ":" | "," | "<" | ">" | "=" if depth == 0 => {
+                    ambiguous = true;
+                    break;
+                }
+                _ => {}
+            }
+            pos += 1;
+        }
+        let Some((pos, is_eq)) = op_pos else {
+            continue;
+        };
+        if ambiguous {
+            continue;
+        }
+        let lhs = &cond[..pos];
+        let rhs = &cond[pos + 2..];
+        let matched = if lhs.len() == 1 && nonzero_scalar_literal_value(rhs) == Some(1) {
+            Some(lhs[0])
+        } else if rhs.len() == 1 && nonzero_scalar_literal_value(lhs) == Some(1) {
+            Some(rhs[0])
+        } else {
+            None
+        };
+        if let Some(name) = matched
+            && frame_protected.contains(name)
+            && scalars.contains(name)
+            && !is_volatile(name)
+        {
+            line_conds.insert(tok.line, (name.to_owned(), is_eq));
+        }
+    }
+
+    let mut out = BTreeMap::new();
+    for (line, (name, is_eq)) in line_conds {
+        if line_ifs.get(&line) != Some(&1) {
+            continue;
+        }
+        let matching_nodes: Vec<LegacyNodeId> = cfg
+            .nodes
+            .iter()
+            .enumerate()
+            .filter_map(|(id, node)| {
+                (node.line == line
+                    && node.successors.len() == 2
+                    && matches!(&node.instruction, LegacyInstruction::NoOp))
+                .then_some(id)
+            })
+            .collect();
+        if matching_nodes.len() == 1 {
+            out.insert(matching_nodes[0], (name, is_eq));
         }
     }
     out

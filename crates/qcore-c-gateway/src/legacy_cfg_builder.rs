@@ -98,6 +98,7 @@ impl CfgBuilder {
             scalar_observations: builder.scalar_observations,
             pass_guarded_sites: Default::default(),
             nonzero_scalar_writes: Default::default(),
+            scalar_eq_one_branches: Default::default(),
         };
         (cfg, builder.guard_nodes)
     }

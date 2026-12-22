@@ -385,12 +385,21 @@ pub(super) struct AbstractState {
     /// known to hold a non-zero constant (e.g. `log_key_found = FLB_TRUE;`).
     /// Joined by intersection.
     pub(super) nonzero_scalars: BTreeSet<String>,
+    /// Subset of `nonzero_scalars` known to hold the exact constant `1`
+    /// (e.g. `extra_keys = FLB_TRUE;`). Joined by intersection.
+    pub(super) const_one_scalars: BTreeSet<String>,
     /// For each live site `S`, the set of non-address-taken, non-volatile
     /// automatic scalar flags guaranteed to be non-zero on every path where
     /// `S` is live (invariant: `S live ⇒ flag != 0`). Joined by intersection
     /// across paths where `S` is live, and preserved when `S` is absent on the
     /// other side of a join (e.g. loop exit after `break`).
     pub(super) site_nonzero_flags: BTreeMap<usize, BTreeSet<String>>,
+    /// For each live frame-interior `(container, member)`, scalar flags
+    /// guaranteed non-zero on every path where it is `InteriorState::Live`.
+    pub(super) interior_nonzero_flags: BTreeMap<(String, String), BTreeSet<String>>,
+    /// For each live frame-interior `(container, member)`, scalar flags
+    /// guaranteed equal to `1` on every path where it is `InteriorState::Live`.
+    pub(super) interior_const_one_flags: BTreeMap<(String, String), BTreeSet<String>>,
     /// Frame container retained in a frame callback registry holder (e.g.
     /// `msgpack_packer_init(&mp_pck, &mp_sbuf, msgpack_sbuffer_write)` records
     /// `RegistryKey::Frame("mp_pck") -> "mp_sbuf"`).
@@ -666,6 +675,8 @@ impl AbstractState {
             .extend(incoming.retracted_interior.iter().cloned());
         self.nonzero_scalars
             .retain(|flag| incoming.nonzero_scalars.contains(flag));
+        self.const_one_scalars
+            .retain(|flag| incoming.const_one_scalars.contains(flag));
         for (&site, flags) in &mut self.site_nonzero_flags {
             if incoming
                 .resources
@@ -698,6 +709,47 @@ impl AbstractState {
                     .get(site)
                     .is_some_and(|&status| status & LIVE != 0)
         });
+        let join_interior_flags =
+            |current: &mut BTreeMap<(String, String), BTreeSet<String>>,
+             incoming_map: &BTreeMap<(String, String), BTreeSet<String>>| {
+                for (key, flags) in current.iter_mut() {
+                    if matches!(
+                        incoming.interior_limited.get(key),
+                        Some(InteriorState::Live { .. })
+                    ) {
+                        match incoming_map.get(key) {
+                            Some(inc_flags) => flags.retain(|flag| inc_flags.contains(flag)),
+                            None => flags.clear(),
+                        }
+                    }
+                }
+                for (key, inc_flags) in incoming_map {
+                    if !matches!(
+                        before.interior_limited.get(key),
+                        Some(InteriorState::Live { .. })
+                    ) && matches!(
+                        incoming.interior_limited.get(key),
+                        Some(InteriorState::Live { .. })
+                    ) {
+                        current.insert(key.clone(), inc_flags.clone());
+                    }
+                }
+                current.retain(|key, flags| {
+                    !flags.is_empty()
+                        && matches!(
+                            self.interior_limited.get(key),
+                            Some(InteriorState::Live { .. })
+                        )
+                });
+            };
+        join_interior_flags(
+            &mut self.interior_nonzero_flags,
+            &incoming.interior_nonzero_flags,
+        );
+        join_interior_flags(
+            &mut self.interior_const_one_flags,
+            &incoming.interior_const_one_flags,
+        );
         self.registry_retained_frame
             .retain(|k, v| incoming.registry_retained_frame.get(k) == Some(v));
         self.widened |= incoming.widened;
@@ -2439,7 +2491,7 @@ fn analyze_cfg_with_entry_collected(
         // Card R130-CFL-ARENA-EXT (rule 111): the statuses the arena's end
         // is read against.
         let watched = super::owned_unless::watch(&state);
-        let before_nonzero = state.nonzero_scalars.clone();
+        let before_flags = BeforeScalarFlags::capture(&state);
         let mut output = transfer(
             &cfg.function,
             node,
@@ -2453,7 +2505,7 @@ fn analyze_cfg_with_entry_collected(
             node_id,
             node,
             &cfg.nonzero_scalar_writes,
-            &before_nonzero,
+            &before_flags,
             &mut output,
         );
         super::owned_unless::after_node(&cfg.function, node.line, watched, &mut output, &mut local);
@@ -2526,7 +2578,13 @@ fn analyze_cfg_with_entry_collected(
                 &mut edge_output,
                 &context.correlated_prunes,
             );
-            refine_nonzero_flag_edge(&node.instruction, edge, &mut edge_output);
+            refine_nonzero_flag_edge(
+                node_id,
+                &node.instruction,
+                edge,
+                &cfg.scalar_eq_one_branches,
+                &mut edge_output,
+            );
             if let Some((source, refinement)) = refine_edge(
                 &node.instruction,
                 edge,
@@ -2792,7 +2850,7 @@ fn analyze_cfg_with_entry_collected(
         let handed_interior =
             refused_operands::read_interior(&state, &cfg.publications.line_reads, node);
         let watched = super::owned_unless::watch(&state);
-        let before_nonzero = state.nonzero_scalars.clone();
+        let before_flags = BeforeScalarFlags::capture(&state);
         let mut output = transfer(
             &cfg.function,
             node,
@@ -2806,7 +2864,7 @@ fn analyze_cfg_with_entry_collected(
             node_id,
             node,
             &cfg.nonzero_scalar_writes,
-            &before_nonzero,
+            &before_flags,
             &mut output,
         );
         super::owned_unless::after_node(
@@ -8247,38 +8305,90 @@ fn report_interior_exit(
     }
 }
 
-/// Update `nonzero_scalars` and `site_nonzero_flags` after transferring `node`.
+/// Snapshot of scalar-flag state before transferring a node, so newly acquired
+/// heap sites and frame-interior entries record the exact flags guaranteed to
+/// hold when they became live.
+pub(super) struct BeforeScalarFlags {
+    nonzero: BTreeSet<String>,
+    const_one: BTreeSet<String>,
+    live_interiors: BTreeSet<(String, String)>,
+}
+
+impl BeforeScalarFlags {
+    pub(super) fn capture(state: &AbstractState) -> Self {
+        Self {
+            nonzero: state.nonzero_scalars.clone(),
+            const_one: state.const_one_scalars.clone(),
+            live_interiors: state
+                .interior_limited
+                .iter()
+                .filter(|&(_, v)| matches!(v, InteriorState::Live { .. }))
+                .map(|(k, _)| k.clone())
+                .collect(),
+        }
+    }
+}
+
+/// Update `nonzero_scalars`, `const_one_scalars`, `site_nonzero_flags`, and
+/// `interior_{nonzero,const_one}_flags` after transferring `node`.
 ///
 /// Invariant: if `flag ∈ state.site_nonzero_flags[site]`, then on every
-/// concrete path reaching this node where `site` is live, `flag != 0`.
+/// concrete path reaching this node where `site` is live, `flag != 0`
+/// (and likewise `flag == 1` for `interior_const_one_flags`).
 pub(super) fn update_nonzero_scalar_flags(
     node_id: LegacyNodeId,
     node: &LegacyCfgNode,
-    nonzero_scalar_writes: &BTreeMap<LegacyNodeId, String>,
-    before_nonzero: &BTreeSet<String>,
+    nonzero_scalar_writes: &BTreeMap<LegacyNodeId, (String, bool)>,
+    before: &BeforeScalarFlags,
     output: &mut AbstractState,
 ) {
-    let nonzero_dest = nonzero_scalar_writes.get(&node_id).map(String::as_str);
+    let nonzero_dest = nonzero_scalar_writes
+        .get(&node_id)
+        .map(|(name, is_one)| (name.as_str(), *is_one));
 
     // Any write to a scalar that is NOT a known non-zero constant invalidates
-    // that scalar in both `nonzero_scalars` and every site's flag set.
+    // that scalar in both `nonzero_scalars` and every correlated flag set.
     for name in rebound_names(&node.instruction) {
-        if Some(name) != nonzero_dest {
+        if nonzero_dest.map(|(n, _)| n) != Some(name) {
             output.nonzero_scalars.remove(name);
+            output.const_one_scalars.remove(name);
             for flags in output.site_nonzero_flags.values_mut() {
+                flags.remove(name);
+            }
+            for flags in output.interior_nonzero_flags.values_mut() {
+                flags.remove(name);
+            }
+            for flags in output.interior_const_one_flags.values_mut() {
+                flags.remove(name);
+            }
+        } else if nonzero_dest.is_some_and(|(_, is_one)| !is_one) {
+            output.const_one_scalars.remove(name);
+            for flags in output.interior_const_one_flags.values_mut() {
                 flags.remove(name);
             }
         }
     }
     if let LegacyInstruction::Unknown { writes, .. } = &node.instruction {
         output.nonzero_scalars.retain(|f| !writes.poisons(f));
+        output.const_one_scalars.retain(|f| !writes.poisons(f));
         for flags in output.site_nonzero_flags.values_mut() {
+            flags.retain(|f| !writes.poisons(f));
+        }
+        for flags in output.interior_nonzero_flags.values_mut() {
+            flags.retain(|f| !writes.poisons(f));
+        }
+        for flags in output.interior_const_one_flags.values_mut() {
             flags.retain(|f| !writes.poisons(f));
         }
     }
 
-    if let Some(flag) = nonzero_dest {
+    if let Some((flag, is_one)) = nonzero_dest {
         output.nonzero_scalars.insert(flag.to_owned());
+        if is_one {
+            output.const_one_scalars.insert(flag.to_owned());
+        } else {
+            output.const_one_scalars.remove(flag);
+        }
     }
 
     // Record the flags guaranteed non-zero at each site acquired by this node.
@@ -8288,12 +8398,33 @@ pub(super) fn update_nonzero_scalar_flags(
             .get(&site)
             .is_some_and(|&status| status & LIVE != 0)
         {
-            if !before_nonzero.is_empty() {
+            if !before.nonzero.is_empty() {
                 output
                     .site_nonzero_flags
-                    .insert(site, before_nonzero.clone());
+                    .insert(site, before.nonzero.clone());
             } else {
                 output.site_nonzero_flags.remove(&site);
+            }
+        }
+    }
+
+    // Record the flags guaranteed non-zero / equal to 1 for any frame-interior
+    // entry that just transitioned into `InteriorState::Live`.
+    for (key, state) in &output.interior_limited {
+        if matches!(state, InteriorState::Live { .. }) && !before.live_interiors.contains(key) {
+            if !before.nonzero.is_empty() {
+                output
+                    .interior_nonzero_flags
+                    .insert(key.clone(), before.nonzero.clone());
+            } else {
+                output.interior_nonzero_flags.remove(key);
+            }
+            if !before.const_one.is_empty() {
+                output
+                    .interior_const_one_flags
+                    .insert(key.clone(), before.const_one.clone());
+            } else {
+                output.interior_const_one_flags.remove(key);
             }
         }
     }
@@ -8305,16 +8436,36 @@ pub(super) fn update_nonzero_scalar_flags(
                 .get(site)
                 .is_some_and(|&status| status & LIVE != 0)
     });
+    output.interior_nonzero_flags.retain(|key, flags| {
+        !flags.is_empty()
+            && matches!(
+                output.interior_limited.get(key),
+                Some(InteriorState::Live { .. })
+            )
+    });
+    output.interior_const_one_flags.retain(|key, flags| {
+        !flags.is_empty()
+            && matches!(
+                output.interior_limited.get(key),
+                Some(InteriorState::Live { .. })
+            )
+    });
 }
 
-/// On a branch edge that establishes `source == 0`, drop any plain live site
-/// whose correlated flag set guarantees `site live ⇒ source != 0`.
+/// On a branch edge that establishes `source == 0` (or `source != 1`), drop
+/// any plain live site / transition any live frame-interior entry whose
+/// correlated flag set contradicts that edge.
 pub(super) fn refine_nonzero_flag_edge(
+    node_id: LegacyNodeId,
     instruction: &LegacyInstruction,
     edge: usize,
+    scalar_eq_one_branches: &BTreeMap<LegacyNodeId, (String, bool)>,
     state: &mut AbstractState,
 ) {
-    if state.site_nonzero_flags.is_empty() {
+    if state.site_nonzero_flags.is_empty()
+        && state.interior_nonzero_flags.is_empty()
+        && state.interior_const_one_flags.is_empty()
+    {
         return;
     }
     let zero_tested: Option<&str> = match instruction {
@@ -8343,18 +8494,72 @@ pub(super) fn refine_nonzero_flag_edge(
         }
         _ => None,
     };
-    let Some(flag) = zero_tested else {
-        return;
+    let not_one_tested: Option<&str> = match instruction {
+        LegacyInstruction::BranchOnResult {
+            source,
+            comparison,
+            literal,
+        } if *literal == 1 => {
+            let assume_not_one = match comparison {
+                super::ResultComparison::Eq => edge == 1,
+                super::ResultComparison::Ne => edge == 0,
+                _ => false,
+            };
+            assume_not_one.then_some(source.as_str())
+        }
+        LegacyInstruction::NoOp => {
+            scalar_eq_one_branches
+                .get(&node_id)
+                .and_then(|(source, true_is_eq_one)| {
+                    let assume_not_one = if *true_is_eq_one {
+                        edge == 1
+                    } else {
+                        edge == 0
+                    };
+                    assume_not_one.then_some(source.as_str())
+                })
+        }
+        _ => None,
     };
-    let sites_to_drop: Vec<usize> = state
-        .site_nonzero_flags
-        .iter()
-        .filter_map(|(&site, flags)| flags.contains(flag).then_some(site))
-        .collect();
-    for site in sites_to_drop {
-        if super::correlated_guard_route::plain(state, site) {
-            super::correlated_guard_route::drop_site(state, site);
-            state.site_nonzero_flags.remove(&site);
+    if let Some(flag) = zero_tested {
+        let sites_to_drop: Vec<usize> = state
+            .site_nonzero_flags
+            .iter()
+            .filter_map(|(&site, flags)| flags.contains(flag).then_some(site))
+            .collect();
+        for site in sites_to_drop {
+            if super::correlated_guard_route::plain(state, site) {
+                super::correlated_guard_route::drop_site(state, site);
+                state.site_nonzero_flags.remove(&site);
+            }
+        }
+        let interiors_to_drop: Vec<(String, String)> = state
+            .interior_nonzero_flags
+            .iter()
+            .filter(|&(_, flags)| flags.contains(flag))
+            .map(|(key, _)| key.clone())
+            .collect();
+        for key in interiors_to_drop {
+            state
+                .interior_limited
+                .insert(key.clone(), InteriorState::Inactive);
+            state.interior_nonzero_flags.remove(&key);
+            state.interior_const_one_flags.remove(&key);
+        }
+    }
+    if let Some(flag) = not_one_tested {
+        let interiors_to_drop: Vec<(String, String)> = state
+            .interior_const_one_flags
+            .iter()
+            .filter(|&(_, flags)| flags.contains(flag))
+            .map(|(key, _)| key.clone())
+            .collect();
+        for key in interiors_to_drop {
+            state
+                .interior_limited
+                .insert(key.clone(), InteriorState::Inactive);
+            state.interior_nonzero_flags.remove(&key);
+            state.interior_const_one_flags.remove(&key);
         }
     }
 }

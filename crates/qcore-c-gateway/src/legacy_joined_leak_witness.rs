@@ -174,7 +174,7 @@ impl Replay<'_, '_> {
         let watched = super::owned_unless::watch(&state);
         // Card FIX-SCALAR-FLAG-LOOP-REPLAY: the scalar-flag correlation the
         // work list tracks, read from the same post-shift state.
-        let before_nonzero = state.nonzero_scalars.clone();
+        let before_flags = super::transfer::BeforeScalarFlags::capture(&state);
         let mut output = transfer(
             &cfg.function,
             node,
@@ -188,7 +188,7 @@ impl Replay<'_, '_> {
             node_id,
             node,
             &cfg.nonzero_scalar_writes,
-            &before_nonzero,
+            &before_flags,
             &mut output,
         );
         super::owned_unless::after_node(&cfg.function, node.line, watched, &mut output, &mut local);
@@ -212,7 +212,13 @@ impl Replay<'_, '_> {
                     &context.correlated_prunes,
                 );
                 // Card FIX-SCALAR-FLAG-LOOP-REPLAY: as the work list.
-                refine_nonzero_flag_edge(&node.instruction, edge, &mut edge_output);
+                refine_nonzero_flag_edge(
+                    node_id,
+                    &node.instruction,
+                    edge,
+                    &cfg.scalar_eq_one_branches,
+                    &mut edge_output,
+                );
                 if let Some((_, refinement)) = refine_edge(
                     &node.instruction,
                     edge,

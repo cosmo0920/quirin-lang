@@ -65,7 +65,7 @@ pub const BINARY_GUARD: [u8; 4] = *b"\r\n\x1a\n";
 /// Version 12 (fix-main-tests-4, rule 124) appends `LegacyInstruction::OffsetReturn`
 /// and narrows the plain-destructor withdrawal and the offset and typedef-cast
 /// return refusals, so no version-11 or older object is reused.
-pub const FRAGMENT_SCHEMA_VERSION: u32 = 13;
+pub const FRAGMENT_SCHEMA_VERSION: u32 = 14;
 /// Header length in bytes: magic(2) + version(2) + guard(4) + kind(1) + schema(4).
 const PRELUDE_LEN: usize = 13;
 

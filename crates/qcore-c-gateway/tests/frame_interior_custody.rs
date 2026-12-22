@@ -360,3 +360,43 @@ fn overwrite_out_buf_before_destroy_refuses_unknown_instead_of_double_release() 
         func.diagnostics
     );
 }
+
+#[test]
+fn flag_guarded_loop_reinit_and_destroy_avoids_false_interior_leak() {
+    // Shape of `flb_parser_decoder.c::flb_parser_decoder_do`: `extra_keys = 1`
+    // is set before `sbuf_init(&extra)` and `pack_object`, and both loop
+    // re-init and exit cleanup are guarded by `if (extra_keys == 1)`.
+    let report = analyze(
+        "decode_loop",
+        "int decode_loop(struct log_event *ev, int n, int add_extra) {\n\
+             int i;\n\
+             int extra_keys = 0;\n\
+             msgpack_packer pck;\n\
+             msgpack_sbuffer extra;\n\
+             for (i = 0; i < n; i++) {\n\
+                 if (add_extra) {\n\
+                     if (extra_keys == 1) {\n\
+                         sbuf_destroy(&extra);\n\
+                     }\n\
+                     extra_keys = 1;\n\
+                     sbuf_init(&extra);\n\
+                     packer_init(&pck, &extra, sbuf_write);\n\
+                     pack_object(&pck, *ev->body);\n\
+                 }\n\
+             }\n\
+             if (extra_keys == 1) {\n\
+                 sbuf_destroy(&extra);\n\
+             }\n\
+             return 0;\n\
+         }\n",
+    );
+    let func = &report["decode_loop"];
+    assert!(
+        !func
+            .diagnostics
+            .iter()
+            .any(|d| matches!(d.kind, LegacyDiagnosticKind::Leak { .. })),
+        "flag-guarded loop re-init/destroy must not report false Leak: {:?}",
+        func.diagnostics
+    );
+}
