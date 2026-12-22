@@ -13,6 +13,7 @@
 -- limitations under the License.
 
 import QCore.CondvarJoin
+import QCore.Vectors.CondvarJoinVectors
 
 /-! Card **W47-CONDVAR-JOIN-PUBLICATION** (gateway rule 10q, contract
 specification §C04.10, the narrowed amendment of constraint 27): condition
@@ -183,3 +184,5 @@ and `crates/quirin-source-analysis/tests/condvar_join_census.rs`. -/
 #print axioms QCore.CondvarJoin.a_cut_run_never_discharges
 #print axioms QCore.CondvarJoin.a_cut_reading_admits_only_what_the_complete_reading_admits
 #print axioms QCore.CondvarJoin.forgetting_the_cut_admits_a_refused_site
+#print axioms QCore.Vectors.CondvarJoinVectors.control_verdict_vectors_hold
+#print axioms QCore.Vectors.CondvarJoinVectors.control_verdict_vectors_count
