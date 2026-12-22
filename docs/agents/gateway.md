@@ -2942,6 +2942,25 @@ decided with no identity refusal; every other unknown binding keeps it.
     path recording every entry as never spawned or checked-joined has no
     running thread);
     [report](../reports/fq-69-w47-condvar-join-respawn-collapse/README.md).
+    **Amendment (SYNC-PREPASS-WALL-TIME, remainder): a run a path budget cut
+    settles no site.** A test root's run takes at most 200,000 statement-state
+    steps and keeps at most 4,096 distinct states per set (`PathBudgets`).
+    The states a cut run keeps carry an unresolved marker, but the state that
+    would refuse a release may be one it dropped or never ran, and then the
+    release had no reading from that root and another root's checked join
+    settled it. A cut run now leaves every release and lifecycle call its
+    root can reach, through the calls the path reader follows, unresolved,
+    whether or not the run recorded it (`C5::close_run`); a callee the run
+    does not enter (an unread body, a recursion, more than eight frames)
+    leaves those under that callee so. A cut entry run is unresolved at its
+    exit, and a cut clause check leaves every path it returns unresolved.
+    The runs of one clause scenario share one step budget. The budgets are
+    evidence too: the run's progress notes and the verbose console say how
+    many roots and entries they cut (`CutCounts`). **Do not** mark only the
+    kept states, drop a site because no kept state reached it, or raise a
+    budget to admit one. `QCore.CondvarJoin` (section `Budgets`:
+    `a_cut_reading_admits_only_what_the_complete_reading_admits`);
+    [report](../reports/sync-prepass-remainder/README.md).
 
 <a id="constraint-10r"></a>
 

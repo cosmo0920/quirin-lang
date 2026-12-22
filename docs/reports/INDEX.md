@@ -2120,6 +2120,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [symbolic-decomposition-cycle3](symbolic-decomposition-cycle3/README.md) | Symbolic decomposition cycle 3 integration |
 
+| [sync-prepass-remainder](sync-prepass-remainder/README.md) | SYNC-PREPASS-WALL-TIME (remainder): a cut path run settles no site |
+
 ## T
 
 | Card directory | Original report title |

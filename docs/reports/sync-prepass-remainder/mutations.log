@@ -1,0 +1,9 @@
+close_run off exit 101 ['a_cut_run_is_reported', 'decision_vectors_hold', 'no_budget_adds_an_admission_or_loses_a_release', 'no_path_budget_strengthens_the_lifecycle'] []
+skipped callee not opened exit 101 ['decision_vectors_hold'] []
+recorded paths not marked exit 101 ['no_path_budget_strengthens_the_lifecycle'] []
+scope ends not opened exit 101 ['no_budget_adds_an_admission_or_loses_a_release'] []
+traced runs not marked exit 101 ['no_path_budget_strengthens_the_lifecycle'] []
+calls not opened exit 101 ['no_path_budget_strengthens_the_lifecycle'] []
+undetermined ignored exit 101 ['no_path_budget_strengthens_the_lifecycle'] []
+entry cut not marked exit 101 ['a_cut_entry_run_is_unresolved_at_its_exit'] []
+done
