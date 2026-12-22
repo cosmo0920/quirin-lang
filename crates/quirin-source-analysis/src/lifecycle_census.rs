@@ -482,8 +482,9 @@ fn check_call(reading: &LifecycleCallReading, status: &ClauseStatuses) -> CallCh
         states: BTreeSet::new(),
         violations: BTreeSet::new(),
         not_established: BTreeSet::new(),
-        undetermined: false,
-        undetermined_reasons: BTreeSet::new(),
+        // A path the reading left out may bring any state to the call.
+        undetermined: !reading.unresolved.is_empty(),
+        undetermined_reasons: reading.unresolved.clone(),
         governed: BTreeSet::new(),
     };
     for before in &reading.before {

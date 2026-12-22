@@ -670,3 +670,144 @@ fn sync() -> qcore_c_gateway::condvar_census::SyncTables {
     )
     .expect("the six thread-sync roles are declared")
 }
+
+/// Card SYNC-PREPASS-WALL-TIME (remainder): under any path budget, a body
+/// clause is in force and a release or its conforming paths admitted only
+/// where the complete reading has it so, and a declared call a cut run may
+/// not have followed every path to is undetermined.
+#[test]
+fn no_path_budget_strengthens_the_lifecycle() {
+    let declared = lifecycle_obligations(&BTreeMap::from([("m.qv".to_owned(), module("stop"))]))
+        .expect("the fixture module declares its obligations");
+    let roles = quirin_source_analysis::lifecycle_census::roles(&declared, &["create"]);
+    let stopped = "    ret = start(e, &b, 0);\n    if (ret != 0) {\n        exit(1);\n    }\n    \
+                   ret = stop(e);\n    if (ret != 0) {\n        exit(1);\n    }";
+    // One arm leaves a second thread running, after the arm that did not has
+    // reached the same release: both conform to the engine's lifecycle.
+    let second = format!(
+        r#"
+static void extra_worker(void *data) {{ use(data); }}
+
+static int extra(void *arg)
+{{
+    pthread_t tid;
+
+    if (arg) {{
+        return 0;
+    }}
+    mk_utils_worker_spawn(extra_worker, arg, &tid);
+    return 1;
+}}
+
+static void remove_fixture(void)
+{{
+    unlink("shared.log");
+}}
+{}"#,
+        shape(&format!(
+            "{stopped}\n    ret = extra(&b);\n    remove_fixture();"
+        ))
+    );
+    for (test, discharges) in [(shape(stopped), true), (second, false)] {
+        no_budget_strengthens(&files(&test), &roles, discharges);
+        // A start that returns nonzero once before it begins its thread and
+        // once with the thread running: L7 is not in force, and a budget that
+        // hides the second return leaves only the first.
+        let mut leaving = files(&test);
+        let library = &mut leaving[1].text;
+        let head = "int start_failing(engine_t *e, void *arg, int bad)\n{\n    pthread_t tid;\n    int ret;\n";
+        let joined = "        pthread_join(tid, NULL);\n        e->status = -1;\n";
+        assert!(library.contains(head) && library.contains(joined));
+        *library = library
+            .replacen(joined, "", 1)
+            .replacen("    if (ret == -1) {\n        return -1;\n    }\n", "", 2)
+            .replacen(
+                head,
+                &format!("{head}\n    if (!arg) {{\n        return -1;\n    }}\n"),
+                1,
+            );
+        no_budget_strengthens(&leaving, &roles, discharges);
+    }
+}
+
+fn no_budget_strengthens(
+    files: &[CensusFile],
+    roles: &qcore_c_gateway::condvar_census::LifecycleRoles,
+    discharges: bool,
+) {
+    let read = |budgets| {
+        quirin_source_analysis::condvar_join_census::census_budgeted(
+            files,
+            &FLUENT_BIT_HOPS,
+            &sync(),
+            Some(roles),
+            budgets,
+        )
+    };
+    let admitted = |census: &Census| -> std::collections::BTreeSet<String> {
+        let clauses = lifecycle(census)
+            .status
+            .iter()
+            .filter(|(_, status)| **status == ClauseStatus::InForce)
+            .map(|(clause, _)| format!("{clause:?}"));
+        let releases = census.releases.iter().flat_map(|r| {
+            let name = format!("{} {}", r.reading.line, r.reading.what);
+            let conforming = r
+                .lifecycle_split
+                .as_ref()
+                .and_then(|split| split.conforming_verdict.as_ref())
+                .is_some_and(SyncVerdict::admits);
+            [
+                r.verdict.admits().then(|| name.clone()),
+                conforming.then(|| format!("{name} conforming")),
+            ]
+        });
+        clauses.chain(releases.flatten()).collect()
+    };
+    let production = qcore_c_gateway::condvar_census::PathBudgets::default();
+    let complete = read(production);
+    assert!(complete.reading.cuts.is_empty());
+    let complete_admits = admitted(&complete);
+    assert!(
+        complete_admits
+            .iter()
+            .any(|name| name.contains("StopEndsStarted")),
+        "{complete_admits:?}"
+    );
+    assert_eq!(
+        complete_admits
+            .iter()
+            .any(|name| name.contains("conforming")),
+        discharges,
+        "{complete_admits:?}"
+    );
+    let mut cut = 0;
+    for steps in 0..120 {
+        for paths in [1, 2, 3, production.paths] {
+            let census = read(qcore_c_gateway::condvar_census::PathBudgets {
+                root_steps: steps,
+                entry_steps: steps,
+                paths,
+            });
+            let extra: Vec<_> = admitted(&census)
+                .difference(&complete_admits)
+                .cloned()
+                .collect();
+            assert!(extra.is_empty(), "{steps} steps, {paths} paths: {extra:?}");
+            if census
+                .reading
+                .cuts
+                .iter()
+                .any(|c| c.kind == qcore_c_gateway::condvar_census::RunKind::Root)
+            {
+                cut += 1;
+                assert_eq!(
+                    lifecycle(&census).calls.len(),
+                    lifecycle(&complete).calls.len()
+                );
+                assert!(lifecycle(&census).calls.iter().all(|c| c.undetermined));
+            }
+        }
+    }
+    assert!(cut > 20, "{cut} cut readings");
+}

@@ -433,6 +433,8 @@ pub struct SyncReading {
     pub lifecycle_calls: Vec<LifecycleCallReading>,
     /// Every declared stop and destroy run from each clause's state.
     pub lifecycle_bodies: Vec<LifecycleBodyReading>,
+    /// Every path run a budget cut, roots first, in a deterministic order.
+    pub cuts: Vec<RunCut>,
 }
 
 // ---------------------------------------------------------------- scanning
@@ -1804,7 +1806,9 @@ struct PFlow {
     returns: BTreeSet<(Global, Option<Val>, String)>,
 }
 
-const PATH_BUDGET: usize = 4096;
+/// Distinct path states one state set may hold. A larger set keeps this many
+/// and drops the rest, which cuts the run ([`RunCut`]).
+pub const PATH_BUDGET: usize = 4096;
 
 /// Statement-state steps one spawned entry's run may take (card
 /// W47-CONDVAR-JOIN-STOP-PATHS). A run that exhausts it leaves every state
@@ -1816,6 +1820,10 @@ pub const ENTRY_STEP_BUDGET: usize = 200_000;
 /// wall time without ever admitting a site.
 pub const ROOT_STEP_BUDGET: usize = ENTRY_STEP_BUDGET;
 
+/// The reason a state kept from a set larger than [`PATH_BUDGET`] carries, and
+/// every site of a run that dropped a state.
+pub const PATH_BUDGET_EXCEEDED: &str = "the path budget was exceeded";
+
 /// The reason an entry run past its step budget carries.
 pub const ENTRY_BUDGET_EXHAUSTED: &str =
     "the path reader's step budget for this entry's run was exhausted";
@@ -1823,6 +1831,98 @@ pub const ENTRY_BUDGET_EXHAUSTED: &str =
 /// The reason a test-root run past its step budget carries.
 pub const ROOT_BUDGET_EXHAUSTED: &str =
     "the path reader's step budget for this root's run was exhausted";
+
+/// The path reader's bounds. Every production reading takes the default; a
+/// measurement (or a control that has to reach a bound on a small program)
+/// passes its own to [`read_program_budgeted`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PathBudgets {
+    /// Statement-state steps of one test root's run.
+    pub root_steps: usize,
+    /// Statement-state steps of one spawned entry's run and of one declared
+    /// body's clause check.
+    pub entry_steps: usize,
+    /// Distinct states one state set may hold.
+    pub paths: usize,
+}
+
+impl Default for PathBudgets {
+    fn default() -> Self {
+        Self {
+            root_steps: ROOT_STEP_BUDGET,
+            entry_steps: ENTRY_STEP_BUDGET,
+            paths: PATH_BUDGET,
+        }
+    }
+}
+
+/// What one path run is of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum RunKind {
+    Root,
+    Entry,
+    /// A declared lifecycle body's clause check.
+    LifecycleBody,
+}
+
+/// One path run that a budget cut: it did not follow every path the reader
+/// models, so what it recorded is only part of a complete reading.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RunCut {
+    pub kind: RunKind,
+    /// The root's, entry's or declared body's name.
+    pub name: String,
+    /// The step budget reached zero and a statement was skipped.
+    pub steps_exhausted: bool,
+    /// States dropped at a full state set.
+    pub states_dropped: usize,
+}
+
+impl std::fmt::Display for RunCut {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("cut by a budget (")?;
+        if self.steps_exhausted {
+            f.write_str("steps exhausted, ")?;
+        }
+        write!(f, "{} state(s) dropped)", self.states_dropped)
+    }
+}
+
+/// How many test roots, spawned entries and declared lifecycle bodies a
+/// budget cut.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CutCounts {
+    pub roots: usize,
+    pub entries: usize,
+    pub lifecycle_bodies: usize,
+}
+
+impl CutCounts {
+    #[must_use]
+    pub fn of(cuts: &[RunCut]) -> Self {
+        let count = |kind| cuts.iter().filter(|cut| cut.kind == kind).count();
+        Self {
+            roots: count(RunKind::Root),
+            entries: count(RunKind::Entry),
+            lifecycle_bodies: count(RunKind::LifecycleBody),
+        }
+    }
+}
+
+impl std::fmt::Display for CutCounts {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{} test root(s) and {} spawned entry(ies) hit a path budget; every release they \
+             reach is unresolved",
+            self.roots, self.entries
+        )?;
+        if self.lifecycle_bodies > 0 {
+            write!(f, "; {} lifecycle body(ies) too", self.lifecycle_bodies)?;
+        }
+        Ok(())
+    }
+}
 
 struct C5<'a> {
     scans: &'a [FileScan],
@@ -1848,6 +1948,14 @@ struct C5<'a> {
     /// Remaining statement-state steps of a path run; exhausting it marks
     /// remaining states unresolved with [`Self::budget_reason`].
     budget: Option<usize>,
+    budgets: PathBudgets,
+    steps_exhausted: bool,
+    states_dropped: usize,
+    /// Every callee this run called and did not enter (its body is not read,
+    /// it recurses or it nests too deeply), with why.
+    skipped: BTreeMap<usize, String>,
+    /// The budget cuts of a clause check's runs, by function.
+    body_cuts: BTreeMap<String, RunCut>,
     budget_reason: &'static str,
     /// Card W47-FLB-LIB-LIFECYCLE: the declared lifecycle roles, tracked on a
     /// test root's paths only.
@@ -1858,6 +1966,16 @@ struct C5<'a> {
 }
 
 impl C5<'_> {
+    /// How the budgets cut this run, if they did.
+    fn cut(&self, kind: RunKind, name: &str) -> Option<RunCut> {
+        (self.steps_exhausted || self.states_dropped > 0).then(|| RunCut {
+            kind,
+            name: name.to_owned(),
+            steps_exhausted: self.steps_exhausted,
+            states_dropped: self.states_dropped,
+        })
+    }
+
     fn resolve(&self, file: usize, name: &str) -> Option<usize> {
         let path = &self.scans[file].path;
         self.by_census
@@ -1866,13 +1984,138 @@ impl C5<'_> {
             .copied()
     }
 
-    fn release(
+    /// Why this run is not a complete reading, if a budget cut it.
+    fn cut_reasons(&self) -> BTreeSet<String> {
+        let mut reasons = BTreeSet::new();
+        if self.steps_exhausted {
+            reasons.insert(self.budget_reason.to_owned());
+        }
+        if self.states_dropped > 0 {
+            reasons.insert(PATH_BUDGET_EXCEEDED.to_owned());
+        }
+        reasons
+    }
+
+    /// Close a test root's run fail-closed (`QCore.CondvarJoin`,
+    /// `a_cut_reading_admits_only_what_the_complete_reading_admits`).
+    ///
+    /// The marker a kept state carries is not enough: a dropped state, or one
+    /// whose statement was skipped, can be the only one that reaches a site,
+    /// so the site would be settled on the states that were kept, or have no
+    /// reading at all and be settled by another root's. A run a budget cut
+    /// therefore leaves **every** release and lifecycle call its root can
+    /// reach through the calls the reader follows unresolved, recorded or
+    /// not; a callee the run did not enter leaves those under the callee so.
+    fn close_run(&mut self) {
+        let root = self.root_definition;
+        let mut open: BTreeMap<usize, BTreeSet<String>> = std::mem::take(&mut self.skipped)
+            .into_iter()
+            .map(|(callee, reason)| (callee, BTreeSet::from([reason])))
+            .collect();
+        let cut = self.cut_reasons();
+        if !cut.is_empty() {
+            open.entry(root).or_default().extend(cut);
+        }
+        if open.is_empty() {
+            return;
+        }
+        // Every local the root may publish, whether or not the run reached
+        // the store.
+        let tokens = &self.scans[self.definitions[root].file].tokens;
+        let (begin, end) = self.definitions[root].body;
+        for index in begin + 2..end {
+            if tokens[index].text == "="
+                && matches!(tokens[index - 2].text.as_str(), "->" | ".")
+                && tokens[index + 1].text == "&"
+            {
+                self.published.insert(tokens[index + 2].text.clone());
+            }
+        }
+        for (start, reasons) in open {
+            let mut seen = BTreeSet::from([start]);
+            let mut work = vec![start];
+            while let Some(definition) = work.pop() {
+                for callee in self.leave_open(definition, &reasons) {
+                    if seen.insert(callee) {
+                        work.push(callee);
+                    }
+                }
+            }
+            if start == root {
+                let ends: Vec<usize> = (begin..end)
+                    .filter(|index| tokens[*index].text == "return")
+                    .map(|index| index + 1)
+                    .chain([end])
+                    .collect();
+                for name in self.published.clone() {
+                    for index in &ends {
+                        self.open_release(root, *index, format!("scope end of `{name}`"), &reasons);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Leave every release and lifecycle call in one body unresolved, and
+    /// return the callees the path reader would enter from it.
+    fn leave_open(&mut self, definition: usize, reasons: &BTreeSet<String>) -> Vec<usize> {
+        let def = &self.definitions[definition];
+        let file = def.file;
+        let tokens = &self.scans[file].tokens;
+        self.types = struct_types(tokens, def);
+        let mut callees = Vec::new();
+        for (name_index, open, close) in calls_in(tokens, def.body.0, def.body.1) {
+            let name = tokens[name_index].text.clone();
+            let args = arguments(tokens, open, close);
+            if let Some(call) = self.lifecycle_entry(definition, &name, &args, name_index) {
+                call.unresolved.extend(reasons.iter().cloned());
+            }
+            if self.is_release(tokens, &name, &args) {
+                self.open_release(definition, name_index, format!("`{name}`"), reasons);
+            } else if let Some(callee) = self.resolve(file, &name)
+                && self.relevant.contains(&callee)
+            {
+                callees.push(callee);
+            }
+        }
+        callees
+    }
+
+    fn open_release(
         &mut self,
         definition: usize,
         index: usize,
         what: String,
-        states: &BTreeSet<PState>,
+        reasons: &BTreeSet<String>,
     ) {
+        let entry = self.release_entry(definition, index, what);
+        entry.unresolved.extend(reasons.iter().cloned());
+        entry.paths = std::mem::take(&mut entry.paths)
+            .into_iter()
+            .map(|mut path| {
+                path.unresolved.extend(reasons.iter().cloned());
+                path
+            })
+            .collect();
+    }
+
+    /// A call that releases storage another thread may retain: a declared
+    /// release, or the `destroy` of a published local's condvar or mutex.
+    fn is_release(&self, tokens: &[Token], name: &str, args: &[(usize, usize)]) -> bool {
+        self.tables.releases.contains(&name)
+            || ((name == self.tables.roles.cond_destroy || name == self.tables.mutex_destroy)
+                && args
+                    .first()
+                    .and_then(|range| root_name(tokens, *range))
+                    .is_some_and(|root| self.published.contains(&root)))
+    }
+
+    fn release_entry(
+        &mut self,
+        definition: usize,
+        index: usize,
+        what: String,
+    ) -> &mut ReleaseReading {
         let def = &self.definitions[definition];
         let scan = &self.scans[def.file];
         let key = (
@@ -1881,7 +2124,7 @@ impl C5<'_> {
             def.census.clone(),
             what.clone(),
         );
-        let entry = self.releases.entry(key).or_insert_with(|| ReleaseReading {
+        self.releases.entry(key).or_insert_with(|| ReleaseReading {
             root: self.root.clone(),
             file: scan.path.clone(),
             line: scan.tokens[index].line,
@@ -1891,8 +2134,18 @@ impl C5<'_> {
             unresolved: BTreeSet::new(),
             lifecycle: BTreeSet::new(),
             paths: BTreeSet::new(),
-        });
+        })
+    }
+
+    fn release(
+        &mut self,
+        definition: usize,
+        index: usize,
+        what: String,
+        states: &BTreeSet<PState>,
+    ) {
         let per_path = self.roles.is_some();
+        let entry = self.release_entry(definition, index, what);
         for (global, _) in states {
             entry.unresolved.extend(global.unresolved.iter().cloned());
             if !global.histories.is_empty() {
@@ -1949,49 +2202,52 @@ impl C5<'_> {
         )
     }
 
-    fn cap(&self, states: BTreeSet<PState>) -> BTreeSet<PState> {
-        if states.len() <= PATH_BUDGET {
+    fn cap(&mut self, states: BTreeSet<PState>) -> BTreeSet<PState> {
+        if states.len() <= self.budgets.paths {
             return states;
         }
+        self.states_dropped += states.len() - self.budgets.paths;
         states
             .into_iter()
-            .take(PATH_BUDGET)
+            .take(self.budgets.paths)
             .map(|(mut g, e)| {
-                g.unresolved
-                    .insert("the path budget was exceeded".to_owned());
+                g.unresolved.insert(PATH_BUDGET_EXCEEDED.to_owned());
                 (g, e)
             })
             .collect()
     }
 
     fn cap_returns(
-        &self,
+        &mut self,
         returns: BTreeSet<(Global, Option<Val>, String)>,
     ) -> BTreeSet<(Global, Option<Val>, String)> {
-        if returns.len() <= PATH_BUDGET {
+        if returns.len() <= self.budgets.paths {
             return returns;
         }
+        self.states_dropped += returns.len() - self.budgets.paths;
         returns
             .into_iter()
-            .take(PATH_BUDGET)
+            .take(self.budgets.paths)
             .map(|(mut g, v, site)| {
-                g.unresolved
-                    .insert("the path budget was exceeded".to_owned());
+                g.unresolved.insert(PATH_BUDGET_EXCEEDED.to_owned());
                 (g, v, site)
             })
             .collect()
     }
 
-    fn cap_exits(&self, exits: BTreeSet<(Global, Option<Val>)>) -> BTreeSet<(Global, Option<Val>)> {
-        if exits.len() <= PATH_BUDGET {
+    fn cap_exits(
+        &mut self,
+        exits: BTreeSet<(Global, Option<Val>)>,
+    ) -> BTreeSet<(Global, Option<Val>)> {
+        if exits.len() <= self.budgets.paths {
             return exits;
         }
+        self.states_dropped += exits.len() - self.budgets.paths;
         exits
             .into_iter()
-            .take(PATH_BUDGET)
+            .take(self.budgets.paths)
             .map(|(mut g, v)| {
-                g.unresolved
-                    .insert("the path budget was exceeded".to_owned());
+                g.unresolved.insert(PATH_BUDGET_EXCEEDED.to_owned());
                 (g, v)
             })
             .collect()
@@ -2020,30 +2276,47 @@ impl C5<'_> {
         }
     }
 
+    /// Do not enter `callee`: the state goes on unresolved, and
+    /// [`Self::close_run`] leaves the sites under it so.
+    fn skip(
+        &mut self,
+        callee: usize,
+        mut global: Global,
+        reason: String,
+    ) -> BTreeSet<(Global, Option<Val>)> {
+        global.unresolved.insert(reason.clone());
+        self.skipped.insert(callee, reason);
+        BTreeSet::from([(global, None)])
+    }
+
     fn run_function(
         &mut self,
         definition: usize,
         global: Global,
     ) -> BTreeSet<(Global, Option<Val>)> {
         let Some(Ok(tree)) = self.trees.get(&definition) else {
-            let mut g = global;
             let reason = match self.trees.get(&definition) {
                 Some(Err(reason)) => reason.clone(),
                 _ => "no body".to_owned(),
             };
-            g.unresolved.insert(format!(
-                "`{}` is not read: {reason}",
-                self.definitions[definition].census
-            ));
-            return BTreeSet::from([(g, None)]);
+            return self.skip(
+                definition,
+                global,
+                format!(
+                    "`{}` is not read: {reason}",
+                    self.definitions[definition].census
+                ),
+            );
         };
         if self.stack.contains(&definition) || self.stack.len() > 8 {
-            let mut g = global;
-            g.unresolved.insert(format!(
-                "`{}` recurses or nests too deeply for the path reader",
-                self.definitions[definition].census
-            ));
-            return BTreeSet::from([(g, None)]);
+            return self.skip(
+                definition,
+                global,
+                format!(
+                    "`{}` recurses or nests too deeply for the path reader",
+                    self.definitions[definition].census
+                ),
+            );
         }
         self.stack.push(definition);
         let tree: &[Stmt] = tree.as_slice();
@@ -2116,6 +2389,7 @@ impl C5<'_> {
         };
         if let Some(budget) = &mut self.budget {
             if *budget == 0 {
+                self.steps_exhausted = true;
                 let reason = self.budget_reason;
                 return normal(
                     states
@@ -2601,14 +2875,7 @@ impl C5<'_> {
                     next.push(((global, env), Some(Val::TimedWait)));
                     continue;
                 }
-                if self.tables.releases.contains(&name.as_str())
-                    || ((name == self.tables.roles.cond_destroy
-                        || name == self.tables.mutex_destroy)
-                        && args
-                            .first()
-                            .and_then(|r| root_name(tokens, *r))
-                            .is_some_and(|root| self.published.contains(&root)))
-                {
+                if self.is_release(tokens, &name, &args) {
                     let states = BTreeSet::from([(global.clone(), env.clone())]);
                     self.release(definition, name_index, format!("`{name}`"), &states);
                     next.push(((global, env), None));
@@ -2652,23 +2919,21 @@ impl C5<'_> {
                         .push((ReadLifeEvent::Start(result), site.clone()));
                 }
             }
-            if self.roles.is_none() {
-                let mut distinct: BTreeSet<(PState, Option<Val>)> = next.into_iter().collect();
-                if distinct.len() > PATH_BUDGET {
-                    distinct = distinct
-                        .into_iter()
-                        .take(PATH_BUDGET)
-                        .map(|((mut g, e), v)| {
-                            g.unresolved
-                                .insert("the path budget was exceeded".to_owned());
-                            ((g, e), v)
-                        })
-                        .collect();
-                }
-                current = distinct.into_iter().collect();
-            } else {
-                current = next;
+            // Distinct states only, capped whether or not lifecycle roles are
+            // tracked: a histories-carrying set has no bound of its own.
+            let mut distinct: BTreeSet<(PState, Option<Val>)> = next.into_iter().collect();
+            if distinct.len() > self.budgets.paths {
+                self.states_dropped += distinct.len() - self.budgets.paths;
+                distinct = distinct
+                    .into_iter()
+                    .take(self.budgets.paths)
+                    .map(|((mut g, e), v)| {
+                        g.unresolved.insert(PATH_BUDGET_EXCEEDED.to_owned());
+                        ((g, e), v)
+                    })
+                    .collect();
             }
+            current = distinct.into_iter().collect();
             if current.is_empty() {
                 return vec![(None, None)];
             }
@@ -2721,6 +2986,13 @@ impl C5<'_> {
         }
         out
     }
+}
+
+/// What one test root's run recorded.
+struct RootReading {
+    cut: Option<RunCut>,
+    releases: Vec<ReleaseReading>,
+    lifecycle_calls: Vec<LifecycleCallReading>,
 }
 
 fn range_is_return(tokens: &[Token], range: (usize, usize)) -> bool {
@@ -2786,6 +3058,19 @@ pub fn read_program_lifecycle(
     tables: &SyncTables,
     decide: &dyn Fn(&NullTestReading) -> Result<(), String>,
     roles: Option<&LifecycleRoles>,
+) -> SyncReading {
+    read_program_budgeted(files, hops, tables, decide, roles, PathBudgets::default())
+}
+
+/// [`read_program_lifecycle`] under given path budgets.
+#[must_use]
+pub fn read_program_budgeted(
+    files: &[CensusFile],
+    hops: &HopTables,
+    tables: &SyncTables,
+    decide: &dyn Fn(&NullTestReading) -> Result<(), String>,
+    roles: Option<&LifecycleRoles>,
+    budgets: PathBudgets,
 ) -> SyncReading {
     use crate::census_progress::note;
     note(|| format!("10q census: begin, {} file(s)", files.len()));
@@ -3099,37 +3384,49 @@ pub fn read_program_lifecycle(
             stack: Vec::new(),
             published: BTreeSet::new(),
             releases: BTreeMap::new(),
-            budget: Some(ROOT_STEP_BUDGET),
+            budget: Some(budgets.root_steps),
+            budgets,
+            steps_exhausted: false,
+            states_dropped: 0,
+            skipped: BTreeMap::new(),
+            body_cuts: BTreeMap::new(),
             budget_reason: ROOT_BUDGET_EXHAUSTED,
             roles,
             trace: false,
             lifecycle_calls: BTreeMap::new(),
         };
         c5.run_root(root);
+        c5.close_run();
+        let cut = c5.cut(RunKind::Root, root_name);
         if let Some(started) = started {
             let done = roots_done.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
             note(|| {
                 format!(
-                    "10q census: C5 root done {done}/{roots_total} {root_name} in {:.1}s",
-                    started.elapsed().as_secs_f64()
+                    "10q census: C5 root done {done}/{roots_total} {root_name} in {:.1}s{}",
+                    started.elapsed().as_secs_f64(),
+                    cut.as_ref().map_or(String::new(), |cut| format!(", {cut}"))
                 )
             });
         }
-        (
-            c5.releases.into_values().collect::<Vec<_>>(),
-            c5.lifecycle_calls.into_values().collect::<Vec<_>>(),
-        )
+        RootReading {
+            cut,
+            releases: c5.releases.into_values().collect(),
+            lifecycle_calls: c5.lifecycle_calls.into_values().collect(),
+        }
+    };
+    let mut cuts = Vec::new();
+    let mut keep = |reading: RootReading| {
+        releases.extend(reading.releases);
+        lifecycle_calls.extend(reading.lifecycle_calls);
+        cuts.extend(reading.cut);
     };
     if worker_count <= 1 {
         for (root, root_name) in root_tasks {
-            let (root_releases, root_calls) = run_one_root(root, root_name);
-            releases.extend(root_releases);
-            lifecycle_calls.extend(root_calls);
+            keep(run_one_root(root, root_name));
         }
     } else {
         let next_index = std::sync::atomic::AtomicUsize::new(0);
-        let mut per_root: Vec<Option<(Vec<ReleaseReading>, Vec<LifecycleCallReading>)>> =
-            (0..root_tasks.len()).map(|_| None).collect();
+        let mut per_root: Vec<Option<RootReading>> = (0..root_tasks.len()).map(|_| None).collect();
         let results_mutex = std::sync::Mutex::new(&mut per_root);
         std::thread::scope(|scope| {
             for _ in 0..worker_count {
@@ -3145,10 +3442,7 @@ pub fn read_program_lifecycle(
                 });
             }
         });
-        for (root_releases, root_calls) in per_root.into_iter().flatten() {
-            releases.extend(root_releases);
-            lifecycle_calls.extend(root_calls);
-        }
+        per_root.into_iter().flatten().for_each(&mut keep);
     }
     // Every spawned entry, run on its own thread to its exit (its releases
     // are not a test root's and are not recorded).
@@ -3185,7 +3479,12 @@ pub fn read_program_lifecycle(
             stack: Vec::new(),
             published: BTreeSet::new(),
             releases: BTreeMap::new(),
-            budget: Some(ENTRY_STEP_BUDGET),
+            budget: Some(budgets.entry_steps),
+            budgets,
+            steps_exhausted: false,
+            states_dropped: 0,
+            skipped: BTreeMap::new(),
+            body_cuts: BTreeMap::new(),
             budget_reason: ENTRY_BUDGET_EXHAUSTED,
             roles: None,
             trace: false,
@@ -3196,8 +3495,10 @@ pub fn read_program_lifecycle(
             ..EntryExit::default()
         };
         let parsed;
-        let exits = if trees.contains_key(&entry) {
-            c5.run_function(entry, Global::default())
+        let (exits, cut) = if trees.contains_key(&entry) {
+            let exits = c5.run_function(entry, Global::default());
+            exit.unresolved.extend(c5.cut_reasons());
+            (exits, c5.cut(RunKind::Entry, label))
         } else {
             // An entry the path reader does not otherwise read: read it now.
             parsed = parse_body(&scans[definitions[entry].file], &definitions[entry]);
@@ -3207,8 +3508,11 @@ pub fn read_program_lifecycle(
                 trees: &local,
                 ..c5
             };
-            c5.run_function(entry, Global::default())
+            let exits = c5.run_function(entry, Global::default());
+            exit.unresolved.extend(c5.cut_reasons());
+            (exits, c5.cut(RunKind::Entry, label))
         };
+        cuts.extend(cut);
         for (global, _) in exits {
             exit.unresolved.extend(global.unresolved.iter().cloned());
             for (thread, joined) in &global.threads {
@@ -3259,17 +3563,25 @@ pub fn read_program_lifecycle(
                 stack: Vec::new(),
                 published: BTreeSet::new(),
                 releases: BTreeMap::new(),
-                budget: Some(ENTRY_STEP_BUDGET),
+                budget: Some(budgets.entry_steps),
+                budgets,
+                steps_exhausted: false,
+                states_dropped: 0,
+                skipped: BTreeMap::new(),
+                body_cuts: BTreeMap::new(),
                 budget_reason: ENTRY_BUDGET_EXHAUSTED,
                 roles: None,
                 trace: true,
                 lifecycle_calls: BTreeMap::new(),
             };
-            lifecycle::read_bodies(&mut c5, roles)
+            let bodies = lifecycle::read_bodies(&mut c5, roles);
+            cuts.extend(std::mem::take(&mut c5.body_cuts).into_values());
+            bodies
         }
         None => Vec::new(),
     };
     note(|| "10q census: entries and lifecycle read".to_owned());
+    note(|| format!("10q census: {}", CutCounts::of(&cuts)));
     // Kept-refusal tokens at file scope (a static initialiser).
     for (file, scan) in scans.iter().enumerate() {
         for (index, token) in scan.tokens.iter().enumerate() {
@@ -3321,6 +3633,7 @@ pub fn read_program_lifecycle(
         entry_exits,
         lifecycle_calls,
         lifecycle_bodies,
+        cuts,
     }
 }
 

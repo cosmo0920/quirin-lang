@@ -30,7 +30,9 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::sync::Arc;
 
-use qcore_c_gateway::condvar_census::{FLUENT_BIT_PROGRAM_SYNC, SyncTables, ThreadSyncRoles};
+use qcore_c_gateway::condvar_census::{
+    CutCounts, FLUENT_BIT_PROGRAM_SYNC, SyncTables, ThreadSyncRoles,
+};
 use qcore_c_gateway::sync_run_facts::RunSyncFacts;
 use qcore_c_gateway::thread_entry_census::CensusFile;
 use qcore_contract::contract_loader::{
@@ -50,6 +52,9 @@ pub struct SyncPrepass {
     pub facts: Arc<RunSyncFacts>,
     pub loop_owner_sites: usize,
     pub thread_sync_sites: usize,
+    /// The path runs of the `10q` census a budget cut: evidence of how much of
+    /// the program that census read, never an input to a decision.
+    pub path_cuts: CutCounts,
 }
 
 /// Build a [`SyncPrepass`] from completed `10p` and `10q` censuses.
@@ -85,6 +90,9 @@ pub fn from_censuses(
         facts,
         loop_owner_sites,
         thread_sync_sites,
+        path_cuts: condvar_join.map_or_else(CutCounts::default, |census| {
+            CutCounts::of(&census.reading.cuts)
+        }),
     }
 }
 
@@ -166,6 +174,7 @@ pub fn run_for_entries(
     } else {
         Vec::new()
     };
+    let mut path_cuts = CutCounts::default();
     let sync_decisions: Vec<(
         String,
         String,
@@ -174,6 +183,8 @@ pub fn run_for_entries(
         crate::route_progress::note("sync pre-pass: 10q condvar-join census begin");
         let sync_census = condvar_join_census::census(&files, &FLUENT_BIT_HOPS, tables);
         crate::route_progress::note("sync pre-pass: 10q condvar-join census end");
+        path_cuts = CutCounts::of(&sync_census.reading.cuts);
+        crate::route_progress::note(&format!("sync pre-pass: {path_cuts}"));
         premises.insert("P-SYNC-INSTANCE".to_owned());
         premises.insert("P-JOIN-IDENTITY".to_owned());
         premises.insert("10q-condvar-join-census".to_owned());
@@ -203,6 +214,7 @@ pub fn run_for_entries(
         facts,
         loop_owner_sites,
         thread_sync_sites,
+        path_cuts,
     })
 }
 

@@ -37,9 +37,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use qcore_c_gateway::condvar_census::{
-    Fact, NullTestReading, ReadAccess, ReadHeld, ReadJoin, ReadLoopBody, ReadRefusal,
+    Fact, NullTestReading, PathBudgets, ReadAccess, ReadHeld, ReadJoin, ReadLoopBody, ReadRefusal,
     ReadSectionEvent, ReadSite, ReleaseReading, SyncReading, SyncSite, SyncTables,
-    read_program_lifecycle,
+    read_program_budgeted,
 };
 use qcore_c_gateway::thread_entry_census::{CensusFile, HopTables};
 use qcore_core::condvar_join::{
@@ -454,7 +454,7 @@ fn struct_of(key: &str) -> &str {
 /// Read, derive and decide every site of one program.
 #[must_use]
 pub fn census(files: &[CensusFile], hops: &HopTables, tables: &SyncTables) -> Census {
-    census_inner(files, hops, tables, None)
+    census_budgeted(files, hops, tables, None, PathBudgets::default())
 }
 
 /// [`census`] under declared lifecycle obligations (card
@@ -470,21 +470,27 @@ pub fn census_with_lifecycle(
     creators: &[&str],
 ) -> Census {
     let roles = crate::lifecycle_census::roles(declared, creators);
-    census_inner(files, hops, tables, Some(&roles))
+    census_budgeted(files, hops, tables, Some(&roles), PathBudgets::default())
 }
 
-fn census_inner(
+/// [`census`] (or, with roles, [`census_with_lifecycle`]) under given path
+/// budgets: for measuring the bounds, and for controls that reach one on a
+/// small program.
+#[must_use]
+pub fn census_budgeted(
     files: &[CensusFile],
     hops: &HopTables,
     tables: &SyncTables,
     roles: Option<&qcore_c_gateway::condvar_census::LifecycleRoles>,
+    budgets: PathBudgets,
 ) -> Census {
-    let reading = read_program_lifecycle(
+    let reading = read_program_budgeted(
         files,
         hops,
         tables,
         &|test| null_branch_excluded(&null_branch_evidence(test)),
         roles,
+        budgets,
     );
     let program = crate::loop_owner_census::thread_program(&reading.census);
     let derived = derive(&program);

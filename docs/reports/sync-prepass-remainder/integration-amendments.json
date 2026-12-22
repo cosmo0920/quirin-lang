@@ -1,0 +1,62 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "SYNC-PREPASS-REMAINDER",
+  "base": "9cf85bf70",
+  "measured_tip": "45d7499fd",
+  "profiles": [],
+  "increment_paragraph": "**SYNC-PREPASS-REMAINDER** (base `9cf85bf70`, discharges `SYNC-PREPASS-WALL-TIME`; rule 10q amended; [report](../../reports/sync-prepass-remainder/README.md)). The sync pre-pass takes 24.2 s; its step and path budgets could settle a site. A cut test root marked only the states it kept, so a release that only a dropped or skipped state reaches had no reading from that root and another root's checked join admitted it. `C5::close_run` now leaves every release and lifecycle call a cut root can reach unresolved, and those under a callee the run does not enter; cut entry runs and clause checks are unresolved too. On the full Fluent Bit `1a9b0d532` database 367 of 569 test roots and 3 spawned entries are cut, 260 releases gain an unresolved row, and no site decision or admitted pair moves. `QCore.CondvarJoin.a_cut_reading_admits_only_what_the_complete_reading_admits`, bound by decision vectors. A complete reading of the full database did not finish under the limits, so identity with it is not claimed. The pre-pass alone peaks at 998,592 KiB; two lifecycle-only paths without a bound are capped; the run says how many roots and entries hit a budget. Registers `CONDVAR-RETAINER-PATHS`, `CONDVAR-PATH-LOOP-ITERATIONS` and `CONDVAR-PATH-BUDGET-CUT-ROOTS`.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "SYNC-PREPASS-WALL-TIME",
+      "operation": "retire",
+      "why": "DISCHARGED by SYNC-PREPASS-REMAINDER (base 9cf85bf70). Wall time: re-timed on 8632e6a7f, full 1,421-entry database, opt-in current, 16 jobs: 24.2 s of a 2,709.7 s run (was more than 7,518 s, unfinished). Fidelity: the budgeted reading could settle a site a complete one refuses, because only the kept states of a cut run were marked; C5::close_run now leaves every release and lifecycle call a cut root can reach unresolved, and QCore.CondvarJoin.a_cut_reading_admits_only_what_the_complete_reading_admits states the one-sided property, bound by decision vectors. A complete reading of the full database was not obtained (9 min limit under 32 GiB); at 5,000,000 steps the sites and admitted pairs are identical. Memory: the pre-pass alone peaks at 998,592 KiB on the full database, bounded by steps x state size x 8 workers; the two lifecycle-only paths without a bound are capped. Exhaustion is visible: the run says 367 test roots and 3 spawned entries hit a budget.",
+      "source": "docs/reports/sync-prepass-remainder/README.md"
+    },
+    {
+      "id": "CHECKPOINT-RESUME-REPAYS-PREPASSES",
+      "operation": "append",
+      "text": "RE-TIMED (main 8632e6a7f, Fluent Bit 1a9b0d532, full 1,421-entry database, opt-in current --monkey-linked, 16 jobs, exit 0): the two pre-passes now take 167.0 s (member 142.8 s, sync 24.2 s) of a 2,709.7 s run, after 31.9 s of setup, so a resume repays about 199 s, not more than 7,800 s.",
+      "source": "docs/reports/sync-prepass-remainder/README.md"
+    },
+    {
+      "id": "MEMBER-PREPASS-WALL-TIME",
+      "operation": "append",
+      "text": "RE-TIMED (main 8632e6a7f, Fluent Bit 1a9b0d532, full 1,421-entry database, opt-in current --monkey-linked, 16 jobs, exit 0): 142.8 s of a 2,709.7 s run.",
+      "source": "docs/reports/sync-prepass-remainder/README.md"
+    },
+    {
+      "id": "W44-AUDIT-CRITICAL-UNIT",
+      "operation": "append",
+      "text": "RE-TIMED (main 8632e6a7f, Fluent Bit 1a9b0d532, full 1,421-entry database, opt-in current --monkey-linked, 16 jobs, exit 0): rdkafka_admin.c takes 2,389.3 s and bounds the 2,500.3 s phase of 187 units; rdkafka_metadata.c 1,780.2 s, rdkafka_mock_handlers.c 1,471.0 s; a mean of 4.5 of 16 workers are busy.",
+      "source": "docs/reports/sync-prepass-remainder/README.md"
+    },
+    {
+      "id": "W47-LIFECYCLE-CENSUS-RELEASES-AFTER-DESTROY",
+      "operation": "append",
+      "text": "CAUSE FOUND by SYNC-PREPASS-REMAINDER (base 9cf85bf70): the three db tests exhaust ROOT_STEP_BUDGET under the lifecycle roles, and a release in a skipped statement had no row. A cut root's releases are now recorded as unresolved: at 046accf6 the lifecycle census has all 228 of the plain census's releases (was 215), and with 2,000,000 steps, where every test root completes, the 13 read not discharged. What remains is the re-measurement at 90978ac6 and 90978ac6~1, whose exports were not available to the card.",
+      "source": "docs/reports/sync-prepass-remainder/README.md"
+    },
+    {
+      "id": "CONDVAR-RETAINER-PATHS",
+      "operation": "register",
+      "title": "The sync pre-pass's absolute file names match no P-RETAIN prefix, so a destroy with its thread running can be admitted",
+      "text": "Soundness, rule 10q. Found by SYNC-PREPASS-REMAINDER. condvar_join_census::RETAINING_CODE lists `plugins/in_tail/` and `tests/runtime/in_tail.c` and compares them with starts_with, but sync_prepass::run_for_entries names every file by its absolute path, so retainers() is empty in every audit; it is also empty for any test outside those two paths. release_site then skips every live thread of a pthread_cond_destroy (not a whole-engine release), and the site reads Discharged with no join and enters RunSyncFacts. Measured on the fixture of tests/condvar_path_budgets.rs (unjoined root alone): NotDischarged as tests/runtime/in_tail.c, Discharged as /abs/tests/runtime/in_tail.c and as tests/internal/other.c. None of the 18 cond_destroy sites of Fluent Bit 1a9b0d532 is admitted today, so no verdict rests on it. DISCHARGE: treat every live thread as a retainer unless the program's derivation excludes it (or refuse where the retainer table does not cover the root's file), name files relative to the checkout, with controls under absolute and other paths, Lean parity and the moved rows listed.",
+      "source": "docs/reports/sync-prepass-remainder/README.md"
+    },
+    {
+      "id": "CONDVAR-PATH-LOOP-ITERATIONS",
+      "operation": "register",
+      "title": "The C5 path reader runs a loop body at most once, so a release before a spawn in a loop is discharged",
+      "text": "Soundness, rule 10q. Found by SYNC-PREPASS-REMAINDER. C5::stmt models a loop as zero or one iteration. Measured: `for (i = 0; i < 2; i++) { unlink(\"fixture.log\"); mk_utils_worker_spawn(engine_worker, &b, &tid); }` records the unlink with no live thread and discharges it, although the second iteration releases while the first thread runs. No cond_destroy of Fluent Bit 1a9b0d532 is admitted, so no run fact rests on it. DISCHARGE: iterate a body that starts, joins or releases to a fixed point of the path states, or leave the releases in and after it unresolved where a second iteration could change a thread's record, with a positive and a negative control, a Lean theorem over repeated bodies and the moved rows listed.",
+      "source": "docs/reports/sync-prepass-remainder/README.md"
+    },
+    {
+      "id": "CONDVAR-PATH-BUDGET-CUT-ROOTS",
+      "operation": "register",
+      "title": "367 of 569 test roots exhaust the C5 step budget, so every release they reach is unresolved",
+      "text": "Precision, rule 10q. Measured by SYNC-PREPASS-REMAINDER on Fluent Bit 1a9b0d532 (1,421 entries): 367 test roots and 3 spawned entries exhaust 200,000 steps and 7 of the roots also drop states at the 4,096 cap; at 5,000,000 steps 284 runs are still cut (138.6 s). A cut also opens releases that precede it: three first unlinks of the 046accf6 db tests under the lifecycle roles, which the complete reading discharges. DISCHARGE: merge path states that no later release distinguishes (or memoise a callee by the state it reads), or open only the sites inside skipped statements when no state was dropped, with the theorem extended to match and the cut count remeasured.",
+      "source": "docs/reports/sync-prepass-remainder/README.md"
+    }
+  ]
+}

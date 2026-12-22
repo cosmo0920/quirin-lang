@@ -607,6 +607,9 @@ pub fn run_current_route_with_options(
                 "[current-audit] sync pre-pass complete in {} ms",
                 sync_started.elapsed().as_millis()
             );
+            if let Some(prepass) = &sync_prepass {
+                eprintln!("[current-audit] sync pre-pass: {}", prepass.path_cuts);
+            }
         }
         if let Some(sync_prepass) = sync_prepass {
             audit.set_sync_prepass(sync_prepass);
