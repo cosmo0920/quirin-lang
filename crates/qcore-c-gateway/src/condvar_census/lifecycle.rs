@@ -165,6 +165,9 @@ pub struct LifecycleCallReading {
     /// The context's history before the call, per path state; `None` when the
     /// key has none (not derived).
     pub before: BTreeSet<Option<LifeHistory>>,
+    /// Why some path reaching the call may be missing from `before`: a budget
+    /// cut the root's run, or the run did not enter a callee above the call.
+    pub unresolved: BTreeSet<String>,
 }
 
 /// The start result a returned value is.
@@ -191,6 +194,40 @@ impl C5<'_> {
         }
     }
 
+    /// The reading of a declared lifecycle call at `name_index`. `None` when
+    /// no roles are tracked or the callee declares none.
+    pub(super) fn lifecycle_entry(
+        &mut self,
+        definition: usize,
+        name: &str,
+        args: &[(usize, usize)],
+        name_index: usize,
+    ) -> Option<&mut LifecycleCallReading> {
+        let roles = self.roles?;
+        let (parameter, operation) = *roles.functions.get(name)?;
+        let def = &self.definitions[definition];
+        let scan = &self.scans[def.file];
+        let key = args
+            .get(parameter)
+            .and_then(|range| self.context_key(definition, &texts(&scan.tokens, *range)));
+        let line = scan.tokens[name_index].line;
+        Some(
+            self.lifecycle_calls
+                .entry((scan.path.clone(), line, name.to_owned()))
+                .or_insert_with(|| LifecycleCallReading {
+                    root: self.root.clone(),
+                    file: scan.path.clone(),
+                    line,
+                    caller: def.census.clone(),
+                    callee: name.to_owned(),
+                    operation,
+                    key,
+                    before: BTreeSet::new(),
+                    unresolved: BTreeSet::new(),
+                }),
+        )
+    }
+
     /// A declared lifecycle call at `name_index`: record it, with its
     /// context's history on every incoming state, and return its key (when
     /// it has one) and operation. `None` when no roles are tracked or the
@@ -203,27 +240,12 @@ impl C5<'_> {
         name_index: usize,
         current: &[((Global, super::Env), Option<Val>)],
     ) -> Option<(String, LifecycleOperation)> {
-        let roles = self.roles?;
-        let (parameter, operation) = *roles.functions.get(name)?;
-        let def = &self.definitions[definition];
-        let scan = &self.scans[def.file];
+        let (parameter, operation) = *self.roles?.functions.get(name)?;
+        let tokens = &self.scans[self.definitions[definition].file].tokens;
         let key = args
             .get(parameter)
-            .and_then(|range| self.context_key(definition, &texts(&scan.tokens, *range)));
-        let line = scan.tokens[name_index].line;
-        let entry = self
-            .lifecycle_calls
-            .entry((scan.path.clone(), line, name.to_owned()))
-            .or_insert_with(|| LifecycleCallReading {
-                root: self.root.clone(),
-                file: scan.path.clone(),
-                line,
-                caller: def.census.clone(),
-                callee: name.to_owned(),
-                operation,
-                key: key.clone(),
-                before: BTreeSet::new(),
-            });
+            .and_then(|range| self.context_key(definition, &texts(tokens, *range)));
+        let entry = self.lifecycle_entry(definition, name, args, name_index)?;
         for ((global, _), _) in current {
             entry.before.insert(
                 key.as_ref()
@@ -262,12 +284,40 @@ impl C5<'_> {
         Some((key, self.site(definition, range.0 + position + 1)))
     }
 
+    /// Start one scenario group with a full step budget. The runs of a group
+    /// share it: a stop runs from every state its start left, and a budget per
+    /// run would let the group take the product of the state sets.
+    fn refill(&mut self) {
+        self.budget = Some(self.budgets.entry_steps);
+    }
+
     /// Run `function` from `global` with the join trace cleared, and return
-    /// each resulting state with its value.
+    /// each resulting state with its value. A run a budget cut leaves every
+    /// state it returns unresolved, the ones that carry no marker included:
+    /// a dropped state may be the one that decides the clause.
     fn traced(&mut self, function: usize, mut global: Global) -> Vec<(Global, Option<Val>)> {
         global.trace.clear();
-        self.budget = Some(super::ENTRY_STEP_BUDGET);
-        self.run_function(function, global).into_iter().collect()
+        self.steps_exhausted = false;
+        self.states_dropped = 0;
+        let states = self.run_function(function, global);
+        let reasons = self.cut_reasons();
+        let name = &self.definitions[function].census;
+        if let Some(cut) = self.cut(super::RunKind::LifecycleBody, name) {
+            self.body_cuts
+                .entry(name.clone())
+                .and_modify(|seen| {
+                    seen.steps_exhausted |= cut.steps_exhausted;
+                    seen.states_dropped += cut.states_dropped;
+                })
+                .or_insert(cut);
+        }
+        states
+            .into_iter()
+            .map(|(mut global, value)| {
+                global.unresolved.extend(reasons.iter().cloned());
+                (global, value)
+            })
+            .collect()
     }
 }
 
@@ -295,6 +345,7 @@ pub(super) fn read_bodies(c5: &mut C5<'_>, roles: &LifecycleRoles) -> Vec<Lifecy
         let Some(stop) = definition(c5, stop_name) else {
             continue;
         };
+        c5.refill();
         let states = c5.traced(stop, Global::default());
         out.push(LifecycleBodyReading {
             function: (*stop_name).to_owned(),
@@ -306,6 +357,7 @@ pub(super) fn read_bodies(c5: &mut C5<'_>, roles: &LifecycleRoles) -> Vec<Lifecy
             let Some(start) = definition(c5, start_name) else {
                 continue;
             };
+            c5.refill();
             let started = c5.traced(start, Global::default());
             let start_unresolved: BTreeSet<String> = started
                 .iter()
@@ -382,6 +434,7 @@ pub(super) fn read_bodies(c5: &mut C5<'_>, roles: &LifecycleRoles) -> Vec<Lifecy
         let Some(start) = definition(c5, start_name) else {
             continue;
         };
+        c5.refill();
         let started = c5.traced(start, Global::default());
         let start_unresolved: BTreeSet<String> = started
             .iter()
@@ -420,6 +473,7 @@ pub(super) fn read_bodies(c5: &mut C5<'_>, roles: &LifecycleRoles) -> Vec<Lifecy
             let Some(start) = definition(c5, start_name) else {
                 continue;
             };
+            c5.refill();
             let started = c5.traced(start, Global::default());
             let start_unresolved: BTreeSet<String> = started
                 .iter()

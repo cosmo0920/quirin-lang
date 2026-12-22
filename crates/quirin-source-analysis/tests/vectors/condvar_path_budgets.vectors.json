@@ -1,0 +1,143 @@
+{
+  "lean_audit": "AuditCondvarJoin.lean",
+  "lean_module": "QCore.CondvarJoin",
+  "module": "condvar_path_budgets",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 12,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "joined"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "unjoined"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Limit",
+          "name": "limit"
+        }
+      ],
+      "lean_fn": "controlVerdict",
+      "lean_output_type": "Verdict",
+      "name": "control_verdict",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "discharged",
+          "id": "joined_no_none",
+          "input": {
+            "joined": true,
+            "limit": "none",
+            "unjoined": false
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "joined_no_steps",
+          "input": {
+            "joined": true,
+            "limit": "steps",
+            "unjoined": false
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "joined_no_states",
+          "input": {
+            "joined": true,
+            "limit": "states",
+            "unjoined": false
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "joined_no_nesting",
+          "input": {
+            "joined": true,
+            "limit": "nesting",
+            "unjoined": false
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "joined_unjoined_none",
+          "input": {
+            "joined": true,
+            "limit": "none",
+            "unjoined": true
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "joined_unjoined_steps",
+          "input": {
+            "joined": true,
+            "limit": "steps",
+            "unjoined": true
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "joined_unjoined_states",
+          "input": {
+            "joined": true,
+            "limit": "states",
+            "unjoined": true
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "joined_unjoined_nesting",
+          "input": {
+            "joined": true,
+            "limit": "nesting",
+            "unjoined": true
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "no_unjoined_none",
+          "input": {
+            "joined": false,
+            "limit": "none",
+            "unjoined": true
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "no_unjoined_steps",
+          "input": {
+            "joined": false,
+            "limit": "steps",
+            "unjoined": true
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "no_unjoined_states",
+          "input": {
+            "joined": false,
+            "limit": "states",
+            "unjoined": true
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "no_unjoined_nesting",
+          "input": {
+            "joined": false,
+            "limit": "nesting",
+            "unjoined": true
+          }
+        }
+      ]
+    }
+  ]
+}

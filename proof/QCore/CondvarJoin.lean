@@ -1628,4 +1628,198 @@ theorem a_respawn_after_an_unchecked_join_is_marked :
 
 end Respawn
 
+/-! ## A reading a budget cut (card SYNC-PREPASS-WALL-TIME, remainder)
+
+The path reader runs a test root under a step budget and keeps a bounded
+number of distinct states, and it does not enter a callee it cannot read or
+that nests too deeply. A root is a list of statements over a set of path
+states; one of them may be the release, which records each state's evidence.
+The complete reading follows every state through every statement. The budgeted
+one stops when its steps run out, keeps only the first states of a full set
+and records nothing under a callee it does not enter; each of the three marks
+the **run** cut, and a cut run leaves the sites its root can reach open
+(`C5::close_run`).
+
+* A run that is not cut is the complete reading
+  (`an_uncut_run_is_the_complete_reading`), and whatever a cut run did record
+  is in the complete one (`a_budgeted_run_records_only_what_the_complete_one_does`).
+* So a site the budgeted readings admit is one the complete readings admit,
+  over any number of roots
+  (`a_cut_reading_admits_only_what_the_complete_reading_admits`).
+* A marker carried by the kept states alone is not enough: the reading that
+  forgets the run was cut admits a site the complete one refuses
+  (`forgetting_the_cut_admits_a_refused_site`).
+
+Not modelled: that the Rust enumeration of the sites under a root covers every
+site its run could reach (trust boundary 28). The complete reading is the
+reader's own model of the program, in which a loop body runs at most once. -/
+
+section Budgets
+
+/-- One statement of a root's run: the states it leaves, the evidence it
+records for a state when it is the release, and whether the reader enters it. -/
+structure RStmt (σ : Type) where
+  next : σ → List σ
+  seen : σ → Option StopEvidence
+  entered : Bool := true
+
+/-- What one root's run recorded at the site, and whether it was cut. -/
+structure RunReading where
+  seen : List StopEvidence
+  cut : Bool
+  deriving DecidableEq, Repr
+
+variable {σ : Type}
+
+def completeSeen : List (RStmt σ) → List σ → List StopEvidence
+  | [], _ => []
+  | s :: rest, states => states.filterMap s.seen ++ completeSeen rest (states.flatMap s.next)
+
+def completeRun (program : List (RStmt σ)) (states : List σ) : RunReading :=
+  { seen := completeSeen program states, cut := false }
+
+def budgetedRun (cap : Nat) : Nat → List (RStmt σ) → List σ → RunReading
+  | _, [], _ => { seen := [], cut := false }
+  | steps, s :: rest, states =>
+    if steps = 0 then { seen := [], cut := true }
+    else
+      let next := states.flatMap s.next
+      let tail := budgetedRun cap (steps - max states.length 1) rest (next.take cap)
+      { seen := (if s.entered then states.filterMap s.seen else []) ++ tail.seen
+        cut := !s.entered || tail.cut || decide (cap < next.length) }
+
+/-- The site's verdict over every root's reading: no evidence and nothing open
+derives no phase; a cut run leaves the site open. -/
+def siteVerdict (runs : List RunReading) : Verdict :=
+  let seen := runs.flatMap RunReading.seen
+  let isOpen := runs.any RunReading.cut
+  if seen.isEmpty && !isOpen then .unresolved else stopReleaseVerdict seen [] isOpen
+
+theorem an_uncut_run_is_the_complete_reading (cap : Nat) :
+    ∀ (program : List (RStmt σ)) (steps : Nat) (states : List σ),
+      (budgetedRun cap steps program states).cut = false →
+        budgetedRun cap steps program states = completeRun program states := by
+  intro program
+  induction program with
+  | nil => intro steps states _; rfl
+  | cons s rest ih =>
+    intro steps states h
+    by_cases hsteps : steps = 0
+    · simp [budgetedRun, hsteps] at h
+    · simp only [budgetedRun, hsteps, ite_false, Bool.or_eq_false_iff, Bool.not_eq_false',
+        decide_eq_false_iff_not, Nat.not_lt] at h
+      obtain ⟨⟨hentered, htail⟩, hcap⟩ := h
+      have hr := ih _ _ htail
+      rw [List.take_of_length_le hcap] at hr
+      simp [budgetedRun, hsteps, hentered, List.take_of_length_le hcap, hr, completeRun,
+        completeSeen, Nat.not_lt.mpr hcap, -List.length_flatMap]
+
+theorem completeSeen_mono :
+    ∀ (program : List (RStmt σ)) (part whole : List σ), part ⊆ whole →
+      completeSeen program part ⊆ completeSeen program whole := by
+  intro program
+  induction program with
+  | nil => intro _ _ _ e he; simp [completeSeen] at he
+  | cons s rest ih =>
+    intro part whole h e he
+    simp only [completeSeen, List.mem_append, List.mem_filterMap] at he ⊢
+    rcases he with ⟨x, hx, hs⟩ | he
+    · exact Or.inl ⟨x, h hx, hs⟩
+    · refine Or.inr (ih _ _ ?_ he)
+      intro y hy
+      simp only [List.mem_flatMap] at hy ⊢
+      obtain ⟨x, hx, hn⟩ := hy
+      exact ⟨x, h hx, hn⟩
+
+theorem a_budgeted_run_records_only_what_the_complete_one_does (cap : Nat) :
+    ∀ (program : List (RStmt σ)) (steps : Nat) (states : List σ),
+      (budgetedRun cap steps program states).seen ⊆ completeSeen program states := by
+  intro program
+  induction program with
+  | nil => intro _ _ e he; simp [budgetedRun] at he
+  | cons s rest ih =>
+    intro steps states e he
+    by_cases hsteps : steps = 0
+    · simp [budgetedRun, hsteps] at he
+    · simp only [budgetedRun, hsteps, ite_false, List.mem_append] at he
+      simp only [completeSeen, List.mem_append]
+      rcases he with he | he
+      · cases hentered : s.entered with
+        | true => exact Or.inl (by simpa [hentered] using he)
+        | false => simp [hentered] at he
+      · exact Or.inr (completeSeen_mono rest _ _ (List.take_subset _ _) (ih _ _ he))
+
+/-- A discharged site had no cut run. -/
+theorem a_cut_run_never_discharges (runs : List RunReading) (r : RunReading)
+    (hr : r ∈ runs) (hcut : r.cut = true) : siteVerdict runs ≠ .discharged := by
+  intro h
+  have hopen : runs.any RunReading.cut = true := List.any_eq_true.mpr ⟨r, hr, hcut⟩
+  simp only [siteVerdict, hopen, Bool.not_true, Bool.and_false, Bool.false_eq_true,
+    ite_false] at h
+  exact absurd (a_discharged_release_joined_every_descendant _ _ _ h).2.2 (by simp)
+
+/-- One root's run: its program, its first states and its step budget. -/
+structure Root (σ : Type) where
+  program : List (RStmt σ)
+  states : List σ
+  steps : Nat
+
+theorem a_cut_reading_admits_only_what_the_complete_reading_admits (cap : Nat)
+    (roots : List (Root σ))
+    (h : (siteVerdict (roots.map fun r => budgetedRun cap r.steps r.program r.states)).admits
+      = true) :
+    (siteVerdict (roots.map fun r => completeRun r.program r.states)).admits = true := by
+  have hsame : (roots.map fun r => budgetedRun cap r.steps r.program r.states) =
+      roots.map fun r => completeRun r.program r.states := by
+    refine List.map_congr_left fun r hr => ?_
+    refine an_uncut_run_is_the_complete_reading cap _ _ _ ?_
+    cases hcut : (budgetedRun cap r.steps r.program r.states).cut with
+    | false => rfl
+    | true =>
+      exact absurd (only_a_discharge_admits h)
+        (a_cut_run_never_discharges _ _ (List.mem_map_of_mem hr) hcut)
+  rwa [hsame] at h
+
+/-! ### The controls' shape
+
+Two roots reach one `destroy`: one joined its thread and checked the result,
+the other branches and, on one arm, leaves its thread running. -/
+
+/-- What keeps the second root's run from the site. -/
+inductive Limit where
+  | none
+  | steps
+  | states
+  | nesting
+  deriving DecidableEq, Repr
+
+def joinedRoot : Root Nat :=
+  { program := [{ next := fun s => [s], seen := fun _ => some .checkedSuccess }]
+    states := [0], steps := 1 }
+
+def unjoinedRoot (limit : Limit) : Root Nat :=
+  { program :=
+      [{ next := fun s => [s, s + 1], seen := fun _ => Option.none },
+       { next := fun s => [s], seen := fun s => if s = 0 then Option.none else some .absent
+         entered := limit != .nesting }]
+    states := [0], steps := if limit = .steps then 1 else 8 }
+
+def controlRuns (joined unjoined : Bool) (limit : Limit) : List RunReading :=
+  ((if joined then [joinedRoot] else []) ++ (if unjoined then [unjoinedRoot limit] else [])).map
+    fun r => budgetedRun (if limit = .states then 1 else 8) r.steps r.program r.states
+
+def controlVerdict (joined unjoined : Bool) (limit : Limit) : Verdict :=
+  siteVerdict (controlRuns joined unjoined limit)
+
+/-- Each limit hides the unjoined arm; a reading that keeps no record of it
+settles the site on the other root's join, which the complete one refuses. -/
+theorem forgetting_the_cut_admits_a_refused_site :
+    (∀ limit ∈ [Limit.steps, .states, .nesting],
+      siteVerdict ((controlRuns true true limit).map fun r => { r with cut := false }) =
+        .discharged) ∧
+      controlVerdict true true .none = .notDischarged := by
+  decide
+
+end Budgets
+
 end QCore.CondvarJoin

@@ -177,3 +177,9 @@ and `crates/quirin-source-analysis/tests/condvar_join_census.rs`. -/
 #print axioms QCore.CondvarJoin.a_double_spawn_never_discharges
 #print axioms QCore.CondvarJoin.a_respawn_after_a_checked_join_is_not_marked
 #print axioms QCore.CondvarJoin.a_respawn_after_an_unchecked_join_is_marked
+#print axioms QCore.CondvarJoin.an_uncut_run_is_the_complete_reading
+#print axioms QCore.CondvarJoin.completeSeen_mono
+#print axioms QCore.CondvarJoin.a_budgeted_run_records_only_what_the_complete_one_does
+#print axioms QCore.CondvarJoin.a_cut_run_never_discharges
+#print axioms QCore.CondvarJoin.a_cut_reading_admits_only_what_the_complete_reading_admits
+#print axioms QCore.CondvarJoin.forgetting_the_cut_admits_a_refused_site

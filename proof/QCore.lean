@@ -783,6 +783,7 @@ import QCore.Vectors.CachedMemoryInvalidationVectors
 import QCore.Vectors.CallbackBodyValidationVectors
 import QCore.Vectors.CellProtocolCloseActualVectors
 import QCore.Vectors.CompatibleFunctionCastVectors
+import QCore.Vectors.CondvarJoinVectors
 import QCore.Vectors.ConstScalarCursorVectors
 import QCore.Vectors.CustodyFreeCopyVectors
 import QCore.Vectors.DerivedNullPremiseAndLiteralFallbackVectors
