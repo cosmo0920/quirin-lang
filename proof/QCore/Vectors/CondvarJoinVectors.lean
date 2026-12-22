@@ -42,4 +42,45 @@ theorem control_verdict_vectors_hold :
 
 theorem control_verdict_vectors_count : controlVerdictVectors.length = 12 := by decide
 
+def retentionControlVectors : List (Naming × Worker × Bool × Verdict) :=
+  [ (.relative, .storage, false, .notDischarged)
+  , (.relative, .storage, true, .discharged)
+  , (.relative, .confined, false, .discharged)
+  , (.relative, .confined, true, .discharged)
+  , (.relative, .unread, false, .notDischarged)
+  , (.relative, .unread, true, .discharged)
+  , (.relative, .global, false, .notDischarged)
+  , (.relative, .global, true, .discharged)
+  , (.absolute, .storage, false, .notDischarged)
+  , (.absolute, .storage, true, .discharged)
+  , (.absolute, .confined, false, .discharged)
+  , (.absolute, .confined, true, .discharged)
+  , (.absolute, .unread, false, .notDischarged)
+  , (.absolute, .unread, true, .discharged)
+  , (.absolute, .global, false, .notDischarged)
+  , (.absolute, .global, true, .discharged)
+  , (.windows, .storage, false, .notDischarged)
+  , (.windows, .storage, true, .discharged)
+  , (.windows, .confined, false, .discharged)
+  , (.windows, .confined, true, .discharged)
+  , (.windows, .unread, false, .notDischarged)
+  , (.windows, .unread, true, .discharged)
+  , (.windows, .global, false, .notDischarged)
+  , (.windows, .global, true, .discharged)
+  , (.unlisted, .storage, false, .notDischarged)
+  , (.unlisted, .storage, true, .discharged)
+  , (.unlisted, .confined, false, .discharged)
+  , (.unlisted, .confined, true, .discharged)
+  , (.unlisted, .unread, false, .notDischarged)
+  , (.unlisted, .unread, true, .discharged)
+  , (.unlisted, .global, false, .notDischarged)
+  , (.unlisted, .global, true, .discharged)
+  ]
+
+theorem retention_control_vectors_hold :
+    retentionControlVectors.all (fun (a0, a1, a2, expected) => retentionControl a0 a1 a2 == expected) = true := by
+  decide
+
+theorem retention_control_vectors_count : retentionControlVectors.length = 32 := by decide
+
 end QCore.Vectors.CondvarJoinVectors

@@ -2784,10 +2784,9 @@ decided with no identity refusal; every other unknown binding keeps it.
     P-SYNC-INSTANCE (a field-keyed condvar, mutex or guarded field names one
     object per instance, and a waiter and its signaller name the same one);
     P-JOIN-IDENTITY (a thread identifier stored in a field is the one the
-    same context spawned); P-RETAIN (the test's published storage and the
-    fixture are retained only by threads that run the tail input's or the
-    test's code, derived from the loop-owner census's contexts; the engine
-    context by every live thread); and acutest's per-test fork. A refusal is
+    same context spawned); P-RETAIN (the engine context is retained by every
+    live thread; which threads retain other storage is derived, as amended by
+    CONDVAR-RETAINER-PATHS below); and acutest's per-test fork. A refusal is
     `Unknown`, never `Unsafe` or an upstream defect claim. `QCore.CondvarJoin`;
     [report](../reports/archive/waves-40-47/w47-condvar-join-publication/README.md).
     **Amendment (W47-CONDVAR-JOIN-STOP-PATHS): stop paths, POSIX joins and
@@ -2961,6 +2960,41 @@ decided with no identity refusal; every other unknown binding keeps it.
     budget to admit one. `QCore.CondvarJoin` (section `Budgets`:
     `a_cut_reading_admits_only_what_the_complete_reading_admits`);
     [report](../reports/sync-prepass-remainder/README.md).
+    **Amendment (CONDVAR-RETAINER-PATHS): every live thread counts unless it
+    is derived to be unable to use the storage.** The retaining threads were
+    those whose code is in one of two relative Fluent Bit paths, while the
+    sync pre-pass names files by absolute path, so in an audit no thread
+    counted and a `pthread_cond_destroy` with its thread running discharged.
+    The table is gone and no file name decides a release. A live thread, or a
+    descendant, is left out only where it is **confined**
+    (`cannot_use_released_storage` over `condvar_census/confined.rs`): every
+    spawn names its entry directly, and every definition of the entry's name
+    and of every function it calls has a read body that names nothing but its
+    own locals, constants and types: no argument of the entry other than in
+    `(void) NAME;`, no file-scope name, macro, static local, call of an
+    unread function, call through a pointer or directive. `flb_destroy` still
+    counts every live thread. Four more places that went quiet on an
+    unmatched name now leave the site open: a spawner some path to which is
+    not derived may start a further descendant; a `destroy` is unresolved
+    where a test root that reaches it has no reading of it (the reader
+    matches a published local by name), where another thread runs it or where
+    some path to it is not derived; and the single-signal derivation fails
+    while any signal of the program has no condvar key. **Do not** bring back
+    a path or name table that leaves a thread out, treat a thread no reading
+    matches as unable to use the storage, or let one root's join settle a
+    `destroy` another root reaches unread.
+    **Amendment (CONDVAR-PATH-LOOP-ITERATIONS): a loop that starts or joins a
+    thread settles no release.** The path reader runs a loop body at most
+    once. Where the condition, step or body of a loop starts or joins a
+    thread, itself or in a function it calls, every state in and after the
+    loop is unresolved once the body may be entered; the condition is run
+    again after the iteration, and `do ... while (0)` has one iteration.
+    **Do not** read one iteration of such a loop as all of them.
+    `QCore.CondvarJoin` (sections `Retention`:
+    `an_unmatched_thread_never_helps_admit`,
+    `a_discharged_release_satisfies_the_release_rule`; `Loops`:
+    `a_loop_reading_admits_only_what_every_iteration_count_admits`);
+    [report](../reports/condvar-retainer-paths/README.md).
 
 <a id="constraint-10r"></a>
 

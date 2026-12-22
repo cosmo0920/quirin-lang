@@ -667,6 +667,35 @@ pub fn null_branch_excluded(evidence: &NullBranchEvidence) -> Result<(), String>
     Ok(())
 }
 
+/// What an adapter read of a thread's own code (card CONDVAR-RETAINER-PATHS):
+/// the functions it may run, and the first thing among them that is not
+/// derived to be its own local.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ThreadReach {
+    pub functions: Vec<String>,
+    pub foreign: Option<String>,
+}
+
+/// Whether a live thread is derived to be unable to use storage it does not
+/// own (`QCore.CondvarJoin.cannotUse`). Only then may a release leave it out.
+/// A thread no reading matches is an error like any other: it counts.
+///
+/// # Errors
+///
+/// Why the thread counts as one that may use the storage.
+pub fn cannot_use_released_storage(reach: Option<&ThreadReach>) -> Result<(), String> {
+    match reach {
+        None => Err("no reading of the thread's entry".to_owned()),
+        Some(reach) if reach.functions.is_empty() => {
+            Err("the thread's entry has no body that is read".to_owned())
+        }
+        Some(ThreadReach {
+            foreign: Some(why), ..
+        }) => Err(why.clone()),
+        Some(_) => Ok(()),
+    }
+}
+
 /// Why a path without a join reached the release.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Absence {

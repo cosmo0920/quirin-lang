@@ -37,6 +37,8 @@ use quirin_source_analysis::loop_owner_census::FLUENT_BIT_HOPS;
 
 #[path = "../../qcore-c-gateway/tests/support/decision_vectors.rs"]
 mod decision_vectors;
+#[path = "condvar_path_budgets/retention.rs"]
+mod retention;
 
 /// Steps the joined root's run needs and the unjoined one's does not fit in.
 const FEW_STEPS: usize = 24;
@@ -218,6 +220,14 @@ fn decision_vectors_hold() {
                 site.verdict == SyncVerdict::Discharged,
             );
             verdict_name(&site.verdict).to_owned()
+        },
+        |row| row.expected_str().to_owned(),
+    );
+    harness.assert_table(
+        "retention_control",
+        |row| {
+            let (naming, worker) = (row.str("naming"), row.str("worker"));
+            retention::control(naming, worker, row.bool("joined")).to_owned()
         },
         |row| row.expected_str().to_owned(),
     );

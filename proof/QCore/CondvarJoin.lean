@@ -1822,4 +1822,281 @@ theorem forgetting_the_cut_admits_a_refused_site :
 
 end Budgets
 
+/-! ## Which live threads a release counts (card CONDVAR-RETAINER-PATHS)
+
+A live thread is left out of a release only where the program derives that it
+cannot use storage it does not own: its entry is read under its own name, and
+everything its code names is its own local. No reading at all, an unread
+function and a named foreign object each make it count
+(`cannot_use_released_storage`). The rule replaces a table of two file paths,
+under which a thread whose file the table did not match was left out.
+
+* A thread left out uses no other object
+  (`an_excluded_thread_uses_no_other_object`).
+* A discharged release joined or excluded every live thread
+  (`a_discharged_release_joined_or_excluded_every_thread`), so none that
+  retains the object is live (`a_discharged_release_satisfies_the_release_rule`).
+* A thread that is not excluded never helps admit: with it, the site is
+  admitted only if it is admitted without it and every path joined it
+  (`an_unmatched_thread_never_helps_admit`).
+* The table admits a running thread that uses the storage
+  (`a_table_that_misses_the_file_admits_a_running_thread`).
+
+Not modelled: the Rust reader that classifies what a body names
+(`condvar_census/confined.rs`, trust boundary 28). -/
+
+section Retention
+
+/-- One thing a thread's code names. -/
+inductive Touch where
+  | own
+  | object (o : Obj)
+  | unread
+  deriving DecidableEq, Repr
+
+structure Reach where
+  entryRead : Bool
+  touches : List Touch
+  deriving DecidableEq, Repr
+
+/-- `cannot_use_released_storage`; `none` is a thread no reading matches. -/
+def cannotUse : Option Reach → Bool
+  | none => false
+  | some r => r.entryRead && r.touches.all (· == .own)
+
+def Touch.mayUse : Touch → Obj → Prop
+  | .own, _ => False
+  | .object p, o => p = o
+  | .unread, _ => True
+
+/-- What the thread may use, as far as the reading says. -/
+def MayUse : Option Reach → Obj → Prop
+  | none, _ => True
+  | some r, o => r.entryRead = false ∨ ∃ t ∈ r.touches, t.mayUse o
+
+theorem an_excluded_thread_uses_no_other_object (r : Option Reach) (o : Obj)
+    (h : cannotUse r = true) : ¬ MayUse r o := by
+  cases r with
+  | none => simp [cannotUse] at h
+  | some r =>
+    simp only [cannotUse, Bool.and_eq_true, List.all_eq_true, beq_iff_eq] at h
+    rintro (hread | ⟨t, ht, huse⟩)
+    · simp [h.1] at hread
+    · simp [h.2 t ht, Touch.mayUse] at huse
+
+/-- A thread live at the release, with its join evidence per path. -/
+structure LiveAtRelease where
+  reach : Option Reach
+  paths : List StopEvidence
+
+/-- `release_site`: the evidence of every thread that is not excluded. -/
+def retentionVerdict (threads : List LiveAtRelease) (ds : List Descendant) (o : Bool) : Verdict :=
+  stopReleaseVerdict ((threads.filter fun t => !cannotUse t.reach).flatMap (·.paths)) ds o
+
+theorem a_discharged_release_joined_or_excluded_every_thread (threads : List LiveAtRelease)
+    (ds : List Descendant) (o : Bool) (h : retentionVerdict threads ds o = .discharged) :
+    ∀ t ∈ threads, cannotUse t.reach = true ∨ ∀ e ∈ t.paths, e.admitted = true := by
+  intro t ht
+  cases hx : cannotUse t.reach with
+  | true => exact Or.inl rfl
+  | false =>
+    refine Or.inr fun e he => ?_
+    refine (a_discharged_release_joined_every_descendant _ ds o h).1 e ?_
+    exact List.mem_flatMap.mpr ⟨t, List.mem_filter.mpr ⟨ht, by simp [hx]⟩, he⟩
+
+/-- If each thread still running at the release is one of the threads read,
+retains only what its reading says it may use and has a path that did not join
+it, then a discharge gives the operational release rule. -/
+theorem a_discharged_release_satisfies_the_release_rule (retains : Thread → Obj → Bool)
+    (s : ThreadState) (obj : Obj) (threads : List LiveAtRelease) (ds : List Descendant)
+    (o : Bool)
+    (hread : ∀ t ∈ s.live, ∃ l ∈ threads, (retains t obj = true → MayUse l.reach obj) ∧
+      ∃ e ∈ l.paths, e.admitted = false)
+    (h : retentionVerdict threads ds o = .discharged) : ReleaseOk retains s obj := by
+  intro t ht
+  obtain ⟨l, hl, huse, e, he, hopen⟩ := hread t ht
+  rcases a_discharged_release_joined_or_excluded_every_thread threads ds o h l hl with hx | hj
+  · cases hr : retains t obj with
+    | false => rfl
+    | true => exact absurd (huse hr) (an_excluded_thread_uses_no_other_object _ _ hx)
+  · simp [hj e he] at hopen
+
+/-- A thread that is not excluded (no reading matches it, or its reading
+names something else) only adds an obligation. -/
+theorem an_unmatched_thread_never_helps_admit (t : LiveAtRelease)
+    (hcount : cannotUse t.reach = false) (threads : List LiveAtRelease)
+    (ds : List Descendant) (o : Bool)
+    (h : retentionVerdict (t :: threads) ds o = .discharged) :
+    retentionVerdict threads ds o = .discharged ∧ ∀ e ∈ t.paths, e.admitted = true := by
+  have hall := a_discharged_release_joined_every_descendant _ ds o h
+  refine ⟨?_, fun e he => hall.1 e ?_⟩
+  · have hpaths : ((threads.filter fun t => !cannotUse t.reach).flatMap (·.paths)).all
+        StopEvidence.admitted = true := by
+      refine List.all_eq_true.mpr fun e he => hall.1 e ?_
+      simp only [List.filter_cons, hcount, Bool.not_false, ite_true, List.flatMap_cons,
+        List.mem_append]
+      exact Or.inr he
+    have hnever : ds.contains .neverJoined = false := by
+      cases hc : ds.contains Descendant.neverJoined with
+      | false => rfl
+      | true => cases hall.2.1 _ (List.contains_iff_mem.mp hc)
+    have hopen : ds.contains .unresolved = false := by
+      cases hc : ds.contains Descendant.unresolved with
+      | false => rfl
+      | true => cases hall.2.1 _ (List.contains_iff_mem.mp hc)
+    simp only [retentionVerdict, stopReleaseVerdict, hpaths, hnever, hopen, hall.2.2,
+      ite_true, Bool.false_eq_true, ite_false, Bool.or_false]
+  · simp only [List.filter_cons, hcount, Bool.not_false, ite_true, List.flatMap_cons,
+      List.mem_append]
+    exact Or.inl he
+
+/-! ### The controls' shape -/
+
+/-- How the program's file is spelled: as the former table listed it, the
+same file under an absolute or a Windows name, and a file it never listed. -/
+inductive Naming where
+  | relative
+  | absolute
+  | windows
+  | unlisted
+  deriving DecidableEq, Repr
+
+inductive Worker where
+  | storage
+  | confined
+  | unread
+  | global
+  deriving DecidableEq, Repr
+
+def workerReach : Worker → Reach
+  | .storage => { entryRead := true, touches := [.object 0] }
+  | .confined => { entryRead := true, touches := [.own, .own] }
+  | .unread => { entryRead := true, touches := [.unread] }
+  | .global => { entryRead := true, touches := [.object 1] }
+
+def workerAtRelease (w : Worker) (joined : Bool) : LiveAtRelease :=
+  { reach := some (workerReach w), paths := [if joined then .checkedSuccess else .absent] }
+
+/-- The file's name decides nothing. -/
+def retentionControl (_naming : Naming) (w : Worker) (joined : Bool) : Verdict :=
+  retentionVerdict [workerAtRelease w joined] [] false
+
+/-- The former rule: a thread counts only where the table lists its file. -/
+def tableVerdict (naming : Naming) (w : Worker) (joined : Bool) : Verdict :=
+  stopReleaseVerdict
+    (if naming = .relative then (workerAtRelease w joined).paths else []) [] false
+
+theorem a_table_that_misses_the_file_admits_a_running_thread :
+    ∀ naming ∈ [Naming.absolute, .windows, .unlisted],
+      tableVerdict naming .storage false = .discharged ∧
+        retentionControl naming .storage false = .notDischarged := by
+  decide
+
+end Retention
+
+/-! ## Loops the path reader runs once (card CONDVAR-PATH-LOOP-ITERATIONS)
+
+The path reader runs a loop body zero times or once. Here a state is the
+record of the threads a path started and joined. Where no statement of the
+body changes that record, one iteration sees every evidence any number of
+iterations sees; where one may, the reader leaves the releases in and after
+the loop open (`C5::repeats_a_thread_change`).
+
+Not modelled: that the reader finds every call that starts or joins a thread,
+and a local whose value a further iteration changes (trust boundary 28). -/
+
+section Loops
+
+variable {σ : Type}
+
+/-- The reader's reading of `loop body; rest`: no iteration and one. -/
+def loopReading (changes : Bool) (body rest : List (RStmt σ)) (states : List σ) : RunReading :=
+  { seen := completeSeen rest states ++ completeSeen (body ++ rest) states, cut := changes }
+
+/-- `n` iterations, then the rest. -/
+def iterated (n : Nat) (body rest : List (RStmt σ)) : List (RStmt σ) :=
+  (List.replicate n body).flatten ++ rest
+
+theorem completeSeen_append_left (body rest : List (RStmt σ)) :
+    ∀ states : List σ, completeSeen body states ⊆ completeSeen (body ++ rest) states := by
+  induction body with
+  | nil => intro _ e he; simp [completeSeen] at he
+  | cons s tail ih =>
+    intro states e he
+    simp only [List.cons_append, completeSeen, List.mem_append] at he ⊢
+    exact he.imp id fun h => ih _ h
+
+theorem completeSeen_append_of_unchanged (body rest : List (RStmt σ))
+    (h : ∀ s ∈ body, ∀ x, s.next x ⊆ [x]) :
+    ∀ states : List σ,
+      completeSeen (body ++ rest) states ⊆ completeSeen body states ++ completeSeen rest states := by
+  induction body with
+  | nil => intro _ e he; simpa [completeSeen] using he
+  | cons s tail ih =>
+    intro states e he
+    simp only [List.cons_append, completeSeen, List.mem_append] at he ⊢
+    rcases he with he | he
+    · exact Or.inl (Or.inl he)
+    · have hsub : states.flatMap s.next ⊆ states := by
+        intro y hy
+        obtain ⟨x, hx, hn⟩ := List.mem_flatMap.mp hy
+        have := h s (List.mem_cons_self ..) x hn
+        simp only [List.mem_singleton] at this
+        exact this ▸ hx
+      have := ih (fun s hs => h s (List.mem_cons_of_mem _ hs)) _ he
+      rcases List.mem_append.mp this with hb | hr
+      · exact Or.inl (Or.inr hb)
+      · exact Or.inr (completeSeen_mono rest _ _ hsub hr)
+
+/-- A site the loop's reading admits has admitted evidence only, however many
+iterations run. -/
+theorem a_loop_reading_admits_only_what_every_iteration_count_admits (changes : Bool)
+    (body rest : List (RStmt σ)) (states : List σ)
+    (hbody : changes = false → ∀ s ∈ body, ∀ x, s.next x ⊆ [x])
+    (h : siteVerdict [loopReading changes body rest states] = .discharged) (n : Nat) :
+    ∀ e ∈ completeSeen (iterated n body rest) states, e.admitted = true := by
+  have hchanges : changes = false := by
+    cases changes with
+    | false => rfl
+    | true => exact absurd h (a_cut_run_never_discharges _ _ (List.mem_singleton.mpr rfl) rfl)
+  have hseen : ∀ e ∈ (loopReading changes body rest states).seen, e.admitted = true := by
+    intro e he
+    simp only [siteVerdict, List.flatMap_cons, List.flatMap_nil, List.append_nil] at h
+    split at h
+    · cases h
+    · exact (a_discharged_release_joined_every_descendant _ _ _ h).1 e he
+  have hsub : ∀ n, completeSeen (iterated n body rest) states ⊆
+      completeSeen body states ++ completeSeen rest states := by
+    intro n
+    induction n with
+    | zero => intro e he; exact List.mem_append.mpr (Or.inr (by simpa [iterated] using he))
+    | succ n ih =>
+      intro e he
+      have happ : iterated (n + 1) body rest = body ++ iterated n body rest := by
+        simp [iterated, List.replicate_succ]
+      rw [happ] at he
+      rcases List.mem_append.mp
+        (completeSeen_append_of_unchanged body _ (hbody hchanges) states he) with hb | hr
+      · exact List.mem_append.mpr (Or.inl hb)
+      · exact ih hr
+  intro e he
+  refine hseen e (List.mem_append.mpr ?_)
+  rcases List.mem_append.mp (hsub n he) with hb | hr
+  · exact Or.inr (completeSeen_append_left body rest states hb)
+  · exact Or.inl hr
+
+/-- `for (…) { release; spawn; }` after a checked join: state 0 has every
+thread joined, state 1 one running. -/
+def releaseThenSpawn : List (RStmt Nat) :=
+  [{ next := fun s => [s], seen := fun s => some (if s = 0 then .checkedSuccess else .absent) },
+   { next := fun _ => [1], seen := fun _ => Option.none }]
+
+theorem reading_the_body_once_admits_what_the_second_iteration_refuses :
+    siteVerdict [loopReading false releaseThenSpawn [] [0]] = .discharged ∧
+      siteVerdict [completeRun (iterated 2 releaseThenSpawn []) [0]] = .notDischarged ∧
+      siteVerdict [loopReading true releaseThenSpawn [] [0]] = .unresolved := by
+  decide
+
+end Loops
+
 end QCore.CondvarJoin

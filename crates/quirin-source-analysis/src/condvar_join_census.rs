@@ -45,9 +45,10 @@ use qcore_c_gateway::thread_entry_census::{CensusFile, HopTables};
 use qcore_core::condvar_join::{
     Absence, DescendantEvidence, DescendantJoin, Held, JoinEvidence, JoinExclusions, KeptRefusal,
     LiveThread, LoopBody, NullBranchEvidence, Pairing, Phase, PredicateLoop, PublishSite,
-    ReadLicence, ReleaseSite, SectionEvent, SignalSite, SyncVerdict, WaitSite, join_succeeds,
-    null_branch_excluded, publication_verdict, quiescence_verdict, read_verdict, release_premises,
-    release_verdict, signal_verdict, wait_verdict,
+    ReadLicence, ReleaseSite, SectionEvent, SignalSite, SyncVerdict, ThreadReach, WaitSite,
+    cannot_use_released_storage, join_succeeds, null_branch_excluded, publication_verdict,
+    quiescence_verdict, read_verdict, release_premises, release_verdict, signal_verdict,
+    wait_verdict,
 };
 use qcore_core::loop_owner::{Derived, ThreadProgram, derive};
 
@@ -115,14 +116,12 @@ pub struct LifecycleSplitVerdict {
     pub conforming_premises: BTreeSet<&'static str>,
 }
 
-/// Which live threads a release concerns (binding premise P-RETAIN, stated):
-/// the engine context (`flb_destroy`) is retained by every live thread; the
-/// test's published storage and the fixture file only by the threads that run
-/// the tail input's or the test's own callbacks, derived from the census
-/// contexts of the functions defined under [`RETAINING_CODE`].
-pub const RETAINING_CODE: &[&str] = &["plugins/in_tail/", "tests/runtime/in_tail.c"];
-
-/// Releases whose storage every live thread retains.
+/// Releases whose storage every live thread retains (binding premise
+/// P-RETAIN, stated). At any other release every live thread counts too,
+/// unless the program derives that it cannot use the storage
+/// ([`cannot_use_released_storage`]; card CONDVAR-RETAINER-PATHS). This table
+/// can only refuse: a release it does not name still counts every thread that
+/// is not excluded.
 pub const WHOLE_ENGINE_RELEASES: &[&str] = &["`flb_destroy`"];
 
 /// The census of one program.
@@ -138,8 +137,9 @@ pub struct Census {
     pub results: BTreeMap<String, BTreeSet<String>>,
     pub sites: Vec<SiteVerdict>,
     pub releases: Vec<ReleaseVerdict>,
-    /// The threads (plain entry names) that run code under [`RETAINING_CODE`].
-    pub retainers: BTreeSet<String>,
+    /// Every spawned entry (by plain name), and whether it is derived to be
+    /// unable to use released storage, or why it counts.
+    pub excluded: BTreeMap<String, Result<(), String>>,
     /// The program-wide thread facts the POSIX exclusions rest on.
     pub facts: ThreadFacts,
     /// Card W47-FLB-LIB-LIFECYCLE: the lifecycle decisions, when declared
@@ -605,10 +605,10 @@ pub fn census_budgeted(
         }
         map
     };
-    let retainers = retainers(&program, &derived, &reading);
-    let release_site = |release: &ReleaseReading| -> ReleaseSite {
-        release_site(release, &program, &derived, &retainers, &facts, &reading)
-    };
+    let excluded = excluded(&reading);
+    let families = Families::new(&program, &derived, &reading, &facts, &excluded);
+    let release_site =
+        |release: &ReleaseReading| -> ReleaseSite { release_site(release, &families) };
 
     let mut sites = Vec::new();
     for site in &reading.sites {
@@ -731,6 +731,9 @@ pub fn census_budgeted(
                                 merged.unresolved.extend(one.unresolved);
                                 merged.descendants.extend(one.descendants);
                             }
+                            merged
+                                .unresolved
+                                .extend(unread_paths_to(site, found, &reading, &program, &derived));
                             Phase::AfterJoin(merged)
                         } else if observed {
                             Phase::Unknown(format!(
@@ -832,7 +835,7 @@ pub fn census_budgeted(
         results,
         sites,
         releases,
-        retainers,
+        excluded,
         facts,
         lifecycle,
     }
@@ -842,35 +845,205 @@ fn plain(label: &str) -> &str {
     label.rsplit_once("::").map_or(label, |(_, name)| name)
 }
 
-/// The threads whose derived contexts reach a function defined under
-/// [`RETAINING_CODE`] (a test-table root excepted: it is the releasing thread).
-fn retainers(
+/// The ways to a `destroy` that no release reading of it stands for (card
+/// CONDVAR-RETAINER-PATHS). The path reader records one only where the
+/// destroyed name is a local its root published **by that name**, on the test
+/// thread, along the calls it follows; without this, another root's checked
+/// join would settle the site for the root it says nothing about.
+fn unread_paths_to(
+    site: &SyncSite,
+    found: &[&ReleaseReading],
+    reading: &SyncReading,
     program: &ThreadProgram,
     derived: &[Derived],
-    reading: &SyncReading,
 ) -> BTreeSet<String> {
-    let roots: BTreeSet<usize> = reading.census.roots.iter().map(|(id, _)| *id).collect();
-    let mut out = BTreeSet::new();
-    for (id, label) in program.functions.iter().enumerate() {
-        let file = reading
-            .defined_in
-            .get(label)
-            .map_or(label.as_str(), String::as_str);
-        let in_code = RETAINING_CODE.iter().any(|prefix| file.starts_with(prefix));
-        if !in_code || roots.contains(&id) {
-            continue;
-        }
-        for context in &derived[id].contexts {
-            if !roots
-                .iter()
-                .any(|root| program.functions[*root] == context.thread)
-                && context.thread != "T"
-            {
-                out.insert(plain(&context.thread).to_owned());
-            }
+    let Some(target) = reading.census.index(&site.function) else {
+        return BTreeSet::from([format!("`{}` is not in the inventory", site.function)]);
+    };
+    let mut reasons = BTreeSet::new();
+    if let Some(why) = derived[target].unresolved.iter().next() {
+        reasons.insert(format!(
+            "some path to `{}` is not derived: {why}",
+            site.function
+        ));
+    }
+    let test_threads: BTreeSet<&str> = reading
+        .census
+        .roots
+        .iter()
+        .map(|(_, thread)| thread.as_str())
+        .collect();
+    for context in &derived[target].contexts {
+        if !test_threads.contains(context.thread.as_str()) {
+            reasons.insert(format!(
+                "`{}` also runs on `{}`, whose releases are not read",
+                site.function, context.thread
+            ));
         }
     }
-    out
+    let mut reaching = BTreeSet::from([target]);
+    loop {
+        let before = reaching.len();
+        for edge in &program.edges {
+            if reaching.contains(&edge.callee) {
+                reaching.insert(edge.caller);
+            }
+        }
+        if reaching.len() == before {
+            break;
+        }
+    }
+    let what = format!("`{}`", site.callee);
+    for (root, _) in &reading.census.roots {
+        let name = &reading.census.functions[*root];
+        if reaching.contains(root)
+            && !found
+                .iter()
+                .any(|release| release.root == *name && release.what == what)
+        {
+            reasons.insert(format!(
+                "`{name}` reaches it, and no release of a local it published is read there"
+            ));
+        }
+    }
+    reasons
+}
+
+/// The kernel's answer for every spawned entry the gateway read.
+fn excluded(reading: &SyncReading) -> BTreeMap<String, Result<(), String>> {
+    reading
+        .thread_reach
+        .iter()
+        .map(|(entry, reach)| {
+            let reach = ThreadReach {
+                functions: reach.functions.clone(),
+                foreign: reach.foreign.clone(),
+            };
+            (entry.clone(), cannot_use_released_storage(Some(&reach)))
+        })
+        .collect()
+}
+
+/// Who may start whom, for the releases: each live thread's descendants are
+/// decided once.
+struct Families<'a> {
+    program: &'a ThreadProgram,
+    derived: &'a [Derived],
+    reading: &'a SyncReading,
+    facts: &'a ThreadFacts,
+    excluded: &'a BTreeMap<String, Result<(), String>>,
+    /// Per thread and whether the release is a whole-engine one.
+    decided: std::cell::RefCell<BTreeMap<(String, bool), Vec<DescendantJoin>>>,
+}
+
+impl<'a> Families<'a> {
+    fn new(
+        program: &'a ThreadProgram,
+        derived: &'a [Derived],
+        reading: &'a SyncReading,
+        facts: &'a ThreadFacts,
+        excluded: &'a BTreeMap<String, Result<(), String>>,
+    ) -> Self {
+        Self {
+            program,
+            derived,
+            reading,
+            facts,
+            excluded,
+            decided: std::cell::RefCell::default(),
+        }
+    }
+
+    /// Whether the thread is derived to be unable to use released storage. A
+    /// name with no answer is not.
+    fn cannot_use(&self, thread: &str) -> bool {
+        self.excluded.get(thread).is_some_and(Result::is_ok)
+    }
+
+    /// Whether `child` is a spawn wrapper's own entry and every thread the
+    /// wrapper starts is decided under the entry its caller names.
+    fn decided_under_its_own_entry(&self, child: &str) -> bool {
+        self.facts
+            .wrapper_entries
+            .get(child)
+            .is_some_and(|wrapper| {
+                !self.reading.unnamed_spawns.contains_key(wrapper)
+                    && self
+                        .program
+                        .functions
+                        .iter()
+                        .zip(self.derived)
+                        .all(|(label, derived)| {
+                            plain(label) != wrapper || derived.unresolved.is_empty()
+                        })
+            })
+    }
+
+    /// Every thread `thread` starts, with how its parent joins it, and the
+    /// threads it may start through a path that is not derived.
+    fn of(&self, thread: &str, whole: bool) -> Vec<DescendantJoin> {
+        let key = (thread.to_owned(), whole);
+        if let Some(found) = self.decided.borrow().get(&key) {
+            return found.clone();
+        }
+        let mut out = Vec::new();
+        let inventoried = self.program.functions.iter().any(|f| plain(f) == thread);
+        if !inventoried {
+            out.push(DescendantJoin {
+                parent: thread.to_owned(),
+                child: "its children".to_owned(),
+                evidence: DescendantEvidence::Unresolved(format!(
+                    "`{thread}` is not in the inventory"
+                )),
+            });
+        }
+        let family = if inventoried {
+            descendants(thread, self.program, self.derived)
+        } else {
+            BTreeSet::new()
+        };
+        for child in &family {
+            let name = plain(child);
+            if !whole && (self.cannot_use(name) || self.decided_under_its_own_entry(name)) {
+                continue;
+            }
+            for parent in parents(child, thread, self.program, self.derived) {
+                let evidence = descendant_evidence(&parent, child, self.facts, self.reading);
+                out.push(DescendantJoin {
+                    parent,
+                    child: name.to_owned(),
+                    evidence,
+                });
+            }
+        }
+        // A spawner some path to which is not derived may run on this thread
+        // without a context that says so, and then its entry is missing from
+        // the family above.
+        let missing = self.program.spawns.iter().find(|(spawner, entry)| {
+            let label = &self.program.functions[*entry];
+            !self.derived[*spawner].unresolved.is_empty()
+                && !family.contains(label)
+                && !self.cannot_use(plain(label))
+                && !self.decided_under_its_own_entry(plain(label))
+        });
+        if let Some((spawner, entry)) = missing {
+            out.push(DescendantJoin {
+                parent: thread.to_owned(),
+                child: plain(&self.program.functions[*entry]).to_owned(),
+                evidence: DescendantEvidence::Unresolved(format!(
+                    "`{}` may run on `{thread}` through a path that is not derived ({})",
+                    self.program.functions[*spawner],
+                    self.derived[*spawner]
+                        .unresolved
+                        .iter()
+                        .next()
+                        .map_or("", String::as_str)
+                )),
+            });
+        }
+        self.decided.borrow_mut().insert(key, out.clone());
+        out
+    }
 }
 
 /// The licence of a guarded read, when the access is one: a read (not a
@@ -952,15 +1125,10 @@ fn guarded_read(
 
 /// The kernel's release site of one reading: every live thread's paths (the
 /// joiner is the test root's thread), and every thread each one starts, decided
-/// from the parent's own entry run (card W47-CONDVAR-JOIN-STOP-PATHS).
-fn release_site(
-    release: &ReleaseReading,
-    program: &ThreadProgram,
-    derived: &[Derived],
-    retainers: &BTreeSet<String>,
-    facts: &ThreadFacts,
-    reading: &SyncReading,
-) -> ReleaseSite {
+/// from the parent's own entry run (card W47-CONDVAR-JOIN-STOP-PATHS). A live
+/// thread is left out only where the program derives that it cannot use the
+/// storage (`QCore.CondvarJoin.retentionVerdict`).
+fn release_site(release: &ReleaseReading, families: &Families<'_>) -> ReleaseSite {
     let mut site = ReleaseSite {
         live: Vec::new(),
         unresolved: release.unresolved.clone(),
@@ -968,30 +1136,19 @@ fn release_site(
     };
     let whole = WHOLE_ENGINE_RELEASES.contains(&release.what.as_str());
     for (thread, paths) in &release.live {
-        if !whole && !retainers.contains(thread) {
+        if !whole && families.cannot_use(thread) {
             continue;
         }
         site.live.push(LiveThread {
             thread: thread.clone(),
             paths: paths
                 .iter()
-                .map(|(join, witness)| (evidence(join, thread, "T", facts), witness.clone()))
+                .map(|(join, witness)| {
+                    (evidence(join, thread, "T", families.facts), witness.clone())
+                })
                 .collect(),
         });
-        let family: BTreeSet<String> = descendants(thread, program, derived)
-            .into_iter()
-            .filter(|child| whole || retainers.contains(plain(child)))
-            .collect();
-        for child in family {
-            for parent in parents(&child, thread, program, derived) {
-                let evidence = descendant_evidence(&parent, &child, facts, reading);
-                site.descendants.push(DescendantJoin {
-                    parent,
-                    child: plain(&child).to_owned(),
-                    evidence,
-                });
-            }
-        }
+        site.descendants.extend(families.of(thread, whole));
     }
     site.descendants.sort();
     site.descendants.dedup();
