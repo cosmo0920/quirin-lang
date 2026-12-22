@@ -1,0 +1,64 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "CONDVAR-RETAINER-PATHS",
+  "base": "2e342f495",
+  "measured_tip": "213590dc3",
+  "profiles": [],
+  "increment_paragraph": "**CONDVAR-RETAINER-PATHS** (base `2e342f495`, discharges `CONDVAR-RETAINER-PATHS` and `CONDVAR-PATH-LOOP-ITERATIONS`; rule 10q amended; [report](../../reports/condvar-retainer-paths/README.md)). The condvar census chose the threads a release concerns from two relative Fluent Bit paths, while the sync pre-pass names files absolutely, so in an audit no thread counted and a `pthread_cond_destroy` with its thread running became a run fact. The path table is gone: every live thread and descendant counts unless its code is derived to name nothing but its own locals. Four other places that went quiet on an unmatched name now leave the site open (a spawner reached by an underived path, a destroy some root or thread reaches unread, a signal whose condvar has no key), and a loop that starts or joins a thread settles no release. On the full Fluent Bit `1a9b0d532` database no site decision, admitted pair or run fact moves; 21 release rows go from unresolved to not discharged. On `046accf6` three admitted pairs of `input_thread_instance_get_status` are withdrawn, because two library wrappers signal a condvar the census cannot name. `QCore.CondvarJoin`, sections `Retention` and `Loops`, bound by 32 decision vectors. Registers `CONDVAR-PATH-UNSEEN-THREADS`, `CONDVAR-PATH-STALE-CONSTANTS`, `CONDVAR-UNKEYED-OBJECTS`, `CONDVAR-ENTRY-NAME-COLLISIONS` and `LOOP-OWNER-PLUGIN-ROOT-PATHS`.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "CONDVAR-RETAINER-PATHS",
+      "operation": "retire",
+      "why": "DISCHARGED by CONDVAR-RETAINER-PATHS (base 2e342f495). RETAINING_CODE is removed and no file name decides a release: every live thread, and every descendant, counts unless qcore_core::condvar_join::cannot_use_released_storage derives from its own code that it names nothing but its own locals. crates/qcore-audit/tests/sync_prepass_retention.rs fails at the base through the audit's own naming and passes now, with a control thread that still allows admission. QCore.CondvarJoin.an_unmatched_thread_never_helps_admit and a_discharged_release_satisfies_the_release_rule, bound by 32 decision vectors over relative, absolute, Windows and unlisted names. Fluent Bit 1a9b0d532, 1,421 entries: no site decision, admitted pair or run fact moves.",
+      "source": "docs/reports/condvar-retainer-paths/README.md"
+    },
+    {
+      "id": "CONDVAR-PATH-LOOP-ITERATIONS",
+      "operation": "retire",
+      "why": "DISCHARGED by CONDVAR-RETAINER-PATHS (base 2e342f495), in the entry's fail-closed form: where a loop's condition, step or body starts or joins a thread, itself or in a function it calls, every release in and after the loop is unresolved (C5::repeats_a_thread_change). Positive and negative controls in tests/condvar_path_budgets/retention.rs; QCore.CondvarJoin.a_loop_reading_admits_only_what_every_iteration_count_admits. A local whose value a further iteration changes is CONDVAR-PATH-STALE-CONSTANTS.",
+      "source": "docs/reports/condvar-retainer-paths/README.md"
+    },
+    {
+      "id": "CONDVAR-PATH-BUDGET-CUT-ROOTS",
+      "operation": "append",
+      "text": "RE-MEASURED by CONDVAR-RETAINER-PATHS (base 2e342f495): 373 test roots and 4 spawned entries are cut on Fluent Bit 1a9b0d532 (was 367 and 3), because a loop that starts or joins a thread now marks its states.",
+      "source": "docs/reports/condvar-retainer-paths/README.md"
+    },
+    {
+      "id": "CONDVAR-PATH-UNSEEN-THREADS",
+      "operation": "register",
+      "title": "A thread started through a function pointer or in an unread function is not live on the path, so a release after it is discharged",
+      "text": "Soundness, rule 10q. Found by CONDVAR-RETAINER-PATHS. C5::expression follows calls by name. A test root that calls `o.go(&b)`, where `o.go = begin` and `begin` spawns the worker, or `start_something(&b)` with no body in the file set, records no live thread, and the unlink and the pthread_cond_destroy after it are Discharged (measured on a fixture). may_thread marks only callees that reach no spawn by direct calls, not a followed function that dispatches through a field itself. No cond_destroy of Fluent Bit 1a9b0d532 is admitted, so no run fact rests on it. DISCHARGE: leave a path unresolved at a field or pointer call whose registrants may start a thread, and at an unread callee that receives the storage unless a declaration says it starts no thread, with controls, Lean parity and the moved rows listed.",
+      "source": "docs/reports/condvar-retainer-paths/README.md"
+    },
+    {
+      "id": "CONDVAR-PATH-STALE-CONSTANTS",
+      "operation": "register",
+      "title": "The C5 path reader keeps a local's constant across `i++`, `f(&i)` and further loop iterations, so it can drop a feasible branch",
+      "text": "Soundness, rule 10q. Found by CONDVAR-RETAINER-PATHS. C5's environment forgets a local only at `NAME = ...`. Measured on fixtures: after `i = 0; i++;` or `i = 0; get(&i);` the arm `if (i) { spawn }` is dropped, and after a loop that sets `i` to 1 and then to 2 the arm `if (i == 2) { spawn }` is, so the release after it is Discharged with the thread running. No cond_destroy of Fluent Bit 1a9b0d532 is admitted, so no run fact rests on it. DISCHARGE: forget a local at every increment, compound assignment and address taken, and at a loop's head every local the loop writes, with controls, Lean parity and the moved rows listed.",
+      "source": "docs/reports/condvar-retainer-paths/README.md"
+    },
+    {
+      "id": "CONDVAR-UNKEYED-OBJECTS",
+      "operation": "register",
+      "title": "A signal through a plain pointer withholds every single-signal derivation, and a wait through one is not in the pairing",
+      "text": "Rule 10q. Found by CONDVAR-RETAINER-PATHS. (1) Precision: a signal whose condvar has no field key now withholds every single-signal derivation of the program. ares_thread_cond_signal (c-ares) and os_cond_signal (WAMR) are such, so at Fluent Bit 046accf6 the destroy, the init and the final read in input_thread_instance_get_status are no longer admitted. (2) Soundness, not measured on a fixture: a wait whose condvar or mutex has no key is left out of Pairing, so a second mutex used that way is not seen. DISCHARGE: read what a wrapper's callers pass for the parameter it signals or waits on and count it under that key, leaving the rest unread, with controls and the 046accf6 pairs re-measured.",
+      "source": "docs/reports/condvar-retainer-paths/README.md"
+    },
+    {
+      "id": "CONDVAR-ENTRY-NAME-COLLISIONS",
+      "operation": "register",
+      "title": "Two spawned entries of one name share one exit reading",
+      "text": "Soundness, rule 10q, read from the code and not measured. Found by CONDVAR-RETAINER-PATHS. read_program_budgeted keeps one EntryExit per plain entry name and skips a second static entry of the same name in another file, so a descendant the second one never joins can read as joined from the first one's exit. The retention reading does not share this: it reads every definition of the name. DISCHARGE: merge the exits of every definition of a name (or key threads by census name), with a two-file control.",
+      "source": "docs/reports/condvar-retainer-paths/README.md"
+    },
+    {
+      "id": "LOOP-OWNER-PLUGIN-ROOT-PATHS",
+      "operation": "register",
+      "title": "HopTables::plugin_root is a relative prefix, so under the audit's absolute names no collector has a plugin directory",
+      "text": "Precision, rule 10p. Found by CONDVAR-RETAINER-PATHS. thread_entry_census and loop_owner_coro_plugin compare file names with `plugins/` by prefix. The sync pre-pass passes absolute names, so no registrant's coroutine flag is decided by its directory and the coroutine route is kept: sites stay unresolved. The one comparison whose silence is on the admitting side (copy_installation, a plugin function stored into an installed copy) is consulted only for a registrant with a directory, which an absolute name never gives. DISCHARGE: name files relative to the checkout (or match the root at a path component derived from the database, for relative, absolute and Windows spellings), and list every 10p site that moves.",
+      "source": "docs/reports/condvar-retainer-paths/README.md"
+    }
+  ]
+}

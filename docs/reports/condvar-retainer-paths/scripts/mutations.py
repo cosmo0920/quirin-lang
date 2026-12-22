@@ -1,5 +1,7 @@
-"""Remove each part of the fix in turn and run the condvar controls (from the worktree root)."""
+"""Remove each part of the fix in turn and run the condvar controls (from the worktree root).
+With arguments, only the mutations whose name contains one of them."""
 import subprocess
+import sys
 
 ENV = "/home/cosmo/Documents/GitHub/quirin-lang/private/toolchain/env.sh"
 G = "crates/qcore-c-gateway/src/condvar_census.rs"
@@ -30,6 +32,8 @@ MUTATIONS = [
      "        if false && reaching.contains(root)\n"),
     ("another thread's call of the destroy is ignored", A,
      "if !test_threads.contains(context.thread.as_str()) {", "if false && !test_threads.contains(context.thread.as_str()) {"),
+    ("an underived path to the destroy is ignored", A, "if let Some(why) = derived[target].unresolved.iter().next() {",
+     "if let Some(why) = derived[target].unresolved.iter().next().filter(|_| false) {"),
     ("an unkeyed signal is ignored", G, "if let Some(site) = unkeyed {", "if let Some(site) = unkeyed.filter(|_| false) {"),
     ("a loop that changes the threads is read as one iteration", G,
      "let repeats = self.repeats_a_thread_change(definition, stmt);", "let repeats: Option<String> = None;"),
@@ -39,6 +43,8 @@ MUTATIONS = [
     ("the condition does not run again", G, "if repeats.is_some()\n", "if false && repeats.is_some()\n"),
 ]
 for name, path, old, new in MUTATIONS:
+    if len(sys.argv) > 1 and not any(part in name for part in sys.argv[1:]):
+        continue
     with open(path, encoding="utf-8") as handle:
         source = handle.read()
     assert source.count(old) == 1, (name, source.count(old))
