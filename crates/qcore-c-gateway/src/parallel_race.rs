@@ -63,6 +63,25 @@ pub fn extract_unit_parallel_summaries(
 ) -> BTreeMap<String, ParallelFunctionSummary> {
     let (tokens, _) = tokenize_with_conditionals(source);
     let mut out = BTreeMap::new();
+    let mut file_callback_regs: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+
+    // Scan file-scope designated initializers (`.FIELD = FUNC`) for static
+    // plugin/vtable callback tables (e.g. `struct flb_input_plugin = { .cb_init = ... };`).
+    let mut scan = 0usize;
+    while scan + 3 < tokens.len() {
+        if tokens[scan].text == "."
+            && is_ident(&tokens[scan + 1].text)
+            && tokens[scan + 2].text == "="
+            && tokens.get(scan + 3).is_some_and(|t| is_ident(&t.text))
+            && tokens.get(scan + 4).is_none_or(|t| t.text != "(")
+        {
+            file_callback_regs
+                .entry(tokens[scan + 1].text.clone())
+                .or_default()
+                .insert(tokens[scan + 3].text.clone());
+        }
+        scan += 1;
+    }
 
     let mut idx = 0usize;
     while idx < tokens.len() {
@@ -107,6 +126,30 @@ pub fn extract_unit_parallel_summaries(
             continue;
         }
         idx += 1;
+    }
+
+    // Attach file-scope callback registrations to the first function summary in
+    // the unit (or a synthetic file-scope carrier if the unit has none).
+    if !file_callback_regs.is_empty() {
+        if let Some(first) = out.values_mut().next() {
+            for (field, funcs) in file_callback_regs {
+                first
+                    .callback_registrations
+                    .entry(field)
+                    .or_default()
+                    .extend(funcs);
+            }
+        } else {
+            out.insert(
+                format!("__file_scope__::{unit_path}"),
+                ParallelFunctionSummary {
+                    function: format!("__file_scope__::{unit_path}"),
+                    unit_path: unit_path.to_owned(),
+                    callback_registrations: file_callback_regs,
+                    ..Default::default()
+                },
+            );
+        }
     }
 
     out
@@ -573,6 +616,22 @@ fn scan_expr_tokens(
     state: &mut FlowState,
     summary: &mut ParallelFunctionSummary,
 ) {
+    // Track runtime member callback registrations: `x->FIELD = FUNC;` / `x.FIELD = FUNC;`
+    if let Some(eq_pos) = tokens.iter().position(|t| t.text == "=")
+        && tokens.get(eq_pos + 1).is_none_or(|t| t.text != "=")
+        && eq_pos >= 2
+        && is_ident(&tokens[eq_pos - 1].text)
+        && ((eq_pos >= 3 && tokens[eq_pos - 3].text == "-" && tokens[eq_pos - 2].text == ">")
+            || tokens[eq_pos - 2].text == ".")
+        && let Some(rhs_fn) = extract_simple_ident(&tokens[eq_pos + 1..])
+    {
+        summary
+            .callback_registrations
+            .entry(tokens[eq_pos - 1].text.clone())
+            .or_default()
+            .insert(rhs_fn);
+    }
+
     // Track simple parameter aliases: `[type *] lhs = [(cast)] rhs;`
     // and per-loop fresh heap allocations (`th_ins = flb_calloc(...)`).
     if let Some(eq_pos) = tokens.iter().position(|t| t.text == "=")
@@ -625,6 +684,7 @@ fn scan_expr_tokens(
             let is_primitive = contracts.spawn_of(callee).is_some()
                 || contracts.register_worker_of(callee).is_some()
                 || contracts.is_start_worker(callee)
+                || contracts.callback_register_of(callee).is_some()
                 || contracts.join_of(callee).is_some()
                 || contracts.lock_of(callee).is_some()
                 || contracts.unlock_of(callee).is_some()
@@ -634,11 +694,21 @@ fn scan_expr_tokens(
             let is_member_call = (i >= 2 && tokens[i - 2].text == "-" && tokens[i - 1].text == ">")
                 || (i >= 1 && tokens[i - 1].text == ".");
             if is_member_call {
-                summary.unmodeled_reasons.insert(format!(
-                    "indirect member callback call `{callee}` at line {call_line}"
-                ));
+                summary.callback_calls.push((callee.to_owned(), call_line));
             } else if !is_primitive {
                 summary.direct_calls.insert(callee.to_owned());
+            }
+
+            if let Some((field, func_idx)) = contracts.callback_register_of(callee) {
+                if let Some(target_fn) = args.get(func_idx).and_then(|a| extract_simple_ident(a)) {
+                    summary
+                        .callback_registrations
+                        .entry(field.to_owned())
+                        .or_default()
+                        .insert(target_fn);
+                }
+                i = close_paren + 1;
+                continue;
             }
 
             if let Some((entry_idx, arg_idx)) = contracts.register_worker_of(callee) {
@@ -684,6 +754,13 @@ fn scan_expr_tokens(
             }
 
             if let Some((entry_idx, arg_idx, tid_idx)) = contracts.spawn_of(callee) {
+                // Skip internal spawn wrapper implementations (e.g. `flb_tp_thread_start`,
+                // `flb_worker_create`, `mk_utils_worker_spawn`) which are already
+                // contracted at their caller boundary.
+                if contracts.is_start_worker(function) || contracts.spawn_of(function).is_some() {
+                    i = close_paren + 1;
+                    continue;
+                }
                 let entry_fn = args.get(entry_idx).and_then(|a| extract_simple_ident(a));
                 let arg_root = args.get(arg_idx).and_then(|a| extract_simple_ident(a));
                 let arg_is_indexed_slot = args
@@ -792,14 +869,14 @@ fn scan_expr_tokens(
             };
 
             if let Some((root, field, after)) = member {
-                // Member function-pointer call (`ctx->callback(...)`) -> fail-closed.
+                // Member function-pointer call (`ctx->callback(...)`) -> record for
+                // program-wide callback resolution (fail-closed if unresolved).
                 let is_addr_of = i > 0 && tokens[i - 1].text == "&";
                 let is_call = tokens.get(after).is_some_and(|t| t.text == "(");
                 if is_call {
-                    summary.unmodeled_reasons.insert(format!(
-                        "indirect member callback call `{field}` at line {}",
-                        tokens[i].line
-                    ));
+                    summary
+                        .callback_calls
+                        .push((field.to_owned(), tokens[i].line));
                 } else if !is_addr_of {
                     let is_write = is_write_context(tokens, i, after);
                     summary.accesses.push(FieldAccess {
@@ -1290,5 +1367,78 @@ int run_master(struct job *ctx) {
             "{:?}",
             report.diagnostics
         );
+    }
+
+    #[test]
+    fn registered_member_callback_is_resolved_and_checked() {
+        let contracts = contracts_with_worker(
+            r#"
+module contract;
+#import std.contract.parallel;
+
+extern fn worker_fn(ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel for #ctx;
+    quant #parallel guarded_by #ctx.count, #ctx.lock;
+};
+"#,
+        );
+        // Registered callback holds lock -> Safe.
+        let safe_src = r#"
+void safe_cb(struct job *ctx) {
+    pthread_mutex_lock(&ctx->lock);
+    ctx->count = 1;
+    pthread_mutex_unlock(&ctx->lock);
+}
+
+void *worker_fn(void *arg) {
+    struct job *ctx = arg;
+    ctx->cb_work(ctx);
+    return 0;
+}
+
+int run_master(struct job *ctx) {
+    pthread_t tid;
+    ctx->cb_work = safe_cb;
+    pthread_create(&tid, 0, worker_fn, ctx);
+    pthread_join(tid, 0);
+    return 0;
+}
+"#;
+        let ok = analyze_c_units_parallel(&[("cb_ok.c".into(), safe_src.into())], &contracts);
+        assert_eq!(ok.verdict, ParallelVerdict::Safe, "{:?}", ok.diagnostics);
+
+        // Registered callback writes guarded field without lock -> Unsafe!
+        let bad_src = r#"
+void racy_cb(struct job *ctx) {
+    ctx->count = 1;
+}
+
+void *worker_fn(void *arg) {
+    struct job *ctx = arg;
+    ctx->cb_work(ctx);
+    return 0;
+}
+
+int run_master(struct job *ctx) {
+    pthread_t tid;
+    ctx->cb_work = racy_cb;
+    pthread_create(&tid, 0, worker_fn, ctx);
+    pthread_join(tid, 0);
+    return 0;
+}
+"#;
+        let bad = analyze_c_units_parallel(&[("cb_bad.c".into(), bad_src.into())], &contracts);
+        assert_eq!(
+            bad.verdict,
+            ParallelVerdict::Unsafe,
+            "{:?}",
+            bad.diagnostics
+        );
+        assert!(bad.diagnostics.iter().any(|d| matches!(
+            d.kind,
+            ParallelDiagnosticKind::UnguardedAccess { ref field, .. } if field == "count"
+        )));
     }
 }

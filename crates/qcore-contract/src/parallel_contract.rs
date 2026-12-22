@@ -81,6 +81,13 @@ pub enum ParallelClause {
     /// `quant #parallel start_worker #POOL;` — starts previously registered
     /// workers in `#POOL`, establishing the happens-before spawn boundary.
     StartWorker { param: String, param_index: usize },
+    /// `quant #parallel callback_register FIELD, #FUNC;` — registers `#FUNC`
+    /// as a target for indirect member callback dispatches on `FIELD`.
+    CallbackRegister {
+        field: String,
+        func_param: String,
+        func_index: usize,
+    },
     /// `quant #parallel join #TID;`
     Join { param: String, param_index: usize },
     /// `quant #parallel lock #LOCK;`
@@ -191,6 +198,22 @@ impl ParallelContractTable {
             f.clauses
                 .iter()
                 .any(|c| matches!(c, ParallelClause::StartWorker { .. }))
+        })
+    }
+
+    /// Return `(field, func_index)` if `function` declares
+    /// `quant #parallel callback_register FIELD, #FUNC;`.
+    #[must_use]
+    pub fn callback_register_of(&self, function: &str) -> Option<(&str, usize)> {
+        self.functions.get(function)?.clauses.iter().find_map(|c| {
+            if let ParallelClause::CallbackRegister {
+                field, func_index, ..
+            } = c
+            {
+                Some((field.as_str(), *func_index))
+            } else {
+                None
+            }
         })
     }
 
@@ -472,6 +495,28 @@ fn parse_parallel_clause(
     }
 
     if let Some(arg) = rest
+        .strip_prefix("callback_register")
+        .filter(|r| r.starts_with(char::is_whitespace))
+    {
+        let Some((field_raw, func_raw)) = arg.split_once(',') else {
+            return Err(format!(
+                "expected `quant #parallel callback_register FIELD, #FUNC;`, found `{raw}`"
+            ));
+        };
+        let field = field_raw.trim();
+        if field.is_empty() || !field.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+            return Err(format!("invalid callback field `{field}` in `{raw}`"));
+        }
+        let func_param = strip_hash_ident(func_raw)?;
+        let func_index = param_index(func_param)?;
+        return Ok(ParallelClause::CallbackRegister {
+            field: field.to_owned(),
+            func_param: func_param.to_owned(),
+            func_index,
+        });
+    }
+
+    if let Some(arg) = rest
         .strip_prefix("start_worker")
         .filter(|r| r.starts_with(char::is_whitespace))
     {
@@ -668,6 +713,14 @@ contract {
         );
         assert!(table.is_start_worker("flb_tp_thread_start"));
         assert!(table.is_start_worker("flb_tp_thread_start_all"));
+        assert_eq!(
+            table.callback_register_of("mk_sched_worker_cb_add"),
+            Some(("cb_func", 1))
+        );
+        assert_eq!(
+            table.callback_register_of("mk_worker_callback"),
+            Some(("cb_func", 1))
+        );
         assert_eq!(
             table.spawn_of("mk_utils_worker_spawn"),
             Some((0, 1, Some(2)))

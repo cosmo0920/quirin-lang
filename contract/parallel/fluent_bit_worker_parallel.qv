@@ -77,3 +77,23 @@ contract {
     requires parallel_contract_v1;
     quant #parallel unlock #lock;
 };
+
+extern fn mk_sched_worker_cb_add(
+    server: ptr<mut, u8>,
+    cb_func: fnptr,
+    data: ptr<mut, u8>
+) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel callback_register cb_func, #cb_func;
+};
+
+extern fn mk_worker_callback(
+    ctx: ptr<mut, u8>,
+    cb_func: fnptr,
+    data: ptr<mut, u8>
+) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel callback_register cb_func, #cb_func;
+};
