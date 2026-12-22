@@ -121,7 +121,9 @@ fn current_cycle19_route_accepts_a_new_revision_and_replaces_old_checked_sidecar
         let output = command.output().unwrap();
         assert!(
             output.status.success(),
-            "{}",
+            "{:?}\nstdout:\n{}\nstderr:\n{}",
+            output.status,
+            String::from_utf8_lossy(&output.stdout),
             String::from_utf8_lossy(&output.stderr)
         );
     };

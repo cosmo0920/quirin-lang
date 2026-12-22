@@ -27,7 +27,8 @@ use qcore_c_gateway::legacy_c::{
     LegacyDiagnosticKind, LegacyFunctionScope, UnrestrictedLegacyResult, analyze_unrestricted_c11,
     check_legacy_safety_certificate,
 };
-use qcore_contract::contract_loader::load_resource_contract_sources;
+use qcore_contract::contract_loader::{check_source_assumptions, load_resource_contract_sources};
+use qcore_schemas::contract_revision::PinMismatchReason;
 
 #[path = "support/verdict_lock.rs"]
 mod verdict_lock;
@@ -314,6 +315,58 @@ fn a_wholly_safe_windows_unit_is_certified() {
     let mut other = certificate.clone();
     other.contracts = contracts.specialize_for_target("x86_64-pc-linux-gnu");
     assert!(check_legacy_safety_certificate(&other).is_err());
+}
+
+/// A declaration withheld for its pin stays withheld under every target. Its
+/// platform override never puts the name back in force, and the specialised
+/// environment still replays against its declared sources.
+#[test]
+fn a_withheld_declaration_stays_withheld_under_its_platform_override() {
+    let declaration = |scope: &str, ty: &str| {
+        format!(
+            "module contract;\n{scope}extern fn h_close(h: {ty}) -> i32\ncontract {{\n    \
+             requires resource_contract_v1;\n    ensures normal resource_borrowed(h);\n    \
+             ensures normal resource_return_none();\n}};\n\
+             {scope}extern fn h_poll(h: {ty}) -> i32\ncontract {{\n    \
+             requires resource_contract_v1;\n    ensures normal resource_borrowed(h);\n    \
+             ensures normal resource_return_none();\n}};\n"
+        )
+    };
+    let released = declaration("[[quant #platform Windows]]\n", "isize").replacen(
+        "resource_borrowed(h);",
+        "resource_released(h, valid);\n    ensures normal resource_kind(h, descriptor);",
+        1,
+    );
+    let mut contracts = load_resource_contract_sources(&BTreeMap::from([
+        ("fixture/close.qv".to_owned(), declaration("", "i32")),
+        ("fixture/win32/close.qv".to_owned(), released),
+    ]))
+    .unwrap();
+    let default = contracts.functions()["h_close"].clone();
+    contracts
+        .withhold_for_pin_mismatch(
+            "h_close",
+            "fixture/close.qv".into(),
+            PinMismatchReason::SourceChanged,
+            None,
+            "fixture".into(),
+        )
+        .unwrap();
+    for (triple, overridden) in [
+        ("x86_64-pc-windows-msvc", true),
+        ("x86_64-pc-linux-gnu", false),
+    ] {
+        let target = contracts.specialize_for_target(triple);
+        assert!(!target.functions().contains_key("h_close"), "{triple}");
+        assert_eq!(
+            target.pin_mismatch()["h_close"].contract != default,
+            overridden,
+            "{triple}"
+        );
+        // The name not withheld is specialised as before.
+        assert!(target.functions().contains_key("h_poll"), "{triple}");
+        check_source_assumptions(&target).unwrap();
+    }
 }
 
 #[test]

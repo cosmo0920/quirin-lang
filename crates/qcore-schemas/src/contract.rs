@@ -1335,7 +1335,9 @@ impl ResourceContracts {
     /// Produce a target-specialized environment for `triple`: every function
     /// with a unique matching `[[quant #platform ...]]` override replaces its
     /// default entry; if more than one override matches the same target, the
-    /// function is removed fail-closed.
+    /// function is removed fail-closed. A name withheld from the function map
+    /// stays withheld: an override replaces only an entry in force, or the
+    /// contract its pin-mismatch record holds back.
     #[must_use]
     pub fn specialize_for_target(&self, triple: &str) -> Self {
         let mut copy = self.clone();
@@ -1347,7 +1349,11 @@ impl ResourceContracts {
                 .collect();
             match matching.as_slice() {
                 [only] => {
-                    copy.functions.insert(name.clone(), only.contract.clone());
+                    if let Some(entry) = copy.functions.get_mut(name) {
+                        entry.clone_from(&only.contract);
+                    } else if let Some(withheld) = copy.pin_mismatch.get_mut(name) {
+                        withheld.contract.clone_from(&only.contract);
+                    }
                 }
                 [] => {}
                 _ => {
