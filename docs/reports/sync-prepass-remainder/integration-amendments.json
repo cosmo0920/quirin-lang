@@ -2,7 +2,7 @@
   "schema": "quirin-amendments/2",
   "card": "SYNC-PREPASS-REMAINDER",
   "base": "9cf85bf70",
-  "measured_tip": "bad5b8707",
+  "measured_tip": "45d7499fd",
   "profiles": [],
   "increment_paragraph": "**SYNC-PREPASS-REMAINDER** (base `9cf85bf70`, discharges `SYNC-PREPASS-WALL-TIME`; rule 10q amended; [report](../../reports/sync-prepass-remainder/README.md)). The sync pre-pass takes 24.2 s; its step and path budgets could settle a site. A cut test root marked only the states it kept, so a release that only a dropped or skipped state reaches had no reading from that root and another root's checked join admitted it. `C5::close_run` now leaves every release and lifecycle call a cut root can reach unresolved, and those under a callee the run does not enter; cut entry runs and clause checks are unresolved too. On the full Fluent Bit `1a9b0d532` database 367 of 569 test roots and 3 spawned entries are cut, 260 releases gain an unresolved row, and no site decision or admitted pair moves. `QCore.CondvarJoin.a_cut_reading_admits_only_what_the_complete_reading_admits`, bound by decision vectors. A complete reading of the full database did not finish under the limits, so identity with it is not claimed. The pre-pass alone peaks at 998,592 KiB; two lifecycle-only paths without a bound are capped; the run says how many roots and entries hit a budget. Registers `CONDVAR-RETAINER-PATHS`, `CONDVAR-PATH-LOOP-ITERATIONS` and `CONDVAR-PATH-BUDGET-CUT-ROOTS`.",
   "status_edits": [],

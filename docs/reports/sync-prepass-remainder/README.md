@@ -49,7 +49,7 @@ read `Discharged` where the complete reading refuses.
 - `crates/qcore-audit`: `SyncPrepass::path_cuts`, a progress note, a line on the
   verbose console, the `sync_prepass_run` example.
 - `proof/QCore/CondvarJoin.lean`, section `Budgets`; six theorems audited in
-  `AuditCondvarJoin.lean`, and the generated vector theorem.
+  `AuditCondvarJoin.lean`, and the two generated vector theorems.
 
 ## Which runs are cut
 
