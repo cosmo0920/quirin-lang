@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/sync-prepass (USER DECISION 2026-12-22: \"land the SYNC-PREPASS card after the push\"): merges SYNC-PREPASS-REMAINDER 4e8df3fb8 (rule 10q amended: a path run a step or state budget cut leaves every release and lifecycle call its root reaches unresolved, so a cut reading admits nothing the complete one refuses; QCore.CondvarJoin section Budgets; budget exhaustion is noted in a run) onto main 93368e069, with its integration amendments (SYNC-PREPASS-WALL-TIME retired; CONDVAR-RETAINER-PATHS, CONDVAR-PATH-LOOP-ITERATIONS and CONDVAR-PATH-BUDGET-CUT-ROOTS registered; 1,145 -> 1,147 follow-ups). No conflicts. Full landing gate on 2e342f495 via scripts/gate_scope.py --base origin/main --full --landing through private/toolchain/env.sh (raw record private/gate-sync-prepass/gate/gate.json, exit 0, 8 steps, clean tree): Rust 834 units / 880 summaries, 11915 passed, 0 failed, 27 ignored; Lean 716 audits; Python 938 tests, 0 failed; fmt, Clippy, submodules and both reevaluation examples exit 0. No providers/ path changed against main, so the provider figure (237 passed, 1 ignored) is carried from the full gate of 33493c66a, main's CI-fix tip before 93368e069 (private/gate-ci-fix-2). Clippy also exits 0 with Rust 1.100.0 for Linux and x86_64-pc-windows-msvc (run before the last merge of main). The full audit was not rerun, so that no report byte moves is expected from the card's site-by-site comparison, not measured. Pinned-route parity (quirin-audit measure --declared) was not run.",
+  "workspace_tests": 11915,
+  "provider_tests": 237,
+  "python_evidence_validator_tests": 938,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate on 2e342f495 (base 93368e069): 8 steps exit 0; Rust 11915 passed, 0 failed, 27 ignored; Lean 716 audits; Python 938 tests; providers carried",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 716
+}
