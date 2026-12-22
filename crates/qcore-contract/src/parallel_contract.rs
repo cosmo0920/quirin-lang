@@ -70,6 +70,17 @@ pub enum ParallelClause {
         thread_id_param: Option<String>,
         thread_id_index: Option<usize>,
     },
+    /// `quant #parallel register_worker #ENTRY(#ARG);` — registers a worker
+    /// entry in a thread pool without starting it yet (starts at `start_worker`).
+    RegisterWorker {
+        entry_param: String,
+        entry_index: usize,
+        arg_param: String,
+        arg_index: usize,
+    },
+    /// `quant #parallel start_worker #POOL;` — starts previously registered
+    /// workers in `#POOL`, establishing the happens-before spawn boundary.
+    StartWorker { param: String, param_index: usize },
     /// `quant #parallel join #TID;`
     Join { param: String, param_index: usize },
     /// `quant #parallel lock #LOCK;`
@@ -152,6 +163,34 @@ impl ParallelContractTable {
             } else {
                 None
             }
+        })
+    }
+
+    /// Return the deferred worker-registration role `(entry_index, arg_index)`
+    /// for `function`, if declared.
+    #[must_use]
+    pub fn register_worker_of(&self, function: &str) -> Option<(usize, usize)> {
+        self.functions.get(function)?.clauses.iter().find_map(|c| {
+            if let ParallelClause::RegisterWorker {
+                entry_index,
+                arg_index,
+                ..
+            } = c
+            {
+                Some((*entry_index, *arg_index))
+            } else {
+                None
+            }
+        })
+    }
+
+    /// Return true if `function` declares `quant #parallel start_worker #POOL;`.
+    #[must_use]
+    pub fn is_start_worker(&self, function: &str) -> bool {
+        self.functions.get(function).is_some_and(|f| {
+            f.clauses
+                .iter()
+                .any(|c| matches!(c, ParallelClause::StartWorker { .. }))
         })
     }
 
@@ -433,6 +472,44 @@ fn parse_parallel_clause(
     }
 
     if let Some(arg) = rest
+        .strip_prefix("start_worker")
+        .filter(|r| r.starts_with(char::is_whitespace))
+    {
+        let param = strip_hash_ident(arg)?;
+        let idx = param_index(param)?;
+        return Ok(ParallelClause::StartWorker {
+            param: param.to_owned(),
+            param_index: idx,
+        });
+    }
+
+    if let Some(arg) = rest
+        .strip_prefix("register_worker")
+        .filter(|r| r.starts_with(char::is_whitespace))
+    {
+        let Some((entry_raw, inside)) = arg.trim().split_once('(') else {
+            return Err(format!(
+                "expected `quant #parallel register_worker #ENTRY(#ARG);`, found `{raw}`"
+            ));
+        };
+        let Some(arg_raw) = inside.strip_suffix(')') else {
+            return Err(format!(
+                "expected closing `)` in `quant #parallel register_worker`, found `{raw}`"
+            ));
+        };
+        let entry_param = strip_hash_ident(entry_raw)?;
+        let arg_param = strip_hash_ident(arg_raw)?;
+        let entry_index = param_index(entry_param)?;
+        let arg_index = param_index(arg_param)?;
+        return Ok(ParallelClause::RegisterWorker {
+            entry_param: entry_param.to_owned(),
+            entry_index,
+            arg_param: arg_param.to_owned(),
+            arg_index,
+        });
+    }
+
+    if let Some(arg) = rest
         .strip_prefix("spawn")
         .filter(|r| r.starts_with(char::is_whitespace))
     {
@@ -585,7 +662,12 @@ contract {
         assert_eq!(table.lock_of("pthread_mutex_lock"), Some(0));
         assert_eq!(table.unlock_of("pthread_mutex_unlock"), Some(0));
         assert_eq!(table.spawn_of("flb_worker_create"), Some((0, 1, Some(2))));
-        assert_eq!(table.spawn_of("flb_tp_thread_create"), Some((1, 2, None)));
+        assert_eq!(
+            table.register_worker_of("flb_tp_thread_create"),
+            Some((1, 2))
+        );
+        assert!(table.is_start_worker("flb_tp_thread_start"));
+        assert!(table.is_start_worker("flb_tp_thread_start_all"));
         assert_eq!(
             table.spawn_of("mk_utils_worker_spawn"),
             Some((0, 1, Some(2)))

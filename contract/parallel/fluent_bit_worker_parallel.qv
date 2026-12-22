@@ -39,8 +39,20 @@ extern fn flb_tp_thread_create(
 ) -> ptr<mut, u8>
 contract {
     requires parallel_contract_v1;
-    quant #parallel spawn #func(#arg);
+    quant #parallel register_worker #func(#arg);
     quant #parallel for #arg;
+};
+
+extern fn flb_tp_thread_start(tp: ptr<mut, u8>, th: ptr<mut, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel start_worker #tp;
+};
+
+extern fn flb_tp_thread_start_all(tp: ptr<mut, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel start_worker #tp;
 };
 
 extern fn mk_utils_worker_spawn(

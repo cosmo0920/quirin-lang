@@ -188,12 +188,19 @@ struct FlowState {
     spawned_roots: BTreeMap<String, Option<String>>,
     /// Thread IDs guaranteed joined on every path reaching this point.
     checked_joined: BTreeSet<String>,
+    /// Roots registered via `register_worker` (e.g. `flb_tp_thread_create`)
+    /// that do not become concurrently live until `start_worker` runs.
+    deferred_roots: BTreeSet<String>,
     /// Formal parameters and locals directly aliased from them (`ctx = arg;`).
     param_aliases: BTreeSet<String>,
     /// Most recent spawn result variable -> spawned `arg_root`, so a
     /// spawn-failure check (`if (!th)` / `if (ret != 0)` / `if (ret < 0)`)
     /// clears `arg_root` on the failure branch.
     spawn_result_roots: BTreeMap<String, String>,
+    /// Locals freshly heap-allocated inside the current loop body
+    /// (`th_ins = flb_calloc(...)`), so each loop iteration passes a disjoint
+    /// per-worker object.
+    loop_fresh_allocs: BTreeSet<String>,
 }
 
 impl FlowState {
@@ -207,8 +214,12 @@ impl FlowState {
                 .entry(root.clone())
                 .or_insert_with(|| tid.clone());
         }
+        self.deferred_roots
+            .extend(other.deferred_roots.iter().cloned());
         self.param_aliases
             .extend(other.param_aliases.iter().cloned());
+        self.loop_fresh_allocs
+            .extend(other.loop_fresh_allocs.iter().cloned());
     }
 
     fn is_live_concurrent_root(&self, root: &str) -> bool {
@@ -226,6 +237,8 @@ impl FlowState {
     }
 }
 
+/// Walk a block of statements. Returns `true` if control unconditionally exits
+/// the block (`return`, `break`, `continue`, or `goto`).
 fn walk_block(
     tokens: &[Token],
     function: &str,
@@ -233,14 +246,14 @@ fn walk_block(
     in_loop: bool,
     state: &mut FlowState,
     summary: &mut ParallelFunctionSummary,
-) {
+) -> bool {
     let mut idx = 0usize;
     while idx < tokens.len() {
         let text = tokens[idx].text.as_str();
         match text {
             "{" => {
                 if let Some(close) = matching(tokens, idx, "{", "}") {
-                    walk_block(
+                    let exited = walk_block(
                         &tokens[idx + 1..close],
                         function,
                         contracts,
@@ -248,6 +261,9 @@ fn walk_block(
                         state,
                         summary,
                     );
+                    if exited {
+                        return true;
+                    }
                     idx = close + 1;
                     continue;
                 }
@@ -263,8 +279,9 @@ fn walk_block(
                         spawn_failure_root_in_condition(cond_tokens, &state.spawn_result_roots)
                     {
                         then_state.spawned_roots.remove(&failed_root);
+                        then_state.deferred_roots.remove(&failed_root);
                     }
-                    let next_after_then = walk_single_stmt(
+                    let (next_after_then, then_exited) = walk_single_stmt(
                         tokens,
                         close_cond + 1,
                         function,
@@ -278,7 +295,7 @@ fn walk_block(
                         .is_some_and(|t| t.text == "else")
                     {
                         let mut else_state = state.clone();
-                        let next_after_else = walk_single_stmt(
+                        let (next_after_else, else_exited) = walk_single_stmt(
                             tokens,
                             next_after_then + 1,
                             function,
@@ -287,11 +304,21 @@ fn walk_block(
                             &mut else_state,
                             summary,
                         );
-                        then_state.join_with(&else_state);
-                        *state = then_state;
+                        match (then_exited, else_exited) {
+                            (true, true) => return true,
+                            (true, false) => *state = else_state,
+                            (false, true) => *state = then_state,
+                            (false, false) => {
+                                then_state.join_with(&else_state);
+                                *state = then_state;
+                            }
+                        }
                         idx = next_after_else;
                     } else {
-                        state.join_with(&then_state);
+                        // Only join `then_state` if the `then` branch can fall through.
+                        if !then_exited {
+                            state.join_with(&then_state);
+                        }
                         idx = next_after_then;
                     }
                     continue;
@@ -310,7 +337,8 @@ fn walk_block(
                         summary,
                     );
                     let mut loop_state = state.clone();
-                    let next = walk_single_stmt(
+                    loop_state.loop_fresh_allocs.clear();
+                    let (next, _) = walk_single_stmt(
                         tokens,
                         close_cond + 1,
                         function,
@@ -334,20 +362,21 @@ fn walk_block(
 
         // Plain statement up to `;` (respecting parentheses).
         let stmt_end = find_stmt_end(tokens, idx);
-        scan_expr_tokens(
-            &tokens[idx..stmt_end],
-            function,
-            contracts,
-            in_loop,
-            state,
-            summary,
-        );
+        let stmt = &tokens[idx..stmt_end];
+        scan_expr_tokens(stmt, function, contracts, in_loop, state, summary);
+        if matches!(
+            stmt.first().map(|t| t.text.as_str()),
+            Some("return" | "break" | "continue" | "goto")
+        ) {
+            return true;
+        }
         idx = if stmt_end < tokens.len() && tokens[stmt_end].text == ";" {
             stmt_end + 1
         } else {
             stmt_end.max(idx + 1)
         };
     }
+    false
 }
 
 fn walk_single_stmt(
@@ -358,14 +387,14 @@ fn walk_single_stmt(
     in_loop: bool,
     state: &mut FlowState,
     summary: &mut ParallelFunctionSummary,
-) -> usize {
+) -> (usize, bool) {
     if start >= tokens.len() {
-        return start;
+        return (start, false);
     }
     if tokens[start].text == "{"
         && let Some(close) = matching(tokens, start, "{", "}")
     {
-        walk_block(
+        let exited = walk_block(
             &tokens[start + 1..close],
             function,
             contracts,
@@ -373,22 +402,21 @@ fn walk_single_stmt(
             state,
             summary,
         );
-        return close + 1;
+        return (close + 1, exited);
     }
     let end = find_stmt_end(tokens, start);
-    scan_expr_tokens(
-        &tokens[start..end],
-        function,
-        contracts,
-        in_loop,
-        state,
-        summary,
+    let stmt = &tokens[start..end];
+    scan_expr_tokens(stmt, function, contracts, in_loop, state, summary);
+    let exited = matches!(
+        stmt.first().map(|t| t.text.as_str()),
+        Some("return" | "break" | "continue" | "goto")
     );
-    if end < tokens.len() && tokens[end].text == ";" {
+    let next = if end < tokens.len() && tokens[end].text == ";" {
         end + 1
     } else {
         end.max(start + 1)
-    }
+    };
+    (next, exited)
 }
 
 fn find_stmt_end(tokens: &[Token], start: usize) -> usize {
@@ -415,14 +443,29 @@ fn scan_expr_tokens(
     summary: &mut ParallelFunctionSummary,
 ) {
     // Track simple parameter aliases: `[type *] lhs = [(cast)] rhs;`
+    // and per-loop fresh heap allocations (`th_ins = flb_calloc(...)`).
     if let Some(eq_pos) = tokens.iter().position(|t| t.text == "=")
         && tokens.get(eq_pos + 1).is_none_or(|t| t.text != "=")
         && eq_pos >= 1
         && is_ident(&tokens[eq_pos - 1].text)
-        && let Some(rhs_ident) = extract_simple_ident(&tokens[eq_pos + 1..])
-        && state.param_aliases.contains(&rhs_ident)
     {
-        state.param_aliases.insert(tokens[eq_pos - 1].text.clone());
+        let lhs = &tokens[eq_pos - 1].text;
+        let rhs = &tokens[eq_pos + 1..];
+        if let Some(rhs_ident) = extract_simple_ident(rhs)
+            && state.param_aliases.contains(&rhs_ident)
+        {
+            state.param_aliases.insert(lhs.clone());
+        }
+        if in_loop
+            && rhs.iter().any(|t| {
+                matches!(
+                    t.text.as_str(),
+                    "malloc" | "calloc" | "flb_malloc" | "flb_calloc"
+                )
+            })
+        {
+            state.loop_fresh_allocs.insert(lhs.clone());
+        }
     }
 
     let mut i = 0usize;
@@ -449,6 +492,8 @@ fn scan_expr_tokens(
             let args = split_call_args(&tokens[i + 2..close_paren]);
 
             let is_primitive = contracts.spawn_of(callee).is_some()
+                || contracts.register_worker_of(callee).is_some()
+                || contracts.is_start_worker(callee)
                 || contracts.join_of(callee).is_some()
                 || contracts.lock_of(callee).is_some()
                 || contracts.unlock_of(callee).is_some()
@@ -465,12 +510,57 @@ fn scan_expr_tokens(
                 summary.direct_calls.insert(callee.to_owned());
             }
 
+            if let Some((entry_idx, arg_idx)) = contracts.register_worker_of(callee) {
+                let entry_fn = args.get(entry_idx).and_then(|a| extract_simple_ident(a));
+                let arg_root = args.get(arg_idx).and_then(|a| extract_simple_ident(a));
+                let arg_is_indexed_slot = args
+                    .get(arg_idx)
+                    .is_some_and(|a| arg_has_array_subscript(a))
+                    || arg_root
+                        .as_ref()
+                        .is_some_and(|r| state.loop_fresh_allocs.contains(r));
+                if let (Some(entry_function), Some(arg_root)) = (entry_fn, arg_root) {
+                    state.deferred_roots.insert(arg_root.clone());
+                    if i >= 2 && tokens[i - 1].text == "=" && is_ident(&tokens[i - 2].text) {
+                        state
+                            .spawn_result_roots
+                            .insert(tokens[i - 2].text.clone(), arg_root.clone());
+                    }
+                    summary.spawns.push(SpawnSite {
+                        caller: function.to_owned(),
+                        line: call_line,
+                        entry_function,
+                        arg_root,
+                        thread_id: None,
+                        in_loop,
+                        arg_is_indexed_slot,
+                    });
+                } else {
+                    summary.unmodeled_reasons.insert(format!(
+                        "unreadable register_worker arguments to `{callee}` at line {call_line}"
+                    ));
+                }
+                i = close_paren + 1;
+                continue;
+            }
+
+            if contracts.is_start_worker(callee) {
+                for root in std::mem::take(&mut state.deferred_roots) {
+                    state.spawned_roots.insert(root, None);
+                }
+                i = close_paren + 1;
+                continue;
+            }
+
             if let Some((entry_idx, arg_idx, tid_idx)) = contracts.spawn_of(callee) {
                 let entry_fn = args.get(entry_idx).and_then(|a| extract_simple_ident(a));
                 let arg_root = args.get(arg_idx).and_then(|a| extract_simple_ident(a));
                 let arg_is_indexed_slot = args
                     .get(arg_idx)
-                    .is_some_and(|a| arg_has_array_subscript(a));
+                    .is_some_and(|a| arg_has_array_subscript(a))
+                    || arg_root
+                        .as_ref()
+                        .is_some_and(|r| state.loop_fresh_allocs.contains(r));
                 let tid = tid_idx
                     .and_then(|ti| args.get(ti))
                     .and_then(|a| extract_tid_key(a));
