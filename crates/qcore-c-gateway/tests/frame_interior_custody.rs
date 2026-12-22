@@ -326,3 +326,37 @@ fn borrowed_pointer_offset_with_scalar_deref_certifies_safe() {
     let func = &report["try_write"];
     assert_eq!(func.status, AnalysisStatus::Safe, "{:?}", func.diagnostics);
 }
+
+#[test]
+fn overwrite_out_buf_before_destroy_refuses_unknown_instead_of_double_release() {
+    let report = analyze(
+        "format_msgpack_retract",
+        "int format_msgpack_retract(struct log_event *ev, void **out_buf, size_t *out_size, void *replacement) {\n\
+             msgpack_packer mp_pck;\n\
+             msgpack_sbuffer mp_sbuf;\n\
+             sbuf_init(&mp_sbuf);\n\
+             packer_init(&mp_pck, &mp_sbuf, sbuf_write);\n\
+             pack_object(&mp_pck, *ev->body);\n\
+             *out_buf = mp_sbuf.data;\n\
+             *out_size = mp_sbuf.size;\n\
+             *out_buf = replacement;\n\
+             sbuf_destroy(&mp_sbuf);\n\
+             return 0;\n\
+         }\n",
+    );
+    let func = &report["format_msgpack_retract"];
+    assert_eq!(
+        func.status,
+        AnalysisStatus::Unknown,
+        "{:?}",
+        func.diagnostics
+    );
+    assert!(
+        !func
+            .diagnostics
+            .iter()
+            .any(|d| matches!(d.kind, LegacyDiagnosticKind::DoubleRelease { .. })),
+        "{:?}",
+        func.diagnostics
+    );
+}

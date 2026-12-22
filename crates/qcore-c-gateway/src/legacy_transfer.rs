@@ -370,6 +370,17 @@ pub(super) struct AbstractState {
     /// union; skipped by `report_interior_exit` so an `Unknown` refusal is not
     /// promoted into a false-positive `Leak` (`Unsafe`).
     pub(super) unresolved_interior: BTreeSet<(String, String)>,
+    /// Destination place (e.g. `"*out_buf"`) that received a `FrameInteriorMoveOut`
+    /// for each `(container, member)`. When a subsequent statement overwrites or
+    /// passes that destination to a refused call, the key is added to
+    /// `unresolved_interior` so a later `destroy` does not falsely accuse
+    /// `DoubleRelease`. Joined by union (keeps destination on any path).
+    pub(super) moved_out_dest: BTreeMap<(String, String), String>,
+    /// Frame-interior `(container, member)` entries whose `MovedOut`
+    /// destination was subsequently overwritten or handed to a refused call.
+    /// Checked by `apply_interior_release` to avoid false `DoubleRelease`
+    /// while preserving real `DoubleRelease` when the destination is untouched.
+    pub(super) retracted_interior: BTreeSet<(String, String)>,
     /// Non-address-taken, non-volatile automatic scalar variables currently
     /// known to hold a non-zero constant (e.g. `log_key_found = FLB_TRUE;`).
     /// Joined by intersection.
@@ -646,6 +657,13 @@ impl AbstractState {
         }
         self.unresolved_interior
             .extend(incoming.unresolved_interior.iter().cloned());
+        for (key, dest) in &incoming.moved_out_dest {
+            self.moved_out_dest
+                .entry(key.clone())
+                .or_insert_with(|| dest.clone());
+        }
+        self.retracted_interior
+            .extend(incoming.retracted_interior.iter().cloned());
         self.nonzero_scalars
             .retain(|flag| incoming.nonzero_scalars.contains(flag));
         for (&site, flags) in &mut self.site_nonzero_flags {
@@ -5884,7 +5902,10 @@ pub(super) fn transfer_base(
             let key = (container.clone(), member.clone());
             match state.interior_limited.get(&key).copied() {
                 Some(InteriorState::Inactive | InteriorState::Live { .. }) => {
-                    state.interior_limited.insert(key, InteriorState::MovedOut);
+                    state
+                        .interior_limited
+                        .insert(key.clone(), InteriorState::MovedOut);
+                    state.moved_out_dest.insert(key, destination.clone());
                     if is_indirect_place(destination)
                         && !context.sanctioned.contains(destination.as_str())
                     {
@@ -5934,6 +5955,45 @@ pub(super) fn transfer_base(
         }
         LegacyInstruction::SelfInitCall { .. } | LegacyInstruction::TrackedSelfInit { .. } => {
             unreachable!("checked initializer calls are transferred by dispatch")
+        }
+    }
+    // If a moved-out frame-interior destination (e.g. `*out_buf` from
+    // `*out_buf = tmp_sbuf.data;`) is overwritten by a later statement (e.g.
+    // `*out_buf = dec_out_buf;`) or passed to a refused call (e.g.
+    // `merge_record_and_extra_keys(..., out_buf, ...)`), retract the
+    // `MovedOut` accusation into `unresolved_interior` so a subsequent
+    // `msgpack_sbuffer_destroy(&tmp_sbuf)` stays fail-closed `Unknown`
+    // rather than falsely accusing `DoubleRelease`.
+    if !state.moved_out_dest.is_empty()
+        && !matches!(node.instruction, LegacyInstruction::InteriorMoveOut { .. })
+    {
+        let overwritten_dest: Option<&str> = match &node.instruction {
+            LegacyInstruction::Alias { destination, .. }
+            | LegacyInstruction::Acquire { destination, .. }
+            | LegacyInstruction::Clear { destination }
+            | LegacyInstruction::OpaqueValue { destination, .. } => Some(destination.as_str()),
+            LegacyInstruction::ContractCall { destination, .. } => destination.as_deref(),
+            _ => None,
+        };
+        let refused_line_reads = if matches!(node.instruction, LegacyInstruction::Unknown { .. }) {
+            context.publications.line_reads.get(&node.line)
+        } else {
+            None
+        };
+        let retracted: Vec<(String, String)> = state
+            .moved_out_dest
+            .iter()
+            .filter_map(|(key, dest)| {
+                let base = dest.strip_prefix('*').unwrap_or(dest.as_str());
+                let touched = overwritten_dest == Some(dest.as_str())
+                    || refused_line_reads.is_some_and(|lr| {
+                        lr.statement.contains_key(base) || lr.condition.contains_key(base)
+                    });
+                touched.then(|| key.clone())
+            })
+            .collect();
+        for key in retracted {
+            state.retracted_interior.insert(key);
         }
     }
     // O04-B09B10: a custody-taking member read handed the linked child to the
@@ -8144,6 +8204,11 @@ fn apply_interior_release(
     diagnostics: &mut BTreeSet<LegacyDiagnostic>,
 ) {
     let key = (container.to_owned(), member.to_owned());
+    if state.retracted_interior.contains(&key) {
+        state.interior_limited.insert(key, InteriorState::Inactive);
+        state.unmodeled = true;
+        return;
+    }
     let next = match state.interior_limited.get(&key).copied() {
         None | Some(InteriorState::Inactive | InteriorState::Live { .. }) => {
             InteriorState::Inactive

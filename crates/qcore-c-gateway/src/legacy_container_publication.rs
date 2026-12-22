@@ -1079,6 +1079,24 @@ fn apply_with(
                         state,
                         diagnostics,
                     );
+                    // If this function *may* have published `name` on some path
+                    // (`published_may`) and just attempted an unlink that was
+                    // refused above, mark the binding `unknown` so a following
+                    // `free(name)` refuses fail-closed (`UnknownAlias`) rather
+                    // than falsely accusing `ReleaseAfterEscape` (`Unsafe`).
+                    if let Some(name) = name
+                        && let Some(pointer) = state.pointers.get(name)
+                        && pointer.targets.iter().any(|site| {
+                            state.published_may.contains(site)
+                                && state
+                                    .resources
+                                    .get(site)
+                                    .is_some_and(|status| status & ESCAPED != 0)
+                        })
+                        && let Some(pointer) = state.pointers.get_mut(name)
+                    {
+                        pointer.unknown = true;
+                    }
                 }
             }
         }
