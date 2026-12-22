@@ -2,7 +2,7 @@
   "schema": "quirin-amendments/2",
   "card": "CONDVAR-RETAINER-PATHS",
   "base": "2e342f495",
-  "measured_tip": "213590dc3",
+  "measured_tip": "1416da1f3",
   "profiles": [],
   "increment_paragraph": "**CONDVAR-RETAINER-PATHS** (base `2e342f495`, discharges `CONDVAR-RETAINER-PATHS` and `CONDVAR-PATH-LOOP-ITERATIONS`; rule 10q amended; [report](../../reports/condvar-retainer-paths/README.md)). The condvar census chose the threads a release concerns from two relative Fluent Bit paths, while the sync pre-pass names files absolutely, so in an audit no thread counted and a `pthread_cond_destroy` with its thread running became a run fact. The path table is gone: every live thread and descendant counts unless its code is derived to name nothing but its own locals. Four other places that went quiet on an unmatched name now leave the site open (a spawner reached by an underived path, a destroy some root or thread reaches unread, a signal whose condvar has no key), and a loop that starts or joins a thread settles no release. On the full Fluent Bit `1a9b0d532` database no site decision, admitted pair or run fact moves; 21 release rows go from unresolved to not discharged. On `046accf6` three admitted pairs of `input_thread_instance_get_status` are withdrawn, because two library wrappers signal a condvar the census cannot name. `QCore.CondvarJoin`, sections `Retention` and `Loops`, bound by 32 decision vectors. Registers `CONDVAR-PATH-UNSEEN-THREADS`, `CONDVAR-PATH-STALE-CONSTANTS`, `CONDVAR-UNKEYED-OBJECTS`, `CONDVAR-ENTRY-NAME-COLLISIONS` and `LOOP-OWNER-PLUGIN-ROOT-PATHS`.",
   "status_edits": [],

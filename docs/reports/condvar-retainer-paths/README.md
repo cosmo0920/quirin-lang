@@ -1,6 +1,6 @@
 # CONDVAR-RETAINER-PATHS: every live thread counts unless it cannot use the storage
 
-Base `2e342f495`, measured tip `213590dc3`. Gateway rule **10q** amended.
+Base `2e342f495`, measured tip `1416da1f3`. Gateway rule **10q** amended.
 Retires `CONDVAR-RETAINER-PATHS` and `CONDVAR-PATH-LOOP-ITERATIONS`.
 
 - **Fluent Bit `1a9b0d532`, 1,421 entries:** no site decision, admitted pair or
@@ -128,7 +128,7 @@ what a body names, and the finding of calls that start or join a thread.
 
 ## Controls
 
-`tests/condvar_path_budgets/retention.rs`: 16 ways a thread stops being
+`tests/condvar_path_budgets/retention.rs`: 17 ways a thread stops being
 confined, each one edit from the admitted control; two definitions of one
 name; descendants; roots without a reading; unkeyed signals; eight loops.
 [`scripts/mutations.py`](scripts/mutations.py) makes 20 changes,
