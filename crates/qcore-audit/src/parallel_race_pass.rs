@@ -19,7 +19,10 @@
 //!    `quirin-audit prepare --run`, OR
 //! 2. Any loaded contract module carries `#import std.contract.parallel;`.
 
+use std::collections::BTreeMap;
 use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 
 use qcore_c_gateway::parallel_race::{
     ParallelAuditReport, ParallelDiagnosticKind, ParallelVerdict, analyze_c_units_parallel,
@@ -30,6 +33,9 @@ use qcore_contract::parallel_contract::{
 use qcore_schemas::contract::ResourceContracts;
 
 use crate::compile_db::CompileEntry;
+
+/// Usage string for `quirin-audit parallel-races`.
+pub const USAGE: &str = "quirin-audit parallel-races (--source-dir DIR | --compile-database FILE) [--contracts FILE.qv ...] [--verbose]";
 
 /// Resolve the active [`ParallelContractTable`] when enabled either by
 /// `--parallel-races` (`explicit_flag`) or by `#import std.contract.parallel;`
@@ -124,6 +130,147 @@ pub fn unsafe_count(report: &ParallelAuditReport) -> usize {
         .iter()
         .filter(|d| d.verdict == ParallelVerdict::Unsafe)
         .count()
+}
+
+fn collect_c_files_recursive(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
+    let entries = fs::read_dir(dir)
+        .map_err(|err| format!("parallel-races: failed to read `{}`: {err}", dir.display()))?;
+    for entry in entries {
+        let entry = entry.map_err(|err| format!("parallel-races: dir entry error: {err}"))?;
+        let path = entry.path();
+        if path.is_dir() {
+            collect_c_files_recursive(&path, out)?;
+        } else if path.extension().and_then(|e| e.to_str()) == Some("c") {
+            out.push(path);
+        }
+    }
+    Ok(())
+}
+
+/// Standalone `quirin-audit parallel-races` entry point.
+#[must_use]
+pub fn main(arguments: Vec<String>) -> ExitCode {
+    let mut source_dir: Option<PathBuf> = None;
+    let mut compile_db: Option<PathBuf> = None;
+    let mut contract_files: Vec<PathBuf> = Vec::new();
+    let mut verbose = false;
+    let mut i = 0usize;
+    while i < arguments.len() {
+        match arguments[i].as_str() {
+            "--source-dir" => {
+                let Some(val) = arguments.get(i + 1) else {
+                    eprintln!("--source-dir requires a directory\nusage: {USAGE}");
+                    return ExitCode::FAILURE;
+                };
+                source_dir = Some(PathBuf::from(val));
+                i += 2;
+            }
+            "--compile-database" => {
+                let Some(val) = arguments.get(i + 1) else {
+                    eprintln!("--compile-database requires a file\nusage: {USAGE}");
+                    return ExitCode::FAILURE;
+                };
+                compile_db = Some(PathBuf::from(val));
+                i += 2;
+            }
+            "--contracts" => {
+                let Some(val) = arguments.get(i + 1) else {
+                    eprintln!("--contracts requires a .qv file\nusage: {USAGE}");
+                    return ExitCode::FAILURE;
+                };
+                contract_files.push(PathBuf::from(val));
+                i += 2;
+            }
+            "--verbose" | "-v" => {
+                verbose = true;
+                i += 1;
+            }
+            other => {
+                eprintln!("unknown argument `{other}`\nusage: {USAGE}");
+                return ExitCode::FAILURE;
+            }
+        }
+    }
+    if source_dir.is_none() && compile_db.is_none() {
+        eprintln!("expected --source-dir DIR or --compile-database FILE\nusage: {USAGE}");
+        return ExitCode::FAILURE;
+    }
+
+    let mut table = match builtin_parallel_contracts() {
+        Ok(t) => t,
+        Err(err) => {
+            eprintln!("parallel-races: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+    if !contract_files.is_empty() {
+        let mut extra_sources = BTreeMap::new();
+        for path in &contract_files {
+            match fs::read_to_string(path) {
+                Ok(src) => {
+                    extra_sources.insert(path.display().to_string(), src);
+                }
+                Err(err) => {
+                    eprintln!("parallel-races: failed to read `{}`: {err}", path.display());
+                    return ExitCode::FAILURE;
+                }
+            }
+        }
+        match load_parallel_contracts(&extra_sources).and_then(|t| table.extend(t)) {
+            Ok(()) => {}
+            Err(err) => {
+                eprintln!("parallel-races: {err}");
+                return ExitCode::FAILURE;
+            }
+        }
+    }
+
+    let mut files: Vec<PathBuf> = Vec::new();
+    if let Some(dir) = &source_dir
+        && let Err(err) = collect_c_files_recursive(dir, &mut files)
+    {
+        eprintln!("{err}");
+        return ExitCode::FAILURE;
+    }
+    if let Some(db) = &compile_db {
+        let db_text = match fs::read_to_string(db) {
+            Ok(text) => text,
+            Err(err) => {
+                eprintln!("parallel-races: failed to read `{}`: {err}", db.display());
+                return ExitCode::FAILURE;
+            }
+        };
+        match crate::compile_db::compile_entries(&db_text) {
+            Ok(entries) => {
+                for entry in entries {
+                    files.push(entry.file);
+                }
+            }
+            Err(err) => {
+                eprintln!("parallel-races: {err}");
+                return ExitCode::FAILURE;
+            }
+        }
+    }
+    files.sort();
+    files.dedup();
+
+    let entries: Vec<CompileEntry> = files
+        .into_iter()
+        .map(|file| CompileEntry {
+            directory: PathBuf::new(),
+            file,
+            command: String::new(),
+        })
+        .collect();
+    match run_for_entries(&entries, &table, verbose) {
+        Ok(report) if unsafe_count(&report) == 0 => ExitCode::SUCCESS,
+        Ok(_) => ExitCode::FAILURE,
+        Err(err) => {
+            eprintln!("{err}");
+            ExitCode::FAILURE
+        }
+    }
 }
 
 #[cfg(test)]

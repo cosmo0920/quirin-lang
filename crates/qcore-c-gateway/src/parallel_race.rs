@@ -80,10 +80,13 @@ pub fn extract_unit_parallel_summaries(
             let mut summary = ParallelFunctionSummary {
                 function: func_name.clone(),
                 unit_path: unit_path.to_owned(),
-                formal_params: params,
+                formal_params: params.clone(),
                 ..Default::default()
             };
-            let mut state = FlowState::default();
+            let mut state = FlowState {
+                param_aliases: params.into_iter().collect(),
+                ..Default::default()
+            };
             walk_block(body, &func_name, contracts, false, &mut state, &mut summary);
             out.insert(func_name, summary);
             idx = close_brace + 1;
@@ -185,6 +188,8 @@ struct FlowState {
     spawned_roots: BTreeMap<String, Option<String>>,
     /// Thread IDs guaranteed joined on every path reaching this point.
     checked_joined: BTreeSet<String>,
+    /// Formal parameters and locals directly aliased from them (`ctx = arg;`).
+    param_aliases: BTreeSet<String>,
 }
 
 impl FlowState {
@@ -198,6 +203,8 @@ impl FlowState {
                 .entry(root.clone())
                 .or_insert_with(|| tid.clone());
         }
+        self.param_aliases
+            .extend(other.param_aliases.iter().cloned());
     }
 
     fn is_live_concurrent_root(&self, root: &str) -> bool {
@@ -208,6 +215,10 @@ impl FlowState {
             Some(tid) => !self.checked_joined.contains(tid),
             None => true,
         }
+    }
+
+    fn is_shared_root(&self, root: &str) -> bool {
+        self.param_aliases.contains(root) || self.spawned_roots.contains_key(root)
     }
 }
 
@@ -400,6 +411,17 @@ fn scan_expr_tokens(
     state: &mut FlowState,
     summary: &mut ParallelFunctionSummary,
 ) {
+    // Track simple parameter aliases: `[type *] lhs = [(cast)] rhs;`
+    if let Some(eq_pos) = tokens.iter().position(|t| t.text == "=")
+        && tokens.get(eq_pos + 1).is_none_or(|t| t.text != "=")
+        && eq_pos >= 1
+        && is_ident(&tokens[eq_pos - 1].text)
+        && let Some(rhs_ident) = extract_simple_ident(&tokens[eq_pos + 1..])
+        && state.param_aliases.contains(&rhs_ident)
+    {
+        state.param_aliases.insert(tokens[eq_pos - 1].text.clone());
+    }
+
     let mut i = 0usize;
     while i < tokens.len() {
         // Indirect call via `(*fp)(...)` -> fail-closed unmodeled.
@@ -556,6 +578,7 @@ fn scan_expr_tokens(
                         },
                         must_held_locks: state.must_held_locks.clone(),
                         after_spawn_before_join: state.is_live_concurrent_root(root),
+                        is_shared_root: state.is_shared_root(root),
                     });
                 }
                 i = after;
@@ -631,10 +654,20 @@ fn extract_simple_ident(arg: &[Token]) -> Option<String> {
     if slice.len() == 1 && is_ident(&slice[0].text) {
         return Some(slice[0].text.clone());
     }
+    // Support `&base->field` and `&base->field[idx]` (e.g. `&runtime->workers[i]`).
+    if slice.len() >= 4
+        && is_ident(&slice[0].text)
+        && slice[1].text == "-"
+        && slice[2].text == ">"
+        && is_ident(&slice[3].text)
+    {
+        return Some(format!("{}.{}", slice[0].text, slice[3].text));
+    }
     None
 }
 
-/// Extract a thread-id key from `&tid`, `tid`, `&ctx->tid`, `ctx->tid`.
+/// Extract a thread-id key from `&tid`, `tid`, `&ctx->tid`, `ctx->tid`, or
+/// `&runtime->workers[i].thread`.
 fn extract_tid_key(arg: &[Token]) -> Option<String> {
     let mut slice = arg;
     while slice.first().is_some_and(|t| t.text == "&") {
@@ -657,6 +690,21 @@ fn extract_tid_key(arg: &[Token]) -> Option<String> {
         && is_ident(&slice[2].text)
     {
         return Some(format!("{}.{}", slice[0].text, slice[2].text));
+    }
+    // `&base->field[idx].member` -> `base.field.member`
+    if slice.len() >= 6
+        && is_ident(&slice[0].text)
+        && slice[1].text == "-"
+        && slice[2].text == ">"
+        && is_ident(&slice[3].text)
+        && let Some(dot_pos) = slice.iter().rposition(|t| t.text == ".")
+        && let Some(member) = slice.get(dot_pos + 1)
+        && is_ident(&member.text)
+    {
+        return Some(format!(
+            "{}.{}.{}",
+            slice[0].text, slice[3].text, member.text
+        ));
     }
     None
 }

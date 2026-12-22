@@ -585,6 +585,11 @@ contract {
         assert_eq!(table.lock_of("pthread_mutex_lock"), Some(0));
         assert_eq!(table.unlock_of("pthread_mutex_unlock"), Some(0));
         assert_eq!(table.spawn_of("flb_worker_create"), Some((0, 1, Some(2))));
+        assert_eq!(table.spawn_of("flb_tp_thread_create"), Some((1, 2, None)));
+        assert_eq!(
+            table.spawn_of("mk_utils_worker_spawn"),
+            Some((0, 1, Some(2)))
+        );
         assert_eq!(table.lock_of("flb_lock_acquire"), Some(0));
         assert_eq!(table.unlock_of("flb_lock_release"), Some(0));
     }

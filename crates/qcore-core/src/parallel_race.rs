@@ -67,6 +67,9 @@ pub struct FieldAccess {
     /// True if this access occurs after a spawn of `root` on the master thread
     /// and before a checked join of that spawned worker.
     pub after_spawn_before_join: bool,
+    /// True if `root` is a formal parameter (or alias of one) or a spawned
+    /// shared argument root (as opposed to an unrelated local variable).
+    pub is_shared_root: bool,
 }
 
 /// One thread-spawn site (`pthread_create`, `flb_worker_create`, etc.).
@@ -255,38 +258,47 @@ pub fn check_parallel_program(
     let mut checked_functions = BTreeSet::new();
 
     for (func, entries) in &worker_reachable {
-        checked_functions.insert(func.clone());
+        let is_worker_entry = worker_entries.contains(func);
         let Some(summary) = summaries.get(func) else {
-            verdict = verdict.join(ParallelVerdict::Unknown);
-            diagnostics.push(ParallelDiagnostic {
-                function: func.clone(),
-                unit_path: String::new(),
-                line: 0,
-                verdict: ParallelVerdict::Unknown,
-                kind: ParallelDiagnosticKind::Unmodeled {
-                    reason: format!(
-                        "spawned worker entry `{func}` has no body in the audited translation units"
-                    ),
-                },
-            });
+            if is_worker_entry {
+                checked_functions.insert(func.clone());
+                verdict = verdict.join(ParallelVerdict::Unknown);
+                diagnostics.push(ParallelDiagnostic {
+                    function: func.clone(),
+                    unit_path: String::new(),
+                    line: 0,
+                    verdict: ParallelVerdict::Unknown,
+                    kind: ParallelDiagnosticKind::Unmodeled {
+                        reason: format!(
+                            "spawned worker entry `{func}` has no body in the audited translation units"
+                        ),
+                    },
+                });
+            }
             continue;
         };
+        checked_functions.insert(func.clone());
 
-        for reason in &summary.unmodeled_reasons {
-            verdict = verdict.join(ParallelVerdict::Unknown);
-            diagnostics.push(ParallelDiagnostic {
-                function: summary.function.clone(),
-                unit_path: summary.unit_path.clone(),
-                line: 0,
-                verdict: ParallelVerdict::Unknown,
-                kind: ParallelDiagnosticKind::Unmodeled {
-                    reason: reason.clone(),
-                },
-            });
+        if is_worker_entry {
+            for reason in &summary.unmodeled_reasons {
+                verdict = verdict.join(ParallelVerdict::Unknown);
+                diagnostics.push(ParallelDiagnostic {
+                    function: summary.function.clone(),
+                    unit_path: summary.unit_path.clone(),
+                    line: 0,
+                    verdict: ParallelVerdict::Unknown,
+                    kind: ParallelDiagnosticKind::Unmodeled {
+                        reason: reason.clone(),
+                    },
+                });
+            }
         }
 
         let active = disciplines_for(func, Some(entries));
         for access in &summary.accesses {
+            if !access.is_shared_root {
+                continue;
+            }
             let mut covered_by_discipline = false;
             for disc in &active {
                 match disc {
@@ -330,7 +342,7 @@ pub fn check_parallel_program(
                     _ => {}
                 }
             }
-            if !covered_by_discipline {
+            if !covered_by_discipline && is_worker_entry {
                 worker_accesses_by_field
                     .entry(access.field.clone())
                     .or_default()
@@ -587,6 +599,7 @@ mod tests {
             kind: AccessKind::Write,
             must_held_locks: BTreeSet::from(["lock".into()]),
             after_spawn_before_join: false,
+            is_shared_root: true,
         });
 
         let disciplines = BTreeMap::from([(
