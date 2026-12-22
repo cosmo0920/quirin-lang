@@ -241,6 +241,14 @@ fn a_thread_that_is_not_confined_counts() {
             test.clone(),
         ),
         (
+            "untagged types",
+            edit(
+                "    (void) data;",
+                "    struct { int a; }; struct { int b; }; struct { int d; }; int c = 0; (void) data;",
+            ),
+            test.clone(),
+        ),
+        (
             "macro in a field's place",
             format!("#define done hook(shared)\n{confined}"),
             test.clone(),

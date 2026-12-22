@@ -221,6 +221,11 @@ impl Reader<'_> {
                         // `TYPE-WORDS DECLARATOR, … ;`
                         let mut cursor = index;
                         while TYPE_WORDS.contains(&tokens[cursor].text.as_str()) {
+                            if matches!(tokens[cursor].text.as_str(), "struct" | "union" | "enum")
+                                && !is_identifier(&tokens[cursor + 1].text)
+                            {
+                                return refuse(cursor, "an untagged type is not read".to_owned());
+                            }
                             cursor += if matches!(
                                 tokens[cursor].text.as_str(),
                                 "struct" | "union" | "enum"
