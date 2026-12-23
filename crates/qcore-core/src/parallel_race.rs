@@ -160,6 +160,9 @@ pub struct ParallelFunctionSummary {
     /// Function pointers stored into struct fields (`x->FIELD = fn;` or
     /// `.FIELD = fn`), mapped as `field_name -> { fn_name }`.
     pub callback_registrations: BTreeMap<String, BTreeSet<String>>,
+    /// Struct callback fields assigned from an explicitly contracted external
+    /// API symbol (e.g. `GetProcAddress(winmm, "timeBeginPeriod")`).
+    pub contracted_external_callbacks: BTreeSet<String>,
     pub accesses: Vec<FieldAccess>,
     pub releases: Vec<ReleaseSite>,
     pub unmodeled_reasons: BTreeSet<String>,
@@ -229,9 +232,12 @@ pub fn check_parallel_program(
     let mut verdict = ParallelVerdict::Safe;
 
     // 0. Aggregate program-wide member callback registrations (only keeping
-    //    targets whose function body exists in `summaries`).
+    //    targets whose function body exists in `summaries`), plus fields
+    //    explicitly bound to contracted external OS APIs.
     let mut callback_targets: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut contracted_callback_fields: BTreeSet<String> = BTreeSet::new();
     for summary in summaries.values() {
+        contracted_callback_fields.extend(summary.contracted_external_callbacks.iter().cloned());
         for (field, funcs) in &summary.callback_registrations {
             for target in funcs {
                 if summaries.contains_key(target) {
@@ -371,7 +377,9 @@ pub fn check_parallel_program(
                 });
             }
             for (field, line) in &summary.callback_calls {
-                if !callback_targets.contains_key(field) {
+                if !callback_targets.contains_key(field)
+                    && !contracted_callback_fields.contains(field)
+                {
                     verdict = verdict.join(ParallelVerdict::Unknown);
                     diagnostics.push(ParallelDiagnostic {
                         function: summary.function.clone(),

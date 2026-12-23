@@ -169,3 +169,102 @@ contract {
         async_signal_unsafe;
     };
 };
+
+// Fluent Bit / Monkey async-signal-safe macros and lock-free list helpers.
+extern fn FLB_TLS_GET(key: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_safe;
+    };
+};
+
+extern fn flb_print_signal(sig: i32) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_safe;
+    };
+};
+
+extern fn cio_print_signal(sig: i32) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_safe;
+    };
+};
+
+extern fn mk_list_del(head: ptr<mut, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_safe;
+    };
+};
+
+extern fn mk_list_foreach_safe(curr: ptr<mut, u8>, tmp: ptr<mut, u8>, head: ptr<mut, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_safe;
+    };
+};
+
+extern fn mk_list_entry(ptr_: ptr<mut, u8>, type_: ptr<mut, u8>, member: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_safe;
+    };
+};
+
+// Monkey heap allocator wrappers (delegate to libc malloc/calloc/free).
+extern fn mk_mem_free(ptr: ptr<mut, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn mk_mem_alloc(size: usize) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn mk_mem_alloc_z(size: usize) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+// Bundled zstd CLI logging/trace macros (expand to `fprintf(stderr, ...)`).
+extern fn DISPLAY(fmt: ptr<const, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn UTIL_TRACE_CALL(fmt: ptr<const, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn UTIL_TRACE_RET(ret: i32) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};

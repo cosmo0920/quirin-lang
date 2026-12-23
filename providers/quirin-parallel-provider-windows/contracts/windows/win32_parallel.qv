@@ -71,4 +71,49 @@ extern fn SetConsoleCtrlHandler(HandlerRoutine: fnptr, Add: i32) -> i32
 contract {
     requires parallel_contract_v1;
     quant #parallel signal_register #Add, #HandlerRoutine;
+    quant #parallel async_signal_safe;
+};
+
+extern fn closesocket(s: u64) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel async_signal_safe;
+};
+
+extern fn _fstat64(fd: i32, buffer: ptr<mut, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel async_signal_safe;
+};
+
+extern fn _stat64(path: ptr<const, u8>, buffer: ptr<mut, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel async_signal_safe;
+};
+
+extern fn _fstati64(fd: i32, buffer: ptr<mut, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel async_signal_safe;
+};
+
+extern fn _stati64(path: ptr<const, u8>, buffer: ptr<mut, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel async_signal_safe;
+};
+
+// Win32 multimedia timer resolution APIs (`winmm.dll`), often loaded via
+// `GetProcAddress`. External OS calls with no access to user shared state.
+extern fn timeBeginPeriod(uPeriod: u32) -> u32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel async_signal_unsafe;
+};
+
+extern fn timeEndPeriod(uPeriod: u32) -> u32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel async_signal_unsafe;
 };

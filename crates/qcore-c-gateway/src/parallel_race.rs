@@ -64,6 +64,7 @@ pub fn extract_unit_parallel_summaries(
     let (tokens, _) = tokenize_with_conditionals(source);
     let mut out = BTreeMap::new();
     let mut file_callback_regs: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut file_contracted_ext_cbs: BTreeSet<String> = BTreeSet::new();
 
     // Scan file-scope designated initializers (`.FIELD = FUNC`) for static
     // plugin/vtable callback tables (e.g. `struct flb_input_plugin = { .cb_init = ... };`).
@@ -82,6 +83,16 @@ pub fn extract_unit_parallel_summaries(
         }
         scan += 1;
     }
+
+    // Scan dynamic-loader member assignments (`x->FIELD = (CAST)GetProcAddress(h, "SYM")`
+    // or `dlsym(h, "SYM")`). Fail-closed: only register `FIELD` when `SYM` is
+    // explicitly declared in the loaded parallel contract table.
+    extract_contracted_dyn_callback_regs(
+        source,
+        contracts,
+        &mut file_callback_regs,
+        &mut file_contracted_ext_cbs,
+    );
 
     let mut idx = 0usize;
     while idx < tokens.len() {
@@ -138,7 +149,7 @@ pub fn extract_unit_parallel_summaries(
 
     // Attach file-scope callback registrations to the first function summary in
     // the unit (or a synthetic file-scope carrier if the unit has none).
-    if !file_callback_regs.is_empty() {
+    if !file_callback_regs.is_empty() || !file_contracted_ext_cbs.is_empty() {
         if let Some(first) = out.values_mut().next() {
             for (field, funcs) in file_callback_regs {
                 first
@@ -147,6 +158,9 @@ pub fn extract_unit_parallel_summaries(
                     .or_default()
                     .extend(funcs);
             }
+            first
+                .contracted_external_callbacks
+                .extend(file_contracted_ext_cbs);
         } else {
             out.insert(
                 format!("__file_scope__::{unit_path}"),
@@ -154,6 +168,7 @@ pub fn extract_unit_parallel_summaries(
                     function: format!("__file_scope__::{unit_path}"),
                     unit_path: unit_path.to_owned(),
                     callback_registrations: file_callback_regs,
+                    contracted_external_callbacks: file_contracted_ext_cbs,
                     ..Default::default()
                 },
             );
@@ -1093,6 +1108,57 @@ fn extract_simple_ident(arg: &[Token]) -> Option<String> {
     None
 }
 
+/// Scan `source` for dynamic-loader member callback assignments of the form
+/// `x->FIELD = [(cast)] GetProcAddress(mod, "SYM")` or `dlsym(mod, "SYM")`.
+/// Fail-closed: only records `FIELD -> SYM` when `SYM` is explicitly declared
+/// in `contracts`.
+fn extract_contracted_dyn_callback_regs(
+    source: &str,
+    contracts: &ParallelContractTable,
+    out: &mut BTreeMap<String, BTreeSet<String>>,
+    contracted_external_fields: &mut BTreeSet<String>,
+) {
+    for raw_line in source.lines() {
+        let line = raw_line.trim();
+        let Some(eq_idx) = line.find('=') else {
+            continue;
+        };
+        if line[eq_idx + 1..].starts_with('=') {
+            continue;
+        }
+        let lhs = line[..eq_idx].trim_end();
+        let rhs = line[eq_idx + 1..].trim();
+        let field = if let Some((_, tail)) = lhs.rsplit_once("->") {
+            tail.trim()
+        } else if let Some((_, tail)) = lhs.rsplit_once('.') {
+            tail.trim()
+        } else {
+            continue;
+        };
+        if !is_ident(field) {
+            continue;
+        }
+        let Some(loader_pos) = rhs.find("GetProcAddress(").or_else(|| rhs.find("dlsym(")) else {
+            continue;
+        };
+        let args = &rhs[loader_pos..];
+        let Some(open_q) = args.find('"') else {
+            continue;
+        };
+        let after_open = &args[open_q + 1..];
+        let Some(close_q) = after_open.find('"') else {
+            continue;
+        };
+        let sym = &after_open[..close_q];
+        if is_ident(sym) && contracts.functions.contains_key(sym) {
+            out.entry(field.to_owned())
+                .or_default()
+                .insert(sym.to_owned());
+            contracted_external_fields.insert(field.to_owned());
+        }
+    }
+}
+
 /// Extract a thread-id key from `&tid`, `tid`, `&ctx->tid`, `ctx->tid`, or
 /// `&runtime->workers[i].thread`.
 fn extract_tid_key(arg: &[Token]) -> Option<String> {
@@ -1221,14 +1287,17 @@ fn collect_direct_call_sites(tokens: &[Token]) -> Vec<SignalCallSite> {
 }
 
 /// Extract per-signal reachable call sites when a signal handler dispatches on
-/// its parameter via `switch (sig_param) { case SIG: ... return; }` before
-/// any non-returning fallthrough. Only arms that terminate with `return;` get
-/// pruned; non-returning arms fall back to `all_call_sites` (fail-closed).
+/// its parameter via `switch (sig_param) { case SIG: ... return|break|abort; }`.
+/// Arms ending in `return` or `abort()` cannot reach code after the switch;
+/// arms ending in `break` reach code after the switch (excluding sibling cases).
 fn extract_signal_switch_arms(
     body: &[Token],
     sig_param: &str,
 ) -> BTreeMap<String, Vec<SignalCallSite>> {
-    let mut arms = BTreeMap::new();
+    // Collect every `switch (sig_param) { ... }` at top level of `body`.
+    type SwitchArmMap = BTreeMap<String, (Vec<SignalCallSite>, bool)>;
+    let mut switches: Vec<(usize, usize, SwitchArmMap)> = Vec::new();
+    let mut all_case_sigs: BTreeSet<String> = BTreeSet::new();
     let mut i = 0usize;
     while i < body.len() {
         if body[i].text == "switch"
@@ -1239,8 +1308,8 @@ fn extract_signal_switch_arms(
         {
             let cond = &body[i + 2..close_paren];
             if cond.len() == 1 && cond[0].text == sig_param {
-                let prefix_calls = collect_direct_call_sites(&body[..i]);
                 let sw = &body[close_paren + 2..close_brace];
+                let mut sw_arms: BTreeMap<String, (Vec<SignalCallSite>, bool)> = BTreeMap::new();
                 let mut pos = 0usize;
                 while pos < sw.len() {
                     if sw[pos].text == "case"
@@ -1248,8 +1317,18 @@ fn extract_signal_switch_arms(
                         && is_ident(&sig_tok.text)
                         && sw.get(pos + 2).is_some_and(|t| t.text == ":")
                     {
-                        let sig_name = sig_tok.text.clone();
-                        let arm_start = pos + 3;
+                        // Handle stacked fallthrough labels (`case SIGSEGV: case SIGFPE: ...`).
+                        let mut labels = vec![sig_tok.text.clone()];
+                        pos += 3;
+                        while pos + 2 < sw.len()
+                            && sw[pos].text == "case"
+                            && is_ident(&sw[pos + 1].text)
+                            && sw[pos + 2].text == ":"
+                        {
+                            labels.push(sw[pos + 1].text.clone());
+                            pos += 3;
+                        }
+                        let arm_start = pos;
                         let mut arm_end = arm_start;
                         let mut depth = 0usize;
                         while arm_end < sw.len() {
@@ -1265,26 +1344,53 @@ fn extract_signal_switch_arms(
                             arm_end += 1;
                         }
                         let arm_slice = &sw[arm_start..arm_end];
-                        let ends_with_return = arm_slice
+                        let terminates = arm_slice
                             .iter()
-                            .rposition(|t| t.text == "return")
-                            .is_some_and(|ret_idx| {
-                                !arm_slice[ret_idx..].iter().any(|t| t.text == "break")
-                            });
-                        if ends_with_return {
-                            let mut calls = prefix_calls.clone();
-                            calls.extend(collect_direct_call_sites(arm_slice));
-                            arms.insert(sig_name, calls);
+                            .rposition(|t| matches!(t.text.as_str(), "return" | "abort" | "_exit"))
+                            .is_some_and(|idx| !arm_slice[idx..].iter().any(|t| t.text == "break"));
+                        let has_break = arm_slice.iter().any(|t| t.text == "break");
+                        if terminates || has_break {
+                            let calls = collect_direct_call_sites(arm_slice);
+                            for lbl in labels {
+                                all_case_sigs.insert(lbl.clone());
+                                sw_arms.insert(lbl, (calls.clone(), terminates));
+                            }
                         }
                         pos = arm_end;
                         continue;
                     }
                     pos += 1;
                 }
-                break;
+                if !sw_arms.is_empty() {
+                    switches.push((i, close_brace + 1, sw_arms));
+                }
+                i = close_brace + 1;
+                continue;
             }
         }
         i += 1;
+    }
+
+    let mut arms = BTreeMap::new();
+    for sig in all_case_sigs {
+        let mut calls = Vec::new();
+        let mut cursor = 0usize;
+        let mut terminated = false;
+        for (sw_start, sw_end, sw_arms) in &switches {
+            calls.extend(collect_direct_call_sites(&body[cursor..*sw_start]));
+            if let Some((arm_calls, arm_terminates)) = sw_arms.get(&sig) {
+                calls.extend(arm_calls.iter().cloned());
+                if *arm_terminates {
+                    terminated = true;
+                    break;
+                }
+            }
+            cursor = *sw_end;
+        }
+        if !terminated {
+            calls.extend(collect_direct_call_sites(&body[cursor..]));
+        }
+        arms.insert(sig, calls);
     }
     arms
 }
@@ -1781,5 +1887,51 @@ static void init(void) {
             ParallelDiagnosticKind::Unmodeled { reason }
                 if reason.contains("unknown_external_logger")
         )));
+    }
+
+    #[test]
+    fn dynamic_getprocaddress_callback_resolves_only_when_contracted() {
+        let contracts = builtin_parallel_contracts().unwrap();
+        let contracted = r#"
+static void *worker(void *arg) {
+    ProfileState *ps = (ProfileState *)arg;
+    ps->wmm_tbp(1);
+    ps->wmm_tep(1);
+    return 0;
+}
+static void start(ProfileState *ps) {
+    ps->wmm_tbp = (WMM_TPFUNC)GetProcAddress(ps->wmm, "timeBeginPeriod");
+    ps->wmm_tep = (WMM_TPFUNC)GetProcAddress(ps->wmm, "timeEndPeriod");
+    pthread_create(&ps->thread, 0, worker, ps);
+}
+"#;
+        let ok =
+            analyze_c_units_parallel(&[("lj_profile.c".into(), contracted.into())], &contracts);
+        assert_eq!(
+            ok.verdict,
+            ParallelVerdict::Safe,
+            "contracted GetProcAddress callbacks should resolve cleanly: {:?}",
+            ok.diagnostics
+        );
+
+        let uncontracted = r#"
+static void *worker(void *arg) {
+    ProfileState *ps = (ProfileState *)arg;
+    ps->unknown_cb(1);
+    return 0;
+}
+static void start(ProfileState *ps) {
+    ps->unknown_cb = (CB)dlsym(ps->lib, "arbitrary_uncontracted_plugin_fn");
+    pthread_create(&ps->thread, 0, worker, ps);
+}
+"#;
+        let unknown =
+            analyze_c_units_parallel(&[("plugin.c".into(), uncontracted.into())], &contracts);
+        assert_eq!(
+            unknown.verdict,
+            ParallelVerdict::Unknown,
+            "uncontracted dlsym callback must stay Unknown (fail-closed): {:?}",
+            unknown.diagnostics
+        );
     }
 }
