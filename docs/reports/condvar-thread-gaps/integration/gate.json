@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/thread-gaps (USER DECISION 2026-12-23: \"push the CI fix, then land the thread-gaps card\"): merges CONDVAR-THREAD-GAPS b8f11e2b9 onto main 8580d1611 (rule 10q amended: a path is unresolved from a call that is not read, a local's constant is forgotten at every write and at a loop's head, and a name spawned for more than one function leaves its paths and exit unresolved), with its integration amendments (three follow-ups retired, four registered, two appended; 1,154 -> 1,155). No conflicts. The card measured, by census and not by a full audit: no site decision, admitted pair or run fact moves on Fluent Bit 1a9b0d532 or 046accf6; 16 release rows go from discharged to unresolved (lost precision, CONDVAR-THREAD-FREE-DECLARATIONS). Full landing gate on 939dc7ec4 via scripts/gate_scope.py --base origin/main --full --landing through private/toolchain/env.sh (raw record private/gate-thread-gaps/gate/gate.json, exit 0, 8 steps, clean tree): Rust 836 units / 882 summaries, 11981 passed, 0 failed, 27 ignored; Python 939 tests, 0 failed; fmt, Clippy, submodules and both reevaluation examples exit 0. Run separately on the same tip: scripts/check_lean_audits.py over all modules, 717 passed; the provider workspace tests, 243 passed, 0 failed, 1 ignored; providers/contracts.py check, providers/tests, package.py checkers and check_sdk_release.py, exit 0. Pinned-route parity (quirin-audit measure --declared) was not run.",
+  "workspace_tests": 11981,
+  "provider_tests": 243,
+  "python_evidence_validator_tests": 939,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate on 939dc7ec4 (base 8580d1611): 8 steps exit 0; Rust 11981 passed, 0 failed, 27 ignored; Python 939 tests; Lean 717 audits and providers 243 passed by separate runs",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 717
+}
