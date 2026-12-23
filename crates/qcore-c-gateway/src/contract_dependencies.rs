@@ -529,6 +529,80 @@ pub(crate) fn absorb_record(delta: &UnitRecord) {
     });
 }
 
+/// Card UNIT-CFG-BUILD-REUSE: what the work on this thread can read of the
+/// recording: whether one is open, whether evidence is kept, and the primary
+/// stream a reading site is compared with. `None` when none is open.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct RecordingState {
+    hypothetical: bool,
+    primary_source_sha256: Option<String>,
+    primary_token_sha256: Option<String>,
+}
+
+pub(crate) fn recording_state() -> Option<RecordingState> {
+    RECORDER.with(|recorder| {
+        recorder.borrow().as_ref().map(|recorder| RecordingState {
+            hypothetical: recorder.hypothetical != 0,
+            primary_source_sha256: recorder.record.primary_source_sha256.clone(),
+            primary_token_sha256: recorder.record.primary_token_sha256.clone(),
+        })
+    })
+}
+
+/// Card UNIT-CFG-BUILD-REUSE: the enclosing recorder and consultation log,
+/// set aside while one build writes into empty ones.
+#[derive(Debug)]
+pub(crate) struct RecordLayer {
+    recorder: Option<Recorder>,
+    log: Option<Consulted>,
+}
+
+/// What one build wrote: its record and the names it consulted.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct LayerRecord {
+    record: UnitRecord,
+    consulted: Consulted,
+}
+
+/// Set the open recording aside behind an empty one with the same
+/// [`RecordingState`] (behind none when none is open).
+pub(crate) fn open_layer() -> RecordLayer {
+    let recorder = RECORDER.with(|current| {
+        let mut current = current.borrow_mut();
+        let layer = current.as_ref().map(|enclosing| Recorder {
+            record: UnitRecord {
+                primary_source_sha256: enclosing.record.primary_source_sha256.clone(),
+                primary_token_sha256: enclosing.record.primary_token_sha256.clone(),
+                ..UnitRecord::default()
+            },
+            hypothetical: enclosing.hypothetical,
+        });
+        std::mem::replace(&mut *current, layer)
+    });
+    RecordLayer {
+        recorder,
+        log: contract_consultation::open(),
+    }
+}
+
+/// Put `enclosing` back and return what was written since [`open_layer`].
+pub(crate) fn close_layer(enclosing: RecordLayer) -> LayerRecord {
+    let consulted = contract_consultation::close(enclosing.log);
+    let layer =
+        RECORDER.with(|current| std::mem::replace(&mut *current.borrow_mut(), enclosing.recorder));
+    let mut record = layer.unwrap_or_default().record;
+    record.primary_source_sha256 = None;
+    record.primary_token_sha256 = None;
+    LayerRecord { record, consulted }
+}
+
+/// Join `written` into the open recording and log, as the build that wrote it
+/// would have.
+pub(crate) fn absorb_layer(written: &LayerRecord) {
+    contract_consultation::absorb(&written.consulted);
+    absorb_record(&written.record);
+}
+
 /// Card HANDOFF-CANDIDATE-OWN-CALLBACKS: note that the current work relied on
 /// the declaration `name` through a decided callback invocation (the body
 /// need not spell it). Card ARM-OBLIGATIONS-UNIT-GRAIN: the note also reaches
@@ -615,6 +689,85 @@ pub(crate) mod attribution {
             }
             mine
         })
+    }
+
+    /// Card UNIT-CFG-BUILD-REUSE: the enclosing notes and running functions,
+    /// set aside while one build writes into empty ones.
+    #[derive(Debug)]
+    pub(crate) struct Layer {
+        stack: Vec<Attribution>,
+        active: Vec<String>,
+    }
+
+    /// Stands for every enclosing running function in a layer: a candidate
+    /// relied on is noted for each of them, and a hit may have others. No C
+    /// identifier is empty.
+    const ENCLOSING: &str = "";
+
+    /// Set the open attributions aside behind one empty one (behind none when
+    /// none is open).
+    pub(crate) fn open_layer() -> Layer {
+        let stack = STACK.with(|stack| {
+            let mut stack = stack.borrow_mut();
+            let layer = if stack.is_empty() {
+                Vec::new()
+            } else {
+                vec![Attribution::default()]
+            };
+            std::mem::replace(&mut *stack, layer)
+        });
+        let active = ACTIVE
+            .with(|active| std::mem::replace(&mut *active.borrow_mut(), vec![ENCLOSING.into()]));
+        Layer { stack, active }
+    }
+
+    /// Put `enclosing` back and return what was noted since [`open_layer`].
+    pub(crate) fn close_layer(enclosing: Layer) -> Attribution {
+        ACTIVE.with(|active| *active.borrow_mut() = enclosing.active);
+        STACK
+            .with(|stack| std::mem::replace(&mut *stack.borrow_mut(), enclosing.stack))
+            .into_iter()
+            .next()
+            .unwrap_or_default()
+    }
+
+    /// Join `noted` into the open attributions as the notes were made: work
+    /// and bodies into the innermost, a relied-on candidate into every one,
+    /// for the function that relied on it and every function running now.
+    pub(crate) fn absorb_layer(noted: &Attribution) {
+        with_top(|top| {
+            for (function, consulted) in &noted.work {
+                top.work
+                    .entry(function.clone())
+                    .or_default()
+                    .absorb(consulted);
+            }
+            for (function, names) in &noted.bodies {
+                top.bodies
+                    .entry(function.clone())
+                    .or_default()
+                    .extend(names.iter().cloned());
+            }
+        });
+        let active = ACTIVE.with(|active| active.borrow().clone());
+        STACK.with(|stack| {
+            for attribution in stack.borrow_mut().iter_mut() {
+                for (function, names) in &noted.relied {
+                    let functions = if function == ENCLOSING {
+                        active.as_slice()
+                    } else {
+                        std::slice::from_ref(function)
+                    };
+                    for function in functions {
+                        attribution
+                            .relied
+                            .entry(function.clone())
+                            .or_default()
+                            .extend(names.iter().cloned());
+                    }
+                }
+            }
+        });
     }
 
     pub(super) fn enter(function: &str) {

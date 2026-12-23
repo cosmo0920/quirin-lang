@@ -186,6 +186,7 @@ pub(crate) fn summary_admits(
     cfg: &crate::legacy_c::LegacyCfg,
     parameters: &[Option<String>],
 ) -> bool {
+    crate::legacy_c::cfg_reuse::unkeyed_read();
     DERIVING.with(|cell| {
         let mut slot = cell.borrow_mut();
         let Some(kept) = slot.as_mut() else {

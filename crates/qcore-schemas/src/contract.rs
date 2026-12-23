@@ -1603,6 +1603,87 @@ impl ResourceContracts {
         (copy, recorder)
     }
 
+    /// Card UNIT-CFG-BUILD-REUSE: whether `other` answers every read as this
+    /// environment does: equal in every field but the lookup recorder. Unlike
+    /// `==` this is not a consumer's read and records none, so a reuse key can
+    /// be compared without changing what a lookup record says the analysis
+    /// read; the caller compares the recorders with
+    /// [`Self::shares_lookup_recorder`]. Both sides are destructured whole, so
+    /// a new field does not compile until it is compared.
+    #[must_use]
+    pub fn same_declarations(&self, other: &Self) -> bool {
+        let Self {
+            lookups: _,
+            functions,
+            inferred_imports,
+            cross_unit_import_identities,
+            cross_unit_import_obligations,
+            cross_unit_relational_imports,
+            link_resolution_sha256,
+            source_assumptions,
+            inclusion_evidence,
+            pending_review,
+            revision,
+            pin_mismatch,
+            library_version,
+            contract_dependency,
+            refuted_by_body,
+            relational,
+            retaining,
+            guarded_retaining,
+            declared_guarded,
+            inferred_lifetimes,
+            lifetime_imports,
+            cell_frames_accepted,
+            superseded,
+            contract_conflict,
+            result_ranges,
+            member_effects,
+            keep_or_deliver,
+            owned_unless,
+            written_on_return,
+            platform_functions,
+            active_target,
+        } = self;
+        *functions == other.functions
+            && *inferred_imports == other.inferred_imports
+            && *cross_unit_import_identities == other.cross_unit_import_identities
+            && *cross_unit_import_obligations == other.cross_unit_import_obligations
+            && *cross_unit_relational_imports == other.cross_unit_relational_imports
+            && *link_resolution_sha256 == other.link_resolution_sha256
+            && *source_assumptions == other.source_assumptions
+            && *inclusion_evidence == other.inclusion_evidence
+            && *pending_review == other.pending_review
+            && *revision == other.revision
+            && *pin_mismatch == other.pin_mismatch
+            && *library_version == other.library_version
+            && *contract_dependency == other.contract_dependency
+            && *refuted_by_body == other.refuted_by_body
+            && *relational == other.relational
+            && *retaining == other.retaining
+            && *guarded_retaining == other.guarded_retaining
+            && *declared_guarded == other.declared_guarded
+            && *inferred_lifetimes == other.inferred_lifetimes
+            && *lifetime_imports == other.lifetime_imports
+            && *cell_frames_accepted == other.cell_frames_accepted
+            && *superseded == other.superseded
+            && *contract_conflict == other.contract_conflict
+            && *result_ranges == other.result_ranges
+            && *member_effects == other.member_effects
+            && *keep_or_deliver == other.keep_or_deliver
+            && *owned_unless == other.owned_unless
+            && *written_on_return == other.written_on_return
+            && *platform_functions == other.platform_functions
+            && *active_target == other.active_target
+    }
+
+    /// Card UNIT-CFG-BUILD-REUSE: whether a read of `other` is recorded where
+    /// a read of this environment is: the same recorder, or none for both.
+    #[must_use]
+    pub fn shares_lookup_recorder(&self, other: &Self) -> bool {
+        self.lookups.same_recorder(&other.lookups)
+    }
+
     /// Card MEASURE-LOOKUP-RECORD-REUSE: SHA-256 of this environment
     /// restricted to `names`: for each name, its entry in every name-keyed
     /// table (or `null`), and the environment's scalars (the link-resolution

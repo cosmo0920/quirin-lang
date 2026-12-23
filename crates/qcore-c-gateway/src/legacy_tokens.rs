@@ -21,7 +21,7 @@
 
 use super::*;
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Token {
     pub(crate) text: String,
     pub(crate) line: usize,

@@ -53,6 +53,11 @@ thread_local! {
     static PATHS: Cell<usize> = const { Cell::new(super::MAX_PATHS) };
 }
 
+/// Card UNIT-CFG-BUILD-REUSE: whether the default budget is in force.
+pub(crate) fn idle() -> bool {
+    PATHS.with(Cell::get) == super::MAX_PATHS
+}
+
 /// The path budget of the import running on this thread.
 pub(super) fn max_paths() -> usize {
     PATHS.with(Cell::get)

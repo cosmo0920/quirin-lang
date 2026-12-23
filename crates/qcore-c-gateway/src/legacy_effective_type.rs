@@ -82,6 +82,7 @@ thread_local! {
 
 /// Note that a class of `function`'s relation rests on the premise.
 pub(crate) fn note_premised(function: &str) {
+    crate::legacy_c::cfg_reuse::unkeyed_read();
     PREMISED.with(|premised| {
         premised.borrow_mut().insert(function.to_owned());
     });
@@ -89,6 +90,7 @@ pub(crate) fn note_premised(function: &str) {
 
 /// Whether a class of `function`'s relation rests on the premise; clears it.
 pub(crate) fn take_premised(function: &str) -> bool {
+    crate::legacy_c::cfg_reuse::unkeyed_read();
     PREMISED.with(|premised| premised.borrow_mut().remove(function))
 }
 
@@ -117,6 +119,7 @@ pub(crate) fn with_premise<R>(function: &str, work: impl FnOnce() -> R) -> (R, b
 }
 
 fn active_for(function: &str) -> bool {
+    crate::legacy_c::cfg_reuse::unkeyed_read();
     SCOPES.with(|scopes| {
         scopes
             .borrow()
@@ -127,6 +130,7 @@ fn active_for(function: &str) -> bool {
 
 /// Note that the innermost scope's analysis relied on the premise.
 pub(crate) fn note_used() {
+    crate::legacy_c::cfg_reuse::unkeyed_read();
     SCOPES.with(|scopes| {
         if let Some(scope) = scopes.borrow_mut().last_mut() {
             scope.used = true;

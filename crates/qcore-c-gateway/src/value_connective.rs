@@ -248,6 +248,14 @@ thread_local! {
         const { std::cell::RefCell::new(Vec::new()) };
 }
 
+/// Card UNIT-CFG-BUILD-REUSE: whether no edge is being lowered and no deciding
+/// operand decided.
+pub(crate) fn idle() -> bool {
+    EDGE.with(|cell| cell.borrow().is_empty())
+        && EDGE_ROOT.with(|cell| cell.borrow().is_none())
+        && DECIDING.with(std::cell::Cell::get) == 0
+}
+
 fn address(node: &Value) -> usize {
     std::ptr::from_ref(node) as usize
 }

@@ -103,6 +103,11 @@ thread_local! {
     static READING: RefCell<Option<Rc<Reading>>> = const { RefCell::new(None) };
 }
 
+/// Card UNIT-CFG-BUILD-REUSE: whether no region import is running.
+pub(crate) fn idle() -> bool {
+    active().is_none()
+}
+
 fn active() -> Option<Rc<Reading>> {
     READING.with(|reading| reading.borrow().clone())
 }

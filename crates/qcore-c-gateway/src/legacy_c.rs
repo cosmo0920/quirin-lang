@@ -657,6 +657,10 @@ mod route_table;
 
 // Card GAPO-RETURN-CORRECTNESS (rule 15x): the parser state a classification
 // probe may move, saved as one value and handed back by a declined probe.
+// Card UNIT-CFG-BUILD-REUSE: equal CFG builds of one pass, built once. One
+// hook in `build_function_cfg_with`.
+#[path = "legacy_cfg_reuse.rs"]
+pub(crate) mod cfg_reuse;
 #[path = "legacy_probe_state.rs"]
 mod probe_state;
 
@@ -3837,13 +3841,24 @@ impl Drop for TuScanCacheGuard {
     }
 }
 
+/// Fill one slot of the cache. Card UNIT-CFG-BUILD-REUSE: the build that fills
+/// a slot also records the lookups the filling makes; an equal build after it
+/// finds the slot full and records none, so the filling one is not kept.
+fn tu_scan_cache_fill<T>(compute: impl FnOnce() -> T) -> T {
+    cfg_reuse::unkeyed_read();
+    compute()
+}
+
 fn tu_scan_cache_typed_model(
     compute: impl FnOnce() -> crate::typed_field_access::TypedAccessModel,
 ) -> crate::typed_field_access::TypedAccessModel {
     TU_SCAN_CACHE.with(|cell| {
         let mut slot = cell.borrow_mut();
         if let Some(cache) = slot.as_mut() {
-            return cache.typed_model.get_or_insert_with(compute).clone();
+            return cache
+                .typed_model
+                .get_or_insert_with(|| tu_scan_cache_fill(compute))
+                .clone();
         }
         drop(slot);
         compute()
@@ -3859,7 +3874,7 @@ pub(crate) fn tu_scan_cache_typedef_spelled(
             return std::sync::Arc::clone(
                 cache
                     .typedef_spelled
-                    .get_or_insert_with(|| std::sync::Arc::new(compute())),
+                    .get_or_insert_with(|| std::sync::Arc::new(tu_scan_cache_fill(compute))),
             );
         }
         drop(slot);
@@ -3873,7 +3888,10 @@ pub(super) fn tu_scan_cache_unit_definitions(
     TU_SCAN_CACHE.with(|cell| {
         let mut slot = cell.borrow_mut();
         if let Some(cache) = slot.as_mut() {
-            return cache.unit_definitions.get_or_insert_with(compute).clone();
+            return cache
+                .unit_definitions
+                .get_or_insert_with(|| tu_scan_cache_fill(compute))
+                .clone();
         }
         drop(slot);
         compute()
@@ -3903,6 +3921,9 @@ fn analyze_translation_unit_under_holds(
     let input = contracts;
     let _typed_path_source = crate::typed_access_path::enter_source(source, dialect, request);
     let _tu_scan_cache = TuScanCacheGuard::open();
+    // Card UNIT-CFG-BUILD-REUSE: opened and closed with the source scope and
+    // the scan cache above, which a kept build also rests on.
+    let _cfg_reuse = cfg_reuse::Scope::open();
     let (tokens, conditionals) = tokenize_with_conditionals(source);
     // Card W45-PARENTHESISED-CALLEE: every body's `(f)(x)` is rewritten to
     // `f(x)` first, so the hold, both withdrawals, W4 and every classifier
@@ -4512,7 +4533,37 @@ pub(crate) fn build_function_cfg_under_own_contract(
     )
 }
 
+/// Every CFG build. Card UNIT-CFG-BUILD-REUSE: one equal in everything it reads
+/// to an earlier build of this pass is answered by it.
 fn build_function_cfg_with(
+    tokens: &[Token],
+    function: &str,
+    contracts: &ResourceContracts,
+    admit_derived_returns: bool,
+    admit_reallocated_returns: bool,
+    own: Option<&ResourceFunctionContract>,
+) -> Result<LegacyCfg, LegacyCError> {
+    let request = cfg_reuse::Request {
+        tokens,
+        function,
+        contracts,
+        admit_derived_returns,
+        admit_reallocated_returns,
+        own,
+    };
+    cfg_reuse::build(&request, || {
+        build_function_cfg_fresh(
+            tokens,
+            function,
+            contracts,
+            admit_derived_returns,
+            admit_reallocated_returns,
+            own,
+        )
+    })
+}
+
+fn build_function_cfg_fresh(
     tokens: &[Token],
     function: &str,
     contracts: &ResourceContracts,

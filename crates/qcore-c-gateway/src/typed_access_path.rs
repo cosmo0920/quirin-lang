@@ -436,6 +436,28 @@ struct SourceContext {
     lifetime_source: LifetimeSourceCache,
 }
 
+/// Card UNIT-CFG-BUILD-REUSE: which entered source scope a reading is over.
+/// Every [`enter_source`] allocates its text, and the value held here keeps
+/// that allocation alive, so equal values name one scope: one text, dialect,
+/// frontend request and AST index.
+#[derive(Clone, Debug)]
+pub(crate) struct SourceIdentity(Arc<String>);
+
+impl PartialEq for SourceIdentity {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+/// The source scope in force on this thread.
+pub(crate) fn source_identity() -> Option<SourceIdentity> {
+    ANALYSED_SOURCE.with(|cell| {
+        cell.borrow()
+            .as_ref()
+            .map(|context| SourceIdentity(Arc::clone(&context.source)))
+    })
+}
+
 impl SourceContext {
     /// Card GATEWAY-ANALYSIS-PATH-OPTIMIZATION: this scope's Clang launch
     /// identity, `None` when the launch may not be reused.
@@ -839,6 +861,10 @@ fn lifetime_source_dependencies(
 pub(crate) fn current_lifetime_source(
     contracts: &qcore_schemas::contract::ResourceContracts,
 ) -> Result<crate::loop_lifetime_source::SourceFacts, String> {
+    // Card UNIT-CFG-BUILD-REUSE: the one-entry cache below records its reading's
+    // lookups only when it reads, so what a build that asks it records depends
+    // on the builds before it. Such a build is never kept and never skipped.
+    crate::legacy_c::cfg_reuse::unkeyed_read();
     ANALYSED_SOURCE.with(|cell| {
         let borrow = cell.borrow();
         let context = borrow

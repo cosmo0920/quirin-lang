@@ -149,6 +149,17 @@ impl RecorderSlot {
         }
     }
 
+    /// Card UNIT-CFG-BUILD-REUSE: whether both slots hold one recorder, or
+    /// both none. Not a read: nothing is recorded.
+    #[must_use]
+    pub fn same_recorder(&self, other: &Self) -> bool {
+        match (&self.0, &other.0) {
+            (Some(mine), Some(theirs)) => Arc::ptr_eq(mine, theirs),
+            (None, None) => true,
+            _ => false,
+        }
+    }
+
     /// Serialization hook (`skip_serializing_if`): serializing the
     /// environment reads all of it. Always skips the slot itself.
     #[must_use]

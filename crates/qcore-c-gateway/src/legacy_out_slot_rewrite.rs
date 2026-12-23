@@ -89,6 +89,13 @@ thread_local! {
         const { RefCell::new(BTreeMap::new()) };
 }
 
+/// Card UNIT-CFG-BUILD-REUSE: whether no `if` waits for [`split_tail`]. A
+/// parse that fails leaves its entries here, where a later build of the same
+/// function reads them, so a build that starts or ends with one is not kept.
+pub(super) fn idle() -> bool {
+    READ.with(|read| read.borrow().is_empty())
+}
+
 /// After `function`'s body is parsed: give a copy of the final `return` to
 /// each edge of an `if` this rule read, with no `else` and no cell test, that
 /// directly precedes it. Every other body, and every other build, is
