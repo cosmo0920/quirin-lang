@@ -59,8 +59,8 @@ def bufferBinary (t : Option Width) (op : Op) (ty : Ty) (a b : Int) : Option Int
 
 theorem bufferBinary_iff_checked {t : Option Width} {op : Op} {ty : Ty} {a b v : Int} :
     bufferBinary t op ty a b = some v ↔ checked t op ty a b = some v := by
-  unfold bufferBinary decideBinary
-  cases h : checked t op ty a b <;> simp [h]
+  simp only [bufferBinary, decideBinary]
+  cases checked t op ty a b <;> simp
 
 /-- **Nothing on this route raises.** Every statement's operands are known, so
 the decision never returns the raising (dynamic) arm. -/
