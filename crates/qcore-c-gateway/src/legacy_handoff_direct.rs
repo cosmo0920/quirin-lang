@@ -61,6 +61,12 @@ pub(super) fn edge_in_force(function: &str) -> bool {
     EDGE.with(|edge| edge.borrow().as_deref() == Some(function))
 }
 
+/// Card UNIT-CFG-BUILD-REUSE: whether no edge of a hand-off's split is being
+/// classified.
+pub(super) fn idle() -> bool {
+    EDGE.with(|edge| edge.borrow().is_none())
+}
+
 struct EdgeGuard;
 
 impl EdgeGuard {

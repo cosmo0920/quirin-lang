@@ -1,0 +1,31 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "UNIT-CFG-BUILD-REUSE",
+ "base": "61766de60",
+ "measured_tip": "d6f89a992",
+ "increment_paragraph": "**UNIT-CFG-BUILD-REUSE** (base `61766de60`, UNIT-DERIVATION-REPEATS-CFG-BUILDS; [report](../../reports/unit-cfg-build-reuse/README.md)). One pass over a unit now answers a CFG build whose inputs all equal an earlier one's by that build, and joins what the kept build recorded into the sinks open at the hit. The key holds the function, tokens, environment, own-body contract, admissions and the thread's ambient state, compared by value; a build that reads anything else is used once and not kept. A pass over `rdkafka_admin.c` makes 1,069 builds instead of 3,403 (`rdkafka_mock_handlers.c` 196 of 822, `rdkafka_metadata.c` 199 of 838), and on a quiet host the units take 387 and 401 s instead of 1,372 and 1,384 s, 146 and 139 s instead of 622 and 632 s and 118 and 127 s instead of 602 and 612 s, with report artifacts byte-identical apart from run names, host readings and timing lines. Test builds and `cfg-reuse-check` builds repeat every hit and compare it: 8,849 hits, no mismatch. The review-standing second pass keeps its own cache. No verdict, rule, contract or Lean change.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "UNIT-DERIVATION-REPEATS-CFG-BUILDS",
+   "operation": "retire",
+   "why": "DISCHARGED by UNIT-CFG-BUILD-REUSE (d6f89a992): legacy_cfg_reuse.rs answers a build whose inputs all equal an earlier one's of the same pass and replays what it recorded. Builds a pass: rdkafka_admin.c 3,403 to 1,069, rdkafka_mock_handlers.c 822 to 196, rdkafka_metadata.c 838 to 199. Quiet host, two runs a side: 1,372 and 1,384 s to 387 and 401 s, 622 and 632 s to 146 and 139 s, 602 and 612 s to 118 and 127 s. Report artifacts byte-identical on the three units; every hit rebuilt and compared in the checking mode with no mismatch.",
+   "source": "docs/reports/unit-cfg-build-reuse/README.md"
+  },
+  {
+   "id": "UNIT-FINAL-ROWS-REBUILD-CFG",
+   "operation": "register",
+   "source": "docs/reports/unit-cfg-build-reuse/README.md",
+   "recorded_by": "UNIT-CFG-BUILD-REUSE",
+   "title": "A function's final row builds its CFG again because the environment has gained summaries since the derivation built it",
+   "text": "Measured by UNIT-CFG-BUILD-REUSE (base 61766de60, instrumented first pass over rdkafka_admin.c): 338 of the 354 final-row builds, 72 s of 1,252 s, are the first with their environment, because summaries were added after the derivation built the same function. DISCHARGE: key a kept build by the environment restricted to what the build looked up (misses and whole-map reads included), with every hit rebuilt and compared in the checking mode and every report artifact byte-identical on rdkafka_admin.c, rdkafka_mock_handlers.c and rdkafka_metadata.c; or record a measured reason why the restriction cannot be sound or does not pay."
+  },
+  {
+   "id": "HEAVY-UNITS-SLOW-EACH-OTHER-IN-PROCESS",
+   "operation": "append",
+   "source": "docs/reports/unit-cfg-build-reuse/README.md",
+   "text": "Remeasured by UNIT-CFG-BUILD-REUSE (d6f89a992), which makes each unit about three to five times faster: the effect stays. In a full opt-in run at 3 workers rdkafka_admin.c takes 570.2 s and rdkafka_mock_handlers.c 291.9 s, 1.4 and 2.0 times their time alone; the cause is still not measured."
+  }
+ ],
+ "profiles": []
+}

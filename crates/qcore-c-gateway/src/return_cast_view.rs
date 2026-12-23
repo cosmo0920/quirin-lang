@@ -56,6 +56,11 @@ thread_local! {
     static TRANSPARENT: Cell<bool> = const { Cell::new(false) };
 }
 
+/// Card UNIT-CFG-BUILD-REUSE: whether no uncast call is being read.
+pub(crate) fn idle() -> bool {
+    !TRANSPARENT.with(Cell::get)
+}
+
 /// While alive, W44's typed actual reader matches an uncast actual to its
 /// cast's operand ([`through_view`]).
 pub(crate) struct Transparent(bool);

@@ -11,6 +11,10 @@ description = "Fail-closed existing-C analysis, validated custody inference and 
 # `legacy_c` are compiled out entirely. It adds no rule and moves no verdict;
 # the card publishes the byte-identity measurement that says so.
 indirect-census = []
+# Card UNIT-CFG-BUILD-REUSE: build every reused CFG again and compare it. Off by
+# default and never enabled by any workspace member; `QCORE_CFG_REUSE_COUNTS`
+# names the file its counts are appended to.
+cfg-reuse-check = []
 # Card GATEWAY-ANALYSIS-PATH-OPTIMIZATION. Off by default and never enabled by
 # any workspace member: with it off, the fallback tables' consultation census
 # (`legacy_route_table::census`) and its call sites are compiled out entirely.

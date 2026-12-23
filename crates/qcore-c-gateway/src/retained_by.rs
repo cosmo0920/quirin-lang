@@ -611,6 +611,7 @@ pub(crate) fn with_retention_reviews_accepted<T>(f: impl FnOnce() -> T) -> T {
 /// this is always `false`.
 #[must_use]
 pub(crate) fn review_accepted(description: &str) -> bool {
+    crate::legacy_c::cfg_reuse::unkeyed_read();
     REVIEWS_ACCEPTED.with(std::cell::Cell::get) && named_undecided_retention(description).is_some()
 }
 

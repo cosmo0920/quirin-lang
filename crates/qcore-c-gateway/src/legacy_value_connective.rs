@@ -66,6 +66,11 @@ thread_local! {
     static LOWERING: Cell<bool> = const { Cell::new(false) };
 }
 
+/// Card UNIT-CFG-BUILD-REUSE: whether no leaf is being lowered.
+pub(super) fn idle() -> bool {
+    !LOWERING.get()
+}
+
 /// Why route G declines, beside the region reading's own refusals.
 #[derive(Debug)]
 enum Decline {

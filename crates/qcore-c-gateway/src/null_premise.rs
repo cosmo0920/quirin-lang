@@ -88,6 +88,7 @@ pub(crate) fn collecting<R>(work: impl FnOnce() -> R) -> (R, Vec<NullPremise>) {
 
 /// Note that `function`'s analysis read `variable` non-null at `line`.
 pub(crate) fn note(function: &str, line: usize, variable: &str) {
+    crate::legacy_c::cfg_reuse::unkeyed_read();
     let premise = NullPremise {
         line,
         variable: variable.to_owned(),

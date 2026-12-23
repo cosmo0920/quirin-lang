@@ -73,6 +73,12 @@ thread_local! {
     static ACTIVE: RefCell<Option<Capture>> = const { RefCell::new(None) };
 }
 
+/// Card UNIT-CFG-BUILD-REUSE: whether a capture is open; it records every
+/// construction, so none is answered by an earlier one.
+pub(crate) fn active() -> bool {
+    ACTIVE.with(|cell| cell.borrow().is_some())
+}
+
 /// Run unchanged analysis while recording its CFG constructions. The caller
 /// supplies independently loaded unit context and the complete selected target
 /// list. No ambient environment is consulted by the gateway capture itself.

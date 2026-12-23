@@ -160,6 +160,11 @@ pub(crate) fn with_slot<T>(function: &str, place: &str, build: impl FnOnce() -> 
     build()
 }
 
+/// Card UNIT-CFG-BUILD-REUSE: the slot under validation, a key part.
+pub(super) fn validating() -> Option<(String, String)> {
+    VALIDATING.with(|slot| slot.borrow().clone())
+}
+
 /// `(NAME, true_is_null)` for a null test of `* NAME`: `* NAME`, `! COND`,
 /// `COND == NULL`, `COND != NULL`, `NULL == COND`, `NULL != COND`, each
 /// possibly parenthesised.

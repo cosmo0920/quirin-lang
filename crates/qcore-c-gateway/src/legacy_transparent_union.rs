@@ -225,6 +225,11 @@ thread_local! {
     static ORACLE: RefCell<Option<Oracle>> = const { RefCell::new(None) };
 }
 
+/// Card UNIT-CFG-BUILD-REUSE: whether no oracle is installed.
+pub(crate) fn idle() -> bool {
+    ORACLE.with(|cell| cell.borrow().is_none())
+}
+
 /// Restores the enclosing oracle (normally none) even on unwinding.
 struct Restore(Option<Oracle>);
 

@@ -246,6 +246,52 @@ impl Drop for Frame {
     }
 }
 
+/// Card UNIT-CFG-BUILD-REUSE: whether a unit frame is open, which decides
+/// whether an obligation can be carried.
+pub(crate) fn frame_open() -> bool {
+    FRAMES.with(|frames| !frames.borrow().is_empty())
+}
+
+/// Card UNIT-CFG-BUILD-REUSE: set the open frames aside behind an empty one
+/// (behind none when none is open), so what one build carries can be read.
+pub(crate) fn open_layer() -> Vec<FrameCarriage> {
+    FRAMES.with(|frames| {
+        let mut frames = frames.borrow_mut();
+        let layer = if frames.is_empty() {
+            Vec::new()
+        } else {
+            vec![FrameCarriage::default()]
+        };
+        std::mem::replace(&mut *frames, layer)
+    })
+}
+
+/// Put `enclosing` back and return what was carried since [`open_layer`].
+pub(crate) fn close_layer(enclosing: Vec<FrameCarriage>) -> FrameCarriage {
+    FRAMES
+        .with(|frames| std::mem::replace(&mut *frames.borrow_mut(), enclosing))
+        .into_iter()
+        .next()
+        .unwrap_or_default()
+}
+
+/// Carry `carried` into the innermost open frame, each part at the grain it
+/// was carried at.
+pub(crate) fn absorb_layer(carried: &FrameCarriage) {
+    FRAMES.with(|frames| {
+        if let Some(frame) = frames.borrow_mut().last_mut() {
+            frame.unit.extend(carried.unit.clone());
+            for (declaration, obligations) in &carried.declarations {
+                frame
+                    .declarations
+                    .entry(declaration.clone())
+                    .or_default()
+                    .extend(obligations.clone());
+            }
+        }
+    });
+}
+
 fn pop(depth: usize) -> FrameCarriage {
     FRAMES.with(|frames| {
         let mut frames = frames.borrow_mut();
