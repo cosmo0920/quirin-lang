@@ -1,6 +1,6 @@
 # CONDVAR-THREAD-GAPS: a thread the reader does not see settles nothing
 
-Base `61766de60`. Gateway rule **10q** amended. Retires
+Base `61766de60`, measured tip `c542c7490`. Gateway rule **10q** amended. Retires
 `CONDVAR-PATH-UNSEEN-THREADS`, `CONDVAR-PATH-STALE-CONSTANTS` and
 `CONDVAR-ENTRY-NAME-COLLISIONS`.
 
@@ -56,7 +56,7 @@ no shared name costs a decision on either database.
 
 A path records one reason only. The first version recorded all of them, which
 kept equal states apart, and the `1a9b0d532` census took 253 s. It now takes
-24 s, against 20 s at the base.
+23 s, against 20 s at the base.
 
 ## Before and after
 
@@ -130,7 +130,7 @@ definition.
 ## Controls
 
 [`scripts/mutations.py`](scripts/mutations.py) makes 27 changes, three blanket
-refusals among them. Results: [mutations.log](mutations.log).
+refusals among them; every one is caught ([mutations.log](mutations.log)).
 
 ## What stays open
 
