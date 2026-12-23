@@ -138,6 +138,321 @@
           }
         }
       ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 32,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Naming",
+          "name": "naming"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Worker",
+          "name": "worker"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "joined"
+        }
+      ],
+      "lean_fn": "retentionControl",
+      "lean_output_type": "Verdict",
+      "name": "retention_control",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "notDischarged",
+          "id": "relative_storage_running",
+          "input": {
+            "joined": false,
+            "naming": "relative",
+            "worker": "storage"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "relative_storage_joined",
+          "input": {
+            "joined": true,
+            "naming": "relative",
+            "worker": "storage"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "relative_confined_running",
+          "input": {
+            "joined": false,
+            "naming": "relative",
+            "worker": "confined"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "relative_confined_joined",
+          "input": {
+            "joined": true,
+            "naming": "relative",
+            "worker": "confined"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "relative_unread_running",
+          "input": {
+            "joined": false,
+            "naming": "relative",
+            "worker": "unread"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "relative_unread_joined",
+          "input": {
+            "joined": true,
+            "naming": "relative",
+            "worker": "unread"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "relative_global_running",
+          "input": {
+            "joined": false,
+            "naming": "relative",
+            "worker": "global"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "relative_global_joined",
+          "input": {
+            "joined": true,
+            "naming": "relative",
+            "worker": "global"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "absolute_storage_running",
+          "input": {
+            "joined": false,
+            "naming": "absolute",
+            "worker": "storage"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "absolute_storage_joined",
+          "input": {
+            "joined": true,
+            "naming": "absolute",
+            "worker": "storage"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "absolute_confined_running",
+          "input": {
+            "joined": false,
+            "naming": "absolute",
+            "worker": "confined"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "absolute_confined_joined",
+          "input": {
+            "joined": true,
+            "naming": "absolute",
+            "worker": "confined"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "absolute_unread_running",
+          "input": {
+            "joined": false,
+            "naming": "absolute",
+            "worker": "unread"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "absolute_unread_joined",
+          "input": {
+            "joined": true,
+            "naming": "absolute",
+            "worker": "unread"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "absolute_global_running",
+          "input": {
+            "joined": false,
+            "naming": "absolute",
+            "worker": "global"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "absolute_global_joined",
+          "input": {
+            "joined": true,
+            "naming": "absolute",
+            "worker": "global"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "windows_storage_running",
+          "input": {
+            "joined": false,
+            "naming": "windows",
+            "worker": "storage"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "windows_storage_joined",
+          "input": {
+            "joined": true,
+            "naming": "windows",
+            "worker": "storage"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "windows_confined_running",
+          "input": {
+            "joined": false,
+            "naming": "windows",
+            "worker": "confined"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "windows_confined_joined",
+          "input": {
+            "joined": true,
+            "naming": "windows",
+            "worker": "confined"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "windows_unread_running",
+          "input": {
+            "joined": false,
+            "naming": "windows",
+            "worker": "unread"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "windows_unread_joined",
+          "input": {
+            "joined": true,
+            "naming": "windows",
+            "worker": "unread"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "windows_global_running",
+          "input": {
+            "joined": false,
+            "naming": "windows",
+            "worker": "global"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "windows_global_joined",
+          "input": {
+            "joined": true,
+            "naming": "windows",
+            "worker": "global"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "unlisted_storage_running",
+          "input": {
+            "joined": false,
+            "naming": "unlisted",
+            "worker": "storage"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "unlisted_storage_joined",
+          "input": {
+            "joined": true,
+            "naming": "unlisted",
+            "worker": "storage"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "unlisted_confined_running",
+          "input": {
+            "joined": false,
+            "naming": "unlisted",
+            "worker": "confined"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "unlisted_confined_joined",
+          "input": {
+            "joined": true,
+            "naming": "unlisted",
+            "worker": "confined"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "unlisted_unread_running",
+          "input": {
+            "joined": false,
+            "naming": "unlisted",
+            "worker": "unread"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "unlisted_unread_joined",
+          "input": {
+            "joined": true,
+            "naming": "unlisted",
+            "worker": "unread"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "unlisted_global_running",
+          "input": {
+            "joined": false,
+            "naming": "unlisted",
+            "worker": "global"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "unlisted_global_joined",
+          "input": {
+            "joined": true,
+            "naming": "unlisted",
+            "worker": "global"
+          }
+        }
+      ]
     }
   ]
 }

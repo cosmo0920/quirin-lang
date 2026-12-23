@@ -83,10 +83,12 @@ use crate::legacy_c::{
 };
 use crate::thread_entry_census::{CensusFile, CensusReading, HopTables};
 
+mod confined;
 mod declared_roles;
 mod lifecycle;
 mod stop_paths;
 
+pub use confined::ThreadReach;
 pub use declared_roles::{BINDING_VECTORS, RoleRefusal, ThreadSyncRoles};
 
 pub use lifecycle::{
@@ -435,6 +437,11 @@ pub struct SyncReading {
     pub lifecycle_bodies: Vec<LifecycleBodyReading>,
     /// Every path run a budget cut, roots first, in a deterministic order.
     pub cuts: Vec<RunCut>,
+    /// Card CONDVAR-RETAINER-PATHS: what every entry a spawn names can touch
+    /// beyond its own locals, by plain entry name.
+    pub thread_reach: BTreeMap<String, ThreadReach>,
+    /// Every spawn wrapper called without naming an entry, with one such call.
+    pub unnamed_spawns: BTreeMap<String, String>,
 }
 
 // ---------------------------------------------------------------- scanning
@@ -1932,6 +1939,8 @@ struct C5<'a> {
     tables: &'a SyncTables,
     relevant: &'a BTreeSet<usize>,
     joins: &'a BTreeSet<usize>,
+    /// Functions whose direct calls reach a spawn or a join.
+    threading: &'a BTreeSet<usize>,
     may_thread: &'a BTreeMap<usize, String>,
     thread_fields: &'a BTreeMap<String, BTreeSet<String>>,
     /// Card W47-CONDVAR-JOIN-STOP-PATHS: `(file, condition start)` of every
@@ -2490,7 +2499,12 @@ impl C5<'_> {
                     current = next;
                 }
                 // Zero or one iteration: the condition may fail at once, or
-                // the body runs once and the loop exits.
+                // the body runs once and the loop exits. Where an iteration
+                // may start or join a thread, a second one runs with other
+                // threads than the first, so every state is unresolved in
+                // the body and after it (card CONDVAR-PATH-LOOP-ITERATIONS,
+                // `QCore.CondvarJoin.loopReading`).
+                let repeats = self.repeats_a_thread_change(definition, stmt);
                 let (enter, skip) = match cond {
                     Some(cond) => {
                         let mut enter = BTreeSet::new();
@@ -2506,6 +2520,24 @@ impl C5<'_> {
                         (enter, skip)
                     }
                     None => (current.clone(), current),
+                };
+                // Marking the states that skip it too admits no less (a release
+                // joins every state's reasons) and keeps the two sets equal
+                // where the body changed nothing, so no state is run twice.
+                let mark = |states: BTreeSet<PState>| match &repeats {
+                    Some(reason) => states
+                        .into_iter()
+                        .map(|(mut g, e)| {
+                            g.unresolved.insert(reason.clone());
+                            (g, e)
+                        })
+                        .collect(),
+                    None => states,
+                };
+                let (enter, skip) = if enter.is_empty() {
+                    (enter, skip)
+                } else {
+                    (mark(enter), mark(skip))
                 };
                 let flow = self.stmt(definition, body, enter);
                 let waits_in_body = {
@@ -2542,6 +2574,19 @@ impl C5<'_> {
                     }
                     back = stepped;
                 }
+                // The condition runs again after an iteration: a release in it
+                // sees the threads the iteration started.
+                if repeats.is_some()
+                    && let Some(cond) = cond
+                {
+                    let mut again = BTreeSet::new();
+                    for state in back {
+                        for (s, _) in self.expression(definition, *cond, state) {
+                            again.extend(s);
+                        }
+                    }
+                    back = again;
+                }
                 // Leaving after one iteration: a wait loop's exit awaited.
                 let waits = {
                     let mut found = false;
@@ -2571,6 +2616,49 @@ impl C5<'_> {
                 }
             }
         }
+    }
+
+    /// Why more than one iteration of this loop may change which threads run,
+    /// if it may: its condition, step or body starts or joins one, itself or
+    /// in a function it calls. `do … while (0)` has one iteration.
+    fn repeats_a_thread_change(&self, definition: usize, stmt: &Stmt) -> Option<String> {
+        let Stmt::Loop {
+            cond, step, body, ..
+        } = stmt
+        else {
+            return None;
+        };
+        let file = self.definitions[definition].file;
+        let tokens = &self.scans[file].tokens;
+        if cond.is_some_and(|range| texts(tokens, range) == ["0"]) {
+            return None;
+        }
+        let mut found = None;
+        let mut visit = |(start, end): (usize, usize)| {
+            for (name, _, _) in calls_in(tokens, start, end) {
+                let text = tokens[name].text.as_str();
+                if text == self.tables.roles.join
+                    || self
+                        .tables
+                        .spawns
+                        .iter()
+                        .any(|(spawn, _, _)| *spawn == text)
+                    || self
+                        .resolve(file, text)
+                        .is_some_and(|callee| self.threading.contains(&callee))
+                {
+                    found.get_or_insert(name);
+                }
+            }
+        };
+        cond.iter().chain(step).copied().for_each(&mut visit);
+        visit_exprs(body, &mut visit);
+        found.map(|index| {
+            format!(
+                "a loop starts or joins a thread at {}, and the path reader runs its body once",
+                self.site(definition, index)
+            )
+        })
     }
 
     fn scope_end(&mut self, definition: usize, index: usize, global: &Global) {
@@ -3156,6 +3244,29 @@ pub fn read_program_budgeted(
             break;
         }
     }
+    // Card CONDVAR-PATH-LOOP-ITERATIONS: those that reach a spawn or a join.
+    let mut threading: BTreeSet<usize> = (0..definitions.len())
+        .filter(|id| {
+            let definition = &definitions[*id];
+            scans[definition.file].tokens[definition.body.0..definition.body.1]
+                .iter()
+                .any(|token| {
+                    token.text == tables.roles.join
+                        || tables.spawns.iter().any(|(name, _, _)| *name == token.text)
+                })
+        })
+        .collect();
+    loop {
+        let before = threading.len();
+        for id in 0..definitions.len() {
+            if !threading.contains(&id) && direct[id].iter().any(|c| threading.contains(c)) {
+                threading.insert(id);
+            }
+        }
+        if threading.len() == before {
+            break;
+        }
+    }
     // Functions that may start or join a thread through any hop the census
     // follows, but not through direct calls alone.
     let mut may_thread: BTreeMap<usize, String> = BTreeMap::new();
@@ -3375,6 +3486,7 @@ pub fn read_program_budgeted(
             tables,
             relevant: &relevant,
             joins: &joins,
+            threading: &threading,
             may_thread: &may_thread,
             thread_fields: &thread_fields,
             excluded: &excluded,
@@ -3470,6 +3582,7 @@ pub fn read_program_budgeted(
             tables,
             relevant: &relevant,
             joins: &joins,
+            threading: &threading,
             may_thread: &may_thread,
             thread_fields: &thread_fields,
             excluded: &excluded,
@@ -3554,6 +3667,7 @@ pub fn read_program_budgeted(
                 tables,
                 relevant: &relevant,
                 joins: &joins,
+                threading: &threading,
                 may_thread: &may_thread,
                 thread_fields: &thread_fields,
                 excluded: &excluded,
@@ -3617,6 +3731,7 @@ pub fn read_program_budgeted(
         .iter()
         .map(|d| (d.census.clone(), scans[d.file].path.clone()))
         .collect();
+    let (thread_reach, unnamed_spawns) = confined::read(files, &scans, &definitions, tables);
     note(|| format!("10q census: read, {} site(s)", sites.len()));
     SyncReading {
         census,
@@ -3634,10 +3749,13 @@ pub fn read_program_budgeted(
         lifecycle_calls,
         lifecycle_bodies,
         cuts,
+        thread_reach,
+        unnamed_spawns,
     }
 }
 
 /// Derive, per condvar, that every signaller signals at most once per thread:
+/// every signal of the program names its condvar by a key;
 /// every signal site of the condvar is in one function `S`, not in a loop;
 /// every call of `S` is in one function `G`, a spawn entry the census never
 /// calls directly; no call of `S` in `G` is in a loop, and every one but the
@@ -3652,17 +3770,27 @@ fn at_most_once(
     tables: &SyncTables,
 ) -> Vec<SignalOnce> {
     let mut by_condvar: BTreeMap<String, Vec<&SyncSite>> = BTreeMap::new();
+    // Card CONDVAR-RETAINER-PATHS: a signal whose condvar has no key may be
+    // of any of them, so it cannot be left out of the count.
+    let mut unkeyed: Option<&SyncSite> = None;
     for site in sites {
-        if let ReadSite::Signal(signal) = &site.site
-            && let Some(condvar) = &signal.condvar
-        {
-            by_condvar.entry(condvar.clone()).or_default().push(site);
+        if let ReadSite::Signal(signal) = &site.site {
+            match &signal.condvar {
+                Some(condvar) => by_condvar.entry(condvar.clone()).or_default().push(site),
+                None => unkeyed = unkeyed.or(Some(site)),
+            }
         }
     }
     let _ = tables;
     let mut out = Vec::new();
     for (condvar, signals) in by_condvar {
         let derived = (|| {
+            if let Some(site) = unkeyed {
+                return Err(format!(
+                    "the condvar signalled at {}:{} is not read",
+                    site.file, site.line
+                ));
+            }
             let functions: BTreeSet<&String> = signals.iter().map(|s| &s.function).collect();
             let [signaller] = functions.into_iter().collect::<Vec<_>>()[..] else {
                 return Err("the condvar is signalled from more than one function".to_owned());

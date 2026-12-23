@@ -1,0 +1,218 @@
+{
+ "cuts_equal": true,
+ "database": "046accf6",
+ "files": 1241,
+ "loop_owner_pairs": {
+  "base": 11,
+  "gone": [],
+  "new": [],
+  "tip": 11
+ },
+ "path_cuts": [
+  "CutCounts { roots: 40, entries: 1, lifecycle_bodies: 0 }",
+  "CutCounts { roots: 40, entries: 1, lifecycle_bodies: 0 }"
+ ],
+ "releases": {
+  "base": {
+   "discharged": 6,
+   "not discharged": 36,
+   "unresolved": 208
+  },
+  "rows_gone": [],
+  "rows_new": [],
+  "tip": {
+   "discharged": 6,
+   "not discharged": 61,
+   "unresolved": 183
+  }
+ },
+ "releases_moved": {
+  "flb_test_input_chunk_correct_total_records lib/chunkio/src/cio_file_unix.c:466 cio_file_native_delete `unlink`": [
+   "unresolved",
+   "not discharged",
+   "NotDischarged { reason: \"released before any join of `log_worker_collector` (no join on this path)\" }"
+  ],
+  "flb_test_input_chunk_fs_chunks_size_real lib/chunkio/src/cio_file_unix.c:466 cio_file_native_delete `unlink`": [
+   "unresolved",
+   "not discharged",
+   "NotDischarged { reason: \"released before any join of `log_worker_collector` (no join on this path)\" }"
+  ],
+  "flb_test_input_chunk_grouped_auto_records lib/chunkio/src/cio_file_unix.c:466 cio_file_native_delete `unlink`": [
+   "unresolved",
+   "not discharged",
+   "NotDischarged { reason: \"released before any join of `flb_lib_worker` (no join on this path)\" }"
+  ],
+  "flb_test_input_chunk_grouped_release_space_drop_counters lib/chunkio/src/cio_file_unix.c:466 cio_file_native_delete `unlink`": [
+   "unresolved",
+   "not discharged",
+   "NotDischarged { reason: \"released before any join of `flb_lib_worker` (no join on this path)\" }"
+  ],
+  "flb_test_input_chunk_prefers_deletable_files_on_limit lib/chunkio/src/cio_file_unix.c:466 cio_file_native_delete `unlink`": [
+   "unresolved",
+   "not discharged",
+   "NotDischarged { reason: \"released before any join of `log_worker_collector` (no join on this path)\" }"
+  ],
+  "test_downstream_worker_concurrent_foreach tests/internal/downstream_worker.c:360 test_downstream_worker_concurrent_foreach scope end of `context`": [
+   "unresolved",
+   "not discharged",
+   "NotDischarged { reason: \"released before any join of `downstream_worker_thread` (returned from `flb_downstream_worker_runtime_stop` at src/flb_downstream_worker.c:488 without joining)\" }"
+  ],
+  "test_downstream_worker_concurrent_foreach tests/internal/downstream_worker.c:388 test_downstream_worker_concurrent_foreach scope end of `context`": [
+   "unresolved",
+   "not discharged",
+   "NotDischarged { reason: \"released before any join of `downstream_worker_test_foreach_thread` (returned from `flb_downstream_worker_runtime_stop` at src/flb_downstream_worker.c:488 without joining)\" }"
+  ],
+  "test_downstream_worker_lifecycle tests/internal/downstream_worker.c:277 test_downstream_worker_lifecycle scope end of `context`": [
+   "unresolved",
+   "not discharged",
+   "NotDischarged { reason: \"released before any join of `downstream_worker_thread` (returned from `flb_downstream_worker_runtime_stop` at src/flb_downstream_worker.c:488 without joining)\" }"
+  ],
+  "test_downstream_worker_lifecycle tests/internal/downstream_worker.c:298 test_downstream_worker_lifecycle scope end of `context`": [
+   "unresolved",
+   "not discharged",
+   "NotDischarged { reason: \"released before any join of `downstream_worker_thread` (returned from `flb_downstream_worker_runtime_stop` at src/flb_downstream_worker.c:488 without joining)\" }"
+  ],
+  "test_downstream_worker_startup_rollback tests/internal/downstream_worker.c:330 test_downstream_worker_startup_rollback scope end of `context`": [
+   "unresolved",
+   "not discharged",
+   "NotDischarged { reason: \"released before any join of `downstream_worker_thread` (no join on this path)\" }"
+  ],
+  "test_http_server_multi_worker_disabled_idle_timeout_is_preserved tests/internal/http_server.c:621 test_http_server_multi_worker_disabled_idle_timeout_is_preserved scope end of `context`": [
+   "unresolved",
+   "not discharged",
+   "NotDischarged { reason: \"released before any join of `downstream_worker_thread` (returned from `flb_downstream_worker_runtime_stop` at src/flb_downstream_worker.c:488 without joining)\" }"
+  ],
+  "test_http_server_multi_worker_disabled_idle_timeout_is_preserved tests/internal/http_server.c:621 test_http_server_multi_worker_disabled_idle_timeout_is_preserved scope end of `net_setup`": [
+   "unresolved",
+   "not discharged",
+   "NotDischarged { reason: \"released before any join of `downstream_worker_thread` (returned from `flb_downstream_worker_runtime_stop` at src/flb_downstream_worker.c:488 without joining)\" }"
+  ],
+  "test_http_server_multi_worker_disabled_idle_timeout_is_preserved tests/internal/http_server.c:637 test_http_server_multi_worker_disabled_idle_timeout_is_preserved scope end of `context`": [
+   "unresolved",
+   "not discharged",
+   "NotDischarged { reason: \"released before any join of `downstream_worker_thread` (no join on this path)\" }"
+  ],
+  "test_http_server_multi_worker_disabled_idle_timeout_is_preserved tests/internal/http_server.c:637 test_http_server_multi_worker_disabled_idle_timeout_is_preserved scope end of `net_setup`": [
+   "unresolved",
+   "not discharged",
+   "NotDischarged { reason: \"released before any join of `downstream_worker_thread` (no join on this path)\" }"
+  ],
+  "test_http_server_single_managed_worker_start tests/internal/http_server.c:430 test_http_server_single_managed_worker_start scope end of `context`": [
+   "unresolved",
+   "not discharged",
+   "NotDischarged { reason: \"released before any join of `downstream_worker_thread` (no join on this path)\" }"
+  ],
+  "test_http_server_single_managed_worker_start tests/internal/http_server.c:430 test_http_server_single_managed_worker_start scope end of `net_setup`": [
+   "unresolved",
+   "not discharged",
+   "NotDischarged { reason: \"released before any join of `downstream_worker_thread` (no join on this path)\" }"
+  ],
+  "test_http_server_worker_exit_runs_on_worker_thread tests/internal/http_server.c:357 test_http_server_worker_exit_runs_on_worker_thread scope end of `context`": [
+   "unresolved",
+   "not discharged",
+   "NotDischarged { reason: \"released before any join of `downstream_worker_thread` (no join on this path)\" }"
+  ],
+  "test_http_server_worker_exit_runs_on_worker_thread tests/internal/http_server.c:357 test_http_server_worker_exit_runs_on_worker_thread scope end of `net_setup`": [
+   "unresolved",
+   "not discharged",
+   "NotDischarged { reason: \"released before any join of `downstream_worker_thread` (no join on this path)\" }"
+  ],
+  "test_http_server_workers_reject_distinct_ephemeral_ports tests/internal/http_server.c:473 test_http_server_workers_reject_distinct_ephemeral_ports scope end of `net_setup`": [
+   "unresolved",
+   "not discharged",
+   "NotDischarged { reason: \"released before any join of `downstream_worker_thread` (no join on this path)\" }"
+  ],
+  "test_thread_storage_concurrent_access tests/internal/thread_storage.c:119 test_thread_storage_concurrent_access `pthread_cond_destroy`": [
+   "unresolved",
+   "not discharged",
+   "NotDischarged { reason: \"publication is not a join of `thread_storage_concurrent_worker` (no join on this path)\" }"
+  ],
+  "test_thread_storage_concurrent_access tests/internal/thread_storage.c:120 test_thread_storage_concurrent_access `pthread_mutex_destroy`": [
+   "unresolved",
+   "not discharged",
+   "NotDischarged { reason: \"publication is not a join of `thread_storage_concurrent_worker` (no join on this path)\" }"
+  ],
+  "test_thread_storage_concurrent_access tests/internal/thread_storage.c:121 test_thread_storage_concurrent_access scope end of `cond`": [
+   "unresolved",
+   "not discharged",
+   "NotDischarged { reason: \"publication is not a join of `thread_storage_concurrent_worker` (no join on this path)\" }"
+  ],
+  "test_thread_storage_concurrent_access tests/internal/thread_storage.c:121 test_thread_storage_concurrent_access scope end of `lock`": [
+   "unresolved",
+   "not discharged",
+   "NotDischarged { reason: \"publication is not a join of `thread_storage_concurrent_worker` (no join on this path)\" }"
+  ],
+  "test_thread_storage_concurrent_access tests/internal/thread_storage.c:121 test_thread_storage_concurrent_access scope end of `ready`": [
+   "unresolved",
+   "not discharged",
+   "NotDischarged { reason: \"publication is not a join of `thread_storage_concurrent_worker` (no join on this path)\" }"
+  ],
+  "test_thread_storage_concurrent_access tests/internal/thread_storage.c:121 test_thread_storage_concurrent_access scope end of `start`": [
+   "unresolved",
+   "not discharged",
+   "NotDischarged { reason: \"publication is not a join of `thread_storage_concurrent_worker` (no join on this path)\" }"
+  ]
+ },
+ "site_decisions_gone": [
+  [
+   "src/flb_input_thread.c:715 src/flb_input_thread.c::input_thread_instance_get_status pthread_cond_destroy [destroy]",
+   "Discharged"
+  ],
+  [
+   "src/flb_input_thread.c:716 src/flb_input_thread.c::input_thread_instance_get_status pthread_cond_init [init]",
+   "Discharged"
+  ],
+  [
+   "src/flb_input_thread.c:719 src/flb_input_thread.c::input_thread_instance_get_status thi [read]",
+   "Discharged"
+  ]
+ ],
+ "site_decisions_new": [
+  [
+   "src/flb_input_thread.c:715 src/flb_input_thread.c::input_thread_instance_get_status pthread_cond_destroy [destroy]",
+   "Unresolved"
+  ],
+  [
+   "src/flb_input_thread.c:716 src/flb_input_thread.c::input_thread_instance_get_status pthread_cond_init [init]",
+   "Unresolved"
+  ],
+  [
+   "src/flb_input_thread.c:719 src/flb_input_thread.c::input_thread_instance_get_status thi [read]",
+   "NotDischarged"
+  ]
+ ],
+ "site_reasons_moved": [
+  [
+   "Discharged",
+   "src/flb_input_thread.c:715 src/flb_input_thread.c::input_thread_instance_get_status pthread_cond_destroy [destroy] Unresolved { reasons: {\"no single-signal derivation for `flb_input_thread_instance.init_condition`: the condvar signalled at lib/c-ares-1.34.6/src/lib/util/ares_threads.c:303 is not read\"} }"
+  ],
+  [
+   "Discharged",
+   "src/flb_input_thread.c:716 src/flb_input_thread.c::input_thread_instance_get_status pthread_cond_init [init] Unresolved { reasons: {\"no single-signal derivation for `flb_input_thread_instance.init_condition`: the condvar signalled at lib/c-ares-1.34.6/src/lib/util/ares_threads.c:303 is not read\"} }"
+  ],
+  [
+   "Discharged",
+   "src/flb_input_thread.c:719 src/flb_input_thread.c::input_thread_instance_get_status thi [read] NotDischarged { reason: \"read outside the mutex without a derived final value\" }"
+  ]
+ ],
+ "sites": 117,
+ "thread_sync_pairs": {
+  "base": 14,
+  "gone": [
+   [
+    "src/flb_input_thread.c::input_thread_instance_get_status",
+    "pthread_cond_destroy"
+   ],
+   [
+    "src/flb_input_thread.c::input_thread_instance_get_status",
+    "pthread_cond_init"
+   ],
+   [
+    "src/flb_input_thread.c::input_thread_instance_get_status",
+    "thi"
+   ]
+  ],
+  "new": [],
+  "tip": 11
+ }
+}

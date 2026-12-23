@@ -42,35 +42,35 @@ struct mk_worker_start {{ void (*callback)(void *); void *argument; }};
 
 static void *mk_utils_worker_entry(void *data)
 {{
-    struct mk_worker_start *start;
+    struct mk_worker_start *info;
 
-    start = data;
-    run_start(start);
+    info = data;
+    run_start(info);
     return NULL;
 }}
 
 int mk_utils_worker_spawn(void (*func) (void *), void *arg, pthread_t *tid)
 {{
     int ret;
-    struct mk_worker_start *start;
+    struct mk_worker_start *info;
     pthread_attr_t thread_attr;
 
-    start = malloc(sizeof(*start));
-    if (start == NULL) {{
+    info = malloc(sizeof(*info));
+    if (info == NULL) {{
         return -1;
     }}
     ret = pthread_attr_init(&thread_attr);
     if (ret != 0) {{
-        free(start);
+        free(info);
         return -1;
     }}
     ret = pthread_attr_setdetachstate(&thread_attr, {detach_state});
     if (ret == 0) {{
-        ret = pthread_create(tid, &thread_attr, mk_utils_worker_entry, start);
+        ret = pthread_create(tid, &thread_attr, mk_utils_worker_entry, info);
     }}
     pthread_attr_destroy(&thread_attr);
     if (ret != 0) {{
-        free(start);
+        free(info);
         return -1;
     }}
     return 0;

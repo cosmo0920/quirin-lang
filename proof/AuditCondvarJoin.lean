@@ -69,6 +69,14 @@ conforming path joins the engine thread exactly once, its first join. The
 fixed test's failed-start path is refused; its conforming paths and the old
 test's shapes stay not discharged.
 
+**Which threads count (card CONDVAR-RETAINER-PATHS).** A thread left out of a
+release uses no other object; a discharged release joined or excluded every
+live thread and so meets the operational release rule; a thread no reading
+matches never helps admit. The former file table admits a running thread that
+uses the storage. **Loops (card CONDVAR-PATH-LOOP-ITERATIONS).** A site the
+one-iteration reading admits has admitted evidence only at every iteration
+count.
+
 The lexical census reading, its binding tables, P-SYNC-INSTANCE,
 P-JOIN-IDENTITY, P-RETAIN, P-CHECK and the Rust correspondence are trust
 boundary 28's premises, pinned by `crates/qcore-core/tests/unit/condvar_join.rs`
@@ -184,5 +192,16 @@ and `crates/quirin-source-analysis/tests/condvar_join_census.rs`. -/
 #print axioms QCore.CondvarJoin.a_cut_run_never_discharges
 #print axioms QCore.CondvarJoin.a_cut_reading_admits_only_what_the_complete_reading_admits
 #print axioms QCore.CondvarJoin.forgetting_the_cut_admits_a_refused_site
+#print axioms QCore.CondvarJoin.an_excluded_thread_uses_no_other_object
+#print axioms QCore.CondvarJoin.a_discharged_release_joined_or_excluded_every_thread
+#print axioms QCore.CondvarJoin.a_discharged_release_satisfies_the_release_rule
+#print axioms QCore.CondvarJoin.an_unmatched_thread_never_helps_admit
+#print axioms QCore.CondvarJoin.a_table_that_misses_the_file_admits_a_running_thread
+#print axioms QCore.CondvarJoin.completeSeen_append_left
+#print axioms QCore.CondvarJoin.completeSeen_append_of_unchanged
+#print axioms QCore.CondvarJoin.a_loop_reading_admits_only_what_every_iteration_count_admits
+#print axioms QCore.CondvarJoin.reading_the_body_once_admits_what_the_second_iteration_refuses
 #print axioms QCore.Vectors.CondvarJoinVectors.control_verdict_vectors_hold
 #print axioms QCore.Vectors.CondvarJoinVectors.control_verdict_vectors_count
+#print axioms QCore.Vectors.CondvarJoinVectors.retention_control_vectors_hold
+#print axioms QCore.Vectors.CondvarJoinVectors.retention_control_vectors_count
