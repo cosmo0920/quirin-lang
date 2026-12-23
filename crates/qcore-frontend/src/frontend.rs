@@ -224,6 +224,12 @@ pub enum SourceContractClauseKind {
     /// The expression starts at `#parallel`. Only `qcore_contract::parallel_contract`
     /// reads it; every other consumer rejects or skips it.
     QuantParallel,
+    /// Array-bounds refinement contract clause (`requires array_bounds_contract_v1;`):
+    /// `quant #bounds ...;` or `quant #bounds { ... };` (extent binding,
+    /// capacity/initialized-prefix split, return-value refinement, realloc extent
+    /// transfer, and interior slice custody). Only `qcore_contract::array_bounds_contract`
+    /// reads it; every other consumer skips it.
+    QuantBounds,
     /// A read-only contract-local Boolean binding, `quant #C = (EXPR);`.
     QuantConditionBinding,
     /// A scoped conditional prerequisite/protocol block. Inner clauses retain
@@ -2010,6 +2016,14 @@ impl<'a> SourceParser<'a> {
                 // read whole (from `#parallel`) by `qcore_contract::parallel_contract`.
                 (SourceContractClauseKind::QuantParallel, cursor + 1)
             } else if self.word(cursor, "quant")
+                && self.symbol(cursor + 1, Symbol::Hash)
+                && self.word(cursor + 2, "bounds")
+            {
+                // Array-bounds refinement contract (`c.array.refinement.v1`):
+                // `quant #bounds …;` or `quant #bounds { … };`, read whole (from
+                // `#bounds`) by `qcore_contract::array_bounds_contract`.
+                (SourceContractClauseKind::QuantBounds, cursor + 1)
+            } else if self.word(cursor, "quant")
                 && self.symbol(cursor + 2, Symbol::Hash)
                 && !["normal", "any", "error"]
                     .iter()
@@ -2038,8 +2052,10 @@ impl<'a> SourceParser<'a> {
                     "contract clause must begin with `requires`, `ensures`, or `quant`",
                 ));
             };
-            let semicolon = if kind == SourceContractClauseKind::QuantParallel
-                && self.symbol(expression_start + 2, Symbol::LeftBrace)
+            let semicolon = if matches!(
+                kind,
+                SourceContractClauseKind::QuantParallel | SourceContractClauseKind::QuantBounds
+            ) && self.symbol(expression_start + 2, Symbol::LeftBrace)
             {
                 // Scoped parallel-checker-only block:
                 // `quant #parallel { <clause>; ... };` (trailing `;` optional).

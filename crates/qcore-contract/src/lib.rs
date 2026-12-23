@@ -31,6 +31,7 @@ pub use qcore_frontend::premise_formula;
 pub mod formula_syntax {
     pub use qcore_frontend::{lexer, quant_proposition};
 }
+pub mod array_bounds_contract;
 pub mod bounds_contract;
 pub mod bounds_hypotheses;
 pub mod bounds_quant;

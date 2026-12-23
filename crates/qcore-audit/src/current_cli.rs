@@ -139,6 +139,9 @@ struct CurrentConfig {
     /// Minimum severity that blocks CI in the parallel-race pass (`low|medium|high|critical`).
     #[serde(default)]
     fail_on_severity: Option<String>,
+    /// Enable the `c.array.refinement.v1` array-bounds refinement audit pass.
+    #[serde(default)]
+    array_bounds: Option<bool>,
     /// Named only to be refused with a reason: this route admits no process
     /// package or source-contract evidence.
     #[serde(default)]
@@ -173,6 +176,7 @@ struct Settings {
     contract_scan_mode: Option<crate::contract_revision::ContractScanMode>,
     parallel_races: Option<bool>,
     fail_on_severity: Option<qcore_c_gateway::parallel_race::UnsafeSeverity>,
+    array_bounds: Option<bool>,
     verbose: bool,
 }
 
@@ -250,6 +254,13 @@ fn parse_command_line(
                     return Err("--parallel-races is given twice".into());
                 }
                 settings.parallel_races = Some(true);
+                takes_value = false;
+            }
+            "--array-bounds" => {
+                if settings.array_bounds.is_some() {
+                    return Err("--array-bounds is given twice".into());
+                }
+                settings.array_bounds = Some(true);
                 takes_value = false;
             }
             "--fail-on-severity" => {
@@ -412,6 +423,7 @@ fn read_config(path: &Path) -> Result<(Settings, Vec<u8>), String> {
                 .as_deref()
                 .map(qcore_c_gateway::parallel_race::UnsafeSeverity::parse_cli)
                 .transpose()?,
+            array_bounds: config.array_bounds,
             verbose: false,
         },
         bytes,
@@ -800,6 +812,12 @@ fn run(arguments: &[String]) -> Result<bool, String> {
         configuration.fail_on_severity,
     )?
     .unwrap_or(qcore_c_gateway::parallel_race::UnsafeSeverity::Low);
+    let array_bounds = one(
+        "array_bounds",
+        command_line.array_bounds,
+        configuration.array_bounds,
+    )?
+    .unwrap_or(false);
     if checkpoints.is_some() && function_linker_dir.is_some() {
         return Err(
             "--checkpoint-dir and --function-linker are exclusive execution modes; give one".into(),
@@ -826,6 +844,7 @@ fn run(arguments: &[String]) -> Result<bool, String> {
             plugin_checkers: crate::user_plugins::PluginCheckers::default(),
             parallel_races,
             parallel_fail_on_severity,
+            array_bounds,
         },
         checkpoints.as_ref(),
         function_linker_dir.as_deref(),

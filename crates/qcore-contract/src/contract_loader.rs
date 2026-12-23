@@ -2515,7 +2515,9 @@ fn load_function_in(
                 SourceContractClauseKind::QuantViewOf => "quant #view_of",
                 SourceContractClauseKind::QuantAlign => "quant #align",
                 SourceContractClauseKind::QuantViaRelation => "quant #via",
-                SourceContractClauseKind::QuantParallel => "quant",
+                SourceContractClauseKind::QuantParallel | SourceContractClauseKind::QuantBounds => {
+                    "quant"
+                }
                 _ => return Err("unsupported error, any-exit, or quantitative clause"),
             };
             Ok(format!("{prefix} {};", c.value.expression_source))
@@ -2679,10 +2681,12 @@ fn load_function_in(
             // runtime custody obligation.
             continue;
         }
-        if clause.value.kind == SourceContractClauseKind::QuantParallel {
-            // Declarative parallel-race / async-signal-safety clause
-            // (`quant #parallel ...;`), verified by `parallel_contract`; adds no
-            // single-threaded resource custody obligation.
+        if clause.value.kind == SourceContractClauseKind::QuantParallel
+            || clause.value.kind == SourceContractClauseKind::QuantBounds
+        {
+            // Declarative parallel-race (`quant #parallel`) or array-bounds
+            // refinement (`quant #bounds`) clause, verified by its dedicated
+            // contract loader; adds no single-threaded resource custody obligation.
             continue;
         }
         if clause.value.kind == SourceContractClauseKind::QuantAlign {

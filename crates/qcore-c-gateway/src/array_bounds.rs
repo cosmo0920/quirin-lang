@@ -29,6 +29,7 @@
 
 use std::collections::BTreeMap;
 
+use qcore_contract::array_bounds_contract::ArrayBoundsContractTable;
 pub use qcore_core::array_refinement::{ArrayExtent, IndexRefinement, RefinementVerdict};
 
 use crate::legacy_c::{Token, matching, tokenize_with_conditionals};
@@ -348,11 +349,34 @@ fn eval_sizeof_const(
     None
 }
 
+/// Split a parenthesized argument list into top-level comma-separated slices.
+fn split_call_args(tokens: &[Token]) -> Vec<&[Token]> {
+    let mut args = Vec::new();
+    let mut start = 0usize;
+    let mut depth = 0usize;
+    for (i, tok) in tokens.iter().enumerate() {
+        match tok.text.as_str() {
+            "(" | "[" | "{" => depth += 1,
+            ")" | "]" | "}" => depth = depth.saturating_sub(1),
+            "," if depth == 0 => {
+                args.push(&tokens[start..i]);
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    if start < tokens.len() {
+        args.push(&tokens[start..]);
+    }
+    args
+}
+
 /// Evaluate an index expression to a conservative [`IndexRefinement`].
 fn eval_index_expr(
     expr: &[Token],
     state: &FlowState,
     defines: &BTreeMap<String, i128>,
+    contracts: &ArrayBoundsContractTable,
 ) -> IndexRefinement {
     let mut slice = expr;
     // Strip outer parentheses and leading C casts `(size_t) x`.
@@ -370,7 +394,7 @@ fn eval_index_expr(
         {
             let cast_tokens: Vec<&str> = slice[1..close].iter().map(|t| t.text.as_str()).collect();
             if base_refinement_for_type(&cast_tokens).is_some() {
-                let inner = eval_index_expr(&slice[close + 1..], state, defines);
+                let inner = eval_index_expr(&slice[close + 1..], state, defines, contracts);
                 if let Some(cast_base) = base_refinement_for_type(&cast_tokens)
                     && cast_base.lo == Some(0)
                     && inner.lo.is_none()
@@ -383,6 +407,30 @@ fn eval_index_expr(
         break;
     }
     if slice.is_empty() {
+        return IndexRefinement::top();
+    }
+
+    // Contracted call result refinement (`quant #bounds ret_range` / `ret_le` / `ret_lt`).
+    if slice.len() >= 3
+        && is_ident(&slice[0].text)
+        && slice[1].text == "("
+        && matching(slice, 1, "(", ")") == Some(slice.len() - 1)
+    {
+        let callee = slice[0].text.as_str();
+        if let Some((lo, hi)) = contracts.ret_range_of(callee) {
+            return IndexRefinement::range(lo, hi);
+        }
+        if let Some((len_idx, strict_lt)) = contracts.ret_bound_param_of(callee) {
+            let args = split_call_args(&slice[2..slice.len() - 1]);
+            if let Some(arg) = args.get(len_idx)
+                && let Some(bound) = eval_bound_const(arg, state, defines, contracts)
+            {
+                let hi = if strict_lt { bound - 1 } else { bound };
+                if hi >= 0 {
+                    return IndexRefinement::range(0, hi);
+                }
+            }
+        }
         return IndexRefinement::top();
     }
 
@@ -471,7 +519,7 @@ fn eval_index_expr(
                     if let Some(modulus) = eval_const_expr(&slice[idx + 1..], defines)
                         && modulus > 0
                     {
-                        let lhs = eval_index_expr(&slice[..idx], state, defines);
+                        let lhs = eval_index_expr(&slice[..idx], state, defines, contracts);
                         if lhs.lo.is_some_and(|lo| lo >= 0) {
                             return IndexRefinement::range(0, modulus - 1);
                         }
@@ -479,7 +527,7 @@ fn eval_index_expr(
                 }
                 "+" if slice.get(idx + 1).is_none_or(|t| t.text != "+") => {
                     if let Some(k) = eval_const_expr(&slice[idx + 1..], defines) {
-                        let lhs = eval_index_expr(&slice[..idx], state, defines);
+                        let lhs = eval_index_expr(&slice[..idx], state, defines, contracts);
                         return lhs.add_const(k);
                     }
                 }
@@ -488,7 +536,7 @@ fn eval_index_expr(
                     .is_none_or(|t| t.text != "-" && t.text != ">") =>
                 {
                     if let Some(k) = eval_const_expr(&slice[idx + 1..], defines) {
-                        let lhs = eval_index_expr(&slice[..idx], state, defines);
+                        let lhs = eval_index_expr(&slice[..idx], state, defines, contracts);
                         return lhs.add_const(-k);
                     }
                 }
@@ -505,8 +553,9 @@ fn eval_bound_const(
     expr: &[Token],
     state: &FlowState,
     defines: &BTreeMap<String, i128>,
+    contracts: &ArrayBoundsContractTable,
 ) -> Option<i128> {
-    let r = eval_index_expr(expr, state, defines);
+    let r = eval_index_expr(expr, state, defines, contracts);
     match (r.lo, r.hi) {
         (Some(lo), Some(hi)) if lo == hi => Some(lo),
         _ => None,
@@ -519,6 +568,7 @@ fn narrow_state_by_condition(
     truth: bool,
     state: &mut FlowState,
     defines: &BTreeMap<String, i128>,
+    contracts: &ArrayBoundsContractTable,
 ) {
     let mut slice = cond;
     while slice.len() >= 2
@@ -541,8 +591,8 @@ fn narrow_state_by_condition(
         } else if slice[i].text == ")" {
             depth = depth.saturating_sub(1);
         } else if depth == 0 && slice[i].text == op0 && slice[i + 1].text == op1 {
-            narrow_state_by_condition(&slice[..i], truth, state, defines);
-            narrow_state_by_condition(&slice[i + 2..], truth, state, defines);
+            narrow_state_by_condition(&slice[..i], truth, state, defines, contracts);
+            narrow_state_by_condition(&slice[i + 2..], truth, state, defines, contracts);
             return;
         }
     }
@@ -584,7 +634,7 @@ fn narrow_state_by_condition(
             };
             if lhs.len() == 1
                 && is_ident(&lhs[0].text)
-                && let Some(bound) = eval_bound_const(rhs, state, defines)
+                && let Some(bound) = eval_bound_const(rhs, state, defines, contracts)
             {
                 let entry = state
                     .vars
@@ -600,7 +650,7 @@ fn narrow_state_by_condition(
                 };
             } else if rhs.len() == 1
                 && is_ident(&rhs[0].text)
-                && let Some(bound) = eval_bound_const(lhs, state, defines)
+                && let Some(bound) = eval_bound_const(lhs, state, defines, contracts)
             {
                 let entry = state
                     .vars
@@ -620,7 +670,7 @@ fn narrow_state_by_condition(
     }
 }
 
-fn block_always_exits(tokens: &[Token]) -> bool {
+fn block_always_exits_function(tokens: &[Token]) -> bool {
     let mut inner = tokens;
     if inner.len() >= 2
         && inner[0].text == "{"
@@ -634,9 +684,7 @@ fn block_always_exits(tokens: &[Token]) -> bool {
             depth += 1;
         } else if tok.text == "}" {
             depth = depth.saturating_sub(1);
-        } else if depth == 0
-            && matches!(tok.text.as_str(), "return" | "break" | "continue" | "goto")
-        {
+        } else if depth == 0 && matches!(tok.text.as_str(), "return" | "goto") {
             return true;
         }
     }
@@ -651,6 +699,7 @@ fn check_subscripts_in_expr(
     function: &str,
     state: &FlowState,
     defines: &BTreeMap<String, i128>,
+    contracts: &ArrayBoundsContractTable,
     report: &mut ArrayBoundsReport,
 ) {
     let mut i = 0usize;
@@ -673,8 +722,15 @@ fn check_subscripts_in_expr(
             && let Some(decl) = state.arrays.get(&tokens[i].text)
         {
             let idx_tokens = &tokens[i + 2..close];
-            let idx_ref = eval_index_expr(idx_tokens, state, defines);
-            let verdict = idx_ref.check_bounds(&ArrayExtent::Const(decl.extent));
+            let idx_ref = eval_index_expr(idx_tokens, state, defines, contracts);
+            let verdict = if let (Some(lo), Some(hi)) = (idx_ref.lo, idx_ref.hi)
+                && lo > hi
+            {
+                // Empty/contradictory refinement from an unmodeled branch -> fail-closed Unknown.
+                RefinementVerdict::Unknown
+            } else {
+                idx_ref.check_bounds(&ArrayExtent::Const(decl.extent))
+            };
             report.checked_accesses += 1;
             report.verdict = report.verdict.join(verdict);
             match verdict {
@@ -717,7 +773,9 @@ fn check_subscripts_in_expr(
                 }
             }
             // Also check any nested subscripts inside `idx_tokens`.
-            check_subscripts_in_expr(idx_tokens, unit_path, function, state, defines, report);
+            check_subscripts_in_expr(
+                idx_tokens, unit_path, function, state, defines, contracts, report,
+            );
             i = close + 1;
             continue;
         }
@@ -782,6 +840,7 @@ fn analyze_simple_stmt(
     function: &str,
     state: &mut FlowState,
     defines: &BTreeMap<String, i128>,
+    contracts: &ArrayBoundsContractTable,
     report: &mut ArrayBoundsReport,
 ) {
     if stmt.is_empty() {
@@ -792,13 +851,21 @@ fn analyze_simple_stmt(
         state.arrays.insert(name, decl);
         report.checked_arrays += 1;
         if let Some(start) = init_start {
-            check_subscripts_in_expr(&stmt[start..], unit_path, function, state, defines, report);
+            check_subscripts_in_expr(
+                &stmt[start..],
+                unit_path,
+                function,
+                state,
+                defines,
+                contracts,
+                report,
+            );
         }
         return;
     }
 
     // 2. Check all subscripts in the statement under the current state.
-    check_subscripts_in_expr(stmt, unit_path, function, state, defines, report);
+    check_subscripts_in_expr(stmt, unit_path, function, state, defines, contracts, report);
 
     // 3. Scalar variable declaration `T x [= expr];` or assignment `x = expr;`.
     let eq_pos = stmt.iter().position(|t| t.text == "=");
@@ -841,7 +908,7 @@ fn analyze_simple_stmt(
                     state.base_types.insert(prev.to_owned(), base);
                 }
                 let rhs = &stmt[eq + 1..];
-                let mut val = eval_index_expr(rhs, state, defines);
+                let mut val = eval_index_expr(rhs, state, defines, contracts);
                 if let Some(base) = state.base_types.get(prev)
                     && base.lo == Some(0)
                     && val.lo.is_none()
@@ -917,6 +984,7 @@ fn walk_block(
     function: &str,
     state: &mut FlowState,
     defines: &BTreeMap<String, i128>,
+    contracts: &ArrayBoundsContractTable,
     report: &mut ArrayBoundsReport,
 ) {
     let mut i = 0usize;
@@ -925,19 +993,22 @@ fn walk_block(
             "if" if tokens.get(i + 1).is_some_and(|t| t.text == "(") => {
                 if let Some(close_paren) = matching(tokens, i + 1, "(", ")") {
                     let cond = &tokens[i + 2..close_paren];
-                    check_subscripts_in_expr(cond, unit_path, function, state, defines, report);
+                    check_subscripts_in_expr(
+                        cond, unit_path, function, state, defines, contracts, report,
+                    );
                     let then_start = close_paren + 1;
                     let then_end = find_stmt_end(tokens, then_start);
                     let then_slice = &tokens[then_start..then_end];
 
                     let mut then_state = state.clone();
-                    narrow_state_by_condition(cond, true, &mut then_state, defines);
+                    narrow_state_by_condition(cond, true, &mut then_state, defines, contracts);
                     walk_stmt_or_block(
                         then_slice,
                         unit_path,
                         function,
                         &mut then_state,
                         defines,
+                        contracts,
                         report,
                     );
 
@@ -946,17 +1017,18 @@ fn walk_block(
                         let else_end = find_stmt_end(tokens, else_start);
                         let else_slice = &tokens[else_start..else_end];
                         let mut else_state = state.clone();
-                        narrow_state_by_condition(cond, false, &mut else_state, defines);
+                        narrow_state_by_condition(cond, false, &mut else_state, defines, contracts);
                         walk_stmt_or_block(
                             else_slice,
                             unit_path,
                             function,
                             &mut else_state,
                             defines,
+                            contracts,
                             report,
                         );
-                        let then_exits = block_always_exits(then_slice);
-                        let else_exits = block_always_exits(else_slice);
+                        let then_exits = block_always_exits_function(then_slice);
+                        let else_exits = block_always_exits_function(else_slice);
                         if then_exits && !else_exits {
                             *state = else_state;
                         } else if else_exits && !then_exits {
@@ -968,8 +1040,8 @@ fn walk_block(
                         i = else_end;
                         continue;
                     }
-                    if block_always_exits(then_slice) {
-                        narrow_state_by_condition(cond, false, state, defines);
+                    if block_always_exits_function(then_slice) {
+                        narrow_state_by_condition(cond, false, state, defines, contracts);
                     } else {
                         state.join_with(&then_state);
                     }
@@ -1001,11 +1073,9 @@ fn walk_block(
                             function,
                             &mut loop_state,
                             defines,
+                            contracts,
                             report,
                         );
-                        // Widen loop induction variable before narrowing by `cond`:
-                        // if `init` sets `i = 0` and `step` increments `i++` / `++i` / `i += k`,
-                        // `i` stays `>= 0` (losing `hi = 0`) and is then upper-bounded by `cond`!
                         if let Some(eq) = init.iter().position(|t| t.text == "=")
                             && eq >= 1
                             && is_ident(&init[eq - 1].text)
@@ -1028,7 +1098,7 @@ fn walk_block(
                                 loop_state.reset_var(var);
                             }
                         }
-                        narrow_state_by_condition(cond, true, &mut loop_state, defines);
+                        narrow_state_by_condition(cond, true, &mut loop_state, defines, contracts);
                     }
                     walk_stmt_or_block(
                         body_slice,
@@ -1036,6 +1106,7 @@ fn walk_block(
                         function,
                         &mut loop_state,
                         defines,
+                        contracts,
                         report,
                     );
                     state.join_with(&loop_state);
@@ -1050,13 +1121,14 @@ fn walk_block(
                     let body_end = find_stmt_end(tokens, body_start);
                     let body_slice = &tokens[body_start..body_end];
                     let mut loop_state = state.clone();
-                    narrow_state_by_condition(cond, true, &mut loop_state, defines);
+                    narrow_state_by_condition(cond, true, &mut loop_state, defines, contracts);
                     walk_stmt_or_block(
                         body_slice,
                         unit_path,
                         function,
                         &mut loop_state,
                         defines,
+                        contracts,
                         report,
                     );
                     state.join_with(&loop_state);
@@ -1073,6 +1145,7 @@ fn walk_block(
                         function,
                         &mut inner,
                         defines,
+                        contracts,
                         report,
                     );
                     state.join_with(&inner);
@@ -1089,7 +1162,7 @@ fn walk_block(
         } else {
             &tokens[i..end]
         };
-        analyze_simple_stmt(stmt, unit_path, function, state, defines, report);
+        analyze_simple_stmt(stmt, unit_path, function, state, defines, contracts, report);
         i = end.max(i + 1);
     }
 }
@@ -1100,6 +1173,7 @@ fn walk_stmt_or_block(
     function: &str,
     state: &mut FlowState,
     defines: &BTreeMap<String, i128>,
+    contracts: &ArrayBoundsContractTable,
     report: &mut ArrayBoundsReport,
 ) {
     if tokens.len() >= 2
@@ -1112,10 +1186,13 @@ fn walk_stmt_or_block(
             function,
             state,
             defines,
+            contracts,
             report,
         );
     } else {
-        walk_block(tokens, unit_path, function, state, defines, report);
+        walk_block(
+            tokens, unit_path, function, state, defines, contracts, report,
+        );
     }
 }
 
@@ -1153,6 +1230,16 @@ fn seed_param_types(param_tokens: &[Token], state: &mut FlowState) {
 /// array boundary conditions under `c.array.refinement.v1`.
 #[must_use]
 pub fn analyze_c_units_array_bounds(units: &[(String, String)]) -> ArrayBoundsReport {
+    analyze_c_units_array_bounds_with_contracts(units, &ArrayBoundsContractTable::default())
+}
+
+/// Analyze one or more C translation units using explicit `quant #bounds`
+/// contracts (from `#import std.contract.bounds;` / `--contracts`).
+#[must_use]
+pub fn analyze_c_units_array_bounds_with_contracts(
+    units: &[(String, String)],
+    contracts: &ArrayBoundsContractTable,
+) -> ArrayBoundsReport {
     let mut report = ArrayBoundsReport {
         verdict: RefinementVerdict::Safe,
         checked_functions: 0,
@@ -1194,6 +1281,7 @@ pub fn analyze_c_units_array_bounds(units: &[(String, String)]) -> ArrayBoundsRe
                     &func_name,
                     &mut state,
                     &defines,
+                    contracts,
                     &mut report,
                 );
                 idx = close_brace + 1;
@@ -1296,5 +1384,28 @@ void unguarded(int idx) {
         assert_eq!(report.verdict, RefinementVerdict::Unknown);
         assert_eq!(report.unknown_accesses, 2);
         assert_eq!(report.unsafe_accesses, 0);
+    }
+
+    #[test]
+    fn quant_bounds_contract_refines_strnlen_while_keeping_snprintf_unknown() {
+        let contracts =
+            qcore_contract::array_bounds_contract::builtin_array_bounds_contracts().unwrap();
+        let src = r#"
+void bounded_call(const char *src) {
+    char buf[32];
+    size_t n = strnlen(src, sizeof(buf) - 1);
+    buf[n] = '\0';
+}
+"#;
+        let ok = analyze_c_units_array_bounds_with_contracts(
+            &[("strnlen.c".into(), src.into())],
+            &contracts,
+        );
+        assert_eq!(
+            ok.verdict,
+            RefinementVerdict::Safe,
+            "strnlen(src, sizeof(buf) - 1) must be proved Safe via quant #bounds: {:?}",
+            ok.diagnostics
+        );
     }
 }

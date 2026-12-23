@@ -104,6 +104,9 @@ pub struct CurrentRoute<'a> {
     /// Minimum `UnsafeSeverity` that blocks CI in the parallel-race pass
     /// (`--fail-on-severity`, default `Low` = all `Unsafe` block).
     pub parallel_fail_on_severity: qcore_c_gateway::parallel_race::UnsafeSeverity,
+    /// Enable the `c.array.refinement.v1` array-bounds refinement audit pass
+    /// (`--array-bounds`).
+    pub array_bounds: bool,
 }
 
 /// One configured-route compilation configuration, in selection order.
@@ -730,6 +733,10 @@ pub fn run_current_route_with_options(
         audit.contracts(),
         route.parallel_races,
     )?;
+    let array_bounds_table = crate::array_bounds_pass::resolve_array_bounds_contracts(
+        audit.contracts(),
+        route.array_bounds,
+    )?;
     let run_parallel_pass = |table: &qcore_contract::parallel_contract::ParallelContractTable| -> Result<usize, String> {
         // Include the full compile database (`entries`) alongside selected
         // tasks so cross-TU plugin callback implementations (e.g.
@@ -758,6 +765,21 @@ pub fn run_current_route_with_options(
             route.parallel_fail_on_severity,
         ))
     };
+    let run_array_bounds_pass =
+        |table: &qcore_contract::array_bounds_contract::ArrayBoundsContractTable| -> Result<usize, String> {
+            let mut seen = std::collections::BTreeSet::new();
+            let mut array_entries: Vec<CompileEntry> = Vec::new();
+            for task in &tasks {
+                if let TaskInput::Configured(entry) = task.input
+                    && seen.insert(entry.file.clone())
+                {
+                    array_entries.push(entry.clone());
+                }
+            }
+            let report =
+                crate::array_bounds_pass::run_for_entries(&array_entries, table, false, verbose)?;
+            Ok(report.unsafe_accesses)
+        };
     if let Some(fragments_dir) = function_linker_dir {
         let linker_failures = run_function_linker_route(
             route,
@@ -772,7 +794,11 @@ pub fn run_current_route_with_options(
             Some(table) => run_parallel_pass(table)?,
             None => 0,
         };
-        return Ok(linker_failures || parallel_race_failures != 0);
+        let array_bounds_failures = match &array_bounds_table {
+            Some(table) => run_array_bounds_pass(table)?,
+            None => 0,
+        };
+        return Ok(linker_failures || parallel_race_failures != 0 || array_bounds_failures != 0);
     }
     if let Some(options) = checkpoints {
         let unresolved = groups
@@ -940,7 +966,13 @@ pub fn run_current_route_with_options(
             Some(table) => run_parallel_pass(table)?,
             None => 0,
         };
-        return Ok(counts.gateway_failures != 0 || parallel_race_failures != 0);
+        let array_bounds_failures = match &array_bounds_table {
+            Some(table) => run_array_bounds_pass(table)?,
+            None => 0,
+        };
+        return Ok(counts.gateway_failures != 0
+            || parallel_race_failures != 0
+            || array_bounds_failures != 0);
     }
     let mut printed_headers = 0;
     let dispatch = task_dispatch(&tasks);
@@ -1140,7 +1172,11 @@ pub fn run_current_route_with_options(
         Some(table) => run_parallel_pass(table)?,
         None => 0,
     };
-    Ok(counts.gateway_failures != 0 || parallel_race_failures != 0)
+    let array_bounds_failures = match &array_bounds_table {
+        Some(table) => run_array_bounds_pass(table)?,
+        None => 0,
+    };
+    Ok(counts.gateway_failures != 0 || parallel_race_failures != 0 || array_bounds_failures != 0)
 }
 
 /// Card FB-LEDGER-ROUTE-WIRING (rule 92): the ledger property over the run's

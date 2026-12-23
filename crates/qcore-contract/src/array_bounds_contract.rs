@@ -1,0 +1,597 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! Array-bounds refinement contract loader (`c.array.refinement.v1`).
+//!
+//! Parses `quant #bounds ...;` and `quant #bounds { ... };` clauses inside
+//! `extern fn ... contract { ... };` declarations, composing custody with
+//! array-size refinement types:
+//!
+//! - `quant #bounds extent #PTR == #LEN;` / `extent #PTR >= #LEN;`
+//! - `quant #bounds capacity #PTR == #CAP;`
+//! - `quant #bounds initialized #PTR, #LEN;`
+//! - `quant #bounds ret_range LO..HI;`
+//! - `quant #bounds ret_le #LEN;` / `ret_lt #LEN;`
+//! - `quant #bounds out_le #OUT, #LEN;`
+//! - `quant #bounds realloc_extent #PTR, #NEW_LEN;`
+//! - `quant #bounds slice_of #BASE, #OFF, #LEN;`
+//!
+//! Activated automatically when any loaded contract file carries
+//! `#import std.contract.bounds;` or when `--array-bounds` is passed on
+//! `quirin-audit`.
+//!
+//! Fail-closed: malformed `quant #bounds` syntax, unknown formal-parameter
+//! references, or conflicting duplicate declarations return `Err`.
+
+use std::collections::BTreeMap;
+
+use qcore_frontend::frontend::{DeclarationKind, SourceContractClauseKind, parse_source_program};
+use serde::{Deserialize, Serialize};
+
+/// Module import path that activates the array-bounds refinement checker in
+/// `quirin-audit` (`#import std.contract.bounds;`).
+pub const STD_CONTRACT_BOUNDS_IMPORT: &str = "std.contract.bounds";
+
+/// One parsed `quant #bounds` clause bound to formal parameter indices.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ArrayBoundsClause {
+    /// `quant #bounds extent #PTR == #LEN;`
+    ExtentEq {
+        ptr_param: String,
+        ptr_index: usize,
+        len_param: String,
+        len_index: usize,
+    },
+    /// `quant #bounds extent #PTR >= #LEN;`
+    ExtentGe {
+        ptr_param: String,
+        ptr_index: usize,
+        len_param: String,
+        len_index: usize,
+    },
+    /// `quant #bounds capacity #PTR == #CAP;`
+    CapacityEq {
+        ptr_param: String,
+        ptr_index: usize,
+        cap_param: String,
+        cap_index: usize,
+    },
+    /// `quant #bounds initialized #PTR, #LEN;`
+    InitializedPrefix {
+        ptr_param: String,
+        ptr_index: usize,
+        len_param: String,
+        len_index: usize,
+    },
+    /// `quant #bounds ret_range LO..HI;` (inclusive `[LO, HI]`)
+    RetRange { lo: i128, hi: i128 },
+    /// `quant #bounds ret_le #LEN;` (`0 <= ret <= #LEN`)
+    RetLeParam { len_param: String, len_index: usize },
+    /// `quant #bounds ret_lt #LEN;` (`0 <= ret < #LEN`)
+    RetLtParam { len_param: String, len_index: usize },
+    /// `quant #bounds out_le #OUT, #LEN;` (`0 <= *#OUT <= #LEN`)
+    OutLeParam {
+        out_param: String,
+        out_index: usize,
+        len_param: String,
+        len_index: usize,
+    },
+    /// `quant #bounds realloc_extent #PTR, #NEW_LEN;`
+    ReallocExtent {
+        ptr_param: String,
+        ptr_index: usize,
+        new_len_param: String,
+        new_len_index: usize,
+    },
+    /// `quant #bounds slice_of #BASE, #OFF, #LEN;`
+    SliceOf {
+        base_param: String,
+        base_index: usize,
+        off_param: String,
+        off_index: usize,
+        len_param: String,
+        len_index: usize,
+    },
+}
+
+/// Validated array-bounds refinement contract for one `extern fn`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ArrayBoundsFunctionContract {
+    pub function: String,
+    pub source_file: String,
+    pub params: Vec<String>,
+    pub clauses: Vec<ArrayBoundsClause>,
+}
+
+/// Collection of validated `quant #bounds` contracts keyed by C function name.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ArrayBoundsContractTable {
+    pub functions: BTreeMap<String, ArrayBoundsFunctionContract>,
+    /// True when any loaded contract file carried `#import std.contract.bounds;`.
+    #[serde(default)]
+    pub enabled_by_import: bool,
+}
+
+impl ArrayBoundsContractTable {
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.functions.is_empty()
+    }
+
+    /// Merge another validated table into `self`, refusing conflicting
+    /// duplicate declarations fail-closed.
+    pub fn extend(&mut self, other: Self) -> Result<(), String> {
+        self.enabled_by_import |= other.enabled_by_import;
+        for (name, contract) in other.functions {
+            if let Some(existing) = self.functions.get(&name)
+                && existing.clauses != contract.clauses
+            {
+                return Err(format!(
+                    "array-bounds-contract-conflict: `{name}` declared with different clauses in `{}` and `{}`",
+                    existing.source_file, contract.source_file
+                ));
+            }
+            self.functions.insert(name, contract);
+        }
+        Ok(())
+    }
+
+    /// Return `(lo, hi)` when `function` declares `ret_range LO..HI`.
+    #[must_use]
+    pub fn ret_range_of(&self, function: &str) -> Option<(i128, i128)> {
+        self.functions.get(function)?.clauses.iter().find_map(|c| {
+            if let ArrayBoundsClause::RetRange { lo, hi } = c {
+                Some((*lo, *hi))
+            } else {
+                None
+            }
+        })
+    }
+
+    /// Return `(len_param_index, strict_lt)` when `function` declares
+    /// `ret_lt #LEN` (`strict_lt = true`) or `ret_le #LEN` (`strict_lt = false`).
+    #[must_use]
+    pub fn ret_bound_param_of(&self, function: &str) -> Option<(usize, bool)> {
+        self.functions
+            .get(function)?
+            .clauses
+            .iter()
+            .find_map(|c| match c {
+                ArrayBoundsClause::RetLtParam { len_index, .. } => Some((*len_index, true)),
+                ArrayBoundsClause::RetLeParam { len_index, .. } => Some((*len_index, false)),
+                _ => None,
+            })
+    }
+}
+
+/// Built-in minimal standard C bounds contracts (`strnlen`).
+/// Note: `snprintf` / `vsnprintf` are intentionally omitted because their
+/// return value can exceed `size` on truncation and must remain fail-closed
+/// `Unknown` unless explicitly guarded.
+const BUILTIN_STD_BOUNDS_QV: &str = r#"
+module contract;
+#import std.contract.bounds;
+
+extern fn strnlen(s: ptr<const, u8>, maxlen: usize) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #s >= #maxlen;
+        ret_le #maxlen;
+    };
+};
+"#;
+
+/// Load the built-in standard C array-bounds refinement contracts.
+pub fn builtin_array_bounds_contracts() -> Result<ArrayBoundsContractTable, String> {
+    load_array_bounds_contracts(&BTreeMap::from([(
+        "std/contract/bounds.qv".to_owned(),
+        BUILTIN_STD_BOUNDS_QV.to_owned(),
+    )]))
+}
+
+/// Parse all `quant #bounds` contracts from a map of `source_file -> source_text`.
+pub fn load_array_bounds_contracts(
+    sources: &BTreeMap<String, String>,
+) -> Result<ArrayBoundsContractTable, String> {
+    let mut table = ArrayBoundsContractTable::default();
+    for (file_path, source_text) in sources {
+        let has_bounds_import = source_text.lines().any(|line| {
+            let trimmed = line.trim();
+            trimmed == format!("#import {STD_CONTRACT_BOUNDS_IMPORT};")
+                || trimmed == format!("import {STD_CONTRACT_BOUNDS_IMPORT};")
+        });
+        if has_bounds_import {
+            table.enabled_by_import = true;
+        }
+        if !source_text.contains("#bounds") {
+            continue;
+        }
+        let parsed = parse_source_program(source_text)
+            .map_err(|err| format!("array-bounds-contract-parse: `{file_path}`: {err:?}"))?;
+        if parsed
+            .imports()
+            .iter()
+            .any(|imp| imp.value == STD_CONTRACT_BOUNDS_IMPORT)
+        {
+            table.enabled_by_import = true;
+        }
+        for decl in &parsed.declarations {
+            let func = &decl.value;
+            if func.kind != DeclarationKind::ExternFunction {
+                continue;
+            }
+            let Some(contract) = &func.function_contract else {
+                continue;
+            };
+            let bounds_clauses: Vec<&str> = contract
+                .clauses
+                .iter()
+                .filter(|clause| clause.value.kind == SourceContractClauseKind::QuantBounds)
+                .map(|clause| clause.value.expression_source.as_str())
+                .collect();
+            if bounds_clauses.is_empty() {
+                continue;
+            }
+            let params: Vec<String> = func
+                .parameters
+                .iter()
+                .map(|p| p.name.value.clone())
+                .collect();
+            let param_index = |name: &str| -> Result<usize, String> {
+                params.iter().position(|p| p == name).ok_or_else(|| {
+                    format!(
+                        "array-bounds-contract: `{}` in `{file_path}` references unknown parameter `#{name}`",
+                        func.name
+                    )
+                })
+            };
+            let mut parsed_clauses = Vec::new();
+            for raw in bounds_clauses {
+                parsed_clauses.extend(parse_bounds_clause_or_block(raw, &param_index).map_err(
+                    |msg| {
+                        format!(
+                            "array-bounds-contract: `{}` in `{file_path}`: {msg}",
+                            func.name
+                        )
+                    },
+                )?);
+            }
+            let fn_contract = ArrayBoundsFunctionContract {
+                function: func.name.clone(),
+                source_file: file_path.clone(),
+                params,
+                clauses: parsed_clauses,
+            };
+            if let Some(existing) = table.functions.get(&fn_contract.function)
+                && existing.clauses != fn_contract.clauses
+            {
+                return Err(format!(
+                    "array-bounds-contract-conflict: `{}` declared with different clauses in `{}` and `{}`",
+                    fn_contract.function, existing.source_file, fn_contract.source_file
+                ));
+            }
+            table
+                .functions
+                .insert(fn_contract.function.clone(), fn_contract);
+        }
+    }
+    Ok(table)
+}
+
+fn strip_hash_ident(s: &str) -> Result<&str, String> {
+    let trimmed = s.trim();
+    let ident = trimmed
+        .strip_prefix('#')
+        .ok_or_else(|| format!("expected `#PARAM`, found `{trimmed}`"))?;
+    if ident.is_empty() || !ident.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+        return Err(format!("invalid parameter identifier `{trimmed}`"));
+    }
+    Ok(ident)
+}
+
+fn parse_bounds_clause_or_block(
+    raw: &str,
+    param_index: &dyn Fn(&str) -> Result<usize, String>,
+) -> Result<Vec<ArrayBoundsClause>, String> {
+    let rest = raw
+        .trim()
+        .strip_prefix("#bounds")
+        .ok_or_else(|| format!("expected `#bounds ...`, found `{raw}`"))?
+        .trim();
+    if let Some(inner) = rest.strip_prefix('{').and_then(|s| s.strip_suffix('}')) {
+        let mut out = Vec::new();
+        for stmt in inner.split(';') {
+            let trimmed = stmt.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            let normalized = if trimmed.starts_with("#bounds") {
+                trimmed.to_owned()
+            } else {
+                format!("#bounds {trimmed}")
+            };
+            out.push(parse_bounds_clause(&normalized, param_index)?);
+        }
+        if out.is_empty() {
+            return Err("empty `quant #bounds { ... }` block".to_owned());
+        }
+        return Ok(out);
+    }
+    Ok(vec![parse_bounds_clause(raw, param_index)?])
+}
+
+fn parse_bounds_clause(
+    raw: &str,
+    param_index: &dyn Fn(&str) -> Result<usize, String>,
+) -> Result<ArrayBoundsClause, String> {
+    let rest = raw
+        .trim()
+        .strip_prefix("#bounds")
+        .ok_or_else(|| format!("expected `#bounds ...`, found `{raw}`"))?
+        .trim();
+
+    if let Some(arg) = rest
+        .strip_prefix("extent")
+        .filter(|r| r.starts_with(char::is_whitespace))
+    {
+        if let Some((lhs, rhs)) = arg.split_once("==") {
+            let ptr_param = strip_hash_ident(lhs)?;
+            let len_param = strip_hash_ident(rhs)?;
+            return Ok(ArrayBoundsClause::ExtentEq {
+                ptr_param: ptr_param.to_owned(),
+                ptr_index: param_index(ptr_param)?,
+                len_param: len_param.to_owned(),
+                len_index: param_index(len_param)?,
+            });
+        }
+        if let Some((lhs, rhs)) = arg.split_once(">=") {
+            let ptr_param = strip_hash_ident(lhs)?;
+            let len_param = strip_hash_ident(rhs)?;
+            return Ok(ArrayBoundsClause::ExtentGe {
+                ptr_param: ptr_param.to_owned(),
+                ptr_index: param_index(ptr_param)?,
+                len_param: len_param.to_owned(),
+                len_index: param_index(len_param)?,
+            });
+        }
+        return Err(format!(
+            "expected `quant #bounds extent #PTR == #LEN;` or `>= #LEN;`, found `{raw}`"
+        ));
+    }
+
+    if let Some(arg) = rest
+        .strip_prefix("capacity")
+        .filter(|r| r.starts_with(char::is_whitespace))
+    {
+        let Some((lhs, rhs)) = arg.split_once("==") else {
+            return Err(format!(
+                "expected `quant #bounds capacity #PTR == #CAP;`, found `{raw}`"
+            ));
+        };
+        let ptr_param = strip_hash_ident(lhs)?;
+        let cap_param = strip_hash_ident(rhs)?;
+        return Ok(ArrayBoundsClause::CapacityEq {
+            ptr_param: ptr_param.to_owned(),
+            ptr_index: param_index(ptr_param)?,
+            cap_param: cap_param.to_owned(),
+            cap_index: param_index(cap_param)?,
+        });
+    }
+
+    if let Some(arg) = rest
+        .strip_prefix("initialized")
+        .filter(|r| r.starts_with(char::is_whitespace))
+    {
+        let Some((lhs, rhs)) = arg.split_once(',') else {
+            return Err(format!(
+                "expected `quant #bounds initialized #PTR, #LEN;`, found `{raw}`"
+            ));
+        };
+        let ptr_param = strip_hash_ident(lhs)?;
+        let len_param = strip_hash_ident(rhs)?;
+        return Ok(ArrayBoundsClause::InitializedPrefix {
+            ptr_param: ptr_param.to_owned(),
+            ptr_index: param_index(ptr_param)?,
+            len_param: len_param.to_owned(),
+            len_index: param_index(len_param)?,
+        });
+    }
+
+    if let Some(arg) = rest
+        .strip_prefix("ret_range")
+        .filter(|r| r.starts_with(char::is_whitespace))
+    {
+        let Some((lo_str, hi_str)) = arg.trim().split_once("..") else {
+            return Err(format!(
+                "expected `quant #bounds ret_range LO..HI;`, found `{raw}`"
+            ));
+        };
+        let lo = lo_str
+            .trim()
+            .parse::<i128>()
+            .map_err(|_| format!("invalid lower bound `{lo_str}` in `{raw}`"))?;
+        let hi = hi_str
+            .trim()
+            .parse::<i128>()
+            .map_err(|_| format!("invalid upper bound `{hi_str}` in `{raw}`"))?;
+        if lo > hi {
+            return Err(format!("empty `ret_range {lo}..{hi}` in `{raw}`"));
+        }
+        return Ok(ArrayBoundsClause::RetRange { lo, hi });
+    }
+
+    if let Some(arg) = rest
+        .strip_prefix("ret_le")
+        .filter(|r| r.starts_with(char::is_whitespace))
+    {
+        let len_param = strip_hash_ident(arg)?;
+        return Ok(ArrayBoundsClause::RetLeParam {
+            len_param: len_param.to_owned(),
+            len_index: param_index(len_param)?,
+        });
+    }
+
+    if let Some(arg) = rest
+        .strip_prefix("ret_lt")
+        .filter(|r| r.starts_with(char::is_whitespace))
+    {
+        let len_param = strip_hash_ident(arg)?;
+        return Ok(ArrayBoundsClause::RetLtParam {
+            len_param: len_param.to_owned(),
+            len_index: param_index(len_param)?,
+        });
+    }
+
+    if let Some(arg) = rest
+        .strip_prefix("out_le")
+        .filter(|r| r.starts_with(char::is_whitespace))
+    {
+        let Some((lhs, rhs)) = arg.split_once(',') else {
+            return Err(format!(
+                "expected `quant #bounds out_le #OUT, #LEN;`, found `{raw}`"
+            ));
+        };
+        let out_param = strip_hash_ident(lhs)?;
+        let len_param = strip_hash_ident(rhs)?;
+        return Ok(ArrayBoundsClause::OutLeParam {
+            out_param: out_param.to_owned(),
+            out_index: param_index(out_param)?,
+            len_param: len_param.to_owned(),
+            len_index: param_index(len_param)?,
+        });
+    }
+
+    if let Some(arg) = rest
+        .strip_prefix("realloc_extent")
+        .filter(|r| r.starts_with(char::is_whitespace))
+    {
+        let Some((lhs, rhs)) = arg.split_once(',') else {
+            return Err(format!(
+                "expected `quant #bounds realloc_extent #PTR, #NEW_LEN;`, found `{raw}`"
+            ));
+        };
+        let ptr_param = strip_hash_ident(lhs)?;
+        let new_len_param = strip_hash_ident(rhs)?;
+        return Ok(ArrayBoundsClause::ReallocExtent {
+            ptr_param: ptr_param.to_owned(),
+            ptr_index: param_index(ptr_param)?,
+            new_len_param: new_len_param.to_owned(),
+            new_len_index: param_index(new_len_param)?,
+        });
+    }
+
+    if let Some(arg) = rest
+        .strip_prefix("slice_of")
+        .filter(|r| r.starts_with(char::is_whitespace))
+    {
+        let parts: Vec<&str> = arg.split(',').collect();
+        if parts.len() != 3 {
+            return Err(format!(
+                "expected `quant #bounds slice_of #BASE, #OFF, #LEN;`, found `{raw}`"
+            ));
+        }
+        let base_param = strip_hash_ident(parts[0])?;
+        let off_param = strip_hash_ident(parts[1])?;
+        let len_param = strip_hash_ident(parts[2])?;
+        return Ok(ArrayBoundsClause::SliceOf {
+            base_param: base_param.to_owned(),
+            base_index: param_index(base_param)?,
+            off_param: off_param.to_owned(),
+            off_index: param_index(off_param)?,
+            len_param: len_param.to_owned(),
+            len_index: param_index(len_param)?,
+        });
+    }
+
+    Err(format!(
+        "unknown `quant #bounds` form `{raw}` (expected `extent`, `capacity`, `initialized`, `ret_range`, `ret_le`, `ret_lt`, `out_le`, `realloc_extent`, or `slice_of`)"
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_std_contract_bounds_import_and_all_clause_forms() {
+        let src = r#"
+module contract;
+#import std.contract.bounds;
+
+extern fn copy_slice(dst: ptr<mut, u8>, cap: usize, src: ptr<const, u8>, off: usize, len: usize, written: ptr<mut, usize>) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        capacity #dst == #cap;
+        initialized #dst, #len;
+        extent #src >= #len;
+        slice_of #src, #off, #len;
+        out_le #written, #cap;
+        ret_lt #cap;
+    };
+};
+
+extern fn clamp_byte(x: i32) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_range 0..255;
+};
+
+extern fn grow_buf(buf: ptr<mut, u8>, new_len: usize) -> ptr<mut, u8>
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds realloc_extent #buf, #new_len;
+};
+"#;
+        let table = load_array_bounds_contracts(&BTreeMap::from([(
+            "demo_bounds.qv".to_owned(),
+            src.to_owned(),
+        )]))
+        .unwrap();
+        assert!(table.enabled_by_import);
+        assert_eq!(table.ret_bound_param_of("copy_slice"), Some((1, true)));
+        assert_eq!(table.ret_range_of("clamp_byte"), Some((0, 255)));
+        assert_eq!(table.functions["grow_buf"].clauses.len(), 1);
+    }
+
+    #[test]
+    fn rejects_unknown_parameter_and_empty_range_fail_closed() {
+        let bad_param = r#"
+module contract;
+extern fn f(n: usize) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_le #missing;
+};
+"#;
+        assert!(
+            load_array_bounds_contracts(&BTreeMap::from([("a.qv".into(), bad_param.into())]))
+                .is_err()
+        );
+
+        let bad_range = r#"
+module contract;
+extern fn g(x: i32) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_range 10..5;
+};
+"#;
+        assert!(
+            load_array_bounds_contracts(&BTreeMap::from([("b.qv".into(), bad_range.into())]))
+                .is_err()
+        );
+    }
+}

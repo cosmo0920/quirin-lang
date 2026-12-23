@@ -257,6 +257,7 @@ struct Options {
     contract_scan_mode: Option<crate::contract_revision::ContractScanMode>,
     parallel_races: bool,
     fail_on_severity: Option<qcore_c_gateway::parallel_race::UnsafeSeverity>,
+    array_bounds: bool,
 }
 
 impl Options {
@@ -356,6 +357,19 @@ fn parse(arguments: &[String]) -> Result<(Step, Options), String> {
                 return Err("--parallel-races is given twice".into());
             }
             options.parallel_races = true;
+            index += 1;
+            continue;
+        }
+        if flag == "--array-bounds" {
+            if step != Step::All {
+                return Err(format!(
+                    "--array-bounds applies to `prepare --run`\n{USAGE}"
+                ));
+            }
+            if options.array_bounds {
+                return Err("--array-bounds is given twice".into());
+            }
+            options.array_bounds = true;
             index += 1;
             continue;
         }
@@ -465,6 +479,9 @@ fn parse(arguments: &[String]) -> Result<(Step, Options), String> {
     }
     if options.parallel_races && !options.run {
         return Err("--parallel-races controls the chained audit; it needs --run".into());
+    }
+    if options.array_bounds && !options.run {
+        return Err("--array-bounds controls the chained audit; it needs --run".into());
     }
     if let Some(preset) = options.preset
         && !options.run
@@ -1624,6 +1641,9 @@ fn chained_current_arguments(
             .any(|arg| arg == "--parallel-races")
     {
         current.push("--parallel-races".into());
+    }
+    if options.array_bounds && !options.forwarded.iter().any(|arg| arg == "--array-bounds") {
+        current.push("--array-bounds".into());
     }
     if let Some(level) = options.fail_on_severity
         && !options
