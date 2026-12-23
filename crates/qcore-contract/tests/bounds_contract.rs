@@ -154,6 +154,24 @@ contract {
     assert!(load_bounds_contract_sources(&one(mixed)).is_err());
 }
 
+/// Whether `text` holds `word` as a whole identifier: the array-bounds
+/// vocabulary's `array_bounds_contract_v1` is another word than
+/// `bounds_contract_v1`.
+fn uses_word(text: &str, word: &str) -> bool {
+    text.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+        .any(|token| token == word)
+}
+
+#[test]
+fn a_reserved_spelling_is_matched_as_a_whole_identifier() {
+    let word = "bounds_contract_v1";
+    assert!(uses_word("requires bounds_contract_v1;", word));
+    assert!(uses_word("bounds_contract_v1", word));
+    assert!(uses_word("#bounds_contract_v1(p)", word));
+    assert!(!uses_word("requires array_bounds_contract_v1;", word));
+    assert!(!uses_word("bounds_contract_v10", word));
+}
+
 /// The source-spelling census for the new identifiers: none of them occurs
 /// in any tracked contract module before this card (they are new words, so a
 /// module that already used one would change meaning).
@@ -190,7 +208,7 @@ fn the_reserved_spellings_are_unused_by_tracked_contracts() {
                 continue; // C06.1's own word, reused with its meaning.
             }
             assert!(
-                !text.contains(spelling),
+                !uses_word(&text, spelling),
                 "{} uses `{spelling}`",
                 file.display()
             );

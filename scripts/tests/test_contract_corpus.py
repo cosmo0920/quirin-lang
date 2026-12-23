@@ -82,26 +82,35 @@ class CanonicalCorpus(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, re.escape(refusal["contains"])):
                         contract_corpus.lock_totals(root)
 
-    def test_a_thread_model_declaration_is_the_only_libc_exception(self):
+    def test_a_single_property_declaration_is_the_only_libc_exception(self):
+        parallel, bounds = contract_corpus._PARALLEL, contract_corpus._BOUNDS
         model = "requires parallel_contract_v1; quant #parallel lock #m;"
+        block = "requires array_bounds_contract_v1; quant #bounds { extent #m >= #n; ret_le #n; };"
+        custody = " ensures normal resource_return_none();"
         cases = [
-            (model, True),
-            (model + " ensures normal resource_return_none();", False),
-            ("requires resource_contract_v1; quant #parallel lock #m;", False),
-            ("requires parallel_contract_v1;", False),
+            (parallel, model, True),
+            (bounds, block, True),
+            (bounds, "requires array_bounds_contract_v1; quant #bounds ret_le #n;", True),
+            (parallel, model + custody, False),
+            (bounds, block + custody, False),
+            (bounds, model, False),
+            (parallel, block, False),
+            (parallel, "requires resource_contract_v1; quant #parallel lock #m;", False),
+            (parallel, "requires parallel_contract_v1;", False),
+            (bounds, "requires array_bounds_contract_v1;", False),
         ]
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "m.qv"
-            for body, admitted in cases:
+            for vocabulary, body, admitted in cases:
                 path.write_text("module contract;\nextern fn f(m: ptr<mut, u8>) -> i32\n"
                                 "contract { " + body + " };\n")
-                self.assertEqual(contract_corpus._thread_model_only(path),
+                self.assertEqual(contract_corpus._single_property_only(path, vocabulary),
                                  {"f"} if admitted else set(), body)
         root = Path(__file__).resolve().parents[2]
-        with mock.patch.object(contract_corpus, "PARALLEL_PLATFORM_CRATES", ()):
+        crates = {crate.split("/")[1] for crate in contract_corpus.SINGLE_PROPERTY_CRATES}
+        with mock.patch.object(contract_corpus, "SINGLE_PROPERTY_CRATES", {}):
             found = contract_corpus.libc_placement_violations(root, tracked(root))
-        self.assertEqual({path.split("/")[1] for path, _ in found},
-                         {"quirin-parallel-provider-libc", "quirin-parallel-provider-windows"})
+        self.assertEqual({path.split("/")[1] for path, _ in found}, crates)
 
     def test_libc_functions_are_declared_only_in_the_libc_crate(self):
         # Card W43-LIBC-CONTRACTS, user-directed placement rule: a libc/POSIX

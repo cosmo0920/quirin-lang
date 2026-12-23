@@ -99,6 +99,14 @@
    "why": "compares the pin lock of every crate directory with the contract modules it names"
   },
   {
+   "source": "crates/qcore-contract/src/array_bounds_contract.rs",
+   "literal": "providers",
+   "reads": [
+    "providers/quirin-bounds-provider-*/**"
+   ],
+   "why": "discover_default_bounds_provider_dirs lists providers/ for quirin-bounds-provider-* directories and loads the contracts under each"
+  },
+  {
    "source": "crates/qcore-audit/tests/pinned_cli.rs",
    "literal": "crates",
    "reads": [],

@@ -219,23 +219,48 @@ def libc_names(repository):
     return names
 
 
-# The thread-model crates that restate libc and Win32 names for `parallel-races`.
-PARALLEL_PLATFORM_CRATES = ("providers/quirin-parallel-provider-libc",
-                            "providers/quirin-parallel-provider-windows")
+# The crates that restate libc and Win32 names for one property of their own, and
+# the only vocabulary each may use: its `requires` marker and its `quant` keyword.
+_PARALLEL = ("parallel_contract_v1", "#parallel")
+_BOUNDS = ("array_bounds_contract_v1", "#bounds")
+SINGLE_PROPERTY_CRATES = {
+    "providers/quirin-parallel-provider-libc": _PARALLEL,
+    "providers/quirin-parallel-provider-windows": _PARALLEL,
+    "providers/quirin-bounds-provider-libc": _BOUNDS,
+}
 
 
-def _thread_model_only(path):
-    """The functions `path` declares with thread-model clauses and nothing else:
-    `requires parallel_contract_v1;` and at least one `quant #parallel ...;`."""
+def _contract_clauses(text):
+    """The top-level clauses of the first `contract { ... };` of `text`, or
+    None when there is none or its braces do not balance."""
+    start = re.search(r"\bcontract\s*\{", text)
+    if start is None:
+        return None
+    clauses, depth, current = [], 0, ""
+    for character in text[start.end():]:
+        if character == "}" and depth == 0:
+            return clauses + ([current.strip()] if current.strip() else [])
+        depth += (character == "{") - (character == "}")
+        if character == ";" and depth == 0:
+            clauses.append(current.strip())
+            current = ""
+        else:
+            current += character
+    return None
+
+
+def _single_property_only(path, vocabulary):
+    """The functions `path` declares with `vocabulary` and nothing else: its
+    `requires` marker once and at least one of its `quant` clauses."""
+    marker, keyword = vocabulary
     text = _uncommented(path.read_text(encoding="utf-8"))
     only, other = set(), set()
     for name, rest in re.findall(
             r"\bextern\s+fn\s+([A-Za-z_]\w*)(.*?)(?=\bextern\s+fn\b|\Z)", text, re.S):
-        block = re.search(r"\bcontract\s*\{(.*?)\}\s*;", rest, re.S)
-        clauses = [c.strip() for c in block.group(1).split(";") if c.strip()] if block else []
-        parallel = [c for c in clauses if re.match(r"quant\s+#parallel\b", c)]
-        plain = [c for c in clauses if c not in parallel]
-        exact = parallel and plain == ["requires parallel_contract_v1"]
+        clauses = _contract_clauses(rest) or []
+        quants = [c for c in clauses if re.match(r"quant\s+" + re.escape(keyword) + r"\b", c)]
+        plain = [c for c in clauses if c not in quants]
+        exact = quants and plain == ["requires " + marker]
         (only if exact else other).add(name)
     return only - other
 
@@ -246,8 +271,8 @@ def libc_placement_violations(repository, tracked=None):
     Scanned: every canonical corpus module and every contract source under `providers/`.
     A name is libc/POSIX when it is in the libc crate's generated name list or is
     declared by a module of the libc crate itself. Card W43-LIBC-CONTRACTS.
-    A thread-model-only declaration in `PARALLEL_PLATFORM_CRATES` is no second
-    libc contract: it states no resource, effect or value clause.
+    A declaration of `SINGLE_PROPERTY_CRATES` in that crate's vocabulary alone is
+    no second libc contract: it states no resource or effect clause.
     """
     repository = Path(repository).resolve()
     crate = (repository / LIBC_CRATE).resolve()
@@ -267,8 +292,8 @@ def libc_placement_violations(repository, tracked=None):
         if path.is_relative_to(crate):
             continue
         relative = path.relative_to(repository).as_posix()
-        allowed = (_thread_model_only(path)
-                   if relative.startswith(tuple(c + "/" for c in PARALLEL_PLATFORM_CRATES)) else set())
+        vocabulary = SINGLE_PROPERTY_CRATES.get("/".join(relative.split("/")[:2]))
+        allowed = _single_property_only(path, vocabulary) if vocabulary else set()
         for name in declared_functions(path):
             if name in names and name not in allowed:
                 violations.append((path.relative_to(repository).as_posix(), name))
