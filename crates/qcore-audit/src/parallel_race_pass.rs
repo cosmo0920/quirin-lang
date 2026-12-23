@@ -30,13 +30,14 @@ use qcore_c_gateway::parallel_race::{
 };
 use qcore_contract::parallel_contract::{
     ParallelContractTable, builtin_parallel_contracts, load_parallel_contracts,
+    load_parallel_providers,
 };
 use qcore_schemas::contract::ResourceContracts;
 
 use crate::compile_db::CompileEntry;
 
 /// Usage string for `quirin-audit parallel-races`.
-pub const USAGE: &str = "quirin-audit parallel-races (--source-dir DIR ... | --compile-database FILE) [--contracts FILE.qv ...] [--fail-on-severity low|medium|high|critical] [--verbose]";
+pub const USAGE: &str = "quirin-audit parallel-races (--source-dir DIR ... | --compile-database FILE) [--parallel-provider NAME_OR_DIR ...] [--contracts FILE.qv ...] [--fail-on-severity low|medium|high|critical] [--verbose]";
 
 /// Resolve the active [`ParallelContractTable`] when enabled either by
 /// `--parallel-races` (`explicit_flag`) or by `#import std.contract.parallel;`
@@ -254,6 +255,7 @@ fn collect_c_files_recursive(
 pub fn main(arguments: Vec<String>) -> ExitCode {
     let mut source_dirs: Vec<PathBuf> = Vec::new();
     let mut compile_db: Option<PathBuf> = None;
+    let mut parallel_providers: Vec<String> = Vec::new();
     let mut contract_files: Vec<PathBuf> = Vec::new();
     let mut fail_on_severity: Option<UnsafeSeverity> = None;
     let mut verbose = false;
@@ -274,6 +276,16 @@ pub fn main(arguments: Vec<String>) -> ExitCode {
                     return ExitCode::FAILURE;
                 };
                 compile_db = Some(PathBuf::from(val));
+                i += 2;
+            }
+            "--parallel-provider" => {
+                let Some(val) = arguments.get(i + 1) else {
+                    eprintln!(
+                        "--parallel-provider requires a provider name or crate directory\nusage: {USAGE}"
+                    );
+                    return ExitCode::FAILURE;
+                };
+                parallel_providers.push(val.clone());
                 i += 2;
             }
             "--contracts" => {
@@ -319,11 +331,21 @@ pub fn main(arguments: Vec<String>) -> ExitCode {
         return ExitCode::FAILURE;
     }
 
-    let mut table = match builtin_parallel_contracts() {
-        Ok(t) => t,
-        Err(err) => {
-            eprintln!("parallel-races: {err}");
-            return ExitCode::FAILURE;
+    let mut table = if parallel_providers.is_empty() {
+        match builtin_parallel_contracts() {
+            Ok(t) => t,
+            Err(err) => {
+                eprintln!("parallel-races: {err}");
+                return ExitCode::FAILURE;
+            }
+        }
+    } else {
+        match load_parallel_providers(&parallel_providers) {
+            Ok(t) => t,
+            Err(err) => {
+                eprintln!("parallel-races: {err}");
+                return ExitCode::FAILURE;
+            }
         }
     };
     if !contract_files.is_empty() {

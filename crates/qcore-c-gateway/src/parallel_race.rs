@@ -96,10 +96,10 @@ pub fn extract_unit_parallel_summaries(
         &mut file_contracted_ext_cbs,
     );
 
-    // Scan file-scope multi-worker plugin descriptors (`struct ... = { .workers = N, .cb_flush = FN }`
-    // with N >= 2) so concurrent worker-vs-worker accesses inside plugin flush/worker
-    // callbacks are audited under `c.parallel.race.v1`.
-    extract_multi_worker_plugin_spawns(&tokens, unit_path, &mut file_spawns);
+    // Scan file-scope static descriptor initializers declared by loaded
+    // `quirin-parallel-provider-*` contracts (`descriptor_workers` /
+    // `descriptor_concurrent`), keeping `qcore-c-gateway` project-agnostic.
+    extract_descriptor_spawns(&tokens, unit_path, contracts, &mut file_spawns);
 
     let mut idx = 0usize;
     while idx < tokens.len() {
@@ -1196,17 +1196,26 @@ fn extract_contracted_dyn_callback_regs(
     }
 }
 
-/// Scan top-level designated-initializer blocks (`= { ... };`) for concurrent
-/// plugin descriptors:
-/// - Output plugins declaring `.workers = N` (`N >= 2`) alongside `.cb_flush` /
-///   `.cb_worker_init` / `.cb_worker_exit`.
-/// - Processor plugins (`struct flb_processor_plugin`) declaring `.cb_process_logs`,
-///   `.cb_process_logs_raw`, `.cb_process_metrics`, `.cb_process_traces`, or
-///   `.cb_process_profiles` (invoked concurrently when attached to multi-worker
-///   inputs or outputs).
-/// - Filter plugins (`struct flb_filter_plugin`) declaring `.cb_filter` (invoked
-///   concurrently when embedded in multi-worker processor pipelines).
-fn extract_multi_worker_plugin_spawns(tokens: &[Token], unit_path: &str, out: &mut Vec<SpawnSite>) {
+/// Scan top-level designated-initializer blocks (`= { ... };`) driven purely by
+/// `quant #parallel descriptor_workers` and `descriptor_concurrent` rules from
+/// loaded `quirin-parallel-provider-*` contracts.
+///
+/// Project-agnostic: `qcore-c-gateway` carries zero framework-specific struct or
+/// callback names; each target project registers its own descriptor rules in its
+/// `quirin-parallel-provider-*` crate.
+fn extract_descriptor_spawns(
+    tokens: &[Token],
+    unit_path: &str,
+    contracts: &ParallelContractTable,
+    out: &mut Vec<SpawnSite>,
+) {
+    let worker_rules = contracts.descriptor_workers_rules();
+    let concurrent_rules = contracts.descriptor_concurrent_rules();
+    let flagged_rules = contracts.descriptor_flagged_worker_rules();
+    if worker_rules.is_empty() && concurrent_rules.is_empty() && flagged_rules.is_empty() {
+        return;
+    }
+
     let mut i = 0usize;
     while i + 1 < tokens.len() {
         if tokens[i].text == "="
@@ -1214,76 +1223,114 @@ fn extract_multi_worker_plugin_spawns(tokens: &[Token], unit_path: &str, out: &m
             && let Some(close_brace) = matching(tokens, i + 1, "{", "}")
         {
             let header_start = i.saturating_sub(6);
-            let is_processor_plugin = tokens[header_start..i]
+            let header = &tokens[header_start..i];
+            let matching_worker_rules: Vec<(&str, &str)> = worker_rules
                 .iter()
-                .any(|t| t.text == "flb_processor_plugin");
-            let is_filter_plugin = tokens[header_start..i]
+                .filter(|(st, _, _)| header.iter().any(|t| t.text == *st))
+                .map(|(_, cf, cb)| (*cf, *cb))
+                .collect();
+            let matching_concurrent_cbs: BTreeSet<&str> = concurrent_rules
                 .iter()
-                .any(|t| t.text == "flb_filter_plugin");
-            let body = &tokens[i + 2..close_brace];
-            let mut workers: usize = 0;
-            let mut output_callbacks: Vec<(String, usize)> = Vec::new();
-            let mut concurrent_callbacks: Vec<(String, usize)> = Vec::new();
-            let mut depth = 0usize;
-            let mut j = 0usize;
-            while j + 3 < body.len() {
-                if body[j].text == "{" {
-                    depth += 1;
-                } else if body[j].text == "}" {
-                    depth = depth.saturating_sub(1);
-                } else if depth == 0 && body[j].text == "." && body[j + 2].text == "=" {
-                    let field = body[j + 1].text.as_str();
-                    let val = &body[j + 3];
-                    if field == "workers" {
+                .filter(|(st, _)| header.iter().any(|t| t.text == *st))
+                .map(|(_, cb)| *cb)
+                .collect();
+            let matching_flagged_rules: Vec<(&str, &str, &str)> = flagged_rules
+                .iter()
+                .filter(|(st, _, _, _)| header.iter().any(|t| t.text == *st))
+                .map(|(_, ff, fnm, cb)| (*ff, *fnm, *cb))
+                .collect();
+
+            if !matching_worker_rules.is_empty()
+                || !matching_concurrent_cbs.is_empty()
+                || !matching_flagged_rules.is_empty()
+            {
+                let body = &tokens[i + 2..close_brace];
+                let mut numeric_fields: BTreeMap<&str, usize> = BTreeMap::new();
+                let mut ident_fields: BTreeMap<&str, Vec<(String, usize)>> = BTreeMap::new();
+                let mut expr_idents: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+                let mut depth = 0usize;
+                let mut j = 0usize;
+                while j + 3 < body.len() {
+                    if body[j].text == "{" {
+                        depth += 1;
+                    } else if body[j].text == "}" {
+                        depth = depth.saturating_sub(1);
+                    } else if depth == 0 && body[j].text == "." && body[j + 2].text == "=" {
+                        let field = body[j + 1].text.as_str();
+                        let val = &body[j + 3];
                         if let Ok(n) = val.text.parse::<usize>() {
-                            workers = n;
+                            numeric_fields.insert(field, n);
+                        } else if is_ident(&val.text) && val.text != "NULL" {
+                            ident_fields
+                                .entry(field)
+                                .or_default()
+                                .push((val.text.clone(), val.line));
                         }
-                    } else if matches!(field, "cb_flush" | "cb_worker_init" | "cb_worker_exit")
-                        && is_ident(&val.text)
-                        && val.text != "NULL"
+                        let mut k = j + 3;
+                        while k < body.len() && body[k].text != "," && body[k].text != "}" {
+                            if is_ident(&body[k].text) {
+                                expr_idents
+                                    .entry(field)
+                                    .or_default()
+                                    .insert(body[k].text.as_str());
+                            }
+                            k += 1;
+                        }
+                    }
+                    j += 1;
+                }
+
+                for (count_field, cb_field) in matching_worker_rules {
+                    if numeric_fields.get(count_field).copied().unwrap_or(0) >= 2
+                        && let Some(cbs) = ident_fields.get(cb_field)
                     {
-                        output_callbacks.push((val.text.clone(), val.line));
-                    } else if ((is_processor_plugin
-                        && matches!(
-                            field,
-                            "cb_process_logs"
-                                | "cb_process_logs_raw"
-                                | "cb_process_metrics"
-                                | "cb_process_traces"
-                                | "cb_process_profiles"
-                        ))
-                        || (is_filter_plugin && field == "cb_filter"))
-                        && is_ident(&val.text)
-                        && val.text != "NULL"
-                    {
-                        concurrent_callbacks.push((val.text.clone(), val.line));
+                        for (cb_fn, cb_line) in cbs {
+                            out.push(SpawnSite {
+                                caller: format!("__descriptor_workers__::{unit_path}"),
+                                line: *cb_line,
+                                entry_function: cb_fn.clone(),
+                                arg_root: String::new(),
+                                thread_id: None,
+                                in_loop: true,
+                                arg_is_indexed_slot: false,
+                            });
+                        }
                     }
                 }
-                j += 1;
-            }
-            if workers >= 2 {
-                for (cb_fn, cb_line) in output_callbacks {
-                    out.push(SpawnSite {
-                        caller: format!("__plugin_workers__::{unit_path}"),
-                        line: cb_line,
-                        entry_function: cb_fn,
-                        arg_root: String::new(),
-                        thread_id: None,
-                        in_loop: true,
-                        arg_is_indexed_slot: false,
-                    });
+                for cb_field in matching_concurrent_cbs {
+                    if let Some(cbs) = ident_fields.get(cb_field) {
+                        for (cb_fn, cb_line) in cbs {
+                            out.push(SpawnSite {
+                                caller: format!("__descriptor_concurrent__::{unit_path}"),
+                                line: *cb_line,
+                                entry_function: cb_fn.clone(),
+                                arg_root: String::new(),
+                                thread_id: None,
+                                in_loop: true,
+                                arg_is_indexed_slot: false,
+                            });
+                        }
+                    }
                 }
-            }
-            for (cb_fn, cb_line) in concurrent_callbacks {
-                out.push(SpawnSite {
-                    caller: format!("__plugin_pipeline_workers__::{unit_path}"),
-                    line: cb_line,
-                    entry_function: cb_fn,
-                    arg_root: String::new(),
-                    thread_id: None,
-                    in_loop: true,
-                    arg_is_indexed_slot: false,
-                });
+                for (flags_field, flag_name, cb_field) in matching_flagged_rules {
+                    if expr_idents
+                        .get(flags_field)
+                        .is_some_and(|set| set.contains(flag_name))
+                        && let Some(cbs) = ident_fields.get(cb_field)
+                    {
+                        for (cb_fn, cb_line) in cbs {
+                            out.push(SpawnSite {
+                                caller: format!("__descriptor_flagged_worker__::{unit_path}"),
+                                line: *cb_line,
+                                entry_function: cb_fn.clone(),
+                                arg_root: String::new(),
+                                thread_id: None,
+                                in_loop: false,
+                                arg_is_indexed_slot: false,
+                            });
+                        }
+                    }
+                }
             }
             i = close_brace + 1;
             continue;
@@ -2395,5 +2442,49 @@ struct flb_output_plugin out_demo_plugin = {
             "caller-held lock propagated into helper must be Safe: {:?}",
             good.diagnostics
         );
+    }
+
+    #[test]
+    fn custom_non_fluent_bit_provider_registers_own_concurrent_descriptors() {
+        // Load ONLY `libc` + a custom third-party provider contract (no Fluent Bit).
+        let mut contracts =
+            qcore_contract::parallel_contract::load_parallel_providers(&["libc".to_owned()])
+                .unwrap();
+        let custom_qv = r#"
+module contract;
+#import std.contract.parallel;
+
+extern fn __my_httpd_descriptors() -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        descriptor_workers my_httpd_module, threads, on_request;
+        descriptor_concurrent my_httpd_middleware, on_filter;
+    };
+};
+"#;
+        let extra = load_parallel_contracts(&BTreeMap::from([(
+            "my_httpd_parallel.qv".to_owned(),
+            custom_qv.to_owned(),
+        )]))
+        .unwrap();
+        contracts.extend(extra).unwrap();
+
+        let src = r#"
+static void handle_req(void *user_data) {
+    struct httpd_state *st = user_data;
+    st->hits = st->hits + 1;
+}
+struct my_httpd_module api_mod = {
+    .threads = 4,
+    .on_request = handle_req,
+};
+"#;
+        let report = analyze_c_units_parallel(&[("api_mod.c".into(), src.into())], &contracts);
+        assert_eq!(report.verdict, ParallelVerdict::Unsafe);
+        assert!(report.diagnostics.iter().any(|d| matches!(
+            &d.kind,
+            ParallelDiagnosticKind::UnsynchronizedRace { field, .. } if field == "hits"
+        )));
     }
 }

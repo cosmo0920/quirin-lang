@@ -53,6 +53,9 @@ mod tests {
     fn exposes_pthread_parallel_module() {
         let p = LibcParallelProvider;
         assert_eq!(p.descriptor().crate_name, "quirin-parallel-provider-libc");
-        assert!(p.contract_sources().contains_key("parallel/libc/pthread_parallel.qv"));
+        assert!(
+            p.contract_sources()
+                .contains_key("parallel/libc/pthread_parallel.qv")
+        );
     }
 }

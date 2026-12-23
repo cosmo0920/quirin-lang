@@ -326,3 +326,25 @@ contract {
         start_worker #server;
     };
 };
+
+// Fluent Bit plugin descriptor concurrency model:
+// - Output plugins with `.workers >= 2` execute `.cb_flush`, `.cb_worker_init`,
+//   and `.cb_worker_exit` concurrently across worker threads.
+// - Processor and filter plugins execute their data-plane callbacks concurrently
+//   when attached to multi-worker inputs or outputs.
+extern fn __flb_plugin_descriptors() -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        descriptor_workers flb_output_plugin, workers, cb_flush;
+        descriptor_workers flb_output_plugin, workers, cb_worker_init;
+        descriptor_workers flb_output_plugin, workers, cb_worker_exit;
+        descriptor_flagged_worker flb_input_plugin, flags, FLB_INPUT_THREADED, cb_collect;
+        descriptor_concurrent flb_processor_plugin, cb_process_logs;
+        descriptor_concurrent flb_processor_plugin, cb_process_logs_raw;
+        descriptor_concurrent flb_processor_plugin, cb_process_metrics;
+        descriptor_concurrent flb_processor_plugin, cb_process_traces;
+        descriptor_concurrent flb_processor_plugin, cb_process_profiles;
+        descriptor_concurrent flb_filter_plugin, cb_filter;
+    };
+};
