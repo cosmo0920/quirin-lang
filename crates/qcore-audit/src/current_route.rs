@@ -750,14 +750,19 @@ pub fn run_current_route_with_options(
         }
     }
     let run_parallel_pass = |table: &qcore_contract::parallel_contract::ParallelContractTable| -> Result<usize, String> {
-        let (parallel_entries, skipped_missing) = collect_parallel_entries(&tasks, &entries);
+        let (required_entries, supplemental_entries, skipped_missing) =
+            collect_parallel_entries(&tasks, &entries);
         if verbose && skipped_missing > 0 {
             eprintln!(
                 "[parallel-races] skipped {skipped_missing} unselected missing compile_commands.json unit(s) (e.g. unbuilt generated sources)"
             );
         }
-        let report =
-            crate::parallel_race_pass::run_for_entries(&parallel_entries, table, verbose)?;
+        let report = crate::parallel_race_pass::run_for_entries_with_supplemental(
+            &required_entries,
+            &supplemental_entries,
+            table,
+            verbose,
+        )?;
         Ok(crate::parallel_race_pass::blocking_unsafe_count(
             &report,
             route.parallel_fail_on_severity,
@@ -2103,29 +2108,30 @@ fn retained_bounds<'a>(
 fn collect_parallel_entries(
     tasks: &[ConfiguredTask<'_>],
     entries: &[CompileEntry],
-) -> (Vec<CompileEntry>, usize) {
+) -> (Vec<CompileEntry>, Vec<CompileEntry>, usize) {
     let mut seen = std::collections::BTreeSet::new();
-    let mut parallel_entries: Vec<CompileEntry> = Vec::new();
+    let mut required_entries: Vec<CompileEntry> = Vec::new();
     for task in tasks {
         if let TaskInput::Configured(entry) = task.input
             && seen.insert(entry.file.clone())
         {
-            parallel_entries.push(entry.clone());
+            required_entries.push(entry.clone());
         }
     }
+    let mut supplemental_entries: Vec<CompileEntry> = Vec::new();
     let mut skipped_missing = 0usize;
     for entry in entries {
         if entry.file.extension().and_then(|e| e.to_str()) == Some("c")
             && seen.insert(entry.file.clone())
         {
             if entry.file.exists() {
-                parallel_entries.push(entry.clone());
+                supplemental_entries.push(entry.clone());
             } else {
                 skipped_missing += 1;
             }
         }
     }
-    (parallel_entries, skipped_missing)
+    (required_entries, supplemental_entries, skipped_missing)
 }
 
 #[cfg(test)]
@@ -2166,7 +2172,7 @@ mod tests {
             input: TaskInput::Configured(&selected_entry),
             unresolved: None,
         };
-        let (collected, skipped) = collect_parallel_entries(
+        let (required, supplemental, skipped) = collect_parallel_entries(
             &[task],
             &[
                 selected_entry.clone(),
@@ -2176,10 +2182,9 @@ mod tests {
         );
         let _ = fs::remove_dir_all(&dir);
         assert_eq!(skipped, 1);
-        let files: Vec<&Path> = collected.iter().map(|e| e.file.as_path()).collect();
-        assert_eq!(
-            files,
-            vec![missing_selected.as_path(), existing_extra.as_path()]
-        );
+        let req_files: Vec<&Path> = required.iter().map(|e| e.file.as_path()).collect();
+        let sup_files: Vec<&Path> = supplemental.iter().map(|e| e.file.as_path()).collect();
+        assert_eq!(req_files, vec![missing_selected.as_path()]);
+        assert_eq!(sup_files, vec![existing_extra.as_path()]);
     }
 }

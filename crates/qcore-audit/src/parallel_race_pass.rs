@@ -165,8 +165,24 @@ pub fn run_for_entries(
     table: &ParallelContractTable,
     verbose: bool,
 ) -> Result<ParallelAuditReport, String> {
+    run_for_entries_with_supplemental(entries, &[], table, verbose)
+}
+
+/// Like [`run_for_entries`], keeping `required` (selected) units strict while
+/// skipping `supplemental` (unselected) units that fail preprocessing.
+pub fn run_for_entries_with_supplemental(
+    required: &[CompileEntry],
+    supplemental: &[CompileEntry],
+    table: &ParallelContractTable,
+    verbose: bool,
+) -> Result<ParallelAuditReport, String> {
     let started = std::time::Instant::now();
-    let units = crate::compile_db::load_c_units_for_audit(entries, "parallel-races", verbose)?;
+    let units = crate::compile_db::load_c_units_for_audit_with_supplemental(
+        required,
+        supplemental,
+        "parallel-races",
+        verbose,
+    )?;
     let report = analyze_c_units_parallel(&units, table);
     if verbose {
         eprintln!(

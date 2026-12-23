@@ -1491,57 +1491,105 @@ pub fn load_c_units_for_audit(
     pass_name: &str,
     verbose: bool,
 ) -> Result<Vec<(String, String)>, String> {
+    load_c_units_for_audit_with_supplemental(entries, &[], pass_name, verbose)
+}
+
+/// Like [`load_c_units_for_audit`], but distinguishes `required` (selected)
+/// units from `supplemental` (unselected cross-TU) units:
+///
+/// - Any failure in `required` fails closed and returns `Err`.
+/// - Failures in `supplemental` (e.g. non-Win32 subproject targets such as
+///   `lib/monkey/plugins/dirlisting/dirlisting.c` emitted into Windows
+///   `compile_commands.json`) are skipped and reported under `verbose` without
+///   blocking the audit of the selected units.
+pub fn load_c_units_for_audit_with_supplemental(
+    required: &[CompileEntry],
+    supplemental: &[CompileEntry],
+    pass_name: &str,
+    verbose: bool,
+) -> Result<Vec<(String, String)>, String> {
     let started = std::time::Instant::now();
+    let required_len = required.len();
+    let total = required_len + supplemental.len();
     let worker_count = std::thread::available_parallelism()
         .map(std::num::NonZeroUsize::get)
         .unwrap_or(1)
-        .min(entries.len().max(1));
+        .min(total.max(1));
+
+    let entry_at = |idx: usize| -> &CompileEntry {
+        if idx < required_len {
+            &required[idx]
+        } else {
+            &supplemental[idx - required_len]
+        }
+    };
+    let any_command = required
+        .iter()
+        .chain(supplemental.iter())
+        .any(|e| !e.command.trim().is_empty());
 
     type LoadedUnitResult = Result<(String, String, bool), String>;
-    let results: Vec<LoadedUnitResult> =
-        if worker_count <= 1 || !entries.iter().any(|e| !e.command.trim().is_empty()) {
-            entries
-                .iter()
-                .map(|entry| load_one_c_unit(entry, pass_name))
-                .collect()
-        } else {
-            let next_idx = std::sync::atomic::AtomicUsize::new(0);
-            let slots: Vec<std::sync::Mutex<Option<LoadedUnitResult>>> = (0..entries.len())
-                .map(|_| std::sync::Mutex::new(None))
-                .collect();
-            std::thread::scope(|scope| {
-                for _ in 0..worker_count {
-                    scope.spawn(|| {
-                        loop {
-                            let idx = next_idx.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                            if idx >= entries.len() {
-                                break;
-                            }
-                            let res = load_one_c_unit(&entries[idx], pass_name);
-                            *slots[idx].lock().unwrap() = Some(res);
+    let results: Vec<LoadedUnitResult> = if worker_count <= 1 || !any_command {
+        (0..total)
+            .map(|idx| load_one_c_unit(entry_at(idx), pass_name))
+            .collect()
+    } else {
+        let next_idx = std::sync::atomic::AtomicUsize::new(0);
+        let slots: Vec<std::sync::Mutex<Option<LoadedUnitResult>>> =
+            (0..total).map(|_| std::sync::Mutex::new(None)).collect();
+        std::thread::scope(|scope| {
+            for _ in 0..worker_count {
+                scope.spawn(|| {
+                    loop {
+                        let idx = next_idx.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        if idx >= total {
+                            break;
                         }
-                    });
-                }
-            });
-            slots
-                .into_iter()
-                .map(|m| m.into_inner().unwrap().unwrap())
-                .collect()
-        };
+                        let res = load_one_c_unit(entry_at(idx), pass_name);
+                        *slots[idx].lock().unwrap() = Some(res);
+                    }
+                });
+            }
+        });
+        slots
+            .into_iter()
+            .map(|m| m.into_inner().unwrap().unwrap())
+            .collect()
+    };
 
-    let mut units = Vec::with_capacity(entries.len());
+    let mut units = Vec::with_capacity(total);
     let mut preprocessed_count = 0usize;
-    for res in results {
-        let (path, source, was_preprocessed) = res?;
-        if was_preprocessed {
-            preprocessed_count += 1;
+    let mut skipped_supplemental = 0usize;
+    let mut first_skipped: Option<String> = None;
+    for (idx, res) in results.into_iter().enumerate() {
+        match res {
+            Ok((path, source, was_preprocessed)) => {
+                if was_preprocessed {
+                    preprocessed_count += 1;
+                }
+                units.push((path, source));
+            }
+            Err(err) if idx >= required_len => {
+                skipped_supplemental += 1;
+                if first_skipped.is_none() {
+                    first_skipped = Some(err);
+                }
+            }
+            Err(err) => return Err(err),
         }
-        units.push((path, source));
+    }
+    if verbose && skipped_supplemental > 0 {
+        eprintln!(
+            "[{pass_name}] skipped {skipped_supplemental} unselected supplemental unit(s) that failed preprocessing (e.g. non-platform targets){}",
+            first_skipped
+                .as_deref()
+                .map(|msg| format!("; first: {}", msg.lines().next().unwrap_or(msg)))
+                .unwrap_or_default()
+        );
     }
     if verbose && preprocessed_count > 0 {
         eprintln!(
-            "[{pass_name}] preprocessed {preprocessed_count}/{} configured C units in {} ms",
-            entries.len(),
+            "[{pass_name}] preprocessed {preprocessed_count}/{total} configured C units in {} ms",
             started.elapsed().as_millis(),
         );
     }
@@ -1656,5 +1704,45 @@ mod preprocess_tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn load_c_units_skips_failing_supplemental_but_fails_closed_on_required() {
+        let dir =
+            std::env::temp_dir().join(format!("qcore-supplemental-load-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let good = dir.join("good.c");
+        std::fs::write(&good, "int ok(void) { return 0; }\n").unwrap();
+        let missing = dir.join("non_win32_missing.c");
+        let good_entry = CompileEntry {
+            directory: dir.clone(),
+            file: good.clone(),
+            command: String::new(),
+        };
+        let bad_entry = CompileEntry {
+            directory: dir.clone(),
+            file: missing,
+            command: String::new(),
+        };
+        let loaded = load_c_units_for_audit_with_supplemental(
+            std::slice::from_ref(&good_entry),
+            std::slice::from_ref(&bad_entry),
+            "parallel-races",
+            false,
+        )
+        .expect("failing unselected supplemental entry must be skipped");
+        assert_eq!(loaded.len(), 1);
+        assert!(
+            load_c_units_for_audit_with_supplemental(
+                &[bad_entry],
+                &[good_entry],
+                "parallel-races",
+                false,
+            )
+            .is_err(),
+            "failing required selected entry must still fail closed"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
