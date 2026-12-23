@@ -1150,11 +1150,12 @@ contract {
             "workers",
             "cb_flush"
         )));
-        assert!(
-            with_fb
-                .descriptor_concurrent_rules()
-                .contains(&("flb_filter_plugin", "cb_filter"))
-        );
+        assert!(with_fb.descriptor_flagged_worker_rules().contains(&(
+            "flb_input_plugin",
+            "flags",
+            "FLB_INPUT_THREADED",
+            "cb_collect"
+        )));
 
         let err = load_parallel_providers(&["nonexistent-provider".to_owned()]).unwrap_err();
         assert!(err.contains("unknown parallel provider"));

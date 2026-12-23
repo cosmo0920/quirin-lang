@@ -332,13 +332,13 @@ contract {
 //   and `.cb_worker_exit` concurrently across worker threads.
 // - Threaded input plugins (`FLB_INPUT_THREADED`) execute `.cb_collect` on a
 //   dedicated worker thread.
-// - Legacy `[FILTER]` plugins (`flb_filter_plugin::cb_filter`) have no
-//   framework-level lock in `flb_filter.c` and share one `f_ins->context`
-//   across concurrent input threads.
-// - Note: `flb_processor_plugin` callbacks (`cb_process_*`) are NOT declared
-//   `descriptor_concurrent` because `flb_processor_run` serializes every
-//   processor unit under `pu->lock` (`include/fluent-bit/flb_processor.h:121-130`,
-//   `src/flb_processor.c:2355`).
+// - Note: Neither `flb_processor_plugin` (`cb_process_*`) nor legacy
+//   `flb_filter_plugin` (`cb_filter`) is declared `descriptor_concurrent`:
+//   `flb_processor_run` serializes processor units under `pu->lock`
+//   (`include/fluent-bit/flb_processor.h:121-130`, `src/flb_processor.c:2355`),
+//   and `flb_input_chunk_append_raw` hands threaded-input data through a ring
+//   buffer to the single main engine thread before calling `flb_filter_do`
+//   (`src/flb_input_chunk.c:3351`, `:3735`).
 extern fn __flb_plugin_descriptors() -> unit
 contract {
     requires parallel_contract_v1;
@@ -347,6 +347,5 @@ contract {
         descriptor_workers flb_output_plugin, workers, cb_worker_init;
         descriptor_workers flb_output_plugin, workers, cb_worker_exit;
         descriptor_flagged_worker flb_input_plugin, flags, FLB_INPUT_THREADED, cb_collect;
-        descriptor_concurrent flb_filter_plugin, cb_filter;
     };
 };
