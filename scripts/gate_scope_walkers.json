@@ -96,7 +96,7 @@
     "providers/**/contracts.lock",
     "providers/**/contracts/**"
    ],
-   "why": "verifies the pin lock of every crate of both load paths against its contract modules"
+   "why": "compares the pin lock of every crate directory with the contract modules it names"
   },
   {
    "source": "crates/qcore-audit/tests/pinned_cli.rs",

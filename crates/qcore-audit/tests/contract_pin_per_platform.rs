@@ -621,23 +621,55 @@ fn every_shipped_declaration_has_its_own_review() {
     }
 }
 
-/// The same over every shipped crate of both load paths, by the command that
-/// checks it: the user crates (`quirin-provider-miniz` states LP64 overrides)
-/// are outside the manifest the test above reads.
+/// The same over every user crate of `user-crates-load-path.json`, which the
+/// manifest the test above reads does not load
+/// (`quirin-provider-miniz` states LP64 declarations). The lock's entries are
+/// exactly the declarations of the modules it names, each at its current text.
+/// Reads tracked files only, so no checker package has to be installed.
 #[test]
-fn every_lock_of_both_load_paths_lists_its_declarations() {
+fn every_user_crate_lock_lists_the_declarations_of_its_modules() {
     let providers = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../providers");
-    for load_path in ["contract-load-path.json", "user-crates-load-path.json"] {
-        let output = std::process::Command::new(env!("CARGO_BIN_EXE_quirin-audit"))
-            .args(["pin", "--verify-contracts", "--load-path"])
-            .arg(providers.join(load_path))
-            .output()
+    let user: Value =
+        serde_json::from_slice(&fs::read(providers.join("user-crates-load-path.json")).unwrap())
             .unwrap();
+    let mut scoped = BTreeSet::new();
+    let mut crates = 0;
+    for settings in user["includes"].as_array().unwrap() {
+        let (name, _) = settings.as_str().unwrap().split_once('/').unwrap();
+        let directory = providers.join(name);
+        crates += 1;
+        let lock_path = directory.join(LOCK_FILE);
+        let lock = ContractLock::read(&lock_path).unwrap();
+        let entries = (lock
+            .pinned
+            .iter()
+            .map(|e| (e.key(), &e.module, &e.contract_sha256)))
+        .chain((lock.flexible.iter()).map(|e| (e.key(), &e.module, &e.contract_sha256)))
+        .chain((lock.tip.iter()).map(|e| (e.key(), &e.module, &e.contract_sha256)))
+        .map(|(key, module, digest)| (key, module.clone(), digest.clone()))
+        .collect::<BTreeSet<_>>();
+        let mut sources = BTreeMap::new();
+        for (_, module, _) in &entries {
+            let path = directory.join("contracts").join(module);
+            let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path:?}: {e}"));
+            sources.insert(module.clone(), text);
+        }
+        let declared = declared_texts(&sources)
+            .unwrap()
+            .into_iter()
+            .map(|text| (text.key, text.module, text.contract_sha256))
+            .collect::<BTreeSet<_>>();
+        let unlisted = declared.difference(&entries).collect::<Vec<_>>();
+        let stale = entries.difference(&declared).collect::<Vec<_>>();
         assert!(
-            output.status.success(),
-            "{load_path}: {}{}",
-            String::from_utf8_lossy(&output.stdout),
-            String::from_utf8_lossy(&output.stderr)
+            unlisted.is_empty() && stale.is_empty(),
+            "{name}: not in the lock: {unlisted:?}; in the lock but not declared so: {stale:?}"
         );
+        if entries.iter().any(|(key, ..)| !key.scope.is_unrestricted()) {
+            scoped.insert(name.to_owned());
+        }
     }
+    // Not vacuous: user crates are read, and one of them has scoped entries.
+    assert!(crates > 10, "{crates}");
+    assert!(scoped.contains("quirin-provider-miniz"), "{scoped:?}");
 }
