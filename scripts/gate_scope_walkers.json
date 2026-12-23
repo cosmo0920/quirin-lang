@@ -89,6 +89,16 @@
    "why": "a path component in is_contract_data's pattern; the classification reads git objects (diff, grep and cat-file of revisions), never the tracked worktree files, and its tests run in a scratch repository"
   },
   {
+   "source": "crates/qcore-audit/tests/contract_pin_per_platform.rs",
+   "literal": "providers",
+   "reads": [
+    "providers/**/*.json",
+    "providers/**/contracts.lock",
+    "providers/**/contracts/**"
+   ],
+   "why": "verifies the pin lock of every crate of both load paths against its contract modules"
+  },
+  {
    "source": "crates/qcore-audit/tests/pinned_cli.rs",
    "literal": "crates",
    "reads": [],

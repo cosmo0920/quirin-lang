@@ -620,3 +620,24 @@ fn every_shipped_declaration_has_its_own_review() {
         assert!(siblings.contains(function), "{function}: {siblings:?}");
     }
 }
+
+/// The same over every shipped crate of both load paths, by the command that
+/// checks it: the user crates (`quirin-provider-miniz` states LP64 overrides)
+/// are outside the manifest the test above reads.
+#[test]
+fn every_lock_of_both_load_paths_lists_its_declarations() {
+    let providers = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../providers");
+    for load_path in ["contract-load-path.json", "user-crates-load-path.json"] {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_quirin-audit"))
+            .args(["pin", "--verify-contracts", "--load-path"])
+            .arg(providers.join(load_path))
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{load_path}: {}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+}

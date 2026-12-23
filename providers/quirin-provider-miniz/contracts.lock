@@ -8,6 +8,11 @@
   "pinned": [
     {
       "function": "mz_adler32",
+      "platform_scope": {
+        "platforms": [
+          "lp64"
+        ]
+      },
       "module": "miniz/miniz.qv",
       "contract_sha256": "f50ffaa7333d15d1231233b87ce175654e0c5ca4fb362fb92ffba541c3f7e99e",
       "pinned_at": "2026-12-16T10:43:18Z",
@@ -41,6 +46,11 @@
     },
     {
       "function": "mz_compressBound",
+      "platform_scope": {
+        "platforms": [
+          "lp64"
+        ]
+      },
       "module": "miniz/miniz.qv",
       "contract_sha256": "a6c02fe39112c07cf67d73009f66cbbd86b3b1e9a7dbef69e6e65f810cbe6e32",
       "pinned_at": "2026-12-16T10:43:18Z",
@@ -74,6 +84,11 @@
     },
     {
       "function": "mz_crc32",
+      "platform_scope": {
+        "platforms": [
+          "lp64"
+        ]
+      },
       "module": "miniz/miniz.qv",
       "contract_sha256": "5998dd8d7883fce8bb86a4bacc7e9870d97f10fe990019d3e5f140dd9524889f",
       "pinned_at": "2026-12-16T10:43:18Z",
