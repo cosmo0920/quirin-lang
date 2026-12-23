@@ -72,6 +72,41 @@ pub trait ParallelProviderPlugin {
     }
 }
 
+/// Registry of `ParallelProviderPlugin` instances for programmatic composition
+/// of `quirin-parallel-provider-*` crates.
+#[derive(Default)]
+pub struct ParallelProviderRegistry {
+    providers: Vec<Box<dyn ParallelProviderPlugin>>,
+}
+
+impl ParallelProviderRegistry {
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Register a `quirin-parallel-provider-*` plugin.
+    pub fn register<P: ParallelProviderPlugin + 'static>(&mut self, provider: P) {
+        self.providers.push(Box::new(provider));
+    }
+
+    /// Descriptors of all registered parallel providers.
+    #[must_use]
+    pub fn descriptors(&self) -> Vec<ParallelProviderDescriptor> {
+        self.providers.iter().map(|p| p.descriptor()).collect()
+    }
+
+    /// Collect merged `.qv` contract sources across all registered providers.
+    #[must_use]
+    pub fn merged_contract_sources(&self) -> BTreeMap<String, String> {
+        let mut out = BTreeMap::new();
+        for provider in &self.providers {
+            out.extend(provider.contract_sources());
+        }
+        out
+    }
+}
+
 /// Compose multiple parallel provider audit results under the §L21.2
 /// `Safe < Pending < Unknown < Unsafe` semigroup, failing closed to `Unknown`
 /// when no provider results are supplied.

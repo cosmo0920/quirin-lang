@@ -397,6 +397,20 @@ pub fn check_parallel_program(
     let mut spawns: Vec<&SpawnSite> = Vec::new();
     for summary in summaries.values() {
         for spawn in &summary.spawns {
+            // Avoid duplicating a single-worker flagged-descriptor spawn when an
+            // explicit worker dispatcher (e.g. `input_thread`) in the audited unit
+            // set already invokes that callback via `callback_calls`.
+            if spawn.caller.starts_with("__descriptor_flagged_worker__::")
+                && summaries.values().any(|s| {
+                    s.callback_calls.iter().any(|(field, _)| {
+                        callback_targets
+                            .get(field)
+                            .is_some_and(|targets| targets.contains(&spawn.entry_function))
+                    })
+                })
+            {
+                continue;
+            }
             spawns.push(spawn);
         }
     }

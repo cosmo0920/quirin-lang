@@ -97,6 +97,31 @@ pub enum ParallelClause {
         func_param: String,
         func_index: usize,
     },
+    /// `quant #parallel descriptor_workers STRUCT_TYPE, COUNT_FIELD, CALLBACK_FIELD;` —
+    /// declares that a static `struct STRUCT_TYPE` initializer with
+    /// `.COUNT_FIELD = N` (`N >= 2`) spawns `.CALLBACK_FIELD` as a concurrent
+    /// multi-instance worker.
+    DescriptorWorkers {
+        struct_type: String,
+        count_field: String,
+        callback_field: String,
+    },
+    /// `quant #parallel descriptor_concurrent STRUCT_TYPE, CALLBACK_FIELD;` —
+    /// declares that a static `struct STRUCT_TYPE` initializer registers
+    /// `.CALLBACK_FIELD` as a concurrently invoked pipeline/worker callback.
+    DescriptorConcurrent {
+        struct_type: String,
+        callback_field: String,
+    },
+    /// `quant #parallel descriptor_flagged_worker STRUCT_TYPE, FLAGS_FIELD, FLAG_NAME, CALLBACK_FIELD;` —
+    /// declares that a static `struct STRUCT_TYPE` initializer whose `.FLAGS_FIELD`
+    /// expression includes `FLAG_NAME` runs `.CALLBACK_FIELD` on a dedicated worker thread.
+    DescriptorFlaggedWorker {
+        struct_type: String,
+        flags_field: String,
+        flag_name: String,
+        callback_field: String,
+    },
     /// `quant #parallel signal_register #SIG, #HANDLER;` — registers `#HANDLER`
     /// as an asynchronous POSIX signal handler for `#SIG`.
     SignalRegister {
@@ -175,6 +200,76 @@ impl ParallelContractTable {
             self.functions.insert(name, contract);
         }
         Ok(())
+    }
+
+    /// Return all `descriptor_workers` rules `(struct_type, count_field, callback_field)`
+    /// registered across loaded parallel providers.
+    #[must_use]
+    pub fn descriptor_workers_rules(&self) -> Vec<(&str, &str, &str)> {
+        let mut out = Vec::new();
+        for contract in self.functions.values() {
+            for clause in &contract.clauses {
+                if let ParallelClause::DescriptorWorkers {
+                    struct_type,
+                    count_field,
+                    callback_field,
+                } = clause
+                {
+                    out.push((
+                        struct_type.as_str(),
+                        count_field.as_str(),
+                        callback_field.as_str(),
+                    ));
+                }
+            }
+        }
+        out
+    }
+
+    /// Return all `descriptor_concurrent` rules `(struct_type, callback_field)`
+    /// registered across loaded parallel providers.
+    #[must_use]
+    pub fn descriptor_concurrent_rules(&self) -> Vec<(&str, &str)> {
+        let mut out = Vec::new();
+        for contract in self.functions.values() {
+            for clause in &contract.clauses {
+                if let ParallelClause::DescriptorConcurrent {
+                    struct_type,
+                    callback_field,
+                } = clause
+                {
+                    out.push((struct_type.as_str(), callback_field.as_str()));
+                }
+            }
+        }
+        out
+    }
+
+    /// Return all `descriptor_flagged_worker` rules
+    /// `(struct_type, flags_field, flag_name, callback_field)` registered across
+    /// loaded parallel providers.
+    #[must_use]
+    pub fn descriptor_flagged_worker_rules(&self) -> Vec<(&str, &str, &str, &str)> {
+        let mut out = Vec::new();
+        for contract in self.functions.values() {
+            for clause in &contract.clauses {
+                if let ParallelClause::DescriptorFlaggedWorker {
+                    struct_type,
+                    flags_field,
+                    flag_name,
+                    callback_field,
+                } = clause
+                {
+                    out.push((
+                        struct_type.as_str(),
+                        flags_field.as_str(),
+                        flag_name.as_str(),
+                        callback_field.as_str(),
+                    ));
+                }
+            }
+        }
+        out
     }
 
     /// Return the spawn role for `function`, if declared.
@@ -620,6 +715,57 @@ fn parse_parallel_clause(
     }
 
     if let Some(arg) = rest
+        .strip_prefix("descriptor_workers")
+        .filter(|r| r.starts_with(char::is_whitespace))
+    {
+        let parts: Vec<&str> = arg.split(',').map(str::trim).collect();
+        if parts.len() != 3 || parts.iter().any(|p| !is_c_ident(p)) {
+            return Err(format!(
+                "expected `quant #parallel descriptor_workers STRUCT_TYPE, COUNT_FIELD, CALLBACK_FIELD;`, found `{raw}`"
+            ));
+        }
+        return Ok(ParallelClause::DescriptorWorkers {
+            struct_type: parts[0].to_owned(),
+            count_field: parts[1].to_owned(),
+            callback_field: parts[2].to_owned(),
+        });
+    }
+
+    if let Some(arg) = rest
+        .strip_prefix("descriptor_concurrent")
+        .filter(|r| r.starts_with(char::is_whitespace))
+    {
+        let parts: Vec<&str> = arg.split(',').map(str::trim).collect();
+        if parts.len() != 2 || parts.iter().any(|p| !is_c_ident(p)) {
+            return Err(format!(
+                "expected `quant #parallel descriptor_concurrent STRUCT_TYPE, CALLBACK_FIELD;`, found `{raw}`"
+            ));
+        }
+        return Ok(ParallelClause::DescriptorConcurrent {
+            struct_type: parts[0].to_owned(),
+            callback_field: parts[1].to_owned(),
+        });
+    }
+
+    if let Some(arg) = rest
+        .strip_prefix("descriptor_flagged_worker")
+        .filter(|r| r.starts_with(char::is_whitespace))
+    {
+        let parts: Vec<&str> = arg.split(',').map(str::trim).collect();
+        if parts.len() != 4 || parts.iter().any(|p| !is_c_ident(p)) {
+            return Err(format!(
+                "expected `quant #parallel descriptor_flagged_worker STRUCT_TYPE, FLAGS_FIELD, FLAG_NAME, CALLBACK_FIELD;`, found `{raw}`"
+            ));
+        }
+        return Ok(ParallelClause::DescriptorFlaggedWorker {
+            struct_type: parts[0].to_owned(),
+            flags_field: parts[1].to_owned(),
+            flag_name: parts[2].to_owned(),
+            callback_field: parts[3].to_owned(),
+        });
+    }
+
+    if let Some(arg) = rest
         .strip_prefix("signal_register")
         .filter(|r| r.starts_with(char::is_whitespace))
     {
@@ -744,25 +890,134 @@ fn parse_parallel_clause(
     ))
 }
 
-/// Load the built-in POSIX pthread and Fluent Bit worker parallel-race
-/// contracts.
+fn is_c_ident(s: &str) -> bool {
+    let mut chars = s.chars();
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    (first.is_ascii_alphabetic() || first == '_')
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+/// Metadata for a built-in registered `quirin-parallel-provider-*` crate.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ParallelProviderEntry {
+    pub short_name: &'static str,
+    pub crate_name: &'static str,
+    pub logical_path: &'static str,
+    pub source: &'static str,
+}
+
+const REGISTERED_PARALLEL_PROVIDERS: &[ParallelProviderEntry] = &[
+    ParallelProviderEntry {
+        short_name: "libc",
+        crate_name: "quirin-parallel-provider-libc",
+        logical_path: "providers/quirin-parallel-provider-libc/contracts/libc/pthread_parallel.qv",
+        source: BUILTIN_PTHREAD_PARALLEL_QV,
+    },
+    ParallelProviderEntry {
+        short_name: "fluent-bit",
+        crate_name: "quirin-parallel-provider-fluent-bit",
+        logical_path: "providers/quirin-parallel-provider-fluent-bit/contracts/fluent_bit/worker_parallel.qv",
+        source: BUILTIN_FLUENT_BIT_WORKER_PARALLEL_QV,
+    },
+    ParallelProviderEntry {
+        short_name: "windows",
+        crate_name: "quirin-parallel-provider-windows",
+        logical_path: "providers/quirin-parallel-provider-windows/contracts/windows/win32_parallel.qv",
+        source: BUILTIN_WINDOWS_PARALLEL_QV,
+    },
+];
+
+/// Return all built-in registered `quirin-parallel-provider-*` entries.
+#[must_use]
+pub fn registered_parallel_providers() -> &'static [ParallelProviderEntry] {
+    REGISTERED_PARALLEL_PROVIDERS
+}
+
+fn collect_qv_files_recursive(
+    dir: &std::path::Path,
+    out: &mut BTreeMap<String, String>,
+) -> Result<(), String> {
+    let entries = std::fs::read_dir(dir).map_err(|err| {
+        format!(
+            "parallel-provider: failed to read `{}`: {err}",
+            dir.display()
+        )
+    })?;
+    for entry in entries {
+        let entry = entry.map_err(|err| format!("parallel-provider: dir entry error: {err}"))?;
+        let path = entry.path();
+        if path.is_dir() {
+            collect_qv_files_recursive(&path, out)?;
+        } else if path.extension().and_then(|e| e.to_str()) == Some("qv") {
+            let src = std::fs::read_to_string(&path).map_err(|err| {
+                format!(
+                    "parallel-provider: failed to read `{}`: {err}",
+                    path.display()
+                )
+            })?;
+            out.insert(path.display().to_string(), src);
+        }
+    }
+    Ok(())
+}
+
+/// Load parallel contracts from the selected `quirin-parallel-provider-*`
+/// entries. Each selector may be:
+/// - a built-in short name (`"libc"`, `"fluent-bit"`, `"windows"`),
+/// - a built-in crate name (`"quirin-parallel-provider-libc"`, ...), or
+/// - a filesystem path to a user-authored `quirin-parallel-provider-*` crate
+///   directory (loading all `contracts/**/*.qv` inside it, or `*.qv` directly).
+///
+/// Fails closed on unknown provider names or unreadable crate directories.
+pub fn load_parallel_providers(selectors: &[String]) -> Result<ParallelContractTable, String> {
+    let mut sources: BTreeMap<String, String> = BTreeMap::new();
+    for sel in selectors {
+        if let Some(entry) = REGISTERED_PARALLEL_PROVIDERS
+            .iter()
+            .find(|e| e.short_name == sel || e.crate_name == sel)
+        {
+            sources.insert(entry.logical_path.to_owned(), entry.source.to_owned());
+            continue;
+        }
+        let path = std::path::Path::new(sel);
+        if path.is_dir() {
+            let contracts_dir = path.join("contracts");
+            let scan_root = if contracts_dir.is_dir() {
+                contracts_dir.as_path()
+            } else {
+                path
+            };
+            let before = sources.len();
+            collect_qv_files_recursive(scan_root, &mut sources)?;
+            if sources.len() == before {
+                return Err(format!(
+                    "parallel-provider: no `.qv` contract files found in `{}`",
+                    scan_root.display()
+                ));
+            }
+            continue;
+        }
+        let known: Vec<&str> = REGISTERED_PARALLEL_PROVIDERS
+            .iter()
+            .map(|e| e.short_name)
+            .collect();
+        return Err(format!(
+            "unknown parallel provider `{sel}` (known built-ins: {}; or pass a provider crate directory)",
+            known.join(", ")
+        ));
+    }
+    load_parallel_contracts(&sources)
+}
+
+/// Load all built-in registered `quirin-parallel-provider-*` contracts.
 pub fn builtin_parallel_contracts() -> Result<ParallelContractTable, String> {
-    load_parallel_contracts(&BTreeMap::from([
-        (
-            "providers/quirin-parallel-provider-libc/contracts/libc/pthread_parallel.qv".to_owned(),
-            BUILTIN_PTHREAD_PARALLEL_QV.to_owned(),
-        ),
-        (
-            "providers/quirin-parallel-provider-fluent-bit/contracts/fluent_bit/worker_parallel.qv"
-                .to_owned(),
-            BUILTIN_FLUENT_BIT_WORKER_PARALLEL_QV.to_owned(),
-        ),
-        (
-            "providers/quirin-parallel-provider-windows/contracts/windows/win32_parallel.qv"
-                .to_owned(),
-            BUILTIN_WINDOWS_PARALLEL_QV.to_owned(),
-        ),
-    ]))
+    let sources: BTreeMap<String, String> = REGISTERED_PARALLEL_PROVIDERS
+        .iter()
+        .map(|e| (e.logical_path.to_owned(), e.source.to_owned()))
+        .collect();
+    load_parallel_contracts(&sources)
 }
 
 #[cfg(test)]
@@ -879,5 +1134,29 @@ contract {
         );
         assert_eq!(table.lock_of("flb_lock_acquire"), Some(0));
         assert_eq!(table.unlock_of("flb_lock_release"), Some(0));
+    }
+
+    #[test]
+    fn loads_selected_providers_and_parses_custom_descriptor_rules() {
+        let libc_only = load_parallel_providers(&["libc".to_owned()]).unwrap();
+        assert!(libc_only.functions.contains_key("pthread_create"));
+        assert!(!libc_only.functions.contains_key("flb_worker_create"));
+        assert!(libc_only.descriptor_workers_rules().is_empty());
+
+        let with_fb =
+            load_parallel_providers(&["libc".to_owned(), "fluent-bit".to_owned()]).unwrap();
+        assert!(with_fb.descriptor_workers_rules().contains(&(
+            "flb_output_plugin",
+            "workers",
+            "cb_flush"
+        )));
+        assert!(
+            with_fb
+                .descriptor_concurrent_rules()
+                .contains(&("flb_filter_plugin", "cb_filter"))
+        );
+
+        let err = load_parallel_providers(&["nonexistent-provider".to_owned()]).unwrap_err();
+        assert!(err.contains("unknown parallel provider"));
     }
 }
