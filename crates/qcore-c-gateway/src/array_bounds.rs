@@ -27,7 +27,8 @@
 //! - `Unknown`: unproved index bound (e.g. unguarded `snprintf` return or
 //!   unconstrained variable).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::rc::Rc;
 
 use qcore_contract::array_bounds_contract::ArrayBoundsContractTable;
 pub use qcore_core::array_refinement::{ArrayExtent, IndexRefinement, RefinementVerdict};
@@ -93,6 +94,11 @@ struct FlowState {
     base_types: BTreeMap<String, IndexRefinement>,
     /// Fixed-size arrays declared in this scope.
     arrays: BTreeMap<String, ArrayDecl>,
+    /// Byte arrays provably containing a NUL terminator within `[0, extent - 1]`.
+    nul_terminated: BTreeSet<String>,
+    /// Intra-unit `static` helper functions whose every `return` yields a constant
+    /// integer within `[lo, hi]`.
+    static_ret_ranges: Rc<BTreeMap<String, (i128, i128)>>,
 }
 
 impl FlowState {
@@ -109,6 +115,8 @@ impl FlowState {
                 self.vars.insert(k, IndexRefinement::top());
             }
         }
+        self.nul_terminated
+            .retain(|k| other.nul_terminated.contains(k));
     }
 
     fn reset_var(&mut self, name: &str) {
@@ -454,6 +462,22 @@ fn eval_index_expr(
         if let Some((lo, hi)) = contracts.ret_range_of(callee) {
             return IndexRefinement::range(lo, hi);
         }
+        if let Some(&(lo, hi)) = state.static_ret_ranges.get(callee) {
+            return IndexRefinement::range(lo, hi);
+        }
+        if callee == "strlen" {
+            let args = split_call_args(&slice[2..slice.len() - 1]);
+            if args.len() == 1
+                && args[0].len() == 1
+                && is_ident(&args[0][0].text)
+                && state.nul_terminated.contains(&args[0][0].text)
+                && let Some(decl) = state.arrays.get(&args[0][0].text)
+                && decl.is_byte_elem
+                && decl.extent >= 1
+            {
+                return IndexRefinement::range(0, i128::from(decl.extent) - 1);
+            }
+        }
         if let Some((len_idx, strict_lt, may_be_neg_one)) = contracts.ret_bound_param_of(callee) {
             let args = split_call_args(&slice[2..slice.len() - 1]);
             if let Some(arg) = args.get(len_idx)
@@ -698,6 +722,45 @@ fn eval_bound_const(
     }
 }
 
+/// True when `expr` is an unsigned `size_t` expression built from `sizeof(...)`
+/// (with optional constant `+ K` or `- K` within the `sizeof` value).
+/// By C11 §6.3.1.8 (usual arithmetic conversions), comparing a signed integer
+/// against an unsigned `size_t` value `< B` or `<= B` (where `B <= i64::MAX`)
+/// converts negative values to huge unsigned values `> B`, so the comparison
+/// holding implies the signed operand is also `>= 0`.
+fn is_unsigned_size_expr(
+    expr: &[Token],
+    arrays: &BTreeMap<String, ArrayDecl>,
+    defines: &BTreeMap<String, i128>,
+) -> bool {
+    let mut slice = expr;
+    while slice.len() >= 2
+        && slice[0].text == "("
+        && matching(slice, 0, "(", ")") == Some(slice.len() - 1)
+    {
+        slice = &slice[1..slice.len() - 1];
+    }
+    if let Some((val, consumed)) = eval_sizeof_const(slice, arrays) {
+        if consumed == slice.len() {
+            return val >= 0 && val <= i128::from(i64::MAX);
+        }
+        if consumed + 2 <= slice.len() {
+            let op = slice[consumed].text.as_str();
+            if let Some(rhs) = eval_const_expr(&slice[consumed + 1..], defines) {
+                if op == "-" && rhs >= 0 && rhs <= val {
+                    return (val - rhs) <= i128::from(i64::MAX);
+                }
+                if op == "+" && rhs >= 0 {
+                    return val
+                        .checked_add(rhs)
+                        .is_some_and(|v| v <= i128::from(i64::MAX));
+                }
+            }
+        }
+    }
+    false
+}
+
 /// Narrow `state` assuming `cond` evaluates to `truth`.
 fn narrow_state_by_condition(
     cond: &[Token],
@@ -750,7 +813,7 @@ fn narrow_state_by_condition(
                 ("=", Some("=")) => ("==", 2),
                 ("!", Some("=")) => ("!=", 2),
                 ("<", _) => ("<", 1),
-                (">", _) => (">", 1),
+                (">", _) if slice[i - 1].text != "-" => (">", 1),
                 _ => continue,
             };
             let lhs = &slice[..i];
@@ -770,6 +833,7 @@ fn narrow_state_by_condition(
             };
             if let Some(lhs_key) = extract_path_key(lhs) {
                 let rhs_ref = eval_index_expr(rhs, state, defines, contracts);
+                let rhs_is_size_t = is_unsigned_size_expr(rhs, &state.arrays, defines);
                 let entry = state
                     .vars
                     .entry(lhs_key)
@@ -778,11 +842,17 @@ fn narrow_state_by_condition(
                     "<" => {
                         if let Some(hi) = rhs_ref.hi {
                             *entry = entry.narrow_lt(hi);
+                            if rhs_is_size_t {
+                                *entry = entry.narrow_ge(0);
+                            }
                         }
                     }
                     "<=" => {
                         if let Some(hi) = rhs_ref.hi {
                             *entry = entry.narrow_le(hi);
+                            if rhs_is_size_t {
+                                *entry = entry.narrow_ge(0);
+                            }
                         }
                     }
                     ">" => {
@@ -844,6 +914,7 @@ fn narrow_state_by_condition(
                 }
             } else if let Some(rhs_key) = extract_path_key(rhs) {
                 let lhs_ref = eval_index_expr(lhs, state, defines, contracts);
+                let lhs_is_size_t = is_unsigned_size_expr(lhs, &state.arrays, defines);
                 let entry = state
                     .vars
                     .entry(rhs_key)
@@ -862,11 +933,17 @@ fn narrow_state_by_condition(
                     ">" => {
                         if let Some(hi) = lhs_ref.hi {
                             *entry = entry.narrow_lt(hi);
+                            if lhs_is_size_t {
+                                *entry = entry.narrow_ge(0);
+                            }
                         }
                     }
                     ">=" => {
                         if let Some(hi) = lhs_ref.hi {
                             *entry = entry.narrow_le(hi);
+                            if lhs_is_size_t {
+                                *entry = entry.narrow_ge(0);
+                            }
                         }
                     }
                     "==" => {
@@ -1008,6 +1085,312 @@ fn block_mutates_var(tokens: &[Token], var: &str) -> bool {
         }
     }
     false
+}
+
+/// Returns `Some(max_per_iter)` when every mutation of `var` inside `tokens` is
+/// a unit increment (`var++` or `++var`) outside nested loops, taking the max
+/// across mutually exclusive `if / else` branches. Returns `None` if `var` is
+/// mutated in any other way (decrement, assignment, compound op, or inside a
+/// nested loop).
+fn count_unit_increments_only(tokens: &[Token], var: &str) -> Option<usize> {
+    let mut inner = tokens;
+    if inner.len() >= 2
+        && inner[0].text == "{"
+        && matching(inner, 0, "{", "}") == Some(inner.len() - 1)
+    {
+        inner = &inner[1..inner.len() - 1];
+    }
+    let mut count = 0usize;
+    let mut idx = 0usize;
+    while idx < inner.len() {
+        // Branching `if (cond) then_stmt [else else_stmt]`: take max across branches.
+        if inner[idx].text == "if"
+            && inner.get(idx + 1).is_some_and(|t| t.text == "(")
+            && let Some(close_p) = matching(inner, idx + 1, "(", ")")
+        {
+            let cond_inc = count_unit_increments_only(&inner[idx + 2..close_p], var)?;
+            let then_start = close_p + 1;
+            let then_end = find_stmt_end(inner, then_start);
+            let then_inc = count_unit_increments_only(&inner[then_start..then_end], var)?;
+            if inner.get(then_end).is_some_and(|t| t.text == "else") {
+                let else_start = then_end + 1;
+                let else_end = find_stmt_end(inner, else_start);
+                let else_inc = count_unit_increments_only(&inner[else_start..else_end], var)?;
+                count += cond_inc + then_inc.max(else_inc);
+                idx = else_end;
+            } else {
+                count += cond_inc + then_inc;
+                idx = then_end;
+            }
+            continue;
+        }
+        // Any mutation inside a nested loop is not bounded by 1 per outer iteration.
+        if matches!(inner[idx].text.as_str(), "for" | "while")
+            && inner.get(idx + 1).is_some_and(|t| t.text == "(")
+            && let Some(close) = matching(inner, idx + 1, "(", ")")
+        {
+            let end = find_stmt_end(inner, close + 1);
+            if block_mutates_var(&inner[idx..end], var) {
+                return None;
+            }
+            idx = end;
+            continue;
+        }
+        if inner[idx].text == "do" {
+            let body_end = find_stmt_end(inner, idx + 1);
+            if block_mutates_var(&inner[idx..body_end], var) {
+                return None;
+            }
+            idx = body_end;
+            continue;
+        }
+        if inner[idx].text == var {
+            let next = inner.get(idx + 1).map(|t| t.text.as_str());
+            let next2 = inner.get(idx + 2).map(|t| t.text.as_str());
+            let prev = idx
+                .checked_sub(1)
+                .and_then(|p| inner.get(p))
+                .map(|t| t.text.as_str());
+            let prev2 = idx
+                .checked_sub(2)
+                .and_then(|p| inner.get(p))
+                .map(|t| t.text.as_str());
+            if (next == Some("+") && next2 == Some("+"))
+                || (prev == Some("+") && prev2 == Some("+"))
+            {
+                count += 1;
+            } else if (next == Some("=") && next2 != Some("="))
+                || (matches!(next, Some("+" | "-" | "*" | "/" | "%" | "&" | "|" | "^"))
+                    && next2 == Some("="))
+                || (next == Some("-") && next2 == Some("-"))
+                || (prev == Some("-") && prev2 == Some("-"))
+            {
+                return None;
+            }
+        }
+        idx += 1;
+    }
+    Some(count)
+}
+
+/// True when `tokens` mutates `var` via a self-dependent update (`++`, `--`,
+/// compound assignment `+=`/`-=`, or `var = ... var ...`). Non-recursive
+/// assignments like `time_field = i;` return `false`.
+fn block_has_recursive_mutation(tokens: &[Token], var: &str) -> bool {
+    for (idx, tok) in tokens.iter().enumerate() {
+        if tok.text != var {
+            continue;
+        }
+        let next = tokens.get(idx + 1).map(|t| t.text.as_str());
+        let next2 = tokens.get(idx + 2).map(|t| t.text.as_str());
+        let prev = idx
+            .checked_sub(1)
+            .and_then(|p| tokens.get(p))
+            .map(|t| t.text.as_str());
+        let prev2 = idx
+            .checked_sub(2)
+            .and_then(|p| tokens.get(p))
+            .map(|t| t.text.as_str());
+        if (matches!(next, Some("+" | "-" | "*" | "/" | "%" | "&" | "|" | "^"))
+            && next2 == Some("="))
+            || (next == Some("+") && next2 == Some("+"))
+            || (next == Some("-") && next2 == Some("-"))
+            || (prev == Some("+") && prev2 == Some("+"))
+            || (prev == Some("-") && prev2 == Some("-"))
+        {
+            return true;
+        }
+        if next == Some("=") && next2 != Some("=") {
+            let end = find_stmt_end(tokens, idx);
+            if tokens[idx + 2..end].iter().any(|t| t.text == var) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Update `state.nul_terminated` for direct buffer-writing calls in `stmt`.
+fn update_nul_termination_from_stmt(
+    stmt: &[Token],
+    state: &mut FlowState,
+    defines: &BTreeMap<String, i128>,
+    contracts: &ArrayBoundsContractTable,
+) {
+    for idx in 0..stmt.len().saturating_sub(2) {
+        if !is_ident(&stmt[idx].text) || stmt[idx + 1].text != "(" {
+            continue;
+        }
+        let Some(close) = matching(stmt, idx + 1, "(", ")") else {
+            continue;
+        };
+        let callee = stmt[idx].text.as_str();
+        let args = split_call_args(&stmt[idx + 2..close]);
+        let dst_ident = args
+            .first()
+            .filter(|a| a.len() == 1 && is_ident(&a[0].text))
+            .map(|a| a[0].text.clone());
+        let Some(arr_name) = dst_ident else {
+            continue;
+        };
+        let Some(decl) = state.arrays.get(&arr_name).cloned() else {
+            continue;
+        };
+        if !decl.is_byte_elem || decl.extent == 0 {
+            continue;
+        }
+        match callee {
+            "memset" if args.len() == 3 => {
+                let fill = eval_const_expr(args[1], defines);
+                let len = eval_bound_const(args[2], state, defines, contracts);
+                if fill == Some(0) && len == Some(i128::from(decl.extent)) {
+                    state.nul_terminated.insert(arr_name);
+                } else {
+                    state.nul_terminated.remove(&arr_name);
+                }
+            }
+            "fgets" if args.len() == 3 => {
+                if let Some(n) = eval_bound_const(args[1], state, defines, contracts)
+                    && n >= 1
+                    && n <= i128::from(decl.extent)
+                {
+                    state.nul_terminated.insert(arr_name);
+                } else {
+                    state.nul_terminated.remove(&arr_name);
+                }
+            }
+            "strncpy" if args.len() == 3 => {
+                // `strncpy(arr, src, n)` preserves NUL-termination if `arr` was
+                // already NUL-terminated at `arr[extent - 1]` and `n <= extent - 1`.
+                let n_ref = eval_index_expr(args[2], state, defines, contracts);
+                if !(state.nul_terminated.contains(&arr_name)
+                    && n_ref.hi.is_some_and(|h| h < i128::from(decl.extent)))
+                {
+                    state.nul_terminated.remove(&arr_name);
+                }
+            }
+            "memcpy" | "memmove" | "strcpy" | "sprintf" | "strcat" | "strncat" | "read"
+            | "fread" => {
+                state.nul_terminated.remove(&arr_name);
+            }
+            _ => {}
+        }
+    }
+    // Direct subscript write `arr[idx] = rhs;` invalidates `nul_terminated`
+    // unless `rhs` is `0` / `'\0'` or `idx` is provably `< extent - 1`.
+    if let Some(eq) = stmt.iter().position(|t| t.text == "=")
+        && stmt.get(eq + 1).is_none_or(|t| t.text != "=")
+        && eq >= 4
+        && is_ident(&stmt[0].text)
+        && stmt[1].text == "["
+        && matching(stmt, 1, "[", "]") == Some(eq - 1)
+        && let Some(decl) = state.arrays.get(&stmt[0].text).cloned()
+        && state.nul_terminated.contains(&stmt[0].text)
+    {
+        let rhs = &stmt[eq + 1..];
+        let writes_nul = (rhs.len() == 1 && (rhs[0].text == "0" || rhs[0].text == "'\\0'"))
+            || eval_const_expr(rhs, defines) == Some(0);
+        if !writes_nul {
+            let idx_ref = eval_index_expr(&stmt[2..eq - 1], state, defines, contracts);
+            if !idx_ref.hi.is_some_and(|h| h < i128::from(decl.extent) - 1) {
+                state.nul_terminated.remove(&stmt[0].text);
+            }
+        }
+    }
+}
+
+/// Try to parse a comma-separated scalar declaration list (`int a = 0, b = 1;`).
+/// Returns `true` when handled.
+fn try_parse_multi_scalar_decl(
+    stmt: &[Token],
+    state: &mut FlowState,
+    defines: &BTreeMap<String, i128>,
+    contracts: &ArrayBoundsContractTable,
+) -> bool {
+    // Must contain a top-level comma.
+    let mut depth = 0usize;
+    let mut has_top_comma = false;
+    for tok in stmt {
+        match tok.text.as_str() {
+            "(" | "[" | "{" => depth += 1,
+            ")" | "]" | "}" => depth = depth.saturating_sub(1),
+            "," if depth == 0 => {
+                has_top_comma = true;
+                break;
+            }
+            _ => {}
+        }
+    }
+    if !has_top_comma {
+        return false;
+    }
+    // Find leading type specifier prefix before the first declarator identifier.
+    let mut type_end = 0usize;
+    while type_end < stmt.len() {
+        let t = stmt[type_end].text.as_str();
+        if matches!(
+            t,
+            "const"
+                | "volatile"
+                | "static"
+                | "register"
+                | "signed"
+                | "unsigned"
+                | "short"
+                | "long"
+                | "int"
+                | "char"
+                | "size_t"
+                | "ssize_t"
+                | "ptrdiff_t"
+                | "int8_t"
+                | "int16_t"
+                | "int32_t"
+                | "int64_t"
+                | "uint8_t"
+                | "uint16_t"
+                | "uint32_t"
+                | "uint64_t"
+                | "intptr_t"
+                | "uintptr_t"
+                | "u_int"
+                | "u_long"
+                | "u32"
+                | "u64"
+        ) {
+            type_end += 1;
+        } else {
+            break;
+        }
+    }
+    if type_end == 0 || type_end >= stmt.len() {
+        return false;
+    }
+    let type_tokens: Vec<&str> = stmt[..type_end].iter().map(|t| t.text.as_str()).collect();
+    let Some(base) = base_refinement_for_type(&type_tokens) else {
+        return false;
+    };
+    let declarators = split_call_args(&stmt[type_end..]);
+    if declarators.len() < 2 {
+        return false;
+    }
+    for decl in declarators {
+        if decl.is_empty() || !is_ident(&decl[0].text) {
+            continue;
+        }
+        let name = decl[0].text.clone();
+        state.base_types.insert(name.clone(), base.clone());
+        if decl.len() >= 3 && decl[1].text == "=" {
+            let mut val = eval_index_expr(&decl[2..], state, defines, contracts);
+            if base.lo == Some(0) && val.lo.is_none() {
+                val = val.narrow_ge(0);
+            }
+            state.vars.insert(name, val);
+        } else if decl.len() == 1 {
+            state.vars.insert(name, base.clone());
+        }
+    }
+    true
 }
 
 /// Check every `arr[idx]` subscript inside `tokens` where `arr` has a known
@@ -1209,6 +1592,14 @@ fn analyze_simple_stmt(
         }
     }
 
+    // 2c. Track NUL-termination of fixed-size byte arrays across `memset`/`strncpy`/`fgets`.
+    update_nul_termination_from_stmt(stmt, state, defines, contracts);
+
+    // 2d. Comma-separated scalar declarations (`int dno = 0, i = 1;`).
+    if try_parse_multi_scalar_decl(stmt, state, defines, contracts) {
+        return;
+    }
+
     // 3. Scalar variable declaration `T x [= expr];` or assignment `x = expr;`.
     let eq_pos = stmt.iter().position(|t| t.text == "=");
     if let Some(eq) = eq_pos
@@ -1408,6 +1799,7 @@ fn walk_block(
                     let then_slice = &tokens[then_start..then_end];
 
                     let mut then_state = state.clone();
+                    update_nul_termination_from_stmt(cond, &mut then_state, defines, contracts);
                     narrow_state_by_condition(cond, true, &mut then_state, defines, contracts);
                     walk_stmt_or_block(
                         then_slice,
@@ -1479,6 +1871,7 @@ fn walk_block(
                         .collect();
                     let mut loop_state = state.clone();
                     let mut post_for_var: Option<(String, IndexRefinement)> = None;
+                    let mut bounded_for_iters: Option<(String, i128)> = None;
                     if semis.len() >= 2 {
                         let init = &header[..semis[0]];
                         let cond = &header[semis[0] + 1..semis[1]];
@@ -1492,6 +1885,21 @@ fn walk_block(
                             contracts,
                             report,
                         );
+                        let step_unit_inc_var = if step.len() == 3 {
+                            if is_ident(&step[0].text) && step[1].text == "+" && step[2].text == "+"
+                            {
+                                Some(step[0].text.clone())
+                            } else if step[0].text == "+"
+                                && step[1].text == "+"
+                                && is_ident(&step[2].text)
+                            {
+                                Some(step[2].text.clone())
+                            } else {
+                                None
+                            }
+                        } else {
+                            None
+                        };
                         let mut loop_var_and_lo: Option<(String, i128)> = None;
                         if let Some(eq) = init.iter().position(|t| t.text == "=")
                             && eq >= 1
@@ -1500,13 +1908,7 @@ fn walk_block(
                             let var = &init[eq - 1].text;
                             let is_inc = step.iter().any(|t| t.text == "+");
                             let is_dec = step.iter().any(|t| t.text == "-");
-                            let is_unit_inc = step.len() == 3
-                                && ((step[0].text == var.as_str()
-                                    && step[1].text == "+"
-                                    && step[2].text == "+")
-                                    || (step[0].text == "+"
-                                        && step[1].text == "+"
-                                        && step[2].text == var.as_str()));
+                            let is_unit_inc = step_unit_inc_var.as_deref() == Some(var.as_str());
                             if is_inc
                                 && let Some(init_ref) = loop_state.vars.get(var).cloned()
                                 && let Some(lo) = init_ref.lo
@@ -1537,6 +1939,20 @@ fn walk_block(
                             } else {
                                 loop_state.reset_var(var);
                             }
+                        } else if init.is_empty()
+                            && let Some(var) = step_unit_inc_var
+                            && let Some(init_ref) = loop_state.vars.get(&var).cloned()
+                            && let Some(lo) = init_ref.lo
+                        {
+                            loop_var_and_lo = Some((var.clone(), lo));
+                            loop_state.vars.insert(
+                                var,
+                                IndexRefinement {
+                                    lo: Some(lo),
+                                    hi: None,
+                                    symbolic_lt: Vec::new(),
+                                },
+                            );
                         }
                         narrow_state_by_condition(cond, true, &mut loop_state, defines, contracts);
                         if let Some((var, lo)) = loop_var_and_lo
@@ -1546,7 +1962,68 @@ fn walk_block(
                             && let Some(exit_hi) = in_hi.checked_add(1)
                             && exit_hi >= lo
                         {
+                            if let Some(max_iters) = exit_hi.checked_sub(lo) {
+                                bounded_for_iters = Some((var.clone(), max_iters));
+                            }
                             post_for_var = Some((var, IndexRefinement::range(lo, exit_hi)));
+                        }
+                    }
+                    // Pre-loop snapshot of non-induction variables with recursive mutations.
+                    let mut post_loop_mutated: Vec<(String, IndexRefinement)> = Vec::new();
+                    let tracked_vars: Vec<String> = state.vars.keys().cloned().collect();
+                    for v in tracked_vars {
+                        if bounded_for_iters.as_ref().is_some_and(|(iv, _)| iv == &v) {
+                            continue;
+                        }
+                        if !block_has_recursive_mutation(body_slice, &v) {
+                            continue;
+                        }
+                        if let Some(inc_count) = count_unit_increments_only(body_slice, &v)
+                            && inc_count > 0
+                        {
+                            if let Some((_, max_iters)) = &bounded_for_iters
+                                && let Some(pre) = state.vars.get(&v)
+                                && let Some(pre_lo) = pre.lo
+                                && let Some(pre_hi) = pre.hi
+                                && let Some(delta) = max_iters.checked_mul(inc_count as i128)
+                                && let Some(post_hi) = pre_hi.checked_add(delta)
+                            {
+                                // Inside the loop, `v` can reach `pre_hi + (max_iters - 1) * inc_count`;
+                                // after the loop, `v` is in `[pre_lo, pre_hi + max_iters * inc_count]`.
+                                let in_hi = post_hi.saturating_sub(inc_count as i128).max(pre_lo);
+                                loop_state
+                                    .vars
+                                    .insert(v.clone(), IndexRefinement::range(pre_lo, in_hi));
+                                post_loop_mutated
+                                    .push((v, IndexRefinement::range(pre_lo, post_hi)));
+                            } else if let Some(pre) = state.vars.get(&v)
+                                && let Some(pre_lo) = pre.lo
+                            {
+                                // Unbounded monotone increment: preserves lower bound `pre_lo`.
+                                let mono = IndexRefinement {
+                                    lo: Some(pre_lo),
+                                    hi: None,
+                                    symbolic_lt: Vec::new(),
+                                };
+                                loop_state.vars.insert(v.clone(), mono.clone());
+                                post_loop_mutated.push((v, mono));
+                            } else {
+                                let base = state
+                                    .base_types
+                                    .get(&v)
+                                    .cloned()
+                                    .unwrap_or_else(IndexRefinement::top);
+                                loop_state.vars.insert(v.clone(), base.clone());
+                                post_loop_mutated.push((v, base));
+                            }
+                        } else {
+                            let base = state
+                                .base_types
+                                .get(&v)
+                                .cloned()
+                                .unwrap_or_else(IndexRefinement::top);
+                            loop_state.vars.insert(v.clone(), base.clone());
+                            post_loop_mutated.push((v, base));
                         }
                     }
                     walk_stmt_or_block(
@@ -1559,6 +2036,9 @@ fn walk_block(
                         report,
                     );
                     state.join_with(&loop_state);
+                    for (v, post_ref) in post_loop_mutated {
+                        state.vars.insert(v, post_ref);
+                    }
                     if let Some((var, exit_ref)) = post_for_var {
                         state.vars.insert(var, exit_ref);
                     }
@@ -1596,6 +2076,41 @@ fn walk_block(
                 let body_end = find_stmt_end(tokens, body_start);
                 let body_slice = &tokens[body_start..body_end];
                 let mut loop_state = state.clone();
+                let do_cond = if tokens.get(body_end).is_some_and(|t| t.text == "while")
+                    && tokens.get(body_end + 1).is_some_and(|t| t.text == "(")
+                    && let Some(close_paren) = matching(tokens, body_end + 1, "(", ")")
+                {
+                    Some((&tokens[body_end + 2..close_paren], close_paren))
+                } else {
+                    None
+                };
+                // Sound entry/back-edge invariant for `do { ... v++ ... } while (cond)`:
+                // on iteration 1 `v` has `pre_lo`, and on every back-edge `cond` held
+                // before re-entry so `v <= cond_hi`. If `v` is only incremented in the
+                // body (never decremented or arbitrarily assigned), then on entry to
+                // every iteration `v` is in `[pre_lo, max(pre_hi, cond_hi)]`.
+                if let Some((cond, _)) = do_cond {
+                    let mut cond_state = state.clone();
+                    narrow_state_by_condition(cond, true, &mut cond_state, defines, contracts);
+                    let tracked_vars: Vec<String> = state.vars.keys().cloned().collect();
+                    for v in tracked_vars {
+                        if !block_mutates_var(body_slice, &v) {
+                            continue;
+                        }
+                        if count_unit_increments_only(body_slice, &v).is_some_and(|c| c > 0)
+                            && let Some(pre) = state.vars.get(&v)
+                            && let Some(pre_lo) = pre.lo
+                            && let Some(pre_hi) = pre.hi
+                            && let Some(cond_hi) = cond_state.vars.get(&v).and_then(|r| r.hi)
+                        {
+                            loop_state
+                                .vars
+                                .insert(v, IndexRefinement::range(pre_lo, pre_hi.max(cond_hi)));
+                        } else {
+                            loop_state.reset_var(&v);
+                        }
+                    }
+                }
                 walk_stmt_or_block(
                     body_slice,
                     unit_path,
@@ -1606,11 +2121,7 @@ fn walk_block(
                     report,
                 );
                 state.join_with(&loop_state);
-                if tokens.get(body_end).is_some_and(|t| t.text == "while")
-                    && tokens.get(body_end + 1).is_some_and(|t| t.text == "(")
-                    && let Some(close_paren) = matching(tokens, body_end + 1, "(", ")")
-                {
-                    let cond = &tokens[body_end + 2..close_paren];
+                if let Some((cond, close_paren)) = do_cond {
                     check_subscripts_in_expr(
                         cond, unit_path, function, state, defines, contracts, report,
                     );
@@ -1656,6 +2167,10 @@ fn walk_block(
                 }
             }
             "default" if tokens.get(i + 1).is_some_and(|t| t.text == ":") => {
+                i += 2;
+                continue;
+            }
+            _ if is_ident(&tokens[i].text) && tokens.get(i + 1).is_some_and(|t| t.text == ":") => {
                 i += 2;
                 continue;
             }
@@ -1749,6 +2264,102 @@ fn seed_param_types(param_tokens: &[Token], state: &mut FlowState) {
     }
 }
 
+/// Collect constant return-value ranges `[min, max]` for intra-unit `static`
+/// helper functions whose every `return` statement returns a compile-time
+/// constant integer and whose body cannot fall off the end without returning.
+fn collect_static_const_return_ranges(
+    tokens: &[Token],
+    defines: &BTreeMap<String, i128>,
+) -> BTreeMap<String, (i128, i128)> {
+    let mut out = BTreeMap::new();
+    let mut idx = 0usize;
+    while idx < tokens.len() {
+        if is_ident(&tokens[idx].text)
+            && tokens.get(idx + 1).is_some_and(|t| t.text == "(")
+            && let Some(close_paren) = matching(tokens, idx + 1, "(", ")")
+            && tokens.get(close_paren + 1).is_some_and(|t| t.text == "{")
+            && let Some(close_brace) = matching(tokens, close_paren + 1, "{", "}")
+        {
+            // Check whether `static` appears in the declaration header preceding `idx`.
+            let header_start = tokens[..idx]
+                .iter()
+                .rposition(|t| matches!(t.text.as_str(), ";" | "}"))
+                .map_or(0, |p| p + 1);
+            let is_static = tokens[header_start..idx].iter().any(|t| t.text == "static");
+            let body = &tokens[close_paren + 2..close_brace];
+            if is_static && let Some(range) = const_return_range_of_body(body, defines) {
+                out.insert(tokens[idx].text.clone(), range);
+            }
+            idx = close_brace + 1;
+            continue;
+        }
+        if tokens[idx].text == "{"
+            && let Some(close) = matching(tokens, idx, "{", "}")
+        {
+            idx = close + 1;
+            continue;
+        }
+        idx += 1;
+    }
+    out
+}
+
+fn const_return_range_of_body(
+    body: &[Token],
+    defines: &BTreeMap<String, i128>,
+) -> Option<(i128, i128)> {
+    // Require that control cannot fall off the end: either the last top-level
+    // statement is `return ...;` or a `switch (...) { ... default: ... }` with
+    // no `break` at switch level.
+    let mut last_stmt_start = None;
+    let mut i = 0usize;
+    while i < body.len() {
+        last_stmt_start = Some(i);
+        i = find_stmt_end(body, i).max(i + 1);
+    }
+    let last_start = last_stmt_start?;
+    let last_stmt = &body[last_start..];
+    let exhaustive = if last_stmt.first().is_some_and(|t| t.text == "return") {
+        true
+    } else if last_stmt.first().is_some_and(|t| t.text == "switch")
+        && last_stmt.get(1).is_some_and(|t| t.text == "(")
+        && let Some(close_p) = matching(last_stmt, 1, "(", ")")
+        && last_stmt.get(close_p + 1).is_some_and(|t| t.text == "{")
+        && let Some(close_b) = matching(last_stmt, close_p + 1, "{", "}")
+    {
+        let sw_body = &last_stmt[close_p + 2..close_b];
+        let has_default = sw_body
+            .windows(2)
+            .any(|w| w[0].text == "default" && w[1].text == ":");
+        has_default && !block_has_top_level_break(sw_body)
+    } else {
+        false
+    };
+    if !exhaustive {
+        return None;
+    }
+    let mut min_v: Option<i128> = None;
+    let mut max_v: Option<i128> = None;
+    let mut j = 0usize;
+    while j < body.len() {
+        if body[j].text == "return" {
+            let end = find_stmt_end(body, j);
+            let expr = if end > j + 1 && body[end - 1].text == ";" {
+                &body[j + 1..end - 1]
+            } else {
+                &body[j + 1..end]
+            };
+            let v = eval_const_expr(expr, defines)?;
+            min_v = Some(min_v.map_or(v, |m| m.min(v)));
+            max_v = Some(max_v.map_or(v, |m| m.max(v)));
+            j = end.max(j + 1);
+            continue;
+        }
+        j += 1;
+    }
+    min_v.zip(max_v)
+}
+
 /// Analyze one or more C translation units `(unit_path, source)` for fixed-size
 /// array boundary conditions under `c.array.refinement.v1`.
 #[must_use]
@@ -1777,6 +2388,7 @@ pub fn analyze_c_units_array_bounds_with_contracts(
     for (unit_path, source) in units {
         let defines = extract_integer_defines(source);
         let (tokens, _) = tokenize_with_conditionals(source);
+        let static_ret_ranges = Rc::new(collect_static_const_return_ranges(&tokens, &defines));
 
         // Collect file-scope static/global fixed-size arrays (`static char buf[64];`).
         let mut file_arrays: BTreeMap<String, ArrayDecl> = BTreeMap::new();
@@ -1794,6 +2406,7 @@ pub fn analyze_c_units_array_bounds_with_contracts(
                 let body = &tokens[close_paren + 2..close_brace];
                 let mut state = FlowState {
                     arrays: file_arrays.clone(),
+                    static_ret_ranges: Rc::clone(&static_ret_ranges),
                     ..Default::default()
                 };
                 seed_param_types(param_tokens, &mut state);
@@ -1808,6 +2421,14 @@ pub fn analyze_c_units_array_bounds_with_contracts(
                     &mut report,
                 );
                 idx = close_brace + 1;
+                continue;
+            }
+            // Skip `{ ... }` bodies at file scope (e.g. `struct`/`union`/`enum`
+            // definitions) so struct fields never pollute `file_arrays`.
+            if tokens[idx].text == "{"
+                && let Some(close) = matching(&tokens, idx, "{", "}")
+            {
+                idx = close + 1;
                 continue;
             }
             // Check file-scope array declaration before semicolon.
@@ -2091,5 +2712,134 @@ void refined_idioms(size_t len, uint32_t value, int kind, const char *s, size_t 
         );
         assert_eq!(report.unsafe_accesses, 0);
         assert_eq!(report.unknown_accesses, 0);
+    }
+
+    #[test]
+    fn proves_arrow_sizeof_multi_decl_do_while_label_nul_and_static_helper_safe() {
+        let src = r#"
+struct item {
+    char type[256];
+};
+
+static inline int state_to_idx(int s) {
+    switch (s) {
+    case 1: return 0;
+    case 2: return 1;
+    default: return 2;
+    }
+}
+
+void safe_patterns(struct item *v, int len, const char *str, int size, int st) {
+    char buf[64];
+    char digs[9];
+    int encoders[2];
+    int counts[3];
+    int dno = 0, i = 1;
+    int initialized = 0;
+    int side;
+
+    /* 1. Arrow member guard + C11 §6.3.1.8 unsigned sizeof comparison */
+    if (v->len == 0 || v->len >= sizeof(buf)) {
+        return;
+    }
+    buf[v->len] = '\0';
+
+    /* 2. Signed int compared against sizeof(buf) - 1 (unsigned size_t) */
+    if (len > sizeof(buf) - 1) {
+        return;
+    }
+    buf[len] = '\0';
+
+    /* 3. Comma-separated decl + while / do-while loop counter bounds */
+    while (i < size && dno < 4) {
+        digs[dno++] = str[i++];
+    }
+    dno = 0;
+    do {
+        digs[dno++] = str[0];
+    } while (i < size && dno < 3);
+
+    /* 4. C label `done:` + bounded increment in preceding `for` loop */
+    for (side = 0; side < 2; side++) {
+        if (st < 0) {
+            goto done;
+        }
+        initialized++;
+    }
+done:
+    for (side = 0; side < initialized; side++) {
+        encoders[side] = 0;
+    }
+
+    /* 5. NUL-terminated byte array via memset + bounded strncpy + strlen scan */
+    memset(buf, 0, sizeof(buf));
+    if (v->len < sizeof(buf)) {
+        strncpy(buf, str, v->len);
+    } else {
+        strncpy(buf, str, sizeof(buf) - 1);
+    }
+    for (size_t k = 0; k < strlen(buf); k++) {
+        buf[k] = 'a';
+    }
+
+    /* 6. Intra-unit static helper constant return range */
+    int idx = state_to_idx(st);
+    counts[idx] = 1;
+
+    /* 7. Struct field `type[256]` must not pollute local pointer `type` */
+    char *type = (char *) str;
+    type[st] = 'x';
+}
+"#;
+        let report = analyze_c_units_array_bounds(&[("safe_extra.c".into(), src.into())]);
+        assert_eq!(
+            report.verdict,
+            RefinementVerdict::Safe,
+            "expected all sound idioms to prove Safe, got: {:?}",
+            report.diagnostics
+        );
+        assert_eq!(report.unsafe_accesses, 0);
+        assert_eq!(report.unknown_accesses, 0);
+    }
+
+    #[test]
+    fn keeps_genuine_breakages_and_unbounded_strncpy_unknown_fail_closed() {
+        let src = r#"
+void genuine_breakages(const char *path, int i, int len, const char *src) {
+    char user[256];
+    char buf[16];
+    char tmp[32];
+    int digits = 9;
+
+    /* 1. Unbounded length from pointer diff (blob.c pattern) */
+    user[len] = '\0';
+
+    /* 2. Signed clamp missing lower bound (maxminddb.c pattern) */
+    int sz = i >= 16 ? 15 : i;
+    buf[sz] = '\0';
+
+    /* 3. Signed comparison against signed int (flb_parser.c pattern) */
+    if (len < digits) {
+        digits = len;
+    }
+    buf[digits + 2] = '\0';
+
+    /* 4. Unbounded strncpy (writes full sizeof(tmp), may overwrite NUL) */
+    memset(tmp, 0, sizeof(tmp));
+    strncpy(tmp, src, sizeof(tmp));
+    for (size_t k = 0; k < strlen(tmp); k++) {
+        tmp[k] = 'x';
+    }
+    (void) path;
+}
+"#;
+        let report = analyze_c_units_array_bounds(&[("breakages.c".into(), src.into())]);
+        assert_eq!(report.verdict, RefinementVerdict::Unknown);
+        assert_eq!(report.unsafe_accesses, 0);
+        assert_eq!(
+            report.unknown_accesses, 4,
+            "all 4 genuine breakages must remain Unknown: {:?}",
+            report.diagnostics
+        );
     }
 }
