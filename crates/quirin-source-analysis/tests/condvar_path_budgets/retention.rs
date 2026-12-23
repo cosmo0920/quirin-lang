@@ -31,7 +31,7 @@ const NAMES: [(&str, &str); 4] = [
     ("unlisted", "tests/internal/other.c"),
 ];
 
-const COMMON: &str = r#"
+pub(super) const COMMON: &str = r#"
 struct box {
     pthread_mutex_t mutex;
     pthread_cond_t cond;
@@ -56,7 +56,7 @@ static int next(int value)
 
 /// Each worker's code: one that publishes through its argument, one that
 /// touches nothing but its locals, and one per reason a thread counts.
-fn worker(kind: &str) -> &'static str {
+pub(super) fn worker(kind: &str) -> &'static str {
     match kind {
         "storage" => {
             r#"
@@ -98,7 +98,8 @@ static void worker(void *data)
     }
 }
 
-const TABLE: &str = "\nTEST_LIST = {\n    { \"case\", test_case },\n    { NULL, NULL }\n};\n";
+pub(super) const TABLE: &str =
+    "\nTEST_LIST = {\n    { \"case\", test_case },\n    { NULL, NULL }\n};\n";
 
 fn test_case(join: bool) -> String {
     let join = if join {
@@ -113,7 +114,7 @@ fn test_case(join: bool) -> String {
     )
 }
 
-fn read(files: &[(&str, String)]) -> Census {
+pub(super) fn read(files: &[(&str, String)]) -> Census {
     let sync = fluent_bit_sync(
         "libc/pthread_sync.qv",
         include_str!(concat!(
@@ -136,7 +137,7 @@ fn program(path: &str, worker: &str, test: &str) -> Census {
     read(&[(path, format!("{COMMON}{worker}{test}{TABLE}"))])
 }
 
-fn destroy(census: &Census) -> &SiteVerdict {
+pub(super) fn destroy(census: &Census) -> &SiteVerdict {
     let found: Vec<_> = census
         .sites
         .iter()
@@ -338,7 +339,9 @@ fn a_descendant_counts_unless_it_is_confined() {
     assert_eq!(read(&parent("confined")), "discharged");
     assert_eq!(read(&parent("storage")), "notDischarged");
     // `begin` starts the child; its address is taken, so the worker may run
-    // it through the pointer although no derived context says so.
+    // it through the pointer although no derived context says so. The call
+    // itself may start any thread (card CONDVAR-THREAD-GAPS), so whether this
+    // child is confined does not matter.
     let hidden = |child: &str| {
         format!(
             "{}\nstatic void begin(void *data)\n{{\n    pthread_t t;\n\n    \
@@ -347,7 +350,7 @@ fn a_descendant_counts_unless_it_is_confined() {
             worker(child).replace("void worker(", "void child(")
         )
     };
-    assert_eq!(read(&hidden("confined")), "discharged");
+    assert_eq!(read(&hidden("confined")), "unresolved");
     assert_eq!(read(&hidden("storage")), "unresolved");
 }
 
@@ -469,6 +472,6 @@ fn a_signal_of_an_unread_condvar_withholds_the_last_signal() {
         let census = program(NAMES[1].1, &code(second), test);
         super::verdict_name(&destroy(&census).verdict)
     };
-    assert_eq!(read("use(c);"), "discharged");
+    assert_eq!(read("c = data;"), "discharged");
     assert_eq!(read("pthread_cond_signal(c);"), "notDischarged");
 }

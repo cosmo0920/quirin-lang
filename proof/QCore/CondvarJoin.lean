@@ -1977,9 +1977,16 @@ def workerReach : Worker → Reach
 def workerAtRelease (w : Worker) (joined : Bool) : LiveAtRelease :=
   { reach := some (workerReach w), paths := [if joined then .checkedSuccess else .absent] }
 
+/-- A joined thread that called a function no one read may have started another
+(section `UnseenStarts`). -/
+def workerChildren : Worker → List Descendant
+  | .unread => [.unresolved]
+  | _ => []
+
 /-- The file's name decides nothing. -/
 def retentionControl (_naming : Naming) (w : Worker) (joined : Bool) : Verdict :=
-  retentionVerdict [workerAtRelease w joined] [] false
+  retentionVerdict [workerAtRelease w joined]
+    (if cannotUse (some (workerReach w)) then [] else workerChildren w) false
 
 /-- The former rule: a thread counts only where the table lists its file. -/
 def tableVerdict (naming : Naming) (w : Worker) (joined : Bool) : Verdict :=
@@ -2002,8 +2009,9 @@ body changes that record, one iteration sees every evidence any number of
 iterations sees; where one may, the reader leaves the releases in and after
 the loop open (`C5::repeats_a_thread_change`).
 
-Not modelled: that the reader finds every call that starts or joins a thread,
-and a local whose value a further iteration changes (trust boundary 28). -/
+Not modelled: that the reader finds every call that starts or joins a thread
+(trust boundary 28). A local whose value a further iteration changes is
+section `Constants`. -/
 
 section Loops
 
@@ -2098,5 +2106,378 @@ theorem reading_the_body_once_admits_what_the_second_iteration_refuses :
   decide
 
 end Loops
+
+/-! ## Threads the path reader does not see (card CONDVAR-THREAD-GAPS)
+
+The path reader follows calls by name into read bodies. A call through a
+pointer, of a function with no read body and with no role, or of a macro whose
+replacement is not inert may start any thread. The reader records no thread for
+it, so it leaves the path open (`condvar_census/unseen.rs`).
+
+* On a path the reader leaves closed, every running thread is one it recorded
+  (`a_closed_path_records_every_running_thread`), so a discharged release has
+  no running thread (`a_discharged_path_has_no_running_thread`).
+* Without the mark, the reader admits a release under a thread started out of
+  its sight (`the_unmarked_reading_admits_an_unseen_thread`).
+
+Not modelled: the reader that classifies a call (trust boundary 28), and that a
+function with a role does only what the role says. -/
+
+section UnseenStarts
+
+/-- What one step of a path does to the threads. A join is a checked one. -/
+inductive PStep where
+  | quiet
+  | start (t : Thread)
+  | join (t : Thread)
+  | unseen
+  deriving DecidableEq, Repr
+
+/-- The program: an unseen step starts any threads, or none. -/
+inductive Ran : List PStep → List Thread → List Thread → Prop where
+  | done (r : List Thread) : Ran [] r r
+  | quiet {rest r s} : Ran rest r s → Ran (.quiet :: rest) r s
+  | start {rest r s} (t : Thread) : Ran rest (t :: r) s → Ran (.start t :: rest) r s
+  | join {rest r s} (t : Thread) :
+      Ran rest (r.filter (· != t)) s → Ran (.join t :: rest) r s
+  | unseen {rest r s} (new : List Thread) : Ran rest (new ++ r) s → Ran (.unseen :: rest) r s
+
+structure PathRead where
+  live : List Thread
+  isOpen : Bool
+  deriving DecidableEq, Repr
+
+/-- The reader, with the mark (`mark = true`) or as it was. -/
+def readStep (mark : Bool) (p : PathRead) : PStep → PathRead
+  | .quiet => p
+  | .start t => { p with live := t :: p.live }
+  | .join t => { p with live := p.live.filter (· != t) }
+  | .unseen => { p with isOpen := p.isOpen || mark }
+
+def readPath (mark : Bool) (steps : List PStep) (p : PathRead) : PathRead :=
+  steps.foldl (readStep mark) p
+
+def pathVerdict (p : PathRead) (children : List Descendant) : Verdict :=
+  stopReleaseVerdict (p.live.map fun _ => .absent) children p.isOpen
+
+theorem an_open_path_stays_open (mark : Bool) (steps : List PStep) :
+    ∀ p : PathRead, p.isOpen = true → (readPath mark steps p).isOpen = true := by
+  induction steps with
+  | nil => intro p h; exact h
+  | cons s rest ih =>
+    intro p h
+    refine ih _ ?_
+    cases s <;> simp [readStep, h]
+
+theorem a_closed_path_records_every_running_thread {steps : List PStep} {r s : List Thread}
+    (hran : Ran steps r s) :
+    ∀ p : PathRead, r ⊆ p.live → (readPath true steps p).isOpen = false →
+      s ⊆ (readPath true steps p).live := by
+  induction hran with
+  | done r => intro p h _; exact h
+  | quiet _ ih => intro p h hc; exact ih p h hc
+  | start t _ ih =>
+    intro p h hc
+    exact ih (readStep true p (.start t)) (List.cons_subset_cons t h) hc
+  | join t _ ih =>
+    intro p h hc
+    refine ih (readStep true p (.join t)) ?_ hc
+    intro x hx
+    simp only [readStep, List.mem_filter] at hx ⊢
+    exact ⟨h hx.1, hx.2⟩
+  | @unseen rest r s new _ ih =>
+    intro p h hc
+    have hopen := an_open_path_stays_open true rest (readStep true p .unseen) (by simp [readStep])
+    simp only [readPath, List.foldl_cons] at hc hopen
+    rw [hopen] at hc
+    cases hc
+
+theorem a_discharged_path_has_no_running_thread {steps : List PStep} {s : List Thread}
+    (children : List Descendant) (hran : Ran steps [] s)
+    (h : pathVerdict (readPath true steps { live := [], isOpen := false }) children =
+      .discharged) : s = [] := by
+  obtain ⟨hpaths, _, hclosed⟩ := a_discharged_release_joined_every_descendant _ _ _ h
+  have hsub := a_closed_path_records_every_running_thread hran _ (List.nil_subset _) hclosed
+  cases hl : (readPath true steps { live := [], isOpen := false }).live with
+  | nil => rw [hl] at hsub; exact List.eq_nil_of_subset_nil hsub
+  | cons t rest =>
+    have := hpaths .absent (by simp [hl])
+    simp [StopEvidence.admitted] at this
+
+theorem the_unmarked_reading_admits_an_unseen_thread :
+    Ran [.unseen] [] [0] ∧
+      pathVerdict (readPath false [.unseen] { live := [], isOpen := false }) [] = .discharged ∧
+      pathVerdict (readPath true [.unseen] { live := [], isOpen := false }) [] = .unresolved :=
+  ⟨.unseen [0] (.done _), by decide, by decide⟩
+
+/-! ### The controls' shape -/
+
+/-- How the control calls a function: of a read body that starts no thread, of
+one that starts one, or in a way the reader cannot follow. -/
+inductive Call where
+  | quiet
+  | starts
+  | field
+  | pointer
+  | unread
+  | macro
+  | included
+  | twoBodies
+  deriving DecidableEq, Repr
+
+def Call.steps : Call → List PStep
+  | .quiet => [.quiet]
+  | .starts => [.start 0]
+  | _ => [.unseen]
+
+/-- Where the call stands: on the releasing path, under a function it calls, or
+in a thread that path joined. -/
+inductive Place where
+  | path
+  | callee
+  | joinedThread
+  deriving DecidableEq, Repr
+
+/-- The children of a joined thread that made the call: one it never joins, or
+one nobody saw. A thread's descendants are read from every body of a called
+name, so the child of either body is one. -/
+def Call.children : Call → List Descendant
+  | .quiet => []
+  | .starts => [.neverJoined]
+  | .twoBodies => [.neverJoined, .unresolved]
+  | _ => [.unresolved]
+
+def startControl (call : Call) : Place → Verdict
+  | .joinedThread =>
+    pathVerdict (readPath true [.start 1, .join 1] { live := [], isOpen := false }) call.children
+  | _ => pathVerdict (readPath true call.steps { live := [], isOpen := false }) []
+
+end UnseenStarts
+
+/-! ## The values a path remembers (card CONDVAR-THREAD-GAPS)
+
+The path reader drops the arm of a test it decides from a local's remembered
+value. The value must be the local's own at that point: every other write
+forgets it, and a loop's head forgets what the loop writes.
+
+* Whatever the writes store, the remembered values are true of the store
+  (`the_remembered_values_are_true`), at a loop's head after any number of
+  iterations (`the_head_values_are_true_after_any_iterations`), so an arm the
+  reader drops is not taken (`a_dropped_arm_is_not_taken`).
+* A reader that keeps the value over a write drops the arm that runs
+  (`a_kept_value_drops_the_arm_that_runs`).
+
+Not modelled: the reader that finds every write (`unseen::written`), that a
+local whose address is taken elsewhere is never remembered
+(`unseen::tracked_locals`), and that a C object holds the integer assigned to
+it (`CONDVAR-PATH-VALUE-TYPES`; trust boundary 28). -/
+
+section Constants
+
+abbrev Local := Nat
+abbrev LocalStore := Local → Int
+abbrev LocalEnv := Local → Option Int
+
+/-- One write: of a literal, or of something the reader does not evaluate. -/
+inductive Write where
+  | literal (x : Local) (v : Int)
+  | other (x : Local)
+  deriving DecidableEq, Repr
+
+def Write.target : Write → Local
+  | .literal x _ => x
+  | .other x => x
+
+def setAt {α : Type} (f : Local → α) (x : Local) (v : α) : Local → α :=
+  fun y => if y = x then v else f y
+
+inductive Wrote : List Write → LocalStore → LocalStore → Prop where
+  | done (σ : LocalStore) : Wrote [] σ σ
+  | literal {rest σ τ} (x : Local) (v : Int) :
+      Wrote rest (setAt σ x v) τ → Wrote (.literal x v :: rest) σ τ
+  | other {rest σ τ} (x : Local) (v : Int) :
+      Wrote rest (setAt σ x v) τ → Wrote (.other x :: rest) σ τ
+
+/-- The reader, forgetting on every other write (`forget = true`) or as it was. -/
+def envStep (forget : Bool) (env : LocalEnv) : Write → LocalEnv
+  | .literal x v => setAt env x (some v)
+  | .other x => if forget then setAt env x none else env
+
+def envRun (forget : Bool) (ws : List Write) (env : LocalEnv) : LocalEnv := ws.foldl (envStep forget) env
+
+/-- The values known at the head of a loop that makes these writes. -/
+def headEnv (body : List Write) (env : LocalEnv) : LocalEnv :=
+  fun x => if body.any (·.target == x) then none else env x
+
+def TrueOf (env : LocalEnv) (σ : LocalStore) : Prop := ∀ x v, env x = some v → σ x = v
+
+theorem a_set_value_is_true (env : LocalEnv) (σ : LocalStore) (h : TrueOf env σ) (x : Local) (v : Int)
+    (known : Option Int) (hk : ∀ w, known = some w → v = w) :
+    TrueOf (setAt env x known) (setAt σ x v) := by
+  intro y w hy
+  unfold setAt at hy ⊢
+  split at hy
+  · rename_i hyx; simp [hyx, hk w hy]
+  · rename_i hyx; simp [hyx, h y w hy]
+
+theorem the_remembered_values_are_true {ws : List Write} {σ τ : LocalStore} (hw : Wrote ws σ τ) :
+    ∀ env : LocalEnv, TrueOf env σ → TrueOf (envRun true ws env) τ := by
+  induction hw with
+  | done σ => intro env h; exact h
+  | literal x v _ ih =>
+    intro env h
+    exact ih _ (a_set_value_is_true env _ h x v (some v) (by simp))
+  | other x v _ ih =>
+    intro env h
+    exact ih _ (a_set_value_is_true env _ h x v none (by simp))
+
+theorem a_write_keeps_every_other_local {ws : List Write} {σ τ : LocalStore} (hw : Wrote ws σ τ)
+    (y : Local) (hy : ws.any (·.target == y) = false) : τ y = σ y := by
+  induction hw with
+  | done σ => rfl
+  | literal x v _ ih =>
+    simp only [List.any_cons, Bool.or_eq_false_iff, Write.target, beq_eq_false_iff_ne] at hy
+    rw [ih hy.2]; simp [setAt, Ne.symm hy.1]
+  | other x v _ ih =>
+    simp only [List.any_cons, Bool.or_eq_false_iff, Write.target, beq_eq_false_iff_ne] at hy
+    rw [ih hy.2]; simp [setAt, Ne.symm hy.1]
+
+/-- `n` iterations, each making some of the body's writes (its arms differ). -/
+inductive Iterated (body : List Write) : Nat → LocalStore → LocalStore → Prop where
+  | zero (σ : LocalStore) : Iterated body 0 σ σ
+  | succ {n σ τ υ} (ws : List Write) (hsub : ws ⊆ body) :
+      Wrote ws σ τ → Iterated body n τ υ → Iterated body (n + 1) σ υ
+
+theorem the_head_values_are_true_after_any_iterations {body : List Write} {n : Nat}
+    {σ τ : LocalStore} (hi : Iterated body n σ τ) (env : LocalEnv) (h : TrueOf env σ) :
+    TrueOf (headEnv body env) τ := by
+  have hkeep : ∀ y, body.any (·.target == y) = false → τ y = σ y := by
+    intro y hy
+    clear h
+    induction hi with
+    | zero => rfl
+    | succ ws hsub hw _ ih =>
+      have hws : ws.any (·.target == y) = false := by
+        simp only [List.any_eq_false] at hy ⊢
+        exact fun w hw => hy w (hsub hw)
+      rw [ih, a_write_keeps_every_other_local hw y hws]
+  intro y v hy
+  unfold headEnv at hy
+  split at hy
+  · cases hy
+  · rename_i hb
+    rw [hkeep y (by simpa using hb)]
+    exact h y v hy
+
+/-- `if (x == c)`: which arms the reader keeps, `(taken, not taken)`. -/
+def keptArms (env : LocalEnv) (x : Local) (c : Int) : Bool × Bool :=
+  match env x with
+  | some v => (v == c, v != c)
+  | none => (true, true)
+
+theorem a_dropped_arm_is_not_taken (env : LocalEnv) (σ : LocalStore) (h : TrueOf env σ) (x : Local)
+    (c : Int) : ((keptArms env x c).1 = false → σ x ≠ c) ∧
+      ((keptArms env x c).2 = false → σ x = c) := by
+  unfold keptArms
+  cases hx : env x with
+  | none => simp
+  | some v => simp [h x v hx]
+
+/-! ### The controls' shape
+
+`i = 0; CHANGE; if (i != 0) { spawn }`: the arm runs where the change left
+something other than zero. -/
+
+inductive Change where
+  | kept
+  | stepped
+  | compound
+  | addressTaken
+  | nested
+  | loop
+  | shadowed
+  deriving DecidableEq, Repr
+
+def Change.after (forget : Bool) (env : LocalEnv) : Change → LocalEnv
+  | .kept => env
+  | .loop => if forget then headEnv [.other 0] env else env
+  | _ => envStep forget env (.other 0)
+
+/-- The release after the test, read with the arms that are kept: the spawn
+stands on the `not equal` arm. -/
+def constantVerdict (forget : Bool) (change : Change) : Verdict :=
+  let env := change.after forget (setAt (fun _ => none) 0 (some 0))
+  stopReleaseVerdict (if (keptArms env 0 0).2 then [.absent] else []) [] false
+
+def constantControl (change : Change) : Verdict := constantVerdict true change
+
+theorem a_kept_value_drops_the_arm_that_runs :
+    ∀ change ∈ [Change.stepped, .compound, .addressTaken, .nested, .loop, .shadowed],
+      constantVerdict false change = .discharged ∧ constantControl change = .notDischarged := by
+  decide
+
+end Constants
+
+/-! ## Spawned functions of one name (card CONDVAR-THREAD-GAPS)
+
+The path reader keys a thread, its join identities and its exit by the entry's
+name. Where two spawned functions have one name, the first one's exit answered
+for both. A shared name now leaves every path that spawns it, and its exit,
+open (`unseen::shared_entries`).
+
+* A name's exit is read as joined only where the one function of that name
+  joins (`a_joined_exit_is_the_threads_own`).
+* The first function's exit admits the release after the second one's thread,
+  whose child still runs (`the_first_exit_of_a_shared_name_admits_the_other`). -/
+
+section EntryNames
+
+/-- A spawned function: its name, and whether it joins its child. -/
+structure Spawned where
+  name : Nat
+  joins : Bool
+  deriving DecidableEq, Repr
+
+def ownExit (s : Spawned) : Descendant := if s.joins then .joined else .unresolved
+
+/-- The former reading: the first function of the name. -/
+def firstExit (all : List Spawned) (name : Nat) : Descendant :=
+  match all.filter (·.name == name) with
+  | s :: _ => ownExit s
+  | [] => .unresolved
+
+def exitOf (all : List Spawned) (name : Nat) : Descendant :=
+  match all.filter (·.name == name) with
+  | [s] => ownExit s
+  | _ => .unresolved
+
+theorem a_joined_exit_is_the_threads_own (all : List Spawned) (s : Spawned) (hs : s ∈ all)
+    (h : exitOf all s.name = .joined) : s.joins = true := by
+  have hmem : s ∈ all.filter (·.name == s.name) := List.mem_filter.mpr ⟨hs, by simp⟩
+  unfold exitOf at h
+  split at h
+  · rename_i t ht
+    rw [ht, List.mem_singleton] at hmem
+    subst hmem
+    unfold ownExit at h
+    split at h
+    · assumption
+    · cases h
+  · cases h
+
+/-- The release after a checked join of the second function's thread. -/
+def entryControl (oneName firstJoins secondJoins : Bool) : Verdict :=
+  let second : Spawned := { name := if oneName then 0 else 1, joins := secondJoins }
+  stopReleaseVerdict [.checkedSuccess]
+    [exitOf [{ name := 0, joins := firstJoins }, second] second.name] false
+
+theorem the_first_exit_of_a_shared_name_admits_the_other :
+    stopReleaseVerdict [.checkedSuccess]
+        [firstExit [{ name := 0, joins := true }, { name := 0, joins := false }] 0] false =
+        .discharged ∧
+      entryControl true true false = .unresolved := by
+  decide
+
+end EntryNames
 
 end QCore.CondvarJoin

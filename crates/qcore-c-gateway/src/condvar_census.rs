@@ -62,7 +62,10 @@
 //! unlock with no key, a loop the wait shape does not match, an unresolved
 //! join identity, a call that may start or join a thread through a hop the
 //! path reader does not follow, and a path budget overrun each leave the
-//! affected readings unresolved; nothing here admits by default.
+//! affected readings unresolved; nothing here admits by default. So does a call
+//! that may start a thread out of the reader's sight, and a name several
+//! functions are spawned under; a local's value is forgotten at every write
+//! (`condvar_census/unseen.rs`, card CONDVAR-THREAD-GAPS).
 //!
 //! Premises stated, not proved (trust boundary 28): the tokenizer's reading;
 //! the statement reader's structure; that a field-keyed object names one
@@ -87,6 +90,7 @@ mod confined;
 mod declared_roles;
 mod lifecycle;
 mod stop_paths;
+mod unseen;
 
 pub use confined::ThreadReach;
 pub use declared_roles::{BINDING_VECTORS, RoleRefusal, ThreadSyncRoles};
@@ -442,6 +446,12 @@ pub struct SyncReading {
     pub thread_reach: BTreeMap<String, ThreadReach>,
     /// Every spawn wrapper called without naming an entry, with one such call.
     pub unnamed_spawns: BTreeMap<String, String>,
+    /// Card CONDVAR-THREAD-GAPS: per function (census name), the first place
+    /// in its own body that may start a thread the readers do not see.
+    pub unseen_starts: BTreeMap<String, String>,
+    /// The same for every spawned entry (by plain name), in any function of
+    /// that name and in those it calls by name.
+    pub unseen_descendants: BTreeMap<String, String>,
 }
 
 // ---------------------------------------------------------------- scanning
@@ -1802,6 +1812,18 @@ struct Global {
     trace: Vec<(ReadTraceJoin, String)>,
 }
 
+impl Global {
+    /// Leave the path unresolved for an unseen start (card
+    /// CONDVAR-THREAD-GAPS). Nothing resolves a path again, so one that is
+    /// already unresolved needs no further reason; recording each would only
+    /// keep equal states apart.
+    fn open_for(&mut self, reason: Option<&String>) {
+        if self.unresolved.is_empty() {
+            self.unresolved.extend(reason.cloned());
+        }
+    }
+}
+
 type Env = BTreeMap<String, Val>;
 type PState = (Global, Env);
 
@@ -1949,6 +1971,12 @@ struct C5<'a> {
     excluded: &'a BTreeMap<(usize, usize), bool>,
     root: String,
     root_definition: usize,
+    /// Card CONDVAR-THREAD-GAPS: what may start a thread out of the reader's
+    /// sight, the entry names that stand for several functions, and per
+    /// definition the locals whose value a path may remember.
+    unseen: &'a unseen::Unseen<'a>,
+    shared_entries: &'a BTreeMap<String, String>,
+    tracked: &'a BTreeMap<usize, BTreeSet<String>>,
     /// The struct types of the running frame's names.
     types: BTreeMap<String, String>,
     stack: Vec<usize>,
@@ -2273,11 +2301,9 @@ impl C5<'_> {
         let def = &self.definitions[root];
         self.types = struct_types(&self.scans[def.file].tokens, def);
         self.stack.push(root);
-        let flow = self.block(
-            root,
-            tree,
-            BTreeSet::from([(Global::default(), Env::new())]),
-        );
+        let mut global = Global::default();
+        global.open_for(self.unseen.included_code(root).as_ref());
+        let flow = self.block(root, tree, BTreeSet::from([(global, Env::new())]));
         self.stack.pop();
         let close = self.definitions[root].body.1;
         for (global, _) in &flow.normal {
@@ -2301,7 +2327,7 @@ impl C5<'_> {
     fn run_function(
         &mut self,
         definition: usize,
-        global: Global,
+        mut global: Global,
     ) -> BTreeSet<(Global, Option<Val>)> {
         let Some(Ok(tree)) = self.trees.get(&definition) else {
             let reason = match self.trees.get(&definition) {
@@ -2334,6 +2360,7 @@ impl C5<'_> {
             &mut self.types,
             struct_types(&self.scans[def.file].tokens, def),
         );
+        global.open_for(self.unseen.included_code(definition).as_ref());
         let joins_here = self.joins.contains(&definition);
         let live_on_entry: BTreeSet<String> = global
             .threads
@@ -2486,7 +2513,7 @@ impl C5<'_> {
                 init,
                 body,
                 step,
-                ..
+                plain,
             } => {
                 let mut current = states;
                 if let Some(init) = init {
@@ -2498,6 +2525,19 @@ impl C5<'_> {
                     }
                     current = next;
                 }
+                // Card CONDVAR-THREAD-GAPS: a further iteration starts with
+                // whatever the last one wrote, so no value the loop writes is
+                // known at its head (`QCore.CondvarJoin.headEnv`).
+                let written = self.loop_writes(definition, stmt);
+                if !written.is_empty() {
+                    current = current
+                        .into_iter()
+                        .map(|(g, mut env)| {
+                            env.retain(|name, _| !written.contains(name));
+                            (g, env)
+                        })
+                        .collect();
+                }
                 // Zero or one iteration: the condition may fail at once, or
                 // the body runs once and the loop exits. Where an iteration
                 // may start or join a thread, a second one runs with other
@@ -2505,8 +2545,10 @@ impl C5<'_> {
                 // the body and after it (card CONDVAR-PATH-LOOP-ITERATIONS,
                 // `QCore.CondvarJoin.loopReading`).
                 let repeats = self.repeats_a_thread_change(definition, stmt);
+                // `do … while`: the body runs before the condition does.
+                let body_first = *plain && cond.is_some();
                 let (enter, skip) = match cond {
-                    Some(cond) => {
+                    Some(cond) if !body_first => {
                         let mut enter = BTreeSet::new();
                         let mut skip = BTreeSet::new();
                         for state in current {
@@ -2519,7 +2561,7 @@ impl C5<'_> {
                         }
                         (enter, skip)
                     }
-                    None => (current.clone(), current),
+                    _ => (current.clone(), current),
                 };
                 // Marking the states that skip it too admits no less (a release
                 // joins every state's reasons) and keeps the two sets equal
@@ -2528,7 +2570,7 @@ impl C5<'_> {
                     Some(reason) => states
                         .into_iter()
                         .map(|(mut g, e)| {
-                            g.unresolved.insert(reason.clone());
+                            g.open_for(Some(reason));
                             (g, e)
                         })
                         .collect(),
@@ -2576,7 +2618,7 @@ impl C5<'_> {
                 }
                 // The condition runs again after an iteration: a release in it
                 // sees the threads the iteration started.
-                if repeats.is_some()
+                if (repeats.is_some() || body_first)
                     && let Some(cond) = cond
                 {
                     let mut again = BTreeSet::new();
@@ -2634,7 +2676,11 @@ impl C5<'_> {
             return None;
         }
         let mut found = None;
+        let mut unseen = None;
         let mut visit = |(start, end): (usize, usize)| {
+            if unseen.is_none() {
+                unseen = self.unseen_start(definition, (start, end));
+            }
             for (name, _, _) in calls_in(tokens, start, end) {
                 let text = tokens[name].text.as_str();
                 if text == self.tables.roles.join
@@ -2653,12 +2699,57 @@ impl C5<'_> {
         };
         cond.iter().chain(step).copied().for_each(&mut visit);
         visit_exprs(body, &mut visit);
-        found.map(|index| {
-            format!(
-                "a loop starts or joins a thread at {}, and the path reader runs its body once",
-                self.site(definition, index)
-            )
+        found
+            .map(|index| {
+                format!(
+                    "a loop starts or joins a thread at {}, and the path reader runs its body once",
+                    self.site(definition, index)
+                )
+            })
+            .or_else(|| unseen.map(|why| format!("in a loop, {why}")))
+    }
+
+    /// Card CONDVAR-THREAD-GAPS: the first thing among a body's tokens, or in
+    /// a function they call by name, that may start a thread unseen.
+    fn unseen_start(&self, definition: usize, range: (usize, usize)) -> Option<String> {
+        self.unseen.start_in(definition, range).or_else(|| {
+            let file = self.definitions[definition].file;
+            let tokens = &self.scans[file].tokens;
+            calls_in(tokens, range.0, range.1)
+                .into_iter()
+                .filter(|(name, _, _)| {
+                    !self
+                        .tables
+                        .spawns
+                        .iter()
+                        .any(|(spawn, _, _)| *spawn == tokens[*name].text)
+                })
+                .find_map(|(name, _, _)| {
+                    self.unseen
+                        .candidates(file, &tokens[name].text)
+                        .iter()
+                        .find_map(|callee| self.unseen.closure.get(callee).cloned())
+                })
         })
+    }
+
+    /// Every name a loop's condition, step or body writes.
+    fn loop_writes(&self, definition: usize, stmt: &Stmt) -> BTreeSet<String> {
+        let tokens = &self.scans[self.definitions[definition].file].tokens;
+        let mut names = BTreeSet::new();
+        let Stmt::Loop {
+            cond, step, body, ..
+        } = stmt
+        else {
+            return names;
+        };
+        for range in cond.iter().chain(step) {
+            names.extend(unseen::written(tokens, *range));
+        }
+        visit_exprs(body, &mut |range| {
+            names.extend(unseen::written(tokens, range));
+        });
+        names
     }
 
     fn scope_end(&mut self, definition: usize, index: usize, global: &Global) {
@@ -2797,9 +2888,31 @@ impl C5<'_> {
             [name, "=", ..] if is_identifier(name) => Some((*name).to_owned()),
             _ => None,
         };
+        // Card CONDVAR-THREAD-GAPS: a value the expression writes is forgotten
+        // before anything is read from it, and only a local the reader can
+        // follow gets one. The value of a call is the expression's only where
+        // the expression is that one call.
+        let tracked = self.tracked.get(&definition);
+        let is_tracked = |name: &str| tracked.is_some_and(|names| names.contains(name));
+        let value_start = range.0 + if assigned.is_some() { 2 } else { 0 };
+        let is_one_call = matches!(calls.as_slice(),
+            [(name, _, close)] if *name == value_start && close + 1 == range.1);
+        let (mut global, mut env) = state;
+        for name in unseen::written(tokens, range) {
+            env.remove(&name);
+        }
+        global.open_for(self.unseen.start_in(definition, range).as_ref());
         // Only calls not nested inside another call's arguments matter here,
         // except for the kinds the reader tracks wherever they stand.
-        let mut current: Vec<(PState, Option<Val>)> = vec![(state, None)];
+        let mut current: Vec<(PState, Option<Val>)> = vec![((global, env), None)];
+        let is_spawn = |name: &str| self.tables.spawns.iter().any(|(n, _, _)| *n == name);
+        let intercepted = |name: &str| {
+            name == self.tables.roles.join
+                || name == self.tables.roles.timed_wait
+                || name == self.tables.roles.cond_destroy
+                || name == self.tables.mutex_destroy
+                || self.tables.releases.contains(&name)
+        };
         for (name_index, open, close) in calls {
             let name = tokens[name_index].text.clone();
             let args = arguments(tokens, open, close);
@@ -2826,11 +2939,23 @@ impl C5<'_> {
                         .push((event.clone(), site.clone()));
                 }
             }
+            // Card CONDVAR-THREAD-GAPS: a read body this call may run that the
+            // path reader does not enter here, with an unseen start in it.
+            let entered = self
+                .resolve(file, &name)
+                .filter(|callee| self.relevant.contains(callee) && !intercepted(&name));
+            let unentered: Option<String> = self
+                .unseen
+                .candidates(file, &name)
+                .iter()
+                .filter(|callee| !is_spawn(&name) && entered != Some(**callee))
+                .find_map(|callee| self.unseen.closure.get(callee).cloned());
             let mut next: Vec<(PState, Option<Val>)> = Vec::new();
             for ((mut global, mut env), _) in current {
                 if self.tables.exits.contains(&name.as_str()) {
                     continue; // The path ends.
                 }
+                global.open_for(unentered.as_ref());
                 if let Some((_, entry_arg, out_arg)) =
                     self.tables.spawns.iter().find(|(n, _, _)| *n == name)
                 {
@@ -2856,6 +2981,11 @@ impl C5<'_> {
                                  thread by its entry, so the two would collapse into one"
                             ));
                         }
+                        // Card CONDVAR-THREAD-GAPS: two functions of one name
+                        // would be read as one thread.
+                        global
+                            .unresolved
+                            .extend(self.shared_entries.get(&entry).cloned());
                         global.threads.insert(entry.clone(), Joined::Live(None));
                         // `pthread_create` with a null attribute object
                         // creates a joinable thread by default.
@@ -2870,7 +3000,9 @@ impl C5<'_> {
                         global.spawned_by.insert(entry.clone(), wrapper);
                         if let Some(out) = out_arg.and_then(|o| args.get(o))
                             && let Some(local) = root_name(tokens, *out)
+                            && texts(tokens, *out).len() == 2
                             && texts(tokens, *out).first() == Some(&"&")
+                            && is_tracked(&local)
                         {
                             env.insert(local, Val::ThreadId(BTreeSet::from([entry])));
                         }
@@ -2971,12 +3103,13 @@ impl C5<'_> {
                 }
                 if name == "memcpy"
                     && let [destination, source, ..] = args.as_slice()
-                    && let Some(local) = root_name(tokens, *destination)
+                    && let ["&", local] = texts(tokens, *destination).as_slice()
+                    && is_tracked(local)
                     && let [.., "->" | ".", field] = texts(tokens, *source).as_slice()
                     && let Some(set) = self.thread_fields.get(*field)
                     && set.len() == 1
                 {
-                    env.insert(local, Val::ThreadId(set.clone()));
+                    env.insert((*local).to_owned(), Val::ThreadId(set.clone()));
                     next.push(((global, env), None));
                     continue;
                 }
@@ -3031,6 +3164,7 @@ impl C5<'_> {
         let created = self.created_key(definition, &words, range);
         let mut out = Vec::new();
         for ((mut global, mut env), value) in current {
+            let value = value.filter(|_| is_one_call);
             if let Some((key, site)) = &created {
                 global
                     .histories
@@ -3051,7 +3185,7 @@ impl C5<'_> {
                         _ => None,
                     }
                 };
-                match assigned_value {
+                match assigned_value.filter(|_| is_tracked(name)) {
                     Some(v) => {
                         env.insert(name.clone(), v);
                     }
@@ -3360,6 +3494,24 @@ pub fn read_program_budgeted(
             }
         }
     }
+    let unseen = unseen::Unseen::new(files, &scans, &definitions, tables, &threading);
+    let shared_entries = unseen::shared_entries(&unseen);
+    let entry_definitions: BTreeSet<usize> = census
+        .spawns
+        .iter()
+        .filter_map(|(_, entry)| by_census.get(&census.functions[*entry]).copied())
+        .collect();
+    let tracked: BTreeMap<usize, BTreeSet<String>> = relevant
+        .union(&entry_definitions)
+        .map(|id| {
+            let definition = &definitions[*id];
+            let scan = &scans[definition.file];
+            (
+                *id,
+                unseen::tracked_locals(scan, definition, tables, &unseen),
+            )
+        })
+        .collect();
     note(|| format!("10q census: call graph read, {} relevant", relevant.len()));
     // Statement trees and C4 for every function with a synchronization token.
     let mut trees: BTreeMap<usize, Result<Vec<Stmt>, String>> = BTreeMap::new();
@@ -3490,6 +3642,9 @@ pub fn read_program_budgeted(
             may_thread: &may_thread,
             thread_fields: &thread_fields,
             excluded: &excluded,
+            unseen: &unseen,
+            shared_entries: &shared_entries,
+            tracked: &tracked,
             root: root_name.to_owned(),
             root_definition: root,
             types: BTreeMap::new(),
@@ -3586,6 +3741,9 @@ pub fn read_program_budgeted(
             may_thread: &may_thread,
             thread_fields: &thread_fields,
             excluded: &excluded,
+            unseen: &unseen,
+            shared_entries: &shared_entries,
+            tracked: &tracked,
             root: label.clone(),
             root_definition: usize::MAX,
             types: BTreeMap::new(),
@@ -3607,6 +3765,7 @@ pub fn read_program_budgeted(
             entry: label.clone(),
             ..EntryExit::default()
         };
+        exit.unresolved.extend(shared_entries.get(plain).cloned());
         let parsed;
         let (exits, cut) = if trees.contains_key(&entry) {
             let exits = c5.run_function(entry, Global::default());
@@ -3671,6 +3830,9 @@ pub fn read_program_budgeted(
                 may_thread: &may_thread,
                 thread_fields: &thread_fields,
                 excluded: &excluded,
+                unseen: &unseen,
+                shared_entries: &shared_entries,
+                tracked: &tracked,
                 root: "lifecycle clause check".to_owned(),
                 root_definition: usize::MAX,
                 types: BTreeMap::new(),
@@ -3732,6 +3894,20 @@ pub fn read_program_budgeted(
         .map(|d| (d.census.clone(), scans[d.file].path.clone()))
         .collect();
     let (thread_reach, unnamed_spawns) = confined::read(files, &scans, &definitions, tables);
+    let unseen_starts = unseen
+        .own
+        .iter()
+        .map(|(id, why)| (definitions[*id].census.clone(), why.clone()))
+        .collect();
+    let mut unseen_descendants = BTreeMap::new();
+    for (id, why) in &unseen.closure {
+        let name = confined::plain(&definitions[*id].census);
+        if thread_reach.contains_key(name) {
+            unseen_descendants
+                .entry(name.to_owned())
+                .or_insert_with(|| why.clone());
+        }
+    }
     note(|| format!("10q census: read, {} site(s)", sites.len()));
     SyncReading {
         census,
@@ -3751,6 +3927,8 @@ pub fn read_program_budgeted(
         cuts,
         thread_reach,
         unnamed_spawns,
+        unseen_starts,
+        unseen_descendants,
     }
 }
 

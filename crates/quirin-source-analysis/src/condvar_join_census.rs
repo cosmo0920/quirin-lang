@@ -717,7 +717,10 @@ pub fn census_budgeted(
                         });
                         let single = once.get(condvar.as_str()).is_some_and(|d| d.is_ok());
                         if observed && single {
-                            Phase::AfterLastSignal
+                            // Card CONDVAR-THREAD-GAPS: the single signal is
+                            // the last use only by the threads that are seen.
+                            unseen_thread(&site.function, &reading, &derived)
+                                .map_or(Phase::AfterLastSignal, Phase::Unknown)
                         } else if let Some(found) =
                             releases_by_site.get(&(site.file.clone(), site.line))
                         {
@@ -909,6 +912,25 @@ fn unread_paths_to(
     reasons
 }
 
+/// Why a thread no reader sees may use a condvar `function` destroys (card
+/// CONDVAR-THREAD-GAPS): some function that may run has a call through a
+/// pointer or of a function that is not read. Where nothing says `function`
+/// runs at all, every function may.
+fn unseen_thread(function: &str, reading: &SyncReading, derived: &[Derived]) -> Option<String> {
+    let runs = |name: &str| {
+        reading
+            .census
+            .index(name)
+            .is_none_or(|id| !derived[id].contexts.is_empty() || !derived[id].unresolved.is_empty())
+    };
+    let destroyer_runs = runs(function);
+    reading
+        .unseen_starts
+        .iter()
+        .find(|(name, _)| !destroyer_runs || runs(name))
+        .map(|(_, why)| why.clone())
+}
+
 /// The kernel's answer for every spawned entry the gateway read.
 fn excluded(reading: &SyncReading) -> BTreeMap<String, Result<(), String>> {
     reading
@@ -1013,6 +1035,19 @@ impl<'a> Families<'a> {
                     parent,
                     child: name.to_owned(),
                     evidence,
+                });
+            }
+        }
+        // Card CONDVAR-THREAD-GAPS: a thread of the family may start another
+        // through a pointer or in a function that is not read.
+        for parent in family.iter().map(|c| plain(c)).chain([thread]) {
+            if let Some(why) = self.reading.unseen_descendants.get(parent)
+                && (parent == thread || !self.decided_under_its_own_entry(parent))
+            {
+                out.push(DescendantJoin {
+                    parent: parent.to_owned(),
+                    child: "a thread the census does not see".to_owned(),
+                    evidence: DescendantEvidence::Unresolved(why.clone()),
                 });
             }
         }

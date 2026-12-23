@@ -217,6 +217,15 @@ fn module(stop: &str) -> String {
     )
 }
 
+/// The other functions the programs call, read. Without a body or a role a
+/// call may start a thread, and the releases after it stay open (card
+/// CONDVAR-THREAD-GAPS).
+const CALLED: &str = r#"
+void use(void *data) { }
+void report(void) { }
+void flb_free(void *data) { }
+"#;
+
 fn files(test: &str) -> Vec<CensusFile> {
     vec![
         CensusFile {
@@ -232,6 +241,10 @@ fn files(test: &str) -> Vec<CensusFile> {
             text: format!(
                 "{COMMON}\n{test}\nTEST_LIST = {{\n    {{ \"t\", test_case }},\n    {{ NULL, NULL }}\n}};\n"
             ),
+        },
+        CensusFile {
+            path: "src/called.c".into(),
+            text: CALLED.into(),
         },
     ]
 }

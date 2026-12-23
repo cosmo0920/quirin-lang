@@ -2995,6 +2995,34 @@ decided with no identity refusal; every other unknown binding keeps it.
     `a_discharged_release_satisfies_the_release_rule`; `Loops`:
     `a_loop_reading_admits_only_what_every_iteration_count_admits`);
     [report](../reports/condvar-retainer-paths/README.md).
+    **Amendment (CONDVAR-THREAD-GAPS): what the path reader does not see
+    leaves the path open.** Three ways a release was admitted with a thread
+    running are closed (`condvar_census/unseen.rs`). (1) An **unseen start**
+    leaves every release after it unresolved: a call through a field, a
+    pointer, an expression or a name the body also uses as a value; a call of
+    a function with no read body, unless the census tables give it a role; a
+    macro a read file defines, unless its replacement only computes; an
+    `#include` in a body; a name with two read bodies of which one starts or
+    joins a thread. A read function the path reader does not enter, and a
+    joined thread, carry the unseen starts of every function they call by
+    name, a loop that has one repeats it, and the destroy after a last signal
+    is unresolved while any function that may run has one. No declaration
+    says today that a function starts no thread, so `memset` blocks too.
+    (2) A path remembers the value of a local only where the reader sees every
+    write of it: declared once, in plain storage, its address taken only for a
+    write the reader models. Every assignment, step and compound assignment
+    forgets it, a loop's head forgets what the loop writes, a `do` body runs
+    before its condition, and a call's value is an expression's only where the
+    expression is that one call. (3) A thread is keyed by its entry's name, so
+    a name spawned for more than one function settles nothing: neither the
+    paths that spawn it nor its exit. **Do not** admit an unread callee by its
+    name, keep a local's value over a write, or take one function's join or
+    exit for another of its name. `QCore.CondvarJoin` (sections
+    `UnseenStarts`: `a_discharged_path_has_no_running_thread`; `Constants`:
+    `the_head_values_are_true_after_any_iterations`,
+    `a_dropped_arm_is_not_taken`; `EntryNames`:
+    `a_joined_exit_is_the_threads_own`);
+    [report](../reports/condvar-thread-gaps/README.md).
 
 <a id="constraint-10r"></a>
 

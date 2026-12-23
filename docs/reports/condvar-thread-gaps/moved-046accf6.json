@@ -1,0 +1,83 @@
+{
+ "cuts_equal": true,
+ "database": "046accf6",
+ "files": 1241,
+ "loop_owner_pairs": {
+  "base": 11,
+  "gone": [],
+  "new": [],
+  "tip": 11
+ },
+ "path_cuts": [
+  "CutCounts { roots: 40, entries: 1, lifecycle_bodies: 0 }",
+  "CutCounts { roots: 40, entries: 1, lifecycle_bodies: 0 }"
+ ],
+ "releases": {
+  "base": {
+   "discharged": 6,
+   "not discharged": 61,
+   "unresolved": 183
+  },
+  "rows_gone": [],
+  "rows_new": [],
+  "tip": {
+   "discharged": 2,
+   "not discharged": 64,
+   "unresolved": 184
+  }
+ },
+ "releases_moved": {
+  "indent_level_error tests/internal/config_format_fluentbit.c:202 indent_level_error `unlink`": [
+   "discharged",
+   "unresolved",
+   "Unresolved { reasons: {\"the call of `freopen`, which is not read, at tests/internal/config_format_fluentbit.c:181 may start a thread\"} }",
+   "lost precision: the path calls a function that is not read; no thread was found"
+  ],
+  "indent_level_error tests/internal/config_format_fluentbit.c:209 indent_level_error `unlink`": [
+   "discharged",
+   "unresolved",
+   "Unresolved { reasons: {\"the call of `freopen`, which is not read, at tests/internal/config_format_fluentbit.c:181 may start a thread\"} }",
+   "lost precision: the path calls a function that is not read; no thread was found"
+  ],
+  "missing_value tests/internal/config_format_fluentbit.c:158 missing_value `unlink`": [
+   "discharged",
+   "unresolved",
+   "Unresolved { reasons: {\"the call of `freopen`, which is not read, at tests/internal/config_format_fluentbit.c:144 may start a thread\"} }",
+   "lost precision: the path calls a function that is not read; no thread was found"
+  ],
+  "missing_value tests/internal/config_format_fluentbit.c:165 missing_value `unlink`": [
+   "discharged",
+   "unresolved",
+   "Unresolved { reasons: {\"the call of `freopen`, which is not read, at tests/internal/config_format_fluentbit.c:144 may start a thread\"} }",
+   "lost precision: the path calls a function that is not read; no thread was found"
+  ],
+  "test_reload src/flb_chunk_trace.c:116 src/flb_chunk_trace.c::trace_pipeline_stop `flb_destroy`": [
+   "unresolved",
+   "not discharged",
+   "NotDischarged { reason: \"released before any join of `hot_reload_watchdog_thread` (no join on this path)\" }",
+   "neither: refused before (step budget) and after (the path now finishes, and the watchdog thread is running on it)"
+  ],
+  "test_reload_yaml src/flb_chunk_trace.c:116 src/flb_chunk_trace.c::trace_pipeline_stop `flb_destroy`": [
+   "unresolved",
+   "not discharged",
+   "NotDischarged { reason: \"released before any join of `hot_reload_watchdog_thread` (no join on this path)\" }",
+   "neither: refused before (step budget) and after (the path now finishes, and the watchdog thread is running on it)"
+  ],
+  "test_reload_yaml_missing_include src/flb_chunk_trace.c:116 src/flb_chunk_trace.c::trace_pipeline_stop `flb_destroy`": [
+   "unresolved",
+   "not discharged",
+   "NotDischarged { reason: \"released before any join of `hot_reload_watchdog_thread` (no join on this path)\" }",
+   "neither: refused before (step budget) and after (the path now finishes, and the watchdog thread is running on it)"
+  ]
+ },
+ "site_decisions_gone": [],
+ "site_decisions_new": [],
+ "site_reasons_moved": [],
+ "sites": 117,
+ "thread_sync_pairs": {
+  "base": 11,
+  "gone": [],
+  "new": [],
+  "tip": 11
+ }
+}

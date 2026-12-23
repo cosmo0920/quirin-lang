@@ -187,6 +187,15 @@ void publish(void *data)
 }
 "#;
 
+/// The other functions the programs call, read. Without a body or a role a
+/// call may start a thread, and the releases after it stay open (card
+/// CONDVAR-THREAD-GAPS).
+const CALLED: &str = r#"
+void use(void *data) { }
+void report(void) { }
+void flb_free(void *data) { }
+"#;
+
 fn program(library: &str, detach_state: &str, test: &str, extra: &[(&str, &str)]) -> Census {
     let mut files = vec![
         CensusFile {
@@ -202,6 +211,10 @@ fn program(library: &str, detach_state: &str, test: &str, extra: &[(&str, &str)]
             text: format!(
                 "{COMMON}\n{test}\nTEST_LIST = {{\n    {{ \"t\", test_case }},\n    {{ NULL, NULL }}\n}};\n"
             ),
+        },
+        CensusFile {
+            path: "src/called.c".into(),
+            text: CALLED.into(),
         },
     ];
     for (path, text) in extra {
