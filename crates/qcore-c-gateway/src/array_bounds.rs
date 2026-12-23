@@ -371,6 +371,33 @@ fn split_call_args(tokens: &[Token]) -> Vec<&[Token]> {
     args
 }
 
+/// Extract a canonical key for a variable or member-access chain (`x`, `a.b.c`, `a->b.c`).
+fn extract_path_key(tokens: &[Token]) -> Option<String> {
+    if tokens.is_empty() || !is_ident(&tokens[0].text) {
+        return None;
+    }
+    let mut out = tokens[0].text.clone();
+    let mut i = 1usize;
+    while i < tokens.len() {
+        if tokens[i].text == "." && i + 1 < tokens.len() && is_ident(&tokens[i + 1].text) {
+            out.push('.');
+            out.push_str(&tokens[i + 1].text);
+            i += 2;
+        } else if tokens[i].text == "-"
+            && i + 2 < tokens.len()
+            && tokens[i + 1].text == ">"
+            && is_ident(&tokens[i + 2].text)
+        {
+            out.push('.');
+            out.push_str(&tokens[i + 2].text);
+            i += 3;
+        } else {
+            return None;
+        }
+    }
+    Some(out)
+}
+
 /// Evaluate an index expression to a conservative [`IndexRefinement`].
 fn eval_index_expr(
     expr: &[Token],
@@ -393,12 +420,19 @@ fn eval_index_expr(
             && close + 1 < slice.len()
         {
             let cast_tokens: Vec<&str> = slice[1..close].iter().map(|t| t.text.as_str()).collect();
-            if base_refinement_for_type(&cast_tokens).is_some() {
+            if let Some(cast_base) = base_refinement_for_type(&cast_tokens) {
                 let inner = eval_index_expr(&slice[close + 1..], state, defines, contracts);
-                if let Some(cast_base) = base_refinement_for_type(&cast_tokens)
-                    && cast_base.lo == Some(0)
-                    && inner.lo.is_none()
+                if cast_base.lo == Some(0)
+                    && let Some(hi) = cast_base.hi
                 {
+                    // Unsigned narrow cast (e.g. `(unsigned char)`, `(uint8_t)`):
+                    // C11 §6.3.1.3 reduces modulo 2^N into `[0, hi]`.
+                    if inner.lo.is_some_and(|l| l >= 0) && inner.hi.is_some_and(|h| h <= hi) {
+                        return inner;
+                    }
+                    return cast_base;
+                }
+                if cast_base.lo == Some(0) && inner.lo.is_none() {
                     return inner.narrow_ge(0);
                 }
                 return inner;
@@ -462,11 +496,11 @@ fn eval_index_expr(
         return IndexRefinement::exact(c);
     }
 
-    // Single variable `x` or `x++` / `++x` / `x--` / `--x`.
-    if slice.len() == 1 && is_ident(&slice[0].text) {
+    // Single variable / member path (`x`, `v->via.str.size`) or `x++` / `++x` / `x--` / `--x`.
+    if let Some(key) = extract_path_key(slice) {
         return state
             .vars
-            .get(&slice[0].text)
+            .get(&key)
             .cloned()
             .unwrap_or_else(IndexRefinement::top);
     }
@@ -490,8 +524,102 @@ fn eval_index_expr(
             base
         };
     }
+    if slice.len() == 3
+        && ((slice[0].text == "-" && slice[1].text == "-" && is_ident(&slice[2].text))
+            || (is_ident(&slice[0].text) && slice[1].text == "-" && slice[2].text == "-"))
+    {
+        let name = if is_ident(&slice[0].text) {
+            &slice[0].text
+        } else {
+            &slice[2].text
+        };
+        let base = state
+            .vars
+            .get(name)
+            .cloned()
+            .unwrap_or_else(IndexRefinement::top);
+        return if slice[0].text == "-" {
+            base.add_const(-1)
+        } else {
+            base
+        };
+    }
 
-    // Top-level binary operators: `&`, `%`, `+`, `-`.
+    // Top-level ternary `cond ? a : b` -> sound join of both branches.
+    {
+        let mut depth = 0usize;
+        let mut q_pos = None;
+        let mut nested_q = 0usize;
+        let mut c_pos = None;
+        for (idx, tok) in slice.iter().enumerate() {
+            if tok.text == "(" || tok.text == "[" {
+                depth += 1;
+            } else if tok.text == ")" || tok.text == "]" {
+                depth = depth.saturating_sub(1);
+            } else if depth == 0 {
+                if tok.text == "?" {
+                    if q_pos.is_none() {
+                        q_pos = Some(idx);
+                    } else {
+                        nested_q += 1;
+                    }
+                } else if tok.text == ":" && q_pos.is_some() {
+                    if nested_q == 0 {
+                        c_pos = Some(idx);
+                        break;
+                    }
+                    nested_q -= 1;
+                }
+            }
+        }
+        if let (Some(q), Some(c)) = (q_pos, c_pos)
+            && q + 1 < c
+            && c + 1 < slice.len()
+        {
+            let a = eval_index_expr(&slice[q + 1..c], state, defines, contracts);
+            let b = eval_index_expr(&slice[c + 1..], state, defines, contracts);
+            return a.join(&b);
+        }
+    }
+
+    // Top-level binary operators in precedence order:
+    // 1. Additive (`+`, `-`) first so `i * 2 + 1` splits as `(i * 2) + 1`.
+    let mut depth = 0usize;
+    for (idx, tok) in slice.iter().enumerate() {
+        if tok.text == "(" || tok.text == "[" {
+            depth += 1;
+        } else if tok.text == ")" || tok.text == "]" {
+            depth = depth.saturating_sub(1);
+        } else if depth == 0 && idx > 0 && idx + 1 < slice.len() {
+            match tok.text.as_str() {
+                "+" if slice.get(idx + 1).is_none_or(|t| t.text != "+")
+                    && slice
+                        .get(idx.saturating_sub(1))
+                        .is_none_or(|t| t.text != "+") =>
+                {
+                    if let Some(k) = eval_const_expr(&slice[idx + 1..], defines) {
+                        let lhs = eval_index_expr(&slice[..idx], state, defines, contracts);
+                        return lhs.add_const(k);
+                    }
+                }
+                "-" if slice
+                    .get(idx + 1)
+                    .is_none_or(|t| t.text != "-" && t.text != ">")
+                    && slice
+                        .get(idx.saturating_sub(1))
+                        .is_none_or(|t| t.text != "-") =>
+                {
+                    if let Some(k) = eval_const_expr(&slice[idx + 1..], defines) {
+                        let lhs = eval_index_expr(&slice[..idx], state, defines, contracts);
+                        return lhs.add_const(-k);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    // 2. Bitwise `&`, modulo `%`, and positive-constant multiplication `*`.
     let mut depth = 0usize;
     for (idx, tok) in slice.iter().enumerate() {
         if tok.text == "(" || tok.text == "[" {
@@ -526,19 +654,26 @@ fn eval_index_expr(
                         }
                     }
                 }
-                "+" if slice.get(idx + 1).is_none_or(|t| t.text != "+") => {
-                    if let Some(k) = eval_const_expr(&slice[idx + 1..], defines) {
+                "*" => {
+                    if let Some(k) = eval_const_expr(&slice[idx + 1..], defines)
+                        && k > 0
+                    {
                         let lhs = eval_index_expr(&slice[..idx], state, defines, contracts);
-                        return lhs.add_const(k);
+                        return IndexRefinement {
+                            lo: lhs.lo.and_then(|l| l.checked_mul(k)),
+                            hi: lhs.hi.and_then(|h| h.checked_mul(k)),
+                            symbolic_lt: Vec::new(),
+                        };
                     }
-                }
-                "-" if slice
-                    .get(idx + 1)
-                    .is_none_or(|t| t.text != "-" && t.text != ">") =>
-                {
-                    if let Some(k) = eval_const_expr(&slice[idx + 1..], defines) {
-                        let lhs = eval_index_expr(&slice[..idx], state, defines, contracts);
-                        return lhs.add_const(-k);
+                    if let Some(k) = eval_const_expr(&slice[..idx], defines)
+                        && k > 0
+                    {
+                        let rhs = eval_index_expr(&slice[idx + 1..], state, defines, contracts);
+                        return IndexRefinement {
+                            lo: rhs.lo.and_then(|l| l.checked_mul(k)),
+                            hi: rhs.hi.and_then(|h| h.checked_mul(k)),
+                            symbolic_lt: Vec::new(),
+                        };
                     }
                 }
                 _ => {}
@@ -633,11 +768,11 @@ fn narrow_state_by_condition(
                     _ => return,
                 }
             };
-            if lhs.len() == 1 && is_ident(&lhs[0].text) {
+            if let Some(lhs_key) = extract_path_key(lhs) {
                 let rhs_ref = eval_index_expr(rhs, state, defines, contracts);
                 let entry = state
                     .vars
-                    .entry(lhs[0].text.clone())
+                    .entry(lhs_key)
                     .or_insert_with(IndexRefinement::top);
                 match eff_op {
                     "<" => {
@@ -669,11 +804,49 @@ fn narrow_state_by_condition(
                     }
                     _ => {}
                 }
-            } else if rhs.len() == 1 && is_ident(&rhs[0].text) {
+            } else if lhs.len() >= 3
+                && let Some(op_idx) = lhs
+                    .iter()
+                    .rposition(|t| t.text == "-" || t.text == "+")
+                    .filter(|&p| p > 0 && p + 1 < lhs.len())
+                && let Some(base_key) = extract_path_key(&lhs[..op_idx])
+                && let Some(k) = eval_const_expr(&lhs[op_idx + 1..], defines)
+            {
+                // Shifted comparison `x - K < B` <=> `x < B + K`, `x + K < B` <=> `x < B - K`.
+                let shift = if lhs[op_idx].text == "-" { k } else { -k };
+                let rhs_ref = eval_index_expr(rhs, state, defines, contracts);
+                let entry = state
+                    .vars
+                    .entry(base_key)
+                    .or_insert_with(IndexRefinement::top);
+                match eff_op {
+                    "<" => {
+                        if let Some(hi) = rhs_ref.hi.and_then(|h| h.checked_add(shift)) {
+                            *entry = entry.narrow_lt(hi);
+                        }
+                    }
+                    "<=" => {
+                        if let Some(hi) = rhs_ref.hi.and_then(|h| h.checked_add(shift)) {
+                            *entry = entry.narrow_le(hi);
+                        }
+                    }
+                    ">" => {
+                        if let Some(lo) = rhs_ref.lo.and_then(|l| l.checked_add(shift)) {
+                            *entry = entry.narrow_gt(lo);
+                        }
+                    }
+                    ">=" => {
+                        if let Some(lo) = rhs_ref.lo.and_then(|l| l.checked_add(shift)) {
+                            *entry = entry.narrow_ge(lo);
+                        }
+                    }
+                    _ => {}
+                }
+            } else if let Some(rhs_key) = extract_path_key(rhs) {
                 let lhs_ref = eval_index_expr(lhs, state, defines, contracts);
                 let entry = state
                     .vars
-                    .entry(rhs[0].text.clone())
+                    .entry(rhs_key)
                     .or_insert_with(IndexRefinement::top);
                 match eff_op {
                     "<" => {
@@ -726,6 +899,111 @@ fn block_always_exits_function(tokens: &[Token]) -> bool {
         } else if tok.text == "}" {
             depth = depth.saturating_sub(1);
         } else if depth == 0 && matches!(tok.text.as_str(), "return" | "goto") {
+            return true;
+        }
+    }
+    false
+}
+
+/// True when `tokens` terminates the enclosing sequential block via `break` or
+/// `continue` without mutating any local variables (so narrowing the
+/// fall-through state by `!cond` is sound without losing loop-exit assignments).
+fn block_is_pure_loop_exit(tokens: &[Token]) -> bool {
+    let mut inner = tokens;
+    if inner.len() >= 2
+        && inner[0].text == "{"
+        && matching(inner, 0, "{", "}") == Some(inner.len() - 1)
+    {
+        inner = &inner[1..inner.len() - 1];
+    }
+    let mut depth = 0usize;
+    let mut has_loop_exit = false;
+    for (idx, tok) in inner.iter().enumerate() {
+        if tok.text == "{" {
+            depth += 1;
+        } else if tok.text == "}" {
+            depth = depth.saturating_sub(1);
+        } else if depth == 0 {
+            if tok.text == "="
+                && inner.get(idx + 1).is_none_or(|t| t.text != "=")
+                && inner
+                    .get(idx.saturating_sub(1))
+                    .is_none_or(|t| !matches!(t.text.as_str(), "=" | "!" | "<" | ">"))
+            {
+                return false;
+            }
+            if matches!(tok.text.as_str(), "break" | "continue") {
+                has_loop_exit = true;
+            }
+        }
+    }
+    has_loop_exit
+}
+
+/// True when `tokens` contains a `break` at loop level (outside nested loops/switches).
+fn block_has_top_level_break(tokens: &[Token]) -> bool {
+    let mut inner = tokens;
+    if inner.len() >= 2
+        && inner[0].text == "{"
+        && matching(inner, 0, "{", "}") == Some(inner.len() - 1)
+    {
+        inner = &inner[1..inner.len() - 1];
+    }
+    let mut i = 0usize;
+    while i < inner.len() {
+        match inner[i].text.as_str() {
+            "for" | "while" | "switch" if inner.get(i + 1).is_some_and(|t| t.text == "(") => {
+                if let Some(close) = matching(inner, i + 1, "(", ")") {
+                    i = find_stmt_end(inner, close + 1);
+                    continue;
+                }
+            }
+            "do" => {
+                let body_end = find_stmt_end(inner, i + 1);
+                if inner.get(body_end).is_some_and(|t| t.text == "while")
+                    && inner.get(body_end + 1).is_some_and(|t| t.text == "(")
+                    && let Some(close) = matching(inner, body_end + 1, "(", ")")
+                {
+                    i = if inner.get(close + 1).is_some_and(|t| t.text == ";") {
+                        close + 2
+                    } else {
+                        close + 1
+                    };
+                    continue;
+                }
+            }
+            "break" => return true,
+            _ => {}
+        }
+        i += 1;
+    }
+    false
+}
+
+/// True when `tokens` assigns to or increments/decrements `var`.
+fn block_mutates_var(tokens: &[Token], var: &str) -> bool {
+    for (idx, tok) in tokens.iter().enumerate() {
+        if tok.text != var {
+            continue;
+        }
+        let next = tokens.get(idx + 1).map(|t| t.text.as_str());
+        let next2 = tokens.get(idx + 2).map(|t| t.text.as_str());
+        let prev = idx
+            .checked_sub(1)
+            .and_then(|p| tokens.get(p))
+            .map(|t| t.text.as_str());
+        let prev2 = idx
+            .checked_sub(2)
+            .and_then(|p| tokens.get(p))
+            .map(|t| t.text.as_str());
+        if (next == Some("=") && next2 != Some("="))
+            || (matches!(next, Some("+" | "-" | "*" | "/" | "%" | "&" | "|" | "^"))
+                && next2 == Some("="))
+            || (next == Some("+") && next2 == Some("+"))
+            || (next == Some("-") && next2 == Some("-"))
+            || (prev == Some("+") && prev2 == Some("+"))
+            || (prev == Some("-") && prev2 == Some("-"))
+        {
             return true;
         }
     }
@@ -998,16 +1276,56 @@ fn analyze_simple_stmt(
         }
     }
 
-    // 4. Standalone `x++` / `++x` / `x--` / `--x` widens `x` conservatively.
+    // 4. Standalone `x++` / `++x` / `x--` / `--x`: shift when provably overflow-free,
+    //    otherwise widen conservatively.
     for i in 0..stmt.len().saturating_sub(2) {
-        if stmt[i].text == "+" && stmt[i + 1].text == "+" && is_ident(&stmt[i + 2].text) {
-            state.reset_var(&stmt[i + 2].text);
-        } else if is_ident(&stmt[i].text) && stmt[i + 1].text == "+" && stmt[i + 2].text == "+" {
-            state.reset_var(&stmt[i].text);
-        } else if stmt[i].text == "-" && stmt[i + 1].text == "-" && is_ident(&stmt[i + 2].text) {
-            state.reset_var(&stmt[i + 2].text);
-        } else if is_ident(&stmt[i].text) && stmt[i + 1].text == "-" && stmt[i + 2].text == "-" {
-            state.reset_var(&stmt[i].text);
+        let inc_var =
+            if stmt[i].text == "+" && stmt[i + 1].text == "+" && is_ident(&stmt[i + 2].text) {
+                Some(&stmt[i + 2].text)
+            } else if is_ident(&stmt[i].text) && stmt[i + 1].text == "+" && stmt[i + 2].text == "+"
+            {
+                Some(&stmt[i].text)
+            } else {
+                None
+            };
+        if let Some(var) = inc_var {
+            if let Some(cur) = state.vars.get(var).cloned()
+                && cur.hi.is_some_and(|h| h < i128::from(i32::MAX))
+            {
+                state.vars.insert(var.clone(), cur.add_const(1));
+            } else if let Some(cur) = state.vars.get(var).cloned()
+                && let Some(lo) = cur.lo
+                && lo >= 0
+            {
+                state.vars.insert(
+                    var.clone(),
+                    IndexRefinement {
+                        lo: Some(lo),
+                        hi: None,
+                        symbolic_lt: Vec::new(),
+                    },
+                );
+            } else {
+                state.reset_var(var);
+            }
+        }
+        let dec_var =
+            if stmt[i].text == "-" && stmt[i + 1].text == "-" && is_ident(&stmt[i + 2].text) {
+                Some(&stmt[i + 2].text)
+            } else if is_ident(&stmt[i].text) && stmt[i + 1].text == "-" && stmt[i + 2].text == "-"
+            {
+                Some(&stmt[i].text)
+            } else {
+                None
+            };
+        if let Some(var) = dec_var {
+            if let Some(cur) = state.vars.get(var).cloned()
+                && cur.lo.is_some_and(|l| l > i128::from(i32::MIN))
+            {
+                state.vars.insert(var.clone(), cur.add_const(-1));
+            } else {
+                state.reset_var(var);
+            }
         }
     }
 }
@@ -1020,6 +1338,31 @@ fn find_stmt_end(tokens: &[Token], start: usize) -> usize {
         && let Some(close) = matching(tokens, start, "{", "}")
     {
         return close + 1;
+    }
+    // `if (...) stmt [else stmt]` is a single statement so `else if` chains stay intact.
+    if tokens[start].text == "if"
+        && tokens.get(start + 1).is_some_and(|t| t.text == "(")
+        && let Some(close) = matching(tokens, start + 1, "(", ")")
+    {
+        let then_end = find_stmt_end(tokens, close + 1);
+        if tokens.get(then_end).is_some_and(|t| t.text == "else") {
+            return find_stmt_end(tokens, then_end + 1);
+        }
+        return then_end;
+    }
+    if tokens[start].text == "do" {
+        let body_end = find_stmt_end(tokens, start + 1);
+        if tokens.get(body_end).is_some_and(|t| t.text == "while")
+            && tokens.get(body_end + 1).is_some_and(|t| t.text == "(")
+            && let Some(close) = matching(tokens, body_end + 1, "(", ")")
+        {
+            return if tokens.get(close + 1).is_some_and(|t| t.text == ";") {
+                close + 2
+            } else {
+                close + 1
+            };
+        }
+        return body_end;
     }
     let mut i = start;
     while i < tokens.len() {
@@ -1104,10 +1447,18 @@ fn walk_block(
                         i = else_end;
                         continue;
                     }
-                    if block_always_exits_function(then_slice) {
+                    if block_always_exits_function(then_slice)
+                        || block_is_pure_loop_exit(then_slice)
+                    {
                         narrow_state_by_condition(cond, false, state, defines, contracts);
                     } else {
-                        state.join_with(&then_state);
+                        // Implicit `else` path satisfies `!cond`: narrow before joining
+                        // so clamp-in-place idioms (`if (len > MAX) len = MAX;`) retain
+                        // `hi <= MAX`.
+                        let mut else_state = state.clone();
+                        narrow_state_by_condition(cond, false, &mut else_state, defines, contracts);
+                        else_state.join_with(&then_state);
+                        *state = else_state;
                     }
                     i = then_end;
                     continue;
@@ -1127,6 +1478,7 @@ fn walk_block(
                         .filter_map(|(idx, t)| (t.text == ";").then_some(idx))
                         .collect();
                     let mut loop_state = state.clone();
+                    let mut post_for_var: Option<(String, IndexRefinement)> = None;
                     if semis.len() >= 2 {
                         let init = &header[..semis[0]];
                         let cond = &header[semis[0] + 1..semis[1]];
@@ -1140,6 +1492,7 @@ fn walk_block(
                             contracts,
                             report,
                         );
+                        let mut loop_var_and_lo: Option<(String, i128)> = None;
                         if let Some(eq) = init.iter().position(|t| t.text == "=")
                             && eq >= 1
                             && is_ident(&init[eq - 1].text)
@@ -1147,10 +1500,20 @@ fn walk_block(
                             let var = &init[eq - 1].text;
                             let is_inc = step.iter().any(|t| t.text == "+");
                             let is_dec = step.iter().any(|t| t.text == "-");
+                            let is_unit_inc = step.len() == 3
+                                && ((step[0].text == var.as_str()
+                                    && step[1].text == "+"
+                                    && step[2].text == "+")
+                                    || (step[0].text == "+"
+                                        && step[1].text == "+"
+                                        && step[2].text == var.as_str()));
                             if is_inc
                                 && let Some(init_ref) = loop_state.vars.get(var).cloned()
                                 && let Some(lo) = init_ref.lo
                             {
+                                if is_unit_inc {
+                                    loop_var_and_lo = Some((var.clone(), lo));
+                                }
                                 loop_state.vars.insert(
                                     var.clone(),
                                     IndexRefinement {
@@ -1176,6 +1539,15 @@ fn walk_block(
                             }
                         }
                         narrow_state_by_condition(cond, true, &mut loop_state, defines, contracts);
+                        if let Some((var, lo)) = loop_var_and_lo
+                            && !block_mutates_var(body_slice, &var)
+                            && let Some(in_loop) = loop_state.vars.get(&var)
+                            && let Some(in_hi) = in_loop.hi
+                            && let Some(exit_hi) = in_hi.checked_add(1)
+                            && exit_hi >= lo
+                        {
+                            post_for_var = Some((var, IndexRefinement::range(lo, exit_hi)));
+                        }
                     }
                     walk_stmt_or_block(
                         body_slice,
@@ -1187,6 +1559,9 @@ fn walk_block(
                         report,
                     );
                     state.join_with(&loop_state);
+                    if let Some((var, exit_ref)) = post_for_var {
+                        state.vars.insert(var, exit_ref);
+                    }
                     i = body_end;
                     continue;
                 }
@@ -1209,9 +1584,80 @@ fn walk_block(
                         report,
                     );
                     state.join_with(&loop_state);
+                    if !block_has_top_level_break(body_slice) {
+                        narrow_state_by_condition(cond, false, state, defines, contracts);
+                    }
                     i = body_end;
                     continue;
                 }
+            }
+            "do" => {
+                let body_start = i + 1;
+                let body_end = find_stmt_end(tokens, body_start);
+                let body_slice = &tokens[body_start..body_end];
+                let mut loop_state = state.clone();
+                walk_stmt_or_block(
+                    body_slice,
+                    unit_path,
+                    function,
+                    &mut loop_state,
+                    defines,
+                    contracts,
+                    report,
+                );
+                state.join_with(&loop_state);
+                if tokens.get(body_end).is_some_and(|t| t.text == "while")
+                    && tokens.get(body_end + 1).is_some_and(|t| t.text == "(")
+                    && let Some(close_paren) = matching(tokens, body_end + 1, "(", ")")
+                {
+                    let cond = &tokens[body_end + 2..close_paren];
+                    check_subscripts_in_expr(
+                        cond, unit_path, function, state, defines, contracts, report,
+                    );
+                    i = if tokens.get(close_paren + 1).is_some_and(|t| t.text == ";") {
+                        close_paren + 2
+                    } else {
+                        close_paren + 1
+                    };
+                } else {
+                    i = body_end;
+                }
+                continue;
+            }
+            "switch" if tokens.get(i + 1).is_some_and(|t| t.text == "(") => {
+                if let Some(close_paren) = matching(tokens, i + 1, "(", ")") {
+                    let expr = &tokens[i + 2..close_paren];
+                    check_subscripts_in_expr(
+                        expr, unit_path, function, state, defines, contracts, report,
+                    );
+                    let body_start = close_paren + 1;
+                    let body_end = find_stmt_end(tokens, body_start);
+                    let body_slice = &tokens[body_start..body_end];
+                    let mut switch_state = state.clone();
+                    walk_stmt_or_block(
+                        body_slice,
+                        unit_path,
+                        function,
+                        &mut switch_state,
+                        defines,
+                        contracts,
+                        report,
+                    );
+                    state.join_with(&switch_state);
+                    i = body_end;
+                    continue;
+                }
+            }
+            "case" => {
+                // Skip `case EXPR:` label so the following statements are walked normally.
+                if let Some(colon) = tokens[i + 1..].iter().position(|t| t.text == ":") {
+                    i += colon + 2;
+                    continue;
+                }
+            }
+            "default" if tokens.get(i + 1).is_some_and(|t| t.text == ":") => {
+                i += 2;
+                continue;
             }
             "{" => {
                 if let Some(close) = matching(tokens, i, "{", "}") {
@@ -1564,5 +2010,86 @@ void bad_read(int fd) {
             &contracts,
         );
         assert_eq!(unk.verdict, RefinementVerdict::Unknown);
+    }
+
+    #[test]
+    fn proves_clamp_switch_ternary_mul_cast_break_and_post_for_safe() {
+        let src = r#"
+void refined_idioms(size_t len, uint32_t value, int kind, const char *s, size_t n) {
+    char buf[32];
+    char hex_out[64];
+    int tbl[256];
+    int pair[2];
+
+    /* 1. Clamp-in-place inside switch/case */
+    switch (kind) {
+    case 1:
+        if (len > sizeof(buf) - 1) {
+            len = sizeof(buf) - 1;
+        }
+        buf[len] = '\0';
+        break;
+    default:
+        break;
+    }
+
+    /* 2. Positive-constant scaling `i * 2` and `i * 2 + 1` */
+    for (size_t i = 0; i < 32; i++) {
+        hex_out[i * 2] = '0';
+        hex_out[i * 2 + 1] = '1';
+    }
+
+    /* 3. Ternary branch join */
+    pair[kind < 0 ? 0 : 1] = 1;
+
+    /* 4. Unsigned byte cast `(unsigned char)` -> [0, 255] */
+    int v = tbl[(unsigned char) s[0]];
+    (void) v;
+
+    /* 5. Pure loop-exit `break` guard */
+    while (n > 0) {
+        int m = kind;
+        if (m <= 0 || m >= sizeof(buf)) {
+            break;
+        }
+        buf[m] = '\0';
+        n--;
+    }
+
+    /* 6. Post-`for` NUL termination */
+    if (len < sizeof(buf)) {
+        size_t j;
+        for (j = 0; j < len && s[j] != '\0'; j++) {
+            buf[j] = s[j];
+        }
+        buf[j] = '\0';
+    }
+
+    /* 7. While-exit narrowing + scaling */
+    char digits[201];
+    while (value >= 100) {
+        int k = (value % 100) * 2;
+        digits[k] = 'a';
+        digits[k + 1] = 'b';
+        value /= 100;
+    }
+    if (value < 10) {
+        buf[value] = '0';
+    } else {
+        int k2 = value * 2;
+        digits[k2] = 'a';
+        digits[k2 + 1] = 'b';
+    }
+}
+"#;
+        let report = analyze_c_units_array_bounds(&[("refined.c".into(), src.into())]);
+        assert_eq!(
+            report.verdict,
+            RefinementVerdict::Safe,
+            "expected all refined idioms to prove Safe, got: {:?}",
+            report.diagnostics
+        );
+        assert_eq!(report.unsafe_accesses, 0);
+        assert_eq!(report.unknown_accesses, 0);
     }
 }
