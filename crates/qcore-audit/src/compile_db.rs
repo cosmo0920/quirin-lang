@@ -1320,3 +1320,289 @@ pub fn compiler_options(entry: &CompileEntry) -> Result<CompilerOptions, String>
     }
     Ok(options)
 }
+
+fn parse_linemarker(line: &str) -> Option<(usize, String)> {
+    let rest = line.strip_prefix('#')?.trim_start();
+    let rest = rest.strip_prefix("line").map_or(rest, str::trim_start);
+    let num_end = rest.find(|c: char| !c.is_ascii_digit())?;
+    if num_end == 0 {
+        return None;
+    }
+    let line_no: usize = rest[..num_end].parse().ok()?;
+    let after_num = rest[num_end..].trim_start();
+    let after_quote = after_num.strip_prefix('"')?;
+    let mut filename = String::new();
+    let mut chars = after_quote.chars();
+    while let Some(ch) = chars.next() {
+        match ch {
+            '\\' => {
+                if let Some(escaped) = chars.next() {
+                    filename.push(escaped);
+                }
+            }
+            '"' => return Some((line_no, filename)),
+            _ => filename.push(ch),
+        }
+    }
+    None
+}
+
+fn is_main_file_marker(marker_file: &str, main_file: &Path) -> bool {
+    if marker_file == "<stdin>" || marker_file.is_empty() {
+        return true;
+    }
+    let marker_path = Path::new(marker_file);
+    if marker_path == main_file {
+        return true;
+    }
+    if let Some(main_str) = main_file.to_str() {
+        let norm_marker = marker_file.replace('\\', "/");
+        let norm_main = main_str.replace('\\', "/");
+        if norm_marker == norm_main {
+            return true;
+        }
+        if let Some(prefix) = norm_main.strip_suffix(&norm_marker)
+            && prefix.ends_with('/')
+        {
+            return true;
+        }
+        if let Some(prefix) = norm_marker.strip_suffix(&norm_main)
+            && prefix.ends_with('/')
+        {
+            return true;
+        }
+    }
+    false
+}
+
+/// Extract only the main translation unit's preprocessed lines from Clang's
+/// line-marked `-E` output, placing each line at its exact original 1-based
+/// source line number so downstream diagnostics keep original coordinates.
+#[must_use]
+pub fn extract_main_file_from_line_marked(marked: &str, main_file: &Path) -> String {
+    let mut out_lines: Vec<String> = Vec::new();
+    let mut in_main = true;
+    let mut cur_line: usize = 1;
+
+    for raw_line in marked.lines() {
+        if let Some((line_no, file)) = parse_linemarker(raw_line) {
+            in_main = is_main_file_marker(&file, main_file);
+            cur_line = line_no.max(1);
+            continue;
+        }
+        if in_main {
+            while out_lines.len() + 1 < cur_line {
+                out_lines.push(String::new());
+            }
+            if out_lines.len() + 1 == cur_line {
+                out_lines.push(raw_line.to_owned());
+            } else if let Some(slot) = out_lines.get_mut(cur_line - 1)
+                && !raw_line.trim().is_empty()
+            {
+                if !slot.is_empty() {
+                    slot.push(' ');
+                }
+                slot.push_str(raw_line);
+            }
+        }
+        cur_line = cur_line.saturating_add(1);
+    }
+
+    out_lines.join("\n")
+}
+
+fn load_one_c_unit(
+    entry: &CompileEntry,
+    pass_name: &str,
+) -> Result<(String, String, bool), String> {
+    let bytes = std::fs::read(&entry.file).map_err(|err| {
+        format!(
+            "{pass_name}: failed to read `{}`: {err}",
+            entry.file.display()
+        )
+    })?;
+    // Legacy C sources (e.g. Onigmo EUC-JP / Shift-JIS test suites) may contain
+    // non-UTF-8 bytes inside string literals or comments; lossy decoding keeps
+    // all 7-bit ASCII C syntax and line numbers intact.
+    let raw_source = String::from_utf8_lossy(&bytes).into_owned();
+    let unit_path = entry.file.display().to_string();
+
+    if entry.command.trim().is_empty() {
+        return Ok((unit_path, raw_source, false));
+    }
+
+    let opts = compiler_options(entry)
+        .or_else(|_| compiler_options_compatibility(entry))
+        .map_err(|err| {
+            format!(
+                "{pass_name}: failed to parse compile command for `{}`: {err}",
+                entry.file.display()
+            )
+        })?;
+    let unit = qcore_c_gateway::legacy_c::C11TranslationUnit {
+        source: &raw_source,
+        include_paths: opts.include_paths,
+        definitions: opts.definitions,
+        preprocessor_options: opts.preprocessor_options,
+        dialect: opts.dialect,
+        function_scope: LegacyFunctionScope::PreprocessedTranslationUnit,
+        input: opts.input,
+    };
+    let marked = qcore_c_gateway::legacy_c::preprocess_with_line_markers(&unit).map_err(|err| {
+        format!(
+            "{pass_name}: Clang preprocessing failed for `{}`: {err}",
+            entry.file.display()
+        )
+    })?;
+    let preprocessed = extract_main_file_from_line_marked(&marked, &entry.file);
+    Ok((unit_path, preprocessed, true))
+}
+
+/// Load C translation units for post-contract auditors (`parallel-races`,
+/// `array-bounds`). Entries with a compile command (from `compile_commands.json`,
+/// `prepare`, `current`, or `pipeline`) are preprocessed via Clang (`-E`) in
+/// parallel across available cores with original line numbers preserved; raw
+/// `--source-dir` entries (empty command) are read directly.
+pub fn load_c_units_for_audit(
+    entries: &[CompileEntry],
+    pass_name: &str,
+    verbose: bool,
+) -> Result<Vec<(String, String)>, String> {
+    let started = std::time::Instant::now();
+    let worker_count = std::thread::available_parallelism()
+        .map(std::num::NonZeroUsize::get)
+        .unwrap_or(1)
+        .min(entries.len().max(1));
+
+    type LoadedUnitResult = Result<(String, String, bool), String>;
+    let results: Vec<LoadedUnitResult> =
+        if worker_count <= 1 || !entries.iter().any(|e| !e.command.trim().is_empty()) {
+            entries
+                .iter()
+                .map(|entry| load_one_c_unit(entry, pass_name))
+                .collect()
+        } else {
+            let next_idx = std::sync::atomic::AtomicUsize::new(0);
+            let slots: Vec<std::sync::Mutex<Option<LoadedUnitResult>>> = (0..entries.len())
+                .map(|_| std::sync::Mutex::new(None))
+                .collect();
+            std::thread::scope(|scope| {
+                for _ in 0..worker_count {
+                    scope.spawn(|| {
+                        loop {
+                            let idx = next_idx.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                            if idx >= entries.len() {
+                                break;
+                            }
+                            let res = load_one_c_unit(&entries[idx], pass_name);
+                            *slots[idx].lock().unwrap() = Some(res);
+                        }
+                    });
+                }
+            });
+            slots
+                .into_iter()
+                .map(|m| m.into_inner().unwrap().unwrap())
+                .collect()
+        };
+
+    let mut units = Vec::with_capacity(entries.len());
+    let mut preprocessed_count = 0usize;
+    for res in results {
+        let (path, source, was_preprocessed) = res?;
+        if was_preprocessed {
+            preprocessed_count += 1;
+        }
+        units.push((path, source));
+    }
+    if verbose && preprocessed_count > 0 {
+        eprintln!(
+            "[{pass_name}] preprocessed {preprocessed_count}/{} configured C units in {} ms",
+            entries.len(),
+            started.elapsed().as_millis(),
+        );
+    }
+    Ok(units)
+}
+
+#[cfg(test)]
+mod preprocess_tests {
+    use super::*;
+
+    #[test]
+    fn extract_main_file_preserves_original_line_numbers_and_drops_headers() {
+        let marked = concat!(
+            "# 1 \"/proj/src/demo.c\"\n",
+            "# 1 \"/usr/include/stdio.h\" 1 3 4\n",
+            "typedef struct _IO_FILE FILE;\n",
+            "extern int printf(const char *, ...);\n",
+            "# 2 \"/proj/src/demo.c\" 2\n",
+            "\n",
+            "void f(void) {\n",
+            "    char buf[32];\n",
+            "    buf[0] = 0;\n",
+            "}\n",
+        );
+        let out = extract_main_file_from_line_marked(marked, Path::new("/proj/src/demo.c"));
+        let lines: Vec<&str> = out.lines().collect();
+        assert!(!out.contains("_IO_FILE"));
+        assert_eq!(lines.get(2).copied(), Some("void f(void) {"));
+        assert_eq!(lines.get(3).copied(), Some("    char buf[32];"));
+        assert_eq!(lines.get(4).copied(), Some("    buf[0] = 0;"));
+    }
+
+    #[test]
+    fn load_c_units_preprocesses_external_header_macros_for_array_bounds() {
+        let dir = std::env::temp_dir().join(format!(
+            "qcore_preprocess_audit_test_{}_{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("ext_defs.h"), "#define EXT_LEN 32\n").unwrap();
+        let c_file = dir.join("use_ext.c");
+        std::fs::write(
+            &c_file,
+            concat!(
+                "#include \"ext_defs.h\"\n",
+                "void fill(void) {\n",
+                "    unsigned char buf[EXT_LEN];\n",
+                "    for (int i = 0; i < EXT_LEN; i++) {\n",
+                "        buf[i] = 0;\n",
+                "    }\n",
+                "}\n",
+            ),
+        )
+        .unwrap();
+
+        let entry = CompileEntry {
+            directory: dir.clone(),
+            file: c_file.clone(),
+            command: format!(
+                "clang -std=gnu17 -I{} -c {} -o use_ext.o",
+                dir.display(),
+                c_file.display()
+            ),
+        };
+        let units = load_c_units_for_audit(&[entry], "array-bounds", false).unwrap();
+        assert_eq!(units.len(), 1);
+        assert!(
+            units[0].1.contains("buf[32]"),
+            "expected EXT_LEN to expand to 32 in preprocessed source, got:\n{}",
+            units[0].1
+        );
+        let report = qcore_c_gateway::array_bounds::analyze_c_units_array_bounds(&units);
+        assert_eq!(
+            report.verdict,
+            qcore_c_gateway::array_bounds::RefinementVerdict::Safe
+        );
+        assert_eq!(report.safe_accesses, 1);
+        assert_eq!(report.unknown_accesses, 0);
+        assert_eq!(report.unsafe_accesses, 0);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

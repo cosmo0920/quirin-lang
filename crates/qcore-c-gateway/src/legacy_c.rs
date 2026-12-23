@@ -39,7 +39,7 @@ pub mod guard_correlation;
 
 pub use enumeration::{
     EnumerationRefusal, SourceDefinitionInventory, UnanalyzableDefinition, UnanalyzableForm,
-    enumerate_source_definitions,
+    enumerate_source_definitions, preprocess_with_line_markers,
 };
 
 #[path = "legacy_location.rs"]

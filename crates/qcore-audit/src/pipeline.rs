@@ -1,0 +1,1013 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! Manifest-driven audit pipeline (`quirin-audit pipeline`) chaining normal
+//! contract verification (`current`), parallel-race auditing (`parallel-races`),
+//! and array-bounds refinement (`array-bounds`) with fail-closed four-value
+//! verdict composition (`Safe < Pending < Unknown < Unsafe`, spec §L21.2).
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+use std::time::Instant;
+
+use qcore_c_gateway::array_bounds::RefinementVerdict;
+use qcore_c_gateway::parallel_race::{ParallelVerdict, UnsafeSeverity};
+use qcore_contract::array_bounds_contract::{
+    ArrayBoundsContractTable, load_array_bounds_contracts, load_array_bounds_provider_dir,
+    load_default_bounds_providers,
+};
+use qcore_contract::parallel_contract::{
+    ParallelContractTable, builtin_parallel_contracts, load_parallel_contracts,
+    load_parallel_providers,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+use crate::compile_db::{CompileEntry, compile_entries};
+
+/// Usage string for `quirin-audit pipeline`.
+pub const USAGE: &str = "quirin-audit pipeline <MANIFEST.toml|MANIFEST.json> [--stage contracts|parallel-races|array-bounds]... [--output REPORT.json] [--verbose]";
+
+/// Supported pipeline manifest schema identifier.
+pub const SCHEMA_V1: &str = "quirin-audit-pipeline-v1";
+
+/// Four-value verdict lattice (`Safe < Pending < Unknown < Unsafe`, §L21.2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum PipelineVerdict {
+    Safe,
+    Pending,
+    Unknown,
+    Unsafe,
+}
+
+impl PipelineVerdict {
+    /// Fail-closed lattice join (`Safe < Pending < Unknown < Unsafe`).
+    #[must_use]
+    pub const fn join(self, other: Self) -> Self {
+        match (self, other) {
+            (Self::Unsafe, _) | (_, Self::Unsafe) => Self::Unsafe,
+            (Self::Unknown, _) | (_, Self::Unknown) => Self::Unknown,
+            (Self::Pending, _) | (_, Self::Pending) => Self::Pending,
+            (Self::Safe, Self::Safe) => Self::Safe,
+        }
+    }
+
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Safe => "Safe",
+            Self::Pending => "Pending",
+            Self::Unknown => "Unknown",
+            Self::Unsafe => "Unsafe",
+        }
+    }
+}
+
+impl From<ParallelVerdict> for PipelineVerdict {
+    fn from(v: ParallelVerdict) -> Self {
+        match v {
+            ParallelVerdict::Safe => Self::Safe,
+            ParallelVerdict::Unknown => Self::Unknown,
+            ParallelVerdict::Unsafe => Self::Unsafe,
+        }
+    }
+}
+
+impl From<RefinementVerdict> for PipelineVerdict {
+    fn from(v: RefinementVerdict) -> Self {
+        match v {
+            RefinementVerdict::Safe => Self::Safe,
+            RefinementVerdict::Unknown => Self::Unknown,
+            RefinementVerdict::Unsafe => Self::Unsafe,
+        }
+    }
+}
+
+const fn default_true() -> bool {
+    true
+}
+
+/// Top-level pipeline manifest (TOML or JSON).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PipelineManifest {
+    pub schema: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compile_database: Option<PathBuf>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub source_dirs: Vec<PathBuf>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output: Option<PathBuf>,
+    #[serde(default)]
+    pub fail_fast: bool,
+    pub stages: PipelineStages,
+}
+
+/// Ordered stages of a pipeline manifest.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PipelineStages {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contracts: Option<ContractsStageConfig>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parallel_races: Option<ParallelRacesStageConfig>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub array_bounds: Option<ArrayBoundsStageConfig>,
+}
+
+/// Configuration for Stage 1: normal contract audit (`quirin-audit current`).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ContractsStageConfig {
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub config: Option<PathBuf>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub args: Vec<String>,
+}
+
+/// Configuration for Stage 2: parallel-races & async-signal-safety audit.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ParallelRacesStageConfig {
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compile_database: Option<PathBuf>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub source_dirs: Vec<PathBuf>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub providers: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub contracts: Vec<PathBuf>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fail_on_severity: Option<String>,
+    #[serde(default = "default_true")]
+    pub use_default_providers: bool,
+}
+
+/// Configuration for Stage 3: array-bounds refinement audit.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ArrayBoundsStageConfig {
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compile_database: Option<PathBuf>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub source_dirs: Vec<PathBuf>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub providers: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub contracts: Vec<PathBuf>,
+    #[serde(default)]
+    pub show_unknown: bool,
+    #[serde(default = "default_true")]
+    pub use_default_providers: bool,
+}
+
+/// Outcome of a single executed pipeline stage.
+#[derive(Clone, Debug, Serialize)]
+pub struct StageOutcome {
+    pub stage: String,
+    pub verdict: PipelineVerdict,
+    pub blocking: bool,
+    pub elapsed_ms: u128,
+    pub summary: String,
+    pub metrics: Value,
+}
+
+/// Complete composed pipeline report.
+#[derive(Clone, Debug, Serialize)]
+pub struct PipelineReport {
+    pub schema: String,
+    pub name: String,
+    pub manifest: String,
+    pub verdict: PipelineVerdict,
+    pub blocking: bool,
+    pub elapsed_ms: u128,
+    pub stages: Vec<StageOutcome>,
+}
+
+/// Serialize a [`PipelineManifest`] as pretty TOML.
+pub fn format_manifest_toml(manifest: &PipelineManifest) -> Result<String, String> {
+    toml::to_string_pretty(manifest)
+        .map_err(|err| format!("pipeline: failed to serialize manifest as TOML: {err}"))
+}
+
+/// Load a [`PipelineManifest`] from a `.toml` or `.json` file.
+pub fn load_manifest(path: &Path) -> Result<PipelineManifest, String> {
+    let raw = fs::read_to_string(path)
+        .map_err(|err| format!("pipeline: failed to read `{}`: {err}", path.display()))?;
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(str::to_ascii_lowercase);
+    let manifest: PipelineManifest = match ext.as_deref() {
+        Some("json") => serde_json::from_str(&raw)
+            .map_err(|err| format!("pipeline: invalid JSON in `{}`: {err}", path.display()))?,
+        Some("toml") => toml::from_str(&raw)
+            .map_err(|err| format!("pipeline: invalid TOML in `{}`: {err}", path.display()))?,
+        _ => serde_json::from_str(&raw)
+            .or_else(|_| toml::from_str(&raw))
+            .map_err(|err| {
+                format!(
+                    "pipeline: failed to parse `{}` as JSON or TOML: {err}",
+                    path.display()
+                )
+            })?,
+    };
+    if manifest.schema != SCHEMA_V1 {
+        return Err(format!(
+            "pipeline: unsupported schema `{}` in `{}` (expected `{SCHEMA_V1}`)",
+            manifest.schema,
+            path.display()
+        ));
+    }
+    Ok(manifest)
+}
+
+fn anchor_path(base_dir: &Path, p: &Path) -> PathBuf {
+    if p.is_absolute() {
+        p.to_path_buf()
+    } else {
+        base_dir.join(p)
+    }
+}
+
+fn anchor_provider_spec(base_dir: &Path, spec: &str) -> String {
+    let candidate = Path::new(spec);
+    if candidate.is_absolute() {
+        return spec.to_owned();
+    }
+    let anchored = base_dir.join(candidate);
+    if anchored.exists() {
+        return anchored.display().to_string();
+    }
+    spec.to_owned()
+}
+
+fn collect_c_files_recursive(
+    dir: &Path,
+    verbose: bool,
+    out: &mut Vec<PathBuf>,
+) -> Result<(), String> {
+    let entries = fs::read_dir(dir)
+        .map_err(|err| format!("pipeline: failed to read `{}`: {err}", dir.display()))?;
+    for entry in entries {
+        let entry = entry.map_err(|err| format!("pipeline: dir entry error: {err}"))?;
+        let path = entry.path();
+        let file_type = entry
+            .file_type()
+            .map_err(|err| format!("pipeline: file type error for `{}`: {err}", path.display()))?;
+        if file_type.is_symlink() {
+            if path.is_file() && path.extension().and_then(|e| e.to_str()) == Some("c") {
+                out.push(path);
+            } else if verbose && path.extension().and_then(|e| e.to_str()) == Some("c") {
+                eprintln!("[pipeline] skipping broken symlink `{}`", path.display());
+            }
+            continue;
+        }
+        if file_type.is_dir() {
+            if path.file_name().and_then(|n| n.to_str()) == Some(".git") {
+                continue;
+            }
+            collect_c_files_recursive(&path, verbose, out)?;
+        } else if file_type.is_file() && path.extension().and_then(|e| e.to_str()) == Some("c") {
+            out.push(path);
+        }
+    }
+    Ok(())
+}
+
+fn resolve_c_entries(
+    base_dir: &Path,
+    stage_db: Option<&Path>,
+    shared_db: Option<&Path>,
+    stage_dirs: &[PathBuf],
+    shared_dirs: &[PathBuf],
+    stage_name: &str,
+    verbose: bool,
+) -> Result<Vec<CompileEntry>, String> {
+    let db = stage_db.or(shared_db);
+    let dirs = if stage_dirs.is_empty() {
+        shared_dirs
+    } else {
+        stage_dirs
+    };
+    if db.is_none() && dirs.is_empty() {
+        return Err(format!(
+            "pipeline stage `{stage_name}` requires `compile_database` or `source_dirs` (either in the stage or at top level)"
+        ));
+    }
+
+    let mut entries = Vec::new();
+    let mut seen = BTreeSet::new();
+
+    if let Some(db_path) = db {
+        let anchored = anchor_path(base_dir, db_path);
+        let db_text = fs::read_to_string(&anchored).map_err(|err| {
+            format!(
+                "pipeline stage `{stage_name}`: failed to read compile database `{}`: {err}",
+                anchored.display()
+            )
+        })?;
+        let loaded = compile_entries(&db_text)?;
+        for entry in loaded {
+            if entry.file.extension().and_then(|e| e.to_str()) == Some("c")
+                && seen.insert(entry.file.clone())
+            {
+                entries.push(entry);
+            }
+        }
+    }
+
+    for dir in dirs {
+        let anchored = anchor_path(base_dir, dir);
+        let mut files = Vec::new();
+        collect_c_files_recursive(&anchored, verbose, &mut files)?;
+        files.sort();
+        for file in files {
+            if seen.insert(file.clone()) {
+                entries.push(CompileEntry {
+                    directory: anchored.clone(),
+                    file,
+                    command: String::new(),
+                });
+            }
+        }
+    }
+
+    if entries.is_empty() {
+        return Err(format!(
+            "pipeline stage `{stage_name}` found no `.c` translation units to audit"
+        ));
+    }
+    Ok(entries)
+}
+
+fn run_contracts_stage(
+    base_dir: &Path,
+    cfg: &ContractsStageConfig,
+    verbose: bool,
+) -> Result<StageOutcome, String> {
+    let started = Instant::now();
+    let mut cli_args = Vec::new();
+    if let Some(config_path) = &cfg.config {
+        let anchored = anchor_path(base_dir, config_path);
+        cli_args.push("--config".to_owned());
+        cli_args.push(anchored.display().to_string());
+    }
+    cli_args.extend(cfg.args.iter().cloned());
+    if verbose && !cli_args.iter().any(|a| a == "--verbose") {
+        cli_args.push("--verbose".to_owned());
+    }
+    if cli_args.is_empty() {
+        return Err(
+            "pipeline stage `contracts` requires `config` or `args` for `quirin-audit current`"
+                .to_owned(),
+        );
+    }
+
+    let code = crate::current_cli::main(cli_args);
+    let elapsed_ms = started.elapsed().as_millis();
+    let passed = code == ExitCode::SUCCESS;
+    let verdict = if passed {
+        PipelineVerdict::Safe
+    } else {
+        PipelineVerdict::Unsafe
+    };
+    Ok(StageOutcome {
+        stage: "contracts".to_owned(),
+        verdict,
+        blocking: !passed,
+        elapsed_ms,
+        summary: format!(
+            "contracts: verdict={} exit={} ({elapsed_ms} ms)",
+            verdict.as_str(),
+            if passed { "ok" } else { "failed" }
+        ),
+        metrics: json!({
+            "exit_ok": passed,
+        }),
+    })
+}
+
+fn run_parallel_races_stage(
+    base_dir: &Path,
+    manifest: &PipelineManifest,
+    cfg: &ParallelRacesStageConfig,
+    verbose: bool,
+) -> Result<StageOutcome, String> {
+    let started = Instant::now();
+    let threshold = match &cfg.fail_on_severity {
+        Some(raw) => UnsafeSeverity::parse_cli(raw)?,
+        None => UnsafeSeverity::Low,
+    };
+    let entries = resolve_c_entries(
+        base_dir,
+        cfg.compile_database.as_deref(),
+        manifest.compile_database.as_deref(),
+        &cfg.source_dirs,
+        &manifest.source_dirs,
+        "parallel-races",
+        verbose,
+    )?;
+
+    let mut table = if !cfg.providers.is_empty() {
+        let anchored: Vec<String> = cfg
+            .providers
+            .iter()
+            .map(|p| anchor_provider_spec(base_dir, p))
+            .collect();
+        load_parallel_providers(&anchored)?
+    } else if cfg.use_default_providers {
+        builtin_parallel_contracts()?
+    } else {
+        ParallelContractTable::default()
+    };
+
+    if !cfg.contracts.is_empty() {
+        let mut extra_sources = BTreeMap::new();
+        for path in &cfg.contracts {
+            let anchored = anchor_path(base_dir, path);
+            let text = fs::read_to_string(&anchored).map_err(|err| {
+                format!(
+                    "pipeline stage `parallel-races`: failed to read contract `{}`: {err}",
+                    anchored.display()
+                )
+            })?;
+            extra_sources.insert(anchored.display().to_string(), text);
+        }
+        let extra = load_parallel_contracts(&extra_sources)?;
+        table.extend(extra)?;
+    }
+
+    let report = crate::parallel_race_pass::run_for_entries(&entries, &table, verbose)?;
+    let elapsed_ms = started.elapsed().as_millis();
+    let counts = report.severity_breakdown();
+    let blocking_unsafe = crate::parallel_race_pass::blocking_unsafe_count(&report, threshold);
+    let verdict = PipelineVerdict::from(report.verdict);
+
+    Ok(StageOutcome {
+        stage: "parallel-races".to_owned(),
+        verdict,
+        blocking: blocking_unsafe > 0,
+        elapsed_ms,
+        summary: format!(
+            "parallel-races: verdict={} workers={} checked_functions={} unsafe={} (blocking={}) unknown={} ({elapsed_ms} ms)",
+            verdict.as_str(),
+            report.worker_entries.len(),
+            report.checked_functions,
+            counts.total_unsafe,
+            blocking_unsafe,
+            counts.unknown,
+        ),
+        metrics: json!({
+            "workers": report.worker_entries.len(),
+            "checked_functions": report.checked_functions,
+            "diagnostics": report.diagnostics.len(),
+            "unsafe": counts.total_unsafe,
+            "blocking_unsafe": blocking_unsafe,
+            "fail_on_severity": threshold.as_str(),
+            "critical": counts.critical,
+            "high": counts.high,
+            "medium": counts.medium,
+            "low": counts.low,
+            "unclassified": counts.unclassified,
+            "unknown": counts.unknown,
+        }),
+    })
+}
+
+fn run_array_bounds_stage(
+    base_dir: &Path,
+    manifest: &PipelineManifest,
+    cfg: &ArrayBoundsStageConfig,
+    verbose: bool,
+) -> Result<StageOutcome, String> {
+    let started = Instant::now();
+    let entries = resolve_c_entries(
+        base_dir,
+        cfg.compile_database.as_deref(),
+        manifest.compile_database.as_deref(),
+        &cfg.source_dirs,
+        &manifest.source_dirs,
+        "array-bounds",
+        verbose,
+    )?;
+
+    let mut table = if !cfg.providers.is_empty() {
+        let mut combined = ArrayBoundsContractTable::default();
+        for spec in &cfg.providers {
+            let anchored = anchor_provider_spec(base_dir, spec);
+            let extra = load_array_bounds_provider_dir(Path::new(&anchored))?;
+            combined.extend(extra)?;
+        }
+        combined
+    } else if cfg.use_default_providers {
+        load_default_bounds_providers()?
+    } else {
+        ArrayBoundsContractTable::default()
+    };
+
+    if !cfg.contracts.is_empty() {
+        let mut extra_sources = BTreeMap::new();
+        for path in &cfg.contracts {
+            let anchored = anchor_path(base_dir, path);
+            let text = fs::read_to_string(&anchored).map_err(|err| {
+                format!(
+                    "pipeline stage `array-bounds`: failed to read contract `{}`: {err}",
+                    anchored.display()
+                )
+            })?;
+            extra_sources.insert(anchored.display().to_string(), text);
+        }
+        let extra = load_array_bounds_contracts(&extra_sources)?;
+        table.extend(extra)?;
+    }
+
+    let report =
+        crate::array_bounds_pass::run_for_entries(&entries, &table, cfg.show_unknown, verbose)?;
+    let elapsed_ms = started.elapsed().as_millis();
+    let verdict = PipelineVerdict::from(report.verdict);
+
+    Ok(StageOutcome {
+        stage: "array-bounds".to_owned(),
+        verdict,
+        blocking: report.unsafe_accesses > 0,
+        elapsed_ms,
+        summary: format!(
+            "array-bounds: verdict={} functions={} arrays={} accesses={} Safe={} Unknown={} Unsafe={} ({elapsed_ms} ms)",
+            verdict.as_str(),
+            report.checked_functions,
+            report.checked_arrays,
+            report.checked_accesses,
+            report.safe_accesses,
+            report.unknown_accesses,
+            report.unsafe_accesses,
+        ),
+        metrics: json!({
+            "checked_functions": report.checked_functions,
+            "checked_arrays": report.checked_arrays,
+            "checked_accesses": report.checked_accesses,
+            "safe": report.safe_accesses,
+            "unknown": report.unknown_accesses,
+            "unsafe": report.unsafe_accesses,
+        }),
+    })
+}
+
+/// Execute a loaded pipeline manifest and return its composed [`PipelineReport`].
+pub fn run_pipeline(
+    manifest_path: &Path,
+    manifest: &PipelineManifest,
+    stage_filter: &BTreeSet<String>,
+    verbose: bool,
+) -> Result<PipelineReport, String> {
+    let started = Instant::now();
+    let base_dir = manifest_path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+
+    let want = |name: &str| stage_filter.is_empty() || stage_filter.contains(name);
+
+    let mut outcomes = Vec::new();
+    let mut composed_verdict = PipelineVerdict::Safe;
+    let mut any_blocking = false;
+
+    // Stage 1: Normal contract audit (`contracts`).
+    if want("contracts")
+        && let Some(cfg) = &manifest.stages.contracts
+        && cfg.enabled
+    {
+        let outcome = run_contracts_stage(base_dir, cfg, verbose)?;
+        composed_verdict = composed_verdict.join(outcome.verdict);
+        any_blocking |= outcome.blocking;
+        let stop = manifest.fail_fast && outcome.blocking;
+        outcomes.push(outcome);
+        if stop {
+            return Ok(build_report(
+                manifest_path,
+                manifest,
+                composed_verdict,
+                any_blocking,
+                started.elapsed().as_millis(),
+                outcomes,
+            ));
+        }
+    }
+
+    // Stage 2: Parallel-races & async-signal-safety audit (`parallel-races`).
+    if want("parallel-races")
+        && let Some(cfg) = &manifest.stages.parallel_races
+        && cfg.enabled
+    {
+        let outcome = run_parallel_races_stage(base_dir, manifest, cfg, verbose)?;
+        composed_verdict = composed_verdict.join(outcome.verdict);
+        any_blocking |= outcome.blocking;
+        let stop = manifest.fail_fast && outcome.blocking;
+        outcomes.push(outcome);
+        if stop {
+            return Ok(build_report(
+                manifest_path,
+                manifest,
+                composed_verdict,
+                any_blocking,
+                started.elapsed().as_millis(),
+                outcomes,
+            ));
+        }
+    }
+
+    // Stage 3: Array-bounds refinement audit (`array-bounds`).
+    if want("array-bounds")
+        && let Some(cfg) = &manifest.stages.array_bounds
+        && cfg.enabled
+    {
+        let outcome = run_array_bounds_stage(base_dir, manifest, cfg, verbose)?;
+        composed_verdict = composed_verdict.join(outcome.verdict);
+        any_blocking |= outcome.blocking;
+        outcomes.push(outcome);
+    }
+
+    // Fail-closed: refusing to emit `Safe` when zero stages ran.
+    if outcomes.is_empty() {
+        return Err(
+            "pipeline: no enabled stages matched (enable at least one stage in the manifest)"
+                .to_owned(),
+        );
+    }
+
+    Ok(build_report(
+        manifest_path,
+        manifest,
+        composed_verdict,
+        any_blocking,
+        started.elapsed().as_millis(),
+        outcomes,
+    ))
+}
+
+fn build_report(
+    manifest_path: &Path,
+    manifest: &PipelineManifest,
+    verdict: PipelineVerdict,
+    blocking: bool,
+    elapsed_ms: u128,
+    stages: Vec<StageOutcome>,
+) -> PipelineReport {
+    let name = manifest.name.clone().unwrap_or_else(|| {
+        manifest_path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("pipeline")
+            .to_owned()
+    });
+    PipelineReport {
+        schema: SCHEMA_V1.to_owned(),
+        name,
+        manifest: manifest_path.display().to_string(),
+        verdict,
+        blocking,
+        elapsed_ms,
+        stages,
+    }
+}
+
+/// Format a concise multi-stage pipeline summary.
+#[must_use]
+pub fn format_pipeline_summary(report: &PipelineReport) -> String {
+    use std::fmt::Write;
+    let mut out = String::new();
+    let _ = writeln!(
+        out,
+        "pipeline `{}`: verdict={} blocking={} stages={} elapsed={} ms",
+        report.name,
+        report.verdict.as_str(),
+        report.blocking,
+        report.stages.len(),
+        report.elapsed_ms,
+    );
+    for stage in &report.stages {
+        let _ = writeln!(
+            out,
+            "  - {} [verdict={} blocking={}] {}",
+            stage.stage,
+            stage.verdict.as_str(),
+            stage.blocking,
+            stage.summary,
+        );
+    }
+    out
+}
+
+/// Standalone `quirin-audit pipeline` CLI entry point.
+pub fn main(arguments: Vec<String>) -> ExitCode {
+    let mut manifest_path: Option<PathBuf> = None;
+    let mut stage_filter: BTreeSet<String> = BTreeSet::new();
+    let mut output_override: Option<PathBuf> = None;
+    let mut verbose = false;
+
+    let mut i = 0;
+    while i < arguments.len() {
+        match arguments[i].as_str() {
+            "--stage" => {
+                let Some(name) = arguments.get(i + 1) else {
+                    eprintln!("pipeline: --stage requires a stage name");
+                    eprintln!("usage: {USAGE}");
+                    return ExitCode::FAILURE;
+                };
+                if !matches!(
+                    name.as_str(),
+                    "contracts" | "parallel-races" | "array-bounds"
+                ) {
+                    eprintln!(
+                        "pipeline: unknown stage `{name}` (expected `contracts`, `parallel-races`, or `array-bounds`)"
+                    );
+                    return ExitCode::FAILURE;
+                }
+                stage_filter.insert(name.clone());
+                i += 2;
+            }
+            "--output" => {
+                let Some(path) = arguments.get(i + 1) else {
+                    eprintln!("pipeline: --output requires a file path");
+                    eprintln!("usage: {USAGE}");
+                    return ExitCode::FAILURE;
+                };
+                output_override = Some(PathBuf::from(path));
+                i += 2;
+            }
+            "--verbose" => {
+                verbose = true;
+                i += 1;
+            }
+            "--help" | "-h" => {
+                println!("usage: {USAGE}");
+                return ExitCode::SUCCESS;
+            }
+            other if other.starts_with('-') => {
+                eprintln!("pipeline: unknown option `{other}`");
+                eprintln!("usage: {USAGE}");
+                return ExitCode::FAILURE;
+            }
+            other => {
+                if manifest_path.is_some() {
+                    eprintln!("pipeline: unexpected extra argument `{other}`");
+                    eprintln!("usage: {USAGE}");
+                    return ExitCode::FAILURE;
+                }
+                manifest_path = Some(PathBuf::from(other));
+                i += 1;
+            }
+        }
+    }
+
+    let Some(manifest_path) = manifest_path else {
+        eprintln!("pipeline: missing manifest path");
+        eprintln!("usage: {USAGE}");
+        return ExitCode::FAILURE;
+    };
+
+    let manifest = match load_manifest(&manifest_path) {
+        Ok(m) => m,
+        Err(err) => {
+            eprintln!("{err}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    let report = match run_pipeline(&manifest_path, &manifest, &stage_filter, verbose) {
+        Ok(r) => r,
+        Err(err) => {
+            eprintln!("{err}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    print!("{}", format_pipeline_summary(&report));
+
+    let base_dir = manifest_path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let output_path =
+        output_override.or_else(|| manifest.output.as_deref().map(|p| anchor_path(base_dir, p)));
+    if let Some(out_path) = output_path {
+        if let Some(parent) = out_path.parent()
+            && !parent.as_os_str().is_empty()
+            && let Err(err) = fs::create_dir_all(parent)
+        {
+            eprintln!(
+                "pipeline: failed to create output dir `{}`: {err}",
+                parent.display()
+            );
+            return ExitCode::FAILURE;
+        }
+        match serde_json::to_string_pretty(&report) {
+            Ok(json_text) => {
+                if let Err(err) = fs::write(&out_path, format!("{json_text}\n")) {
+                    eprintln!(
+                        "pipeline: failed to write report `{}`: {err}",
+                        out_path.display()
+                    );
+                    return ExitCode::FAILURE;
+                }
+            }
+            Err(err) => {
+                eprintln!("pipeline: failed to serialize report: {err}");
+                return ExitCode::FAILURE;
+            }
+        }
+    }
+
+    if report.blocking {
+        ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_dir(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "qcore_pipeline_{tag}_{}_{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn verdict_join_follows_four_value_lattice() {
+        assert_eq!(
+            PipelineVerdict::Safe.join(PipelineVerdict::Safe),
+            PipelineVerdict::Safe
+        );
+        assert_eq!(
+            PipelineVerdict::Safe.join(PipelineVerdict::Pending),
+            PipelineVerdict::Pending
+        );
+        assert_eq!(
+            PipelineVerdict::Pending.join(PipelineVerdict::Unknown),
+            PipelineVerdict::Unknown
+        );
+        assert_eq!(
+            PipelineVerdict::Unknown.join(PipelineVerdict::Unsafe),
+            PipelineVerdict::Unsafe
+        );
+        assert_eq!(
+            PipelineVerdict::Unsafe.join(PipelineVerdict::Safe),
+            PipelineVerdict::Unsafe
+        );
+    }
+
+    #[test]
+    fn rejects_unknown_schema_and_unknown_fields_fail_closed() {
+        let dir = temp_dir("bad_schema");
+        let bad_schema = dir.join("bad.toml");
+        fs::write(
+            &bad_schema,
+            r#"
+schema = "quirin-audit-pipeline-v99"
+[stages]
+"#,
+        )
+        .unwrap();
+        assert!(load_manifest(&bad_schema).is_err());
+
+        let bad_field = dir.join("typo.json");
+        fs::write(
+            &bad_field,
+            r#"{"schema":"quirin-audit-pipeline-v1","unknown_key":1,"stages":{}}"#,
+        )
+        .unwrap();
+        assert!(load_manifest(&bad_field).is_err());
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn runs_toml_pipeline_with_parallel_races_and_array_bounds_and_writes_json_report() {
+        let dir = temp_dir("ok_run");
+        let src_dir = dir.join("src");
+        fs::create_dir_all(&src_dir).unwrap();
+        fs::write(
+            src_dir.join("clean.c"),
+            r#"
+void bounded_fill(void) {
+    int arr[8];
+    for (int i = 0; i < 8; i++) {
+        arr[i] = i;
+    }
+}
+"#,
+        )
+        .unwrap();
+
+        let manifest_path = dir.join("pipeline.toml");
+        fs::write(
+            &manifest_path,
+            r#"
+schema = "quirin-audit-pipeline-v1"
+name = "unit-safe-pipeline"
+source_dirs = ["src"]
+output = "out/report.json"
+
+[stages.parallel_races]
+enabled = true
+use_default_providers = false
+
+[stages.array_bounds]
+enabled = true
+use_default_providers = false
+"#,
+        )
+        .unwrap();
+
+        let code = main(vec![manifest_path.display().to_string()]);
+        assert_eq!(code, ExitCode::SUCCESS);
+
+        let report_raw = fs::read_to_string(dir.join("out/report.json")).unwrap();
+        let report_json: Value = serde_json::from_str(&report_raw).unwrap();
+        assert_eq!(report_json["schema"], SCHEMA_V1);
+        assert_eq!(report_json["verdict"], "Safe");
+        assert_eq!(report_json["blocking"], false);
+        assert_eq!(report_json["stages"].as_array().unwrap().len(), 2);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn unsafe_array_bounds_composes_unsafe_and_blocks_pipeline() {
+        let dir = temp_dir("unsafe_run");
+        let src_dir = dir.join("src");
+        fs::create_dir_all(&src_dir).unwrap();
+        fs::write(
+            src_dir.join("oob.c"),
+            r#"
+void oob(void) {
+    char buf[4];
+    buf[4] = '\0';
+}
+"#,
+        )
+        .unwrap();
+
+        let manifest_path = dir.join("pipeline.json");
+        fs::write(
+            &manifest_path,
+            r#"{
+  "schema": "quirin-audit-pipeline-v1",
+  "name": "unit-unsafe-pipeline",
+  "source_dirs": ["src"],
+  "stages": {
+    "parallel_races": { "enabled": true, "use_default_providers": false },
+    "array_bounds": { "enabled": true, "use_default_providers": false }
+  }
+}"#,
+        )
+        .unwrap();
+
+        let manifest = load_manifest(&manifest_path).unwrap();
+        let report = run_pipeline(&manifest_path, &manifest, &BTreeSet::new(), false).unwrap();
+        assert_eq!(report.verdict, PipelineVerdict::Unsafe);
+        assert!(report.blocking);
+        assert_eq!(report.stages.len(), 2);
+        assert_eq!(report.stages[0].verdict, PipelineVerdict::Safe);
+        assert_eq!(report.stages[1].verdict, PipelineVerdict::Unsafe);
+
+        // Stage filtering: running only parallel-races produces only 1 stage.
+        let only_parallel = BTreeSet::from(["parallel-races".to_owned()]);
+        let filtered = run_pipeline(&manifest_path, &manifest, &only_parallel, false).unwrap();
+        assert_eq!(filtered.stages.len(), 1);
+        assert_eq!(filtered.verdict, PipelineVerdict::Safe);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+}

@@ -81,7 +81,8 @@ use crate::prepare_json::PyJson;
 /// Usage text of `quirin-audit prepare`.
 pub const USAGE: &str = "usage: quirin-audit prepare [--fluent-bit DIR] [--revision REV] \
 [--output DIR] [--clang PATH] [--clangxx PATH] [--cmake PATH] [--repository DIR] \
-[--build-jobs N] [--link] [--verbose] [--run [--jobs N] [--no-function-linker] [--clear-cache] [--fluent-bit-core | --fb-core | --fluent-bit-windows-core | --fb-windows-core | --fluent-bit-plugin | --fb-plugin | --fb-input-plugin | --fb-output-plugin | --fb-filter-plugin | --fb-other-plugin | --fb-windows-plugin] [-- CURRENT-ARGUMENTS...]]
+[--build-jobs N] [--link] [--verbose] [--pipeline] [--parallel-races] [--parallel-provider NAME_OR_DIR ...] [--array-bounds] [--bounds-provider DIR ...] [--fail-on-severity low|medium|high|critical] [--run [--jobs N] [--no-function-linker] [--clear-cache] [--fluent-bit-core | --fb-core | --fluent-bit-windows-core | --fb-windows-core | --fluent-bit-plugin | --fb-plugin | --fb-input-plugin | --fb-output-plugin | --fb-filter-plugin | --fb-other-plugin | --fb-windows-plugin] [-- CURRENT-ARGUMENTS...]]
+       quirin-audit prepare pipeline <MANIFEST.toml|MANIFEST.json> [--stage contracts|parallel-races|array-bounds]... [--output REPORT.json] [--verbose]
        quirin-audit prepare clang-build [--fluent-bit DIR] [--revision REV] [--output DIR] \
 [--clang PATH] [--clangxx PATH] [--cmake PATH] [--repository DIR] [--build-jobs N] [--link] [--verbose]
        quirin-audit prepare monkey --fluent-bit DIR [--output DIR] [--clang PATH] \
@@ -256,9 +257,11 @@ struct Options {
     preset: Option<CheckerPreset>,
     contract_scan_mode: Option<crate::contract_revision::ContractScanMode>,
     parallel_races: bool,
+    parallel_providers: Vec<String>,
     fail_on_severity: Option<qcore_c_gateway::parallel_race::UnsafeSeverity>,
     array_bounds: bool,
     bounds_providers: Vec<String>,
+    pipeline: bool,
 }
 
 impl Options {
@@ -348,10 +351,23 @@ fn parse(arguments: &[String]) -> Result<(Step, Options), String> {
             index += 1;
             continue;
         }
+        if flag == "--pipeline" {
+            if step != Step::All {
+                return Err(format!(
+                    "--pipeline applies to `prepare` / `prepare --run`\n{USAGE}"
+                ));
+            }
+            if options.pipeline {
+                return Err("--pipeline is given twice".into());
+            }
+            options.pipeline = true;
+            index += 1;
+            continue;
+        }
         if flag == "--parallel-races" {
             if step != Step::All {
                 return Err(format!(
-                    "--parallel-races applies to `prepare --run`\n{USAGE}"
+                    "--parallel-races applies to `prepare --run` or `prepare --pipeline`\n{USAGE}"
                 ));
             }
             if options.parallel_races {
@@ -361,10 +377,23 @@ fn parse(arguments: &[String]) -> Result<(Step, Options), String> {
             index += 1;
             continue;
         }
+        if flag == "--parallel-provider" {
+            if step != Step::All {
+                return Err(format!(
+                    "--parallel-provider applies to `prepare --pipeline`\n{USAGE}"
+                ));
+            }
+            let spec = rest
+                .get(index + 1)
+                .ok_or("--parallel-provider requires a provider name or directory")?;
+            options.parallel_providers.push(spec.clone());
+            index += 2;
+            continue;
+        }
         if flag == "--array-bounds" {
             if step != Step::All {
                 return Err(format!(
-                    "--array-bounds applies to `prepare --run`\n{USAGE}"
+                    "--array-bounds applies to `prepare --run` or `prepare --pipeline`\n{USAGE}"
                 ));
             }
             if options.array_bounds {
@@ -377,10 +406,10 @@ fn parse(arguments: &[String]) -> Result<(Step, Options), String> {
         if flag == "--bounds-provider" {
             if step != Step::All {
                 return Err(format!(
-                    "--bounds-provider applies to `prepare --run`\n{USAGE}"
+                    "--bounds-provider applies to `prepare --run` or `prepare --pipeline`\n{USAGE}"
                 ));
             }
-            let dir = arguments
+            let dir = rest
                 .get(index + 1)
                 .ok_or("--bounds-provider requires a directory")?;
             options.bounds_providers.push(dir.clone());
@@ -390,13 +419,13 @@ fn parse(arguments: &[String]) -> Result<(Step, Options), String> {
         if flag == "--fail-on-severity" {
             if step != Step::All {
                 return Err(format!(
-                    "--fail-on-severity applies to `prepare --run`\n{USAGE}"
+                    "--fail-on-severity applies to `prepare --run` or `prepare --pipeline`\n{USAGE}"
                 ));
             }
             if options.fail_on_severity.is_some() {
                 return Err("--fail-on-severity is given twice".into());
             }
-            let raw = arguments
+            let raw = rest
                 .get(index + 1)
                 .ok_or("--fail-on-severity requires a level (low|medium|high|critical)")?;
             options.fail_on_severity = Some(
@@ -491,14 +520,28 @@ fn parse(arguments: &[String]) -> Result<(Step, Options), String> {
     if options.no_function_linker && !options.run {
         return Err("--no-function-linker controls the chained audit; it needs --run".into());
     }
-    if options.parallel_races && !options.run {
-        return Err("--parallel-races controls the chained audit; it needs --run".into());
+    if options.parallel_races && !options.run && !options.pipeline {
+        return Err(
+            "--parallel-races controls the chained audit or pipeline; it needs --run or --pipeline"
+                .into(),
+        );
     }
-    if options.array_bounds && !options.run {
-        return Err("--array-bounds controls the chained audit; it needs --run".into());
+    if !options.parallel_providers.is_empty() && !options.pipeline {
+        return Err(
+            "--parallel-provider configures the prepared pipeline; it needs --pipeline".into(),
+        );
     }
-    if !options.bounds_providers.is_empty() && !options.run {
-        return Err("--bounds-provider controls the chained audit; it needs --run".into());
+    if options.array_bounds && !options.run && !options.pipeline {
+        return Err(
+            "--array-bounds controls the chained audit or pipeline; it needs --run or --pipeline"
+                .into(),
+        );
+    }
+    if !options.bounds_providers.is_empty() && !options.run && !options.pipeline {
+        return Err(
+            "--bounds-provider controls the chained audit or pipeline; it needs --run or --pipeline"
+                .into(),
+        );
     }
     if let Some(preset) = options.preset
         && !options.run
@@ -528,6 +571,9 @@ pub fn main(arguments: Vec<String>) -> ExitCode {
 }
 
 fn run(arguments: &[String]) -> Result<ExitCode, String> {
+    if arguments.first().map(String::as_str) == Some("pipeline") {
+        return Ok(crate::pipeline::main(arguments[1..].to_vec()));
+    }
     let (step, options) = parse(arguments)?;
     eprintln!("prepare: checking checkout and tools");
     let cwd = std::env::current_dir().map_err(|error| error.to_string())?;
@@ -1499,7 +1545,27 @@ fn prepare_all(
         },
         "scope": "provenance of the preparation only; not an input to any verdict. The Clang CMake build is CMake's unmodified output of an independent clone and proves no GCC, code-generation or whole-library equivalence; the C++ compiler is used by preparation only, never by the audit",
     });
+    let pipeline_manifest =
+        build_prepared_pipeline_manifest(&clang_build.database, &reports, &current, options);
+    let pipeline_manifest_path = clang_build.output.join("audit-pipeline.toml");
+    let pipeline_manifest_text = crate::pipeline::format_manifest_toml(&pipeline_manifest)?;
+    write_text(&pipeline_manifest_path, &pipeline_manifest_text)?;
+    let mut pipeline_argv = vec![
+        "prepare".to_owned(),
+        "pipeline".to_owned(),
+        text(&pipeline_manifest_path)?.to_owned(),
+    ];
+    if options.verbose {
+        pipeline_argv.push("--verbose".to_owned());
+    }
+
     let mut record = record;
+    record["pipeline"] = json!({
+        "manifest": pipeline_manifest_path,
+        "manifest_sha256": sha(&pipeline_manifest_path)?,
+        "requested": options.pipeline,
+        "argv": pipeline_argv,
+    });
     if let Some(linked) = linked {
         record["link_resolution"] = linked.record;
     }
@@ -1507,6 +1573,9 @@ fn prepare_all(
     let record_text = serde_json::to_string_pretty(&record).map_err(|error| error.to_string())?;
     write_text(&record_path, &(record_text + "\n"))?;
     println!("{}", record_path.display());
+    if options.pipeline {
+        println!("{}", pipeline_manifest_path.display());
+    }
     let Some(audit_clang) = audit_clang else {
         return Ok(ExitCode::SUCCESS);
     };
@@ -1514,13 +1583,18 @@ fn prepare_all(
     let executable = executable
         .as_deref()
         .ok_or("missing current executable for --run")?;
+    let launch_args = if options.pipeline {
+        &pipeline_argv
+    } else {
+        &current
+    };
     eprintln!(
         "running: QCORE_CLANG={audit_clang} {} {}",
         executable.display(),
-        current.join(" ")
+        launch_args.join(" ")
     );
     let status = Command::new(executable)
-        .args(&current)
+        .args(launch_args)
         .env("QCORE_CLANG", &audit_clang)
         .status()
         .map_err(|error| format!("{}: {error}", executable.display()))?;
@@ -1686,6 +1760,76 @@ fn chained_current_arguments(
     }
     current.extend(options.forwarded.iter().cloned());
     Ok(current)
+}
+
+/// Construct the `quirin-audit-pipeline-v1` manifest written by `prepare` to
+/// `<output>/audit-pipeline.toml`, wiring the prepared `current` contract stage
+/// followed by the post-contract `parallel-races` and `array-bounds` stages.
+fn build_prepared_pipeline_manifest(
+    compile_database: &Path,
+    reports: &Path,
+    current_argv: &[String],
+    options: &Options,
+) -> crate::pipeline::PipelineManifest {
+    // Strip the leading `"current"` token and any post-contract pass flags so
+    // the `contracts` stage runs the normal contract audit once and the
+    // dedicated `parallel-races` / `array-bounds` stages run afterward.
+    let mut contract_args = Vec::new();
+    let mut i = usize::from(current_argv.first().map(String::as_str) == Some("current"));
+    while i < current_argv.len() {
+        match current_argv[i].as_str() {
+            "--parallel-races" | "--array-bounds" => {
+                i += 1;
+            }
+            "--bounds-provider" | "--fail-on-severity" => {
+                i += 2;
+            }
+            _ => {
+                contract_args.push(current_argv[i].clone());
+                i += 1;
+            }
+        }
+    }
+
+    let parallel_enabled = options.pipeline || options.parallel_races;
+    let array_bounds_enabled =
+        options.pipeline || options.array_bounds || !options.bounds_providers.is_empty();
+
+    crate::pipeline::PipelineManifest {
+        schema: crate::pipeline::SCHEMA_V1.to_owned(),
+        name: Some("prepared-audit-pipeline".to_owned()),
+        compile_database: Some(compile_database.to_path_buf()),
+        source_dirs: Vec::new(),
+        output: Some(reports.join("pipeline-report.json")),
+        fail_fast: false,
+        stages: crate::pipeline::PipelineStages {
+            contracts: Some(crate::pipeline::ContractsStageConfig {
+                enabled: true,
+                config: None,
+                args: contract_args,
+            }),
+            parallel_races: Some(crate::pipeline::ParallelRacesStageConfig {
+                enabled: parallel_enabled,
+                compile_database: None,
+                source_dirs: Vec::new(),
+                providers: options.parallel_providers.clone(),
+                contracts: Vec::new(),
+                fail_on_severity: options
+                    .fail_on_severity
+                    .map(|s| s.as_str().to_ascii_lowercase()),
+                use_default_providers: true,
+            }),
+            array_bounds: Some(crate::pipeline::ArrayBoundsStageConfig {
+                enabled: array_bounds_enabled,
+                compile_database: None,
+                source_dirs: Vec::new(),
+                providers: options.bounds_providers.clone(),
+                contracts: Vec::new(),
+                show_unknown: false,
+                use_default_providers: true,
+            }),
+        },
+    }
 }
 
 /// The Clang the chained audit runs: the prepared C compiler. An explicit
@@ -2615,5 +2759,77 @@ exit 1"#;
         );
         assert_eq!(which("/no-such-qcore-dir/clang"), None);
         assert_eq!(which("no-such-qcore-program-name"), None);
+    }
+
+    #[test]
+    fn prepare_pipeline_flag_builds_round_trippable_manifest() {
+        let args: Vec<String> = [
+            "--pipeline",
+            "--parallel-provider",
+            "quirin-parallel-provider-fluent-bit",
+            "--bounds-provider",
+            "providers/quirin-bounds-provider-fluent-bit",
+            "--fail-on-severity",
+            "high",
+        ]
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+        let (step, options) = parse(&args).unwrap();
+        assert_eq!(step, Step::All);
+        assert!(options.pipeline);
+        assert_eq!(
+            options.parallel_providers,
+            vec!["quirin-parallel-provider-fluent-bit"]
+        );
+        assert_eq!(
+            options.bounds_providers,
+            vec!["providers/quirin-bounds-provider-fluent-bit"]
+        );
+        assert_eq!(
+            options.fail_on_severity,
+            Some(qcore_c_gateway::parallel_race::UnsafeSeverity::High)
+        );
+
+        let current_argv: Vec<String> = [
+            "current",
+            "--checkout",
+            "/tmp/fb",
+            "--compile-database",
+            "/tmp/fb/compile_commands.json",
+            "--parallel-races",
+            "--array-bounds",
+            "--fail-on-severity",
+            "high",
+        ]
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+        let manifest = build_prepared_pipeline_manifest(
+            Path::new("/tmp/fb/compile_commands.json"),
+            Path::new("/tmp/fb/reports"),
+            &current_argv,
+            &options,
+        );
+        let toml_text = crate::pipeline::format_manifest_toml(&manifest).unwrap();
+        let dir = std::env::temp_dir().join(format!(
+            "qcore_prepare_pipeline_test_{}",
+            std::process::id()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("audit-pipeline.toml");
+        fs::write(&path, &toml_text).unwrap();
+        let loaded = crate::pipeline::load_manifest(&path).unwrap();
+        let contracts = loaded.stages.contracts.unwrap();
+        assert!(contracts.enabled);
+        assert!(!contracts.args.iter().any(|a| a == "current"));
+        assert!(!contracts.args.iter().any(|a| a == "--parallel-races"));
+        assert!(!contracts.args.iter().any(|a| a == "--array-bounds"));
+        let parallel = loaded.stages.parallel_races.unwrap();
+        assert!(parallel.enabled);
+        assert_eq!(parallel.fail_on_severity.as_deref(), Some("high"));
+        let bounds = loaded.stages.array_bounds.unwrap();
+        assert!(bounds.enabled);
+        let _ = fs::remove_dir_all(&dir);
     }
 }

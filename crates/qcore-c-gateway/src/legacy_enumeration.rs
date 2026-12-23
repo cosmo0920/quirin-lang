@@ -500,9 +500,7 @@ pub(crate) fn inventory_from_line_marked_result(
 /// depth and line the same way and adopts a file spelling only from an
 /// entering marker, so neither the scope this module decides nor the
 /// coordinate that one presents can be moved by a `#line` directive.
-pub(crate) fn preprocess_with_line_markers(
-    unit: &C11TranslationUnit<'_>,
-) -> Result<String, LegacyCError> {
+pub fn preprocess_with_line_markers(unit: &C11TranslationUnit<'_>) -> Result<String, LegacyCError> {
     preprocess_with_line_markers_counted(unit).0
 }
 

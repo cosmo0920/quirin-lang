@@ -95,17 +95,7 @@ pub fn run_for_entries(
     verbose: bool,
 ) -> Result<ArrayBoundsReport, String> {
     let started = std::time::Instant::now();
-    let mut units = Vec::with_capacity(entries.len());
-    for entry in entries {
-        let bytes = fs::read(&entry.file).map_err(|err| {
-            format!(
-                "array-bounds: failed to read `{}`: {err}",
-                entry.file.display()
-            )
-        })?;
-        let source = String::from_utf8_lossy(&bytes).into_owned();
-        units.push((entry.file.display().to_string(), source));
-    }
+    let units = crate::compile_db::load_c_units_for_audit(entries, "array-bounds", verbose)?;
     let report = analyze_c_units_array_bounds_with_contracts(&units, table);
     if verbose {
         eprintln!(
@@ -225,13 +215,8 @@ pub fn main(arguments: Vec<String>) -> ExitCode {
         return ExitCode::FAILURE;
     }
 
-    let mut files: Vec<PathBuf> = Vec::new();
-    for dir in &source_dirs {
-        if let Err(err) = collect_c_files_recursive(dir, verbose, &mut files) {
-            eprintln!("{err}");
-            return ExitCode::FAILURE;
-        }
-    }
+    let mut entries: Vec<CompileEntry> = Vec::new();
+    let mut seen = std::collections::BTreeSet::new();
     if let Some(db) = &compile_db {
         let db_text = match fs::read_to_string(db) {
             Ok(text) => text,
@@ -241,9 +226,13 @@ pub fn main(arguments: Vec<String>) -> ExitCode {
             }
         };
         match crate::compile_db::compile_entries(&db_text) {
-            Ok(entries) => {
-                for entry in entries {
-                    files.push(entry.file);
+            Ok(db_entries) => {
+                for entry in db_entries {
+                    if entry.file.extension().and_then(|e| e.to_str()) == Some("c")
+                        && seen.insert(entry.file.clone())
+                    {
+                        entries.push(entry);
+                    }
                 }
             }
             Err(err) => {
@@ -252,8 +241,23 @@ pub fn main(arguments: Vec<String>) -> ExitCode {
             }
         }
     }
+    let mut files: Vec<PathBuf> = Vec::new();
+    for dir in &source_dirs {
+        if let Err(err) = collect_c_files_recursive(dir, verbose, &mut files) {
+            eprintln!("{err}");
+            return ExitCode::FAILURE;
+        }
+    }
     files.sort();
-    files.dedup();
+    for file in files {
+        if seen.insert(file.clone()) {
+            entries.push(CompileEntry {
+                directory: PathBuf::new(),
+                file,
+                command: String::new(),
+            });
+        }
+    }
 
     let mut table = if provider_dirs.is_empty() {
         match load_default_bounds_providers() {
@@ -298,14 +302,6 @@ pub fn main(arguments: Vec<String>) -> ExitCode {
         }
     }
 
-    let entries: Vec<CompileEntry> = files
-        .into_iter()
-        .map(|file| CompileEntry {
-            directory: PathBuf::new(),
-            file,
-            command: String::new(),
-        })
-        .collect();
     match run_for_entries(&entries, &table, show_unknown, verbose) {
         Ok(report) if report.unsafe_accesses == 0 => ExitCode::SUCCESS,
         Ok(_) => ExitCode::FAILURE,
