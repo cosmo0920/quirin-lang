@@ -1,0 +1,41 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "ADMIN-UNIT-SLOWDOWN",
+ "base": "112753f1b",
+ "measured_tip": "e00db1847",
+ "increment_paragraph": "**ADMIN-UNIT-SLOWDOWN** (base `112753f1b`, W44-AUDIT-CRITICAL-UNIT's open question; [report](../../reports/admin-unit-slowdown/README.md)). `rdkafka_admin.c` costs 693 s at `f1ddac93f` and 1,642 s at the base on a quiet host (one-unit timing device), so the rise is neither contention nor contract growth (the base binary under the old contracts: 1,591 s). Two causes stand: `1ab0e79cc` (FQ-41) gives the unit `Pending` rows, so the review-standing check analyses it a second time; and inference routes of 9-10 December, the largest `237e2e2a4`, raise the CFG builds of a pass from 2,144 to about 3,400. A dearer CFG build, which would have made the unit about 5,800 s by 18 December, was removed by `c511bbc12`. The card keeps each callback member's run closure (`RunMemberFacts::closure`, 31.6 % of the base's stack samples, recomputed at every retaining call of every build) and reads the hand-off names once per build: the unit falls to 1,287 s, `rdkafka_mock_handlers.c` from 829 s to 724 s and `rdkafka_metadata.c` from 1,250 s to 1,135 s, with their report artifacts byte-identical apart from run names, host memory readings and timing lines. In a full run at 3 workers the unit still takes 2,203 s beside other units (1,270-1,291 s alone), so heavy units slow each other in process. No verdict, rule, contract or Lean change.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "W44-AUDIT-CRITICAL-UNIT",
+   "operation": "amend",
+   "source": "docs/reports/admin-unit-slowdown/README.md",
+   "text": "ATTRIBUTED by ADMIN-UNIT-SLOWDOWN (base 112753f1b, one-unit timing device on a quiet host): rdkafka_admin.c takes 693 s at f1ddac93f and 1,642 s at the base; contract growth explains about 3 % (base binary under the f1ddac93f contracts: 1,591 s). Causes: 237e2e2a4 (a second inference under the effective-type premise, +354 s and +614 CFG builds a pass), b109a071f and d12a41d2e together (+314 s), the r134 merge 6ac9abc02 (+378 s, +541 builds), 1ab0e79cc (FQ-41: Pending rows, so the whole unit is analysed twice), 448d9daaf..495031a91 (+1,001 s a pass); c511bbc12 cut a pass from 2,907 s to 830 s. The card's closure memo and hand-off scan bring the unit to 1,287 s, mock_handlers.c from 829 s to 724 s and metadata.c from 1,250 s to 1,135 s, reports byte-identical. In a full run at 3 workers the unit still takes 2,203 s beside other units (1,270-1,291 s alone), so heavy units slow each other in process. What remains is the unit's cost itself: UNIT-DERIVATION-REPEATS-CFG-BUILDS, REVIEW-STANDING-SECOND-PASS-WHOLE-UNIT and HEAVY-UNITS-SLOW-EACH-OTHER-IN-PROCESS."
+  },
+  {
+   "id": "UNIT-DERIVATION-REPEATS-CFG-BUILDS",
+   "operation": "register",
+   "source": "docs/reports/admin-unit-slowdown/README.md",
+   "recorded_by": "ADMIN-UNIT-SLOWDOWN",
+   "title": "One pass over a unit builds the same function's CFG up to 20 times",
+   "text": "Measured by ADMIN-UNIT-SLOWDOWN (base 112753f1b): a pass over rdkafka_admin.c builds 3,403 CFGs for 354 functions, 96 % of the pass (781 of 812 s; the dataflow analysis is 24 s). Each large response parser is built 20 times (8-10 at f1ddac93f), because every summary route of derive_custody_summaries, and its retry under the effective-type premise, builds the body again over the same stream and environment. DISCHARGE: share a build between routes whose inputs are equal, replaying what a build records (contract lookups, consultations, premises, censuses), with every report artifact byte-identical on rdkafka_admin.c, rdkafka_mock_handlers.c and rdkafka_metadata.c, and remeasure; or record a measured reason why it cannot be shared."
+  },
+  {
+   "id": "REVIEW-STANDING-SECOND-PASS-WHOLE-UNIT",
+   "operation": "register",
+   "source": "docs/reports/admin-unit-slowdown/README.md",
+   "recorded_by": "ADMIN-UNIT-SLOWDOWN",
+   "title": "A unit with one Pending row is analysed twice in full, although only its Pending rows are read from the second pass",
+   "text": "Measured by ADMIN-UNIT-SLOWDOWN (base 112753f1b): legacy_review_standing::settle_with re-analyses the whole unit when any row is Pending and reads only the Pending rows. Since FQ-41 (1ab0e79cc) rdkafka_admin.c has five (rd_kafka_AdminOptions_set_*), so half of its time is the second pass. The pass is a soundness check and must stay. DISCHARGE: derive in it only what the Pending rows reach, or reuse what lifting the holds cannot reach, keeping the withdrawal and refutation sets, which read the whole scope, with a proof or decision vectors that a Pending row's standing reasons are unchanged and every report artifact byte-identical; or record a decision that the cost is accepted."
+  },
+  {
+   "id": "HEAVY-UNITS-SLOW-EACH-OTHER-IN-PROCESS",
+   "operation": "register",
+   "source": "docs/reports/admin-unit-slowdown/README.md",
+   "recorded_by": "ADMIN-UNIT-SLOWDOWN",
+   "title": "Heavy units analysed side by side in one audit process take up to about twice their time alone",
+   "text": "Measured by ADMIN-UNIT-SLOWDOWN (e00db1847): rdkafka_admin.c takes 1,270-1,291 s as the only heavy unit and 2,203.3 s in a full opt-in run at 3 workers on an otherwise quiet host; rdkafka_metadata.c takes 1,134.6 s beside rdkafka_mock_handlers.c and 583.6 s beside lighter units. The cause is not measured (memory bandwidth, the allocator, a shared lock). DISCHARGE: measure where the extra time goes (CPU against wall time per worker, lock waits, allocator) and remove it with every report artifact byte-identical, or record that it is the host's memory bandwidth."
+  }
+ ],
+ "profiles": []
+}
