@@ -81,7 +81,7 @@ use crate::prepare_json::PyJson;
 /// Usage text of `quirin-audit prepare`.
 pub const USAGE: &str = "usage: quirin-audit prepare [--fluent-bit DIR] [--revision REV] \
 [--output DIR] [--clang PATH] [--clangxx PATH] [--cmake PATH] [--repository DIR] \
-[--build-jobs N] [--link] [--verbose] [--pipeline] [--parallel-races] [--parallel-provider NAME_OR_DIR ...] [--array-bounds] [--bounds-provider DIR ...] [--fail-on-severity low|medium|high|critical] [--run [--jobs N] [--no-function-linker] [--clear-cache] [--fluent-bit-core | --fb-core | --fluent-bit-windows-core | --fb-windows-core | --fluent-bit-plugin | --fb-plugin | --fb-input-plugin | --fb-output-plugin | --fb-filter-plugin | --fb-other-plugin | --fb-windows-plugin] [-- CURRENT-ARGUMENTS...]]
+[--build-jobs N] [--link] [--verbose] [--pipeline] [--parallel-races] [--parallel-provider NAME_OR_DIR ...] [--array-bounds] [--bounds-provider NAME_OR_DIR ...] [--fail-on-severity low|medium|high|critical] [--run [--jobs N] [--no-function-linker] [--clear-cache] [--fluent-bit-core | --fb-core | --fluent-bit-windows-core | --fb-windows-core | --fluent-bit-plugin | --fb-plugin | --fb-input-plugin | --fb-output-plugin | --fb-filter-plugin | --fb-other-plugin | --fb-windows-plugin] [-- CURRENT-ARGUMENTS...]]
        quirin-audit prepare --pipeline <MANIFEST.toml|MANIFEST.json> [--stage contracts|parallel-races|array-bounds]... [--output REPORT.json] [--verbose]
        quirin-audit prepare pipeline <MANIFEST.toml|MANIFEST.json> [--stage contracts|parallel-races|array-bounds]... [--output REPORT.json] [--verbose]
        quirin-audit prepare clang-build [--fluent-bit DIR] [--revision REV] [--output DIR] \
@@ -412,7 +412,7 @@ fn parse(arguments: &[String]) -> Result<(Step, Options), String> {
             }
             let dir = rest
                 .get(index + 1)
-                .ok_or("--bounds-provider requires a directory")?;
+                .ok_or("--bounds-provider requires a provider name or directory")?;
             options.bounds_providers.push(dir.clone());
             index += 2;
             continue;

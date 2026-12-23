@@ -26,16 +26,17 @@ use std::time::Instant;
 use qcore_c_gateway::array_bounds::RefinementVerdict;
 use qcore_c_gateway::parallel_race::{ParallelVerdict, UnsafeSeverity};
 use qcore_contract::array_bounds_contract::{
-    ArrayBoundsContractTable, load_array_bounds_contracts, load_array_bounds_provider_dir,
-    load_default_bounds_providers,
+    bounds_provider_search, load_array_bounds_contracts, load_bounds_providers,
 };
 use qcore_contract::parallel_contract::{
-    ParallelContractTable, builtin_parallel_contracts, load_parallel_contracts,
-    load_parallel_providers,
+    builtin_parallel_contracts, builtin_parallel_providers, load_parallel_contracts,
+    load_parallel_providers_from, parallel_provider_search,
 };
+use qcore_contract::provider_location::LocatedProvider;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::array_bounds_pass::format_providers;
 use crate::compile_db::{CompileEntry, compile_entries};
 
 /// Usage string for `quirin-audit --pipeline` / `quirin-audit pipeline`.
@@ -264,6 +265,10 @@ fn anchor_provider_spec(base_dir: &Path, spec: &str) -> String {
     spec.to_owned()
 }
 
+fn provider_rows(used: &[LocatedProvider]) -> Vec<Value> {
+    used.iter().map(LocatedProvider::to_json).collect()
+}
+
 fn collect_c_files_recursive(
     dir: &Path,
     verbose: bool,
@@ -431,18 +436,19 @@ fn run_parallel_races_stage(
         verbose,
     )?;
 
-    let mut table = if !cfg.providers.is_empty() {
+    let (mut table, used) = if !cfg.providers.is_empty() {
         let anchored: Vec<String> = cfg
             .providers
             .iter()
             .map(|p| anchor_provider_spec(base_dir, p))
             .collect();
-        load_parallel_providers(&anchored)?
+        load_parallel_providers_from(&anchored, &parallel_provider_search())?
     } else if cfg.use_default_providers {
-        builtin_parallel_contracts()?
+        (builtin_parallel_contracts()?, builtin_parallel_providers())
     } else {
-        ParallelContractTable::default()
+        Default::default()
     };
+    print!("{}", format_providers("parallel-races", &used));
 
     if !cfg.contracts.is_empty() {
         let mut extra_sources = BTreeMap::new();
@@ -493,6 +499,7 @@ fn run_parallel_races_stage(
             "low": counts.low,
             "unclassified": counts.unclassified,
             "unknown": counts.unknown,
+            "providers": provider_rows(&used),
         }),
     })
 }
@@ -514,19 +521,19 @@ fn run_array_bounds_stage(
         verbose,
     )?;
 
-    let mut table = if !cfg.providers.is_empty() {
-        let mut combined = ArrayBoundsContractTable::default();
-        for spec in &cfg.providers {
-            let anchored = anchor_provider_spec(base_dir, spec);
-            let extra = load_array_bounds_provider_dir(Path::new(&anchored))?;
-            combined.extend(extra)?;
-        }
-        combined
+    let (mut table, used) = if !cfg.providers.is_empty() {
+        let anchored: Vec<PathBuf> = cfg
+            .providers
+            .iter()
+            .map(|spec| anchor_provider_spec(base_dir, spec).into())
+            .collect();
+        load_bounds_providers(&anchored, &bounds_provider_search())?
     } else if cfg.use_default_providers {
-        load_default_bounds_providers()?
+        load_bounds_providers(&[], &bounds_provider_search())?
     } else {
-        ArrayBoundsContractTable::default()
+        Default::default()
     };
+    print!("{}", format_providers("array-bounds", &used));
 
     if !cfg.contracts.is_empty() {
         let mut extra_sources = BTreeMap::new();
@@ -571,6 +578,7 @@ fn run_array_bounds_stage(
             "safe": report.safe_accesses,
             "unknown": report.unknown_accesses,
             "unsafe": report.unsafe_accesses,
+            "providers": provider_rows(&used),
         }),
     })
 }

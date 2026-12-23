@@ -2002,3 +2002,53 @@ fn a_linked_monkey_run_replaces_or_keeps_every_standalone_unit() {
     args.extend(strings(&["--monkey-linked", "--selection", &twice]));
     refused(&fixture.run(&args), "already selects the Monkey unit");
 }
+
+/// Card PROVIDER-REGISTRY-OPT-IN: `current` takes a bounds provider by crate
+/// name from Cargo's registry cache, on the command line and in the
+/// configuration, reports where it came from, and refuses a missing one.
+#[test]
+fn a_bounds_provider_is_named_by_crate_or_refused() {
+    let Some(clang) = clang() else { return };
+    let fixture = Fixture::new(&clang, true);
+    let cargo_home = fixture.0.join("cargo");
+    let provider = cargo_home.join("registry/src/index/quirin-bounds-provider-cached-1.2.3");
+    fs::create_dir_all(&provider).unwrap();
+    fs::write(
+        provider.join("bounds.qv"),
+        "module contract;\nextern fn cached_len(n: usize) -> usize\ncontract {\n    requires array_bounds_contract_v1;\n    quant #bounds ret_le #n;\n};\n",
+    )
+    .unwrap();
+    let config = fixture.config(
+        "bounds.json",
+        &json!({"schema_version": 1, "bounds_providers": ["cached"]}),
+    );
+    let run = |out: &str, extra: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_quirin-audit"))
+            .current_dir(&fixture.0)
+            .env("CARGO_HOME", &cargo_home)
+            .env_remove("QUIRIN_BOUNDS_PROVIDERS")
+            .arg("current")
+            .args(fixture.base_args(out))
+            .args(extra)
+            .output()
+            .unwrap()
+    };
+    let loaded = "quirin-bounds-provider-cached-1.2.3` (version: 1.2.3, origin: registry)";
+    for (out, extra) in [
+        ("named", ["--bounds-provider", "cached"]),
+        ("configured", ["--config", config.as_str()]),
+    ] {
+        let output = run(out, &extra);
+        succeeded(&output);
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(stdout.contains(loaded), "{stdout}");
+    }
+    let unnamed = run("unnamed", &["--array-bounds"]);
+    succeeded(&unnamed);
+    let stdout = String::from_utf8_lossy(&unnamed.stdout);
+    assert!(!stdout.contains("provider-cached"), "{stdout}");
+    refused(
+        &run("absent", &["--bounds-provider", "absent"]),
+        "`absent` is not a directory",
+    );
+}

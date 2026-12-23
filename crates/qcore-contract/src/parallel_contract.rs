@@ -40,6 +40,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use qcore_frontend::frontend::{DeclarationKind, SourceContractClauseKind, parse_source_program};
 use serde::{Deserialize, Serialize};
 
+use crate::provider_location::{LocatedProvider, ProviderOrigin, ProviderSearch};
+
 /// Selector clause marking a parallel-race contract declaration.
 pub const PARALLEL_CONTRACT_V1_SELECTOR: &str = "parallel_contract_v1";
 
@@ -908,6 +910,18 @@ pub struct ParallelProviderEntry {
     pub source: &'static str,
 }
 
+impl ParallelProviderEntry {
+    /// This provider as a report names it.
+    #[must_use]
+    pub fn located(&self) -> LocatedProvider {
+        LocatedProvider {
+            path: self.logical_path.into(),
+            version: None,
+            origin: ProviderOrigin::BuiltIn,
+        }
+    }
+}
+
 const REGISTERED_PARALLEL_PROVIDERS: &[ParallelProviderEntry] = &[
     ParallelProviderEntry {
         short_name: "libc",
@@ -970,47 +984,40 @@ fn collect_qv_files_recursive(
 /// - a filesystem path to a user-authored `quirin-parallel-provider-*` crate
 ///   directory (loading all `contracts/**/*.qv` inside it, or `*.qv` directly).
 ///
+/// A name that is not built in is looked for in the directories of
+/// `QUIRIN_PARALLEL_PROVIDERS`, then in Cargo's registry cache.
+///
 /// Fails closed on unknown provider names or unreadable crate directories.
 pub fn load_parallel_providers(selectors: &[String]) -> Result<ParallelContractTable, String> {
+    load_parallel_providers_from(selectors, &parallel_provider_search()).map(|(table, _)| table)
+}
+
+/// The places the running process looks for a named parallel provider.
+#[must_use]
+pub fn parallel_provider_search() -> ProviderSearch {
+    ProviderSearch::from_process("QUIRIN_PARALLEL_PROVIDERS")
+}
+
+/// [`load_parallel_providers`] over an explicit `search`, with the providers
+/// it loaded.
+pub fn load_parallel_providers_from(
+    selectors: &[String],
+    search: &ProviderSearch,
+) -> Result<(ParallelContractTable, Vec<LocatedProvider>), String> {
     let mut sources: BTreeMap<String, String> = BTreeMap::new();
+    let mut used = Vec::new();
     for sel in selectors {
         if let Some(entry) = REGISTERED_PARALLEL_PROVIDERS
             .iter()
             .find(|e| e.short_name == sel || e.crate_name == sel)
         {
             sources.insert(entry.logical_path.to_owned(), entry.source.to_owned());
+            used.push(entry.located());
             continue;
         }
-        let path = std::path::Path::new(sel);
-        let resolved_dir = if path.is_dir() {
-            Some(path.to_path_buf())
-        } else {
-            let full_name = if sel.starts_with("quirin-parallel-provider-") {
-                sel.clone()
-            } else {
-                format!("quirin-parallel-provider-{sel}")
-            };
-            let env_match = std::env::var_os("QUIRIN_PARALLEL_PROVIDERS").and_then(|v| {
-                std::env::split_paths(&v).find(|p| {
-                    p.is_dir()
-                        && p.file_name()
-                            .and_then(|n| n.to_str())
-                            .is_some_and(|n| n == full_name || n == sel)
-                })
-            });
-            env_match.or_else(|| {
-                crate::array_bounds_contract::discover_cargo_registry_providers(
-                    "quirin-parallel-provider-",
-                )
-                .into_iter()
-                .find(|p| {
-                    p.file_name().and_then(|n| n.to_str()).is_some_and(|n| {
-                        crate::array_bounds_contract::split_registry_crate_version(n).0 == full_name
-                    })
-                })
-            })
-        };
-        if let Some(dir) = resolved_dir {
+        if let Some(provider) = search.locate("quirin-parallel-provider-", sel.as_ref()) {
+            let dir = provider.path.clone();
+            used.push(provider);
             let contracts_dir = dir.join("contracts");
             let scan_root = if contracts_dir.is_dir() {
                 contracts_dir.as_path()
@@ -1036,7 +1043,16 @@ pub fn load_parallel_providers(selectors: &[String]) -> Result<ParallelContractT
             known.join(", ")
         ));
     }
-    load_parallel_contracts(&sources)
+    Ok((load_parallel_contracts(&sources)?, used))
+}
+
+/// The providers [`builtin_parallel_contracts`] loads, as a report names them.
+#[must_use]
+pub fn builtin_parallel_providers() -> Vec<LocatedProvider> {
+    REGISTERED_PARALLEL_PROVIDERS
+        .iter()
+        .map(ParallelProviderEntry::located)
+        .collect()
 }
 
 /// Load all built-in registered `quirin-parallel-provider-*` contracts.
@@ -1187,5 +1203,36 @@ contract {
 
         let err = load_parallel_providers(&["nonexistent-provider".to_owned()]).unwrap_err();
         assert!(err.contains("unknown parallel provider"));
+    }
+
+    #[test]
+    fn a_cached_parallel_provider_is_loaded_only_by_name() {
+        let cache =
+            std::env::temp_dir().join(format!("qcore-parallel-search-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&cache);
+        let provider = cache
+            .join("index")
+            .join("quirin-parallel-provider-demo-1.0.0");
+        std::fs::create_dir_all(&provider).unwrap();
+        std::fs::write(
+            provider.join("demo.qv"),
+            "module contract;\nextern fn demo_lock(m: ptr<mut, u8>) -> i32\ncontract {\n    requires parallel_contract_v1;\n    quant #parallel lock #m;\n};\n",
+        )
+        .unwrap();
+        let search = ProviderSearch {
+            registry_src: Some(cache.clone()),
+            ..ProviderSearch::default()
+        };
+        let load = |name: &str| load_parallel_providers_from(&[name.to_owned()], &search);
+
+        let (table, used) = load("libc").unwrap();
+        assert!(!table.functions.contains_key("demo_lock"));
+        assert_eq!(used[0].origin, ProviderOrigin::BuiltIn);
+        let (table, used) = load("demo").unwrap();
+        assert!(table.functions.contains_key("demo_lock"));
+        assert_eq!(used[0].origin, ProviderOrigin::Registry);
+        assert_eq!(used[0].version.as_deref(), Some("1.0.0"));
+        assert!(load("absent").is_err());
+        let _ = std::fs::remove_dir_all(&cache);
     }
 }
