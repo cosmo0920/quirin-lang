@@ -7079,10 +7079,10 @@
   "note": "providers/ is a separate Cargo workspace, excluded from the core workspace; P01 verified empirically that the core workspace builds and passes its full suite with providers/ moved out of the tree."
  },
  "validation": {
-  "note": "Landing integrate/retainer (USER DECISION 2026-12-23: \"land the retainer card\"): merges CONDVAR-RETAINER-PATHS 3d23ecb6e onto main 2f54ba710 (rule 10q amended: every live thread or descendant blocks a pthread_cond_destroy unless every function it runs is read and names nothing but its own locals; the RETAINING_CODE path table is removed; a loop that starts or joins a thread leaves the releases in and after it unresolved; a signal through an unkeyed pointer counts against once-signalled; QCore.CondvarJoin sections Retention and Loops), with its integration amendments (CONDVAR-RETAINER-PATHS and CONDVAR-PATH-LOOP-ITERATIONS retired, five registered; 1,147 -> 1,150 follow-ups). No conflicts. The card measured, by census and not by a full audit: no site decision, admitted pair or run fact moves on Fluent Bit 1a9b0d532; on 046accf6 three admitted facts in src/flb_input_thread.c:715, :716 and :719 are withdrawn (precision, CONDVAR-UNKEYED-OBJECTS; not an upstream defect). Full landing gate on ab13c8d16 via scripts/gate_scope.py --base origin/main --full --landing through private/toolchain/env.sh (raw record private/gate-retainer/gate/gate.json, exit 0, 8 steps, clean tree): Rust 835 units / 881 summaries, 11924 passed, 0 failed, 27 ignored; Python 938 tests, 0 failed; fmt, Clippy, submodules and both reevaluation examples exit 0. The gate's own Lean step ran the 1 audit it selected; scripts/check_lean_audits.py was then run over all modules on the same tip: 716 audits passed. No providers/ path changed against main, so the provider figure (237 passed, 1 ignored) is carried from the full gate of 33493c66a (private/gate-ci-fix-2). Pinned-route parity (quirin-audit measure --declared) was not run.",
-  "workspace_tests": 11924,
-  "provider_tests": 237,
-  "python_evidence_validator_tests": 938,
+  "note": "Landing integrate/pins-admin (USER DECISION 2026-12-23: \"land both finished cards\"): merges CONTRACT-PIN-PER-PLATFORM 8e1f6cf8b (review pins keyed by function and platform scope; 7 Fluent Bit and 14 libc default-declaration entries restored from the earlier locks) and ADMIN-UNIT-SLOWDOWN e5eb98735 (callback member closures kept once computed, hand-off names read once per build) onto main 1a5d75de3, with their integration amendments (four follow-ups registered, W44-AUDIT-CRITICAL-UNIT amended; 1,150 -> 1,154). One conflict, the generated docs/reports/README.md, regenerated. The integration also admits thread-model-only declarations of the quirin-parallel-provider-libc and -windows crates in the libc placement check (scripts/contract_corpus.py), 37 names. Full landing gate on 3d95c76a8 via scripts/gate_scope.py --base origin/main --full --landing through private/toolchain/env.sh (raw record private/gate-pins-admin/gate/gate.json, exit 0, 14 steps, clean tree): Rust 836 units / 882 summaries, 11955 passed, 0 failed, 27 ignored; providers 241 passed, 0 failed, 1 ignored; Python 939 tests, 0 failed; fmt, Clippy, provider packaging, submodules and both reevaluation examples exit 0. The gate's own Lean step ran the 2 audits it selected; scripts/check_lean_audits.py was run over all modules on the same tip: 717 audits passed. No full Fluent Bit audit was run on this tip, and pinned-route parity (quirin-audit measure --declared) was not run.",
+  "workspace_tests": 11955,
+  "provider_tests": 241,
+  "python_evidence_validator_tests": 939,
   "lean_audits": 717,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
@@ -7807,9 +7807,9 @@
   "reevaluation_followup_exit": 0,
   "cargo_fmt": "clean",
   "cargo_clippy": "clean",
-  "standing_gate": "full landing gate on ab13c8d16 (base 2f54ba710): 8 steps exit 0; Rust 11924 passed, 0 failed, 27 ignored; Python 938 tests; Lean 716 audits by a separate full run; providers carried",
+  "standing_gate": "full landing gate on 3d95c76a8 (base 1a5d75de3): 14 steps exit 0; Rust 11955 passed, 0 failed, 27 ignored; providers 241 passed; Python 939 tests; Lean 717 audits by a separate full run",
   "full_language_conformance": false,
-  "measurement_provenance": "carried_from_previous_matrix: these numbers were NOT measured for this regeneration; pass --gate PATH with the standing-gate results of this checkpoint to replace them"
+  "measurement_provenance": "integrator_supplied (docs/reports/contract-pin-per-platform/integration/gate.json)"
  },
  "named_followups": [
   {

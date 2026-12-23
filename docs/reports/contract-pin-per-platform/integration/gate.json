@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/pins-admin (USER DECISION 2026-12-23: \"land both finished cards\"): merges CONTRACT-PIN-PER-PLATFORM 8e1f6cf8b (review pins keyed by function and platform scope; 7 Fluent Bit and 14 libc default-declaration entries restored from the earlier locks) and ADMIN-UNIT-SLOWDOWN e5eb98735 (callback member closures kept once computed, hand-off names read once per build) onto main 1a5d75de3, with their integration amendments (four follow-ups registered, W44-AUDIT-CRITICAL-UNIT amended; 1,150 -> 1,154). One conflict, the generated docs/reports/README.md, regenerated. The integration also admits thread-model-only declarations of the quirin-parallel-provider-libc and -windows crates in the libc placement check (scripts/contract_corpus.py), 37 names. Full landing gate on 3d95c76a8 via scripts/gate_scope.py --base origin/main --full --landing through private/toolchain/env.sh (raw record private/gate-pins-admin/gate/gate.json, exit 0, 14 steps, clean tree): Rust 836 units / 882 summaries, 11955 passed, 0 failed, 27 ignored; providers 241 passed, 0 failed, 1 ignored; Python 939 tests, 0 failed; fmt, Clippy, provider packaging, submodules and both reevaluation examples exit 0. The gate's own Lean step ran the 2 audits it selected; scripts/check_lean_audits.py was run over all modules on the same tip: 717 audits passed. No full Fluent Bit audit was run on this tip, and pinned-route parity (quirin-audit measure --declared) was not run.",
+  "workspace_tests": 11955,
+  "provider_tests": 241,
+  "python_evidence_validator_tests": 939,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate on 3d95c76a8 (base 1a5d75de3): 14 steps exit 0; Rust 11955 passed, 0 failed, 27 ignored; providers 241 passed; Python 939 tests; Lean 717 audits by a separate full run",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 717
+}
