@@ -154,6 +154,7 @@ contract {
     ensures normal resource_borrowed(dst);
     ensures normal resource_borrowed(dlen);
     ensures normal resource_borrowed(olen);
+    ensures normal resource_written(olen);
     ensures normal resource_borrowed(src);
     ensures normal resource_borrowed(slen);
     ensures normal resource_return_none();

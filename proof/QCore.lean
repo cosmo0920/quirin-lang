@@ -25,6 +25,7 @@ import QCore.AggregateValue
 import QCore.AmpersandRunParity
 import QCore.AppRkCallbacks
 import QCore.ArmObligations
+import QCore.ArrayRefinement
 import QCore.AssignmentDestinationSuffix
 import QCore.AtomicPublication
 import QCore.AtomicSourceRoute

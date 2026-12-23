@@ -34,6 +34,7 @@ pub mod quant_index;
 // Card QR-LEXICAL-SELECTORS-DECLARATION-NAMES: the token-stream selectors' shared reading.
 pub mod route_selection;
 pub mod source_annotation;
+pub mod source_array_refinement;
 pub mod source_bitfield_concurrency;
 pub mod source_composed;
 pub mod source_composed_tasks;

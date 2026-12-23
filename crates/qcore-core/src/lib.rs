@@ -23,6 +23,8 @@
 
 pub mod advanced_control;
 pub mod aggregate_composition;
+pub mod array_refinement;
+pub mod array_refinement_c_emit;
 pub mod ast;
 pub mod atomic_publication;
 pub mod c_emit;

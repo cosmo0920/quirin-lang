@@ -1,0 +1,23 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Example of Quirin's array-size refinement type subset (`array<T, N>`,
+// `slice<T, n>`, and `index<N>`), statically checked by
+// `qcore_frontend::source_array_refinement::compile_refined_array_source_to_c`
+// and lowered to standalone C11 with `ARRAY_REFINEMENT_PRELUDE`.
+
+module array_refinement_demo;
+
+fn write_fixed(buf: array<u8, 64>, i: index<64>) -> u8 {
+    buf[i] = 9;
+    let out = buf[i];
+    return out;
+}
+
+fn write_slice_checked(s: slice<u8, s>, i: usize) -> u8 {
+    if (i < len(s)) {
+        s[i] = 5;
+        let out = s[i];
+        return out;
+    }
+    return 0;
+}

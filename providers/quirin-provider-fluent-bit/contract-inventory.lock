@@ -5202,7 +5202,7 @@
       "sha256": "429ea5c77be513b677e2c9873b55720c2715a319a782fa96e7113be42b30db97"
     },
     "fluent_bit/mp_pack_aws_sqldb.qv": {
-      "clause_count": 52,
+      "clause_count": 53,
       "declaration_count": 14,
       "declarations": [
         {
@@ -5356,7 +5356,7 @@
           "resource_table": "retaining"
         },
         {
-          "clauses": 7,
+          "clauses": 8,
           "name": "flb_base64_encode",
           "resource_mode": {
             "parameters": [
@@ -5366,7 +5366,10 @@
               "borrowed",
               "borrowed"
             ],
-            "result": "none"
+            "result": "none",
+            "written": [
+              2
+            ]
           },
           "resource_table": "functions"
         },
@@ -5391,7 +5394,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "d01870fb1d1053b35e65a09501920167025500614692db45f79cc26232b041dc"
+      "sha256": "f4d70e6405624bfa306b3d59c773757d79d28bc8ec522b06d93d95e53ac92a44"
     },
     "fluent_bit/multiline/multiline_lifecycle.qv": {
       "clause_count": 36,
@@ -6222,17 +6225,17 @@
       "sha256": "90ebdbb52b0e2337b8cdda244196b3d3a0997962c3cd30c0f25c721b16df1e15"
     },
     "fluent_bit/pack_json_utils.qv": {
-      "clause_count": 244,
+      "clause_count": 250,
       "declaration_count": 34,
       "declarations": [
         {
-          "clauses": 9,
+          "clauses": 11,
           "name": "flb_pack_json",
           "resource_mode": null,
           "resource_table": "relational"
         },
         {
-          "clauses": 10,
+          "clauses": 13,
           "name": "flb_pack_json_recs",
           "resource_mode": null,
           "resource_table": "relational"
@@ -6250,7 +6253,7 @@
           "resource_table": "relational"
         },
         {
-          "clauses": 6,
+          "clauses": 7,
           "name": "flb_utils_read_file",
           "resource_mode": null,
           "resource_table": "relational"
@@ -6545,7 +6548,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "1bd0efef7aa509b6a3cc078a9b23652a839ac00eb32369edbc8c3f09b2fb9ee7"
+      "sha256": "89cd8f157cf990ecdfcd2d732f8645c51f15e0054aa5aed1e52b4ec93d58031b"
     },
     "fluent_bit/parser_lua.qv": {
       "clause_count": 18,

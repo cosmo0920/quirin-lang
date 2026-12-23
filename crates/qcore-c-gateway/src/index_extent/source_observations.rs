@@ -10,6 +10,7 @@ use super::{
 };
 use crate::legacy_c::{PreparedTranslationUnit, ResourceContracts};
 use crate::loop_walk_order::{LoopKind, PassEnd, rejoins_pass};
+use qcore_core::array_refinement::{ArrayExtent, IndexRefinement, RefinementVerdict};
 use qcore_schemas::contract::ResourceParameterMode;
 use qcore_schemas::relational_post::{RelationOp, ReturnRelation};
 use serde::{Deserialize, Serialize};
@@ -57,6 +58,7 @@ pub(crate) fn collect(
             .spawn_scoped(scope, || {
                 let ast = selected_ast(source, &unit, &names.iter().cloned().collect())?;
                 let index = index_unit(&ast);
+                let intra_tu_writes = infer_intra_tu_write_summaries(&index.functions, contracts);
                 let mut target = None;
                 let mut by_function = BTreeMap::new();
                 let lines = std::iter::once(0)
@@ -65,6 +67,12 @@ pub(crate) fn collect(
                 for name in names {
                     let mut review = Review {
                         contracts,
+                        intra_tu_writes: &intra_tu_writes,
+                        local_types: BTreeMap::new(),
+                        unsigned_locals: BTreeSet::new(),
+                        array_extents: BTreeMap::new(),
+                        array_byte_sizes: BTreeMap::new(),
+                        proved_safe_writes: BTreeSet::new(),
                         witnesses: BTreeSet::new(),
                         guard_decls: BTreeMap::new(),
                         arrays: BTreeSet::new(),
@@ -90,6 +98,19 @@ pub(crate) fn collect(
                         continue;
                     };
                     review.witnesses = protected_witnesses(body);
+                    for parm in decl
+                        .into_iter()
+                        .flat_map(|decl| kids(decl))
+                        .filter(|n| kind(n) == "ParmVarDecl")
+                    {
+                        if let Some(id) = parm["id"].as_str() {
+                            let ty = qual(parm);
+                            let written_ty = parm["type"]["qualType"].as_str().unwrap_or(&ty);
+                            if is_unsigned_int_type(&ty) || is_unsigned_int_type(written_ty) {
+                                review.unsigned_locals.insert(id.to_owned());
+                            }
+                        }
+                    }
                     review.guard_decls = guard_decls(
                         decl.into_iter()
                             .flat_map(|decl| kids(decl))
@@ -116,6 +137,7 @@ pub(crate) fn collect(
                                 continue;
                             }
                             if let Some(offset) = access.offset
+                                && !review.proved_safe_writes.contains(&offset)
                                 && let Some(array) = review.writes.get(&offset)
                             {
                                 review.observations.insert((
@@ -285,6 +307,17 @@ fn drop_loop_written_statuses(parts: &[Value], state: &mut State) {
     state.guarded_init.retain(|(key, _), _| {
         crate::status_witness::survives_loop_entry(assigned.contains(&key.base_id))
     });
+    for id in &assigned {
+        if let Some(r) = state.refinements.get_mut(id) {
+            // Loop body may execute arbitrarily many times; drop upper bound
+            // and keep lower bound only if variable is unsigned (>= 0).
+            r.hi = None;
+            r.symbolic_lt.clear();
+            if r.lo.is_some_and(|l| l < 0) {
+                r.lo = None;
+            }
+        }
+    }
 }
 
 /// One call whose result a condition may test: its callee, the slots a
@@ -332,6 +365,9 @@ struct State {
     /// Automatic variables definitely initialized whenever a pure guard
     /// predicate (`x` or `p->f`) holds with the recorded truth value.
     guarded_init: BTreeMap<(GuardKey, bool), BTreeSet<String>>,
+    /// Decidable linear-difference index refinements per automatic scalar local
+    /// (`qcore_core::array_refinement::IndexRefinement`).
+    refinements: BTreeMap<String, IndexRefinement>,
     returned: bool,
 }
 
@@ -350,6 +386,16 @@ impl State {
                 vars.retain(|id| other_vars.contains(id));
                 !vars.is_empty()
             });
+            let mut merged_refs = BTreeMap::new();
+            for (id, r) in &self.refinements {
+                if let Some(or) = other.refinements.get(id) {
+                    let joined = r.join(or);
+                    if joined != IndexRefinement::top() {
+                        merged_refs.insert(id.clone(), joined);
+                    }
+                }
+            }
+            self.refinements = merged_refs;
         }
     }
 
@@ -451,6 +497,20 @@ fn lvalue_base_id(node: &Value) -> Option<&str> {
 
 struct Review<'a> {
     contracts: &'a ResourceContracts,
+    /// Sound intra-TU out-parameter write summaries inferred from static/local
+    /// definitions in the same translation unit that carry no declared contract.
+    intra_tu_writes: &'a BTreeMap<String, IntraTuWriteSummary>,
+    /// Declared `qualType` for automatic locals, used to prove exact-size
+    /// `memcpy`/`memset` full-object initialization.
+    local_types: BTreeMap<String, String>,
+    /// Automatic locals whose C type is an unsigned integer (always `>= 0`).
+    unsigned_locals: BTreeSet<String>,
+    /// Constant element counts for automatic fixed-size arrays (`T a[N]`).
+    array_extents: BTreeMap<String, u64>,
+    /// Known byte sizes for byte-element fixed-size arrays (`char a[N]`).
+    array_byte_sizes: BTreeMap<String, u64>,
+    /// Source offsets of fixed-array writes proved in bounds by `ArrayRefinement`.
+    proved_safe_writes: BTreeSet<usize>,
     /// Card SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS: [`protected_witnesses`]
     /// of the body.
     witnesses: BTreeSet<String>,
@@ -580,6 +640,12 @@ impl Review<'_> {
             // prior call-status and guard correlations conservatively.
             state.statuses.clear();
             state.guarded_init.clear();
+            state.refinements.clear();
+            for id in &self.unsigned_locals {
+                state
+                    .refinements
+                    .insert(id.clone(), IndexRefinement::non_negative());
+            }
             for child in children {
                 self.walk(child, state);
             }
@@ -598,8 +664,26 @@ impl Review<'_> {
                     return;
                 }
                 let ty = qual(node);
-                if matches!(shape(&ty), Shape::Fixed { .. }) {
+                let written_ty = node["type"]["qualType"].as_str().unwrap_or(&ty).to_owned();
+                self.local_types.insert(id.to_owned(), written_ty.clone());
+                let is_unsigned = is_unsigned_int_type(&ty) || is_unsigned_int_type(&written_ty);
+                if is_unsigned {
+                    self.unsigned_locals.insert(id.to_owned());
+                    state
+                        .refinements
+                        .insert(id.to_owned(), IndexRefinement::non_negative());
+                }
+                if let Shape::Fixed { element, count } = shape(&ty) {
                     self.arrays.insert(id.to_owned());
+                    if let Ok(count_u64) = u64::try_from(count) {
+                        self.array_extents.insert(id.to_owned(), count_u64);
+                        if matches!(
+                            normalize_c_type(&element),
+                            "char" | "unsigned char" | "signed char" | "uint8_t" | "int8_t"
+                        ) {
+                            self.array_byte_sizes.insert(id.to_owned(), count_u64);
+                        }
+                    }
                 } else if node.get("init").is_none()
                     && matches!(shape(&ty), Shape::NotArray)
                     && (ty.contains('*') || !ty.starts_with("struct ") && !ty.starts_with("union "))
@@ -610,6 +694,11 @@ impl Review<'_> {
                 for child in children {
                     self.walk(child, state);
                     self.save_status(id, status_operand(child), state);
+                    if let Some(k) = signed_int_literal(operand(child)) {
+                        state
+                            .refinements
+                            .insert(id.to_owned(), IndexRefinement::exact(i128::from(k)));
+                    }
                 }
             }
             ("BinaryOperator", [left, right]) if node["opcode"] == "=" => {
@@ -620,6 +709,17 @@ impl Review<'_> {
                     state.forget_status(id);
                     state.invalidate_guard_base(id);
                     self.save_status(id, status_operand(right), state);
+                    if let Some(k) = signed_int_literal(operand(right)) {
+                        state
+                            .refinements
+                            .insert(id.to_owned(), IndexRefinement::exact(i128::from(k)));
+                    } else if self.unsigned_locals.contains(id) {
+                        state
+                            .refinements
+                            .insert(id.to_owned(), IndexRefinement::non_negative());
+                    } else {
+                        state.refinements.remove(id);
+                    }
                 } else if let Some(base_id) = lvalue_base_id(left) {
                     state.invalidate_guard_base(base_id);
                 }
@@ -631,6 +731,13 @@ impl Review<'_> {
                     && self.arrays.contains(id)
                     && let Some(offset) = offset_of(lhs)
                 {
+                    if let Some(&count) = self.array_extents.get(id)
+                        && let Some(idx_ref) = self.index_refinement(index, state)
+                        && idx_ref.check_bounds(&ArrayExtent::Const(count))
+                            == RefinementVerdict::Safe
+                    {
+                        self.proved_safe_writes.insert(offset);
+                    }
                     self.writes.insert(offset, name.to_owned());
                 }
             }
@@ -974,6 +1081,18 @@ impl Review<'_> {
                         let Some(name) = &callee else {
                             continue;
                         };
+                        if i == 0
+                            && matches!(name.as_str(), "memcpy" | "memset")
+                            && args.len() == 3
+                            && full_object_size_arg(
+                                &args[2],
+                                id,
+                                self.local_types.get(id).map(String::as_str),
+                            )
+                        {
+                            state.missing.remove(id);
+                            continue;
+                        }
                         let plain = self.contracts.relational_contract(name).is_none();
                         if let Some(contract) = self.contracts.functions().get(name)
                             && plain
@@ -1003,6 +1122,16 @@ impl Review<'_> {
                                 contract.writes_on_every_return(i),
                                 uncast_address(arg),
                             )
+                        {
+                            state.missing.remove(id);
+                            continue;
+                        }
+                        if plain
+                            && declared.is_none()
+                            && uncast_address(arg)
+                            && let Some(summary) = self.intra_tu_writes.get(name)
+                            && summary.arity == args.len()
+                            && summary.unconditional_writes.contains(&i)
                         {
                             state.missing.remove(id);
                         }
@@ -1107,7 +1236,7 @@ impl Review<'_> {
         // Card OUT-PARAM-ON-RETURN-INIT (rule 123): a return-correlated write
         // counts only while its declaration stands at this arity, and only
         // at an actual that is exactly `&x`.
-        let written = self
+        let mut written = self
             .contracts
             .standing_written_on_return(&name, arguments.len())
             .unwrap_or_default()
@@ -1117,6 +1246,19 @@ impl Review<'_> {
                 Some((id.to_owned(), fact.relation))
             })
             .collect::<Vec<_>>();
+        if relational.is_none()
+            && written.is_empty()
+            && let Some(summary) = self.intra_tu_writes.get(&name)
+            && summary.arity == arguments.len()
+        {
+            for &(param_idx, relation) in &summary.return_correlated_writes {
+                if let Some(arg) = arguments.get(param_idx)
+                    && let Some(id) = exact_address_actual(arg)
+                {
+                    written.push((id.to_owned(), relation));
+                }
+            }
+        }
         if relational.is_none() && written.is_empty() {
             return None;
         }
@@ -1140,6 +1282,80 @@ impl Review<'_> {
         if let Some(outputs) = self.call_outputs(value) {
             state.statuses.insert(id.to_owned(), outputs);
         }
+    }
+
+    fn eval_refinement_bound(&self, node: &Value) -> Option<i128> {
+        let node = operand(node);
+        if let Some(k) = signed_int_literal(node) {
+            return Some(i128::from(k));
+        }
+        if kind(node) == "UnaryExprOrTypeTraitExpr"
+            && node["name"].as_str() == Some("sizeof")
+            && let Some(inner) = kids(node).next()
+            && let Some((id, _, _)) = decl_ref(operand(inner))
+            && let Some(&bytes) = self.array_byte_sizes.get(id)
+        {
+            return Some(i128::from(bytes));
+        }
+        None
+    }
+
+    fn narrow_refinement(
+        &self,
+        lhs: &Value,
+        op: RelationOp,
+        constant: i128,
+        truth: bool,
+        state: &mut State,
+    ) {
+        let Some((id, _, _)) = decl_ref(operand(lhs)) else {
+            return;
+        };
+        let effective_op = if truth {
+            op
+        } else {
+            match op {
+                RelationOp::Eq => RelationOp::Ne,
+                RelationOp::Ne => RelationOp::Eq,
+                RelationOp::Lt => RelationOp::Ge,
+                RelationOp::Le => RelationOp::Gt,
+                RelationOp::Gt => RelationOp::Le,
+                RelationOp::Ge => RelationOp::Lt,
+            }
+        };
+        let current = state.refinements.get(id).cloned().unwrap_or_else(|| {
+            if self.unsigned_locals.contains(id) {
+                IndexRefinement::non_negative()
+            } else {
+                IndexRefinement::top()
+            }
+        });
+        let narrowed = match effective_op {
+            RelationOp::Lt => current.narrow_lt(constant),
+            RelationOp::Le => current.narrow_le(constant),
+            RelationOp::Gt => current.narrow_gt(constant),
+            RelationOp::Ge => current.narrow_ge(constant),
+            RelationOp::Eq => current.narrow_ge(constant).narrow_le(constant),
+            RelationOp::Ne => current,
+        };
+        if narrowed != IndexRefinement::top() {
+            state.refinements.insert(id.to_owned(), narrowed);
+        }
+    }
+
+    fn index_refinement(&self, index: &Value, state: &State) -> Option<IndexRefinement> {
+        let node = operand(index);
+        if let Some(k) = signed_int_literal(node) {
+            return Some(IndexRefinement::exact(i128::from(k)));
+        }
+        if let Some((id, _, _)) = decl_ref(node) {
+            return state.refinements.get(id).cloned().or_else(|| {
+                self.unsigned_locals
+                    .contains(id)
+                    .then(IndexRefinement::non_negative)
+            });
+        }
+        None
     }
 
     fn on_edge(&self, condition: &Value, truth: bool, state: &mut State) {
@@ -1181,6 +1397,17 @@ impl Review<'_> {
                 let Some(op) = value["opcode"].as_str().and_then(RelationOp::from_c) else {
                     return;
                 };
+                if let Some(constant) = self.eval_refinement_bound(right) {
+                    self.narrow_refinement(status_operand(left), op, constant, truth, state);
+                } else if let Some(constant) = self.eval_refinement_bound(left) {
+                    self.narrow_refinement(
+                        status_operand(right),
+                        flip_relation(op),
+                        constant,
+                        truth,
+                        state,
+                    );
+                }
                 if let Some(constant) = signed_int_literal(right) {
                     (status_operand(left), ReturnRelation::new(op, constant))
                 } else if let Some(constant) = signed_int_literal(left) {
@@ -1534,5 +1761,484 @@ void for_body_only_unproved(unsigned int n) {
             obs.contains_key("for_body_only_unproved"),
             "variable initialized only inside loop body must stay unproved"
         );
+    }
+
+    #[test]
+    fn intra_tu_static_out_param_and_exact_memcpy_discharge_fail_closed() {
+        let source = r#"
+typedef unsigned int uint32_t;
+void *memcpy(void *dst, const void *src, __SIZE_TYPE__ n);
+void sink_i(int v);
+void sink_u32(uint32_t v);
+
+static void write_always(int *out) {
+    if (out != 0) {
+        *out = 7;
+    }
+}
+
+static int write_on_zero(int flag, int *out) {
+    if (!flag) {
+        return -1;
+    }
+    *out = 42;
+    return 0;
+}
+
+static int write_maybe(int flag, int *out) {
+    if (flag) {
+        *out = 1;
+    }
+    return 0;
+}
+
+void caller_unconditional_ok(void) {
+    int x;
+    write_always(&x);
+    sink_i(x);
+}
+
+void caller_on_zero_ok(int flag) {
+    int x;
+    if (write_on_zero(flag, &x) == 0) {
+        sink_i(x);
+    }
+}
+
+void caller_on_zero_unguarded_stays_unknown(int flag) {
+    int x;
+    write_on_zero(flag, &x);
+    sink_i(x);
+}
+
+void caller_maybe_stays_unknown(int flag) {
+    int x;
+    if (write_maybe(flag, &x) == 0) {
+        sink_i(x);
+    }
+}
+
+void caller_memcpy_full_ok(const void *src) {
+    uint32_t a;
+    uint32_t b;
+    memcpy(&a, src, sizeof(a));
+    sink_u32(a);
+    memcpy(&b, src, 4);
+    sink_u32(b);
+}
+
+void caller_memcpy_partial_stays_unknown(const void *src) {
+    uint32_t a;
+    memcpy(&a, src, 2);
+    sink_u32(a);
+}
+"#;
+        let obs = observe(source, &ResourceContracts::default());
+        assert!(
+            !obs.contains_key("caller_unconditional_ok"),
+            "expected caller_unconditional_ok clean, got {:?}",
+            obs.get("caller_unconditional_ok")
+        );
+        assert!(
+            !obs.contains_key("caller_on_zero_ok"),
+            "expected caller_on_zero_ok clean, got {:?}",
+            obs.get("caller_on_zero_ok")
+        );
+        assert!(
+            obs.contains_key("caller_on_zero_unguarded_stays_unknown"),
+            "unguarded use after conditional writer must stay Unknown"
+        );
+        assert!(
+            obs.contains_key("caller_maybe_stays_unknown"),
+            "unproved branch in static helper must stay Unknown"
+        );
+        assert!(
+            !obs.contains_key("caller_memcpy_full_ok"),
+            "expected caller_memcpy_full_ok clean, got {:?}",
+            obs.get("caller_memcpy_full_ok")
+        );
+        assert!(
+            obs.contains_key("caller_memcpy_partial_stays_unknown"),
+            "partial memcpy must stay Unknown"
+        );
+    }
+
+    #[test]
+    fn array_refinement_proves_sizeof_and_unsigned_guards_and_keeps_unguarded_vsnprintf_unknown() {
+        let source = r#"
+int vsnprintf_stub(char *buf, __SIZE_TYPE__ n);
+
+void sizeof_guard_ok(int v_len) {
+    char tmp[4096];
+    if (v_len <= 0 || v_len >= sizeof(tmp)) {
+        return;
+    }
+    tmp[v_len] = '\0';
+}
+
+void unsigned_guard_ok(__SIZE_TYPE__ len) {
+    char addr_buf[46];
+    if (len < 46) {
+        addr_buf[len] = '\0';
+    }
+}
+
+void unguarded_vsnprintf_stays_unknown(void) {
+    char buf[256];
+    int ret = vsnprintf_stub(buf, 255);
+    if (ret >= 0) {
+        buf[ret] = '\0';
+    }
+}
+"#;
+        let obs = observe(source, &ResourceContracts::default());
+        assert!(
+            !obs.contains_key("sizeof_guard_ok"),
+            "expected sizeof_guard_ok clean, got {:?}",
+            obs.get("sizeof_guard_ok")
+        );
+        assert!(
+            !obs.contains_key("unsigned_guard_ok"),
+            "expected unsigned_guard_ok clean, got {:?}",
+            obs.get("unsigned_guard_ok")
+        );
+        assert!(
+            obs.contains_key("unguarded_vsnprintf_stays_unknown"),
+            "real unguarded vsnprintf stack write must stay Unknown"
+        );
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+struct IntraTuWriteSummary {
+    arity: usize,
+    unconditional_writes: BTreeSet<usize>,
+    return_correlated_writes: Vec<(usize, ReturnRelation)>,
+}
+
+#[derive(Clone, Debug, Default)]
+struct WritePathState {
+    written: BTreeSet<usize>,
+    returned: bool,
+}
+
+impl WritePathState {
+    fn join(&mut self, other: Self) {
+        match (self.returned, other.returned) {
+            (true, true) => {}
+            (true, false) => *self = other,
+            (false, true) => {}
+            (false, false) => {
+                self.written.retain(|idx| other.written.contains(idx));
+            }
+        }
+    }
+}
+
+fn infer_intra_tu_write_summaries(
+    functions: &BTreeMap<String, &Value>,
+    contracts: &ResourceContracts,
+) -> BTreeMap<String, IntraTuWriteSummary> {
+    let mut summaries = BTreeMap::new();
+    for (name, decl) in functions {
+        let name = name.as_str();
+        if contracts.functions().contains_key(name)
+            || contracts.relational_contract(name).is_some()
+            || contracts.retaining_contract(name).is_some()
+        {
+            continue;
+        }
+        let Some(body) = kids(decl).find(|n| kind(n) == "CompoundStmt") else {
+            continue;
+        };
+        let params: Vec<&Value> = kids(decl).filter(|n| kind(n) == "ParmVarDecl").collect();
+        let arity = params.len();
+        if contracts.standing_written_on_return(name, arity).is_some() {
+            continue;
+        }
+        let mut assigned = BTreeSet::new();
+        reassigned_direct_ids(body, &mut assigned);
+        let mut ptr_params = BTreeMap::new();
+        for (idx, param) in params.iter().enumerate() {
+            let Some(id) = param["id"].as_str() else {
+                continue;
+            };
+            if qual(param).contains('*') && !assigned.contains(id) {
+                ptr_params.insert(id.to_owned(), idx);
+            }
+        }
+        if ptr_params.is_empty() || contains_goto_or_label(body) {
+            continue;
+        }
+        let mut returns: Vec<(BTreeSet<usize>, Option<i64>)> = Vec::new();
+        let mut end = WritePathState::default();
+        walk_intra_tu_writes(body, &ptr_params, &mut end, &mut returns);
+        if !end.returned {
+            returns.push((end.written.clone(), None));
+        }
+        if returns.is_empty() {
+            continue;
+        }
+        let mut summary = IntraTuWriteSummary {
+            arity,
+            unconditional_writes: BTreeSet::new(),
+            return_correlated_writes: Vec::new(),
+        };
+        for &idx in ptr_params.values() {
+            if returns.iter().all(|(w, _)| w.contains(&idx)) {
+                summary.unconditional_writes.insert(idx);
+                continue;
+            }
+            for relation in [
+                ReturnRelation::new(RelationOp::Eq, 0),
+                ReturnRelation::new(RelationOp::Eq, 1),
+                ReturnRelation::new(RelationOp::Ne, 0),
+                ReturnRelation::new(RelationOp::Ge, 0),
+            ] {
+                let mut matched_known = false;
+                let mut all_satisfying_write = true;
+                for (w, ret_val) in &returns {
+                    match ret_val {
+                        Some(v) => {
+                            if relation.holds((*v).into()) {
+                                matched_known = true;
+                                if !w.contains(&idx) {
+                                    all_satisfying_write = false;
+                                    break;
+                                }
+                            }
+                        }
+                        None => {
+                            if !w.contains(&idx) {
+                                all_satisfying_write = false;
+                                break;
+                            }
+                        }
+                    }
+                }
+                if matched_known && all_satisfying_write {
+                    summary.return_correlated_writes.push((idx, relation));
+                }
+            }
+        }
+        if !summary.unconditional_writes.is_empty() || !summary.return_correlated_writes.is_empty()
+        {
+            summaries.insert(name.to_owned(), summary);
+        }
+    }
+    summaries
+}
+
+fn reassigned_direct_ids(node: &Value, out: &mut BTreeSet<String>) {
+    match kind(node) {
+        "BinaryOperator" | "CompoundAssignOperator"
+            if matches!(
+                node["opcode"].as_str(),
+                Some("=" | "+=" | "-=" | "*=" | "/=" | "%=" | "&=" | "|=" | "^=" | "<<=" | ">>=")
+            ) =>
+        {
+            if let Some(lhs) = kids(node).next()
+                && let Some((id, _, _)) = decl_ref(operand(lhs))
+            {
+                out.insert(id.to_owned());
+            }
+        }
+        "UnaryOperator" if matches!(node["opcode"].as_str(), Some("++" | "--" | "&")) => {
+            if let Some(inner) = kids(node).next()
+                && let Some((id, _, _)) = decl_ref(operand(inner))
+            {
+                out.insert(id.to_owned());
+            }
+        }
+        _ => {}
+    }
+    for child in crate::typed_c_ast::children(node) {
+        reassigned_direct_ids(child, out);
+    }
+}
+
+fn contains_goto_or_label(node: &Value) -> bool {
+    if matches!(kind(node), "GotoStmt" | "IndirectGotoStmt" | "LabelStmt") {
+        return true;
+    }
+    crate::typed_c_ast::children(node)
+        .iter()
+        .any(contains_goto_or_label)
+}
+
+fn nonnull_param_guard(cond: &Value, ptr_params: &BTreeMap<String, usize>) -> Option<bool> {
+    let value = status_operand(cond);
+    if kind(value) == "UnaryOperator" && value["opcode"] == "!" {
+        return kids(value)
+            .next()
+            .and_then(|inner| nonnull_param_guard(inner, ptr_params))
+            .map(|b| !b);
+    }
+    if let Some((id, _, _)) = decl_ref(value)
+        && ptr_params.contains_key(id)
+    {
+        return Some(true);
+    }
+    if kind(value) == "BinaryOperator"
+        && let [left, right] = crate::typed_c_ast::children(value)
+    {
+        let op = value["opcode"].as_str()?;
+        let is_param_null = (decl_ref(status_operand(left))
+            .is_some_and(|(id, _, _)| ptr_params.contains_key(id))
+            && is_null_expr(right))
+            || (decl_ref(status_operand(right))
+                .is_some_and(|(id, _, _)| ptr_params.contains_key(id))
+                && is_null_expr(left));
+        if is_param_null {
+            return match op {
+                "!=" => Some(true),
+                "==" => Some(false),
+                _ => None,
+            };
+        }
+    }
+    None
+}
+
+fn walk_intra_tu_writes(
+    node: &Value,
+    ptr_params: &BTreeMap<String, usize>,
+    state: &mut WritePathState,
+    returns: &mut Vec<(BTreeSet<usize>, Option<i64>)>,
+) {
+    if state.returned {
+        return;
+    }
+    let node_kind = kind(node);
+    let children = crate::typed_c_ast::children(node);
+    match (node_kind, children) {
+        ("BinaryOperator", [left, right]) if node["opcode"] == "=" => {
+            walk_intra_tu_writes(right, ptr_params, state, returns);
+            let lhs = strip(left);
+            if kind(lhs) == "UnaryOperator"
+                && lhs["opcode"] == "*"
+                && let Some(inner) = kids(lhs).next()
+                && let Some((id, _, _)) = decl_ref(operand(inner))
+                && let Some(&idx) = ptr_params.get(id)
+            {
+                state.written.insert(idx);
+            }
+        }
+        ("ReturnStmt", []) => {
+            returns.push((state.written.clone(), None));
+            state.returned = true;
+        }
+        ("ReturnStmt", [expr]) => {
+            walk_intra_tu_writes(expr, ptr_params, state, returns);
+            returns.push((state.written.clone(), signed_int_literal(expr)));
+            state.returned = true;
+        }
+        ("IfStmt", [cond, then_branch]) => {
+            walk_intra_tu_writes(cond, ptr_params, state, returns);
+            match nonnull_param_guard(cond, ptr_params) {
+                Some(true) => {
+                    walk_intra_tu_writes(then_branch, ptr_params, state, returns);
+                }
+                Some(false) => {}
+                None => {
+                    let mut then_state = state.clone();
+                    walk_intra_tu_writes(then_branch, ptr_params, &mut then_state, returns);
+                    state.join(then_state);
+                }
+            }
+        }
+        ("IfStmt", [cond, then_branch, else_branch]) => {
+            walk_intra_tu_writes(cond, ptr_params, state, returns);
+            match nonnull_param_guard(cond, ptr_params) {
+                Some(true) => {
+                    walk_intra_tu_writes(then_branch, ptr_params, state, returns);
+                }
+                Some(false) => {
+                    walk_intra_tu_writes(else_branch, ptr_params, state, returns);
+                }
+                None => {
+                    let mut then_state = state.clone();
+                    walk_intra_tu_writes(then_branch, ptr_params, &mut then_state, returns);
+                    let mut else_state = state.clone();
+                    walk_intra_tu_writes(else_branch, ptr_params, &mut else_state, returns);
+                    then_state.join(else_state);
+                    *state = then_state;
+                }
+            }
+        }
+        ("WhileStmt" | "ForStmt" | "DoStmt" | "SwitchStmt", _) => {
+            // Conservative: do not credit writes that only happen inside loops or switches,
+            // but still record any returns inside them with the pre-loop written set.
+            let mut inner = state.clone();
+            for child in children {
+                walk_intra_tu_writes(child, ptr_params, &mut inner, returns);
+            }
+        }
+        _ => {
+            for child in children {
+                walk_intra_tu_writes(child, ptr_params, state, returns);
+            }
+        }
+    }
+}
+
+fn full_object_size_arg(size_arg: &Value, target_id: &str, target_type: Option<&str>) -> bool {
+    let arg = operand(size_arg);
+    if kind(arg) == "UnaryExprOrTypeTraitExpr" && arg["name"].as_str() == Some("sizeof") {
+        if let Some(inner) = kids(arg).next()
+            && let Some((id, _, _)) = decl_ref(operand(inner))
+            && id == target_id
+        {
+            return true;
+        }
+        if let Some(arg_ty) = arg["argType"]["qualType"].as_str()
+            && let Some(var_ty) = target_type
+            && normalize_c_type(arg_ty) == normalize_c_type(var_ty)
+        {
+            return true;
+        }
+    }
+    if let Some(n) = signed_int_literal(arg)
+        && n > 0
+        && let Some(var_ty) = target_type
+        && let Some(expected) = fixed_scalar_type_size(var_ty)
+        && (n as u64) >= expected
+    {
+        return true;
+    }
+    false
+}
+
+fn normalize_c_type(ty: &str) -> &str {
+    ty.trim()
+        .trim_start_matches("const ")
+        .trim_start_matches("volatile ")
+        .trim()
+}
+
+fn is_unsigned_int_type(ty: &str) -> bool {
+    let t = normalize_c_type(ty);
+    t.starts_with("unsigned")
+        || matches!(
+            t,
+            "size_t"
+                | "__SIZE_TYPE__"
+                | "uint8_t"
+                | "uint16_t"
+                | "uint32_t"
+                | "uint64_t"
+                | "uintptr_t"
+        )
+}
+
+fn fixed_scalar_type_size(ty: &str) -> Option<u64> {
+    match normalize_c_type(ty) {
+        "uint8_t" | "int8_t" | "char" | "unsigned char" | "signed char" | "bool" | "_Bool" => {
+            Some(1)
+        }
+        "uint16_t" | "int16_t" => Some(2),
+        "uint32_t" | "int32_t" => Some(4),
+        "uint64_t" | "int64_t" => Some(8),
+        _ => None,
     }
 }
