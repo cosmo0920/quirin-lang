@@ -29,11 +29,12 @@ use qcore_c_gateway::parallel_race::{
     analyze_c_units_parallel,
 };
 use qcore_contract::parallel_contract::{
-    ParallelContractTable, builtin_parallel_contracts, load_parallel_contracts,
-    load_parallel_providers,
+    ParallelContractTable, builtin_parallel_contracts, builtin_parallel_providers,
+    load_parallel_contracts, load_parallel_providers_from, parallel_provider_search,
 };
 use qcore_schemas::contract::ResourceContracts;
 
+use crate::array_bounds_pass::format_providers;
 use crate::compile_db::CompileEntry;
 
 /// Usage string for `quirin-audit parallel-races`.
@@ -51,6 +52,10 @@ pub fn resolve_parallel_contracts(
         return Ok(None);
     }
     let mut combined = builtin_parallel_contracts()?;
+    print!(
+        "{}",
+        format_providers("parallel-races", &builtin_parallel_providers())
+    );
     combined.extend(loaded)?;
     Ok(Some(combined))
 }
@@ -334,21 +339,19 @@ pub fn main(arguments: Vec<String>) -> ExitCode {
         return ExitCode::FAILURE;
     }
 
-    let mut table = if parallel_providers.is_empty() {
-        match builtin_parallel_contracts() {
-            Ok(t) => t,
-            Err(err) => {
-                eprintln!("parallel-races: {err}");
-                return ExitCode::FAILURE;
-            }
-        }
+    let loaded = if parallel_providers.is_empty() {
+        builtin_parallel_contracts().map(|table| (table, builtin_parallel_providers()))
     } else {
-        match load_parallel_providers(&parallel_providers) {
-            Ok(t) => t,
-            Err(err) => {
-                eprintln!("parallel-races: {err}");
-                return ExitCode::FAILURE;
-            }
+        load_parallel_providers_from(&parallel_providers, &parallel_provider_search())
+    };
+    let mut table = match loaded {
+        Ok((table, used)) => {
+            print!("{}", format_providers("parallel-races", &used));
+            table
+        }
+        Err(err) => {
+            eprintln!("parallel-races: {err}");
+            return ExitCode::FAILURE;
         }
     };
     if !contract_files.is_empty() {

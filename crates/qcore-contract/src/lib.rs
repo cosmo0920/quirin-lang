@@ -64,6 +64,7 @@ pub mod local_condition;
 pub mod outer_contract;
 pub mod parallel_contract;
 pub mod profile_loader;
+pub mod provider_location;
 
 mod profile_json;
 pub mod typed_profile;

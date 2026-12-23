@@ -67,7 +67,8 @@ pub const USAGE: &str = "usage: quirin-audit current [--config FILE] [--checkout
 [--monkey-source-report PATH] [--binding-directory DIR] [--provider NAME[:MODULE]]... \
 [--load-path PATH] [--contract-manifest PATH] [--contracts-only] [--quirin-providers-only] \
 [--selection FILE] [--jobs N] [--memory-budget-mib N] [--checkpoint-dir DIR [--resume]] \
-[--function-linker DIR] [--contract-scan-mode strict|signature|loose] [--verbose]";
+[--function-linker DIR] [--contract-scan-mode strict|signature|loose] [--array-bounds] \
+[--bounds-provider NAME_OR_DIR]... [--verbose]";
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(untagged)]
@@ -142,7 +143,8 @@ struct CurrentConfig {
     /// Enable the `c.array.refinement.v1` array-bounds refinement audit pass.
     #[serde(default)]
     array_bounds: Option<bool>,
-    /// External `quirin-bounds-provider-*` directories to load for array-bounds auditing.
+    /// External `quirin-bounds-provider-*` directories, or crate names, to load
+    /// for array-bounds auditing.
     #[serde(default)]
     bounds_providers: Option<Vec<PathBuf>>,
     /// Named only to be refused with a reason: this route admits no process
@@ -182,6 +184,17 @@ struct Settings {
     array_bounds: Option<bool>,
     bounds_providers: Vec<PathBuf>,
     verbose: bool,
+}
+
+/// Anchor a provider directory; a crate name that is no directory under `base`
+/// stays a name.
+fn anchor_provider(base: &Path, spec: PathBuf) -> PathBuf {
+    let anchored = anchor(base, spec.clone());
+    if !anchored.is_dir() && qcore_contract::provider_location::provider_name(&spec).is_some() {
+        spec
+    } else {
+        anchored
+    }
 }
 
 pub(crate) fn anchor(base: &Path, path: PathBuf) -> PathBuf {
@@ -268,10 +281,10 @@ fn parse_command_line(
                 takes_value = false;
             }
             "--bounds-provider" => {
-                let raw = value.ok_or("--bounds-provider requires a directory")?;
+                let raw = value.ok_or("--bounds-provider requires a provider name or directory")?;
                 settings
                     .bounds_providers
-                    .push(anchor(cwd, PathBuf::from(raw)));
+                    .push(anchor_provider(cwd, PathBuf::from(raw)));
             }
             "--fail-on-severity" => {
                 if settings.fail_on_severity.is_some() {
@@ -438,7 +451,7 @@ fn read_config(path: &Path) -> Result<(Settings, Vec<u8>), String> {
                 .bounds_providers
                 .unwrap_or_default()
                 .into_iter()
-                .map(|p| anchor(base, p))
+                .map(|p| anchor_provider(base, p))
                 .collect(),
             verbose: false,
         },
@@ -950,6 +963,21 @@ fn run(arguments: &[String]) -> Result<bool, String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_provider_name_stays_a_name_and_a_path_is_anchored() {
+        // `src` is a directory of this crate; `libc` is not.
+        let base = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        for (spec, expected) in [
+            ("libc", std::path::PathBuf::from("libc")),
+            ("src", base.join("src")),
+            ("absent/libc", base.join("absent").join("libc")),
+        ] {
+            let args = vec!["--bounds-provider".into(), spec.into()];
+            let (settings, _) = super::parse_command_line(&args, base).unwrap();
+            assert_eq!(settings.bounds_providers, [expected]);
+        }
+    }
+
     #[test]
     fn memory_budget_flags_and_configuration_agree_and_refuse_bad_values() {
         let cwd = std::path::Path::new("/tmp");

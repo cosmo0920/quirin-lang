@@ -39,6 +39,8 @@ use std::collections::BTreeMap;
 use qcore_frontend::frontend::{DeclarationKind, SourceContractClauseKind, parse_source_program};
 use serde::{Deserialize, Serialize};
 
+use crate::provider_location::{LocatedProvider, ProviderOrigin, ProviderSearch};
+
 /// Module import path that activates the array-bounds refinement checker in
 /// `quirin-audit` (`#import std.contract.bounds;`).
 pub const STD_CONTRACT_BOUNDS_IMPORT: &str = "std.contract.bounds";
@@ -252,148 +254,57 @@ pub fn load_array_bounds_provider_dir(
 }
 
 /// Environment variable holding a platform path-list (`:` on Unix, `;` on Windows)
-/// of external `quirin-bounds-provider-*` directories.
+/// of `quirin-bounds-provider-*` directories or crate names.
 pub const QUIRIN_BOUNDS_PROVIDERS_ENV: &str = "QUIRIN_BOUNDS_PROVIDERS";
 
-/// Split a Cargo registry directory name `<crate>-<major>.<minor>.<patch>...`
-/// into `(crate_name, semver_tuple)` for selecting the newest downloaded version.
-pub(crate) fn split_registry_crate_version(dir_name: &str) -> (String, (u64, u64, u64)) {
-    if let Some((base, ver)) = dir_name.rsplit_once('-') {
-        let mut nums = ver
-            .split(['.', '-', '+'])
-            .take(3)
-            .map(|p| p.parse::<u64>().ok());
-        if let (Some(Some(maj)), Some(Some(min)), Some(Some(pat))) =
-            (nums.next(), nums.next(), nums.next())
-        {
-            return (base.to_owned(), (maj, min, pat));
-        }
-    }
-    (dir_name.to_owned(), (0, 0, 0))
-}
+/// Crate-name prefix of the array-bounds contract providers.
+pub const BOUNDS_PROVIDER_PREFIX: &str = "quirin-bounds-provider-";
 
-/// Scan `$CARGO_HOME/registry/src/*/<prefix>*` (falling back to `$HOME/.cargo`
-/// or `%USERPROFILE%\.cargo`) and return the newest version directory for each
-/// distinct crate matching `prefix`.
-pub(crate) fn discover_cargo_registry_providers(prefix: &str) -> Vec<std::path::PathBuf> {
-    let cargo_home = std::env::var_os("CARGO_HOME")
-        .map(std::path::PathBuf::from)
-        .or_else(|| {
-            std::env::var_os("HOME")
-                .or_else(|| std::env::var_os("USERPROFILE"))
-                .map(|h| std::path::PathBuf::from(h).join(".cargo"))
-        });
-    let Some(cargo_home) = cargo_home else {
-        return Vec::new();
-    };
-    let registry_src = cargo_home.join("registry").join("src");
-    discover_registry_providers_in(&registry_src, prefix)
-}
-
-pub(crate) fn discover_registry_providers_in(
-    registry_src: &std::path::Path,
-    prefix: &str,
-) -> Vec<std::path::PathBuf> {
-    let Ok(registries) = std::fs::read_dir(registry_src) else {
-        return Vec::new();
-    };
-    let mut best: BTreeMap<String, ((u64, u64, u64), std::path::PathBuf)> = BTreeMap::new();
-    for reg in registries.filter_map(Result::ok) {
-        let reg_path = reg.path();
-        if !reg_path.is_dir() {
-            continue;
-        }
-        let Ok(crates) = std::fs::read_dir(&reg_path) else {
-            continue;
-        };
-        for entry in crates.filter_map(Result::ok) {
-            let path = entry.path();
-            if !path.is_dir() {
-                continue;
-            }
-            let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
-                continue;
-            };
-            if !name.starts_with(prefix) {
-                continue;
-            }
-            let (crate_name, ver) = split_registry_crate_version(name);
-            let replace = best
-                .get(&crate_name)
-                .is_none_or(|(prev_ver, _)| ver > *prev_ver);
-            if replace {
-                best.insert(crate_name, (ver, path));
-            }
-        }
-    }
-    best.into_values().map(|(_, p)| p).collect()
-}
-
-/// Discover default `quirin-bounds-provider-*` directories on disk (without
-/// embedding any `.qv` contract text in Rust sources). Search order:
-/// 1. `QUIRIN_BOUNDS_PROVIDERS` environment path-list (if set).
-/// 2. Local `providers/quirin-bounds-provider-*` (CWD, executable ancestors,
-///    `CARGO_MANIFEST_DIR`).
-/// 3. Cargo crates.io registry cache (`$CARGO_HOME/registry/src/*/quirin-bounds-provider-*`).
+/// The places the running process looks for bounds providers.
 #[must_use]
-pub fn discover_default_bounds_provider_dirs() -> Vec<std::path::PathBuf> {
-    if let Some(env_paths) = std::env::var_os(QUIRIN_BOUNDS_PROVIDERS_ENV) {
-        let dirs: Vec<std::path::PathBuf> = std::env::split_paths(&env_paths)
-            .filter(|p| p.is_dir())
-            .collect();
-        if !dirs.is_empty() {
-            return dirs;
-        }
-    }
-
-    let mut candidates = Vec::new();
-    if let Ok(cwd) = std::env::current_dir() {
-        candidates.push(cwd.join("providers"));
-    }
-    if let Ok(exe) = std::env::current_exe() {
-        for ancestor in exe.ancestors().skip(1).take(4) {
-            candidates.push(ancestor.join("providers"));
-        }
-    }
-    let manifest_providers = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("..")
-        .join("providers");
-    candidates.push(manifest_providers);
-
-    for providers_root in candidates {
-        if !providers_root.is_dir() {
-            continue;
-        }
-        let Ok(entries) = std::fs::read_dir(&providers_root) else {
-            continue;
-        };
-        let mut dirs: Vec<std::path::PathBuf> = entries
-            .filter_map(Result::ok)
-            .map(|e| e.path())
-            .filter(|p| {
-                p.is_dir()
-                    && p.file_name()
-                        .and_then(|n| n.to_str())
-                        .is_some_and(|n| n.starts_with("quirin-bounds-provider-"))
-            })
-            .collect();
-        dirs.sort();
-        if !dirs.is_empty() {
-            return dirs;
-        }
-    }
-
-    discover_cargo_registry_providers("quirin-bounds-provider-")
+pub fn bounds_provider_search() -> ProviderSearch {
+    ProviderSearch::from_process(QUIRIN_BOUNDS_PROVIDERS_ENV).with_default_local_roots()
 }
 
-/// Load all default `providers/quirin-bounds-provider-*` directories found on disk.
-pub fn load_default_bounds_providers() -> Result<ArrayBoundsContractTable, String> {
-    let mut combined = ArrayBoundsContractTable::default();
-    for dir in discover_default_bounds_provider_dirs() {
-        combined.extend(load_array_bounds_provider_dir(&dir)?)?;
+/// Load the bounds providers `named` selects (each a directory or a crate
+/// name). With none named, load those of the environment variable; with none
+/// there either, the default local `providers/quirin-bounds-provider-*`.
+/// A named or environment provider that is missing or does not load is an
+/// error. Finding none by default is not: the table is then empty, and what
+/// needed a contract stays `Unknown`.
+pub fn load_bounds_providers(
+    named: &[std::path::PathBuf],
+    search: &ProviderSearch,
+) -> Result<(ArrayBoundsContractTable, Vec<LocatedProvider>), String> {
+    let from_environment = named.is_empty();
+    let selectors = if from_environment {
+        &search.environment
+    } else {
+        named
+    };
+    let mut used = Vec::new();
+    for selector in selectors {
+        let mut provider = search
+            .locate(BOUNDS_PROVIDER_PREFIX, selector)
+            .ok_or_else(|| {
+                format!(
+                    "bounds-provider: `{}` is not a directory, nor a `{BOUNDS_PROVIDER_PREFIX}*` crate in {QUIRIN_BOUNDS_PROVIDERS_ENV}, a local provider directory or Cargo's registry cache",
+                    selector.display()
+                )
+            })?;
+        if from_environment && provider.origin == ProviderOrigin::Named {
+            provider.origin = ProviderOrigin::Environment;
+        }
+        used.push(provider);
     }
-    Ok(combined)
+    if selectors.is_empty() {
+        used = search.local_defaults(BOUNDS_PROVIDER_PREFIX);
+    }
+    let mut table = ArrayBoundsContractTable::default();
+    for provider in &used {
+        table.extend(load_array_bounds_provider_dir(&provider.path)?)?;
+    }
+    Ok((table, used))
 }
 
 /// Parse all `quant #bounds` contracts from a map of `source_file -> source_text`.
@@ -804,19 +715,89 @@ contract {
         );
     }
 
-    #[test]
-    fn registry_discovery_picks_highest_semver_per_provider_crate() {
-        let tmp =
-            std::env::temp_dir().join(format!("qcore-bounds-reg-test-{}", std::process::id()));
-        let idx = tmp.join("index.crates.io-test");
-        let v1 = idx.join("quirin-bounds-provider-demo-0.1.0");
-        let v2 = idx.join("quirin-bounds-provider-demo-0.2.3");
-        let _ = std::fs::remove_dir_all(&tmp);
-        std::fs::create_dir_all(&v1).unwrap();
-        std::fs::create_dir_all(&v2).unwrap();
+    /// A provider directory whose one contract bounds `function`'s result.
+    fn write_provider(dir: &std::path::Path, function: &str) {
+        std::fs::create_dir_all(dir.join("contracts")).unwrap();
+        std::fs::write(
+            dir.join("contracts").join("bounds.qv"),
+            format!(
+                "module contract;\nextern fn {function}(n: usize) -> usize\ncontract {{\n    requires array_bounds_contract_v1;\n    quant #bounds ret_le #n;\n}};\n"
+            ),
+        )
+        .unwrap();
+    }
 
-        let found = discover_registry_providers_in(&tmp, "quirin-bounds-provider-");
-        assert_eq!(found, vec![v2]);
+    #[test]
+    fn the_registry_cache_is_read_only_for_a_named_provider() {
+        use std::path::PathBuf;
+
+        let tmp = std::env::temp_dir().join(format!("qcore-bounds-search-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        let cache = tmp.join("cargo").join("registry").join("src");
+        let index = cache.join("index.crates.io-test");
+        for (directory, function) in [
+            ("quirin-bounds-provider-demo-0.9.0", "demo_old"),
+            ("quirin-bounds-provider-demo-0.10.0", "demo_new"),
+            ("quirin-bounds-provider-demo-extra-7.0.0", "demo_extra"),
+        ] {
+            write_provider(&index.join(directory), function);
+        }
+        let search = ProviderSearch {
+            environment: Vec::new(),
+            local_roots: vec![tmp.join("local")],
+            registry_src: Some(cache),
+        };
+        let load = |named: &[&str], search: &ProviderSearch| {
+            let named: Vec<PathBuf> = named.iter().map(PathBuf::from).collect();
+            load_bounds_providers(&named, search).map(|(table, used)| {
+                (
+                    table.functions.into_keys().collect::<Vec<_>>(),
+                    used.iter().map(|p| p.origin).collect::<Vec<_>>(),
+                )
+            })
+        };
+        let found = |function: &str, origin| Ok((vec![function.to_owned()], vec![origin]));
+
+        // Nothing named, nothing local: the cached crates are not loaded.
+        assert_eq!(load(&[], &search), Ok((Vec::new(), Vec::new())));
+        // Named, by either spelling: exactly that crate, newest release.
+        for name in ["demo", "quirin-bounds-provider-demo"] {
+            assert_eq!(
+                load(&[name], &search),
+                found("demo_new", ProviderOrigin::Registry)
+            );
+        }
+        // The environment variable names one too.
+        let mut environment = search.clone();
+        environment.environment = vec!["demo".into()];
+        assert_eq!(
+            load(&[], &environment),
+            found("demo_new", ProviderOrigin::Registry)
+        );
+        // Missing: an error from either place, never a fall-through.
+        assert!(load(&["absent"], &search).is_err());
+        environment.environment = vec![index.join("quirin-bounds-provider-demo-0.9.0")];
+        assert_eq!(
+            load(&[], &environment),
+            found("demo_old", ProviderOrigin::Environment)
+        );
+        environment.environment.push(tmp.join("absent"));
+        assert!(load(&[], &environment).is_err());
+        // Present without a contract: an error.
+        std::fs::create_dir_all(tmp.join("empty")).unwrap();
+        assert!(load(&[tmp.join("empty").to_str().unwrap()], &search).is_err());
+
+        // A local provider still loads by default, and by name before the cache.
+        write_provider(
+            &tmp.join("local").join("quirin-bounds-provider-demo"),
+            "demo_local",
+        );
+        for named in [&[][..], &["demo"][..]] {
+            assert_eq!(
+                load(named, &search),
+                found("demo_local", ProviderOrigin::Local)
+            );
+        }
 
         let _ = std::fs::remove_dir_all(&tmp);
     }

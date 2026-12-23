@@ -107,7 +107,8 @@ pub struct CurrentRoute<'a> {
     /// Enable the `c.array.refinement.v1` array-bounds refinement audit pass
     /// (`--array-bounds`).
     pub array_bounds: bool,
-    /// Optional external `quirin-bounds-provider-*` directories (`--bounds-provider DIR`)
+    /// Optional external `quirin-bounds-provider-*` directories or crate names
+    /// (`--bounds-provider NAME_OR_DIR`)
     /// loaded alongside caller contracts when `--array-bounds` or `#import std.contract.bounds;`
     /// is active.
     pub bounds_providers: &'a [PathBuf],
@@ -737,18 +738,11 @@ pub fn run_current_route_with_options(
         audit.contracts(),
         route.parallel_races,
     )?;
-    let mut array_bounds_table = crate::array_bounds_pass::resolve_array_bounds_contracts(
+    let array_bounds_table = crate::array_bounds_pass::resolve_array_bounds_contracts(
         audit.contracts(),
         route.array_bounds || !route.bounds_providers.is_empty(),
-        route.bounds_providers.is_empty(),
+        route.bounds_providers,
     )?;
-    if !route.bounds_providers.is_empty() {
-        let table = array_bounds_table.get_or_insert_with(Default::default);
-        for dir in route.bounds_providers {
-            let extra = qcore_contract::array_bounds_contract::load_array_bounds_provider_dir(dir)?;
-            table.extend(extra)?;
-        }
-    }
     let run_parallel_pass = |table: &qcore_contract::parallel_contract::ParallelContractTable| -> Result<usize, String> {
         let (required_entries, supplemental_entries, skipped_missing) =
             collect_parallel_entries(&tasks, &entries);

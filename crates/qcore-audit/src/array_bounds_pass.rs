@@ -24,37 +24,49 @@ use qcore_c_gateway::array_bounds::{
     ArrayBoundsReport, RefinementVerdict, analyze_c_units_array_bounds_with_contracts,
 };
 use qcore_contract::array_bounds_contract::{
-    ArrayBoundsContractTable, load_array_bounds_contracts, load_array_bounds_provider_dir,
-    load_default_bounds_providers,
+    ArrayBoundsContractTable, bounds_provider_search, load_array_bounds_contracts,
+    load_bounds_providers,
 };
+use qcore_contract::provider_location::LocatedProvider;
 use qcore_schemas::contract::ResourceContracts;
 
 use crate::compile_db::CompileEntry;
 
 /// Usage string for `quirin-audit array-bounds`.
-pub const USAGE: &str = "quirin-audit array-bounds (--source-dir DIR ... | --compile-database FILE) [--bounds-provider DIR ...] [--contracts FILE.qv ...] [--show-unknown] [--verbose]";
+pub const USAGE: &str = "quirin-audit array-bounds (--source-dir DIR ... | --compile-database FILE) [--bounds-provider NAME_OR_DIR ...] [--contracts FILE.qv ...] [--show-unknown] [--verbose]";
 
 /// Resolve the active [`ArrayBoundsContractTable`] when enabled either by
 /// `--array-bounds` (`explicit_flag`) or by `#import std.contract.bounds;` in
-/// `contracts`. When `load_defaults` is true, loads external
-/// `providers/quirin-bounds-provider-*` directories from disk first.
+/// `contracts`, over the providers `named` selects or, with none named, the
+/// default ones ([`load_bounds_providers`]); prints the providers used.
 /// Returns `Ok(None)` when neither trigger is active.
 pub fn resolve_array_bounds_contracts(
     contracts: &ResourceContracts,
     explicit_flag: bool,
-    load_defaults: bool,
+    named: &[PathBuf],
 ) -> Result<Option<ArrayBoundsContractTable>, String> {
     let loaded = load_array_bounds_contracts(contracts.source_assumptions())?;
     if !explicit_flag && !loaded.enabled_by_import {
         return Ok(None);
     }
-    let mut combined = if load_defaults {
-        load_default_bounds_providers()?
-    } else {
-        ArrayBoundsContractTable::default()
-    };
+    let (mut combined, used) = load_bounds_providers(named, &bounds_provider_search())?;
+    print!("{}", format_providers("array-bounds", &used));
     combined.extend(loaded)?;
     Ok(Some(combined))
+}
+
+/// One line for each contract provider the pass `pass` loaded, or one saying
+/// that there is none.
+#[must_use]
+pub fn format_providers(pass: &str, used: &[LocatedProvider]) -> String {
+    if used.is_empty() {
+        return format!(
+            "{pass}: no contract provider loaded; what needs a provider's contract is Unknown (a crate in Cargo's registry cache is used only when named)\n"
+        );
+    }
+    used.iter()
+        .map(|provider| format!("{pass}: provider {provider}\n"))
+        .collect()
 }
 
 /// Format an [`ArrayBoundsReport`] with full verdict/count summary (always
@@ -182,7 +194,9 @@ pub fn main(arguments: Vec<String>) -> ExitCode {
             }
             "--bounds-provider" => {
                 let Some(val) = arguments.get(i + 1) else {
-                    eprintln!("--bounds-provider requires a directory\nusage: {USAGE}");
+                    eprintln!(
+                        "--bounds-provider requires a provider name or directory\nusage: {USAGE}"
+                    );
                     return ExitCode::FAILURE;
                 };
                 provider_dirs.push(PathBuf::from(val));
@@ -259,26 +273,15 @@ pub fn main(arguments: Vec<String>) -> ExitCode {
         }
     }
 
-    let mut table = if provider_dirs.is_empty() {
-        match load_default_bounds_providers() {
-            Ok(t) => t,
-            Err(err) => {
-                eprintln!("array-bounds: {err}");
-                return ExitCode::FAILURE;
-            }
+    let mut table = match load_bounds_providers(&provider_dirs, &bounds_provider_search()) {
+        Ok((table, used)) => {
+            print!("{}", format_providers("array-bounds", &used));
+            table
         }
-    } else {
-        let mut t = ArrayBoundsContractTable::default();
-        for dir in &provider_dirs {
-            match load_array_bounds_provider_dir(dir).and_then(|extra| t.extend(extra)) {
-                Ok(()) => {}
-                Err(err) => {
-                    eprintln!("array-bounds: {err}");
-                    return ExitCode::FAILURE;
-                }
-            }
+        Err(err) => {
+            eprintln!("array-bounds: {err}");
+            return ExitCode::FAILURE;
         }
-        t
     };
     if !contract_files.is_empty() {
         let mut extra_sources = BTreeMap::new();

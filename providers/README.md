@@ -202,6 +202,42 @@ bytes, not authenticity or satisfied predicates; the existing interpreter and
 source-evidence gates still decide those obligations. The package verifier's
 executable-to-inventory binding remains a separate check.
 
+## Bounds and parallel contract providers
+
+The `array-bounds` and `parallel-races` passes of `quirin-audit` take contracts
+from `quirin-bounds-provider-*` and `quirin-parallel-provider-*` crates. Each
+run prints every provider it used with its path, version and origin; a pipeline
+report lists them under the stage's `metrics.providers`.
+
+Name one with `--bounds-provider NAME_OR_DIR` or `--parallel-provider
+NAME_OR_DIR` (repeatable), or in `bounds_providers` (`current --config`) or a
+stage's `providers` (pipeline manifest). A value that is a directory is that
+directory. Otherwise it is a crate name, with or without the prefix, looked for
+in this order:
+
+| | Bounds | Parallel |
+|---|---|---|
+| 1 | directories in `QUIRIN_BOUNDS_PROVIDERS` | the built-in `libc`, `fluent-bit`, `windows` (before a directory of that name) |
+| 2 | local `providers/` directories | directories in `QUIRIN_PARALLEL_PROVIDERS` |
+| 3 | Cargo's registry cache, newest release | Cargo's registry cache, newest release |
+
+With none named, bounds uses every entry of `QUIRIN_BOUNDS_PROVIDERS` (each a
+directory or a crate name), or else the first local `providers/` directory that
+has a `quirin-bounds-provider-*`: in the working directory, up to four
+directories above the executable, then the source tree it was built from.
+Parallel uses its built-in contracts.
+
+- Cargo's cache (`$CARGO_HOME/registry/src`) is never used for a crate nobody
+  named: contracts are trusted input, and anyone can publish a crate with the
+  prefix. After `cargo fetch`, name the crate: `--bounds-provider acme`. Name a
+  pre-release by its directory.
+- A named provider, or an entry of `QUIRIN_BOUNDS_PROVIDERS`, that is missing or
+  has no contract is an error.
+- With no bounds provider at all the audit continues and says so. An access that
+  needs a contract is `Unknown`.
+- A `providers/` directory in the working directory is trusted. When auditing a
+  project you do not trust, run from another directory.
+
 ## Build, verify and reproduce
 
 On a Unix host with Rust, Python 3 and the locked Cargo dependencies cached:
