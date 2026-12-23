@@ -327,6 +327,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [composed-window-reach](archive/language-and-tooling/composed-window-reach/README.md) | `COMPOSED-WINDOW-REACH` (wave 41) — the composed route's window function, measured |
 
+| [condvar-remaining-gaps](condvar-remaining-gaps/README.md) | CONDVAR-REMAINING-GAPS: a call made, a value held and a signal last only where derived |
+
 | [condvar-retainer-paths](condvar-retainer-paths/README.md) | CONDVAR-RETAINER-PATHS: every live thread counts unless it cannot use the storage |
 
 | [condvar-thread-gaps](condvar-thread-gaps/README.md) | CONDVAR-THREAD-GAPS: a thread the reader does not see settles nothing |

@@ -1,0 +1,40 @@
+{
+ "cuts_equal": true,
+ "database": "1a9b0d532",
+ "files": 1391,
+ "loop_owner_pairs": {
+  "base": 13,
+  "gone": [],
+  "new": [],
+  "tip": 13
+ },
+ "path_cuts": [
+  "CutCounts { roots: 368, entries: 3, lifecycle_bodies: 0 }",
+  "CutCounts { roots: 368, entries: 3, lifecycle_bodies: 0 }"
+ ],
+ "releases": {
+  "base": {
+   "discharged": 2,
+   "not discharged": 21,
+   "unresolved": 387
+  },
+  "rows_gone": [],
+  "rows_new": [],
+  "tip": {
+   "discharged": 2,
+   "not discharged": 21,
+   "unresolved": 387
+  }
+ },
+ "releases_moved": {},
+ "site_decisions_gone": [],
+ "site_decisions_new": [],
+ "site_reasons_moved": [],
+ "sites": 125,
+ "thread_sync_pairs": {
+  "base": 11,
+  "gone": [],
+  "new": [],
+  "tip": 11
+ }
+}
