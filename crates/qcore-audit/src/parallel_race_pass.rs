@@ -36,7 +36,7 @@ use qcore_schemas::contract::ResourceContracts;
 use crate::compile_db::CompileEntry;
 
 /// Usage string for `quirin-audit parallel-races`.
-pub const USAGE: &str = "quirin-audit parallel-races (--source-dir DIR | --compile-database FILE) [--contracts FILE.qv ...] [--fail-on-severity low|medium|high|critical] [--verbose]";
+pub const USAGE: &str = "quirin-audit parallel-races (--source-dir DIR ... | --compile-database FILE) [--contracts FILE.qv ...] [--fail-on-severity low|medium|high|critical] [--verbose]";
 
 /// Resolve the active [`ParallelContractTable`] when enabled either by
 /// `--parallel-races` (`explicit_flag`) or by `#import std.contract.parallel;`
@@ -222,7 +222,7 @@ fn collect_c_files_recursive(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), S
 
 /// Standalone `quirin-audit parallel-races` entry point.
 pub fn main(arguments: Vec<String>) -> ExitCode {
-    let mut source_dir: Option<PathBuf> = None;
+    let mut source_dirs: Vec<PathBuf> = Vec::new();
     let mut compile_db: Option<PathBuf> = None;
     let mut contract_files: Vec<PathBuf> = Vec::new();
     let mut fail_on_severity: Option<UnsafeSeverity> = None;
@@ -235,7 +235,7 @@ pub fn main(arguments: Vec<String>) -> ExitCode {
                     eprintln!("--source-dir requires a directory\nusage: {USAGE}");
                     return ExitCode::FAILURE;
                 };
-                source_dir = Some(PathBuf::from(val));
+                source_dirs.push(PathBuf::from(val));
                 i += 2;
             }
             "--compile-database" => {
@@ -284,7 +284,7 @@ pub fn main(arguments: Vec<String>) -> ExitCode {
             }
         }
     }
-    if source_dir.is_none() && compile_db.is_none() {
+    if source_dirs.is_empty() && compile_db.is_none() {
         eprintln!("expected --source-dir DIR or --compile-database FILE\nusage: {USAGE}");
         return ExitCode::FAILURE;
     }
@@ -319,11 +319,11 @@ pub fn main(arguments: Vec<String>) -> ExitCode {
     }
 
     let mut files: Vec<PathBuf> = Vec::new();
-    if let Some(dir) = &source_dir
-        && let Err(err) = collect_c_files_recursive(dir, &mut files)
-    {
-        eprintln!("{err}");
-        return ExitCode::FAILURE;
+    for dir in &source_dirs {
+        if let Err(err) = collect_c_files_recursive(dir, &mut files) {
+            eprintln!("{err}");
+            return ExitCode::FAILURE;
+        }
     }
     if let Some(db) = &compile_db {
         let db_text = match fs::read_to_string(db) {
