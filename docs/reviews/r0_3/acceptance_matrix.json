@@ -7811,7 +7811,7 @@
   "cargo_clippy": "clean",
   "standing_gate": "full landing gate on 5b46b7f0f (base 1cf49821a): 14 steps exit 0; Rust 12002 passed, 0 failed, 27 ignored; providers 243 passed; Python 939 tests; Lean 717 audits by a separate full run",
   "full_language_conformance": false,
-  "measurement_provenance": "integrator_supplied (docs/reports/condvar-remaining-gaps/integration/gate.json)"
+  "measurement_provenance": "carried_from_previous_matrix: these numbers were NOT measured for this regeneration; pass --gate PATH with the standing-gate results of this checkpoint to replace them"
  },
  "named_followups": [
   {
@@ -15763,13 +15763,6 @@
    "recorded_by": "CONTRACT-PIN-PER-PLATFORM"
   },
   {
-   "id": "UNIT-DERIVATION-REPEATS-CFG-BUILDS",
-   "title": "One pass over a unit builds the same function's CFG up to 20 times",
-   "why": "Measured by ADMIN-UNIT-SLOWDOWN (base 112753f1b): a pass over rdkafka_admin.c builds 3,403 CFGs for 354 functions, 96 % of the pass (781 of 812 s; the dataflow analysis is 24 s). Each large response parser is built 20 times (8-10 at f1ddac93f), because every summary route of derive_custody_summaries, and its retry under the effective-type premise, builds the body again over the same stream and environment. DISCHARGE: share a build between routes whose inputs are equal, replaying what a build records (contract lookups, consultations, premises, censuses), with every report artifact byte-identical on rdkafka_admin.c, rdkafka_mock_handlers.c and rdkafka_metadata.c, and remeasure; or record a measured reason why it cannot be shared.",
-   "source": "docs/reports/admin-unit-slowdown/README.md",
-   "recorded_by": "ADMIN-UNIT-SLOWDOWN"
-  },
-  {
    "id": "REVIEW-STANDING-SECOND-PASS-WHOLE-UNIT",
    "title": "A unit with one Pending row is analysed twice in full, although only its Pending rows are read from the second pass",
    "why": "Measured by ADMIN-UNIT-SLOWDOWN (base 112753f1b): legacy_review_standing::settle_with re-analyses the whole unit when any row is Pending and reads only the Pending rows. Since FQ-41 (1ab0e79cc) rdkafka_admin.c has five (rd_kafka_AdminOptions_set_*), so half of its time is the second pass. The pass is a soundness check and must stay. DISCHARGE: derive in it only what the Pending rows reach, or reuse what lifting the holds cannot reach, keeping the withdrawal and refutation sets, which read the whole scope, with a proof or decision vectors that a Pending row's standing reasons are unchanged and every report artifact byte-identical; or record a decision that the cost is accepted.",
@@ -15779,8 +15772,8 @@
   {
    "id": "HEAVY-UNITS-SLOW-EACH-OTHER-IN-PROCESS",
    "title": "Heavy units analysed side by side in one audit process take up to about twice their time alone",
-   "why": "Measured by ADMIN-UNIT-SLOWDOWN (e00db1847): rdkafka_admin.c takes 1,270-1,291 s as the only heavy unit and 2,203.3 s in a full opt-in run at 3 workers on an otherwise quiet host; rdkafka_metadata.c takes 1,134.6 s beside rdkafka_mock_handlers.c and 583.6 s beside lighter units. The cause is not measured (memory bandwidth, the allocator, a shared lock). DISCHARGE: measure where the extra time goes (CPU against wall time per worker, lock waits, allocator) and remove it with every report artifact byte-identical, or record that it is the host's memory bandwidth.",
-   "source": "docs/reports/admin-unit-slowdown/README.md",
+   "why": "Measured by ADMIN-UNIT-SLOWDOWN (e00db1847): rdkafka_admin.c takes 1,270-1,291 s as the only heavy unit and 2,203.3 s in a full opt-in run at 3 workers on an otherwise quiet host; rdkafka_metadata.c takes 1,134.6 s beside rdkafka_mock_handlers.c and 583.6 s beside lighter units. The cause is not measured (memory bandwidth, the allocator, a shared lock). DISCHARGE: measure where the extra time goes (CPU against wall time per worker, lock waits, allocator) and remove it with every report artifact byte-identical, or record that it is the host's memory bandwidth. Remeasured by UNIT-CFG-BUILD-REUSE (d6f89a992), which makes each unit about three to five times faster: the effect stays. In a full opt-in run at 3 workers rdkafka_admin.c takes 570.2 s and rdkafka_mock_handlers.c 291.9 s, 1.4 and 2.0 times their time alone; the cause is still not measured.",
+   "source": "docs/reports/admin-unit-slowdown/README.md, docs/reports/unit-cfg-build-reuse/README.md",
    "recorded_by": "ADMIN-UNIT-SLOWDOWN"
   },
   {
@@ -15808,6 +15801,13 @@
    "title": "A thread that destroys a condvar twice is admitted twice",
    "why": "Soundness, rule 10q. Found by CONDVAR-REMAINING-GAPS (base f569fb9c4). The quiescent phase says that no other thread uses the condvar, not that it is initialised. Measured on a fixture: after the observed last signal, `for (i = 0; i < 2; i++) { pthread_cond_destroy(&b.cond); }` is Discharged. By reading, two destroys in a row and a wait after the destroy on the same thread are not excluded either. No cond_destroy of Fluent Bit 1a9b0d532 or 046accf6 is admitted, so no run fact rests on it. DISCHARGE: derive on every path that a destroy or use follows an init with no destroy between, with controls, Lean parity and the moved rows listed.",
    "source": "docs/reports/condvar-remaining-gaps/README.md"
+  },
+  {
+   "id": "UNIT-FINAL-ROWS-REBUILD-CFG",
+   "title": "A function's final row builds its CFG again because the environment has gained summaries since the derivation built it",
+   "why": "Measured by UNIT-CFG-BUILD-REUSE (base 61766de60, instrumented first pass over rdkafka_admin.c): 338 of the 354 final-row builds, 72 s of 1,252 s, are the first with their environment, because summaries were added after the derivation built the same function. DISCHARGE: key a kept build by the environment restricted to what the build looked up (misses and whole-map reads included), with every hit rebuilt and compared in the checking mode and every report artifact byte-identical on rdkafka_admin.c, rdkafka_mock_handlers.c and rdkafka_metadata.c; or record a measured reason why the restriction cannot be sound or does not pay.",
+   "source": "docs/reports/unit-cfg-build-reuse/README.md",
+   "recorded_by": "UNIT-CFG-BUILD-REUSE"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."
