@@ -211,15 +211,39 @@ pub fn blocking_unsafe_count(report: &ParallelAuditReport, threshold: UnsafeSeve
     report.blocking_unsafe_count(threshold)
 }
 
-fn collect_c_files_recursive(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
+fn collect_c_files_recursive(
+    dir: &Path,
+    verbose: bool,
+    out: &mut Vec<PathBuf>,
+) -> Result<(), String> {
     let entries = fs::read_dir(dir)
         .map_err(|err| format!("parallel-races: failed to read `{}`: {err}", dir.display()))?;
     for entry in entries {
         let entry = entry.map_err(|err| format!("parallel-races: dir entry error: {err}"))?;
         let path = entry.path();
-        if path.is_dir() {
-            collect_c_files_recursive(&path, out)?;
-        } else if path.extension().and_then(|e| e.to_str()) == Some("c") {
+        let file_type = entry.file_type().map_err(|err| {
+            format!(
+                "parallel-races: file type error for `{}`: {err}",
+                path.display()
+            )
+        })?;
+        if file_type.is_symlink() {
+            if path.is_file() && path.extension().and_then(|e| e.to_str()) == Some("c") {
+                out.push(path);
+            } else if verbose && path.extension().and_then(|e| e.to_str()) == Some("c") {
+                eprintln!(
+                    "[parallel-races] skipping broken symlink `{}`",
+                    path.display()
+                );
+            }
+            continue;
+        }
+        if file_type.is_dir() {
+            if path.file_name().and_then(|n| n.to_str()) == Some(".git") {
+                continue;
+            }
+            collect_c_files_recursive(&path, verbose, out)?;
+        } else if file_type.is_file() && path.extension().and_then(|e| e.to_str()) == Some("c") {
             out.push(path);
         }
     }
@@ -326,7 +350,7 @@ pub fn main(arguments: Vec<String>) -> ExitCode {
 
     let mut files: Vec<PathBuf> = Vec::new();
     for dir in &source_dirs {
-        if let Err(err) = collect_c_files_recursive(dir, &mut files) {
+        if let Err(err) = collect_c_files_recursive(dir, verbose, &mut files) {
             eprintln!("{err}");
             return ExitCode::FAILURE;
         }
