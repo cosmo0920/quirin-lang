@@ -268,3 +268,36 @@ contract {
         async_signal_unsafe;
     };
 };
+
+// Bundled libevent errno/mask macros and tinytest failure macro.
+extern fn EVUTIL_SOCKET_ERROR() -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_safe;
+    };
+};
+
+extern fn EVUTIL_SET_SOCKET_ERROR(errcode: i32) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_safe;
+    };
+};
+
+extern fn event_debug_get_logging_mask_() -> u32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_safe;
+    };
+};
+
+extern fn TT_DIE(msg: ptr<const, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};

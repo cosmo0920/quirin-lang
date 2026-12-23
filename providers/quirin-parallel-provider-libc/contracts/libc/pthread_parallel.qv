@@ -239,3 +239,35 @@ contract {
     requires parallel_contract_v1;
     quant #parallel async_signal_unsafe;
 };
+
+// Standard C varargs builtins and POSIX signal-safety(7) string length.
+extern fn va_start(ap: ptr<mut, u8>, last: ptr<const, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel async_signal_safe;
+};
+
+extern fn va_end(ap: ptr<mut, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel async_signal_safe;
+};
+
+extern fn strlen(s: ptr<const, u8>) -> usize
+contract {
+    requires parallel_contract_v1;
+    quant #parallel async_signal_safe;
+};
+
+// Non-async-signal-safe libc formatting and static-buffer error formatting.
+extern fn strerror(errnum: i32) -> ptr<const, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel async_signal_unsafe;
+};
+
+extern fn _xpg5_vsnprintf(buf: ptr<mut, u8>, size: usize, fmt: ptr<const, u8>, ap: ptr<mut, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel async_signal_unsafe;
+};

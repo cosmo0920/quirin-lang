@@ -88,12 +88,14 @@ pub fn format_parallel_report(report: &ParallelAuditReport) -> String {
                 terminal_crash_path,
             } => {
                 let sev = diag.severity.map_or("Unclassified", UnsafeSeverity::as_str);
-                let context_tag = if *terminal_crash_path {
+                let is_fatal_crash = *terminal_crash_path
+                    && qcore_c_gateway::parallel_race::is_fatal_crash_signal(signal_name);
+                let context_tag = if is_fatal_crash {
                     "fatal_signal"
                 } else {
                     "operational_signal"
                 };
-                let risk = if *terminal_crash_path {
+                let risk = if is_fatal_crash {
                     "re-entrant lock deadlock during crash reporting"
                 } else {
                     "re-entrant lock deadlock hazard"

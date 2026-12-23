@@ -117,3 +117,16 @@ contract {
     requires parallel_contract_v1;
     quant #parallel async_signal_unsafe;
 };
+
+// MSVC CRT stdio formatting functions (non-async-signal-safe).
+extern fn _vsnprintf(buf: ptr<mut, u8>, count: usize, fmt: ptr<const, u8>, ap: ptr<mut, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel async_signal_unsafe;
+};
+
+extern fn _vscprintf(fmt: ptr<const, u8>, ap: ptr<mut, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel async_signal_unsafe;
+};
