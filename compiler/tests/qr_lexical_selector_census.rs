@@ -628,14 +628,17 @@ fn every_tracked_selector_word_stands_where_pinned() {
     assert_eq!(
         outside,
         [
-            // The `quant #parallel` thread models (10987c06c, a6dba665c).
-            "join @ contract-clause: contract/parallel/pthread_parallel.qv",
+            // The `quant #parallel` thread models (10987c06c, a6dba665c), in the
+            // `quirin-parallel-provider-*` crates since 2aaabf53d.
+            "join @ contract-clause: providers/quirin-parallel-provider-libc/contracts/libc/pthread_parallel.qv",
+            "join @ contract-clause: providers/quirin-parallel-provider-windows/contracts/windows/win32_parallel.qv",
             "join @ contract-clause: providers/quirin-provider-libc/contracts/libc/pthread_sync.qv",
             "print ( @ declaration:ExternFunction: docs/reports/premise-decomposition-cycle1/proposed-cjson.qv",
             "print ( @ declaration:ExternFunction: providers/qcore-provider-librdkafka/contracts/librdkafka/cjson.qv",
-            "spawn @ contract-clause: contract/parallel/fluent_bit_worker_parallel.qv",
-            "spawn @ contract-clause: contract/parallel/pthread_parallel.qv",
             "spawn @ contract-clause: providers/qcore-provider-libevent/contracts/monkey/callback_task_handoff.qv",
+            "spawn @ contract-clause: providers/quirin-parallel-provider-fluent-bit/contracts/fluent_bit/worker_parallel.qv",
+            "spawn @ contract-clause: providers/quirin-parallel-provider-libc/contracts/libc/pthread_parallel.qv",
+            "spawn @ contract-clause: providers/quirin-parallel-provider-windows/contracts/windows/win32_parallel.qv",
         ]
     );
     let header = table
