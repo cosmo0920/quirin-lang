@@ -565,7 +565,9 @@ fn every_shipped_declaration_has_its_own_review() {
         let digests = texts.entry(owner).or_default();
         digests.insert(declared.key, declared.contract_sha256);
     }
-    let load_path = read(&root.join("providers/contract-load-path.json"));
+    let load_path_file = root.join("providers/contract-load-path.json");
+    let providers = load_path_file.parent().unwrap();
+    let load_path = read(&load_path_file);
     let mut siblings = BTreeSet::new();
     let mut total = 0;
     for krate in load_path["crates"].as_array().unwrap() {
@@ -574,7 +576,7 @@ fn every_shipped_declaration_has_its_own_review() {
         if view.is_empty() {
             continue;
         }
-        let directory = root.join("providers").join(name);
+        let directory = providers.join(name);
         let inventory = read(&directory.join("contract-inventory.lock"));
         let mut declared = Vec::new();
         for module in view {
