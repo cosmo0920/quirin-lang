@@ -363,6 +363,82 @@ fn resolve_c_entries(
     Ok(entries)
 }
 
+/// When the `contracts` stage carries `--selection <FILE>` and `--checkout <DIR>`,
+/// partition `entries` into `(required, supplemental)` so:
+/// - `required` holds the selected units (strict/fail-closed in both
+///   `parallel-races` and `array-bounds`), and
+/// - `supplemental` holds existing unselected `.c` units from `compile_commands.json`
+///   (used for cross-TU callback resolution in `parallel-races`, where non-platform
+///   subproject units such as `lib/monkey/plugins/dirlisting/dirlisting.c` on Windows
+///   are skipped rather than aborting the audit).
+fn partition_selected_entries(
+    base_dir: &Path,
+    manifest: &PipelineManifest,
+    entries: &[CompileEntry],
+) -> Result<Option<(Vec<CompileEntry>, Vec<CompileEntry>)>, String> {
+    let Some(contracts) = manifest.stages.contracts.as_ref() else {
+        return Ok(None);
+    };
+    let mut selection_arg: Option<&str> = None;
+    let mut checkout_arg: Option<&str> = None;
+    let mut i = 0;
+    while i < contracts.args.len() {
+        match contracts.args[i].as_str() {
+            "--selection" if i + 1 < contracts.args.len() => {
+                selection_arg = Some(contracts.args[i + 1].as_str());
+                i += 2;
+            }
+            "--checkout" if i + 1 < contracts.args.len() => {
+                checkout_arg = Some(contracts.args[i + 1].as_str());
+                i += 2;
+            }
+            _ => i += 1,
+        }
+    }
+    let (Some(selection_path), Some(checkout_path)) = (selection_arg, checkout_arg) else {
+        return Ok(None);
+    };
+    let selection = crate::unit_selection::UnitSelection::load(&anchor_path(
+        base_dir,
+        Path::new(selection_path),
+    ))?;
+    let normalize = |raw: &str| -> String {
+        let slashed = raw.replace('\\', "/");
+        let trimmed = slashed.strip_prefix("//?/").unwrap_or(&slashed);
+        if cfg!(windows) {
+            trimmed.to_ascii_lowercase()
+        } else {
+            trimmed.to_owned()
+        }
+    };
+    let mut selected_rel = BTreeSet::new();
+    for group in &selection.groups {
+        for file in &group.files {
+            selected_rel.insert(normalize(file));
+        }
+    }
+    let checkout_anchored = anchor_path(base_dir, Path::new(checkout_path));
+    let mut checkout_prefix = normalize(&checkout_anchored.to_string_lossy());
+    if !checkout_prefix.ends_with('/') {
+        checkout_prefix.push('/');
+    }
+
+    let mut required = Vec::new();
+    let mut supplemental = Vec::new();
+    for entry in entries {
+        let entry_norm = normalize(&entry.file.to_string_lossy());
+        let is_selected = entry_norm
+            .strip_prefix(&checkout_prefix)
+            .is_some_and(|rel| selected_rel.contains(rel));
+        if is_selected {
+            required.push(entry.clone());
+        } else if entry.file.exists() {
+            supplemental.push(entry.clone());
+        }
+    }
+    Ok(Some((required, supplemental)))
+}
+
 fn run_contracts_stage(
     base_dir: &Path,
     cfg: &ContractsStageConfig,
@@ -460,7 +536,18 @@ fn run_parallel_races_stage(
         table.extend(extra)?;
     }
 
-    let report = crate::parallel_race_pass::run_for_entries(&entries, &table, verbose)?;
+    let partitioned = partition_selected_entries(base_dir, manifest, &entries)?;
+    let report = match partitioned {
+        Some((required, supplemental)) => {
+            crate::parallel_race_pass::run_for_entries_with_supplemental(
+                &required,
+                &supplemental,
+                &table,
+                verbose,
+            )?
+        }
+        None => crate::parallel_race_pass::run_for_entries(&entries, &table, verbose)?,
+    };
     let elapsed_ms = started.elapsed().as_millis();
     let counts = report.severity_breakdown();
     let blocking_unsafe = crate::parallel_race_pass::blocking_unsafe_count(&report, threshold);
@@ -544,8 +631,14 @@ fn run_array_bounds_stage(
         table.extend(extra)?;
     }
 
-    let report =
-        crate::array_bounds_pass::run_for_entries(&entries, &table, cfg.show_unknown, verbose)?;
+    let selected_entries = partition_selected_entries(base_dir, manifest, &entries)?
+        .map(|(required, _supplemental)| required);
+    let report = crate::array_bounds_pass::run_for_entries(
+        selected_entries.as_deref().unwrap_or(&entries),
+        &table,
+        cfg.show_unknown,
+        verbose,
+    )?;
     let elapsed_ms = started.elapsed().as_millis();
     let verdict = PipelineVerdict::from(report.verdict);
 
