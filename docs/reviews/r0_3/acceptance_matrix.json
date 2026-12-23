@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1147
+  "named_followups": 1150
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -7804,7 +7804,7 @@
   "cargo_clippy": "clean",
   "standing_gate": "full landing gate on 2e342f495 (base 93368e069): 8 steps exit 0; Rust 11915 passed, 0 failed, 27 ignored; Lean 716 audits; Python 938 tests; providers carried",
   "full_language_conformance": false,
-  "measurement_provenance": "integrator_supplied (docs/reports/sync-prepass-remainder/integration/gate.json)"
+  "measurement_provenance": "carried_from_previous_matrix: these numbers were NOT measured for this regeneration; pass --gate PATH with the standing-gate results of this checkpoint to replace them"
  },
  "named_followups": [
   {
@@ -15731,22 +15731,40 @@
    "recorded_by": "CONF-20"
   },
   {
-   "id": "CONDVAR-RETAINER-PATHS",
-   "title": "The sync pre-pass's absolute file names match no P-RETAIN prefix, so a destroy with its thread running can be admitted",
-   "why": "Soundness, rule 10q. Found by SYNC-PREPASS-REMAINDER. condvar_join_census::RETAINING_CODE lists `plugins/in_tail/` and `tests/runtime/in_tail.c` and compares them with starts_with, but sync_prepass::run_for_entries names every file by its absolute path, so retainers() is empty in every audit; it is also empty for any test outside those two paths. release_site then skips every live thread of a pthread_cond_destroy (not a whole-engine release), and the site reads Discharged with no join and enters RunSyncFacts. Measured on the fixture of tests/condvar_path_budgets.rs (unjoined root alone): NotDischarged as tests/runtime/in_tail.c, Discharged as /abs/tests/runtime/in_tail.c and as tests/internal/other.c. None of the 18 cond_destroy sites of Fluent Bit 1a9b0d532 is admitted today, so no verdict rests on it. DISCHARGE: treat every live thread as a retainer unless the program's derivation excludes it (or refuse where the retainer table does not cover the root's file), name files relative to the checkout, with controls under absolute and other paths, Lean parity and the moved rows listed.",
-   "source": "docs/reports/sync-prepass-remainder/README.md"
-  },
-  {
-   "id": "CONDVAR-PATH-LOOP-ITERATIONS",
-   "title": "The C5 path reader runs a loop body at most once, so a release before a spawn in a loop is discharged",
-   "why": "Soundness, rule 10q. Found by SYNC-PREPASS-REMAINDER. C5::stmt models a loop as zero or one iteration. Measured: `for (i = 0; i < 2; i++) { unlink(\"fixture.log\"); mk_utils_worker_spawn(engine_worker, &b, &tid); }` records the unlink with no live thread and discharges it, although the second iteration releases while the first thread runs. No cond_destroy of Fluent Bit 1a9b0d532 is admitted, so no run fact rests on it. DISCHARGE: iterate a body that starts, joins or releases to a fixed point of the path states, or leave the releases in and after it unresolved where a second iteration could change a thread's record, with a positive and a negative control, a Lean theorem over repeated bodies and the moved rows listed.",
-   "source": "docs/reports/sync-prepass-remainder/README.md"
-  },
-  {
    "id": "CONDVAR-PATH-BUDGET-CUT-ROOTS",
    "title": "367 of 569 test roots exhaust the C5 step budget, so every release they reach is unresolved",
-   "why": "Precision, rule 10q. Measured by SYNC-PREPASS-REMAINDER on Fluent Bit 1a9b0d532 (1,421 entries): 367 test roots and 3 spawned entries exhaust 200,000 steps and 7 of the roots also drop states at the 4,096 cap; at 5,000,000 steps 284 runs are still cut (138.6 s). A cut also opens releases that precede it: three first unlinks of the 046accf6 db tests under the lifecycle roles, which the complete reading discharges. DISCHARGE: merge path states that no later release distinguishes (or memoise a callee by the state it reads), or open only the sites inside skipped statements when no state was dropped, with the theorem extended to match and the cut count remeasured.",
-   "source": "docs/reports/sync-prepass-remainder/README.md"
+   "why": "Precision, rule 10q. Measured by SYNC-PREPASS-REMAINDER on Fluent Bit 1a9b0d532 (1,421 entries): 367 test roots and 3 spawned entries exhaust 200,000 steps and 7 of the roots also drop states at the 4,096 cap; at 5,000,000 steps 284 runs are still cut (138.6 s). A cut also opens releases that precede it: three first unlinks of the 046accf6 db tests under the lifecycle roles, which the complete reading discharges. DISCHARGE: merge path states that no later release distinguishes (or memoise a callee by the state it reads), or open only the sites inside skipped statements when no state was dropped, with the theorem extended to match and the cut count remeasured. RE-MEASURED by CONDVAR-RETAINER-PATHS (base 2e342f495): 373 test roots and 4 spawned entries are cut on Fluent Bit 1a9b0d532 (was 367 and 3), because a loop that starts or joins a thread now marks its states.",
+   "source": "docs/reports/sync-prepass-remainder/README.md, docs/reports/condvar-retainer-paths/README.md"
+  },
+  {
+   "id": "CONDVAR-PATH-UNSEEN-THREADS",
+   "title": "A thread started through a function pointer or in an unread function is not live on the path, so a release after it is discharged",
+   "why": "Soundness, rule 10q. Found by CONDVAR-RETAINER-PATHS. C5::expression follows calls by name. A test root that calls `o.go(&b)`, where `o.go = begin` and `begin` spawns the worker, or `start_something(&b)` with no body in the file set, records no live thread, and the unlink and the pthread_cond_destroy after it are Discharged (measured on a fixture). may_thread marks only callees that reach no spawn by direct calls, not a followed function that dispatches through a field itself. No cond_destroy of Fluent Bit 1a9b0d532 is admitted, so no run fact rests on it. DISCHARGE: leave a path unresolved at a field or pointer call whose registrants may start a thread, and at an unread callee that receives the storage unless a declaration says it starts no thread, with controls, Lean parity and the moved rows listed.",
+   "source": "docs/reports/condvar-retainer-paths/README.md"
+  },
+  {
+   "id": "CONDVAR-PATH-STALE-CONSTANTS",
+   "title": "The C5 path reader keeps a local's constant across `i++`, `f(&i)` and further loop iterations, so it can drop a feasible branch",
+   "why": "Soundness, rule 10q. Found by CONDVAR-RETAINER-PATHS. C5's environment forgets a local only at `NAME = ...`. Measured on fixtures: after `i = 0; i++;` or `i = 0; get(&i);` the arm `if (i) { spawn }` is dropped, and after a loop that sets `i` to 1 and then to 2 the arm `if (i == 2) { spawn }` is, so the release after it is Discharged with the thread running. No cond_destroy of Fluent Bit 1a9b0d532 is admitted, so no run fact rests on it. DISCHARGE: forget a local at every increment, compound assignment and address taken, and at a loop's head every local the loop writes, with controls, Lean parity and the moved rows listed.",
+   "source": "docs/reports/condvar-retainer-paths/README.md"
+  },
+  {
+   "id": "CONDVAR-UNKEYED-OBJECTS",
+   "title": "A signal through a plain pointer withholds every single-signal derivation, and a wait through one is not in the pairing",
+   "why": "Rule 10q. Found by CONDVAR-RETAINER-PATHS. (1) Precision: a signal whose condvar has no field key now withholds every single-signal derivation of the program. ares_thread_cond_signal (c-ares) and os_cond_signal (WAMR) are such, so at Fluent Bit 046accf6 the destroy, the init and the final read in input_thread_instance_get_status are no longer admitted. (2) Soundness, not measured on a fixture: a wait whose condvar or mutex has no key is left out of Pairing, so a second mutex used that way is not seen. DISCHARGE: read what a wrapper's callers pass for the parameter it signals or waits on and count it under that key, leaving the rest unread, with controls and the 046accf6 pairs re-measured.",
+   "source": "docs/reports/condvar-retainer-paths/README.md"
+  },
+  {
+   "id": "CONDVAR-ENTRY-NAME-COLLISIONS",
+   "title": "Two spawned entries of one name share one exit reading",
+   "why": "Soundness, rule 10q, read from the code and not measured. Found by CONDVAR-RETAINER-PATHS. read_program_budgeted keeps one EntryExit per plain entry name and skips a second static entry of the same name in another file, so a descendant the second one never joins can read as joined from the first one's exit. The retention reading does not share this: it reads every definition of the name. DISCHARGE: merge the exits of every definition of a name (or key threads by census name), with a two-file control.",
+   "source": "docs/reports/condvar-retainer-paths/README.md"
+  },
+  {
+   "id": "LOOP-OWNER-PLUGIN-ROOT-PATHS",
+   "title": "HopTables::plugin_root is a relative prefix, so under the audit's absolute names no collector has a plugin directory",
+   "why": "Precision, rule 10p. Found by CONDVAR-RETAINER-PATHS. thread_entry_census and loop_owner_coro_plugin compare file names with `plugins/` by prefix. The sync pre-pass passes absolute names, so no registrant's coroutine flag is decided by its directory and the coroutine route is kept: sites stay unresolved. The one comparison whose silence is on the admitting side (copy_installation, a plugin function stored into an installed copy) is consulted only for a registrant with a directory, which an absolute name never gives. DISCHARGE: name files relative to the checkout (or match the root at a path component derived from the database, for relative, absolute and Windows spellings), and list every 10p site that moves.",
+   "source": "docs/reports/condvar-retainer-paths/README.md"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."
