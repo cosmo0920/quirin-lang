@@ -372,6 +372,7 @@ impl Fixture {
                 library_providers: None,
                 plugin_checkers: checkers,
                 parallel_races: false,
+                parallel_fail_on_severity: qcore_c_gateway::parallel_race::UnsafeSeverity::Low,
             },
             options.as_ref(),
         )

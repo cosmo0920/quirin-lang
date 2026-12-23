@@ -31,7 +31,8 @@ use qcore_core::parallel_race::{
     SignalCallSite, SignalRegistration, SpawnSite, check_parallel_program, check_signal_handlers,
 };
 pub use qcore_core::parallel_race::{
-    ParallelAuditReport, ParallelDiagnostic, ParallelDiagnosticKind, ParallelVerdict,
+    ParallelAuditReport, ParallelDiagnostic, ParallelDiagnosticKind, ParallelSeverityBreakdown,
+    ParallelVerdict, UnsafeSeverity, classify_async_signal_severity, is_fatal_crash_signal,
 };
 
 use crate::legacy_c::{Token, matching, tokenize_with_conditionals};
@@ -131,9 +132,12 @@ pub fn extract_unit_parallel_summaries(
                 &mut summary,
             );
             summary.all_call_sites = collect_direct_call_sites(body);
+            summary.handler_terminates = slice_is_terminal_crash_path(body);
             if summary.formal_params.len() == 1 {
-                summary.signal_arm_calls =
+                let (arm_calls, arm_terminal) =
                     extract_signal_switch_arms(body, &summary.formal_params[0]);
+                summary.signal_arm_calls = arm_calls;
+                summary.signal_arm_terminal = arm_terminal;
             }
             for label in gotos.pending.keys() {
                 summary
@@ -1286,16 +1290,44 @@ fn collect_direct_call_sites(tokens: &[Token]) -> Vec<SignalCallSite> {
     calls
 }
 
-/// Extract per-signal reachable call sites when a signal handler dispatches on
-/// its parameter via `switch (sig_param) { case SIG: ... return|break|abort; }`.
+fn slice_has_recovery_exit(tokens: &[Token]) -> bool {
+    tokens
+        .iter()
+        .any(|t| matches!(t.text.as_str(), "return" | "longjmp" | "siglongjmp"))
+}
+
+fn slice_has_terminal_crash_call(tokens: &[Token]) -> bool {
+    tokens.windows(2).any(|w| {
+        matches!(
+            w[0].text.as_str(),
+            "abort" | "_exit" | "_Exit" | "exit" | "raise"
+        ) && w[1].text == "("
+    })
+}
+
+/// Conservative check for whether a C token slice unconditionally terminates
+/// the process (crash-reporting path) with no recovery `return` / `longjmp` /
+/// `siglongjmp`. Ambiguous paths return `false` (defaulting to `High`).
+fn slice_is_terminal_crash_path(tokens: &[Token]) -> bool {
+    !slice_has_recovery_exit(tokens) && slice_has_terminal_crash_call(tokens)
+}
+
+/// Extract per-signal reachable call sites and conservative terminal
+/// crash-reporting evidence when a signal handler dispatches on its parameter
+/// via `switch (sig_param) { case SIG: ... return|break|abort; }`.
 /// Arms ending in `return` or `abort()` cannot reach code after the switch;
 /// arms ending in `break` reach code after the switch (excluding sibling cases).
+#[allow(clippy::type_complexity)]
 fn extract_signal_switch_arms(
     body: &[Token],
     sig_param: &str,
-) -> BTreeMap<String, Vec<SignalCallSite>> {
+) -> (
+    BTreeMap<String, Vec<SignalCallSite>>,
+    BTreeMap<String, bool>,
+) {
     // Collect every `switch (sig_param) { ... }` at top level of `body`.
-    type SwitchArmMap = BTreeMap<String, (Vec<SignalCallSite>, bool)>;
+    // Tuple: (arm_calls, arm_stops_flow, arm_crash_terminates, arm_has_recovery_exit).
+    type SwitchArmMap = BTreeMap<String, (Vec<SignalCallSite>, bool, bool, bool)>;
     let mut switches: Vec<(usize, usize, SwitchArmMap)> = Vec::new();
     let mut all_case_sigs: BTreeSet<String> = BTreeSet::new();
     let mut i = 0usize;
@@ -1309,7 +1341,7 @@ fn extract_signal_switch_arms(
             let cond = &body[i + 2..close_paren];
             if cond.len() == 1 && cond[0].text == sig_param {
                 let sw = &body[close_paren + 2..close_brace];
-                let mut sw_arms: BTreeMap<String, (Vec<SignalCallSite>, bool)> = BTreeMap::new();
+                let mut sw_arms: SwitchArmMap = BTreeMap::new();
                 let mut pos = 0usize;
                 while pos < sw.len() {
                     if sw[pos].text == "case"
@@ -1344,16 +1376,37 @@ fn extract_signal_switch_arms(
                             arm_end += 1;
                         }
                         let arm_slice = &sw[arm_start..arm_end];
-                        let terminates = arm_slice
+                        let stops_flow = arm_slice
                             .iter()
-                            .rposition(|t| matches!(t.text.as_str(), "return" | "abort" | "_exit"))
+                            .rposition(|t| {
+                                matches!(
+                                    t.text.as_str(),
+                                    "return" | "abort" | "_exit" | "_Exit" | "exit" | "raise"
+                                )
+                            })
                             .is_some_and(|idx| !arm_slice[idx..].iter().any(|t| t.text == "break"));
+                        let has_recovery = slice_has_recovery_exit(arm_slice);
+                        let crash_terminates = !has_recovery
+                            && arm_slice
+                                .iter()
+                                .rposition(|t| {
+                                    matches!(
+                                        t.text.as_str(),
+                                        "abort" | "_exit" | "_Exit" | "exit" | "raise"
+                                    )
+                                })
+                                .is_some_and(|idx| {
+                                    !arm_slice[idx..].iter().any(|t| t.text == "break")
+                                });
                         let has_break = arm_slice.iter().any(|t| t.text == "break");
-                        if terminates || has_break {
+                        if stops_flow || has_break {
                             let calls = collect_direct_call_sites(arm_slice);
                             for lbl in labels {
                                 all_case_sigs.insert(lbl.clone());
-                                sw_arms.insert(lbl, (calls.clone(), terminates));
+                                sw_arms.insert(
+                                    lbl,
+                                    (calls.clone(), stops_flow, crash_terminates, has_recovery),
+                                );
                             }
                         }
                         pos = arm_end;
@@ -1372,27 +1425,38 @@ fn extract_signal_switch_arms(
     }
 
     let mut arms = BTreeMap::new();
+    let mut terminal_map = BTreeMap::new();
     for sig in all_case_sigs {
         let mut calls = Vec::new();
         let mut cursor = 0usize;
-        let mut terminated = false;
+        let mut stopped = false;
+        let mut crash_terminated = false;
+        let mut saw_recovery = false;
         for (sw_start, sw_end, sw_arms) in &switches {
-            calls.extend(collect_direct_call_sites(&body[cursor..*sw_start]));
-            if let Some((arm_calls, arm_terminates)) = sw_arms.get(&sig) {
+            let prefix = &body[cursor..*sw_start];
+            calls.extend(collect_direct_call_sites(prefix));
+            saw_recovery |= slice_has_recovery_exit(prefix);
+            if let Some((arm_calls, arm_stops, arm_crash_term, arm_recovery)) = sw_arms.get(&sig) {
                 calls.extend(arm_calls.iter().cloned());
-                if *arm_terminates {
-                    terminated = true;
+                saw_recovery |= *arm_recovery;
+                if *arm_stops {
+                    stopped = true;
+                    crash_terminated = *arm_crash_term && !saw_recovery;
                     break;
                 }
             }
             cursor = *sw_end;
         }
-        if !terminated {
-            calls.extend(collect_direct_call_sites(&body[cursor..]));
+        if !stopped {
+            let suffix = &body[cursor..];
+            calls.extend(collect_direct_call_sites(suffix));
+            saw_recovery |= slice_has_recovery_exit(suffix);
+            crash_terminated = !saw_recovery && slice_has_terminal_crash_call(suffix);
         }
-        arms.insert(sig, calls);
+        arms.insert(sig.clone(), calls);
+        terminal_map.insert(sig, crash_terminated);
     }
-    arms
+    (arms, terminal_map)
 }
 
 #[cfg(test)]
@@ -1932,6 +1996,174 @@ static void start(ProfileState *ps) {
             ParallelVerdict::Unknown,
             "uncontracted dlsym callback must stay Unknown (fail-closed): {:?}",
             unknown.diagnostics
+        );
+    }
+
+    #[test]
+    fn async_signal_severity_classification_matrix() {
+        let contracts = builtin_parallel_contracts().unwrap();
+
+        // 1. Nonfatal signal (SIGHUP) reaching localtime -> Unsafe [High].
+        let nonfatal = r#"
+static void on_hup(int sig) {
+    long now = time(0);
+    localtime(&now);
+    (void)sig;
+}
+static void init(void) {
+    signal(SIGHUP, on_hup);
+}
+"#;
+        let r1 = analyze_c_units_parallel(&[("nonfatal.c".into(), nonfatal.into())], &contracts);
+        assert_eq!(r1.verdict, ParallelVerdict::Unsafe);
+        assert!(r1.diagnostics.iter().any(|d| {
+            d.verdict == ParallelVerdict::Unsafe
+                && d.severity == Some(UnsafeSeverity::High)
+                && matches!(
+                    &d.kind,
+                    ParallelDiagnosticKind::AsyncSignalUnsafeCall {
+                        signal_name,
+                        callee,
+                        terminal_crash_path: false,
+                        ..
+                    } if signal_name == "SIGHUP" && callee == "localtime"
+                )
+        }));
+
+        // 2. Fatal crash-reporting path (SIGSEGV -> abort()) reaching snprintf -> Unsafe [Medium].
+        let fatal_crash = r#"
+static void on_crash(int sig) {
+    char buf[64];
+    snprintf(buf, sizeof(buf), "sig=%d", sig);
+    write(2, buf, 8);
+    abort();
+}
+static void init(void) {
+    signal(SIGSEGV, on_crash);
+}
+"#;
+        let r2 = analyze_c_units_parallel(&[("crash.c".into(), fatal_crash.into())], &contracts);
+        assert_eq!(r2.verdict, ParallelVerdict::Unsafe);
+        assert!(r2.diagnostics.iter().any(|d| {
+            d.verdict == ParallelVerdict::Unsafe
+                && d.severity == Some(UnsafeSeverity::Medium)
+                && matches!(
+                    &d.kind,
+                    ParallelDiagnosticKind::AsyncSignalUnsafeCall {
+                        signal_name,
+                        callee,
+                        terminal_crash_path: true,
+                        ..
+                    } if signal_name == "SIGSEGV" && callee == "snprintf"
+                )
+        }));
+
+        // 3. Shared handler receiving fatal (SIGSEGV -> abort) and nonfatal (SIGHUP -> break).
+        let shared = r#"
+static void shared_handler(int sig) {
+    long now = time(0);
+    localtime(&now);
+    switch (sig) {
+    case SIGSEGV:
+        abort();
+    case SIGHUP:
+        break;
+    }
+}
+static void init(void) {
+    signal(SIGSEGV, shared_handler);
+    signal(SIGHUP, shared_handler);
+}
+"#;
+        let r3 = analyze_c_units_parallel(&[("shared.c".into(), shared.into())], &contracts);
+        assert_eq!(r3.verdict, ParallelVerdict::Unsafe);
+        assert!(r3.diagnostics.iter().any(|d| {
+            d.severity == Some(UnsafeSeverity::Medium)
+                && matches!(
+                    &d.kind,
+                    ParallelDiagnosticKind::AsyncSignalUnsafeCall {
+                        signal_name,
+                        terminal_crash_path: true,
+                        ..
+                    } if signal_name == "SIGSEGV"
+                )
+        }));
+        assert!(r3.diagnostics.iter().any(|d| {
+            d.severity == Some(UnsafeSeverity::High)
+                && matches!(
+                    &d.kind,
+                    ParallelDiagnosticKind::AsyncSignalUnsafeCall {
+                        signal_name,
+                        terminal_crash_path: false,
+                        ..
+                    } if signal_name == "SIGHUP"
+                )
+        }));
+
+        // 4. Fatal signal (SIGSEGV) with recovery path (siglongjmp / return) -> Unsafe [High].
+        let recovery = r#"
+static void segv_recover(int sig) {
+    long now = time(0);
+    localtime(&now);
+    siglongjmp(env, sig);
+}
+static void init(void) {
+    signal(SIGSEGV, segv_recover);
+}
+"#;
+        let r4 = analyze_c_units_parallel(&[("recover.c".into(), recovery.into())], &contracts);
+        assert_eq!(r4.verdict, ParallelVerdict::Unsafe);
+        assert!(r4.diagnostics.iter().any(|d| {
+            d.verdict == ParallelVerdict::Unsafe
+                && d.severity == Some(UnsafeSeverity::High)
+                && matches!(
+                    &d.kind,
+                    ParallelDiagnosticKind::AsyncSignalUnsafeCall {
+                        signal_name,
+                        terminal_crash_path: false,
+                        ..
+                    } if signal_name == "SIGSEGV"
+                )
+        }));
+
+        // 5. Unrecognized signal context -> Unsafe [High].
+        let unrecognized = r#"
+static void on_custom(int sig) {
+    long now = time(0);
+    localtime(&now);
+    abort();
+}
+static void init(void) {
+    signal(SIGUSR9, on_custom);
+}
+"#;
+        let r5 = analyze_c_units_parallel(&[("custom.c".into(), unrecognized.into())], &contracts);
+        assert_eq!(r5.verdict, ParallelVerdict::Unsafe);
+        assert!(r5.diagnostics.iter().any(|d| {
+            d.severity == Some(UnsafeSeverity::High)
+                && matches!(
+                    &d.kind,
+                    ParallelDiagnosticKind::AsyncSignalUnsafeCall { signal_name, .. }
+                        if signal_name == "SIGUSR9"
+                )
+        }));
+
+        // 6. Uncontracted external call stays Unknown with severity == None.
+        let uncontracted = r#"
+static void on_segv(int sig) {
+    uncontracted_crash_dump(sig);
+    abort();
+}
+static void init(void) {
+    signal(SIGSEGV, on_segv);
+}
+"#;
+        let r6 = analyze_c_units_parallel(&[("unknown.c".into(), uncontracted.into())], &contracts);
+        assert_eq!(r6.verdict, ParallelVerdict::Unknown);
+        assert!(
+            r6.diagnostics
+                .iter()
+                .all(|d| d.verdict == ParallelVerdict::Unknown && d.severity.is_none())
         );
     }
 }

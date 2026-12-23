@@ -153,6 +153,14 @@ pub struct ParallelFunctionSummary {
     /// Per-signal reachable call sites when this function dispatches on its
     /// signal parameter via `switch (sig)` with early returns.
     pub signal_arm_calls: BTreeMap<String, Vec<SignalCallSite>>,
+    /// Per-signal terminal crash-reporting path evidence when this function
+    /// dispatches on its signal parameter via `switch (sig)`. `true` only when
+    /// the arm ends in process termination (e.g. `abort()`, `_exit()`, `_Exit()`,
+    /// `exit()`, or `raise()`) without returning or `longjmp`/`siglongjmp`.
+    pub signal_arm_terminal: BTreeMap<String, bool>,
+    /// True when the entire handler body unconditionally terminates the process
+    /// without returning or `longjmp`/`siglongjmp`.
+    pub handler_terminates: bool,
     /// Indirect member callback calls (`x->FIELD(...)` or `x.FIELD(...)`),
     /// stored as `(field_name, line)`. Resolved against program-wide callback
     /// registrations; any call with zero resolved targets stays `Unknown`.
@@ -197,9 +205,98 @@ pub enum ParallelDiagnosticKind {
         signal_name: String,
         callee: String,
         call_chain: Vec<String>,
+        terminal_crash_path: bool,
     },
     /// Fail-closed refusal (`Unknown`).
     Unmodeled { reason: String },
+}
+
+/// Categorical operational severity attached to `Unsafe` diagnostics.
+///
+/// Independent of the four-value verdict lattice (`Safe < Pending < Unknown < Unsafe`):
+/// severity never alters proof outcomes, verdict composition, or safety coverage.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum UnsafeSeverity {
+    Low,
+    Medium,
+    High,
+    Critical,
+}
+
+impl UnsafeSeverity {
+    /// Canonical display label (`"Low"`, `"Medium"`, `"High"`, `"Critical"`).
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Low => "Low",
+            Self::Medium => "Medium",
+            Self::High => "High",
+            Self::Critical => "Critical",
+        }
+    }
+
+    /// Parse a CLI severity threshold (`low | medium | high | critical`, case-insensitive).
+    pub fn parse_cli(raw: &str) -> Result<Self, String> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "low" => Ok(Self::Low),
+            "medium" => Ok(Self::Medium),
+            "high" => Ok(Self::High),
+            "critical" => Ok(Self::Critical),
+            other => Err(format!(
+                "invalid severity `{other}` (expected one of: low, medium, high, critical)"
+            )),
+        }
+    }
+
+    /// Returns `true` when an `Unsafe` diagnostic with `severity` meets or exceeds
+    /// `threshold`. Unclassified `Unsafe` findings (`None`) always block.
+    #[must_use]
+    pub fn meets_threshold(severity: Option<Self>, threshold: Self) -> bool {
+        match severity {
+            None => true,
+            Some(level) => level >= threshold,
+        }
+    }
+}
+
+/// Returns `true` for POSIX fatal synchronous crash signals whose default
+/// disposition is abnormal termination with core dump.
+#[must_use]
+pub fn is_fatal_crash_signal(signal_name: &str) -> bool {
+    matches!(
+        signal_name,
+        "SIGSEGV" | "SIGFPE" | "SIGBUS" | "SIGILL" | "SIGABRT" | "SIGSYS"
+    )
+}
+
+/// Deterministic severity classification for `AsyncSignalUnsafeCall` findings.
+///
+/// Signal identity alone never lowers severity: `Medium` is assigned only when
+/// `signal_name` is a fatal crash signal AND `terminal_crash_path` is confirmed.
+/// Operational signals (`SIGHUP`, `SIGCONT`, `SIGTERM`, `SIGINT`), recovery
+/// paths, and unrecognized or ambiguous contexts default to `High`.
+#[must_use]
+pub fn classify_async_signal_severity(
+    signal_name: &str,
+    terminal_crash_path: bool,
+) -> UnsafeSeverity {
+    if is_fatal_crash_signal(signal_name) && terminal_crash_path {
+        UnsafeSeverity::Medium
+    } else {
+        UnsafeSeverity::High
+    }
+}
+
+/// Severity count breakdown across a [`ParallelAuditReport`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ParallelSeverityBreakdown {
+    pub total_unsafe: usize,
+    pub critical: usize,
+    pub high: usize,
+    pub medium: usize,
+    pub low: usize,
+    pub unclassified: usize,
+    pub unknown: usize,
 }
 
 /// One diagnostic emitted by `check_parallel_program`.
@@ -209,6 +306,7 @@ pub struct ParallelDiagnostic {
     pub unit_path: String,
     pub line: usize,
     pub verdict: ParallelVerdict,
+    pub severity: Option<UnsafeSeverity>,
     pub kind: ParallelDiagnosticKind,
 }
 
@@ -219,6 +317,44 @@ pub struct ParallelAuditReport {
     pub worker_entries: BTreeSet<String>,
     pub checked_functions: usize,
     pub diagnostics: Vec<ParallelDiagnostic>,
+}
+
+impl ParallelAuditReport {
+    /// Count `Unsafe` findings by severity level and `Unknown` findings.
+    #[must_use]
+    pub fn severity_breakdown(&self) -> ParallelSeverityBreakdown {
+        let mut counts = ParallelSeverityBreakdown::default();
+        for diag in &self.diagnostics {
+            match diag.verdict {
+                ParallelVerdict::Unsafe => {
+                    counts.total_unsafe += 1;
+                    match diag.severity {
+                        Some(UnsafeSeverity::Critical) => counts.critical += 1,
+                        Some(UnsafeSeverity::High) => counts.high += 1,
+                        Some(UnsafeSeverity::Medium) => counts.medium += 1,
+                        Some(UnsafeSeverity::Low) => counts.low += 1,
+                        None => counts.unclassified += 1,
+                    }
+                }
+                ParallelVerdict::Unknown => counts.unknown += 1,
+                ParallelVerdict::Safe => {}
+            }
+        }
+        counts
+    }
+
+    /// Number of `Unsafe` findings that block CI at `threshold`.
+    /// Unclassified `Unsafe` findings (`severity == None`) always block.
+    #[must_use]
+    pub fn blocking_unsafe_count(&self, threshold: UnsafeSeverity) -> usize {
+        self.diagnostics
+            .iter()
+            .filter(|d| {
+                d.verdict == ParallelVerdict::Unsafe
+                    && UnsafeSeverity::meets_threshold(d.severity, threshold)
+            })
+            .count()
+    }
 }
 
 /// Check a program's `ParallelFunctionSummary` table against declared
@@ -352,6 +488,7 @@ pub fn check_parallel_program(
                     unit_path: String::new(),
                     line: 0,
                     verdict: ParallelVerdict::Unknown,
+                    severity: None,
                     kind: ParallelDiagnosticKind::Unmodeled {
                         reason: format!(
                             "spawned worker entry `{func}` has no body in the audited translation units"
@@ -371,6 +508,7 @@ pub fn check_parallel_program(
                     unit_path: summary.unit_path.clone(),
                     line: 0,
                     verdict: ParallelVerdict::Unknown,
+                    severity: None,
                     kind: ParallelDiagnosticKind::Unmodeled {
                         reason: reason.clone(),
                     },
@@ -386,6 +524,7 @@ pub fn check_parallel_program(
                         unit_path: summary.unit_path.clone(),
                         line: *line,
                         verdict: ParallelVerdict::Unknown,
+                        severity: None,
                         kind: ParallelDiagnosticKind::Unmodeled {
                             reason: format!(
                                 "unresolved member callback call `{field}` at line {line}"
@@ -415,6 +554,7 @@ pub fn check_parallel_program(
                                 unit_path: summary.unit_path.clone(),
                                 line: access.line,
                                 verdict: ParallelVerdict::Unsafe,
+                                severity: None,
                                 kind: ParallelDiagnosticKind::UnguardedAccess {
                                     field: access.field.clone(),
                                     required_lock: lock_field.clone(),
@@ -432,6 +572,7 @@ pub fn check_parallel_program(
                                 unit_path: summary.unit_path.clone(),
                                 line: access.line,
                                 verdict: ParallelVerdict::Unsafe,
+                                severity: None,
                                 kind: ParallelDiagnosticKind::ImmutableWrite {
                                     field: access.field.clone(),
                                 },
@@ -467,6 +608,7 @@ pub fn check_parallel_program(
                 unit_path: summary.unit_path.clone(),
                 line: 0,
                 verdict: ParallelVerdict::Unknown,
+                severity: None,
                 kind: ParallelDiagnosticKind::Unmodeled {
                     reason: reason.clone(),
                 },
@@ -493,6 +635,7 @@ pub fn check_parallel_program(
                     unit_path: summary.unit_path.clone(),
                     line: access.line,
                     verdict: ParallelVerdict::Unsafe,
+                    severity: None,
                     kind: ParallelDiagnosticKind::ConfinedMasterAccess {
                         field: access.field.clone(),
                         kind: access.kind,
@@ -514,6 +657,7 @@ pub fn check_parallel_program(
                                 unit_path: summary.unit_path.clone(),
                                 line: access.line,
                                 verdict: ParallelVerdict::Unsafe,
+                                severity: None,
                                 kind: ParallelDiagnosticKind::UnguardedAccess {
                                     field: access.field.clone(),
                                     required_lock: lock_field.clone(),
@@ -531,6 +675,7 @@ pub fn check_parallel_program(
                                 unit_path: summary.unit_path.clone(),
                                 line: access.line,
                                 verdict: ParallelVerdict::Unsafe,
+                                severity: None,
                                 kind: ParallelDiagnosticKind::ImmutableWrite {
                                     field: access.field.clone(),
                                 },
@@ -568,6 +713,7 @@ pub fn check_parallel_program(
                         unit_path: summary.unit_path.clone(),
                         line: release.line,
                         verdict: ParallelVerdict::Unsafe,
+                        severity: None,
                         kind: ParallelDiagnosticKind::FreeBeforeJoin {
                             target: release.target.clone(),
                         },
@@ -606,6 +752,7 @@ pub fn check_parallel_program(
                                 .unwrap_or_default(),
                             line: wa.line,
                             verdict: ParallelVerdict::Unsafe,
+                            severity: None,
                             kind: ParallelDiagnosticKind::UnsynchronizedRace {
                                 field: field.clone(),
                                 other_function: ma.function.clone(),
@@ -649,6 +796,7 @@ pub fn check_parallel_program(
                             .unwrap_or_default(),
                         line: wa1.line,
                         verdict: ParallelVerdict::Unsafe,
+                        severity: None,
                         kind: ParallelDiagnosticKind::UnsynchronizedRace {
                             field: field.clone(),
                             other_function: wa2.function.clone(),
@@ -705,6 +853,11 @@ pub fn check_signal_handlers(
             .get(&signal_name)
             .map(Vec::as_slice)
             .unwrap_or(&handler_summary.all_call_sites);
+        let terminal_crash_path = handler_summary
+            .signal_arm_terminal
+            .get(&signal_name)
+            .copied()
+            .unwrap_or(handler_summary.handler_terminates);
 
         let mut visited_helpers: BTreeSet<String> = BTreeSet::new();
         visited_helpers.insert(handler.clone());
@@ -716,15 +869,18 @@ pub fn check_signal_handlers(
         while let Some((callee, line, chain)) = queue.pop_front() {
             if async_signal_unsafe.contains(&callee) {
                 report.verdict = report.verdict.join(ParallelVerdict::Unsafe);
+                let severity = classify_async_signal_severity(&signal_name, terminal_crash_path);
                 report.diagnostics.push(ParallelDiagnostic {
                     function: handler.clone(),
                     unit_path: handler_summary.unit_path.clone(),
                     line,
                     verdict: ParallelVerdict::Unsafe,
+                    severity: Some(severity),
                     kind: ParallelDiagnosticKind::AsyncSignalUnsafeCall {
                         signal_name: signal_name.clone(),
                         callee,
                         call_chain: chain,
+                        terminal_crash_path,
                     },
                 });
                 continue;
@@ -752,6 +908,7 @@ pub fn check_signal_handlers(
                 unit_path: handler_summary.unit_path.clone(),
                 line,
                 verdict: ParallelVerdict::Unknown,
+                severity: None,
                 kind: ParallelDiagnosticKind::Unmodeled {
                     reason: format!(
                         "signal handler `{handler}` (for `{signal_name}`) calls uncontracted external `{callee}` (async-signal-safety unproved)"

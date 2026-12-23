@@ -101,6 +101,9 @@ pub struct CurrentRoute<'a> {
     /// (`--parallel-races`); also auto-enabled when any loaded contract module
     /// carries `#import std.contract.parallel;`.
     pub parallel_races: bool,
+    /// Minimum `UnsafeSeverity` that blocks CI in the parallel-race pass
+    /// (`--fail-on-severity`, default `Low` = all `Unsafe` block).
+    pub parallel_fail_on_severity: qcore_c_gateway::parallel_race::UnsafeSeverity,
 }
 
 /// One configured-route compilation configuration, in selection order.
@@ -750,7 +753,10 @@ pub fn run_current_route_with_options(
         }
         let report =
             crate::parallel_race_pass::run_for_entries(&parallel_entries, table, verbose)?;
-        Ok(crate::parallel_race_pass::unsafe_count(&report))
+        Ok(crate::parallel_race_pass::blocking_unsafe_count(
+            &report,
+            route.parallel_fail_on_severity,
+        ))
     };
     if let Some(fragments_dir) = function_linker_dir {
         let linker_failures = run_function_linker_route(

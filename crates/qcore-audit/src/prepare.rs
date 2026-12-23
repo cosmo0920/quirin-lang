@@ -256,6 +256,7 @@ struct Options {
     preset: Option<CheckerPreset>,
     contract_scan_mode: Option<crate::contract_revision::ContractScanMode>,
     parallel_races: bool,
+    fail_on_severity: Option<qcore_c_gateway::parallel_race::UnsafeSeverity>,
 }
 
 impl Options {
@@ -356,6 +357,24 @@ fn parse(arguments: &[String]) -> Result<(Step, Options), String> {
             }
             options.parallel_races = true;
             index += 1;
+            continue;
+        }
+        if flag == "--fail-on-severity" {
+            if step != Step::All {
+                return Err(format!(
+                    "--fail-on-severity applies to `prepare --run`\n{USAGE}"
+                ));
+            }
+            if options.fail_on_severity.is_some() {
+                return Err("--fail-on-severity is given twice".into());
+            }
+            let raw = arguments
+                .get(index + 1)
+                .ok_or("--fail-on-severity requires a level (low|medium|high|critical)")?;
+            options.fail_on_severity = Some(
+                qcore_c_gateway::parallel_race::UnsafeSeverity::parse_cli(raw)?,
+            );
+            index += 2;
             continue;
         }
         if let Some(preset) = CheckerPreset::from_flag(flag) {
@@ -1605,6 +1624,17 @@ fn chained_current_arguments(
             .any(|arg| arg == "--parallel-races")
     {
         current.push("--parallel-races".into());
+    }
+    if let Some(level) = options.fail_on_severity
+        && !options
+            .forwarded
+            .iter()
+            .any(|arg| arg == "--fail-on-severity")
+    {
+        current.extend([
+            "--fail-on-severity".into(),
+            level.as_str().to_ascii_lowercase(),
+        ]);
     }
     if options.verbose
         && !options

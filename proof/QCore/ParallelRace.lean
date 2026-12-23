@@ -272,4 +272,55 @@ theorem safe_signal_handler_all_safe (cs : List SignalCallSafety)
       | tail _ hIn =>
           exact ih hr x hIn
 
+/-- Categorical operational severity attached to `Unsafe` diagnostics,
+    orthogonal to the verdict lattice (`Safe < Unknown < Unsafe`). -/
+inductive UnsafeSeverity where
+  | Low
+  | Medium
+  | High
+  | Critical
+  deriving DecidableEq, Repr
+
+def UnsafeSeverity.rank : UnsafeSeverity → Nat
+  | .Low => 0
+  | .Medium => 1
+  | .High => 2
+  | .Critical => 3
+
+/-- Deterministic async-signal-safety severity classification.
+    Signal identity alone never lowers severity: `Medium` requires BOTH a fatal
+    crash signal AND a confirmed terminal crash-reporting path. -/
+def classifyAsyncSignalSeverity (isFatalCrashSignal terminalCrashPath : Bool) : UnsafeSeverity :=
+  if isFatalCrashSignal && terminalCrashPath then .Medium else .High
+
+/-- CI threshold predicate: unclassified `Unsafe` (`none`) always blocks. -/
+def meetsThreshold (sev : Option UnsafeSeverity) (threshold : UnsafeSeverity) : Bool :=
+  match sev with
+  | none => true
+  | some s => decide (threshold.rank ≤ s.rank)
+
+/-- Signal identity alone never lowers severity to `Medium` without a confirmed
+    terminal crash-reporting path. -/
+theorem nonterminal_signal_never_medium (isFatal : Bool) :
+    classifyAsyncSignalSeverity isFatal false = .High := by
+  cases isFatal <;> rfl
+
+/-- Unclassified `Unsafe` findings always block at every CI threshold. -/
+theorem unclassified_unsafe_always_blocks (t : UnsafeSeverity) :
+    meetsThreshold none t = true := rfl
+
+/-- Severity thresholds are monotone in the severity ordering. -/
+theorem threshold_monotone (s1 s2 t : UnsafeSeverity)
+    (hOrd : s1.rank ≤ s2.rank)
+    (hBlocks : meetsThreshold (some s1) t = true) :
+    meetsThreshold (some s2) t = true := by
+  simp [meetsThreshold] at hBlocks ⊢
+  exact Nat.le_trans hBlocks hOrd
+
+/-- Attaching severity metadata to an `Unsafe` diagnostic never changes
+    verdict composition (`Unsafe` remains `Unsafe`, never `Safe`). -/
+theorem severity_never_alters_verdict (v : Verdict) (_sev : Option UnsafeSeverity) :
+    Verdict.join .Unsafe v = .Unsafe :=
+  verdict_join_unsafe_absorbing_left v
+
 end QCore.ParallelRace

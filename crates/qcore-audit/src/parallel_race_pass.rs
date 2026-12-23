@@ -25,7 +25,8 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use qcore_c_gateway::parallel_race::{
-    ParallelAuditReport, ParallelDiagnosticKind, ParallelVerdict, analyze_c_units_parallel,
+    ParallelAuditReport, ParallelDiagnosticKind, ParallelVerdict, UnsafeSeverity,
+    analyze_c_units_parallel,
 };
 use qcore_contract::parallel_contract::{
     ParallelContractTable, builtin_parallel_contracts, load_parallel_contracts,
@@ -35,7 +36,7 @@ use qcore_schemas::contract::ResourceContracts;
 use crate::compile_db::CompileEntry;
 
 /// Usage string for `quirin-audit parallel-races`.
-pub const USAGE: &str = "quirin-audit parallel-races (--source-dir DIR | --compile-database FILE) [--contracts FILE.qv ...] [--verbose]";
+pub const USAGE: &str = "quirin-audit parallel-races (--source-dir DIR | --compile-database FILE) [--contracts FILE.qv ...] [--fail-on-severity low|medium|high|critical] [--verbose]";
 
 /// Resolve the active [`ParallelContractTable`] when enabled either by
 /// `--parallel-races` (`explicit_flag`) or by `#import std.contract.parallel;`
@@ -53,8 +54,109 @@ pub fn resolve_parallel_contracts(
     Ok(Some(combined))
 }
 
+/// Format a [`ParallelAuditReport`] with severity breakdown and per-diagnostic
+/// details. Preserves `verdict` independently of any CI severity threshold.
+#[must_use]
+pub fn format_parallel_report(report: &ParallelAuditReport) -> String {
+    use std::fmt::Write;
+    let counts = report.severity_breakdown();
+    let mut out = String::new();
+    let _ = writeln!(
+        out,
+        "parallel-races: verdict={:?} workers={} checked_functions={} diagnostics={}",
+        report.verdict,
+        report.worker_entries.len(),
+        report.checked_functions,
+        report.diagnostics.len(),
+    );
+    let _ = writeln!(out, "  Unsafe:       {}", counts.total_unsafe);
+    let _ = writeln!(out, "    Critical:   {}", counts.critical);
+    let _ = writeln!(out, "    High:       {}", counts.high);
+    let _ = writeln!(out, "    Medium:     {}", counts.medium);
+    let _ = writeln!(out, "    Low:        {}", counts.low);
+    if counts.unclassified > 0 {
+        let _ = writeln!(out, "    Unclassified: {}", counts.unclassified);
+    }
+    let _ = writeln!(out, "  Unknown:      {}", counts.unknown);
+
+    for diag in &report.diagnostics {
+        match &diag.kind {
+            ParallelDiagnosticKind::AsyncSignalUnsafeCall {
+                signal_name,
+                callee,
+                call_chain,
+                terminal_crash_path,
+            } => {
+                let sev = diag.severity.map_or("Unclassified", UnsafeSeverity::as_str);
+                let context_tag = if *terminal_crash_path {
+                    "fatal_signal"
+                } else {
+                    "operational_signal"
+                };
+                let risk = if *terminal_crash_path {
+                    "re-entrant lock deadlock during crash reporting"
+                } else {
+                    "re-entrant lock deadlock hazard"
+                };
+                let _ = writeln!(
+                    out,
+                    "  {:?} [{sev}] [{context_tag}] {}:{}",
+                    diag.verdict, diag.unit_path, diag.line
+                );
+                let _ = writeln!(out, "    signal: {signal_name}");
+                let _ = writeln!(out, "    callee: {callee}");
+                let _ = writeln!(out, "    via: {}", call_chain.join(" -> "));
+                let _ = writeln!(out, "    risk: {risk}");
+            }
+            ParallelDiagnosticKind::Unmodeled { reason } => {
+                let _ = writeln!(
+                    out,
+                    "  {:?} {}::{} ({}:{}): {}",
+                    diag.verdict, diag.unit_path, diag.function, diag.unit_path, diag.line, reason
+                );
+            }
+            other => {
+                let detail = match other {
+                    ParallelDiagnosticKind::UnguardedAccess {
+                        field,
+                        required_lock,
+                        kind,
+                    } => {
+                        format!("unguarded {kind:?} of `{field}` (requires lock `{required_lock}`)")
+                    }
+                    ParallelDiagnosticKind::ImmutableWrite { field } => {
+                        format!("write to immutable field `{field}` on concurrent path")
+                    }
+                    ParallelDiagnosticKind::ConfinedMasterAccess { field, kind } => {
+                        format!("master {kind:?} of thread-confined field `{field}` before join")
+                    }
+                    ParallelDiagnosticKind::FreeBeforeJoin { target } => {
+                        format!("release of `{target}` before checked worker join")
+                    }
+                    ParallelDiagnosticKind::UnsynchronizedRace {
+                        field,
+                        other_function,
+                        other_line,
+                    } => format!(
+                        "unsynchronized concurrent access to `{field}` (conflicts with {other_function}:{other_line})"
+                    ),
+                    ParallelDiagnosticKind::AsyncSignalUnsafeCall { .. }
+                    | ParallelDiagnosticKind::Unmodeled { .. } => unreachable!(),
+                };
+                let sev = diag.severity.map_or("Unclassified", UnsafeSeverity::as_str);
+                let _ = writeln!(
+                    out,
+                    "  {:?} [{sev}] {}::{} ({}:{}): {}",
+                    diag.verdict, diag.unit_path, diag.function, diag.unit_path, diag.line, detail
+                );
+            }
+        }
+    }
+    out
+}
+
 /// Run the parallel-race audit across `entries` using `table` and print a
-/// concise report to stdout/stderr.
+/// severity-aware report to stdout/stderr.
 pub fn run_for_entries(
     entries: &[CompileEntry],
     table: &ParallelContractTable,
@@ -82,51 +184,7 @@ pub fn run_for_entries(
             report.diagnostics.len(),
         );
     }
-    println!(
-        "parallel-races: verdict={:?} workers={} checked_functions={} diagnostics={}",
-        report.verdict,
-        report.worker_entries.len(),
-        report.checked_functions,
-        report.diagnostics.len(),
-    );
-    for diag in &report.diagnostics {
-        let detail = match &diag.kind {
-            ParallelDiagnosticKind::UnguardedAccess {
-                field,
-                required_lock,
-                kind,
-            } => format!("unguarded {kind:?} of `{field}` (requires lock `{required_lock}`)"),
-            ParallelDiagnosticKind::ImmutableWrite { field } => {
-                format!("write to immutable field `{field}` on concurrent path")
-            }
-            ParallelDiagnosticKind::ConfinedMasterAccess { field, kind } => {
-                format!("master {kind:?} of thread-confined field `{field}` before join")
-            }
-            ParallelDiagnosticKind::FreeBeforeJoin { target } => {
-                format!("release of `{target}` before checked worker join")
-            }
-            ParallelDiagnosticKind::UnsynchronizedRace {
-                field,
-                other_function,
-                other_line,
-            } => format!(
-                "unsynchronized concurrent access to `{field}` (conflicts with {other_function}:{other_line})"
-            ),
-            ParallelDiagnosticKind::AsyncSignalUnsafeCall {
-                signal_name,
-                callee,
-                call_chain,
-            } => format!(
-                "signal handler for `{signal_name}` reaches async-signal-unsafe `{callee}` via {} (re-entrant lock deadlock hazard)",
-                call_chain.join(" -> ")
-            ),
-            ParallelDiagnosticKind::Unmodeled { reason } => reason.clone(),
-        };
-        println!(
-            "  {:?} {}::{} ({}:{}): {}",
-            diag.verdict, diag.unit_path, diag.function, diag.unit_path, diag.line, detail
-        );
-    }
+    print!("{}", format_parallel_report(&report));
     Ok(report)
 }
 
@@ -138,6 +196,13 @@ pub fn unsafe_count(report: &ParallelAuditReport) -> usize {
         .iter()
         .filter(|d| d.verdict == ParallelVerdict::Unsafe)
         .count()
+}
+
+/// Number of `Unsafe` findings that block CI at `threshold`.
+/// Unclassified `Unsafe` findings always block.
+#[must_use]
+pub fn blocking_unsafe_count(report: &ParallelAuditReport, threshold: UnsafeSeverity) -> usize {
+    report.blocking_unsafe_count(threshold)
 }
 
 fn collect_c_files_recursive(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
@@ -160,6 +225,7 @@ pub fn main(arguments: Vec<String>) -> ExitCode {
     let mut source_dir: Option<PathBuf> = None;
     let mut compile_db: Option<PathBuf> = None;
     let mut contract_files: Vec<PathBuf> = Vec::new();
+    let mut fail_on_severity: Option<UnsafeSeverity> = None;
     let mut verbose = false;
     let mut i = 0usize;
     while i < arguments.len() {
@@ -186,6 +252,26 @@ pub fn main(arguments: Vec<String>) -> ExitCode {
                     return ExitCode::FAILURE;
                 };
                 contract_files.push(PathBuf::from(val));
+                i += 2;
+            }
+            "--fail-on-severity" => {
+                let Some(val) = arguments.get(i + 1) else {
+                    eprintln!(
+                        "--fail-on-severity requires a level (low|medium|high|critical)\nusage: {USAGE}"
+                    );
+                    return ExitCode::FAILURE;
+                };
+                if fail_on_severity.is_some() {
+                    eprintln!("--fail-on-severity is given twice\nusage: {USAGE}");
+                    return ExitCode::FAILURE;
+                }
+                match UnsafeSeverity::parse_cli(val) {
+                    Ok(level) => fail_on_severity = Some(level),
+                    Err(err) => {
+                        eprintln!("parallel-races: {err}\nusage: {USAGE}");
+                        return ExitCode::FAILURE;
+                    }
+                }
                 i += 2;
             }
             "--verbose" | "-v" => {
@@ -270,8 +356,9 @@ pub fn main(arguments: Vec<String>) -> ExitCode {
             command: String::new(),
         })
         .collect();
+    let threshold = fail_on_severity.unwrap_or(UnsafeSeverity::Low);
     match run_for_entries(&entries, &table, verbose) {
-        Ok(report) if unsafe_count(&report) == 0 => ExitCode::SUCCESS,
+        Ok(report) if blocking_unsafe_count(&report, threshold) == 0 => ExitCode::SUCCESS,
         Ok(_) => ExitCode::FAILURE,
         Err(err) => {
             eprintln!("{err}");
@@ -315,5 +402,82 @@ contract {
         )]))
         .unwrap();
         assert!(table.enabled_by_import);
+    }
+
+    #[test]
+    fn severity_thresholds_and_report_formatting_preserve_verdict_and_block_unclassified() {
+        use qcore_c_gateway::parallel_race::ParallelDiagnostic;
+        use std::collections::BTreeSet;
+
+        let medium_only = ParallelAuditReport {
+            verdict: ParallelVerdict::Unsafe,
+            worker_entries: BTreeSet::new(),
+            checked_functions: 1,
+            diagnostics: vec![ParallelDiagnostic {
+                function: "flb_signal_handler".into(),
+                unit_path: "fluent-bit.c".into(),
+                line: 681,
+                verdict: ParallelVerdict::Unsafe,
+                severity: Some(UnsafeSeverity::Medium),
+                kind: ParallelDiagnosticKind::AsyncSignalUnsafeCall {
+                    signal_name: "SIGSEGV".into(),
+                    callee: "localtime".into(),
+                    call_chain: vec![
+                        "flb_signal_handler".into(),
+                        "flb_signal_handler_status_line".into(),
+                    ],
+                    terminal_crash_path: true,
+                },
+            }],
+        };
+
+        // Default threshold (Low) blocks all Unsafe.
+        assert_eq!(blocking_unsafe_count(&medium_only, UnsafeSeverity::Low), 1);
+        assert_eq!(
+            blocking_unsafe_count(&medium_only, UnsafeSeverity::Medium),
+            1
+        );
+        // High threshold does not block Medium, while verdict stays Unsafe.
+        assert_eq!(blocking_unsafe_count(&medium_only, UnsafeSeverity::High), 0);
+        assert_eq!(
+            blocking_unsafe_count(&medium_only, UnsafeSeverity::Critical),
+            0
+        );
+        assert_eq!(medium_only.verdict, ParallelVerdict::Unsafe);
+
+        let formatted = format_parallel_report(&medium_only);
+        assert!(formatted.contains("verdict=Unsafe"));
+        assert!(formatted.contains("Unsafe [Medium] [fatal_signal] fluent-bit.c:681"));
+        assert!(formatted.contains("signal: SIGSEGV"));
+        assert!(formatted.contains("callee: localtime"));
+        assert!(formatted.contains("via: flb_signal_handler -> flb_signal_handler_status_line"));
+        assert!(formatted.contains("risk: re-entrant lock deadlock during crash reporting"));
+        assert!(formatted.contains("Medium:     1"));
+        assert!(formatted.contains("High:       0"));
+
+        // Unclassified Unsafe (severity == None) ALWAYS blocks, even at Critical.
+        let unclassified = ParallelAuditReport {
+            verdict: ParallelVerdict::Unsafe,
+            worker_entries: BTreeSet::new(),
+            checked_functions: 1,
+            diagnostics: vec![ParallelDiagnostic {
+                function: "flb_input_thread_instance_init".into(),
+                unit_path: "flb_input_thread.c".into(),
+                line: 672,
+                verdict: ParallelVerdict::Unsafe,
+                severity: None,
+                kind: ParallelDiagnosticKind::FreeBeforeJoin {
+                    target: "thi".into(),
+                },
+            }],
+        };
+        assert_eq!(
+            blocking_unsafe_count(&unclassified, UnsafeSeverity::Critical),
+            1
+        );
+        assert_eq!(
+            blocking_unsafe_count(&unclassified, UnsafeSeverity::High),
+            1
+        );
     }
 }

@@ -40,3 +40,7 @@ import QCore.ParallelRace
 #print axioms QCore.ParallelRace.unsafe_signal_call_reports_unsafe
 #print axioms QCore.ParallelRace.unknown_signal_call_never_safe
 #print axioms QCore.ParallelRace.safe_signal_handler_all_safe
+#print axioms QCore.ParallelRace.nonterminal_signal_never_medium
+#print axioms QCore.ParallelRace.unclassified_unsafe_always_blocks
+#print axioms QCore.ParallelRace.threshold_monotone
+#print axioms QCore.ParallelRace.severity_never_alters_verdict

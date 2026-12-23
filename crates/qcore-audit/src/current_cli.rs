@@ -136,6 +136,9 @@ struct CurrentConfig {
     /// Enable the `c.parallel.race.v1` master-worker race checker.
     #[serde(default)]
     parallel_races: Option<bool>,
+    /// Minimum severity that blocks CI in the parallel-race pass (`low|medium|high|critical`).
+    #[serde(default)]
+    fail_on_severity: Option<String>,
     /// Named only to be refused with a reason: this route admits no process
     /// package or source-contract evidence.
     #[serde(default)]
@@ -169,6 +172,7 @@ struct Settings {
     function_linker_dir: Option<PathBuf>,
     contract_scan_mode: Option<crate::contract_revision::ContractScanMode>,
     parallel_races: Option<bool>,
+    fail_on_severity: Option<qcore_c_gateway::parallel_race::UnsafeSeverity>,
     verbose: bool,
 }
 
@@ -247,6 +251,16 @@ fn parse_command_line(
                 }
                 settings.parallel_races = Some(true);
                 takes_value = false;
+            }
+            "--fail-on-severity" => {
+                if settings.fail_on_severity.is_some() {
+                    return Err("--fail-on-severity is given twice".into());
+                }
+                let raw = value
+                    .ok_or("--fail-on-severity requires a level (low|medium|high|critical)")?;
+                settings.fail_on_severity = Some(
+                    qcore_c_gateway::parallel_race::UnsafeSeverity::parse_cli(raw)?,
+                );
             }
             "--verbose" | "-v" => {
                 settings.verbose = true;
@@ -393,6 +407,11 @@ fn read_config(path: &Path) -> Result<(Settings, Vec<u8>), String> {
             function_linker_dir: anchor_all(config.function_linker_dir),
             contract_scan_mode: config.contract_scan_mode,
             parallel_races: config.parallel_races,
+            fail_on_severity: config
+                .fail_on_severity
+                .as_deref()
+                .map(qcore_c_gateway::parallel_race::UnsafeSeverity::parse_cli)
+                .transpose()?,
             verbose: false,
         },
         bytes,
@@ -775,6 +794,12 @@ fn run(arguments: &[String]) -> Result<bool, String> {
         configuration.parallel_races,
     )?
     .unwrap_or(false);
+    let parallel_fail_on_severity = one(
+        "fail_on_severity",
+        command_line.fail_on_severity,
+        configuration.fail_on_severity,
+    )?
+    .unwrap_or(qcore_c_gateway::parallel_race::UnsafeSeverity::Low);
     if checkpoints.is_some() && function_linker_dir.is_some() {
         return Err(
             "--checkpoint-dir and --function-linker are exclusive execution modes; give one".into(),
@@ -800,6 +825,7 @@ fn run(arguments: &[String]) -> Result<bool, String> {
             library_providers: resolved_library_table.as_ref(),
             plugin_checkers: crate::user_plugins::PluginCheckers::default(),
             parallel_races,
+            parallel_fail_on_severity,
         },
         checkpoints.as_ref(),
         function_linker_dir.as_deref(),
