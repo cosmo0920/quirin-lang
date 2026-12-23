@@ -171,6 +171,13 @@ pub struct ParallelFunctionSummary {
     /// Struct callback fields assigned from an explicitly contracted external
     /// API symbol (e.g. `GetProcAddress(winmm, "timeBeginPeriod")`).
     pub contracted_external_callbacks: BTreeSet<String>,
+    /// Struct/typedef names of formal parameters and direct parameter aliases
+    /// in this function (used to distinguish shared worker context from local
+    /// stack structs when checking transitive helper functions).
+    pub shared_param_types: BTreeSet<String>,
+    /// Intersection of `must_held` locks held at every direct call site to
+    /// `callee` inside this function (propagated into helper functions).
+    pub call_site_locks: BTreeMap<String, BTreeSet<String>>,
     pub accesses: Vec<FieldAccess>,
     pub releases: Vec<ReleaseSite>,
     pub unmodeled_reasons: BTreeSet<String>,
@@ -401,6 +408,9 @@ pub fn check_parallel_program(
     let mut entry_spawn_count: BTreeMap<String, usize> = BTreeMap::new();
     let mut entry_multi: BTreeSet<String> = BTreeSet::new();
 
+    // Map each worker-reachable function -> intersection of caller-held locks
+    // across all reaching call paths from worker entries (empty for entries).
+    let mut propagated_locks: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for spawn in &spawns {
         worker_entries.insert(spawn.entry_function.clone());
         let count = entry_spawn_count
@@ -410,29 +420,42 @@ pub fn check_parallel_program(
         if (spawn.in_loop && !spawn.arg_is_indexed_slot) || *count > 1 {
             entry_multi.insert(spawn.entry_function.clone());
         }
-        // BFS from entry_function over direct_calls and resolved callback_calls.
-        let mut queue = VecDeque::new();
-        queue.push_back(spawn.entry_function.clone());
+        // BFS from entry_function over direct_calls and resolved callback_calls,
+        // intersecting caller-held locksets along incoming edges.
+        let mut queue: VecDeque<(String, BTreeSet<String>)> = VecDeque::new();
+        queue.push_back((spawn.entry_function.clone(), BTreeSet::new()));
         let mut visited = BTreeSet::new();
-        while let Some(func) = queue.pop_front() {
-            if !visited.insert(func.clone()) {
-                continue;
-            }
+        while let Some((func, incoming_locks)) = queue.pop_front() {
             worker_reachable
                 .entry(func.clone())
                 .or_default()
                 .insert(spawn.entry_function.clone());
+            propagated_locks
+                .entry(func.clone())
+                .and_modify(|existing| {
+                    existing.retain(|l| incoming_locks.contains(l));
+                })
+                .or_insert_with(|| incoming_locks.clone());
+            if !visited.insert(func.clone()) {
+                continue;
+            }
             if let Some(summary) = summaries.get(&func) {
                 for callee in &summary.direct_calls {
+                    let mut edge_locks = incoming_locks.clone();
+                    if let Some(site_locks) = summary.call_site_locks.get(callee) {
+                        edge_locks.extend(site_locks.iter().cloned());
+                    }
                     if !visited.contains(callee) {
-                        queue.push_back(callee.clone());
+                        queue.push_back((callee.clone(), edge_locks));
+                    } else if let Some(existing) = propagated_locks.get_mut(callee) {
+                        existing.retain(|l| edge_locks.contains(l));
                     }
                 }
                 for (field, _) in &summary.callback_calls {
                     if let Some(targets) = callback_targets.get(field) {
                         for target in targets {
                             if !visited.contains(target) {
-                                queue.push_back(target.clone());
+                                queue.push_back((target.clone(), BTreeSet::new()));
                             }
                         }
                     }
@@ -459,8 +482,11 @@ pub fn check_parallel_program(
         };
 
     // 2. Check worker-reachable functions (unmodeled + guarded_by + immutable).
-    let mut worker_accesses_by_field: BTreeMap<String, Vec<(&FieldAccess, BTreeSet<String>)>> =
-        BTreeMap::new();
+    #[allow(clippy::type_complexity)]
+    let mut worker_accesses_by_field: BTreeMap<
+        String,
+        Vec<(&FieldAccess, BTreeSet<String>, BTreeSet<String>)>,
+    > = BTreeMap::new();
     let mut master_post_spawn_accesses_by_field: BTreeMap<
         String,
         Vec<(&FieldAccess, BTreeSet<String>)>,
@@ -585,11 +611,27 @@ pub fn check_parallel_program(
                     _ => {}
                 }
             }
-            if !covered_by_discipline && is_worker_entry {
-                worker_accesses_by_field
-                    .entry(access.field.clone())
-                    .or_default()
-                    .push((access, entries.clone()));
+            if !covered_by_discipline {
+                let helper_touches_shared_context = !is_worker_entry
+                    && entries.iter().any(|e| entry_multi.contains(e))
+                    && access.owner_type.as_deref().is_some_and(|ot| {
+                        entries.iter().any(|entry| {
+                            entry_multi.contains(entry)
+                                && summaries
+                                    .get(entry)
+                                    .is_some_and(|es| es.shared_param_types.contains(ot))
+                        })
+                    });
+                if is_worker_entry || helper_touches_shared_context {
+                    let mut effective_locks = access.must_held_locks.clone();
+                    if let Some(caller_locks) = propagated_locks.get(func) {
+                        effective_locks.extend(caller_locks.iter().cloned());
+                    }
+                    worker_accesses_by_field
+                        .entry(access.field.clone())
+                        .or_default()
+                        .push((access, entries.clone(), effective_locks));
+                }
             }
         }
     }
@@ -729,7 +771,7 @@ pub fn check_parallel_program(
         // Master vs. worker conflict (only when that master actually spawns one
         // of the worker entries reaching `wa`).
         if let Some(m_accesses) = master_post_spawn_accesses_by_field.get(field) {
-            for (wa, w_entries) in w_accesses {
+            for (wa, w_entries, w_locks) in w_accesses {
                 for (ma, m_entries) in m_accesses {
                     if !w_entries.iter().any(|e| m_entries.contains(e)) {
                         continue;
@@ -738,10 +780,7 @@ pub fn check_parallel_program(
                         continue;
                     }
                     let has_write = wa.kind == AccessKind::Write || ma.kind == AccessKind::Write;
-                    let common_lock = wa
-                        .must_held_locks
-                        .iter()
-                        .any(|l| ma.must_held_locks.contains(l));
+                    let common_lock = w_locks.iter().any(|l| ma.must_held_locks.contains(l));
                     if has_write && !common_lock {
                         verdict = verdict.join(ParallelVerdict::Unsafe);
                         diagnostics.push(ParallelDiagnostic {
@@ -765,8 +804,8 @@ pub fn check_parallel_program(
         }
 
         // Worker vs. worker conflict (when an entry is spawned >1 times or in a loop).
-        for (i, (wa1, entries1)) in w_accesses.iter().enumerate() {
-            for (j, (wa2, entries2)) in w_accesses.iter().enumerate() {
+        for (i, (wa1, entries1, locks1)) in w_accesses.iter().enumerate() {
+            for (j, (wa2, entries2, locks2)) in w_accesses.iter().enumerate() {
                 if j < i {
                     continue;
                 }
@@ -782,10 +821,7 @@ pub fn check_parallel_program(
                     continue;
                 }
                 let has_write = wa1.kind == AccessKind::Write || wa2.kind == AccessKind::Write;
-                let common_lock = wa1
-                    .must_held_locks
-                    .iter()
-                    .any(|l| wa2.must_held_locks.contains(l));
+                let common_lock = locks1.iter().any(|l| locks2.contains(l));
                 if has_write && !common_lock {
                     verdict = verdict.join(ParallelVerdict::Unsafe);
                     diagnostics.push(ParallelDiagnostic {

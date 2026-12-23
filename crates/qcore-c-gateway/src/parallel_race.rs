@@ -66,6 +66,7 @@ pub fn extract_unit_parallel_summaries(
     let mut out = BTreeMap::new();
     let mut file_callback_regs: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     let mut file_contracted_ext_cbs: BTreeSet<String> = BTreeSet::new();
+    let mut file_spawns: Vec<SpawnSite> = Vec::new();
 
     // Scan file-scope designated initializers (`.FIELD = FUNC`) for static
     // plugin/vtable callback tables (e.g. `struct flb_input_plugin = { .cb_init = ... };`).
@@ -94,6 +95,11 @@ pub fn extract_unit_parallel_summaries(
         &mut file_callback_regs,
         &mut file_contracted_ext_cbs,
     );
+
+    // Scan file-scope multi-worker plugin descriptors (`struct ... = { .workers = N, .cb_flush = FN }`
+    // with N >= 2) so concurrent worker-vs-worker accesses inside plugin flush/worker
+    // callbacks are audited under `c.parallel.race.v1`.
+    extract_multi_worker_plugin_spawns(&tokens, unit_path, &mut file_spawns);
 
     let mut idx = 0usize;
     while idx < tokens.len() {
@@ -133,6 +139,18 @@ pub fn extract_unit_parallel_summaries(
             );
             summary.all_call_sites = collect_direct_call_sites(body);
             summary.handler_terminates = slice_is_terminal_crash_path(body);
+            // Record concrete struct types aliased from `void *` context parameters
+            // (e.g. `struct flb_http *ctx = out_context;`), excluding typed per-request
+            // or per-event parameters like `struct flb_http_response *res`.
+            let formal_set: BTreeSet<&str> =
+                summary.formal_params.iter().map(String::as_str).collect();
+            for alias in &state.param_aliases {
+                if !formal_set.contains(alias.as_str())
+                    && let Some(ty) = state.var_types.get(alias)
+                {
+                    summary.shared_param_types.insert(ty.clone());
+                }
+            }
             if summary.formal_params.len() == 1 {
                 let (arm_calls, arm_terminal) =
                     extract_signal_switch_arms(body, &summary.formal_params[0]);
@@ -151,9 +169,12 @@ pub fn extract_unit_parallel_summaries(
         idx += 1;
     }
 
-    // Attach file-scope callback registrations to the first function summary in
-    // the unit (or a synthetic file-scope carrier if the unit has none).
-    if !file_callback_regs.is_empty() || !file_contracted_ext_cbs.is_empty() {
+    // Attach file-scope callback registrations and multi-worker plugin spawns
+    // to the first function summary in the unit (or a synthetic file-scope carrier).
+    if !file_callback_regs.is_empty()
+        || !file_contracted_ext_cbs.is_empty()
+        || !file_spawns.is_empty()
+    {
         if let Some(first) = out.values_mut().next() {
             for (field, funcs) in file_callback_regs {
                 first
@@ -165,6 +186,7 @@ pub fn extract_unit_parallel_summaries(
             first
                 .contracted_external_callbacks
                 .extend(file_contracted_ext_cbs);
+            first.spawns.extend(file_spawns);
         } else {
             out.insert(
                 format!("__file_scope__::{unit_path}"),
@@ -173,6 +195,7 @@ pub fn extract_unit_parallel_summaries(
                     unit_path: unit_path.to_owned(),
                     callback_registrations: file_callback_regs,
                     contracted_external_callbacks: file_contracted_ext_cbs,
+                    spawns: file_spawns,
                     ..Default::default()
                 },
             );
@@ -752,7 +775,10 @@ fn scan_expr_tokens(
         let lhs = &tokens[eq_pos - 1].text;
         let rhs = &tokens[eq_pos + 1..];
         if let Some(rhs_ident) = extract_simple_ident(rhs)
-            && state.param_aliases.contains(&rhs_ident)
+            && rhs_ident
+                .split('.')
+                .next()
+                .is_some_and(|root| state.param_aliases.contains(root))
         {
             state.param_aliases.insert(lhs.clone());
         }
@@ -812,6 +838,13 @@ fn scan_expr_tokens(
                 });
                 if !is_primitive {
                     summary.direct_calls.insert(callee.to_owned());
+                    summary
+                        .call_site_locks
+                        .entry(callee.to_owned())
+                        .and_modify(|existing| {
+                            existing.retain(|l| state.must_held_locks.contains(l));
+                        })
+                        .or_insert_with(|| state.must_held_locks.clone());
                 }
             }
 
@@ -1160,6 +1193,102 @@ fn extract_contracted_dyn_callback_regs(
                 .insert(sym.to_owned());
             contracted_external_fields.insert(field.to_owned());
         }
+    }
+}
+
+/// Scan top-level designated-initializer blocks (`= { ... };`) for concurrent
+/// plugin descriptors:
+/// - Output plugins declaring `.workers = N` (`N >= 2`) alongside `.cb_flush` /
+///   `.cb_worker_init` / `.cb_worker_exit`.
+/// - Processor plugins (`struct flb_processor_plugin`) declaring `.cb_process_logs`,
+///   `.cb_process_logs_raw`, `.cb_process_metrics`, `.cb_process_traces`, or
+///   `.cb_process_profiles` (invoked concurrently when attached to multi-worker
+///   inputs or outputs).
+/// - Filter plugins (`struct flb_filter_plugin`) declaring `.cb_filter` (invoked
+///   concurrently when embedded in multi-worker processor pipelines).
+fn extract_multi_worker_plugin_spawns(tokens: &[Token], unit_path: &str, out: &mut Vec<SpawnSite>) {
+    let mut i = 0usize;
+    while i + 1 < tokens.len() {
+        if tokens[i].text == "="
+            && tokens[i + 1].text == "{"
+            && let Some(close_brace) = matching(tokens, i + 1, "{", "}")
+        {
+            let header_start = i.saturating_sub(6);
+            let is_processor_plugin = tokens[header_start..i]
+                .iter()
+                .any(|t| t.text == "flb_processor_plugin");
+            let is_filter_plugin = tokens[header_start..i]
+                .iter()
+                .any(|t| t.text == "flb_filter_plugin");
+            let body = &tokens[i + 2..close_brace];
+            let mut workers: usize = 0;
+            let mut output_callbacks: Vec<(String, usize)> = Vec::new();
+            let mut concurrent_callbacks: Vec<(String, usize)> = Vec::new();
+            let mut depth = 0usize;
+            let mut j = 0usize;
+            while j + 3 < body.len() {
+                if body[j].text == "{" {
+                    depth += 1;
+                } else if body[j].text == "}" {
+                    depth = depth.saturating_sub(1);
+                } else if depth == 0 && body[j].text == "." && body[j + 2].text == "=" {
+                    let field = body[j + 1].text.as_str();
+                    let val = &body[j + 3];
+                    if field == "workers" {
+                        if let Ok(n) = val.text.parse::<usize>() {
+                            workers = n;
+                        }
+                    } else if matches!(field, "cb_flush" | "cb_worker_init" | "cb_worker_exit")
+                        && is_ident(&val.text)
+                        && val.text != "NULL"
+                    {
+                        output_callbacks.push((val.text.clone(), val.line));
+                    } else if ((is_processor_plugin
+                        && matches!(
+                            field,
+                            "cb_process_logs"
+                                | "cb_process_logs_raw"
+                                | "cb_process_metrics"
+                                | "cb_process_traces"
+                                | "cb_process_profiles"
+                        ))
+                        || (is_filter_plugin && field == "cb_filter"))
+                        && is_ident(&val.text)
+                        && val.text != "NULL"
+                    {
+                        concurrent_callbacks.push((val.text.clone(), val.line));
+                    }
+                }
+                j += 1;
+            }
+            if workers >= 2 {
+                for (cb_fn, cb_line) in output_callbacks {
+                    out.push(SpawnSite {
+                        caller: format!("__plugin_workers__::{unit_path}"),
+                        line: cb_line,
+                        entry_function: cb_fn,
+                        arg_root: String::new(),
+                        thread_id: None,
+                        in_loop: true,
+                        arg_is_indexed_slot: false,
+                    });
+                }
+            }
+            for (cb_fn, cb_line) in concurrent_callbacks {
+                out.push(SpawnSite {
+                    caller: format!("__plugin_pipeline_workers__::{unit_path}"),
+                    line: cb_line,
+                    entry_function: cb_fn,
+                    arg_root: String::new(),
+                    thread_id: None,
+                    in_loop: true,
+                    arg_is_indexed_slot: false,
+                });
+            }
+            i = close_brace + 1;
+            continue;
+        }
+        i += 1;
     }
 }
 
@@ -2164,6 +2293,107 @@ static void init(void) {
             r6.diagnostics
                 .iter()
                 .all(|d| d.verdict == ParallelVerdict::Unknown && d.severity.is_none())
+        );
+    }
+
+    #[test]
+    fn multi_worker_plugin_descriptor_audits_concurrent_cb_flush_races() {
+        let contracts = builtin_parallel_contracts().unwrap();
+
+        let racy = r#"
+static void cb_demo_flush(void *ev, void *flush, void *ins, void *out_context, void *cfg) {
+    struct demo_ctx *ctx = out_context;
+    ctx->count = ctx->count + 1;
+}
+struct flb_output_plugin out_demo_plugin = {
+    .name = "demo",
+    .cb_flush = cb_demo_flush,
+    .workers = 2,
+};
+"#;
+        let bad = analyze_c_units_parallel(&[("out_demo.c".into(), racy.into())], &contracts);
+        assert_eq!(bad.verdict, ParallelVerdict::Unsafe);
+        assert!(bad.diagnostics.iter().any(|d| matches!(
+            &d.kind,
+            ParallelDiagnosticKind::UnsynchronizedRace { field, .. } if field == "count"
+        )));
+
+        let locked = r#"
+static void cb_demo_flush(void *ev, void *flush, void *ins, void *out_context, void *cfg) {
+    struct demo_ctx *ctx = out_context;
+    pthread_mutex_lock(&ctx->lock);
+    ctx->count = ctx->count + 1;
+    pthread_mutex_unlock(&ctx->lock);
+}
+struct flb_output_plugin out_demo_plugin = {
+    .name = "demo",
+    .cb_flush = cb_demo_flush,
+    .workers = 2,
+};
+"#;
+        let good = analyze_c_units_parallel(&[("out_demo.c".into(), locked.into())], &contracts);
+        assert_eq!(
+            good.verdict,
+            ParallelVerdict::Safe,
+            "locked multi-worker cb_flush must be Safe: {:?}",
+            good.diagnostics
+        );
+
+        let single = racy.replace(".workers = 2", ".workers = 1");
+        let ok_single = analyze_c_units_parallel(&[("out_demo.c".into(), single)], &contracts);
+        assert_eq!(ok_single.verdict, ParallelVerdict::Safe);
+    }
+
+    #[test]
+    fn transitive_helper_race_detection_and_caller_lock_propagation() {
+        let contracts = builtin_parallel_contracts().unwrap();
+
+        // Helper mutates shared `struct demo_ctx *ctx` without lock -> Unsafe.
+        let racy_helper = r#"
+static void bump_counter(struct demo_ctx *ctx) {
+    ctx->count = ctx->count + 1;
+}
+static void cb_demo_flush(void *ev, void *flush, void *ins, void *out_context, void *cfg) {
+    struct demo_ctx *ctx = out_context;
+    bump_counter(ctx);
+}
+struct flb_output_plugin out_demo_plugin = {
+    .name = "demo",
+    .cb_flush = cb_demo_flush,
+    .workers = 2,
+};
+"#;
+        let bad = analyze_c_units_parallel(&[("helper.c".into(), racy_helper.into())], &contracts);
+        assert_eq!(bad.verdict, ParallelVerdict::Unsafe);
+        assert!(bad.diagnostics.iter().any(|d| matches!(
+            &d.kind,
+            ParallelDiagnosticKind::UnsynchronizedRace { field, .. } if field == "count"
+        )));
+
+        // Caller holds `ctx->lock` around helper call -> propagated -> Safe.
+        let locked_caller = r#"
+static void bump_counter(struct demo_ctx *ctx) {
+    ctx->count = ctx->count + 1;
+}
+static void cb_demo_flush(void *ev, void *flush, void *ins, void *out_context, void *cfg) {
+    struct demo_ctx *ctx = out_context;
+    pthread_mutex_lock(&ctx->lock);
+    bump_counter(ctx);
+    pthread_mutex_unlock(&ctx->lock);
+}
+struct flb_output_plugin out_demo_plugin = {
+    .name = "demo",
+    .cb_flush = cb_demo_flush,
+    .workers = 2,
+};
+"#;
+        let good =
+            analyze_c_units_parallel(&[("helper.c".into(), locked_caller.into())], &contracts);
+        assert_eq!(
+            good.verdict,
+            ParallelVerdict::Safe,
+            "caller-held lock propagated into helper must be Safe: {:?}",
+            good.diagnostics
         );
     }
 }

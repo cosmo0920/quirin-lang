@@ -301,3 +301,28 @@ contract {
         async_signal_unsafe;
     };
 };
+
+// Multi-worker HTTP input server lifecycle (`in_http`, `in_opentelemetry`,
+// `in_splunk`, `in_elasticsearch`, `in_prometheus_remote_write`).
+extern fn flb_input_http_server_options_init(
+    options: ptr<mut, u8>,
+    ins: ptr<mut, u8>,
+    flags: u64,
+    request_callback: fnptr,
+    user_data: ptr<mut, u8>
+) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        register_worker #request_callback(#user_data);
+        for #user_data;
+    };
+};
+
+extern fn flb_http_server_start(server: ptr<mut, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        start_worker #server;
+    };
+};
