@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1150
+  "named_followups": 1154
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -7044,12 +7044,16 @@
    "crates/quirin-audit-plugin-openssl",
    "crates/quirin-source-analysis"
   ],
-  "provider_workspace_members": 25,
+  "provider_workspace_members": 29,
   "provider_workspace_member_paths": [
    "conformance",
    "qcore-provider-chunkio",
    "qcore-provider-libevent",
    "qcore-provider-librdkafka",
+   "quirin-parallel-provider-fluent-bit",
+   "quirin-parallel-provider-libc",
+   "quirin-parallel-provider-plugin",
+   "quirin-parallel-provider-windows",
    "quirin-plugin-runtime",
    "quirin-provider-cfl",
    "quirin-provider-cmetrics",
@@ -7079,7 +7083,7 @@
   "workspace_tests": 11924,
   "provider_tests": 237,
   "python_evidence_validator_tests": 938,
-  "lean_audits": 716,
+  "lean_audits": 717,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -7091,6 +7095,7 @@
    "AuditAmpersandRunParity.lean",
    "AuditAppRkCallbacks.lean",
    "AuditArmObligations.lean",
+   "AuditArrayRefinement.lean",
    "AuditAssignmentDestinationSuffix.lean",
    "AuditAtomicPublication.lean",
    "AuditAtomicSourceRoute.lean",
@@ -7804,7 +7809,7 @@
   "cargo_clippy": "clean",
   "standing_gate": "full landing gate on ab13c8d16 (base 2f54ba710): 8 steps exit 0; Rust 11924 passed, 0 failed, 27 ignored; Python 938 tests; Lean 716 audits by a separate full run; providers carried",
   "full_language_conformance": false,
-  "measurement_provenance": "integrator_supplied (docs/reports/condvar-retainer-paths/integration/gate.json)"
+  "measurement_provenance": "carried_from_previous_matrix: these numbers were NOT measured for this regeneration; pass --gate PATH with the standing-gate results of this checkpoint to replace them"
  },
  "named_followups": [
   {
@@ -9817,8 +9822,8 @@
   {
    "id": "W44-AUDIT-CRITICAL-UNIT",
    "title": "One translation unit bounds the parallel corpus arbiter: librdkafka/rdkafka_admin.c takes 84 of 86 s at 16 jobs",
-   "why": "Measured by card W44-AUDIT-PARALLEL-UNITS (docs/reports/archive/waves-40-47/w44-audit-parallel-units/README.md): the pinned arbiter now analyses its 185 units concurrently and falls from 424-590 s at one job to 77-87 s at 16, but librdkafka/rdkafka_admin.c alone takes 46.4 s sequentially (9 % of all unit time; 45.7 s of it in-process analysis, 0.65 s Clang) and 83.9 s at 16 jobs, where it is dispatched first and still finishes last; 16 jobs gain only 10-20 % over 8. Unit-level parallelism cannot shorten one unit. DISCHARGE: analyse the functions of one translation unit concurrently, or reduce that unit's analysis cost, with outputs byte-identical to the sequential run, and remeasure the 16-job wall time with the card's profile_run.py and critical-path instrumentation patch; or record a decision that the arbiter's wall time at this bound is acceptable. AMENDED by AUDIT-WALL-TIME-MEASURE (base 95fca963b, Fluent Bit 1a9b0d53, opt-in current route without the two sync-declaring modules, 16 jobs): rdkafka_admin.c takes 856.4 s there and rdkafka_mock_handlers.c 862.6 s, each 36 % of the 2,359.5 s run; run_ordered's window ran them back to back (AUDIT-DISPATCH-WINDOW-SERIALISES-HEAVY-UNITS). Even with no window the unit phase cannot end before 863 s. AMENDED by AUDIT-DISPATCH-WINDOW-SERIALISES-HEAVY-UNITS (base f1ddac93f, timing device, 16 jobs): rdkafka_admin.c 937.5 s and rdkafka_mock_handlers.c 899.2 s; with the window no longer serialising them (modelled, the tip run is not measured) the unit phase is bounded below by the slowest unit alone, about 940 s of a 1,020 s modelled phase. What remains is the per-unit cost of those two units. AMENDED by FQ-07 (base 56f0bf31b, timing device, 16 jobs): with the dispatch budget the unit phase (3,082.5 s) is bounded by rdkafka_admin.c alone (2,832.4 s; 3,969.1 s under the old window rule) with rdkafka_mock_handlers.c 2,621.0 s and rdkafka_metadata.c 1,469.7 s; at f1ddac93f the same units took 937.5 s and 899.2 s, so their per-unit cost has roughly tripled since (not attributed to a commit here). RE-TIMED (main 8632e6a7f, Fluent Bit 1a9b0d532, full 1,421-entry database, opt-in current --monkey-linked, 16 jobs, exit 0): rdkafka_admin.c takes 2,389.3 s and bounds the 2,500.3 s phase of 187 units; rdkafka_metadata.c 1,780.2 s, rdkafka_mock_handlers.c 1,471.0 s; a mean of 4.5 of 16 workers are busy.",
-   "source": "docs/reports/archive/waves-40-47/w44-audit-parallel-units/README.md, docs/reports/audit-wall-time-measure/README.md, docs/reports/audit-dispatch-window-serialises-heavy-units/README.md, docs/reports/fq-07-audit-dispatch-window-serialises-heavy-u/README.md, docs/reports/sync-prepass-remainder/README.md",
+   "why": "Measured by card W44-AUDIT-PARALLEL-UNITS (docs/reports/archive/waves-40-47/w44-audit-parallel-units/README.md): the pinned arbiter now analyses its 185 units concurrently and falls from 424-590 s at one job to 77-87 s at 16, but librdkafka/rdkafka_admin.c alone takes 46.4 s sequentially (9 % of all unit time; 45.7 s of it in-process analysis, 0.65 s Clang) and 83.9 s at 16 jobs, where it is dispatched first and still finishes last; 16 jobs gain only 10-20 % over 8. Unit-level parallelism cannot shorten one unit. DISCHARGE: analyse the functions of one translation unit concurrently, or reduce that unit's analysis cost, with outputs byte-identical to the sequential run, and remeasure the 16-job wall time with the card's profile_run.py and critical-path instrumentation patch; or record a decision that the arbiter's wall time at this bound is acceptable. AMENDED by AUDIT-WALL-TIME-MEASURE (base 95fca963b, Fluent Bit 1a9b0d53, opt-in current route without the two sync-declaring modules, 16 jobs): rdkafka_admin.c takes 856.4 s there and rdkafka_mock_handlers.c 862.6 s, each 36 % of the 2,359.5 s run; run_ordered's window ran them back to back (AUDIT-DISPATCH-WINDOW-SERIALISES-HEAVY-UNITS). Even with no window the unit phase cannot end before 863 s. AMENDED by AUDIT-DISPATCH-WINDOW-SERIALISES-HEAVY-UNITS (base f1ddac93f, timing device, 16 jobs): rdkafka_admin.c 937.5 s and rdkafka_mock_handlers.c 899.2 s; with the window no longer serialising them (modelled, the tip run is not measured) the unit phase is bounded below by the slowest unit alone, about 940 s of a 1,020 s modelled phase. What remains is the per-unit cost of those two units. AMENDED by FQ-07 (base 56f0bf31b, timing device, 16 jobs): with the dispatch budget the unit phase (3,082.5 s) is bounded by rdkafka_admin.c alone (2,832.4 s; 3,969.1 s under the old window rule) with rdkafka_mock_handlers.c 2,621.0 s and rdkafka_metadata.c 1,469.7 s; at f1ddac93f the same units took 937.5 s and 899.2 s, so their per-unit cost has roughly tripled since (not attributed to a commit here). RE-TIMED (main 8632e6a7f, Fluent Bit 1a9b0d532, full 1,421-entry database, opt-in current --monkey-linked, 16 jobs, exit 0): rdkafka_admin.c takes 2,389.3 s and bounds the 2,500.3 s phase of 187 units; rdkafka_metadata.c 1,780.2 s, rdkafka_mock_handlers.c 1,471.0 s; a mean of 4.5 of 16 workers are busy. ATTRIBUTED by ADMIN-UNIT-SLOWDOWN (base 112753f1b, one-unit timing device on a quiet host): rdkafka_admin.c takes 693 s at f1ddac93f and 1,642 s at the base; contract growth explains about 3 % (base binary under the f1ddac93f contracts: 1,591 s). Causes: 237e2e2a4 (a second inference under the effective-type premise, +354 s and +614 CFG builds a pass), b109a071f and d12a41d2e together (+314 s), the r134 merge 6ac9abc02 (+378 s, +541 builds), 1ab0e79cc (FQ-41: Pending rows, so the whole unit is analysed twice), 448d9daaf..495031a91 (+1,001 s a pass); c511bbc12 cut a pass from 2,907 s to 830 s. The card's closure memo and hand-off scan bring the unit to 1,287 s, mock_handlers.c from 829 s to 724 s and metadata.c from 1,250 s to 1,135 s, reports byte-identical. In a full run at 3 workers the unit still takes 2,203 s beside other units (1,270-1,291 s alone), so heavy units slow each other in process. What remains is the unit's cost itself: UNIT-DERIVATION-REPEATS-CFG-BUILDS, REVIEW-STANDING-SECOND-PASS-WHOLE-UNIT and HEAVY-UNITS-SLOW-EACH-OTHER-IN-PROCESS.",
+   "source": "docs/reports/archive/waves-40-47/w44-audit-parallel-units/README.md, docs/reports/audit-wall-time-measure/README.md, docs/reports/audit-dispatch-window-serialises-heavy-units/README.md, docs/reports/fq-07-audit-dispatch-window-serialises-heavy-u/README.md, docs/reports/sync-prepass-remainder/README.md, docs/reports/admin-unit-slowdown/README.md",
    "recorded_by": "W44-AUDIT-PARALLEL-UNITS"
   },
   {
@@ -15765,6 +15770,34 @@
    "title": "HopTables::plugin_root is a relative prefix, so under the audit's absolute names no collector has a plugin directory",
    "why": "Precision, rule 10p. Found by CONDVAR-RETAINER-PATHS. thread_entry_census and loop_owner_coro_plugin compare file names with `plugins/` by prefix. The sync pre-pass passes absolute names, so no registrant's coroutine flag is decided by its directory and the coroutine route is kept: sites stay unresolved. The one comparison whose silence is on the admitting side (copy_installation, a plugin function stored into an installed copy) is consulted only for a registrant with a directory, which an absolute name never gives. DISCHARGE: name files relative to the checkout (or match the root at a path component derived from the database, for relative, absolute and Windows spellings), and list every 10p site that moves.",
    "source": "docs/reports/condvar-retainer-paths/README.md"
+  },
+  {
+   "id": "PLATFORM-ONLY-DECLARATION-IN-FORCE-ELSEWHERE",
+   "title": "A platform-scoped declaration with no default is in force under targets its scope excludes",
+   "why": "Reported by CONTRACT-PIN-PER-PLATFORM (base 2f54ba710), not introduced by it: a [[quant #platform Windows]] declaration whose function has no default declaration (winevtlog_open, for example) is loaded into the function map and stays in force, by its own pin, when the audited target is Linux. DISCHARGE: a declaration applies only under targets its scope admits, elsewhere the function has no contract (Unknown), with controls under both targets, Lean parity, and every declaration whose standing changes on the prepared Fluent Bit sources listed; or a recorded decision that it is harmless.",
+   "source": "docs/reports/contract-pin-per-platform/README.md",
+   "recorded_by": "CONTRACT-PIN-PER-PLATFORM"
+  },
+  {
+   "id": "UNIT-DERIVATION-REPEATS-CFG-BUILDS",
+   "title": "One pass over a unit builds the same function's CFG up to 20 times",
+   "why": "Measured by ADMIN-UNIT-SLOWDOWN (base 112753f1b): a pass over rdkafka_admin.c builds 3,403 CFGs for 354 functions, 96 % of the pass (781 of 812 s; the dataflow analysis is 24 s). Each large response parser is built 20 times (8-10 at f1ddac93f), because every summary route of derive_custody_summaries, and its retry under the effective-type premise, builds the body again over the same stream and environment. DISCHARGE: share a build between routes whose inputs are equal, replaying what a build records (contract lookups, consultations, premises, censuses), with every report artifact byte-identical on rdkafka_admin.c, rdkafka_mock_handlers.c and rdkafka_metadata.c, and remeasure; or record a measured reason why it cannot be shared.",
+   "source": "docs/reports/admin-unit-slowdown/README.md",
+   "recorded_by": "ADMIN-UNIT-SLOWDOWN"
+  },
+  {
+   "id": "REVIEW-STANDING-SECOND-PASS-WHOLE-UNIT",
+   "title": "A unit with one Pending row is analysed twice in full, although only its Pending rows are read from the second pass",
+   "why": "Measured by ADMIN-UNIT-SLOWDOWN (base 112753f1b): legacy_review_standing::settle_with re-analyses the whole unit when any row is Pending and reads only the Pending rows. Since FQ-41 (1ab0e79cc) rdkafka_admin.c has five (rd_kafka_AdminOptions_set_*), so half of its time is the second pass. The pass is a soundness check and must stay. DISCHARGE: derive in it only what the Pending rows reach, or reuse what lifting the holds cannot reach, keeping the withdrawal and refutation sets, which read the whole scope, with a proof or decision vectors that a Pending row's standing reasons are unchanged and every report artifact byte-identical; or record a decision that the cost is accepted.",
+   "source": "docs/reports/admin-unit-slowdown/README.md",
+   "recorded_by": "ADMIN-UNIT-SLOWDOWN"
+  },
+  {
+   "id": "HEAVY-UNITS-SLOW-EACH-OTHER-IN-PROCESS",
+   "title": "Heavy units analysed side by side in one audit process take up to about twice their time alone",
+   "why": "Measured by ADMIN-UNIT-SLOWDOWN (e00db1847): rdkafka_admin.c takes 1,270-1,291 s as the only heavy unit and 2,203.3 s in a full opt-in run at 3 workers on an otherwise quiet host; rdkafka_metadata.c takes 1,134.6 s beside rdkafka_mock_handlers.c and 583.6 s beside lighter units. The cause is not measured (memory bandwidth, the allocator, a shared lock). DISCHARGE: measure where the extra time goes (CPU against wall time per worker, lock waits, allocator) and remove it with every report artifact byte-identical, or record that it is the host's memory bandwidth.",
+   "source": "docs/reports/admin-unit-slowdown/README.md",
+   "recorded_by": "ADMIN-UNIT-SLOWDOWN"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."
