@@ -750,25 +750,11 @@ pub fn run_current_route_with_options(
         }
     }
     let run_parallel_pass = |table: &qcore_contract::parallel_contract::ParallelContractTable| -> Result<usize, String> {
-        // Include the full compile database (`entries`) alongside selected
-        // tasks so cross-TU plugin callback implementations (e.g.
-        // `cb_worker_init` / `cb_worker_exit` in `plugins/`) are resolved and
-        // audited rather than left unresolved.
-        let mut seen = std::collections::BTreeSet::new();
-        let mut parallel_entries: Vec<CompileEntry> = Vec::new();
-        for task in &tasks {
-            if let TaskInput::Configured(entry) = task.input
-                && seen.insert(entry.file.clone())
-            {
-                parallel_entries.push(entry.clone());
-            }
-        }
-        for entry in &entries {
-            if entry.file.extension().and_then(|e| e.to_str()) == Some("c")
-                && seen.insert(entry.file.clone())
-            {
-                parallel_entries.push(entry.clone());
-            }
+        let (parallel_entries, skipped_missing) = collect_parallel_entries(&tasks, &entries);
+        if verbose && skipped_missing > 0 {
+            eprintln!(
+                "[parallel-races] skipped {skipped_missing} unselected missing compile_commands.json unit(s) (e.g. unbuilt generated sources)"
+            );
         }
         let report =
             crate::parallel_race_pass::run_for_entries(&parallel_entries, table, verbose)?;
@@ -2103,4 +2089,97 @@ fn retained_bounds<'a>(
     tables: impl Iterator<Item = &'a std::collections::BTreeSet<String>>,
 ) -> std::collections::BTreeSet<String> {
     tables.flat_map(|table| table.iter().cloned()).collect()
+}
+
+/// Collect units for the `parallel-races` pass:
+///
+/// 1. Every configured selected task is kept unconditionally so a missing
+///    selected unit still fails closed in `parallel_race_pass::run_for_entries`.
+/// 2. Supplemental `.c` entries from the full `compile_commands.json` are
+///    included so cross-TU plugin callbacks (e.g. `cb_worker_init`) resolve,
+///    except entries whose file does not exist on disk (such as unbuilt
+///    flex/bison generated sources like `cmt_decode_prometheus_lexer.c` when
+///    `prepare --fb-windows-core` skips the native `clang-cl` build).
+fn collect_parallel_entries(
+    tasks: &[ConfiguredTask<'_>],
+    entries: &[CompileEntry],
+) -> (Vec<CompileEntry>, usize) {
+    let mut seen = std::collections::BTreeSet::new();
+    let mut parallel_entries: Vec<CompileEntry> = Vec::new();
+    for task in tasks {
+        if let TaskInput::Configured(entry) = task.input
+            && seen.insert(entry.file.clone())
+        {
+            parallel_entries.push(entry.clone());
+        }
+    }
+    let mut skipped_missing = 0usize;
+    for entry in entries {
+        if entry.file.extension().and_then(|e| e.to_str()) == Some("c")
+            && seen.insert(entry.file.clone())
+        {
+            if entry.file.exists() {
+                parallel_entries.push(entry.clone());
+            } else {
+                skipped_missing += 1;
+            }
+        }
+    }
+    (parallel_entries, skipped_missing)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn collect_parallel_entries_skips_missing_unselected_but_keeps_selected() {
+        let dir =
+            std::env::temp_dir().join(format!("qcore-parallel-entries-{}", std::process::id()));
+        let _ = fs::create_dir_all(&dir);
+        let existing_extra = dir.join("plugin_extra.c");
+        fs::write(&existing_extra, "int extra(void) { return 0; }\n").unwrap();
+        let missing_selected = dir.join("missing_selected.c");
+        let missing_generated = dir.join("cmt_decode_prometheus_lexer.c");
+        let _ = fs::remove_file(&missing_selected);
+        let _ = fs::remove_file(&missing_generated);
+
+        let selected_entry = CompileEntry {
+            directory: dir.clone(),
+            file: missing_selected.clone(),
+            command: String::new(),
+        };
+        let extra_existing_entry = CompileEntry {
+            directory: dir.clone(),
+            file: existing_extra.clone(),
+            command: String::new(),
+        };
+        let extra_missing_entry = CompileEntry {
+            directory: dir.clone(),
+            file: missing_generated.clone(),
+            command: String::new(),
+        };
+        let task = ConfiguredTask {
+            group: 0,
+            library: "fluent_bit",
+            expected_source: Ok(missing_selected.clone()),
+            input: TaskInput::Configured(&selected_entry),
+            unresolved: None,
+        };
+        let (collected, skipped) = collect_parallel_entries(
+            &[task],
+            &[
+                selected_entry.clone(),
+                extra_existing_entry,
+                extra_missing_entry,
+            ],
+        );
+        let _ = fs::remove_dir_all(&dir);
+        assert_eq!(skipped, 1);
+        let files: Vec<&Path> = collected.iter().map(|e| e.file.as_path()).collect();
+        assert_eq!(
+            files,
+            vec![missing_selected.as_path(), existing_extra.as_path()]
+        );
+    }
 }
