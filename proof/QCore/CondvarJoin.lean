@@ -2269,8 +2269,8 @@ forgets it, and a loop's head forgets what the loop writes.
 
 Not modelled: the reader that finds every write (`unseen::written`), that a
 local whose address is taken elsewhere is never remembered
-(`unseen::tracked_locals`), and that a C object holds the integer assigned to
-it (`CONDVAR-PATH-VALUE-TYPES`; trust boundary 28). -/
+(`unseen::tracked_locals`; trust boundary 28). That a C object holds the
+integer assigned to it is section `HeldValues`. -/
 
 section Constants
 
@@ -2479,5 +2479,431 @@ theorem the_first_exit_of_a_shared_name_admits_the_other :
   decide
 
 end EntryNames
+
+/-! ## Calls an expression may not make (card CONDVAR-REMAINING-GAPS)
+
+C makes a call on the right of `&&` or `||`, or in an arm of `?:`, only where
+the left side says so, and one under `sizeof` never. The path reader made all
+of them. It now reads such a call both ways (`evaluated::may_be_skipped`).
+
+* Every run of the program is one of the readings (`every_run_is_read`), so
+  where each reading discharges, no thread runs
+  (`no_thread_runs_where_every_reading_discharges`).
+* The reader that always makes the call admits the release while the thread it
+  did not join runs (`a_call_always_made_admits_a_running_thread`).
+
+Not modelled: the operator scan itself (trust boundary 28). -/
+
+section ConditionalCalls
+
+inductive CStep where
+  | made (s : PStep)
+  | guarded (s : PStep)
+  deriving DecidableEq, Repr
+
+inductive CRan : List CStep → List Thread → List Thread → Prop where
+  | done (r : List Thread) : CRan [] r r
+  | made {rest r m t} (s : PStep) : Ran [s] r m → CRan rest m t → CRan (.made s :: rest) r t
+  | taken {rest r m t} (s : PStep) : Ran [s] r m → CRan rest m t → CRan (.guarded s :: rest) r t
+  | skipped {rest r t} (s : PStep) : CRan rest r t → CRan (.guarded s :: rest) r t
+
+/-- The paths the reader follows, with both readings of a guarded call
+(`both = true`) or as it was. -/
+def readings (both : Bool) : List CStep → List (List PStep)
+  | [] => [[]]
+  | .made s :: rest => (readings both rest).map (s :: ·)
+  | .guarded s :: rest =>
+    (readings both rest).map (s :: ·) ++ if both then readings both rest else []
+
+theorem a_first_step_runs_before_the_rest {s : PStep} {rest : List PStep} {r m t : List Thread}
+    (h : Ran [s] r m) (hrest : Ran rest m t) : Ran (s :: rest) r t := by
+  cases h with
+  | quiet h => cases h; exact .quiet hrest
+  | start x h => cases h; exact .start x hrest
+  | join x h => cases h; exact .join x hrest
+  | unseen new h => cases h; exact .unseen new hrest
+
+theorem every_run_is_read {steps : List CStep} {r t : List Thread} (h : CRan steps r t) :
+    ∃ path ∈ readings true steps, Ran path r t := by
+  induction h with
+  | done r => exact ⟨[], by simp [readings], .done r⟩
+  | made s hs _ ih =>
+    obtain ⟨path, hmem, hran⟩ := ih
+    exact ⟨s :: path, by simp [readings, hmem], a_first_step_runs_before_the_rest hs hran⟩
+  | taken s hs _ ih =>
+    obtain ⟨path, hmem, hran⟩ := ih
+    exact ⟨s :: path, by simp [readings, hmem], a_first_step_runs_before_the_rest hs hran⟩
+  | skipped s _ ih =>
+    obtain ⟨path, hmem, hran⟩ := ih
+    exact ⟨path, by simp [readings, hmem], hran⟩
+
+/-- The release after these steps: the join of its paths' verdicts. -/
+def conditionalVerdict (both : Bool) (steps : List CStep) : Verdict :=
+  ((readings both steps).map fun path =>
+    pathVerdict (readPath true path { live := [], isOpen := false }) []).foldr Verdict.join
+      .discharged
+
+theorem a_joined_verdict_discharges_only_with_each (vs : List Verdict)
+    (h : vs.foldr Verdict.join .discharged = .discharged) : ∀ v ∈ vs, v = .discharged := by
+  induction vs with
+  | nil => simp
+  | cons v rest ih =>
+    have both : ∀ a b : Verdict, a.join b = .discharged → a = .discharged ∧ b = .discharged := by
+      intro a b
+      cases a <;> cases b <;> simp [Verdict.join, Verdict.rank]
+    obtain ⟨hv, hrest⟩ := both _ _ h
+    intro w hw
+    rcases List.mem_cons.mp hw with rfl | hw
+    · exact hv
+    · exact ih hrest w hw
+
+theorem no_thread_runs_where_every_reading_discharges {steps : List CStep} {t : List Thread}
+    (hran : CRan steps [] t) (h : conditionalVerdict true steps = .discharged) : t = [] := by
+  obtain ⟨path, hmem, hpath⟩ := every_run_is_read hran
+  exact a_discharged_path_has_no_running_thread [] hpath
+    (a_joined_verdict_discharges_only_with_each _ h _ (List.mem_map_of_mem hmem))
+
+theorem a_call_always_made_admits_a_running_thread :
+    CRan [.made (.start 0), .guarded (.join 0)] [] [0] ∧
+      conditionalVerdict false [.made (.start 0), .guarded (.join 0)] = .discharged ∧
+      conditionalVerdict true [.made (.start 0), .guarded (.join 0)] = .notDischarged :=
+  ⟨.made _ (.start 0 (.done _)) (.skipped _ (.done _)), by decide, by decide⟩
+
+/-- Where the join stands in the control's expression. -/
+inductive Position where
+  | alone
+  | leftOfGuard
+  | afterComma
+  | argument
+  | rightOfAnd
+  | rightOfOr
+  | thenArm
+  | elseArm
+  | commaInArm
+  | unevaluated
+  | macroArgument
+  | macroGuard
+  | statementExpression
+  deriving DecidableEq, Repr
+
+def Position.step (s : PStep) : Position → CStep
+  | .alone | .leftOfGuard | .afterComma | .argument => .made s
+  | _ => .guarded s
+
+def conditionalControl (position : Position) : Verdict :=
+  conditionalVerdict true [.made (.start 0), position.step (.join 0)]
+
+end ConditionalCalls
+
+/-! ## The value an object holds (card CONDVAR-REMAINING-GAPS)
+
+C converts a value to the object's type when it is stored. The path reader
+remembered the literal as written: `char c = 256` was not zero.
+
+* A value the reader keeps is the stored one, under every width and signedness
+  the declaration may have (`a_kept_value_is_the_stored_one`); an error number
+  kept as nonzero is nonzero (`an_error_number_stays_nonzero`).
+* A reader that keeps every value drops the arm that runs
+  (`an_unconverted_value_drops_the_arm_that_runs`), and so does one that reads
+  an octal literal in base ten (`a_decimal_reading_of_an_octal_literal_differs`).
+
+Not modelled: the reader of a declaration's words (`values::Holds::of`) and a
+floating type, which holds zero and one (trust boundary 28). -/
+
+section HeldValues
+
+/-- An integer type of the target. -/
+inductive CInt where
+  | signed (bits : Nat)
+  | unsigned (bits : Nat)
+  | bool
+  deriving DecidableEq, Repr
+
+def CInt.store : CInt → Int → Int
+  | .signed bits, v =>
+    if v % 2 ^ bits < 2 ^ (bits - 1) then v % 2 ^ bits else v % 2 ^ bits - 2 ^ bits
+  | .unsigned bits, v => v % 2 ^ bits
+  | .bool, v => if v = 0 then 0 else 1
+
+/-- What the declaration's words say. -/
+inductive Declared where
+  | char
+  | short
+  | unsignedShort
+  | int
+  | unsigned
+  | bool
+  | other
+  deriving DecidableEq, Repr
+
+/-- The types it may be: `int` stands for `long` too, and a word the reader does
+not know for any. -/
+def Declared.types : Declared → List CInt
+  | .char => [.signed 8, .unsigned 8]
+  | .short => [.signed 16]
+  | .unsignedShort => [.unsigned 16]
+  | .int => [.signed 32, .signed 64]
+  | .unsigned => [.unsigned 32, .unsigned 64]
+  | .bool => [.bool]
+  | .other => [.bool, .signed 8, .unsigned 8, .signed 16, .unsigned 16, .signed 32, .unsigned 32,
+      .signed 64, .unsigned 64]
+
+def Declared.least : Declared → Int
+  | .short => -32768
+  | .int => -2147483648
+  | _ => 0
+
+def Declared.most : Declared → Int
+  | .char => 127
+  | .short | .unsignedShort => 32767
+  | .int | .unsigned => 2147483647
+  | .bool | .other => 1
+
+def Declared.keeps (d : Declared) (v : Int) : Bool := decide (d.least ≤ v ∧ v ≤ d.most)
+
+/-- Whether an error number stays nonzero in it. -/
+def Declared.nonzero : Declared → Bool
+  | .int | .unsigned | .bool => true
+  | _ => false
+
+theorem a_kept_value_is_the_stored_one (d : Declared) (t : CInt) (ht : t ∈ d.types) (v : Int)
+    (h : d.keeps v = true) : t.store v = v := by
+  simp only [Declared.keeps, decide_eq_true_eq] at h
+  obtain ⟨hl, hm⟩ := h
+  cases d <;> simp only [Declared.types, Declared.least, Declared.most] at ht hl hm <;>
+    (repeat' rcases ht with _ | ⟨_, ht⟩) <;> simp only [CInt.store] <;> (try split) <;> omega
+
+theorem an_error_number_stays_nonzero (d : Declared) (hd : d.nonzero = true) (t : CInt)
+    (ht : t ∈ d.types) (v : Int) (hl : -2147483648 ≤ v) (hm : v ≤ 2147483647) (hv : v ≠ 0) :
+    t.store v ≠ 0 := by
+  cases d <;> simp only [Declared.nonzero, Bool.false_eq_true] at hd <;>
+    simp only [Declared.types] at ht <;>
+    (repeat' rcases ht with _ | ⟨_, ht⟩) <;> simp only [CInt.store] <;> (try split) <;> omega
+
+/-- A literal's value: its digits, most significant first, in its base. -/
+def literalValue (base : Nat) (digits : List Nat) : Nat :=
+  digits.foldl (fun value digit => value * base + digit) 0
+
+theorem a_decimal_reading_of_an_octal_literal_differs :
+    literalValue 10 [0, 1, 0] = 10 ∧ literalValue 8 [0, 1, 0] = 8 := by decide
+
+/-- `T x; x = V; if (x == V) { … } else { spawn }`, with the value kept where
+the type holds it (`typed = true`) or as it was. -/
+def valueVerdict (typed : Bool) (d : Declared) (v : Nat) : Verdict :=
+  let env := setAt (fun _ => none) 0 (if !typed || d.keeps v then some (v : Int) else none)
+  stopReleaseVerdict (if (keptArms env 0 v).2 then [.absent] else []) [] false
+
+def valueControl (d : Declared) (v : Nat) : Verdict := valueVerdict true d v
+
+theorem an_unconverted_value_drops_the_arm_that_runs :
+    (∀ t ∈ Declared.char.types, t.store 256 ≠ 256) ∧
+      valueVerdict false .char 256 = .discharged ∧ valueControl .char 256 = .notDischarged := by
+  decide
+
+end HeldValues
+
+/-! ## The last use of a condvar (card CONDVAR-REMAINING-GAPS)
+
+A waiter that observed the predicate destroys the condvar without a join, since
+the one signal is over. That says nothing of a second waiter, of a second run of
+the signaller, or of a predicate somebody else set.
+
+* The starts the reader counts bound the starts of every run
+  (`the_counted_starts_bound_every_run`).
+* Where the predicate is set only by the section that signals, and at most one
+  such section runs, none runs after the observation
+  (`no_signal_follows_the_observed_predicate`).
+* So after a discharged destroy only the destroying thread uses the condvar
+  (`a_discharged_destroy_follows_the_last_use`).
+* Without the count, or without the other waiters, a use follows
+  (`two_starts_leave_a_signal_after_the_observation`,
+  `another_waiter_still_uses_the_condvar`).
+
+Not modelled: the readers that find the stores, the calls and the waits
+(`last_use.rs`, the adapter's `last_use`; trust boundary 28). -/
+
+section LastUse
+
+/-- What a function does to the signaller's thread: starts it, or runs other
+code in turn, on one of two arms, or again and again. -/
+inductive Body where
+  | start
+  | quiet
+  | seq (a b : Body)
+  | arms (a b : Body)
+  | loop (a : Body)
+  deriving DecidableEq, Repr
+
+/-- The starts one run makes. -/
+inductive Body.Runs : Body → Nat → Prop where
+  | start : Runs .start 1
+  | quiet : Runs .quiet 0
+  | seq {a b m n} : Runs a m → Runs b n → Runs (.seq a b) (m + n)
+  | left {a b m} : Runs a m → Runs (.arms a b) m
+  | right {a b m} : Runs b m → Runs (.arms a b) m
+  | stop {a} : Runs (.loop a) 0
+  | again {a m n} : Runs a m → Runs (.loop a) n → Runs (.loop a) (m + n)
+
+/-- The reader's count (`LastUse::runs`): both arms add up, a loop doubles. -/
+def Body.count : Body → Nat
+  | .start => 1
+  | .quiet => 0
+  | .seq a b | .arms a b => a.count + b.count
+  | .loop a => 2 * a.count
+
+theorem the_counted_starts_bound_every_run {b : Body} {n : Nat} (h : b.Runs n)
+    (hone : b.count ≤ 1) : n ≤ b.count := by
+  induction h with
+  | start => exact Nat.le_refl _
+  | quiet => exact Nat.le_refl _
+  | seq _ _ iha ihb =>
+    simp only [Body.count] at hone ⊢
+    have := iha (by omega)
+    have := ihb (by omega)
+    omega
+  | left _ ih =>
+    simp only [Body.count] at hone ⊢
+    have := ih (by omega)
+    omega
+  | right _ ih =>
+    simp only [Body.count] at hone ⊢
+    have := ih (by omega)
+    omega
+  | stop => exact Nat.zero_le _
+  | again _ _ iha ihb =>
+    simp only [Body.count] at hone iha ihb ⊢
+    have := iha (by omega)
+    have := ihb (by omega)
+    omega
+
+/-- What happens to one condvar and its predicate, each under the mutex:
+`publish` is the section that sets the predicate and signals. -/
+inductive CondEvent where
+  | publish (t : Thread)
+  | set (t : Thread) (v : Bool)
+  | use (t : Thread)
+  deriving DecidableEq, Repr
+
+def predicateAfter (trace : List CondEvent) (p : Bool) : Bool :=
+  trace.foldl (fun p e => match e with
+    | .publish _ => true
+    | .set _ v => v
+    | .use _ => p) p
+
+def CondEvent.isPublish : CondEvent → Bool
+  | .publish _ => true
+  | _ => false
+
+/-- The thread that uses the condvar in this event, if it is a use. -/
+def CondEvent.user : CondEvent → Option Thread
+  | .publish t | .use t => some t
+  | .set .. => none
+
+theorem a_true_predicate_was_published (trace : List CondEvent)
+    (hset : ∀ t, CondEvent.set t true ∉ trace) (h : predicateAfter trace false = true) :
+    0 < trace.countP CondEvent.isPublish := by
+  suffices ∀ p, predicateAfter trace p = true → p = true ∨ 0 < trace.countP CondEvent.isPublish by
+    rcases this false h with h | h
+    · cases h
+    · exact h
+  clear h
+  induction trace with
+  | nil => intro p h; exact .inl h
+  | cons e rest ih =>
+    intro p h
+    have hrest : ∀ t, CondEvent.set t true ∉ rest := fun t ht => hset t (List.mem_cons_of_mem _ ht)
+    cases e with
+    | publish t => exact .inr (by simp [CondEvent.isPublish])
+    | set t v =>
+      cases v with
+      | true => exact absurd List.mem_cons_self (hset t)
+      | false =>
+        rcases ih hrest false h with h | h
+        · cases h
+        · exact .inr (by simpa [List.countP_cons, CondEvent.isPublish] using h)
+    | use t =>
+      rcases ih hrest p h with h | h
+      · exact .inl h
+      · exact .inr (by simpa [List.countP_cons, CondEvent.isPublish] using h)
+
+theorem no_signal_follows_the_observed_predicate (before after : List CondEvent)
+    (hone : (before ++ after).countP CondEvent.isPublish ≤ 1)
+    (hset : ∀ t, CondEvent.set t true ∉ before) (h : predicateAfter before false = true) :
+    ∀ e ∈ after, e.isPublish = false := by
+  have hbefore := a_true_predicate_was_published before hset h
+  rw [List.countP_append] at hone
+  have hafter : after.countP CondEvent.isPublish = 0 := by omega
+  intro e he
+  simpa using List.countP_eq_zero.mp hafter e he
+
+/-- What the readers derived of a condvar whose predicate was observed. -/
+structure LastUseRead where
+  starts : Body
+  onlyPublished : Bool
+  users : List Thread
+  deriving DecidableEq, Repr
+
+/-- `condvar_join::last_use_derived`, with the two readings under it. -/
+def lastUse (own : Thread) (r : LastUseRead) : Bool :=
+  decide (r.starts.count ≤ 1) && r.onlyPublished && r.users.all (· == own)
+
+theorem a_discharged_destroy_follows_the_last_use (own : Thread) (r : LastUseRead)
+    (before after : List CondEvent) (n : Nat) (h : lastUse own r = true)
+    (hruns : r.starts.Runs n) (hone : (before ++ after).countP CondEvent.isPublish ≤ n)
+    (hset : r.onlyPublished = true → ∀ t, CondEvent.set t true ∉ before)
+    (husers : ∀ t, CondEvent.use t ∈ after → t ∈ r.users)
+    (hobserved : predicateAfter before false = true) :
+    ∀ e ∈ after, ∀ t, e.user = some t → t = own := by
+  simp only [lastUse, Bool.and_eq_true, decide_eq_true_eq] at h
+  obtain ⟨⟨hcount, honly⟩, hall⟩ := h
+  have hn := the_counted_starts_bound_every_run hruns hcount
+  have hnone := no_signal_follows_the_observed_predicate before after (by omega) (hset honly)
+    hobserved
+  intro e he t ht
+  cases e with
+  | publish s => exact absurd (hnone _ he) (by simp [CondEvent.isPublish])
+  | set s v => cases ht
+  | use s =>
+    cases ht
+    simpa using List.all_eq_true.mp hall _ (husers _ he)
+
+/-- `spawn(signaller); spawn(signaller); wait; destroy`: the second one signals
+after the destroy. -/
+theorem two_starts_leave_a_signal_after_the_observation :
+    Body.Runs (.seq .start .start) 2 ∧
+      predicateAfter [.publish 1] false = true ∧
+      CondEvent.user (.publish 2) = some 2 ∧
+      lastUse 0 { starts := .seq .start .start, onlyPublished := true, users := [0] } = false :=
+  ⟨.seq .start .start, by decide, by decide, by decide⟩
+
+theorem another_waiter_still_uses_the_condvar :
+    predicateAfter [.publish 1] false = true ∧ CondEvent.user (.use 2) = some 2 ∧
+      lastUse 0 { starts := .start, onlyPublished := true, users := [0, 2] } = false ∧
+      lastUse 0 { starts := .start, onlyPublished := true, users := [0] } = true := by
+  decide
+
+/-- How the control starts the signaller. -/
+inductive Starts where
+  | once
+  | twice
+  | loop
+  | calledTwice
+  | arms
+  deriving DecidableEq, Repr
+
+def Starts.body : Starts → Body
+  | .once => .start
+  | .twice | .calledTwice => .seq .start .start
+  | .arms => .arms .start .start
+  | .loop => .loop .start
+
+/-- The destroy after an observed predicate, with no join: where the signal is
+not the last use, the running threads decide. -/
+def lastUseControl (starts : Starts) (setElsewhere otherWaiter : Bool) : Verdict :=
+  let users := if otherWaiter then [0, 2] else [0]
+  let read : LastUseRead := ⟨starts.body, !setElsewhere, users⟩
+  if lastUse 0 read then .discharged else stopReleaseVerdict [.absent] [] false
+
+end LastUse
 
 end QCore.CondvarJoin

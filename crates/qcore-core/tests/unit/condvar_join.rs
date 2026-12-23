@@ -313,7 +313,19 @@ fn an_unresolved_descendant_withholds_the_discharge() {
 #[test]
 fn quiescent_phases_and_the_per_unit_route() {
     assert!(quiescence_verdict(&Phase::BeforePublication).admits());
-    assert!(quiescence_verdict(&Phase::AfterLastSignal).admits());
+    let last = |one_thread, other_uses: &[&str]| {
+        quiescence_verdict(&Phase::AfterLastSignal(LastUse {
+            one_thread,
+            other_uses: other_uses.iter().map(|use_| (*use_).to_owned()).collect(),
+        }))
+    };
+    assert!(last(Ok(()), &[]).admits());
+    for refused in [
+        last(Ok(()), &["the wait at a.c:1"]),
+        last(Err("two threads".to_owned()), &[]),
+    ] {
+        assert!(matches!(refused, SyncVerdict::Unresolved { .. }));
+    }
     assert!(!quiescence_verdict(&Phase::Unknown("no phase".to_owned())).admits());
     assert!(!quiescence_verdict(&Phase::AfterJoin(live(JoinEvidence::Unchecked))).admits());
     assert!(!per_unit_route_verdict().admits());

@@ -3023,6 +3023,36 @@ decided with no identity refusal; every other unknown binding keeps it.
     `a_dropped_arm_is_not_taken`; `EntryNames`:
     `a_joined_exit_is_the_threads_own`);
     [report](../reports/condvar-thread-gaps/README.md).
+    **Amendment (CONDVAR-REMAINING-GAPS): a call is made, a value held and a
+    signal last only where that is derived.** Three ways a destroy was
+    admitted too early are closed. (1) A call on the right of `&&` or `||`, in
+    an arm of `?:`, under `sizeof` and its like, in the argument of a macro a
+    read file defines or in a statement expression is read as made and as not
+    made (`condvar_census/evaluated.rs`), for joins, exits, spawns and
+    releases; a lock taken there is not held, one released there may be. A
+    macro named like a function with a role is not that function. (2) A local
+    keeps an assigned value only where its declared type holds it unchanged
+    under every data model, a returned value is converted to the result type,
+    and an unsuffixed literal is read in its own base and only within `int`
+    (`condvar_census/values.rs`). A type the reader does not know holds zero
+    and one. `! NAME == V` is not `! (NAME == V)`. (3) The single signal is
+    the condvar's last use only where its entry is started at most once in one
+    run, over every call path; where every store of the predicate outside the
+    signalling section stores the value the wait still waits on
+    (`condvar_census/last_use.rs`); where the predicate was observed under the
+    mutex of that section; and where every wait, `init` and `destroy` of the
+    condvar, or of one the reader cannot key, runs on the destroying thread
+    (`last_use_derived`). A read outside the mutex is final under the same
+    derivation. An address passed under a cast or in an expression is
+    published. **Do not** read a guarded call as made, keep a value the type
+    may change, count the starts of one call site, or leave an unkeyed wait
+    out. Premises: an object is waited on through its own struct type, and a
+    function nothing calls runs at most once on one object. `QCore.CondvarJoin`
+    (sections `ConditionalCalls`:
+    `no_thread_runs_where_every_reading_discharges`; `HeldValues`:
+    `a_kept_value_is_the_stored_one`; `LastUse`:
+    `a_discharged_destroy_follows_the_last_use`);
+    [report](../reports/condvar-remaining-gaps/README.md).
 
 <a id="constraint-10r"></a>
 

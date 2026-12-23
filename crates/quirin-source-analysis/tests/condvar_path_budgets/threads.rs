@@ -44,7 +44,7 @@ static void idle(struct box *b)
 
 const JOIN: &str = "ret = pthread_join(tid, NULL); if (ret != 0) { exit(1); }";
 
-fn root(code: &str, body: &str) -> String {
+pub(super) fn root(code: &str, body: &str) -> String {
     format!(
         "{COMMON}{}{STARTERS}{code}\nvoid test_case(void)\n{{\n    int i;\n    int ret;\n    \
          pthread_t tid;\n    struct ops o;\n    struct engine e;\n    struct box b;\n\n    \
@@ -55,7 +55,7 @@ fn root(code: &str, body: &str) -> String {
 }
 
 /// The destroy's verdict, by name, with its reasons.
-fn verdict_in(files: &[(&str, String)]) -> (&'static str, String) {
+pub(super) fn verdict_in(files: &[(&str, String)]) -> (&'static str, String) {
     let census = read(files);
     let verdict = &destroy(&census).verdict;
     let reasons = match verdict {
@@ -65,7 +65,7 @@ fn verdict_in(files: &[(&str, String)]) -> (&'static str, String) {
     (super::verdict_name(verdict), reasons)
 }
 
-fn verdict(code: &str, body: &str) -> &'static str {
+pub(super) fn verdict(code: &str, body: &str) -> &'static str {
     verdict_in(&[("/a/one.c", root(code, body))]).0
 }
 

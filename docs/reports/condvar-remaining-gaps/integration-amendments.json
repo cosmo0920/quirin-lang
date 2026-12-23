@@ -1,0 +1,48 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "CONDVAR-REMAINING-GAPS",
+  "base": "f569fb9c4",
+  "measured_tip": "3510dd001",
+  "profiles": [],
+  "increment_paragraph": "**CONDVAR-REMAINING-GAPS** (base `f569fb9c4`, discharges `CONDVAR-LAST-SIGNAL-OTHER-THREADS`, `CONDVAR-PATH-CONDITIONAL-JOINS` and `CONDVAR-PATH-VALUE-TYPES`; rule 10q amended; [report](../../reports/condvar-remaining-gaps/README.md)). Three more ways the condvar census could approve a `pthread_cond_destroy` too early are closed. A call that `&&`, `||`, `?:`, `sizeof` or a macro may skip is read both as made and as not made. A local's value is remembered only where its declared type holds it unchanged, and a literal is read in its own base. The destroy after a last signal is approved only where the signaller is started at most once, only its section sets the predicate, and no other thread waits on, initialises or destroys the condvar; an entry spawned twice, until now only suspected, is reproduced. Siblings of each gap, found by fixture, are closed with it. On the full Fluent Bit `1a9b0d532` and `046accf6` databases no site decision, admitted pair, run fact or release row moves. `QCore.CondvarJoin`, sections `ConditionalCalls`, `HeldValues` and `LastUse`, bound by 110 new decision vectors. Registers `CONDVAR-REPEATED-DESTROY`.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "CONDVAR-LAST-SIGNAL-OTHER-THREADS",
+      "operation": "retire",
+      "why": "DISCHARGED by CONDVAR-REMAINING-GAPS (base f569fb9c4). The entry spawned twice is REPRODUCED. The phase now carries evidence (condvar_join::LastUse): the signalling entry is started at most once over every call path, the predicate becomes true only in the signalling section and is observed under its mutex, and every wait, init and destroy of the condvar, keyed or not, runs on the destroying thread. QCore.CondvarJoin.a_discharged_destroy_follows_the_last_use, 20 decision vectors. Controls in crates/quirin-source-analysis/tests/condvar_path_budgets/remaining.rs fail at the base. No site decision, admitted pair, run fact or release row moves on Fluent Bit 1a9b0d532 or 046accf6.",
+      "source": "docs/reports/condvar-remaining-gaps/README.md"
+    },
+    {
+      "id": "CONDVAR-PATH-CONDITIONAL-JOINS",
+      "operation": "retire",
+      "why": "DISCHARGED by CONDVAR-REMAINING-GAPS (base f569fb9c4). A call under a short-circuit or conditional operator, in an unevaluated operand, a read macro's argument or a statement expression is read as made and as not made (condvar_census/evaluated.rs), for joins, exits, spawns, releases and locks. QCore.CondvarJoin.no_thread_runs_where_every_reading_discharges, 13 decision vectors. Controls in crates/quirin-source-analysis/tests/condvar_path_budgets/remaining.rs fail at the base. No site decision, admitted pair, run fact or release row moves on Fluent Bit 1a9b0d532 or 046accf6.",
+      "source": "docs/reports/condvar-remaining-gaps/README.md"
+    },
+    {
+      "id": "CONDVAR-PATH-VALUE-TYPES",
+      "operation": "retire",
+      "why": "DISCHARGED by CONDVAR-REMAINING-GAPS (base f569fb9c4). A value is remembered only in the range every data model gives the declared type, a returned value is converted to the result type, and a literal is read in its base (condvar_census/values.rs). QCore.CondvarJoin.a_kept_value_is_the_stored_one, 77 decision vectors. Controls in crates/quirin-source-analysis/tests/condvar_path_budgets/remaining.rs fail at the base. No site decision, admitted pair, run fact or release row moves on Fluent Bit 1a9b0d532 or 046accf6.",
+      "source": "docs/reports/condvar-remaining-gaps/README.md"
+    },
+    {
+      "id": "CONDVAR-PATH-BUDGET-CUT-ROOTS",
+      "operation": "append",
+      "text": "RE-MEASURED by CONDVAR-REMAINING-GAPS (base f569fb9c4): the cut runs are unchanged, 371 on Fluent Bit 1a9b0d532 and 41 on 046accf6.",
+      "source": "docs/reports/condvar-remaining-gaps/README.md"
+    },
+    {
+      "id": "CONDVAR-UNKEYED-OBJECTS",
+      "operation": "append",
+      "text": "NOTE by CONDVAR-REMAINING-GAPS (base f569fb9c4): the last-signal phase now counts a wait, init or destroy without a condvar key as one of the condvar, so an unkeyed waiter on another thread withholds it; Pairing still leaves such a wait out. The phase also needs the signaller started at most once, so a starter called once per instance in a loop refuses; recovering input_thread_instance_get_status needs a per-instance count too.",
+      "source": "docs/reports/condvar-remaining-gaps/README.md"
+    },
+    {
+      "id": "CONDVAR-REPEATED-DESTROY",
+      "operation": "register",
+      "title": "A thread that destroys a condvar twice is admitted twice",
+      "text": "Soundness, rule 10q. Found by CONDVAR-REMAINING-GAPS (base f569fb9c4). The quiescent phase says that no other thread uses the condvar, not that it is initialised. Measured on a fixture: after the observed last signal, `for (i = 0; i < 2; i++) { pthread_cond_destroy(&b.cond); }` is Discharged. By reading, two destroys in a row and a wait after the destroy on the same thread are not excluded either. No cond_destroy of Fluent Bit 1a9b0d532 or 046accf6 is admitted, so no run fact rests on it. DISCHARGE: derive on every path that a destroy or use follows an init with no destroy between, with controls, Lean parity and the moved rows listed.",
+      "source": "docs/reports/condvar-remaining-gaps/README.md"
+    }
+  ]
+}

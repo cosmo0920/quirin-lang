@@ -37,6 +37,8 @@ use quirin_source_analysis::loop_owner_census::FLUENT_BIT_HOPS;
 
 #[path = "../../qcore-c-gateway/tests/support/decision_vectors.rs"]
 mod decision_vectors;
+#[path = "condvar_path_budgets/remaining.rs"]
+mod remaining;
 #[path = "condvar_path_budgets/retention.rs"]
 mod retention;
 #[path = "condvar_path_budgets/threads.rs"]
@@ -252,6 +254,24 @@ fn decision_vectors_hold() {
                 row.bool("second_joins"),
             )
             .to_owned()
+        },
+        |row| row.expected_str().to_owned(),
+    );
+    harness.assert_table(
+        "conditional_control",
+        |row| remaining::conditional_control(row.str("position")).to_owned(),
+        |row| row.expected_str().to_owned(),
+    );
+    harness.assert_table(
+        "value_control",
+        |row| remaining::value_control(row.str("declared"), row.nat("value")).to_owned(),
+        |row| row.expected_str().to_owned(),
+    );
+    harness.assert_table(
+        "last_use_control",
+        |row| {
+            let (set, waiter) = (row.bool("set_elsewhere"), row.bool("other_waiter"));
+            remaining::last_use_control(row.str("starts"), set, waiter).to_owned()
         },
         |row| row.expected_str().to_owned(),
     );

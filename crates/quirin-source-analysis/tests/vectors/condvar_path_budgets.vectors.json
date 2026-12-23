@@ -832,6 +832,959 @@
           }
         }
       ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 13,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Position",
+          "name": "position"
+        }
+      ],
+      "lean_fn": "conditionalControl",
+      "lean_output_type": "Verdict",
+      "name": "conditional_control",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "discharged",
+          "id": "alone",
+          "input": {
+            "position": "alone"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "leftOfGuard",
+          "input": {
+            "position": "leftOfGuard"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "afterComma",
+          "input": {
+            "position": "afterComma"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "argument",
+          "input": {
+            "position": "argument"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "rightOfAnd",
+          "input": {
+            "position": "rightOfAnd"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "rightOfOr",
+          "input": {
+            "position": "rightOfOr"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "thenArm",
+          "input": {
+            "position": "thenArm"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "elseArm",
+          "input": {
+            "position": "elseArm"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "commaInArm",
+          "input": {
+            "position": "commaInArm"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "unevaluated",
+          "input": {
+            "position": "unevaluated"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "macroArgument",
+          "input": {
+            "position": "macroArgument"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "macroGuard",
+          "input": {
+            "position": "macroGuard"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "statementExpression",
+          "input": {
+            "position": "statementExpression"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 77,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Declared",
+          "name": "declared"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "value"
+        }
+      ],
+      "lean_fn": "valueControl",
+      "lean_output_type": "Verdict",
+      "name": "value_control",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "discharged",
+          "id": "char_0",
+          "input": {
+            "declared": "char",
+            "value": 0
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "char_1",
+          "input": {
+            "declared": "char",
+            "value": 1
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "char_2",
+          "input": {
+            "declared": "char",
+            "value": 2
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "char_127",
+          "input": {
+            "declared": "char",
+            "value": 127
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "char_128",
+          "input": {
+            "declared": "char",
+            "value": 128
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "char_256",
+          "input": {
+            "declared": "char",
+            "value": 256
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "char_32767",
+          "input": {
+            "declared": "char",
+            "value": 32767
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "char_32768",
+          "input": {
+            "declared": "char",
+            "value": 32768
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "char_65536",
+          "input": {
+            "declared": "char",
+            "value": 65536
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "char_2147483647",
+          "input": {
+            "declared": "char",
+            "value": 2147483647
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "char_2147483648",
+          "input": {
+            "declared": "char",
+            "value": 2147483648
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "short_0",
+          "input": {
+            "declared": "short",
+            "value": 0
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "short_1",
+          "input": {
+            "declared": "short",
+            "value": 1
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "short_2",
+          "input": {
+            "declared": "short",
+            "value": 2
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "short_127",
+          "input": {
+            "declared": "short",
+            "value": 127
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "short_128",
+          "input": {
+            "declared": "short",
+            "value": 128
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "short_256",
+          "input": {
+            "declared": "short",
+            "value": 256
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "short_32767",
+          "input": {
+            "declared": "short",
+            "value": 32767
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "short_32768",
+          "input": {
+            "declared": "short",
+            "value": 32768
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "short_65536",
+          "input": {
+            "declared": "short",
+            "value": 65536
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "short_2147483647",
+          "input": {
+            "declared": "short",
+            "value": 2147483647
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "short_2147483648",
+          "input": {
+            "declared": "short",
+            "value": 2147483648
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "unsignedShort_0",
+          "input": {
+            "declared": "unsignedShort",
+            "value": 0
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "unsignedShort_1",
+          "input": {
+            "declared": "unsignedShort",
+            "value": 1
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "unsignedShort_2",
+          "input": {
+            "declared": "unsignedShort",
+            "value": 2
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "unsignedShort_127",
+          "input": {
+            "declared": "unsignedShort",
+            "value": 127
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "unsignedShort_128",
+          "input": {
+            "declared": "unsignedShort",
+            "value": 128
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "unsignedShort_256",
+          "input": {
+            "declared": "unsignedShort",
+            "value": 256
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "unsignedShort_32767",
+          "input": {
+            "declared": "unsignedShort",
+            "value": 32767
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "unsignedShort_32768",
+          "input": {
+            "declared": "unsignedShort",
+            "value": 32768
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "unsignedShort_65536",
+          "input": {
+            "declared": "unsignedShort",
+            "value": 65536
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "unsignedShort_2147483647",
+          "input": {
+            "declared": "unsignedShort",
+            "value": 2147483647
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "unsignedShort_2147483648",
+          "input": {
+            "declared": "unsignedShort",
+            "value": 2147483648
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "int_0",
+          "input": {
+            "declared": "int",
+            "value": 0
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "int_1",
+          "input": {
+            "declared": "int",
+            "value": 1
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "int_2",
+          "input": {
+            "declared": "int",
+            "value": 2
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "int_127",
+          "input": {
+            "declared": "int",
+            "value": 127
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "int_128",
+          "input": {
+            "declared": "int",
+            "value": 128
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "int_256",
+          "input": {
+            "declared": "int",
+            "value": 256
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "int_32767",
+          "input": {
+            "declared": "int",
+            "value": 32767
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "int_32768",
+          "input": {
+            "declared": "int",
+            "value": 32768
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "int_65536",
+          "input": {
+            "declared": "int",
+            "value": 65536
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "int_2147483647",
+          "input": {
+            "declared": "int",
+            "value": 2147483647
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "int_2147483648",
+          "input": {
+            "declared": "int",
+            "value": 2147483648
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "unsigned_0",
+          "input": {
+            "declared": "unsigned",
+            "value": 0
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "unsigned_1",
+          "input": {
+            "declared": "unsigned",
+            "value": 1
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "unsigned_2",
+          "input": {
+            "declared": "unsigned",
+            "value": 2
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "unsigned_127",
+          "input": {
+            "declared": "unsigned",
+            "value": 127
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "unsigned_128",
+          "input": {
+            "declared": "unsigned",
+            "value": 128
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "unsigned_256",
+          "input": {
+            "declared": "unsigned",
+            "value": 256
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "unsigned_32767",
+          "input": {
+            "declared": "unsigned",
+            "value": 32767
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "unsigned_32768",
+          "input": {
+            "declared": "unsigned",
+            "value": 32768
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "unsigned_65536",
+          "input": {
+            "declared": "unsigned",
+            "value": 65536
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "unsigned_2147483647",
+          "input": {
+            "declared": "unsigned",
+            "value": 2147483647
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "unsigned_2147483648",
+          "input": {
+            "declared": "unsigned",
+            "value": 2147483648
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "bool_0",
+          "input": {
+            "declared": "bool",
+            "value": 0
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "bool_1",
+          "input": {
+            "declared": "bool",
+            "value": 1
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "bool_2",
+          "input": {
+            "declared": "bool",
+            "value": 2
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "bool_127",
+          "input": {
+            "declared": "bool",
+            "value": 127
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "bool_128",
+          "input": {
+            "declared": "bool",
+            "value": 128
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "bool_256",
+          "input": {
+            "declared": "bool",
+            "value": 256
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "bool_32767",
+          "input": {
+            "declared": "bool",
+            "value": 32767
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "bool_32768",
+          "input": {
+            "declared": "bool",
+            "value": 32768
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "bool_65536",
+          "input": {
+            "declared": "bool",
+            "value": 65536
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "bool_2147483647",
+          "input": {
+            "declared": "bool",
+            "value": 2147483647
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "bool_2147483648",
+          "input": {
+            "declared": "bool",
+            "value": 2147483648
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "other_0",
+          "input": {
+            "declared": "other",
+            "value": 0
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "other_1",
+          "input": {
+            "declared": "other",
+            "value": 1
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "other_2",
+          "input": {
+            "declared": "other",
+            "value": 2
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "other_127",
+          "input": {
+            "declared": "other",
+            "value": 127
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "other_128",
+          "input": {
+            "declared": "other",
+            "value": 128
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "other_256",
+          "input": {
+            "declared": "other",
+            "value": 256
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "other_32767",
+          "input": {
+            "declared": "other",
+            "value": 32767
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "other_32768",
+          "input": {
+            "declared": "other",
+            "value": 32768
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "other_65536",
+          "input": {
+            "declared": "other",
+            "value": 65536
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "other_2147483647",
+          "input": {
+            "declared": "other",
+            "value": 2147483647
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "other_2147483648",
+          "input": {
+            "declared": "other",
+            "value": 2147483648
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 20,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Starts",
+          "name": "starts"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "set_elsewhere"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "other_waiter"
+        }
+      ],
+      "lean_fn": "lastUseControl",
+      "lean_output_type": "Verdict",
+      "name": "last_use_control",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "discharged",
+          "id": "once_unset_alone",
+          "input": {
+            "other_waiter": false,
+            "set_elsewhere": false,
+            "starts": "once"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "once_unset_waiter",
+          "input": {
+            "other_waiter": true,
+            "set_elsewhere": false,
+            "starts": "once"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "once_set_alone",
+          "input": {
+            "other_waiter": false,
+            "set_elsewhere": true,
+            "starts": "once"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "once_set_waiter",
+          "input": {
+            "other_waiter": true,
+            "set_elsewhere": true,
+            "starts": "once"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "twice_unset_alone",
+          "input": {
+            "other_waiter": false,
+            "set_elsewhere": false,
+            "starts": "twice"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "twice_unset_waiter",
+          "input": {
+            "other_waiter": true,
+            "set_elsewhere": false,
+            "starts": "twice"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "twice_set_alone",
+          "input": {
+            "other_waiter": false,
+            "set_elsewhere": true,
+            "starts": "twice"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "twice_set_waiter",
+          "input": {
+            "other_waiter": true,
+            "set_elsewhere": true,
+            "starts": "twice"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "loop_unset_alone",
+          "input": {
+            "other_waiter": false,
+            "set_elsewhere": false,
+            "starts": "loop"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "loop_unset_waiter",
+          "input": {
+            "other_waiter": true,
+            "set_elsewhere": false,
+            "starts": "loop"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "loop_set_alone",
+          "input": {
+            "other_waiter": false,
+            "set_elsewhere": true,
+            "starts": "loop"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "loop_set_waiter",
+          "input": {
+            "other_waiter": true,
+            "set_elsewhere": true,
+            "starts": "loop"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "calledTwice_unset_alone",
+          "input": {
+            "other_waiter": false,
+            "set_elsewhere": false,
+            "starts": "calledTwice"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "calledTwice_unset_waiter",
+          "input": {
+            "other_waiter": true,
+            "set_elsewhere": false,
+            "starts": "calledTwice"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "calledTwice_set_alone",
+          "input": {
+            "other_waiter": false,
+            "set_elsewhere": true,
+            "starts": "calledTwice"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "calledTwice_set_waiter",
+          "input": {
+            "other_waiter": true,
+            "set_elsewhere": true,
+            "starts": "calledTwice"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "arms_unset_alone",
+          "input": {
+            "other_waiter": false,
+            "set_elsewhere": false,
+            "starts": "arms"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "arms_unset_waiter",
+          "input": {
+            "other_waiter": true,
+            "set_elsewhere": false,
+            "starts": "arms"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "arms_set_alone",
+          "input": {
+            "other_waiter": false,
+            "set_elsewhere": true,
+            "starts": "arms"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "arms_set_waiter",
+          "input": {
+            "other_waiter": true,
+            "set_elsewhere": true,
+            "starts": "arms"
+          }
+        }
+      ]
     }
   ]
 }

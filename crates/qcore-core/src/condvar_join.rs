@@ -501,18 +501,49 @@ pub enum Phase {
     BeforePublication,
     /// After the waiter observed the predicate under the mutex, and every
     /// signaller signals at most once (derived): the last signal is ordered.
-    AfterLastSignal,
+    /// It is the last use of the condvar only as far as the evidence says.
+    AfterLastSignal(LastUse),
     /// After a join; its coverage decides.
     AfterJoin(ReleaseSite),
     /// None of the above is derived.
     Unknown(String),
 }
 
+/// What an adapter read of the other uses of a condvar whose one signal is
+/// over (card CONDVAR-REMAINING-GAPS).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LastUse {
+    /// Exactly one thread runs the `init` or `destroy`, or why that is not
+    /// derived.
+    pub one_thread: Result<(), String>,
+    /// Every wait, `init` or `destroy` that may be of the condvar and may run
+    /// on another thread.
+    pub other_uses: BTreeSet<String>,
+}
+
+/// Whether nothing uses the condvar after its one signal but the thread that
+/// asks (`QCore.CondvarJoin.lastUse`).
+///
+/// # Errors
+///
+/// The first use that may follow.
+pub fn last_use_derived(evidence: &LastUse) -> Result<(), String> {
+    evidence.one_thread.clone()?;
+    match evidence.other_uses.first() {
+        Some(other) => Err(format!("another thread may still use the condvar: {other}")),
+        None => Ok(()),
+    }
+}
+
 /// Decide one `init`/`destroy` (constraint 27, lift 3).
 #[must_use]
 pub fn quiescence_verdict(phase: &Phase) -> SyncVerdict {
     match phase {
-        Phase::BeforePublication | Phase::AfterLastSignal => SyncVerdict::Discharged,
+        Phase::BeforePublication => SyncVerdict::Discharged,
+        Phase::AfterLastSignal(evidence) => match last_use_derived(evidence) {
+            Ok(()) => SyncVerdict::Discharged,
+            Err(why) => SyncVerdict::unresolved(why),
+        },
         Phase::AfterJoin(release) => release_verdict(release),
         Phase::Unknown(reason) => SyncVerdict::unresolved(reason.clone()),
     }
