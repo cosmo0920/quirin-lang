@@ -29,6 +29,8 @@ use qcore_audit::contract_revision::{ModuleOwners, apply_pins};
 use qcore_contract::contract_loader::{check_source_assumptions, load_resource_contract_manifest};
 
 fn main() -> Result<(), String> {
+    // Card RULE-SWITCH-ENTRY-POINTS: this example records no gateway rule set.
+    qcore_c_gateway::gateway_rules::exit_if_unrecorded("example contract_standing_by_target");
     let mut arguments = std::env::args().skip(1);
     let root = PathBuf::from(arguments.next().ok_or("a source root is needed")?);
     let manifest = PathBuf::from(
