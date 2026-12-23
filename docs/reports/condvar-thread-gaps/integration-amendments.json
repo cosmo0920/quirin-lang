@@ -1,0 +1,69 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "CONDVAR-THREAD-GAPS",
+  "base": "61766de60",
+  "measured_tip": "c542c7490",
+  "profiles": [],
+  "increment_paragraph": "**CONDVAR-THREAD-GAPS** (base `61766de60`, discharges `CONDVAR-PATH-UNSEEN-THREADS`, `CONDVAR-PATH-STALE-CONSTANTS` and `CONDVAR-ENTRY-NAME-COLLISIONS`; rule 10q amended; [report](../../reports/condvar-thread-gaps/README.md)). Three ways the condvar census could approve a `pthread_cond_destroy` with a thread still running are closed. A call through a pointer, of a function with no read body, or of a macro that does more than compute leaves every later release unresolved, on the path, in a function it calls, in a joined thread, and after a last signal. A local's constant is forgotten at every write and at a loop's head. A name spawned for two functions settles nothing; this one had been found by reading only, and is now reproduced in two forms. On the full Fluent Bit `1a9b0d532` and `046accf6` databases no site decision, admitted pair or run fact moves; 12 and 4 release rows that had no live thread are withdrawn as lost precision, because they follow calls (`memset`, `freopen`, one header inline) that no body or declaration describes. `QCore.CondvarJoin`, sections `UnseenStarts`, `Constants` and `EntryNames`, bound by 39 new decision vectors. Registers `CONDVAR-LAST-SIGNAL-OTHER-THREADS`, `CONDVAR-PATH-VALUE-TYPES`, `CONDVAR-PATH-CONDITIONAL-JOINS` and `CONDVAR-THREAD-FREE-DECLARATIONS`.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "CONDVAR-PATH-UNSEEN-THREADS",
+      "operation": "retire",
+      "why": "DISCHARGED by CONDVAR-THREAD-GAPS (base 61766de60). A call through a field, pointer, expression or a name also used as a value, a call of a function with no read body and no role in the census tables, a macro that does more than compute, an #include in a body and a name with two read bodies of which one threads leave the path unresolved (condvar_census/unseen.rs), also in a function the reader does not enter, in a joined thread, in a loop, and for the destroy after a last signal. Controls in crates/quirin-source-analysis/tests/condvar_path_budgets/threads.rs fail at the base; QCore.CondvarJoin.a_discharged_path_has_no_running_thread, 24 decision vectors. Every pointer call refuses; no registrant is resolved. No site decision or admitted pair moves on Fluent Bit 1a9b0d532 or 046accf6.",
+      "source": "docs/reports/condvar-thread-gaps/README.md"
+    },
+    {
+      "id": "CONDVAR-PATH-STALE-CONSTANTS",
+      "operation": "retire",
+      "why": "DISCHARGED by CONDVAR-THREAD-GAPS (base 61766de60). Every assignment, step and compound assignment forgets the local, a loop's head forgets what the loop writes, and only a local declared once whose address is taken for no unmodelled write is remembered. Also closed: a do body read after its condition, and a call's value taken for the whole expression's. Controls in crates/quirin-source-analysis/tests/condvar_path_budgets/threads.rs fail at the base; QCore.CondvarJoin.the_head_values_are_true_after_any_iterations and a_dropped_arm_is_not_taken, 7 decision vectors. What a C object does to the integer stored in it is CONDVAR-PATH-VALUE-TYPES.",
+      "source": "docs/reports/condvar-thread-gaps/README.md"
+    },
+    {
+      "id": "CONDVAR-ENTRY-NAME-COLLISIONS",
+      "operation": "retire",
+      "why": "REPRODUCED and DISCHARGED by CONDVAR-THREAD-GAPS (base 61766de60). At the base, with two files each defining `parent` and `child`, the first file's exit (child joined) answers for the second's (child not joined on every path) and the destroy is discharged; and a checked join of one file's `worker` ends the other's. A name spawned for more than one function now leaves its paths and its exit unresolved. Controls in crates/quirin-source-analysis/tests/condvar_path_budgets/threads.rs; QCore.CondvarJoin.a_joined_exit_is_the_threads_own, 8 decision vectors.",
+      "source": "docs/reports/condvar-thread-gaps/README.md"
+    },
+    {
+      "id": "CONDVAR-PATH-BUDGET-CUT-ROOTS",
+      "operation": "append",
+      "text": "RE-MEASURED by CONDVAR-THREAD-GAPS (base 61766de60): 368 test roots and 3 spawned entries are cut on Fluent Bit 1a9b0d532 (was 373 and 4); 40 and 1 on 046accf6, unchanged.",
+      "source": "docs/reports/condvar-thread-gaps/README.md"
+    },
+    {
+      "id": "CONDVAR-UNKEYED-OBJECTS",
+      "operation": "append",
+      "text": "NOTE by CONDVAR-THREAD-GAPS (base 61766de60): the destroy after a last signal is now also unresolved while any function that may run has an unseen start, so keying the wrappers' signals alone no longer recovers input_thread_instance_get_status at 046accf6; CONDVAR-THREAD-FREE-DECLARATIONS is needed too.",
+      "source": "docs/reports/condvar-thread-gaps/README.md"
+    },
+    {
+      "id": "CONDVAR-LAST-SIGNAL-OTHER-THREADS",
+      "operation": "register",
+      "title": "The destroy after a derived last signal ignores another thread that still waits on the condvar",
+      "text": "Soundness, rule 10q. Found by CONDVAR-THREAD-GAPS (base 61766de60). Phase::AfterLastSignal asks for one signal and an observed predicate and does not consult the other threads. Measured on a fixture: with a second visible thread blocked in pthread_cond_wait on the same condvar, the destroy is Discharged. By reading, an entry spawned twice is not excluded either. No cond_destroy of Fluent Bit 1a9b0d532 or 046accf6 is admitted, so no run fact rests on it. DISCHARGE: require that no other thread of the program waits on or signals the condvar after the observed signal, with controls, Lean parity and the moved rows listed.",
+      "source": "docs/reports/condvar-thread-gaps/README.md"
+    },
+    {
+      "id": "CONDVAR-PATH-VALUE-TYPES",
+      "operation": "register",
+      "title": "The C5 path reader remembers the integer written, not the one the object holds",
+      "text": "Soundness, rule 10q. Found by CONDVAR-THREAD-GAPS (base 61766de60). Measured on fixtures: `char c; c = 256; if (!c) { spawn }` and `i = 010; if (i == 8) { spawn }` drop the arm that runs, so the destroy after it is Discharged. No cond_destroy of Fluent Bit 1a9b0d532 or 046accf6 is admitted, so no run fact rests on it. DISCHARGE: remember a value only for a declared int-width type and a literal in its range, reading octal and hexadecimal forms, with controls.",
+      "source": "docs/reports/condvar-thread-gaps/README.md"
+    },
+    {
+      "id": "CONDVAR-PATH-CONDITIONAL-JOINS",
+      "operation": "register",
+      "title": "A join under `&&`, `||` or `?:` is read as always executed",
+      "text": "Soundness, rule 10q. Found by CONDVAR-THREAD-GAPS (base 61766de60). C5::expression runs every call of an expression. Measured on fixtures: after pthread_create with a null attribute, `i && pthread_join(tid, NULL);` and `if (i && pthread_join(tid, NULL) != 0) { exit(1); }` end the thread although i may be zero, and the destroy after them is Discharged. No cond_destroy of Fluent Bit 1a9b0d532 or 046accf6 is admitted, so no run fact rests on it. DISCHARGE: run a call under a short-circuit or conditional operator as one that may not happen, with controls, Lean parity and the moved rows listed.",
+      "source": "docs/reports/condvar-thread-gaps/README.md"
+    },
+    {
+      "id": "CONDVAR-THREAD-FREE-DECLARATIONS",
+      "operation": "register",
+      "title": "No declaration says that a function starts no thread, so every call of an unread function leaves the path open",
+      "text": "Precision, rule 10q. Found by CONDVAR-THREAD-GAPS (base 61766de60). resource_borrowed and the other clauses are about custody. memset, freopen and flb_stream_get_flag_status (a header inline) withhold 12 release rows of Fluent Bit 1a9b0d532, and freopen 4 of 046accf6, that have no live thread. DISCHARGE: a declared, reviewed clause (or a derivation over header inlines) that a function starts, joins and signals no thread and calls no argument back, read by condvar_census/unseen.rs, with a control that an undeclared function still blocks. Pointer calls could be read from their registrants under the same card.",
+      "source": "docs/reports/condvar-thread-gaps/README.md"
+    }
+  ]
+}

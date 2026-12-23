@@ -48,7 +48,7 @@ def retentionControlVectors : List (Naming × Worker × Bool × Verdict) :=
   , (.relative, .confined, false, .discharged)
   , (.relative, .confined, true, .discharged)
   , (.relative, .unread, false, .notDischarged)
-  , (.relative, .unread, true, .discharged)
+  , (.relative, .unread, true, .unresolved)
   , (.relative, .global, false, .notDischarged)
   , (.relative, .global, true, .discharged)
   , (.absolute, .storage, false, .notDischarged)
@@ -56,7 +56,7 @@ def retentionControlVectors : List (Naming × Worker × Bool × Verdict) :=
   , (.absolute, .confined, false, .discharged)
   , (.absolute, .confined, true, .discharged)
   , (.absolute, .unread, false, .notDischarged)
-  , (.absolute, .unread, true, .discharged)
+  , (.absolute, .unread, true, .unresolved)
   , (.absolute, .global, false, .notDischarged)
   , (.absolute, .global, true, .discharged)
   , (.windows, .storage, false, .notDischarged)
@@ -64,7 +64,7 @@ def retentionControlVectors : List (Naming × Worker × Bool × Verdict) :=
   , (.windows, .confined, false, .discharged)
   , (.windows, .confined, true, .discharged)
   , (.windows, .unread, false, .notDischarged)
-  , (.windows, .unread, true, .discharged)
+  , (.windows, .unread, true, .unresolved)
   , (.windows, .global, false, .notDischarged)
   , (.windows, .global, true, .discharged)
   , (.unlisted, .storage, false, .notDischarged)
@@ -72,7 +72,7 @@ def retentionControlVectors : List (Naming × Worker × Bool × Verdict) :=
   , (.unlisted, .confined, false, .discharged)
   , (.unlisted, .confined, true, .discharged)
   , (.unlisted, .unread, false, .notDischarged)
-  , (.unlisted, .unread, true, .discharged)
+  , (.unlisted, .unread, true, .unresolved)
   , (.unlisted, .global, false, .notDischarged)
   , (.unlisted, .global, true, .discharged)
   ]
@@ -82,5 +82,71 @@ theorem retention_control_vectors_hold :
   decide
 
 theorem retention_control_vectors_count : retentionControlVectors.length = 32 := by decide
+
+def startControlVectors : List (Call × Place × Verdict) :=
+  [ (.quiet, .path, .discharged)
+  , (.quiet, .callee, .discharged)
+  , (.quiet, .joinedThread, .discharged)
+  , (.starts, .path, .notDischarged)
+  , (.starts, .callee, .notDischarged)
+  , (.starts, .joinedThread, .notDischarged)
+  , (.field, .path, .unresolved)
+  , (.field, .callee, .unresolved)
+  , (.field, .joinedThread, .unresolved)
+  , (.pointer, .path, .unresolved)
+  , (.pointer, .callee, .unresolved)
+  , (.pointer, .joinedThread, .unresolved)
+  , (.unread, .path, .unresolved)
+  , (.unread, .callee, .unresolved)
+  , (.unread, .joinedThread, .unresolved)
+  , (.macro, .path, .unresolved)
+  , (.macro, .callee, .unresolved)
+  , (.macro, .joinedThread, .unresolved)
+  , (.included, .path, .unresolved)
+  , (.included, .callee, .unresolved)
+  , (.included, .joinedThread, .unresolved)
+  , (.twoBodies, .path, .unresolved)
+  , (.twoBodies, .callee, .unresolved)
+  , (.twoBodies, .joinedThread, .notDischarged)
+  ]
+
+theorem start_control_vectors_hold :
+    startControlVectors.all (fun (a0, a1, expected) => startControl a0 a1 == expected) = true := by
+  decide
+
+theorem start_control_vectors_count : startControlVectors.length = 24 := by decide
+
+def constantControlVectors : List (Change × Verdict) :=
+  [ (.kept, .discharged)
+  , (.stepped, .notDischarged)
+  , (.compound, .notDischarged)
+  , (.addressTaken, .notDischarged)
+  , (.nested, .notDischarged)
+  , (.loop, .notDischarged)
+  , (.shadowed, .notDischarged)
+  ]
+
+theorem constant_control_vectors_hold :
+    constantControlVectors.all (fun (a0, expected) => constantControl a0 == expected) = true := by
+  decide
+
+theorem constant_control_vectors_count : constantControlVectors.length = 7 := by decide
+
+def entryControlVectors : List (Bool × Bool × Bool × Verdict) :=
+  [ (false, true, true, .discharged)
+  , (false, true, false, .unresolved)
+  , (false, false, true, .discharged)
+  , (false, false, false, .unresolved)
+  , (true, true, true, .unresolved)
+  , (true, true, false, .unresolved)
+  , (true, false, true, .unresolved)
+  , (true, false, false, .unresolved)
+  ]
+
+theorem entry_control_vectors_hold :
+    entryControlVectors.all (fun (a0, a1, a2, expected) => entryControl a0 a1 a2 == expected) = true := by
+  decide
+
+theorem entry_control_vectors_count : entryControlVectors.length = 8 := by decide
 
 end QCore.Vectors.CondvarJoinVectors

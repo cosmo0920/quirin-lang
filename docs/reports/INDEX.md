@@ -329,6 +329,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [condvar-retainer-paths](condvar-retainer-paths/README.md) | CONDVAR-RETAINER-PATHS: every live thread counts unless it cannot use the storage |
 
+| [condvar-thread-gaps](condvar-thread-gaps/README.md) | CONDVAR-THREAD-GAPS: a thread the reader does not see settles nothing |
+
 | [conf-01-conf-probe-matrices-gated](conf-01-conf-probe-matrices-gated/README.md) | CONF-01: the archived probe matrices replay as workspace tests |
 
 | [conf-02-conf-ct-sanitized-gating](conf-02-conf-ct-sanitized-gating/README.md) | `CONF-02`: gated sanitized runs for the CT task route (CONF-CT-SANITIZED-GATING) |

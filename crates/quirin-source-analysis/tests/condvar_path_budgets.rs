@@ -39,6 +39,8 @@ use quirin_source_analysis::loop_owner_census::FLUENT_BIT_HOPS;
 mod decision_vectors;
 #[path = "condvar_path_budgets/retention.rs"]
 mod retention;
+#[path = "condvar_path_budgets/threads.rs"]
+mod threads;
 
 /// Steps the joined root's run needs and the unjoined one's does not fit in.
 const FEW_STEPS: usize = 24;
@@ -231,6 +233,28 @@ fn decision_vectors_hold() {
         },
         |row| row.expected_str().to_owned(),
     );
+    harness.assert_table(
+        "start_control",
+        |row| threads::start_control(row.str("call"), row.str("place")).to_owned(),
+        |row| row.expected_str().to_owned(),
+    );
+    harness.assert_table(
+        "constant_control",
+        |row| threads::constant_control(row.str("change")).to_owned(),
+        |row| row.expected_str().to_owned(),
+    );
+    harness.assert_table(
+        "entry_control",
+        |row| {
+            threads::entry_control(
+                row.bool("one_name"),
+                row.bool("first_joins"),
+                row.bool("second_joins"),
+            )
+            .to_owned()
+        },
+        |row| row.expected_str().to_owned(),
+    );
     harness.finish();
 }
 
@@ -318,7 +342,8 @@ fn no_budget_adds_an_admission_or_loses_a_release() {
 #[test]
 fn a_cut_entry_run_is_unresolved_at_its_exit() {
     let test = r#"
-static void child(void *data) { use(data); }
+static void child(void *data) { data = 0; }
+static int early(void *data) { return data != 0; }
 
 static void parent(void *data)
 {

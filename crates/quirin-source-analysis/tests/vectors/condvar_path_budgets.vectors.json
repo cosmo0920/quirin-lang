@@ -210,7 +210,7 @@
           }
         },
         {
-          "expected": "discharged",
+          "expected": "unresolved",
           "id": "relative_unread_joined",
           "input": {
             "joined": true,
@@ -282,7 +282,7 @@
           }
         },
         {
-          "expected": "discharged",
+          "expected": "unresolved",
           "id": "absolute_unread_joined",
           "input": {
             "joined": true,
@@ -354,7 +354,7 @@
           }
         },
         {
-          "expected": "discharged",
+          "expected": "unresolved",
           "id": "windows_unread_joined",
           "input": {
             "joined": true,
@@ -426,7 +426,7 @@
           }
         },
         {
-          "expected": "discharged",
+          "expected": "unresolved",
           "id": "unlisted_unread_joined",
           "input": {
             "joined": true,
@@ -450,6 +450,385 @@
             "joined": true,
             "naming": "unlisted",
             "worker": "global"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 24,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Call",
+          "name": "call"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Place",
+          "name": "place"
+        }
+      ],
+      "lean_fn": "startControl",
+      "lean_output_type": "Verdict",
+      "name": "start_control",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "discharged",
+          "id": "quiet_path",
+          "input": {
+            "call": "quiet",
+            "place": "path"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "quiet_callee",
+          "input": {
+            "call": "quiet",
+            "place": "callee"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "quiet_joinedThread",
+          "input": {
+            "call": "quiet",
+            "place": "joinedThread"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "starts_path",
+          "input": {
+            "call": "starts",
+            "place": "path"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "starts_callee",
+          "input": {
+            "call": "starts",
+            "place": "callee"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "starts_joinedThread",
+          "input": {
+            "call": "starts",
+            "place": "joinedThread"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "field_path",
+          "input": {
+            "call": "field",
+            "place": "path"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "field_callee",
+          "input": {
+            "call": "field",
+            "place": "callee"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "field_joinedThread",
+          "input": {
+            "call": "field",
+            "place": "joinedThread"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "pointer_path",
+          "input": {
+            "call": "pointer",
+            "place": "path"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "pointer_callee",
+          "input": {
+            "call": "pointer",
+            "place": "callee"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "pointer_joinedThread",
+          "input": {
+            "call": "pointer",
+            "place": "joinedThread"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "unread_path",
+          "input": {
+            "call": "unread",
+            "place": "path"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "unread_callee",
+          "input": {
+            "call": "unread",
+            "place": "callee"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "unread_joinedThread",
+          "input": {
+            "call": "unread",
+            "place": "joinedThread"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "macro_path",
+          "input": {
+            "call": "macro",
+            "place": "path"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "macro_callee",
+          "input": {
+            "call": "macro",
+            "place": "callee"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "macro_joinedThread",
+          "input": {
+            "call": "macro",
+            "place": "joinedThread"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "included_path",
+          "input": {
+            "call": "included",
+            "place": "path"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "included_callee",
+          "input": {
+            "call": "included",
+            "place": "callee"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "included_joinedThread",
+          "input": {
+            "call": "included",
+            "place": "joinedThread"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "twoBodies_path",
+          "input": {
+            "call": "twoBodies",
+            "place": "path"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "twoBodies_callee",
+          "input": {
+            "call": "twoBodies",
+            "place": "callee"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "twoBodies_joinedThread",
+          "input": {
+            "call": "twoBodies",
+            "place": "joinedThread"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 7,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Change",
+          "name": "change"
+        }
+      ],
+      "lean_fn": "constantControl",
+      "lean_output_type": "Verdict",
+      "name": "constant_control",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "discharged",
+          "id": "kept",
+          "input": {
+            "change": "kept"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "stepped",
+          "input": {
+            "change": "stepped"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "compound",
+          "input": {
+            "change": "compound"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "addressTaken",
+          "input": {
+            "change": "addressTaken"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "nested",
+          "input": {
+            "change": "nested"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "loop",
+          "input": {
+            "change": "loop"
+          }
+        },
+        {
+          "expected": "notDischarged",
+          "id": "shadowed",
+          "input": {
+            "change": "shadowed"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 8,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "one_name"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "first_joins"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "second_joins"
+        }
+      ],
+      "lean_fn": "entryControl",
+      "lean_output_type": "Verdict",
+      "name": "entry_control",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "discharged",
+          "id": "two_joins_joins",
+          "input": {
+            "first_joins": true,
+            "one_name": false,
+            "second_joins": true
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "two_joins_leaves",
+          "input": {
+            "first_joins": true,
+            "one_name": false,
+            "second_joins": false
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "two_leaves_joins",
+          "input": {
+            "first_joins": false,
+            "one_name": false,
+            "second_joins": true
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "two_leaves_leaves",
+          "input": {
+            "first_joins": false,
+            "one_name": false,
+            "second_joins": false
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "one_joins_joins",
+          "input": {
+            "first_joins": true,
+            "one_name": true,
+            "second_joins": true
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "one_joins_leaves",
+          "input": {
+            "first_joins": true,
+            "one_name": true,
+            "second_joins": false
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "one_leaves_joins",
+          "input": {
+            "first_joins": false,
+            "one_name": true,
+            "second_joins": true
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "one_leaves_leaves",
+          "input": {
+            "first_joins": false,
+            "one_name": true,
+            "second_joins": false
           }
         }
       ]

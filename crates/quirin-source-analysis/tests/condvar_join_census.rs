@@ -133,6 +133,16 @@ void test_nc2(void)
 }
 "#;
 
+/// The other functions the programs call, read. Without a body or a role a
+/// call may start a thread, and the releases after it stay open (card
+/// CONDVAR-THREAD-GAPS).
+const CALLED: &str = r#"
+int pthread_mutex_init(pthread_mutex_t *mutex, void *attr) { return 0; }
+void use(int value) { }
+int setup(void *data) { return 0; }
+void run(void *data) { }
+"#;
+
 fn program(tests: &[&str], table: &str, extra: &[(&str, &str)]) -> Census {
     let mut files = vec![
         CensusFile {
@@ -145,6 +155,10 @@ fn program(tests: &[&str], table: &str, extra: &[(&str, &str)]) -> Census {
                 "{COMMON}\n{}\nTEST_LIST = {{\n{table}\n    {{ NULL, NULL }}\n}};\n",
                 tests.join("\n")
             ),
+        },
+        CensusFile {
+            path: "src/called.c".into(),
+            text: CALLED.into(),
         },
     ];
     for (path, text) in extra {
@@ -634,6 +648,28 @@ fn the_worker_status_handshake_is_admitted_under_the_derived_single_signal() {
     }
     assert!(sites(&census, "set_status", "signal")[0].verdict.admits());
     assert!(sites(&census, "create", "init")[0].verdict.admits());
+}
+
+/// A function that is not read and is given the instance may signal or wait on
+/// its condvar from a thread of its own.
+#[test]
+fn nc_an_unread_call_withholds_the_handshakes_destroy() {
+    let census = program(
+        &[NC2],
+        r#"    { "nc2", test_nc2 },"#,
+        &[(
+            "src/instance.c",
+            &HANDSHAKE.replace("run(thi)", "run_unread(thi)"),
+        )],
+    );
+    for site in sites(&census, "get_status", "destroy") {
+        assert!(
+            matches!(&site.verdict, SyncVerdict::Unresolved { reasons }
+                if reasons.iter().any(|why| why.contains("`run_unread`, which is not read"))),
+            "{site:#?}"
+        );
+    }
+    assert!(sites(&census, "get_status", "wait")[0].verdict.admits());
 }
 
 #[test]

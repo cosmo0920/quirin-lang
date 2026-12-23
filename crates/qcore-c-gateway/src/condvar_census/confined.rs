@@ -111,7 +111,7 @@ struct Reader<'a> {
     directive_lines: Vec<Vec<usize>>,
 }
 
-fn plain(census: &str) -> &str {
+pub(super) fn plain(census: &str) -> &str {
     census.rsplit_once("::").map_or(census, |(_, name)| name)
 }
 
