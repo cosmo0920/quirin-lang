@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/cfg-reuse (USER DECISION 2026-12-24: \"land the finished cards when their gates pass\"): merges UNIT-DERIVATION-REPEATS-CFG-BUILDS 6c1fb9264 onto main fb24a4493 (one pass over a unit answers a CFG build whose inputs all equal an earlier one's by that build and joins what it recorded), with its integration amendments (one follow-up retired, one registered, one appended; 1,155 -> 1,155). One conflict, the generated docs/reports/README.md, regenerated. Full landing gate on 1539d060b via scripts/gate_scope.py --base origin/main --full --landing through private/toolchain/env.sh (raw record private/gate-cfg-reuse/gate/gate.json, exit 0, 8 steps, clean tree): Rust 837 units / 883 summaries, 12013 passed, 0 failed, 27 ignored; Python 939 tests, 0 failed; fmt, Clippy, submodules, provider lock and both reevaluation examples exit 0. Run separately on the same tip: scripts/check_lean_audits.py over all modules, 717 passed; the provider workspace tests, 243 passed, 0 failed, 1 ignored; providers/contracts.py check, providers/tests, package.py checkers and check_sdk_release.py, exit 0; and a build with the cfg-reuse-check feature over rdkafka_admin.c, rdkafka_mock_handlers.c and rdkafka_metadata.c of Fluent Bit 1a9b0d532 with the 30 monkey units (private/cfg-check, exit 0): 8849 reused builds rebuilt and compared, no mismatch, no gateway failure. The report artifacts of this tip were not compared with those of main fb24a4493; the card compared them on its own base 61766de60. No full audit was run on this tip. Pinned-route parity (quirin-audit measure --declared) was not run.",
+  "workspace_tests": 12013,
+  "provider_tests": 243,
+  "python_evidence_validator_tests": 939,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate on 1539d060b (base fb24a4493): 8 steps exit 0; Rust 12013 passed, 0 failed, 27 ignored; Python 939 tests; Lean 717 audits and providers 243 passed by separate runs",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 717
+}
