@@ -38,8 +38,9 @@ use serde_json::{Value, json};
 
 use crate::compile_db::{CompileEntry, compile_entries};
 
-/// Usage string for `quirin-audit pipeline`.
-pub const USAGE: &str = "quirin-audit pipeline <MANIFEST.toml|MANIFEST.json> [--stage contracts|parallel-races|array-bounds]... [--output REPORT.json] [--verbose]";
+/// Usage string for `quirin-audit --pipeline` / `quirin-audit pipeline`.
+pub const USAGE: &str = "quirin-audit --pipeline <MANIFEST.toml|MANIFEST.json> [--stage contracts|parallel-races|array-bounds]... [--output REPORT.json] [--verbose]
+       quirin-audit pipeline <MANIFEST.toml|MANIFEST.json> [--stage contracts|parallel-races|array-bounds]... [--output REPORT.json] [--verbose]";
 
 /// Supported pipeline manifest schema identifier.
 pub const SCHEMA_V1: &str = "quirin-audit-pipeline-v1";

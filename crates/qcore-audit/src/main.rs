@@ -76,7 +76,7 @@ fn main() -> ExitCode {
         }
         return qcore_audit::array_bounds_pass::main(rest);
     }
-    if path == "pipeline" {
+    if path == "pipeline" || path == "--pipeline" {
         let mut rest = Vec::new();
         for argument in arguments {
             match argument.into_string() {

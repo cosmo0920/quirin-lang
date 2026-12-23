@@ -96,6 +96,9 @@ pub fn recording(first: &OsStr, rest: &[OsString]) -> Recording {
             Recording::Refuses("quirin-audit prepare without --run".into())
         };
     }
+    if first == "--pipeline" {
+        return Recording::Refuses("quirin-audit --pipeline".into());
+    }
     if RECORDING.contains(&first) {
         return Recording::Records;
     }
@@ -168,5 +171,9 @@ mod tests {
                 Recording::Refuses("a quirin-audit subcommand plugin".into())
             );
         }
+        assert_eq!(
+            recording(OsStr::new("--pipeline"), &[]),
+            Recording::Refuses("quirin-audit --pipeline".into())
+        );
     }
 }

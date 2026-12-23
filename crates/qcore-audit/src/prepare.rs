@@ -82,6 +82,7 @@ use crate::prepare_json::PyJson;
 pub const USAGE: &str = "usage: quirin-audit prepare [--fluent-bit DIR] [--revision REV] \
 [--output DIR] [--clang PATH] [--clangxx PATH] [--cmake PATH] [--repository DIR] \
 [--build-jobs N] [--link] [--verbose] [--pipeline] [--parallel-races] [--parallel-provider NAME_OR_DIR ...] [--array-bounds] [--bounds-provider DIR ...] [--fail-on-severity low|medium|high|critical] [--run [--jobs N] [--no-function-linker] [--clear-cache] [--fluent-bit-core | --fb-core | --fluent-bit-windows-core | --fb-windows-core | --fluent-bit-plugin | --fb-plugin | --fb-input-plugin | --fb-output-plugin | --fb-filter-plugin | --fb-other-plugin | --fb-windows-plugin] [-- CURRENT-ARGUMENTS...]]
+       quirin-audit prepare --pipeline <MANIFEST.toml|MANIFEST.json> [--stage contracts|parallel-races|array-bounds]... [--output REPORT.json] [--verbose]
        quirin-audit prepare pipeline <MANIFEST.toml|MANIFEST.json> [--stage contracts|parallel-races|array-bounds]... [--output REPORT.json] [--verbose]
        quirin-audit prepare clang-build [--fluent-bit DIR] [--revision REV] [--output DIR] \
 [--clang PATH] [--clangxx PATH] [--cmake PATH] [--repository DIR] [--build-jobs N] [--link] [--verbose]
@@ -571,7 +572,10 @@ pub fn main(arguments: Vec<String>) -> ExitCode {
 }
 
 fn run(arguments: &[String]) -> Result<ExitCode, String> {
-    if arguments.first().map(String::as_str) == Some("pipeline") {
+    if arguments.first().map(String::as_str) == Some("pipeline")
+        || (arguments.first().map(String::as_str) == Some("--pipeline")
+            && arguments.get(1).is_some_and(|next| !next.starts_with('-')))
+    {
         return Ok(crate::pipeline::main(arguments[1..].to_vec()));
     }
     let (step, options) = parse(arguments)?;
