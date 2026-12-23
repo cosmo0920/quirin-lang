@@ -165,12 +165,16 @@ pub fn run_for_entries(
     let started = std::time::Instant::now();
     let mut units = Vec::with_capacity(entries.len());
     for entry in entries {
-        let source = fs::read_to_string(&entry.file).map_err(|err| {
+        let bytes = fs::read(&entry.file).map_err(|err| {
             format!(
                 "parallel-races: failed to read `{}`: {err}",
                 entry.file.display()
             )
         })?;
+        // Legacy C sources (e.g. Onigmo EUC-JP / Shift-JIS test suites) may contain
+        // non-UTF-8 bytes inside string literals or comments; lossy decoding keeps
+        // all 7-bit ASCII C syntax and line numbers intact.
+        let source = String::from_utf8_lossy(&bytes).into_owned();
         units.push((entry.file.display().to_string(), source));
     }
     let report = analyze_c_units_parallel(&units, table);
