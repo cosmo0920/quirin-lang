@@ -2387,6 +2387,7 @@ pub enum CCompilerDialect {
     C23,
     C2y,
     C99,
+    Gnu90,
 }
 
 impl CCompilerDialect {
@@ -2400,6 +2401,7 @@ impl CCompilerDialect {
             Self::C23 => "-std=c23",
             Self::C2y => "-std=c2y",
             Self::C99 => "-std=c99",
+            Self::Gnu90 => "-std=gnu90",
         }
     }
 

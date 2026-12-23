@@ -323,7 +323,7 @@ fn parse_dialect(name: &str) -> Result<CCompilerDialect, String> {
     // Card CG30-DIALECTS-FLAGS-TYPES (rule 11y): the seven dialect identities.
     CCompilerDialect::from_std_name(name).ok_or_else(|| {
         format!(
-            "unsupported dialect `{name}`: the gateway accepts c99, c11, gnu99, gnu11, gnu17, c17, c23 and c2y"
+            "unsupported dialect `{name}`: the gateway accepts gnu90, c99, c11, gnu99, gnu11, gnu17, c17, c23 and c2y"
         )
     })
 }

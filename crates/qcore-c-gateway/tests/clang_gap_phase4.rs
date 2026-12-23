@@ -588,7 +588,8 @@ fn i01_the_dialect_set_is_seven_explicit_identities() {
         | CCompilerDialect::C17
         | CCompilerDialect::C23
         | CCompilerDialect::C2y
-        | CCompilerDialect::C99 => (),
+        | CCompilerDialect::C99
+        | CCompilerDialect::Gnu90 => (),
     };
     dialects(CCompilerDialect::default());
     if !clang_available() {

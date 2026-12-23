@@ -380,6 +380,7 @@ pub fn compiler_options_compatibility(entry: &CompileEntry) -> Result<CompilerOp
             }
         } else if let Some(standard) = word.strip_prefix("-std=") {
             dialect = match standard {
+                "gnu90" => CCompilerDialect::Gnu90,
                 "c99" => CCompilerDialect::C99,
                 "c11" => CCompilerDialect::C11,
                 "gnu99" => CCompilerDialect::Gnu99,

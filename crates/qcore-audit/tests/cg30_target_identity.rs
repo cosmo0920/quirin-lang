@@ -192,6 +192,7 @@ fn the_task_identity_separates_targets_and_dialects() {
         .unwrap()
     };
     let rows = [
+        "-std=gnu90",
         "-std=gnu17",
         "-std=c17",
         "-std=c23",
@@ -205,5 +206,5 @@ fn the_task_identity_separates_targets_and_dialects() {
     distinct.sort();
     distinct.dedup();
     assert_eq!(distinct.len(), rows.len(), "{digests:?}");
-    assert_eq!(digest(rows[4]), digests[4]);
+    assert_eq!(digest(rows[5]), digests[5]);
 }

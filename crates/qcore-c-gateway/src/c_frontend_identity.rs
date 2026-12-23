@@ -270,6 +270,7 @@ pub fn dialect_differences(dialect: CCompilerDialect) -> Vec<&'static DialectDif
     match dialect {
         CCompilerDialect::C11
         | CCompilerDialect::C99
+        | CCompilerDialect::Gnu90
         | CCompilerDialect::Gnu99
         | CCompilerDialect::Gnu11
         | CCompilerDialect::Gnu17
@@ -291,6 +292,7 @@ impl CCompilerDialect {
             Self::C23 => "c23",
             Self::C2y => "c2y",
             Self::C99 => "c99",
+            Self::Gnu90 => "gnu90",
         }
     }
 
@@ -307,6 +309,7 @@ impl CCompilerDialect {
             "c23" => Self::C23,
             "c2y" => Self::C2y,
             "c99" => Self::C99,
+            "gnu90" => Self::Gnu90,
             _ => return None,
         })
     }
@@ -327,6 +330,7 @@ pub fn dialect_identity_bytes(dialect: CCompilerDialect) -> Vec<u8> {
         CCompilerDialect::C23 => 5,
         CCompilerDialect::C2y => 6,
         CCompilerDialect::C99 => 7,
+        CCompilerDialect::Gnu90 => 8,
     }];
     let differences = dialect_differences(dialect);
     if !differences.is_empty() {

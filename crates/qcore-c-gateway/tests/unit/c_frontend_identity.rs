@@ -19,7 +19,7 @@
 use super::*;
 use crate::legacy_c::CCompilerDialect;
 
-const ALL: [CCompilerDialect; 8] = [
+const ALL: [CCompilerDialect; 9] = [
     CCompilerDialect::C11,
     CCompilerDialect::Gnu99,
     CCompilerDialect::Gnu11,
@@ -28,6 +28,7 @@ const ALL: [CCompilerDialect; 8] = [
     CCompilerDialect::C23,
     CCompilerDialect::C2y,
     CCompilerDialect::C99,
+    CCompilerDialect::Gnu90,
 ];
 
 /// Lean `dialectByte`: the baseline keeps its historical byte and nothing
@@ -42,6 +43,7 @@ fn baseline_dialects_keep_their_one_historical_byte() {
     assert_eq!(dialect_identity_bytes(CCompilerDialect::C23)[0], 5);
     assert_eq!(dialect_identity_bytes(CCompilerDialect::C2y)[0], 6);
     assert_eq!(dialect_identity_bytes(CCompilerDialect::C99), vec![7]);
+    assert_eq!(dialect_identity_bytes(CCompilerDialect::Gnu90), vec![8]);
 }
 
 /// Lean `distinct_dialect_distinct_bytes`.
