@@ -368,6 +368,9 @@ fn resolve_c_entries(
     Ok(entries)
 }
 
+/// `(required, supplemental)` units of [`partition_selected_entries`].
+type SelectedEntries = (Vec<CompileEntry>, Vec<CompileEntry>);
+
 /// When the `contracts` stage carries `--selection <FILE>` and `--checkout <DIR>`,
 /// partition `entries` into `(required, supplemental)` so:
 /// - `required` holds the selected units (strict/fail-closed in both
@@ -380,7 +383,7 @@ fn partition_selected_entries(
     base_dir: &Path,
     manifest: &PipelineManifest,
     entries: &[CompileEntry],
-) -> Result<Option<(Vec<CompileEntry>, Vec<CompileEntry>)>, String> {
+) -> Result<Option<SelectedEntries>, String> {
     let Some(contracts) = manifest.stages.contracts.as_ref() else {
         return Ok(None);
     };
