@@ -740,6 +740,7 @@ pub fn run_current_route_with_options(
     let mut array_bounds_table = crate::array_bounds_pass::resolve_array_bounds_contracts(
         audit.contracts(),
         route.array_bounds || !route.bounds_providers.is_empty(),
+        route.bounds_providers.is_empty(),
     )?;
     if !route.bounds_providers.is_empty() {
         let table = array_bounds_table.get_or_insert_with(Default::default);

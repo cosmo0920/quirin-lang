@@ -982,12 +982,40 @@ pub fn load_parallel_providers(selectors: &[String]) -> Result<ParallelContractT
             continue;
         }
         let path = std::path::Path::new(sel);
-        if path.is_dir() {
-            let contracts_dir = path.join("contracts");
+        let resolved_dir = if path.is_dir() {
+            Some(path.to_path_buf())
+        } else {
+            let full_name = if sel.starts_with("quirin-parallel-provider-") {
+                sel.clone()
+            } else {
+                format!("quirin-parallel-provider-{sel}")
+            };
+            let env_match = std::env::var_os("QUIRIN_PARALLEL_PROVIDERS").and_then(|v| {
+                std::env::split_paths(&v).find(|p| {
+                    p.is_dir()
+                        && p.file_name()
+                            .and_then(|n| n.to_str())
+                            .is_some_and(|n| n == full_name || n == sel)
+                })
+            });
+            env_match.or_else(|| {
+                crate::array_bounds_contract::discover_cargo_registry_providers(
+                    "quirin-parallel-provider-",
+                )
+                .into_iter()
+                .find(|p| {
+                    p.file_name().and_then(|n| n.to_str()).is_some_and(|n| {
+                        crate::array_bounds_contract::split_registry_crate_version(n).0 == full_name
+                    })
+                })
+            })
+        };
+        if let Some(dir) = resolved_dir {
+            let contracts_dir = dir.join("contracts");
             let scan_root = if contracts_dir.is_dir() {
                 contracts_dir.as_path()
             } else {
-                path
+                dir.as_path()
             };
             let before = sources.len();
             collect_qv_files_recursive(scan_root, &mut sources)?;

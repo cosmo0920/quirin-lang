@@ -1,0 +1,8 @@
+[package]
+name = "quirin-bounds-provider-fluent-bit"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+description = "Fluent Bit core ingestion and buffer array-bounds refinement contracts (c.array.refinement.v1)"
+
+[dependencies]

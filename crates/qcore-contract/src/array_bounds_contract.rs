@@ -251,6 +251,151 @@ pub fn load_array_bounds_provider_dir(
     load_array_bounds_contracts(&sources)
 }
 
+/// Environment variable holding a platform path-list (`:` on Unix, `;` on Windows)
+/// of external `quirin-bounds-provider-*` directories.
+pub const QUIRIN_BOUNDS_PROVIDERS_ENV: &str = "QUIRIN_BOUNDS_PROVIDERS";
+
+/// Split a Cargo registry directory name `<crate>-<major>.<minor>.<patch>...`
+/// into `(crate_name, semver_tuple)` for selecting the newest downloaded version.
+pub(crate) fn split_registry_crate_version(dir_name: &str) -> (String, (u64, u64, u64)) {
+    if let Some((base, ver)) = dir_name.rsplit_once('-') {
+        let mut nums = ver
+            .split(['.', '-', '+'])
+            .take(3)
+            .map(|p| p.parse::<u64>().ok());
+        if let (Some(Some(maj)), Some(Some(min)), Some(Some(pat))) =
+            (nums.next(), nums.next(), nums.next())
+        {
+            return (base.to_owned(), (maj, min, pat));
+        }
+    }
+    (dir_name.to_owned(), (0, 0, 0))
+}
+
+/// Scan `$CARGO_HOME/registry/src/*/<prefix>*` (falling back to `$HOME/.cargo`
+/// or `%USERPROFILE%\.cargo`) and return the newest version directory for each
+/// distinct crate matching `prefix`.
+pub(crate) fn discover_cargo_registry_providers(prefix: &str) -> Vec<std::path::PathBuf> {
+    let cargo_home = std::env::var_os("CARGO_HOME")
+        .map(std::path::PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("HOME")
+                .or_else(|| std::env::var_os("USERPROFILE"))
+                .map(|h| std::path::PathBuf::from(h).join(".cargo"))
+        });
+    let Some(cargo_home) = cargo_home else {
+        return Vec::new();
+    };
+    let registry_src = cargo_home.join("registry").join("src");
+    discover_registry_providers_in(&registry_src, prefix)
+}
+
+pub(crate) fn discover_registry_providers_in(
+    registry_src: &std::path::Path,
+    prefix: &str,
+) -> Vec<std::path::PathBuf> {
+    let Ok(registries) = std::fs::read_dir(registry_src) else {
+        return Vec::new();
+    };
+    let mut best: BTreeMap<String, ((u64, u64, u64), std::path::PathBuf)> = BTreeMap::new();
+    for reg in registries.filter_map(Result::ok) {
+        let reg_path = reg.path();
+        if !reg_path.is_dir() {
+            continue;
+        }
+        let Ok(crates) = std::fs::read_dir(&reg_path) else {
+            continue;
+        };
+        for entry in crates.filter_map(Result::ok) {
+            let path = entry.path();
+            if !path.is_dir() {
+                continue;
+            }
+            let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+                continue;
+            };
+            if !name.starts_with(prefix) {
+                continue;
+            }
+            let (crate_name, ver) = split_registry_crate_version(name);
+            let replace = best
+                .get(&crate_name)
+                .is_none_or(|(prev_ver, _)| ver > *prev_ver);
+            if replace {
+                best.insert(crate_name, (ver, path));
+            }
+        }
+    }
+    best.into_values().map(|(_, p)| p).collect()
+}
+
+/// Discover default `quirin-bounds-provider-*` directories on disk (without
+/// embedding any `.qv` contract text in Rust sources). Search order:
+/// 1. `QUIRIN_BOUNDS_PROVIDERS` environment path-list (if set).
+/// 2. Local `providers/quirin-bounds-provider-*` (CWD, executable ancestors,
+///    `CARGO_MANIFEST_DIR`).
+/// 3. Cargo crates.io registry cache (`$CARGO_HOME/registry/src/*/quirin-bounds-provider-*`).
+#[must_use]
+pub fn discover_default_bounds_provider_dirs() -> Vec<std::path::PathBuf> {
+    if let Some(env_paths) = std::env::var_os(QUIRIN_BOUNDS_PROVIDERS_ENV) {
+        let dirs: Vec<std::path::PathBuf> = std::env::split_paths(&env_paths)
+            .filter(|p| p.is_dir())
+            .collect();
+        if !dirs.is_empty() {
+            return dirs;
+        }
+    }
+
+    let mut candidates = Vec::new();
+    if let Ok(cwd) = std::env::current_dir() {
+        candidates.push(cwd.join("providers"));
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        for ancestor in exe.ancestors().skip(1).take(4) {
+            candidates.push(ancestor.join("providers"));
+        }
+    }
+    let manifest_providers = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("..")
+        .join("providers");
+    candidates.push(manifest_providers);
+
+    for providers_root in candidates {
+        if !providers_root.is_dir() {
+            continue;
+        }
+        let Ok(entries) = std::fs::read_dir(&providers_root) else {
+            continue;
+        };
+        let mut dirs: Vec<std::path::PathBuf> = entries
+            .filter_map(Result::ok)
+            .map(|e| e.path())
+            .filter(|p| {
+                p.is_dir()
+                    && p.file_name()
+                        .and_then(|n| n.to_str())
+                        .is_some_and(|n| n.starts_with("quirin-bounds-provider-"))
+            })
+            .collect();
+        dirs.sort();
+        if !dirs.is_empty() {
+            return dirs;
+        }
+    }
+
+    discover_cargo_registry_providers("quirin-bounds-provider-")
+}
+
+/// Load all default `providers/quirin-bounds-provider-*` directories found on disk.
+pub fn load_default_bounds_providers() -> Result<ArrayBoundsContractTable, String> {
+    let mut combined = ArrayBoundsContractTable::default();
+    for dir in discover_default_bounds_provider_dirs() {
+        combined.extend(load_array_bounds_provider_dir(&dir)?)?;
+    }
+    Ok(combined)
+}
+
 /// Parse all `quant #bounds` contracts from a map of `source_file -> source_text`.
 pub fn load_array_bounds_contracts(
     sources: &BTreeMap<String, String>,
@@ -657,5 +802,22 @@ contract {
             load_array_bounds_contracts(&BTreeMap::from([("b.qv".into(), bad_range.into())]))
                 .is_err()
         );
+    }
+
+    #[test]
+    fn registry_discovery_picks_highest_semver_per_provider_crate() {
+        let tmp =
+            std::env::temp_dir().join(format!("qcore-bounds-reg-test-{}", std::process::id()));
+        let idx = tmp.join("index.crates.io-test");
+        let v1 = idx.join("quirin-bounds-provider-demo-0.1.0");
+        let v2 = idx.join("quirin-bounds-provider-demo-0.2.3");
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(&v1).unwrap();
+        std::fs::create_dir_all(&v2).unwrap();
+
+        let found = discover_registry_providers_in(&tmp, "quirin-bounds-provider-");
+        assert_eq!(found, vec![v2]);
+
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }

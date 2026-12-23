@@ -356,6 +356,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "quirin-bounds-provider-fluent-bit"
+version = "0.1.0"
+
+[[package]]
+name = "quirin-bounds-provider-libc"
+version = "0.1.0"
+
+[[package]]
 name = "quirin-parallel-provider-fluent-bit"
 version = "0.1.0"
 dependencies = [
