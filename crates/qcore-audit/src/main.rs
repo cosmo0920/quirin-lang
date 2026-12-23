@@ -34,6 +34,7 @@ fn main() -> ExitCode {
         eprintln!("       {}", qcore_audit::subcommand_plugins::USAGE);
         eprintln!("       {}", qcore_audit::atomic_publication::USAGE);
         eprintln!("       {}", qcore_audit::parallel_race_pass::USAGE);
+        eprintln!("       {}", qcore_audit::array_bounds_pass::USAGE);
         return ExitCode::FAILURE;
     };
     // Card GATEWAY-RULE-API: a rule-switch list naming an unknown id, a hold
@@ -60,6 +61,19 @@ fn main() -> ExitCode {
             }
         }
         return qcore_audit::parallel_race_pass::main(rest);
+    }
+    if path == "array-bounds" {
+        let mut rest = Vec::new();
+        for argument in arguments {
+            match argument.into_string() {
+                Ok(argument) => rest.push(argument),
+                Err(argument) => {
+                    eprintln!("non-UTF-8 argument {argument:?}");
+                    return ExitCode::FAILURE;
+                }
+            }
+        }
+        return qcore_audit::array_bounds_pass::main(rest);
     }
     if path == "checkpoint" {
         // Card W45-AUDIT-CHECKPOINTS: verify, decompose, recompose and compose

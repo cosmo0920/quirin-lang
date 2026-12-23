@@ -83,6 +83,7 @@ pub mod contract_dependencies;
 pub mod contract_tip;
 pub mod library_version;
 // Card QUIRIN-AUDIT-CONNECT: declared cross-crate contract dependencies (C15.2).
+pub mod array_bounds_pass;
 pub mod declared_dependencies;
 pub mod link_resolution;
 pub mod member_prepass;
