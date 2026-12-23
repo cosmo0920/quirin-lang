@@ -420,14 +420,15 @@ fn eval_index_expr(
         if let Some((lo, hi)) = contracts.ret_range_of(callee) {
             return IndexRefinement::range(lo, hi);
         }
-        if let Some((len_idx, strict_lt)) = contracts.ret_bound_param_of(callee) {
+        if let Some((len_idx, strict_lt, may_be_neg_one)) = contracts.ret_bound_param_of(callee) {
             let args = split_call_args(&slice[2..slice.len() - 1]);
             if let Some(arg) = args.get(len_idx)
                 && let Some(bound) = eval_bound_const(arg, state, defines, contracts)
             {
                 let hi = if strict_lt { bound - 1 } else { bound };
-                if hi >= 0 {
-                    return IndexRefinement::range(0, hi);
+                let lo = if may_be_neg_one { -1 } else { 0 };
+                if hi >= lo {
+                    return IndexRefinement::range(lo, hi);
                 }
             }
         }
@@ -632,38 +633,78 @@ fn narrow_state_by_condition(
                     _ => return,
                 }
             };
-            if lhs.len() == 1
-                && is_ident(&lhs[0].text)
-                && let Some(bound) = eval_bound_const(rhs, state, defines, contracts)
-            {
+            if lhs.len() == 1 && is_ident(&lhs[0].text) {
+                let rhs_ref = eval_index_expr(rhs, state, defines, contracts);
                 let entry = state
                     .vars
                     .entry(lhs[0].text.clone())
                     .or_insert_with(IndexRefinement::top);
-                *entry = match eff_op {
-                    "<" => entry.narrow_lt(bound),
-                    "<=" => entry.narrow_le(bound),
-                    ">" => entry.narrow_gt(bound),
-                    ">=" => entry.narrow_ge(bound),
-                    "==" => IndexRefinement::exact(bound),
-                    _ => entry.clone(),
-                };
-            } else if rhs.len() == 1
-                && is_ident(&rhs[0].text)
-                && let Some(bound) = eval_bound_const(lhs, state, defines, contracts)
-            {
+                match eff_op {
+                    "<" => {
+                        if let Some(hi) = rhs_ref.hi {
+                            *entry = entry.narrow_lt(hi);
+                        }
+                    }
+                    "<=" => {
+                        if let Some(hi) = rhs_ref.hi {
+                            *entry = entry.narrow_le(hi);
+                        }
+                    }
+                    ">" => {
+                        if let Some(lo) = rhs_ref.lo {
+                            *entry = entry.narrow_gt(lo);
+                        }
+                    }
+                    ">=" => {
+                        if let Some(lo) = rhs_ref.lo {
+                            *entry = entry.narrow_ge(lo);
+                        }
+                    }
+                    "==" => {
+                        if let (Some(lo), Some(hi)) = (rhs_ref.lo, rhs_ref.hi)
+                            && lo == hi
+                        {
+                            *entry = IndexRefinement::exact(lo);
+                        }
+                    }
+                    _ => {}
+                }
+            } else if rhs.len() == 1 && is_ident(&rhs[0].text) {
+                let lhs_ref = eval_index_expr(lhs, state, defines, contracts);
                 let entry = state
                     .vars
                     .entry(rhs[0].text.clone())
                     .or_insert_with(IndexRefinement::top);
-                *entry = match eff_op {
-                    "<" => entry.narrow_gt(bound),
-                    "<=" => entry.narrow_ge(bound),
-                    ">" => entry.narrow_lt(bound),
-                    ">=" => entry.narrow_le(bound),
-                    "==" => IndexRefinement::exact(bound),
-                    _ => entry.clone(),
-                };
+                match eff_op {
+                    "<" => {
+                        if let Some(lo) = lhs_ref.lo {
+                            *entry = entry.narrow_gt(lo);
+                        }
+                    }
+                    "<=" => {
+                        if let Some(lo) = lhs_ref.lo {
+                            *entry = entry.narrow_ge(lo);
+                        }
+                    }
+                    ">" => {
+                        if let Some(hi) = lhs_ref.hi {
+                            *entry = entry.narrow_lt(hi);
+                        }
+                    }
+                    ">=" => {
+                        if let Some(hi) = lhs_ref.hi {
+                            *entry = entry.narrow_le(hi);
+                        }
+                    }
+                    "==" => {
+                        if let (Some(lo), Some(hi)) = (lhs_ref.lo, lhs_ref.hi)
+                            && lo == hi
+                        {
+                            *entry = IndexRefinement::exact(lo);
+                        }
+                    }
+                    _ => {}
+                }
             }
             return;
         }
@@ -866,6 +907,29 @@ fn analyze_simple_stmt(
 
     // 2. Check all subscripts in the statement under the current state.
     check_subscripts_in_expr(stmt, unit_path, function, state, defines, contracts, report);
+
+    // 2b. Apply `quant #bounds out_le #OUT, #LEN;` contracts on direct calls
+    //     (e.g. `flb_base64_encode(tmp, sizeof(tmp) - 1, &olen, ...)` -> `olen in [0, sizeof(tmp)-1]`).
+    for idx in 0..stmt.len().saturating_sub(2) {
+        if is_ident(&stmt[idx].text)
+            && stmt[idx + 1].text == "("
+            && let Some(close) = matching(stmt, idx + 1, "(", ")")
+            && let Some((out_idx, len_idx)) = contracts.out_le_param_of(&stmt[idx].text)
+        {
+            let args = split_call_args(&stmt[idx + 2..close]);
+            if let (Some(out_arg), Some(len_arg)) = (args.get(out_idx), args.get(len_idx))
+                && out_arg.len() == 2
+                && out_arg[0].text == "&"
+                && is_ident(&out_arg[1].text)
+                && let Some(bound) = eval_bound_const(len_arg, state, defines, contracts)
+                && bound >= 0
+            {
+                state
+                    .vars
+                    .insert(out_arg[1].text.clone(), IndexRefinement::range(0, bound));
+            }
+        }
+    }
 
     // 3. Scalar variable declaration `T x [= expr];` or assignment `x = expr;`.
     let eq_pos = stmt.iter().position(|t| t.text == "=");
@@ -1082,6 +1146,7 @@ fn walk_block(
                         {
                             let var = &init[eq - 1].text;
                             let is_inc = step.iter().any(|t| t.text == "+");
+                            let is_dec = step.iter().any(|t| t.text == "-");
                             if is_inc
                                 && let Some(init_ref) = loop_state.vars.get(var).cloned()
                                 && let Some(lo) = init_ref.lo
@@ -1091,6 +1156,18 @@ fn walk_block(
                                     IndexRefinement {
                                         lo: Some(lo),
                                         hi: None,
+                                        symbolic_lt: Vec::new(),
+                                    },
+                                );
+                            } else if is_dec
+                                && let Some(init_ref) = loop_state.vars.get(var).cloned()
+                                && let Some(hi) = init_ref.hi
+                            {
+                                loop_state.vars.insert(
+                                    var.clone(),
+                                    IndexRefinement {
+                                        lo: None,
+                                        hi: Some(hi),
                                         symbolic_lt: Vec::new(),
                                     },
                                 );
@@ -1388,8 +1465,45 @@ void unguarded(int idx) {
 
     #[test]
     fn quant_bounds_contract_refines_strnlen_while_keeping_snprintf_unknown() {
+        let qv = r#"
+module contract;
+#import std.contract.bounds;
+
+extern fn strnlen(s: ptr<const, u8>, maxlen: usize) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_le #maxlen;
+};
+
+extern fn fread(ptr: ptr<mut, u8>, size: usize, nmemb: usize, stream: ptr<mut, u8>) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_le #nmemb;
+};
+
+extern fn strftime(s: ptr<mut, u8>, max: usize, fmt: ptr<const, u8>, tm: ptr<const, u8>) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_lt #max;
+};
+
+extern fn read(fd: i32, buf: ptr<mut, u8>, count: usize) -> isize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_signed_le #count;
+};
+
+extern fn encode_out(dst: ptr<mut, u8>, dlen: usize, olen: ptr<mut, usize>, src: ptr<const, u8>, slen: usize) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds out_le #olen, #dlen;
+};
+"#;
         let contracts =
-            qcore_contract::array_bounds_contract::builtin_array_bounds_contracts().unwrap();
+            qcore_contract::array_bounds_contract::load_array_bounds_contracts(&BTreeMap::from([
+                ("test_bounds.qv".into(), qv.into()),
+            ]))
+            .unwrap();
         let src = r#"
 void bounded_call(const char *src) {
     char buf[32];
@@ -1407,5 +1521,48 @@ void bounded_call(const char *src) {
             "strnlen(src, sizeof(buf) - 1) must be proved Safe via quant #bounds: {:?}",
             ok.diagnostics
         );
+
+        let posix_and_out = r#"
+void posix_patterns(int fd, void *f, const void *tm, const unsigned char *h) {
+    char buf[64];
+    char out[256];
+    size_t olen = 0;
+    size_t n = fread(buf, 1, sizeof(buf) - 1, f);
+    buf[n] = '\0';
+    size_t t = strftime(buf, sizeof(buf), "%Y", tm);
+    buf[t] = '\0';
+    ssize_t r = read(fd, buf, sizeof(buf) - 1);
+    if (r <= 0) {
+        return;
+    }
+    buf[r] = '\0';
+    encode_out(out, sizeof(out) - 1, &olen, h, 32);
+    out[olen] = '\0';
+}
+"#;
+        let ok2 = analyze_c_units_array_bounds_with_contracts(
+            &[("posix.c".into(), posix_and_out.into())],
+            &contracts,
+        );
+        assert_eq!(
+            ok2.verdict,
+            RefinementVerdict::Safe,
+            "fread/strftime/guarded-read/out_le must be proved Safe: {:?}",
+            ok2.diagnostics
+        );
+
+        // Unguarded `read` can return -1 -> must stay Unknown (fail-closed)!
+        let unguarded_read = r#"
+void bad_read(int fd) {
+    char buf[64];
+    ssize_t r = read(fd, buf, sizeof(buf) - 1);
+    buf[r] = '\0';
+}
+"#;
+        let unk = analyze_c_units_array_bounds_with_contracts(
+            &[("unguarded_read.c".into(), unguarded_read.into())],
+            &contracts,
+        );
+        assert_eq!(unk.verdict, RefinementVerdict::Unknown);
     }
 }

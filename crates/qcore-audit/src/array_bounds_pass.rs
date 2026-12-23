@@ -24,18 +24,19 @@ use qcore_c_gateway::array_bounds::{
     ArrayBoundsReport, RefinementVerdict, analyze_c_units_array_bounds_with_contracts,
 };
 use qcore_contract::array_bounds_contract::{
-    ArrayBoundsContractTable, builtin_array_bounds_contracts, load_array_bounds_contracts,
+    ArrayBoundsContractTable, load_array_bounds_contracts, load_array_bounds_provider_dir,
 };
 use qcore_schemas::contract::ResourceContracts;
 
 use crate::compile_db::CompileEntry;
 
 /// Usage string for `quirin-audit array-bounds`.
-pub const USAGE: &str = "quirin-audit array-bounds (--source-dir DIR ... | --compile-database FILE) [--contracts FILE.qv ...] [--show-unknown] [--verbose]";
+pub const USAGE: &str = "quirin-audit array-bounds (--source-dir DIR ... | --compile-database FILE) [--bounds-provider DIR ...] [--contracts FILE.qv ...] [--show-unknown] [--verbose]";
 
 /// Resolve the active [`ArrayBoundsContractTable`] when enabled either by
 /// `--array-bounds` (`explicit_flag`) or by `#import std.contract.bounds;` in
-/// `contracts`. Returns `Ok(None)` when neither trigger is active.
+/// `contracts`. Loads only caller-supplied contracts (no embedded defaults).
+/// Returns `Ok(None)` when neither trigger is active.
 pub fn resolve_array_bounds_contracts(
     contracts: &ResourceContracts,
     explicit_flag: bool,
@@ -44,9 +45,7 @@ pub fn resolve_array_bounds_contracts(
     if !explicit_flag && !loaded.enabled_by_import {
         return Ok(None);
     }
-    let mut combined = builtin_array_bounds_contracts()?;
-    combined.extend(loaded)?;
-    Ok(Some(combined))
+    Ok(Some(loaded))
 }
 
 /// Format an [`ArrayBoundsReport`] with full verdict/count summary (always
@@ -159,6 +158,7 @@ fn collect_c_files_recursive(
 pub fn main(arguments: Vec<String>) -> ExitCode {
     let mut source_dirs: Vec<PathBuf> = Vec::new();
     let mut compile_db: Option<PathBuf> = None;
+    let mut provider_dirs: Vec<PathBuf> = Vec::new();
     let mut contract_files: Vec<PathBuf> = Vec::new();
     let mut show_unknown = false;
     let mut verbose = false;
@@ -179,6 +179,14 @@ pub fn main(arguments: Vec<String>) -> ExitCode {
                     return ExitCode::FAILURE;
                 };
                 compile_db = Some(PathBuf::from(val));
+                i += 2;
+            }
+            "--bounds-provider" => {
+                let Some(val) = arguments.get(i + 1) else {
+                    eprintln!("--bounds-provider requires a directory\nusage: {USAGE}");
+                    return ExitCode::FAILURE;
+                };
+                provider_dirs.push(PathBuf::from(val));
                 i += 2;
             }
             "--contracts" => {
@@ -238,13 +246,16 @@ pub fn main(arguments: Vec<String>) -> ExitCode {
     files.sort();
     files.dedup();
 
-    let mut table = match builtin_array_bounds_contracts() {
-        Ok(t) => t,
-        Err(err) => {
-            eprintln!("array-bounds: {err}");
-            return ExitCode::FAILURE;
+    let mut table = ArrayBoundsContractTable::default();
+    for dir in &provider_dirs {
+        match load_array_bounds_provider_dir(dir).and_then(|t| table.extend(t)) {
+            Ok(()) => {}
+            Err(err) => {
+                eprintln!("array-bounds: {err}");
+                return ExitCode::FAILURE;
+            }
         }
-    };
+    }
     if !contract_files.is_empty() {
         let mut extra_sources = BTreeMap::new();
         for path in &contract_files {

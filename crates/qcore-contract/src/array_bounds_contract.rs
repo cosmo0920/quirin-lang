@@ -80,6 +80,8 @@ pub enum ArrayBoundsClause {
     RetLeParam { len_param: String, len_index: usize },
     /// `quant #bounds ret_lt #LEN;` (`0 <= ret < #LEN`)
     RetLtParam { len_param: String, len_index: usize },
+    /// `quant #bounds ret_signed_le #LEN;` (`-1 <= ret <= #LEN`, e.g. POSIX `read`/`recv`)
+    RetSignedLeParam { len_param: String, len_index: usize },
     /// `quant #bounds out_le #OUT, #LEN;` (`0 <= *#OUT <= #LEN`)
     OutLeParam {
         out_param: String,
@@ -159,46 +161,94 @@ impl ArrayBoundsContractTable {
         })
     }
 
-    /// Return `(len_param_index, strict_lt)` when `function` declares
-    /// `ret_lt #LEN` (`strict_lt = true`) or `ret_le #LEN` (`strict_lt = false`).
+    /// Return `(len_param_index, strict_lt, may_be_neg_one)` when `function`
+    /// declares `ret_lt #LEN`, `ret_le #LEN`, or `ret_signed_le #LEN`.
     #[must_use]
-    pub fn ret_bound_param_of(&self, function: &str) -> Option<(usize, bool)> {
+    pub fn ret_bound_param_of(&self, function: &str) -> Option<(usize, bool, bool)> {
         self.functions
             .get(function)?
             .clauses
             .iter()
             .find_map(|c| match c {
-                ArrayBoundsClause::RetLtParam { len_index, .. } => Some((*len_index, true)),
-                ArrayBoundsClause::RetLeParam { len_index, .. } => Some((*len_index, false)),
+                ArrayBoundsClause::RetLtParam { len_index, .. } => Some((*len_index, true, false)),
+                ArrayBoundsClause::RetLeParam { len_index, .. } => Some((*len_index, false, false)),
+                ArrayBoundsClause::RetSignedLeParam { len_index, .. } => {
+                    Some((*len_index, false, true))
+                }
+                _ => None,
+            })
+    }
+
+    /// Return `(out_param_index, len_param_index)` when `function` declares
+    /// `out_le #OUT, #LEN`.
+    #[must_use]
+    pub fn out_le_param_of(&self, function: &str) -> Option<(usize, usize)> {
+        self.functions
+            .get(function)?
+            .clauses
+            .iter()
+            .find_map(|c| match c {
+                ArrayBoundsClause::OutLeParam {
+                    out_index,
+                    len_index,
+                    ..
+                } => Some((*out_index, *len_index)),
                 _ => None,
             })
     }
 }
 
-/// Built-in minimal standard C bounds contracts (`strnlen`).
-/// Note: `snprintf` / `vsnprintf` are intentionally omitted because their
-/// return value can exceed `size` on truncation and must remain fail-closed
-/// `Unknown` unless explicitly guarded.
-const BUILTIN_STD_BOUNDS_QV: &str = r#"
-module contract;
-#import std.contract.bounds;
+fn collect_qv_files_recursive(
+    dir: &std::path::Path,
+    out: &mut BTreeMap<String, String>,
+) -> Result<(), String> {
+    let entries = std::fs::read_dir(dir)
+        .map_err(|err| format!("bounds-provider: failed to read `{}`: {err}", dir.display()))?;
+    for entry in entries {
+        let entry = entry.map_err(|err| format!("bounds-provider: dir entry error: {err}"))?;
+        let path = entry.path();
+        if path.is_dir() {
+            collect_qv_files_recursive(&path, out)?;
+        } else if path.extension().and_then(|e| e.to_str()) == Some("qv") {
+            let src = std::fs::read_to_string(&path).map_err(|err| {
+                format!(
+                    "bounds-provider: failed to read `{}`: {err}",
+                    path.display()
+                )
+            })?;
+            out.insert(path.display().to_string(), src);
+        }
+    }
+    Ok(())
+}
 
-extern fn strnlen(s: ptr<const, u8>, maxlen: usize) -> usize
-contract {
-    requires array_bounds_contract_v1;
-    quant #bounds {
-        extent #s >= #maxlen;
-        ret_le #maxlen;
+/// Load `quant #bounds` contracts from a provider directory (scanning
+/// `<dir>/contracts/**/*.qv` when present, or `<dir>/**/*.qv` directly).
+/// Fails closed if the directory is unreadable or contains no `.qv` files.
+pub fn load_array_bounds_provider_dir(
+    dir: &std::path::Path,
+) -> Result<ArrayBoundsContractTable, String> {
+    if !dir.is_dir() {
+        return Err(format!(
+            "bounds-provider: `{}` is not a directory",
+            dir.display()
+        ));
+    }
+    let contracts_dir = dir.join("contracts");
+    let scan_root = if contracts_dir.is_dir() {
+        contracts_dir.as_path()
+    } else {
+        dir
     };
-};
-"#;
-
-/// Load the built-in standard C array-bounds refinement contracts.
-pub fn builtin_array_bounds_contracts() -> Result<ArrayBoundsContractTable, String> {
-    load_array_bounds_contracts(&BTreeMap::from([(
-        "std/contract/bounds.qv".to_owned(),
-        BUILTIN_STD_BOUNDS_QV.to_owned(),
-    )]))
+    let mut sources = BTreeMap::new();
+    collect_qv_files_recursive(scan_root, &mut sources)?;
+    if sources.is_empty() {
+        return Err(format!(
+            "bounds-provider: no `.qv` contract files found in `{}`",
+            scan_root.display()
+        ));
+    }
+    load_array_bounds_contracts(&sources)
 }
 
 /// Parse all `quant #bounds` contracts from a map of `source_file -> source_text`.
@@ -455,6 +505,17 @@ fn parse_bounds_clause(
     }
 
     if let Some(arg) = rest
+        .strip_prefix("ret_signed_le")
+        .filter(|r| r.starts_with(char::is_whitespace))
+    {
+        let len_param = strip_hash_ident(arg)?;
+        return Ok(ArrayBoundsClause::RetSignedLeParam {
+            len_param: len_param.to_owned(),
+            len_index: param_index(len_param)?,
+        });
+    }
+
+    if let Some(arg) = rest
         .strip_prefix("out_le")
         .filter(|r| r.starts_with(char::is_whitespace))
     {
@@ -561,7 +622,10 @@ contract {
         )]))
         .unwrap();
         assert!(table.enabled_by_import);
-        assert_eq!(table.ret_bound_param_of("copy_slice"), Some((1, true)));
+        assert_eq!(
+            table.ret_bound_param_of("copy_slice"),
+            Some((1, true, false))
+        );
         assert_eq!(table.ret_range_of("clamp_byte"), Some((0, 255)));
         assert_eq!(table.functions["grow_buf"].clauses.len(), 1);
     }
