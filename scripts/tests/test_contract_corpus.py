@@ -18,6 +18,7 @@ from pathlib import Path
 import re
 import tempfile
 import unittest
+from unittest import mock
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -80,6 +81,27 @@ class CanonicalCorpus(unittest.TestCase):
                     write(locks)
                     with self.assertRaisesRegex(ValueError, re.escape(refusal["contains"])):
                         contract_corpus.lock_totals(root)
+
+    def test_a_thread_model_declaration_is_the_only_libc_exception(self):
+        model = "requires parallel_contract_v1; quant #parallel lock #m;"
+        cases = [
+            (model, True),
+            (model + " ensures normal resource_return_none();", False),
+            ("requires resource_contract_v1; quant #parallel lock #m;", False),
+            ("requires parallel_contract_v1;", False),
+        ]
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "m.qv"
+            for body, admitted in cases:
+                path.write_text("module contract;\nextern fn f(m: ptr<mut, u8>) -> i32\n"
+                                "contract { " + body + " };\n")
+                self.assertEqual(contract_corpus._thread_model_only(path),
+                                 {"f"} if admitted else set(), body)
+        root = Path(__file__).resolve().parents[2]
+        with mock.patch.object(contract_corpus, "PARALLEL_PLATFORM_CRATES", ()):
+            found = contract_corpus.libc_placement_violations(root, tracked(root))
+        self.assertEqual({path.split("/")[1] for path, _ in found},
+                         {"quirin-parallel-provider-libc", "quirin-parallel-provider-windows"})
 
     def test_libc_functions_are_declared_only_in_the_libc_crate(self):
         # Card W43-LIBC-CONTRACTS, user-directed placement rule: a libc/POSIX
