@@ -374,6 +374,7 @@ impl Fixture {
                 parallel_races: false,
                 parallel_fail_on_severity: qcore_c_gateway::parallel_race::UnsafeSeverity::Low,
                 array_bounds: false,
+                bounds_providers: &[],
             },
             options.as_ref(),
         )

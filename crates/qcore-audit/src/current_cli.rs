@@ -142,6 +142,9 @@ struct CurrentConfig {
     /// Enable the `c.array.refinement.v1` array-bounds refinement audit pass.
     #[serde(default)]
     array_bounds: Option<bool>,
+    /// External `quirin-bounds-provider-*` directories to load for array-bounds auditing.
+    #[serde(default)]
+    bounds_providers: Option<Vec<PathBuf>>,
     /// Named only to be refused with a reason: this route admits no process
     /// package or source-contract evidence.
     #[serde(default)]
@@ -177,6 +180,7 @@ struct Settings {
     parallel_races: Option<bool>,
     fail_on_severity: Option<qcore_c_gateway::parallel_race::UnsafeSeverity>,
     array_bounds: Option<bool>,
+    bounds_providers: Vec<PathBuf>,
     verbose: bool,
 }
 
@@ -262,6 +266,12 @@ fn parse_command_line(
                 }
                 settings.array_bounds = Some(true);
                 takes_value = false;
+            }
+            "--bounds-provider" => {
+                let raw = value.ok_or("--bounds-provider requires a directory")?;
+                settings
+                    .bounds_providers
+                    .push(anchor(cwd, PathBuf::from(raw)));
             }
             "--fail-on-severity" => {
                 if settings.fail_on_severity.is_some() {
@@ -424,6 +434,12 @@ fn read_config(path: &Path) -> Result<(Settings, Vec<u8>), String> {
                 .map(qcore_c_gateway::parallel_race::UnsafeSeverity::parse_cli)
                 .transpose()?,
             array_bounds: config.array_bounds,
+            bounds_providers: config
+                .bounds_providers
+                .unwrap_or_default()
+                .into_iter()
+                .map(|p| anchor(base, p))
+                .collect(),
             verbose: false,
         },
         bytes,
@@ -818,6 +834,8 @@ fn run(arguments: &[String]) -> Result<bool, String> {
         configuration.array_bounds,
     )?
     .unwrap_or(false);
+    let mut bounds_providers = configuration.bounds_providers;
+    bounds_providers.extend(command_line.bounds_providers);
     if checkpoints.is_some() && function_linker_dir.is_some() {
         return Err(
             "--checkpoint-dir and --function-linker are exclusive execution modes; give one".into(),
@@ -845,6 +863,7 @@ fn run(arguments: &[String]) -> Result<bool, String> {
             parallel_races,
             parallel_fail_on_severity,
             array_bounds,
+            bounds_providers: &bounds_providers,
         },
         checkpoints.as_ref(),
         function_linker_dir.as_deref(),

@@ -258,6 +258,7 @@ struct Options {
     parallel_races: bool,
     fail_on_severity: Option<qcore_c_gateway::parallel_race::UnsafeSeverity>,
     array_bounds: bool,
+    bounds_providers: Vec<String>,
 }
 
 impl Options {
@@ -373,6 +374,19 @@ fn parse(arguments: &[String]) -> Result<(Step, Options), String> {
             index += 1;
             continue;
         }
+        if flag == "--bounds-provider" {
+            if step != Step::All {
+                return Err(format!(
+                    "--bounds-provider applies to `prepare --run`\n{USAGE}"
+                ));
+            }
+            let dir = arguments
+                .get(index + 1)
+                .ok_or("--bounds-provider requires a directory")?;
+            options.bounds_providers.push(dir.clone());
+            index += 2;
+            continue;
+        }
         if flag == "--fail-on-severity" {
             if step != Step::All {
                 return Err(format!(
@@ -482,6 +496,9 @@ fn parse(arguments: &[String]) -> Result<(Step, Options), String> {
     }
     if options.array_bounds && !options.run {
         return Err("--array-bounds controls the chained audit; it needs --run".into());
+    }
+    if !options.bounds_providers.is_empty() && !options.run {
+        return Err("--bounds-provider controls the chained audit; it needs --run".into());
     }
     if let Some(preset) = options.preset
         && !options.run
@@ -1644,6 +1661,9 @@ fn chained_current_arguments(
     }
     if options.array_bounds && !options.forwarded.iter().any(|arg| arg == "--array-bounds") {
         current.push("--array-bounds".into());
+    }
+    for dir in &options.bounds_providers {
+        current.extend(["--bounds-provider".into(), dir.clone()]);
     }
     if let Some(level) = options.fail_on_severity
         && !options
