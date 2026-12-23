@@ -149,4 +149,141 @@ theorem entry_control_vectors_hold :
 
 theorem entry_control_vectors_count : entryControlVectors.length = 8 := by decide
 
+def conditionalControlVectors : List (Position × Verdict) :=
+  [ (.alone, .discharged)
+  , (.leftOfGuard, .discharged)
+  , (.afterComma, .discharged)
+  , (.argument, .discharged)
+  , (.rightOfAnd, .notDischarged)
+  , (.rightOfOr, .notDischarged)
+  , (.thenArm, .notDischarged)
+  , (.elseArm, .notDischarged)
+  , (.commaInArm, .notDischarged)
+  , (.unevaluated, .notDischarged)
+  , (.macroArgument, .notDischarged)
+  , (.macroGuard, .notDischarged)
+  , (.statementExpression, .notDischarged)
+  ]
+
+theorem conditional_control_vectors_hold :
+    conditionalControlVectors.all (fun (a0, expected) => conditionalControl a0 == expected) = true := by
+  decide
+
+theorem conditional_control_vectors_count : conditionalControlVectors.length = 13 := by decide
+
+def valueControlVectors : List (Declared × Nat × Verdict) :=
+  [ (.char, 0, .discharged)
+  , (.char, 1, .discharged)
+  , (.char, 2, .discharged)
+  , (.char, 127, .discharged)
+  , (.char, 128, .notDischarged)
+  , (.char, 256, .notDischarged)
+  , (.char, 32767, .notDischarged)
+  , (.char, 32768, .notDischarged)
+  , (.char, 65536, .notDischarged)
+  , (.char, 2147483647, .notDischarged)
+  , (.char, 2147483648, .notDischarged)
+  , (.short, 0, .discharged)
+  , (.short, 1, .discharged)
+  , (.short, 2, .discharged)
+  , (.short, 127, .discharged)
+  , (.short, 128, .discharged)
+  , (.short, 256, .discharged)
+  , (.short, 32767, .discharged)
+  , (.short, 32768, .notDischarged)
+  , (.short, 65536, .notDischarged)
+  , (.short, 2147483647, .notDischarged)
+  , (.short, 2147483648, .notDischarged)
+  , (.unsignedShort, 0, .discharged)
+  , (.unsignedShort, 1, .discharged)
+  , (.unsignedShort, 2, .discharged)
+  , (.unsignedShort, 127, .discharged)
+  , (.unsignedShort, 128, .discharged)
+  , (.unsignedShort, 256, .discharged)
+  , (.unsignedShort, 32767, .discharged)
+  , (.unsignedShort, 32768, .notDischarged)
+  , (.unsignedShort, 65536, .notDischarged)
+  , (.unsignedShort, 2147483647, .notDischarged)
+  , (.unsignedShort, 2147483648, .notDischarged)
+  , (.int, 0, .discharged)
+  , (.int, 1, .discharged)
+  , (.int, 2, .discharged)
+  , (.int, 127, .discharged)
+  , (.int, 128, .discharged)
+  , (.int, 256, .discharged)
+  , (.int, 32767, .discharged)
+  , (.int, 32768, .discharged)
+  , (.int, 65536, .discharged)
+  , (.int, 2147483647, .discharged)
+  , (.int, 2147483648, .notDischarged)
+  , (.unsigned, 0, .discharged)
+  , (.unsigned, 1, .discharged)
+  , (.unsigned, 2, .discharged)
+  , (.unsigned, 127, .discharged)
+  , (.unsigned, 128, .discharged)
+  , (.unsigned, 256, .discharged)
+  , (.unsigned, 32767, .discharged)
+  , (.unsigned, 32768, .discharged)
+  , (.unsigned, 65536, .discharged)
+  , (.unsigned, 2147483647, .discharged)
+  , (.unsigned, 2147483648, .notDischarged)
+  , (.bool, 0, .discharged)
+  , (.bool, 1, .discharged)
+  , (.bool, 2, .notDischarged)
+  , (.bool, 127, .notDischarged)
+  , (.bool, 128, .notDischarged)
+  , (.bool, 256, .notDischarged)
+  , (.bool, 32767, .notDischarged)
+  , (.bool, 32768, .notDischarged)
+  , (.bool, 65536, .notDischarged)
+  , (.bool, 2147483647, .notDischarged)
+  , (.bool, 2147483648, .notDischarged)
+  , (.other, 0, .discharged)
+  , (.other, 1, .discharged)
+  , (.other, 2, .notDischarged)
+  , (.other, 127, .notDischarged)
+  , (.other, 128, .notDischarged)
+  , (.other, 256, .notDischarged)
+  , (.other, 32767, .notDischarged)
+  , (.other, 32768, .notDischarged)
+  , (.other, 65536, .notDischarged)
+  , (.other, 2147483647, .notDischarged)
+  , (.other, 2147483648, .notDischarged)
+  ]
+
+theorem value_control_vectors_hold :
+    valueControlVectors.all (fun (a0, a1, expected) => valueControl a0 a1 == expected) = true := by
+  decide
+
+theorem value_control_vectors_count : valueControlVectors.length = 77 := by decide
+
+def lastUseControlVectors : List (Starts × Bool × Bool × Verdict) :=
+  [ (.once, false, false, .discharged)
+  , (.once, false, true, .notDischarged)
+  , (.once, true, false, .notDischarged)
+  , (.once, true, true, .notDischarged)
+  , (.twice, false, false, .notDischarged)
+  , (.twice, false, true, .notDischarged)
+  , (.twice, true, false, .notDischarged)
+  , (.twice, true, true, .notDischarged)
+  , (.loop, false, false, .notDischarged)
+  , (.loop, false, true, .notDischarged)
+  , (.loop, true, false, .notDischarged)
+  , (.loop, true, true, .notDischarged)
+  , (.calledTwice, false, false, .notDischarged)
+  , (.calledTwice, false, true, .notDischarged)
+  , (.calledTwice, true, false, .notDischarged)
+  , (.calledTwice, true, true, .notDischarged)
+  , (.arms, false, false, .notDischarged)
+  , (.arms, false, true, .notDischarged)
+  , (.arms, true, false, .notDischarged)
+  , (.arms, true, true, .notDischarged)
+  ]
+
+theorem last_use_control_vectors_hold :
+    lastUseControlVectors.all (fun (a0, a1, a2, expected) => lastUseControl a0 a1 a2 == expected) = true := by
+  decide
+
+theorem last_use_control_vectors_count : lastUseControlVectors.length = 20 := by decide
+
 end QCore.Vectors.CondvarJoinVectors

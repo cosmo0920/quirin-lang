@@ -88,9 +88,12 @@ use crate::thread_entry_census::{CensusFile, CensusReading, HopTables};
 
 mod confined;
 mod declared_roles;
+mod evaluated;
+mod last_use;
 mod lifecycle;
 mod stop_paths;
 mod unseen;
+mod values;
 
 pub use confined::ThreadReach;
 pub use declared_roles::{BINDING_VECTORS, RoleRefusal, ThreadSyncRoles};
@@ -234,6 +237,9 @@ pub enum ReadLoopBody {
 /// A fact a condition establishes: the key is truthy (`true`) or zero.
 pub type Fact = (String, bool);
 
+/// A fact and a mutex that was held where it was observed.
+pub type ObservedFact = (Fact, String);
+
 /// The loop around a wait.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReadPredicateLoop {
@@ -283,9 +289,9 @@ pub struct ReadLifecycle {
     /// The object is fresh: a local struct, or a local assigned from an
     /// allocator, that no call has received and no spawn has followed.
     pub fresh: bool,
-    /// Facts observed under some mutex before the site on every path, not
-    /// cleared by a later unlock.
-    pub observed_ever: BTreeSet<Fact>,
+    /// Facts observed before the site on every path, each with a mutex held
+    /// there; a later unlock clears none.
+    pub observed_ever: BTreeSet<ObservedFact>,
 }
 
 /// One access of a field-keyed object.
@@ -297,7 +303,7 @@ pub struct ReadAccess {
     pub held_unknown: bool,
     /// Facts observed under each held mutex since it was acquired.
     pub observed: BTreeMap<String, BTreeSet<Fact>>,
-    pub observed_ever: BTreeSet<Fact>,
+    pub observed_ever: BTreeSet<ObservedFact>,
     /// The access is in a wait loop's own condition.
     pub in_wait_condition: bool,
     /// The access is in the fresh phase of its base (see [`ReadLifecycle`]).
@@ -452,6 +458,10 @@ pub struct SyncReading {
     /// The same for every spawned entry (by plain name), in any function of
     /// that name and in those it calls by name.
     pub unseen_descendants: BTreeMap<String, String>,
+    /// Card CONDVAR-REMAINING-GAPS: per spawned entry (census name), whether
+    /// at most one thread of it is started. Empty where no condvar has a
+    /// derived single signal.
+    pub entry_starts: BTreeMap<String, Result<(), String>>,
 }
 
 // ---------------------------------------------------------------- scanning
@@ -1110,7 +1120,7 @@ struct LockState {
     must: BTreeSet<String>,
     may: BTreeSet<String>,
     observed: BTreeMap<String, BTreeSet<Fact>>,
-    observed_ever: BTreeSet<Fact>,
+    observed_ever: BTreeSet<ObservedFact>,
     unknown_lock: bool,
     /// Fresh local bases (no call has received them, no spawn since).
     fresh: BTreeSet<String>,
@@ -1150,6 +1160,7 @@ struct Flow {
 
 struct C4<'a> {
     tokens: &'a [Token],
+    macros: &'a BTreeMap<String, unseen::MacroReading>,
     types: BTreeMap<String, String>,
     tables: &'a SyncTables,
     path: &'a str,
@@ -1235,9 +1246,13 @@ impl C4<'_> {
             };
             self.record(index, text, ReadSite::Access(access));
         }
+        let skippable = evaluated::may_be_skipped(tokens, range, &calls, self.macros);
         for (name_index, open, close) in calls {
             let name = tokens[name_index].text.clone();
             let args = arguments(tokens, open, close);
+            // Card CONDVAR-REMAINING-GAPS: a lock the expression may not take
+            // is not held, and one it may not release may be.
+            let sure = !skippable.contains(&name_index);
             let key = |n: usize| {
                 args.get(n)
                     .and_then(|r| object_key(tokens, *r, &self.types))
@@ -1247,7 +1262,9 @@ impl C4<'_> {
                 let key = key(0);
                 match &key {
                     Some(key) => {
-                        state.must.insert(key.clone());
+                        if sure {
+                            state.must.insert(key.clone());
+                        }
                         state.may.insert(key.clone());
                         state.observed.insert(key.clone(), BTreeSet::new());
                     }
@@ -1257,7 +1274,9 @@ impl C4<'_> {
                 match key(0) {
                     Some(key) => {
                         state.must.remove(&key);
-                        state.may.remove(&key);
+                        if sure {
+                            state.may.remove(&key);
+                        }
                         state.observed.remove(&key);
                     }
                     None => state.unknown_lock = true,
@@ -1316,9 +1335,11 @@ impl C4<'_> {
                 // Any other call may publish what it receives. A thread start
                 // alone does not: no other thread can reach an object whose
                 // address has not escaped.
-                for range in &args {
-                    if let Some(root) = root_name(tokens, *range) {
-                        state.fresh.remove(&root);
+                // Card CONDVAR-REMAINING-GAPS: it receives whatever its
+                // arguments name, behind a cast or a choice too.
+                for index in open + 1..close {
+                    if !matches!(tokens[index - 1].text.as_str(), "." | "->") {
+                        state.fresh.remove(&tokens[index].text);
                     }
                 }
             }
@@ -1328,6 +1349,7 @@ impl C4<'_> {
         if let [name, "=", call, "(", ..] = words.as_slice()
             && self.types.contains_key(*name)
             && self.tables.allocators.contains(call)
+            && matching(tokens, range.0 + 3, "(", ")") == Some(range.1 - 1)
         {
             state.fresh.insert((*name).to_owned());
         }
@@ -1430,10 +1452,12 @@ impl C4<'_> {
                             .entry(mutex.clone())
                             .or_default()
                             .insert((key.clone(), !truthy));
-                    }
-                    if !current.must.is_empty() {
-                        then_state.observed_ever.insert((key.clone(), truthy));
-                        else_state.observed_ever.insert((key, !truthy));
+                        then_state
+                            .observed_ever
+                            .insert(((key.clone(), truthy), mutex.clone()));
+                        else_state
+                            .observed_ever
+                            .insert(((key.clone(), !truthy), mutex.clone()));
                     }
                 }
                 let a = self.statement(then, Some(then_state));
@@ -1648,7 +1672,7 @@ impl C4<'_> {
                 .entry(mutex.clone())
                 .or_default()
                 .insert(fact.clone());
-            state.observed_ever.insert(fact.clone());
+            state.observed_ever.insert((fact.clone(), mutex.clone()));
         }
         Flow {
             normal: join_state(exit, flow.breaks),
@@ -1696,6 +1720,20 @@ fn sections(
     types: &BTreeMap<String, String>,
     tables: &SyncTables,
 ) -> BTreeMap<String, Vec<ReadSectionEvent>> {
+    section_ranges(tokens, body, signal, types, tables)
+        .into_iter()
+        .map(|(mutex, range)| (mutex, section_events(tokens, range, types, tables)))
+        .collect()
+}
+
+/// Each section's `lock(M)` and `unlock(M)` tokens.
+fn section_ranges(
+    tokens: &[Token],
+    body: (usize, usize),
+    signal: usize,
+    types: &BTreeMap<String, String>,
+    tables: &SyncTables,
+) -> BTreeMap<String, (usize, usize)> {
     let mut out = BTreeMap::new();
     let calls = calls_in(tokens, body.0, body.1);
     let key_of = |open: usize, close: usize| {
@@ -1726,37 +1764,46 @@ fn sections(
         }) {
             continue;
         }
-        let mut events = Vec::new();
-        for index in lock_index..unlock_index {
-            let text = tokens[index].text.as_str();
-            if text == tables.roles.signal && tokens.get(index + 1).is_some_and(|t| t.text == "(") {
-                events.push(ReadSectionEvent::Signal);
-                continue;
-            }
-            if let Some(ty) = types.get(text)
-                && tokens
-                    .get(index + 1)
-                    .is_some_and(|t| matches!(t.text.as_str(), "." | "->"))
-                && (index == 0 || !matches!(tokens[index - 1].text.as_str(), "." | "->" | "&"))
-                && let Some(field) = tokens.get(index + 2)
-            {
-                let mut after = index + 3;
-                while tokens.get(after).is_some_and(|t| t.text == "[") {
-                    after = matching(tokens, after, "[", "]").map_or(after + 1, |c| c + 1);
-                }
-                if tokens.get(after).is_some_and(|t| {
-                    matches!(
-                        t.text.as_str(),
-                        "=" | "+=" | "-=" | "|=" | "&=" | "++" | "--"
-                    )
-                }) {
-                    events.push(ReadSectionEvent::Write(format!("{ty}.{}", field.text)));
-                }
-            }
-        }
-        out.insert(mutex, events);
+        out.insert(mutex, (lock_index, unlock_index));
     }
     out
+}
+
+fn section_events(
+    tokens: &[Token],
+    (lock_index, unlock_index): (usize, usize),
+    types: &BTreeMap<String, String>,
+    tables: &SyncTables,
+) -> Vec<ReadSectionEvent> {
+    let mut events = Vec::new();
+    for index in lock_index..unlock_index {
+        let text = tokens[index].text.as_str();
+        if text == tables.roles.signal && tokens.get(index + 1).is_some_and(|t| t.text == "(") {
+            events.push(ReadSectionEvent::Signal);
+            continue;
+        }
+        if let Some(ty) = types.get(text)
+            && tokens
+                .get(index + 1)
+                .is_some_and(|t| matches!(t.text.as_str(), "." | "->"))
+            && (index == 0 || !matches!(tokens[index - 1].text.as_str(), "." | "->" | "&"))
+            && let Some(field) = tokens.get(index + 2)
+        {
+            let mut after = index + 3;
+            while tokens.get(after).is_some_and(|t| t.text == "[") {
+                after = matching(tokens, after, "[", "]").map_or(after + 1, |c| c + 1);
+            }
+            if tokens.get(after).is_some_and(|t| {
+                matches!(
+                    t.text.as_str(),
+                    "=" | "+=" | "-=" | "|=" | "&=" | "++" | "--"
+                )
+            }) {
+                events.push(ReadSectionEvent::Write(format!("{ty}.{}", field.text)));
+            }
+        }
+    }
+    events
 }
 
 // ------------------------------------------------------------- C5 paths
@@ -1976,7 +2023,7 @@ struct C5<'a> {
     /// definition the locals whose value a path may remember.
     unseen: &'a unseen::Unseen<'a>,
     shared_entries: &'a BTreeMap<String, String>,
-    tracked: &'a BTreeMap<usize, BTreeSet<String>>,
+    tracked: &'a BTreeMap<usize, BTreeMap<String, values::Holds>>,
     /// The struct types of the running frame's names.
     types: BTreeMap<String, String>,
     stack: Vec<usize>,
@@ -2387,8 +2434,11 @@ impl C5<'_> {
             }
             g
         };
+        // Card CONDVAR-REMAINING-GAPS: the caller gets the value the result
+        // type holds.
+        let holds = values::result(&self.scans[def.file], def, &self.unseen.macros);
         for (g, value, site) in flow.returns {
-            out.insert((note(g, &site), value));
+            out.insert((note(g, &site), value.and_then(|value| holds.keep(value))));
         }
         let close = self.site(definition, self.definitions[definition].body.1);
         for (g, _) in flow.normal {
@@ -2783,12 +2833,15 @@ impl C5<'_> {
         // `NAME`, `NAME == INT`, `NAME != INT`.
         let parsed: Option<(&str, bool, i64)> = match words.as_slice() {
             [name] if is_identifier(name) => Some((name, false, 0)),
-            [name, "==", value] => value.parse().ok().map(|v| (*name, true, v)),
-            [name, "==", "-", value] => value.parse::<i64>().ok().map(|v| (*name, true, -v)),
-            [name, "!=", value] => value.parse().ok().map(|v| (*name, false, v)),
-            [name, "!=", "-", value] => value.parse::<i64>().ok().map(|v| (*name, false, -v)),
+            [name, operator @ ("==" | "!="), value @ ..] => {
+                values::signed_literal(value).map(|value| (*name, *operator == "==", value))
+            }
             _ => None,
         };
+        // `! NAME == INT` compares the negation: only with zero does it say
+        // what `! (NAME == INT)` does.
+        let bare_not = inner.0 > cond.0 && tokens[inner.0 - 1].text == "!" && words.len() > 1;
+        let parsed = parsed.filter(|(_, _, value)| !bare_not || *value == 0);
         let both = || {
             (
                 BTreeSet::from([(global.clone(), env.clone())]),
@@ -2860,13 +2913,8 @@ impl C5<'_> {
     fn value_of(&self, definition: usize, range: (usize, usize), env: &Env) -> Option<Val> {
         let tokens = &self.scans[self.definitions[definition].file].tokens;
         match texts(tokens, range).as_slice() {
-            [value] => value
-                .parse()
-                .ok()
-                .map(Val::Const)
-                .or_else(|| env.get(*value).cloned()),
-            ["-", value] => value.parse::<i64>().ok().map(|v| Val::Const(-v)),
-            _ => None,
+            [name] if is_identifier(name) => env.get(*name).cloned(),
+            words => values::signed_literal(words).map(Val::Const),
         }
     }
 
@@ -2893,7 +2941,7 @@ impl C5<'_> {
         // follow gets one. The value of a call is the expression's only where
         // the expression is that one call.
         let tracked = self.tracked.get(&definition);
-        let is_tracked = |name: &str| tracked.is_some_and(|names| names.contains(name));
+        let is_tracked = |name: &str| tracked.is_some_and(|names| names.contains_key(name));
         let value_start = range.0 + if assigned.is_some() { 2 } else { 0 };
         let is_one_call = matches!(calls.as_slice(),
             [(name, _, close)] if *name == value_start && close + 1 == range.1);
@@ -2913,10 +2961,18 @@ impl C5<'_> {
                 || name == self.tables.mutex_destroy
                 || self.tables.releases.contains(&name)
         };
+        // Card CONDVAR-REMAINING-GAPS: a call the expression may not make is
+        // read both ways (`QCore.CondvarJoin.readings`).
+        let skippable = evaluated::may_be_skipped(tokens, range, &calls, &self.unseen.macros);
         for (name_index, open, close) in calls {
             let name = tokens[name_index].text.clone();
             let args = arguments(tokens, open, close);
             let site = self.site(definition, name_index);
+            let not_made = if skippable.contains(&name_index) {
+                current.clone()
+            } else {
+                Vec::new()
+            };
             // Card W47-FLB-LIB-LIFECYCLE: a declared lifecycle call records
             // its context's history before it; a stop or destroy is appended
             // now (a destroy's release sees it), a start once its value is
@@ -2952,7 +3008,9 @@ impl C5<'_> {
                 .find_map(|callee| self.unseen.closure.get(callee).cloned());
             let mut next: Vec<(PState, Option<Val>)> = Vec::new();
             for ((mut global, mut env), _) in current {
-                if self.tables.exits.contains(&name.as_str()) {
+                if self.tables.exits.contains(&name.as_str())
+                    && !self.unseen.macros.contains_key(&name)
+                {
                     continue; // The path ends.
                 }
                 global.open_for(unentered.as_ref());
@@ -3142,7 +3200,8 @@ impl C5<'_> {
             }
             // Distinct states only, capped whether or not lifecycle roles are
             // tracked: a histories-carrying set has no bound of its own.
-            let mut distinct: BTreeSet<(PState, Option<Val>)> = next.into_iter().collect();
+            let mut distinct: BTreeSet<(PState, Option<Val>)> =
+                next.into_iter().chain(not_made).collect();
             if distinct.len() > self.budgets.paths {
                 self.states_dropped += distinct.len() - self.budgets.paths;
                 distinct = distinct
@@ -3179,13 +3238,10 @@ impl C5<'_> {
                 {
                     Some(Val::ThreadId(set.clone()))
                 } else {
-                    match rest {
-                        [v] => v.parse().ok().map(Val::Const),
-                        ["-", v] => v.parse::<i64>().ok().map(|v| Val::Const(-v)),
-                        _ => None,
-                    }
+                    values::signed_literal(rest).map(Val::Const)
                 };
-                match assigned_value.filter(|_| is_tracked(name)) {
+                let holds = tracked.and_then(|names| names.get(name));
+                match assigned_value.and_then(|value| holds?.keep(value)) {
                     Some(v) => {
                         env.insert(name.clone(), v);
                     }
@@ -3501,7 +3557,7 @@ pub fn read_program_budgeted(
         .iter()
         .filter_map(|(_, entry)| by_census.get(&census.functions[*entry]).copied())
         .collect();
-    let tracked: BTreeMap<usize, BTreeSet<String>> = relevant
+    let tracked: BTreeMap<usize, BTreeMap<String, values::Holds>> = relevant
         .union(&entry_definitions)
         .map(|id| {
             let definition = &definitions[*id];
@@ -3532,6 +3588,7 @@ pub fn read_program_budgeted(
             let types = struct_types(&scan.tokens, definition);
             let mut c4 = C4 {
                 tokens: &scan.tokens,
+                macros: &unseen.macros,
                 types: types.clone(),
                 tables,
                 path: &scan.path,
@@ -3880,6 +3937,15 @@ pub fn read_program_budgeted(
             }
         }
     }
+    let last_use = last_use::LastUse::new(
+        &scans,
+        &definitions,
+        &types,
+        &unseen,
+        tables,
+        &census,
+        &by_census,
+    );
     let signal_once = at_most_once(
         &sites,
         &census,
@@ -3888,7 +3954,20 @@ pub fn read_program_budgeted(
         &trees,
         &by_census,
         tables,
+        &last_use,
     );
+    // Card CONDVAR-REMAINING-GAPS: only a derived last signal asks.
+    let mut entry_starts = BTreeMap::new();
+    if signal_once.iter().any(|once| once.derived.is_ok()) {
+        for (_, entry) in &census.spawns {
+            let label = &census.functions[*entry];
+            if let Some(id) = by_census.get(label) {
+                entry_starts
+                    .entry(label.clone())
+                    .or_insert_with(|| last_use.started_once(*id));
+            }
+        }
+    }
     let defined_in = definitions
         .iter()
         .map(|d| (d.census.clone(), scans[d.file].path.clone()))
@@ -3929,6 +4008,7 @@ pub fn read_program_budgeted(
         unnamed_spawns,
         unseen_starts,
         unseen_descendants,
+        entry_starts,
     }
 }
 
@@ -3938,6 +4018,12 @@ pub fn read_program_budgeted(
 /// every call of `S` is in one function `G`, a spawn entry the census never
 /// calls directly; no call of `S` in `G` is in a loop, and every one but the
 /// textually last is followed at once by `return`.
+///
+/// Card CONDVAR-REMAINING-GAPS: and that this signal is over once the
+/// predicate is observed: `S` is no spawn's entry, at most one thread of `G`
+/// is started, and each predicate a wait loop's exit establishes holds only
+/// after the critical section of the loop's mutex that signals.
+#[allow(clippy::too_many_arguments)]
 fn at_most_once(
     sites: &[SyncSite],
     census: &CensusReading,
@@ -3946,6 +4032,7 @@ fn at_most_once(
     trees: &BTreeMap<usize, Result<Vec<Stmt>, String>>,
     by_census: &BTreeMap<String, usize>,
     tables: &SyncTables,
+    last_use: &last_use::LastUse<'_>,
 ) -> Vec<SignalOnce> {
     let mut by_condvar: BTreeMap<String, Vec<&SyncSite>> = BTreeMap::new();
     // Card CONDVAR-RETAINER-PATHS: a signal whose condvar has no key may be
@@ -3959,7 +4046,17 @@ fn at_most_once(
             }
         }
     }
-    let _ = tables;
+    // What the exits of each condvar's wait loops establish, by mutex.
+    let mut predicates: BTreeMap<&str, BTreeSet<(&str, &Fact)>> = BTreeMap::new();
+    for site in sites {
+        if let ReadSite::Wait(wait) = &site.site
+            && let (Some(condvar), Some(mutex), Some(found)) =
+                (&wait.condvar, &wait.mutex, &wait.predicate_loop)
+            && let Some(fact) = &found.exit_fact
+        {
+            predicates.entry(condvar).or_default().insert((mutex, fact));
+        }
+    }
     let mut out = Vec::new();
     for (condvar, signals) in by_condvar {
         let derived = (|| {
@@ -4082,6 +4179,41 @@ fn at_most_once(
                     return Err(format!(
                         "`{caller_name}` can call `{signaller}` twice on a path"
                     ));
+                }
+            }
+            if census
+                .spawns
+                .iter()
+                .any(|(_, entry)| census.functions[*entry] == **signaller)
+            {
+                return Err(format!("`{signaller}` is also a thread's entry"));
+            }
+            last_use.started_once(definition)?;
+            let Some(&body) = by_census.get(signaller) else {
+                return Err(format!("`{signaller}` is not read"));
+            };
+            let tokens = &scans[definitions[body].file].tokens;
+            let types = struct_types(tokens, &definitions[body]);
+            let range = definitions[body].body;
+            let ReadSite::Signal(signal) = &signals[0].site else {
+                return Err("the signal is not read".to_owned());
+            };
+            let at = (range.0..range.1).find(|index| {
+                tokens[*index].line == signals[0].line && tokens[*index].text == signals[0].callee
+            });
+            let sections = at.map_or_else(BTreeMap::new, |at| {
+                section_ranges(tokens, range, at, &types, tables)
+            });
+            for (mutex, fact) in predicates.get(condvar.as_str()).into_iter().flatten() {
+                match sections.get(*mutex) {
+                    Some(section) if signal.held.contains(*mutex) => {
+                        last_use.predicate_follows_the_signal((fact, body), *section)?;
+                    }
+                    _ => {
+                        return Err(format!(
+                            "`{signaller}` does not signal in a critical section of `{mutex}`"
+                        ));
+                    }
                 }
             }
             Ok(caller_name.clone())

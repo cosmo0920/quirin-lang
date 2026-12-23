@@ -44,11 +44,11 @@ use qcore_c_gateway::condvar_census::{
 use qcore_c_gateway::thread_entry_census::{CensusFile, HopTables};
 use qcore_core::condvar_join::{
     Absence, DescendantEvidence, DescendantJoin, Held, JoinEvidence, JoinExclusions, KeptRefusal,
-    LiveThread, LoopBody, NullBranchEvidence, Pairing, Phase, PredicateLoop, PublishSite,
+    LastUse, LiveThread, LoopBody, NullBranchEvidence, Pairing, Phase, PredicateLoop, PublishSite,
     ReadLicence, ReleaseSite, SectionEvent, SignalSite, SyncVerdict, ThreadReach, WaitSite,
-    cannot_use_released_storage, join_succeeds, null_branch_excluded, publication_verdict,
-    quiescence_verdict, read_verdict, release_premises, release_verdict, signal_verdict,
-    wait_verdict,
+    cannot_use_released_storage, join_succeeds, last_use_derived, null_branch_excluded,
+    publication_verdict, quiescence_verdict, read_verdict, release_premises, release_verdict,
+    signal_verdict, wait_verdict,
 };
 use qcore_core::loop_owner::{Derived, ThreadProgram, derive};
 
@@ -710,17 +710,33 @@ pub fn census_budgeted(
                     }
                     (Some(_), None) if lifecycle.fresh => Phase::BeforePublication,
                     (Some(condvar), None) => {
+                        // Card CONDVAR-REMAINING-GAPS: observed under the mutex
+                        // the signalling section holds.
                         let exit_facts = predicates.get(condvar).map(|p| &p.1);
-                        let observed = exit_facts.is_some_and(|facts| {
-                            !facts.is_empty()
-                                && facts.iter().all(|f| lifecycle.observed_ever.contains(f))
+                        let observed = pairing.mutex(condvar).is_some_and(|mutex| {
+                            exit_facts.is_some_and(|facts| {
+                                !facts.is_empty()
+                                    && facts.iter().all(|fact| {
+                                        lifecycle
+                                            .observed_ever
+                                            .contains(&(fact.clone(), mutex.clone()))
+                                    })
+                            })
                         });
                         let single = once.get(condvar.as_str()).is_some_and(|d| d.is_ok());
-                        if observed && single {
-                            // Card CONDVAR-THREAD-GAPS: the single signal is
-                            // the last use only by the threads that are seen.
-                            unseen_thread(&site.function, &reading, &derived)
-                                .map_or(Phase::AfterLastSignal, Phase::Unknown)
+                        let last = (observed && single)
+                            .then(|| last_use(site, condvar, &reading, &derived));
+                        // Card CONDVAR-THREAD-GAPS: the single signal is the
+                        // last use only by the threads that are seen.
+                        let unseen = last
+                            .as_ref()
+                            .and_then(|_| unseen_thread(&site.function, &reading, &derived));
+                        if let Some(why) = unseen {
+                            Phase::Unknown(why)
+                        } else if let Some(last) =
+                            last.clone().filter(|last| last_use_derived(last).is_ok())
+                        {
+                            Phase::AfterLastSignal(last)
                         } else if let Some(found) =
                             releases_by_site.get(&(site.file.clone(), site.line))
                         {
@@ -738,6 +754,8 @@ pub fn census_budgeted(
                                 .unresolved
                                 .extend(unread_paths_to(site, found, &reading, &program, &derived));
                             Phase::AfterJoin(merged)
+                        } else if let Some(last) = last {
+                            Phase::AfterLastSignal(last)
                         } else if observed {
                             Phase::Unknown(format!(
                                 "no single-signal derivation for `{condvar}`: {}",
@@ -769,6 +787,7 @@ pub fn census_budgeted(
                     &signallers,
                     &once,
                     &reading,
+                    &derived,
                 ) else {
                     continue;
                 };
@@ -929,6 +948,83 @@ fn unseen_thread(function: &str, reading: &SyncReading, derived: &[Derived]) -> 
         .iter()
         .find(|(name, _)| !destroyer_runs || runs(name))
         .map(|(_, why)| why.clone())
+}
+
+/// Who may use `condvar` beside the thread that runs `site`, once its one
+/// signal is over (card CONDVAR-REMAINING-GAPS). A use is a wait, an `init` or
+/// a `destroy` of the condvar, or of one whose key is not read; an `init` of a
+/// fresh object is of another one. A function the derivation reaches on no
+/// thread never runs in this program; where nothing says `site`'s own function
+/// runs, only its own uses are left out.
+fn last_use(site: &SyncSite, condvar: &str, reading: &SyncReading, derived: &[Derived]) -> LastUse {
+    let threads = |function: &str| -> Result<BTreeSet<&str>, String> {
+        let id = reading
+            .census
+            .index(function)
+            .ok_or_else(|| format!("`{function}` is not in the inventory"))?;
+        match derived[id].unresolved.iter().next() {
+            Some(why) => Err(format!("some path to `{function}` is not derived: {why}")),
+            None => Ok(derived[id]
+                .contexts
+                .iter()
+                .map(|context| context.thread.as_str())
+                .collect()),
+        }
+    };
+    // Every test root runs in a process of its own.
+    let is_root = |thread: &str| reading.census.roots.iter().any(|(_, root)| root == thread);
+    let own = threads(&site.function);
+    let one_thread = own.clone().and_then(|own| {
+        let mut spawned = own.iter().filter(|thread| !is_root(thread));
+        match (spawned.next(), own.len()) {
+            (None, _) => Ok(()),
+            (Some(entry), 1) => reading
+                .entry_starts
+                .get(*entry)
+                .cloned()
+                .unwrap_or_else(|| Err(format!("how often `{entry}` is started is not read"))),
+            (Some(entry), _) => Err(format!(
+                "`{}` runs on `{entry}` and on another thread",
+                site.function
+            )),
+        }
+    });
+    let own = own.unwrap_or_default();
+    let other_uses = reading
+        .sites
+        .iter()
+        .filter(|other| other.function != site.function)
+        .filter_map(|other| {
+            let (what, object) = match &other.site {
+                ReadSite::Wait(wait) => ("wait", &wait.condvar),
+                ReadSite::Lifecycle(phase) if !phase.fresh => {
+                    (if phase.init { "init" } else { "destroy" }, &phase.condvar)
+                }
+                _ => return None,
+            };
+            if object.as_deref().is_some_and(|object| object != condvar) {
+                return None;
+            }
+            let why = match threads(&other.function) {
+                Err(why) => why,
+                Ok(_) if own.is_empty() => {
+                    format!("nothing says which thread runs `{}`", site.function)
+                }
+                Ok(found) => {
+                    let thread = found.iter().find(|thread| !own.contains(*thread))?;
+                    format!("it runs on `{thread}`")
+                }
+            };
+            Some(format!(
+                "the {what} at {}:{}, {why}",
+                other.file, other.line
+            ))
+        })
+        .collect();
+    LastUse {
+        one_thread,
+        other_uses,
+    }
 }
 
 /// The kernel's answer for every spawned entry the gateway read.
@@ -1095,6 +1191,7 @@ fn guarded_read(
     signallers: &BTreeMap<String, BTreeSet<String>>,
     once: &BTreeMap<&str, &Result<String, String>>,
     reading: &SyncReading,
+    derived: &[Derived],
 ) -> Option<(String, ReadLicence)> {
     if access.write || access.in_wait_condition {
         return None;
@@ -1137,7 +1234,11 @@ fn guarded_read(
     }
     // A final value: observed before, a single once-signaller, and every
     // write of the field in that signaller.
-    let observed_ever = facts.iter().all(|f| access.observed_ever.contains(f));
+    let observed_ever = facts.iter().all(|fact| {
+        access
+            .observed_ever
+            .contains(&(fact.clone(), mutex.clone()))
+    });
     let single = once.get(condvar.as_str()).is_some_and(|d| d.is_ok());
     let writers_in_signaller = signallers.get(&condvar).is_some_and(|functions| {
         reading.sites.iter().all(|other| match &other.site {
@@ -1148,6 +1249,11 @@ fn guarded_read(
         })
     });
     if observed_ever && single && writers_in_signaller {
+        // Card CONDVAR-REMAINING-GAPS: a thread the readers do not see may
+        // write it again.
+        if let Some(why) = unseen_thread(&site.function, reading, derived) {
+            return Some((condvar, ReadLicence::Unknown(why)));
+        }
         return Some((condvar, ReadLicence::StablePublication));
     }
     let reason = if !access.held.contains(mutex) {

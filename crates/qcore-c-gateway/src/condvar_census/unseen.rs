@@ -25,8 +25,9 @@
 //!   that function a role (a lock, a join, an allocator, …). No declaration
 //!   states today that a function starts no thread, so none is consulted;
 //! - a macro a read file defines, unless its replacement names nothing,
-//!   writes nothing and takes no address;
-//! - an `#include` inside a body;
+//!   writes nothing and takes no address, and it does not rename a function
+//!   with a role;
+//! - an `#include` or a statement expression inside a body;
 //! - a function name with two read definitions of which one starts or joins a
 //!   thread: the path reader follows one of them.
 //!
@@ -50,6 +51,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::evaluated::is_guard;
+use super::values::{self, Holds};
 use super::{
     Definition, FileScan, KEYWORDS, SyncTables, arguments, calls_in, matching, root_name, texts,
 };
@@ -75,10 +78,20 @@ const SHARED_STORAGE: &[&str] = &[
     "__thread",
 ];
 
-/// Every macro a read file defines, with whether its replacement is inert, and
-/// the lines of each file's `#include`s.
-fn directives(files: &[CensusFile]) -> (BTreeMap<String, bool>, Vec<BTreeSet<usize>>) {
-    let mut macros: BTreeMap<String, bool> = BTreeMap::new();
+/// What the readers know of a macro a read file defines, over all its
+/// definitions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct MacroReading {
+    /// The replacement only computes.
+    inert: bool,
+    /// The replacement has a short-circuit or conditional operator (card
+    /// CONDVAR-REMAINING-GAPS).
+    pub(super) guards: bool,
+}
+
+/// Every macro a read file defines, and the lines of each file's `#include`s.
+fn directives(files: &[CensusFile]) -> (BTreeMap<String, MacroReading>, Vec<BTreeSet<usize>>) {
+    let mut macros: BTreeMap<String, MacroReading> = BTreeMap::new();
     let mut includes = Vec::new();
     for file in files {
         let text = file.text.as_str();
@@ -107,10 +120,16 @@ fn directives(files: &[CensusFile]) -> (BTreeMap<String, bool>, Vec<BTreeSet<usi
                 Some("define") => {
                     if let Some(name) = words.get(1) {
                         let inert = is_inert(&logical, &name.text, &words[2..]);
+                        let guards = words[2..].windows(2).any(|pair| {
+                            pair[0].text == pair[1].text && matches!(&*pair[0].text, "&" | "|")
+                        }) || words[2..].iter().any(|word| is_guard(&word.text));
                         macros
                             .entry(name.text.clone())
-                            .and_modify(|all| *all &= inert)
-                            .or_insert(inert);
+                            .and_modify(|all| {
+                                all.inert &= inert;
+                                all.guards |= guards;
+                            })
+                            .or_insert(MacroReading { inert, guards });
                     }
                 }
                 _ => {}
@@ -164,7 +183,7 @@ pub(super) struct Unseen<'a> {
     scans: &'a [FileScan],
     definitions: &'a [Definition],
     tables: &'a SyncTables,
-    macros: BTreeMap<String, bool>,
+    pub(super) macros: BTreeMap<String, MacroReading>,
     /// Census name -> every definition of it.
     by_census: BTreeMap<&'a str, Vec<usize>>,
     /// Per definition: the names its parameters and body use as a value.
@@ -343,6 +362,9 @@ impl<'a> Unseen<'a> {
             let text = tokens[index].text.as_str();
             let before = index.checked_sub(1).map_or("", |i| tokens[i].text.as_str());
             let after = tokens.get(index + 1).map_or("", |t| t.text.as_str());
+            if text == "(" && after == "{" {
+                return may(index, "a statement expression".to_owned());
+            }
             if text == "(" && index > start {
                 if before == "]" || (before == ")" && !is_cast(tokens, start, index)) {
                     return may(index, "a call through a pointer".to_owned());
@@ -352,8 +374,10 @@ impl<'a> Unseen<'a> {
             if !is_identifier(text) || KEYWORDS.contains(&text) {
                 continue;
             }
-            if let Some(inert) = self.macros.get(text) {
-                if !inert {
+            if let Some(reading) = self.macros.get(text) {
+                // A macro that renames a function with a role is not that
+                // function.
+                if !reading.inert || self.has_role(text) {
                     return may(index, format!("the macro `{text}`"));
                 }
                 continue;
@@ -473,21 +497,24 @@ pub(super) fn written(tokens: &[Token], (start, end): (usize, usize)) -> BTreeSe
     names
 }
 
-/// The locals and parameters of one function whose value a path may remember.
+/// The locals and parameters of one function whose value a path may remember,
+/// with what each holds of a value assigned to it.
 pub(super) fn tracked_locals(
     scan: &FileScan,
     definition: &Definition,
     tables: &SyncTables,
     unseen: &Unseen<'_>,
-) -> BTreeSet<String> {
+) -> BTreeMap<String, Holds> {
     let tokens = scan.tokens.as_slice();
     let (open, close) = definition.body;
     let at = |index: usize| tokens.get(index).map_or("", |token| token.text.as_str());
-    // Name -> how often it is declared, and whether plainly.
-    let mut declared: BTreeMap<&str, (usize, bool)> = BTreeMap::new();
+    // Name -> how often it is declared, whether plainly, and what it holds.
+    let mut declared: BTreeMap<&str, (usize, bool, Holds)> = BTreeMap::new();
+    let parameters = values::parameters(tokens, definition, &unseen.macros);
     for (name, _) in &definition.parameters {
-        let entry = declared.entry(name.as_str()).or_insert((0, true));
-        entry.0 += 1;
+        if let Some((name, holds)) = parameters.get_key_value(name.as_str()) {
+            declared.entry(name).or_insert((0, true, *holds)).0 += 1;
+        }
     }
     for index in open + 1..close {
         let starts = matches!(at(index - 1), "{" | "}" | ";" | ":")
@@ -507,9 +534,13 @@ pub(super) fn tracked_locals(
         let plain = !texts(tokens, (index, first))
             .iter()
             .any(|word| SHARED_STORAGE.contains(word));
+        let words = texts(tokens, (index, first));
+        let base = words.split(|word| *word == "*").next().unwrap_or(&[]);
+        let mut pointer = words.contains(&"*");
         let mut declarator = first;
         loop {
-            let entry = declared.entry(at(declarator)).or_insert((0, true));
+            let holds = Holds::of(base, pointer, &unseen.macros);
+            let entry = declared.entry(at(declarator)).or_insert((0, true, holds));
             entry.0 += 1;
             entry.1 &= plain;
             let mut depth = 0usize;
@@ -526,6 +557,7 @@ pub(super) fn tracked_locals(
                 break;
             }
             declarator = next + 1;
+            pointer = at(declarator) == "*";
             while matches!(at(declarator), "*" | "const" | "restrict") {
                 declarator += 1;
             }
@@ -573,14 +605,14 @@ pub(super) fn tracked_locals(
     }
     declared
         .into_iter()
-        .filter(|(name, (count, plain))| {
+        .filter(|(name, (count, plain, _))| {
             *count == 1
                 && *plain
                 && !taken.contains(name)
                 && adjacent.get(name).copied().unwrap_or(0) <= 1
                 && !unseen.macros.contains_key(*name)
         })
-        .map(|(name, _)| name.to_owned())
+        .map(|(name, (_, _, holds))| (name.to_owned(), holds))
         .collect()
 }
 
