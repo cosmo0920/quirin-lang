@@ -278,3 +278,20 @@ contract {
         out_le #olen, #dlen;
     };
 };
+
+// --- UTF-8 & Numeric formatting ---
+
+extern fn flb_utf8_len(s: ptr<const, u8>) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_range 1..6;
+};
+
+extern fn flb_pack_double_to_str(val: f64, out_buf: ptr<mut, u8>, buf_size: usize) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #out_buf >= #buf_size;
+        ret_signed_le #buf_size;
+    };
+};

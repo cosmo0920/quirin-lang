@@ -1394,7 +1394,9 @@ fn try_parse_multi_scalar_decl(
 }
 
 /// Check every `arr[idx]` subscript inside `tokens` where `arr` has a known
-/// declared extent in `state.arrays`.
+/// declared extent in `state.arrays`. Respects C11 §6.5.13/§6.5.14 short-circuit
+/// evaluation for top-level `A && B` (narrowing `B` by `A == true`) and `A || B`
+/// (narrowing `B` by `A == false`).
 fn check_subscripts_in_expr(
     tokens: &[Token],
     unit_path: &str,
@@ -1404,6 +1406,40 @@ fn check_subscripts_in_expr(
     contracts: &ArrayBoundsContractTable,
     report: &mut ArrayBoundsReport,
 ) {
+    // Strip enclosing parens if the whole expression is parenthesized.
+    let mut slice = tokens;
+    while slice.len() >= 2
+        && slice[0].text == "("
+        && matching(slice, 0, "(", ")") == Some(slice.len() - 1)
+    {
+        slice = &slice[1..slice.len() - 1];
+    }
+    // Split on top-level `||` first (lower precedence than `&&`), then `&&`.
+    for &(op0, op1, rhs_truth) in &[("|", "|", false), ("&", "&", true)] {
+        let mut depth = 0usize;
+        for idx in 0..slice.len().saturating_sub(1) {
+            match slice[idx].text.as_str() {
+                "(" | "[" | "{" => depth += 1,
+                ")" | "]" | "}" => depth = depth.saturating_sub(1),
+                _ if depth == 0 && slice[idx].text == op0 && slice[idx + 1].text == op1 => {
+                    let lhs = &slice[..idx];
+                    let rhs = &slice[idx + 2..];
+                    check_subscripts_in_expr(
+                        lhs, unit_path, function, state, defines, contracts, report,
+                    );
+                    let mut rhs_state = state.clone();
+                    narrow_state_by_condition(lhs, rhs_truth, &mut rhs_state, defines, contracts);
+                    check_subscripts_in_expr(
+                        rhs, unit_path, function, &rhs_state, defines, contracts, report,
+                    );
+                    return;
+                }
+                _ => {}
+            }
+        }
+    }
+
+    let tokens = slice;
     let mut i = 0usize;
     while i < tokens.len() {
         // Skip `sizeof(...)` — operands are never evaluated at runtime.
@@ -2841,5 +2877,78 @@ void genuine_breakages(const char *path, int i, int len, const char *src) {
             "all 4 genuine breakages must remain Unknown: {:?}",
             report.diagnostics
         );
+    }
+
+    #[test]
+    fn short_circuit_conjuncts_narrow_and_disjuncts_stay_fail_closed() {
+        let qv = r#"
+module contract;
+#import std.contract.bounds;
+
+extern fn double_to_str(val: f64, out_buf: ptr<mut, u8>, buf_size: usize) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #out_buf >= #buf_size;
+        ret_signed_le #buf_size;
+    };
+};
+
+extern fn utf8_len(s: ptr<const, u8>) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_range 1..6;
+};
+"#;
+        let contracts =
+            qcore_contract::array_bounds_contract::load_array_bounds_contracts(&BTreeMap::from([
+                ("sc_bounds.qv".into(), qv.into()),
+            ]))
+            .unwrap();
+        let ok_src = r#"
+int trim_dot_zero(double val, const char *str) {
+    char tmp[64];
+    char ubuf[16];
+    int len = double_to_str(val, tmp, sizeof(tmp));
+    if (len > 2 && tmp[len - 2] == '.' && tmp[len - 1] == '0') {
+        len -= 2;
+    }
+    int ulen = utf8_len(str);
+    for (int i = 0; i < ulen; i++) {
+        ubuf[i] = str[i];
+    }
+    return len;
+}
+"#;
+        let ok = analyze_c_units_array_bounds_with_contracts(
+            &[("ok_sc.c".into(), ok_src.into())],
+            &contracts,
+        );
+        assert_eq!(
+            ok.verdict,
+            RefinementVerdict::Safe,
+            "short-circuit && and ret_range must prove Safe: {:?}",
+            ok.diagnostics
+        );
+        assert_eq!(ok.safe_accesses, 3);
+        assert_eq!(ok.unknown_accesses, 0);
+
+        // Disjunction `len > 2 || tmp[len - 2]` evaluates RHS when `len <= 2` (may be negative!).
+        let bad_src = r#"
+int bad_or(double val) {
+    char tmp[64];
+    int len = double_to_str(val, tmp, sizeof(tmp));
+    if (len > 2 || tmp[len - 2] == '.') {
+        return 1;
+    }
+    return 0;
+}
+"#;
+        let bad = analyze_c_units_array_bounds_with_contracts(
+            &[("bad_or.c".into(), bad_src.into())],
+            &contracts,
+        );
+        assert_eq!(bad.verdict, RefinementVerdict::Unknown);
+        assert_eq!(bad.unknown_accesses, 1);
     }
 }
