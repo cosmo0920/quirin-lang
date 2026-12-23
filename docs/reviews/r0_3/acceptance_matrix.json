@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1155
+  "named_followups": 1157
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -7811,7 +7811,7 @@
   "cargo_clippy": "clean",
   "standing_gate": "full landing gate on 939dc7ec4 (base 8580d1611): 8 steps exit 0; Rust 11981 passed, 0 failed, 27 ignored; Python 939 tests; Lean 717 audits and providers 243 passed by separate runs",
   "full_language_conformance": false,
-  "measurement_provenance": "integrator_supplied (docs/reports/condvar-thread-gaps/integration/gate.json)"
+  "measurement_provenance": "carried_from_previous_matrix: these numbers were NOT measured for this regeneration; pass --gate PATH with the standing-gate results of this checkpoint to replace them"
  },
  "named_followups": [
   {
@@ -15806,6 +15806,20 @@
    "title": "No declaration says that a function starts no thread, so every call of an unread function leaves the path open",
    "why": "Precision, rule 10q. Found by CONDVAR-THREAD-GAPS (base 61766de60). resource_borrowed and the other clauses are about custody. memset, freopen and flb_stream_get_flag_status (a header inline) withhold 12 release rows of Fluent Bit 1a9b0d532, and freopen 4 of 046accf6, that have no live thread. DISCHARGE: a declared, reviewed clause (or a derivation over header inlines) that a function starts, joins and signals no thread and calls no argument back, read by condvar_census/unseen.rs, with a control that an undeclared function still blocks. Pointer calls could be read from their registrants under the same card.",
    "source": "docs/reports/condvar-thread-gaps/README.md"
+  },
+  {
+   "id": "PROVIDER-LOCAL-ROOT-IN-AUDITED-PROJECT",
+   "title": "An audited project can supply its own trusted bounds contracts",
+   "why": "Reported by PROVIDER-REGISTRY-OPT-IN (base f569fb9c4), not introduced by it: with no bounds provider named, array-bounds loads providers/quirin-bounds-provider-* from the working directory, so an audit run inside the audited checkout trusts contracts that checkout supplies (measured: Unknown becomes Safe; the run prints origin: local). The executable's four ancestors do the same if the tool is installed inside the project, and a provider name that is also a directory in the working directory selects the directory. DISCHARGE: a default local root inside an audited source root is not used unless the user names it, and a bare name that is both a directory and a known crate is refused, with controls and the prepared Fluent Bit workflow unchanged; or a recorded user decision that the working directory is trusted.",
+   "source": "docs/reports/provider-registry-opt-in/README.md",
+   "recorded_by": "PROVIDER-REGISTRY-OPT-IN"
+  },
+  {
+   "id": "PROVIDER-REGISTRY-NAME-IN-TWO-REGISTRIES",
+   "title": "A named provider crate cached from two registries is chosen by version alone",
+   "why": "Reported by PROVIDER-REGISTRY-OPT-IN (base f569fb9c4), not introduced by it: $CARGO_HOME/registry/src has one directory per registry. A named bounds or parallel provider crate present under two of them is taken at the newest release, so a public crate can replace a private one of the same name. The printed path shows the registry. DISCHARGE: a name found in more than one registry is refused with both paths, or the registry can be named, with controls.",
+   "source": "docs/reports/provider-registry-opt-in/README.md",
+   "recorded_by": "PROVIDER-REGISTRY-OPT-IN"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."
