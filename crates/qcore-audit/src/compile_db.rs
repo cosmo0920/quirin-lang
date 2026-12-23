@@ -1037,6 +1037,13 @@ fn parse_clang_cl_options(
                 | "-fdiagnostics-color=always"
                 | "-fdiagnostics-color=auto"
                 | "-fdiagnostics-color=never"
+                // CMake subprojects such as `lib/jsmn` sometimes emit `-fPIC`
+                // unconditionally even under Windows `clang-cl`, where PE/COFF
+                // x64 rejects `-fPIC` and it has no preprocessing effect.
+                | "-fPIC"
+                | "-fpic"
+                | "-fPIE"
+                | "-fpie"
         ) || word
             .strip_prefix("/wd")
             .or_else(|| word.strip_prefix("-wd"))

@@ -66,7 +66,7 @@ fn clang_cl_ninja_flags_are_preserved_and_crt_macros_recorded() {
     let options = compiler_options(&entry(
         &driver,
         "/nologo /TC /Iinclude /imsvc external/inc /DWIN32 /D_WINDOWS /UOLD_DEF \
-         /W3 /wd4996 /MD /O2 /Ob2 /Zi /std:c17 --target=x86_64-pc-windows-msvc \
+         /W3 /wd4996 /MD /O2 /Ob2 /Zi /std:c17 -fPIC --target=x86_64-pc-windows-msvc \
          /FoCMakeFiles/in_winevtlog.dir/winevtlog.c.obj /FdCMakeFiles/in_winevtlog.dir/ /c",
     ))
     .expect("clang-cl Ninja flags admitted");
@@ -97,6 +97,13 @@ fn clang_cl_ninja_flags_are_preserved_and_crt_macros_recorded() {
         CPreprocessorOption::FrontendFlag(CFrontendFlag::Target(t))
             if t.spelled() == "x86_64-pc-windows-msvc"
     )));
+    assert!(
+        !options
+            .preprocessor_options
+            .contains(&CPreprocessorOption::FrontendFlag(
+                CFrontendFlag::PositionIndependentCode
+            ))
+    );
 }
 
 #[test]
