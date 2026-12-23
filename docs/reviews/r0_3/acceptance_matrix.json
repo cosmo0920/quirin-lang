@@ -7075,8 +7075,8 @@
   "note": "providers/ is a separate Cargo workspace, excluded from the core workspace; P01 verified empirically that the core workspace builds and passes its full suite with providers/ moved out of the tree."
  },
  "validation": {
-  "note": "Landing integrate/sync-prepass (USER DECISION 2026-12-22: \"land the SYNC-PREPASS card after the push\"): merges SYNC-PREPASS-REMAINDER 4e8df3fb8 (rule 10q amended: a path run a step or state budget cut leaves every release and lifecycle call its root reaches unresolved, so a cut reading admits nothing the complete one refuses; QCore.CondvarJoin section Budgets; budget exhaustion is noted in a run) onto main 93368e069, with its integration amendments (SYNC-PREPASS-WALL-TIME retired; CONDVAR-RETAINER-PATHS, CONDVAR-PATH-LOOP-ITERATIONS and CONDVAR-PATH-BUDGET-CUT-ROOTS registered; 1,145 -> 1,147 follow-ups). No conflicts. Full landing gate on 2e342f495 via scripts/gate_scope.py --base origin/main --full --landing through private/toolchain/env.sh (raw record private/gate-sync-prepass/gate/gate.json, exit 0, 8 steps, clean tree): Rust 834 units / 880 summaries, 11915 passed, 0 failed, 27 ignored; Lean 716 audits; Python 938 tests, 0 failed; fmt, Clippy, submodules and both reevaluation examples exit 0. No providers/ path changed against main, so the provider figure (237 passed, 1 ignored) is carried from the full gate of 33493c66a, main's CI-fix tip before 93368e069 (private/gate-ci-fix-2). Clippy also exits 0 with Rust 1.100.0 for Linux and x86_64-pc-windows-msvc (run before the last merge of main). The full audit was not rerun, so that no report byte moves is expected from the card's site-by-site comparison, not measured. Pinned-route parity (quirin-audit measure --declared) was not run.",
-  "workspace_tests": 11915,
+  "note": "Landing integrate/retainer (USER DECISION 2026-12-23: \"land the retainer card\"): merges CONDVAR-RETAINER-PATHS 3d23ecb6e onto main 2f54ba710 (rule 10q amended: every live thread or descendant blocks a pthread_cond_destroy unless every function it runs is read and names nothing but its own locals; the RETAINING_CODE path table is removed; a loop that starts or joins a thread leaves the releases in and after it unresolved; a signal through an unkeyed pointer counts against once-signalled; QCore.CondvarJoin sections Retention and Loops), with its integration amendments (CONDVAR-RETAINER-PATHS and CONDVAR-PATH-LOOP-ITERATIONS retired, five registered; 1,147 -> 1,150 follow-ups). No conflicts. The card measured, by census and not by a full audit: no site decision, admitted pair or run fact moves on Fluent Bit 1a9b0d532; on 046accf6 three admitted facts in src/flb_input_thread.c:715, :716 and :719 are withdrawn (precision, CONDVAR-UNKEYED-OBJECTS; not an upstream defect). Full landing gate on ab13c8d16 via scripts/gate_scope.py --base origin/main --full --landing through private/toolchain/env.sh (raw record private/gate-retainer/gate/gate.json, exit 0, 8 steps, clean tree): Rust 835 units / 881 summaries, 11924 passed, 0 failed, 27 ignored; Python 938 tests, 0 failed; fmt, Clippy, submodules and both reevaluation examples exit 0. The gate's own Lean step ran the 1 audit it selected; scripts/check_lean_audits.py was then run over all modules on the same tip: 716 audits passed. No providers/ path changed against main, so the provider figure (237 passed, 1 ignored) is carried from the full gate of 33493c66a (private/gate-ci-fix-2). Pinned-route parity (quirin-audit measure --declared) was not run.",
+  "workspace_tests": 11924,
   "provider_tests": 237,
   "python_evidence_validator_tests": 938,
   "lean_audits": 716,
@@ -7802,9 +7802,9 @@
   "reevaluation_followup_exit": 0,
   "cargo_fmt": "clean",
   "cargo_clippy": "clean",
-  "standing_gate": "full landing gate on 2e342f495 (base 93368e069): 8 steps exit 0; Rust 11915 passed, 0 failed, 27 ignored; Lean 716 audits; Python 938 tests; providers carried",
+  "standing_gate": "full landing gate on ab13c8d16 (base 2f54ba710): 8 steps exit 0; Rust 11924 passed, 0 failed, 27 ignored; Python 938 tests; Lean 716 audits by a separate full run; providers carried",
   "full_language_conformance": false,
-  "measurement_provenance": "carried_from_previous_matrix: these numbers were NOT measured for this regeneration; pass --gate PATH with the standing-gate results of this checkpoint to replace them"
+  "measurement_provenance": "integrator_supplied (docs/reports/condvar-retainer-paths/integration/gate.json)"
  },
  "named_followups": [
   {

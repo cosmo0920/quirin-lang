@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/retainer (USER DECISION 2026-12-23: \"land the retainer card\"): merges CONDVAR-RETAINER-PATHS 3d23ecb6e onto main 2f54ba710 (rule 10q amended: every live thread or descendant blocks a pthread_cond_destroy unless every function it runs is read and names nothing but its own locals; the RETAINING_CODE path table is removed; a loop that starts or joins a thread leaves the releases in and after it unresolved; a signal through an unkeyed pointer counts against once-signalled; QCore.CondvarJoin sections Retention and Loops), with its integration amendments (CONDVAR-RETAINER-PATHS and CONDVAR-PATH-LOOP-ITERATIONS retired, five registered; 1,147 -> 1,150 follow-ups). No conflicts. The card measured, by census and not by a full audit: no site decision, admitted pair or run fact moves on Fluent Bit 1a9b0d532; on 046accf6 three admitted facts in src/flb_input_thread.c:715, :716 and :719 are withdrawn (precision, CONDVAR-UNKEYED-OBJECTS; not an upstream defect). Full landing gate on ab13c8d16 via scripts/gate_scope.py --base origin/main --full --landing through private/toolchain/env.sh (raw record private/gate-retainer/gate/gate.json, exit 0, 8 steps, clean tree): Rust 835 units / 881 summaries, 11924 passed, 0 failed, 27 ignored; Python 938 tests, 0 failed; fmt, Clippy, submodules and both reevaluation examples exit 0. The gate's own Lean step ran the 1 audit it selected; scripts/check_lean_audits.py was then run over all modules on the same tip: 716 audits passed. No providers/ path changed against main, so the provider figure (237 passed, 1 ignored) is carried from the full gate of 33493c66a (private/gate-ci-fix-2). Pinned-route parity (quirin-audit measure --declared) was not run.",
+  "workspace_tests": 11924,
+  "provider_tests": 237,
+  "python_evidence_validator_tests": 938,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate on ab13c8d16 (base 2f54ba710): 8 steps exit 0; Rust 11924 passed, 0 failed, 27 ignored; Python 938 tests; Lean 716 audits by a separate full run; providers carried",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 716
+}
