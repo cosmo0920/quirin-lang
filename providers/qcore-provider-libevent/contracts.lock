@@ -912,6 +912,11 @@
     },
     {
       "function": "evutil_closesocket",
+      "platform_scope": {
+        "platforms": [
+          "nt"
+        ]
+      },
       "module": "monkey/win32_evutil.qv",
       "contract_sha256": "28a125b36589b4f305a21bdb76ffd35281865fa1ed2b03a7c35a337ad7e27c44",
       "pinned_at": "2026-12-22T08:34:51Z",
@@ -941,6 +946,11 @@
     },
     {
       "function": "evutil_make_socket_nonblocking",
+      "platform_scope": {
+        "platforms": [
+          "nt"
+        ]
+      },
       "module": "monkey/win32_evutil.qv",
       "contract_sha256": "6ff244e21f37e0dd7c1051d9079559afcb8437a48d752402424fb591e1e1d817",
       "pinned_at": "2026-12-22T08:34:51Z",
@@ -970,6 +980,11 @@
     },
     {
       "function": "evutil_socket_geterror",
+      "platform_scope": {
+        "platforms": [
+          "nt"
+        ]
+      },
       "module": "monkey/win32_evutil.qv",
       "contract_sha256": "61bae1cacf31d609bd98727e698348e27b1161d736c39e97d90372b7464ba4db",
       "pinned_at": "2026-12-22T08:34:51Z",

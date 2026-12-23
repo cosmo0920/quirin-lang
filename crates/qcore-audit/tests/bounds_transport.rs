@@ -461,6 +461,7 @@ fn tip_vectors_match_lean() {
     for (text, resolved, same, expected) in vectors {
         let entry = TipEntry {
             function: "hget".into(),
+            platform_scope: qcore_schemas::contract::PlatformScope::default(),
             module: "alpha/meta.qv".into(),
             contract_sha256: digest(if text { 7 } else { 8 }),
             pinned_at: None,

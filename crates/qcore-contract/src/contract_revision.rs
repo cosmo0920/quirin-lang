@@ -45,6 +45,7 @@ use std::collections::BTreeMap;
 
 use qcore_frontend::frontend::{SourceModuleMode, parse_source_program};
 use qcore_frontend::lexer::{Symbol, TokenKind, lex};
+use qcore_schemas::contract::{DeclarationKey, PlatformScope, PlatformScopedContract};
 use qcore_schemas::contract_revision::{
     DeclaredRevision, RevisionMarker, RevisionMode, RevisionScope,
 };
@@ -245,11 +246,17 @@ pub(crate) fn strip_revision_markers(clauses: &[(String, String)]) -> Vec<(Strin
         .collect()
 }
 
-/// Every declaration's normalised text digest: the SHA-256 of its tokens
-/// joined by single spaces (comments and layout removed), keyed by function
-/// name, with the source-assumption key of its module. This is the contract
-/// text a lock entry is taken for; a change that leaves the tokens unchanged
-/// needs no new pin, any other change does.
+/// The normalised text digest of each function's **base** declaration: the
+/// SHA-256 of its tokens joined by single spaces (comments and layout
+/// removed), keyed by function name, with the source-assumption key of its
+/// module. This is the contract text a lock entry is taken for; a change that
+/// leaves the tokens unchanged needs no new pin, any other change does.
+///
+/// The base declaration is the one the loader puts in the function map: the
+/// one with no platform scope, else the first. A function with
+/// `[[quant #platform ...]]` overrides has more declarations, and
+/// [`declared_texts`] lists them all; a review pin is read through that
+/// (card CONTRACT-PIN-PER-PLATFORM).
 ///
 /// # Errors
 ///
@@ -257,22 +264,128 @@ pub(crate) fn strip_revision_markers(clauses: &[(String, String)]) -> Vec<(Strin
 pub fn declaration_digests(
     sources: &BTreeMap<String, String>,
 ) -> Result<BTreeMap<String, (String, String)>, String> {
-    let mut digests = BTreeMap::new();
-    for (key, source) in sources {
-        for declaration in module_declaration_digests(key, source)? {
-            digests.insert(declaration.name, (key.clone(), declaration.contract_sha256));
+    Ok(declared_texts(sources)?
+        .into_iter()
+        .filter(|declared| declared.base)
+        .map(|declared| {
+            (
+                declared.key.function,
+                (declared.module, declared.contract_sha256),
+            )
+        })
+        .collect())
+}
+
+/// Card CONTRACT-PIN-PER-PLATFORM: one declaration of an environment.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DeclaredText {
+    pub key: DeclarationKey,
+    /// The source-assumption key of its module.
+    pub module: String,
+    pub contract_sha256: String,
+    /// Whether the loader puts it in the function map (and every table keyed
+    /// by name alone); any other one is a platform-scoped variant beside it.
+    pub base: bool,
+}
+
+impl DeclaredText {
+    /// The declaration's own revision mode in `contracts`, the environment
+    /// loaded from its sources.
+    #[must_use]
+    pub fn mode(&self, contracts: &qcore_schemas::contract::ResourceContracts) -> RevisionMode {
+        if self.base {
+            return contracts.revision_mode(&self.key.function);
+        }
+        self.variant(contracts)
+            .map_or(RevisionMode::Pinned, PlatformScopedContract::mode)
+    }
+
+    /// The platform-scoped variant this declaration loaded as.
+    #[must_use]
+    pub fn variant<'a>(
+        &self,
+        contracts: &'a qcore_schemas::contract::ResourceContracts,
+    ) -> Option<&'a PlatformScopedContract> {
+        contracts
+            .platform_functions()
+            .get(&self.key.function)?
+            .iter()
+            .find(|variant| !self.base && variant.scope.canonical() == self.key.scope)
+    }
+}
+
+/// Every declaration of `sources` with its digest, sorted by key: a
+/// function's default declaration first, then its platform-scoped ones.
+///
+/// # Errors
+///
+/// Refuses a source that does not parse as a contract module, and two
+/// declarations of one function with one scope (the loader refuses them too).
+pub fn declared_texts(sources: &BTreeMap<String, String>) -> Result<Vec<DeclaredText>, String> {
+    let mut texts: BTreeMap<DeclarationKey, DeclaredText> = BTreeMap::new();
+    let mut bases: BTreeMap<String, DeclarationKey> = BTreeMap::new();
+    for (module, source) in sources {
+        for declaration in module_declaration_digests(module, source)? {
+            let key = DeclarationKey::new(declaration.name, &declaration.scope);
+            if key.scope.is_unrestricted() || !bases.contains_key(&key.function) {
+                bases.insert(key.function.clone(), key.clone());
+            }
+            let declared = DeclaredText {
+                key: key.clone(),
+                module: module.clone(),
+                contract_sha256: declaration.contract_sha256,
+                base: false,
+            };
+            if let Some(other) = texts.insert(key.clone(), declared) {
+                return Err(format!(
+                    "{module}: `{key}` is also declared by {}: duplicate function contract",
+                    other.module
+                ));
+            }
         }
     }
-    Ok(digests)
+    for key in bases.values() {
+        if let Some(declared) = texts.get_mut(key) {
+            declared.base = true;
+        }
+    }
+    Ok(texts.into_values().collect())
+}
+
+/// Card CONTRACT-PIN-PER-PLATFORM: the identity a declared dependency
+/// records of its target (contract spec C15.2): the digest of a function with
+/// one declaration, and for one with platform-scoped siblings the SHA-256 of
+/// every `LABEL DIGEST` line in key order, so a changed sibling changes it.
+/// `providers/contracts.py` (`lock_digest`) computes the same value.
+#[must_use]
+pub fn target_identity<'a>(
+    declarations: impl IntoIterator<Item = (&'a DeclarationKey, &'a str)>,
+) -> Option<String> {
+    let mut declarations = declarations.into_iter().collect::<Vec<_>>();
+    declarations.sort();
+    match declarations.as_slice() {
+        [] => None,
+        [(_, digest)] => Some((*digest).to_owned()),
+        several => {
+            let text = several
+                .iter()
+                .map(|(key, digest)| format!("{key} {digest}\n"))
+                .collect::<String>();
+            Some(qcore_schemas::sha256_hex(text.as_bytes()))
+        }
+    }
 }
 
 /// One declaration of a module with its normalised text digest (card
 /// **CONTRACT-SUPERSESSION**): the digest [`declaration_digests`] gives, the
-/// byte range of the declaration (from a `[| quant #c_ffi |]` marker before
-/// it, when it has one) and its text as written.
+/// byte range of the declaration (from a `[[quant #platform ...]]` attribute
+/// or a `[| quant #c_ffi |]` marker before it, when it has one) and its text as written.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ModuleDeclaration {
     pub name: String,
+    /// Card CONTRACT-PIN-PER-PLATFORM: its `[[quant #platform ...]]` scope,
+    /// which the digest does not cover.
+    pub scope: PlatformScope,
     pub start: usize,
     pub end: usize,
     pub contract_sha256: String,
@@ -344,8 +457,15 @@ pub fn module_declaration_digests(
             .value
             .c_ffi
             .map_or(declaration.span.start, |marker| marker.start);
+        // Card CONTRACT-PIN-PER-PLATFORM: and from its platform attribute, or
+        // a cut would leave the attribute marking whatever follows it.
+        let start = declaration
+            .value
+            .platform_span
+            .map_or(start, |attribute| attribute.start.min(start));
         declarations.push(ModuleDeclaration {
             name: declaration.value.name.clone(),
+            scope: crate::contract_loader::platform_scope_of(&declaration.value),
             start,
             end: declaration.span.end,
             contract_sha256: qcore_schemas::sha256_hex(normalised.as_bytes()),
@@ -356,7 +476,7 @@ pub fn module_declaration_digests(
 
 /// Card SUPPLIED-OWNED-RETURN-CODE-HANDOFF (rule 13l): the C names each
 /// declaration spells, `@NAME` directly or through a module alias `#NAME`,
-/// keyed by function (a declaration spelling none is absent). `quirin-audit
+/// keyed by declaration (one spelling none is absent). `quirin-audit
 /// pin` adds each name's enumeration to the declaration's reviewed identity,
 /// so the value an `@` name resolves to is pinned with the declaration.
 ///
@@ -365,7 +485,7 @@ pub fn module_declaration_digests(
 /// Refuses a source that does not parse as a contract module.
 pub fn declaration_c_names(
     sources: &BTreeMap<String, String>,
-) -> Result<BTreeMap<String, std::collections::BTreeSet<String>>, String> {
+) -> Result<BTreeMap<DeclarationKey, std::collections::BTreeSet<String>>, String> {
     let mut names = BTreeMap::new();
     for (key, source) in sources {
         if !source.contains('@') {
@@ -395,7 +515,11 @@ pub fn declaration_c_names(
                 })
                 .collect::<std::collections::BTreeSet<_>>();
             if !spelled.is_empty() {
-                names.insert(declaration.value.name.clone(), spelled);
+                let scope = crate::contract_loader::platform_scope_of(&declaration.value);
+                names.insert(
+                    DeclarationKey::new(declaration.value.name.clone(), &scope),
+                    spelled,
+                );
             }
         }
     }

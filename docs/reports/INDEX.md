@@ -411,6 +411,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [contract-noreturn-and-borrowed-tails](archive/contracts-and-premises/contract-noreturn-and-borrowed-tails/README.md) | CONTRACT-NORETURN-AND-BORROWED-TAILS |
 
+| [contract-pin-per-platform](contract-pin-per-platform/README.md) | CONTRACT-PIN-PER-PLATFORM: one review pin per declaration |
+
 | [contract-pin-tip-mode](archive/contracts-and-premises/contract-pin-tip-mode/README.md) | CONTRACT-PIN-TIP-MODE: contracts that track the tip of a fix branch |
 
 | [contract-supersession](archive/contracts-and-premises/contract-supersession/README.md) | CONTRACT-SUPERSESSION |

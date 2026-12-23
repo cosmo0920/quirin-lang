@@ -52,6 +52,11 @@ unit reason).
   source identity, and a body the run analyses is checked against exactly the
   declared clauses at every identity — the mode never skips the check. A
   flexible contract on a trusted function is always listed as an assumption.
+* **One pin per declaration** (card CONTRACT-PIN-PER-PLATFORM): of a function's
+  base declaration and its platform overrides, the one that applies under a
+  target is admitted by its own pin alone; a sibling's match never admits it
+  and a sibling's mismatch never withholds it. A pin kept by name admits a
+  declaration nobody reviewed.
 * **The unit reason names the pin**: a projection summary naming a call held
   for a pin mismatch classifies as `contractPinMismatch`, never as a source
   category; a held review is named first.
@@ -520,6 +525,145 @@ theorem a_trusted_flexible_contract_is_a_listed_assumption (env : List (Declarat
     d.inForce = true ∧ d ∈ assumptions env := by
   refine ⟨by simp [Declaration.inForce, flexible], ?_⟩
   simp [assumptions, List.mem_filter, member, flexible, trusted]
+
+/-! ## One pin per declaration
+
+Card **CONTRACT-PIN-PER-PLATFORM**. A function may have a base declaration and
+`[[quant #platform ...]]` overrides, each a `Declaration` with its own text and
+its own reviewed identities. Under a target the applicable one is the unique
+matching override, else the base; it is admitted by its own pin alone
+(`ResourceContracts::specialize_for_target`,
+`qcore_audit::contract_revision::declaration_standing`). -/
+
+/-- The declarations of one function: the base one, and each override with the
+targets its platform scope matches. -/
+structure Platforms (O I T : Type) where
+  base : Declaration O I
+  overrides : List ((T → Bool) × Declaration O I)
+
+namespace Platforms
+
+variable {T : Type}
+
+/-- The declaration that applies under `t`; none when two overrides match. -/
+def applicable (f : Platforms O I T) (t : T) : Option (Declaration O I) :=
+  match f.overrides.filter (·.1 t) with
+  | [] => some f.base
+  | [o] => some o.2
+  | _ => none
+
+/-- Whether the function has a contract in force under `t`. -/
+def admitted (f : Platforms O I T) (t : T) : Bool := (f.applicable t).any (·.inForce)
+
+/-- The refused key: one pin for the name, the last declaration's, read for
+whichever declaration applies. -/
+def admittedByName (f : Platforms O I T) : Bool :=
+  match f.overrides.getLast? with
+  | some o => o.2.inForce
+  | none => f.base.inForce
+
+end Platforms
+
+section Platforms
+
+variable {T : Type}
+
+/-- **Each declaration by its own pin**: what is admitted under `t` is exactly
+a declaration that applies there and is itself in force. -/
+theorem a_target_admits_only_its_own_reviewed_declaration (f : Platforms O I T) (t : T) :
+    f.admitted t = true ↔ ∃ d, f.applicable t = some d ∧ d.inForce = true := by
+  unfold Platforms.admitted
+  cases f.applicable t <;> simp
+
+/-- An applicable pinned declaration with no review of its own, or whose text
+changed since, is withheld, whatever any sibling's pin says. -/
+theorem an_unreviewed_applicable_declaration_is_withheld (f : Platforms O I T) (t : T)
+    (d : Declaration O I) (applies : f.applicable t = some d) (pinned : d.mode = .pinned)
+    (unreviewed : d.reviewed = [] ∨ d.textMatches = false) : f.admitted t = false := by
+  rcases unreviewed with none | edited
+  · simp [Platforms.admitted, applies, Declaration.inForce, pinned, none]
+  · simp [Platforms.admitted, applies, Declaration.inForce, pinned, edited]
+
+/-- Where no override applies, no override's pin or text decides: replacing
+every override's declaration changes nothing. -/
+theorem an_override_decides_nothing_where_it_does_not_apply (f : Platforms O I T) (t : T)
+    (none : f.overrides.filter (·.1 t) = []) (g : Declaration O I → Declaration O I) :
+    ({ f with overrides := f.overrides.map (fun o => (o.1, g o.2)) } :
+      Platforms O I T).admitted t = f.base.inForce ∧ f.admitted t = f.base.inForce := by
+  have mapped : (f.overrides.map (fun o => (o.1, g o.2))).filter (·.1 t) = [] := by
+    rw [List.filter_eq_nil_iff] at none ⊢
+    intro o member
+    obtain ⟨o', member', same⟩ := List.mem_map.mp member
+    subst same
+    exact none o' member'
+  constructor
+  · simp [Platforms.admitted, Platforms.applicable, mapped]
+  · simp [Platforms.admitted, Platforms.applicable, none]
+
+/-- Where one override applies, the base declaration decides nothing: neither
+its match admits the override nor its mismatch withholds it. -/
+theorem the_base_decides_nothing_where_an_override_applies (f : Platforms O I T) (t : T)
+    (o : (T → Bool) × Declaration O I) (one : f.overrides.filter (·.1 t) = [o])
+    (base : Declaration O I) :
+    ({ f with base := base } : Platforms O I T).admitted t = o.2.inForce ∧
+      f.admitted t = o.2.inForce := by
+  simp [Platforms.admitted, Platforms.applicable, one]
+
+/-- Two overrides matching one target admit nothing. -/
+theorem two_matching_overrides_admit_nothing (f : Platforms O I T) (t : T)
+    (a b : (T → Bool) × Declaration O I) (rest : List ((T → Bool) × Declaration O I))
+    (two : f.overrides.filter (·.1 t) = a :: b :: rest) : f.admitted t = false := by
+  simp [Platforms.admitted, Platforms.applicable, two]
+
+/-- The entry a lock holds for one declaration: absent, taken for another
+text, or a matching review. -/
+inductive Entry where
+  | missing
+  | changed
+  | good
+  deriving DecidableEq, Repr
+
+/-- A pinned declaration audited at identity `0` with that entry. -/
+def Entry.declaration (e : Entry) : Declaration Unit Nat where
+  clauses := []
+  contractMarker := none
+  textMatches := e != .changed
+  reviewed := if e = .missing then [] else [0]
+  audited := 0
+  hasBody := false
+
+/-- A base declaration and one override that applies under `true` alone. -/
+def Entry.pair (base override : Entry) : Platforms Unit Nat Bool where
+  base := base.declaration
+  overrides := [(id, override.declaration)]
+
+/-- **A pin kept by name is unsound**: the override's review alone admits, by
+name, a base declaration nobody reviewed, which its own pin withholds. -/
+theorem a_pin_kept_by_name_admits_an_unreviewed_declaration :
+    (Entry.pair .missing .good).admittedByName = true ∧
+      (Entry.pair .missing .good).admitted false = false := by decide
+
+/-- `platformVectors` = the cases of
+`crates/qcore-audit/tests/contract_pin_per_platform.rs`: `(base entry, override
+entry, admitted where the override does not apply, admitted where it does)`. -/
+def platformVectors : List (Entry × Entry × Bool × Bool) := [
+  (.good, .good, true, true),
+  (.good, .changed, true, false),
+  (.good, .missing, true, false),
+  (.changed, .good, false, true),
+  (.changed, .changed, false, false),
+  (.changed, .missing, false, false),
+  (.missing, .good, false, true),
+  (.missing, .changed, false, false),
+  (.missing, .missing, false, false)
+]
+
+theorem platform_vectors_hold :
+    platformVectors.all (fun v =>
+      (Entry.pair v.1 v.2.1).admitted false == v.2.2.1 &&
+        (Entry.pair v.1 v.2.1).admitted true == v.2.2.2) = true := by decide
+
+end Platforms
 
 /-! ## The unit reason names the pin -/
 

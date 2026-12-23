@@ -198,7 +198,12 @@ fn an_audit_reads_each_declaration_stamp_from_its_lock() {
         let module = crate_dir(&root, &format!("c{index}"), &text, lock);
         let stamps = LockStamps::new(&owners);
         assert_eq!(
-            stamps.standing(&module.display().to_string(), "f", &sha),
+            stamps.standing(
+                &module.display().to_string(),
+                "f",
+                &qcore_schemas::contract::PlatformScope::default(),
+                &sha
+            ),
             expected,
             "case {index}"
         );
@@ -435,6 +440,7 @@ fn contract_scan_modes_relax_body_drift_while_failing_closed_on_signature_change
         fluent_bit_revision: Some(revision(1)),
         pinned: vec![qcore_audit::contract_revision::PinnedEntry {
             function: "flb_foo".to_owned(),
+            platform_scope: qcore_schemas::contract::PlatformScope::default(),
             module: "test/foo.qv".to_owned(),
             contract_sha256: contract_sha.clone(),
             pinned_at: Some("2026-12-13T00:00:00Z".to_owned()),

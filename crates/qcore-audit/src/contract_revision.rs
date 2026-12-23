@@ -64,14 +64,27 @@
 //! exactly as before under C06.2, but never supersede another declaration
 //! ([`LockStamps`]). `pin --verify-contracts` requires every provider lock to
 //! be version 4 with every entry stamped.
+//!
+//! Card **CONTRACT-PIN-PER-PLATFORM**: a pin is the review of one
+//! **declaration**, not of a name. A function may have a default declaration
+//! and `[[quant #platform ...]]` overrides, each with its own text, so an
+//! entry is keyed by function and platform scope ([`DeclarationKey`],
+//! `platform_scope` in the lock) and each declaration is evaluated and
+//! withheld on its own. An entry without a scope is the default
+//! declaration's review and never stands for a scoped one: a lock written
+//! before the key was split leaves the scoped declarations out of force
+//! until `quirin-audit pin` rewrites it. The version stays 4: a lock with no
+//! scoped entry is byte-identical, and a reader older than the field refuses
+//! a lock that has one (unknown field).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use qcore_c_gateway::legacy_c::pin_hold::{CONTRACT_PIN_MISMATCH, held_call};
+use qcore_contract::contract_revision::{DeclaredText, declared_texts};
 use qcore_contract::load_path_manifest::{LoadPathManifest, load_contract_load_path_manifest};
-use qcore_schemas::contract::ResourceContracts;
+use qcore_schemas::contract::{DeclarationKey, PlatformScope, ResourceContracts};
 use qcore_schemas::contract_revision::{PinMismatchReason, RevisionMode};
 use qcore_schemas::sha256_hex;
 use serde::{Deserialize, Serialize};
@@ -209,6 +222,12 @@ pub struct ReviewedIdentity {
 #[serde(deny_unknown_fields)]
 pub struct PinnedEntry {
     pub function: String,
+    /// Card CONTRACT-PIN-PER-PLATFORM: the declaration's
+    /// `[[quant #platform ...]]` scope. The entry is that declaration's review
+    /// and no other's; absent for a default declaration, so a lock without
+    /// platform-scoped declarations is byte-identical.
+    #[serde(default, skip_serializing_if = "PlatformScope::is_unrestricted")]
+    pub platform_scope: PlatformScope,
     pub module: String,
     pub contract_sha256: String,
     /// Card CONTRACT-SUPERSESSION: when the entry's current text was last
@@ -308,6 +327,12 @@ pub fn with_helper_sites(
 #[serde(deny_unknown_fields)]
 pub struct FlexibleEntry {
     pub function: String,
+    /// Card CONTRACT-PIN-PER-PLATFORM: the declaration's
+    /// `[[quant #platform ...]]` scope. The entry is that declaration's review
+    /// and no other's; absent for a default declaration, so a lock without
+    /// platform-scoped declarations is byte-identical.
+    #[serde(default, skip_serializing_if = "PlatformScope::is_unrestricted")]
+    pub platform_scope: PlatformScope,
     pub module: String,
     pub contract_sha256: String,
     /// Card CONTRACT-SUPERSESSION: when the entry's current text was last
@@ -315,6 +340,28 @@ pub struct FlexibleEntry {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pinned_at: Option<String>,
 }
+
+/// Card CONTRACT-PIN-PER-PLATFORM: one entry of a lock, of any kind, is the
+/// review of one declaration.
+macro_rules! declaration_entry {
+    ($($entry:ty),*) => {$(
+        impl $entry {
+            /// The declaration this entry reviews.
+            #[must_use]
+            pub fn key(&self) -> DeclarationKey {
+                DeclarationKey::new(self.function.clone(), &self.platform_scope)
+            }
+
+            /// Whether this entry is the review of `key`.
+            #[must_use]
+            pub fn reviews(&self, key: &DeclarationKey) -> bool {
+                self.function == key.function && self.platform_scope == key.scope
+            }
+        }
+    )*};
+}
+
+declaration_entry!(PinnedEntry, FlexibleEntry, TipEntry);
 
 /// Lock format version 1 (one source per lock), read and migrated.
 #[derive(Deserialize)]
@@ -368,6 +415,7 @@ impl LockV1 {
                 .into_iter()
                 .map(|entry| PinnedEntry {
                     function: entry.function,
+                    platform_scope: PlatformScope::default(),
                     module: entry.module,
                     contract_sha256: entry.contract_sha256,
                     pinned_at: None,
@@ -501,6 +549,9 @@ impl ContractScanMode {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DriftedCallee {
     pub function: String,
+    /// Card CONTRACT-PIN-PER-PLATFORM: the declaration's platform scope.
+    #[serde(default, skip_serializing_if = "PlatformScope::is_unrestricted")]
+    pub platform_scope: PlatformScope,
     pub module: String,
     pub reason: String,
     pub detail: String,
@@ -518,8 +569,7 @@ fn sites_match_signature(expected: &[SourceSite], found: &[SourceSite]) -> bool 
     sig(expected) == sig(found)
 }
 
-/// Compare one pinned declaration under `mode`. In [`ContractScanMode::Strict`]
-/// this is identical to [`pin_standing`].
+/// [`declaration_standing_with_mode`] of a default declaration.
 #[must_use]
 pub fn pin_standing_with_mode(
     lock: Option<&ContractLock>,
@@ -530,7 +580,30 @@ pub fn pin_standing_with_mode(
     tips: &mut TipResolver,
     mode: ContractScanMode,
 ) -> (PinStanding, Option<DriftedCallee>) {
-    let strict = pin_standing(lock, function, contract_sha256, sites, module, tips);
+    declaration_standing_with_mode(
+        lock,
+        &DeclarationKey::default_of(function),
+        contract_sha256,
+        sites,
+        module,
+        tips,
+        mode,
+    )
+}
+
+/// Compare one pinned declaration under `mode`. In [`ContractScanMode::Strict`]
+/// this is identical to [`declaration_standing`].
+#[must_use]
+pub fn declaration_standing_with_mode(
+    lock: Option<&ContractLock>,
+    key: &DeclarationKey,
+    contract_sha256: &str,
+    sites: &[SourceSite],
+    module: &str,
+    tips: &mut TipResolver,
+    mode: ContractScanMode,
+) -> (PinStanding, Option<DriftedCallee>) {
+    let strict = declaration_standing(lock, key, contract_sha256, sites, module, tips);
     if mode == ContractScanMode::Strict {
         return (strict, None);
     }
@@ -542,7 +615,7 @@ pub fn pin_standing_with_mode(
         ContractScanMode::Signature => {
             if reason == PinMismatchReason::SourceChanged
                 && let Some(entry) =
-                    lock.and_then(|lock| lock.pinned.iter().find(|e| e.function == function))
+                    lock.and_then(|lock| lock.pinned.iter().find(|e| e.reviews(key)))
                 && entry.contract_sha256 == contract_sha256
                 && let Some(identity) = entry
                     .identities
@@ -554,7 +627,8 @@ pub fn pin_standing_with_mode(
                         reviewed_at: identity.reviewed_at.clone(),
                     },
                     Some(DriftedCallee {
-                        function: function.to_owned(),
+                        function: key.function.clone(),
+                        platform_scope: key.scope.clone(),
                         module: module.to_owned(),
                         reason: "body-or-path-drift".to_owned(),
                         detail,
@@ -575,7 +649,8 @@ pub fn pin_standing_with_mode(
                 reviewed_at: Vec::new(),
             },
             Some(DriftedCallee {
-                function: function.to_owned(),
+                function: key.function.clone(),
+                platform_scope: key.scope.clone(),
                 module: module.to_owned(),
                 reason: reason.as_str().to_owned(),
                 detail,
@@ -584,14 +659,35 @@ pub fn pin_standing_with_mode(
     }
 }
 
-/// Compare one pinned declaration (its contract digest and the audited
-/// sites) with its lock entry. The single decision both an audit and
-/// `quirin-audit pin --check` use. A tip entry (card CONTRACT-PIN-TIP-MODE)
-/// is resolved through `tips` and decided by [`tip_decision`].
+/// [`declaration_standing`] of a default declaration: the bounds and the
+/// outer vocabularies have no platform-scoped one.
 #[must_use]
 pub fn pin_standing(
     lock: Option<&ContractLock>,
     function: &str,
+    contract_sha256: &str,
+    sites: &[SourceSite],
+    module: &str,
+    tips: &mut TipResolver,
+) -> PinStanding {
+    declaration_standing(
+        lock,
+        &DeclarationKey::default_of(function),
+        contract_sha256,
+        sites,
+        module,
+        tips,
+    )
+}
+
+/// Compare one pinned declaration (its contract digest and the audited
+/// sites) with **its own** lock entry, never a sibling's. The single decision both an audit and
+/// `quirin-audit pin --check` use. A tip entry (card CONTRACT-PIN-TIP-MODE)
+/// is resolved through `tips` and decided by [`tip_decision`].
+#[must_use]
+pub fn declaration_standing(
+    lock: Option<&ContractLock>,
+    key: &DeclarationKey,
     contract_sha256: &str,
     sites: &[SourceSite],
     module: &str,
@@ -604,13 +700,16 @@ pub fn pin_standing(
             tip: None,
         };
     };
-    if let Some(entry) = lock.tip.iter().find(|e| e.function == function) {
+    if let Some(entry) = lock.tip.iter().find(|e| e.reviews(key)) {
         return tip_standing(entry, contract_sha256, sites, tips);
     }
-    let Some(entry) = lock.pinned.iter().find(|e| e.function == function) else {
+    let Some(entry) = lock.pinned.iter().find(|e| e.reviews(key)) else {
         return PinStanding::Mismatch {
             reason: PinMismatchReason::NotInLock,
-            detail: format!("the lock has no pinned entry for `{function}`"),
+            detail: format!(
+                "the lock has no pinned entry for `{key}`{}",
+                lock.sibling_note(key, contract_sha256)
+            ),
             tip: None,
         };
     };
@@ -629,7 +728,7 @@ pub fn pin_standing(
     if entry.identities.is_empty() {
         return PinStanding::Mismatch {
             reason: PinMismatchReason::NotInLock,
-            detail: format!("the lock records no reviewed identity for `{function}`"),
+            detail: format!("the lock records no reviewed identity for `{key}`"),
             tip: None,
         };
     }
@@ -779,21 +878,21 @@ impl ContractLock {
             ));
         }
         let hex = |value: &str| value.len() == 64 && value.bytes().all(|b| b.is_ascii_hexdigit());
-        let pinned = self
-            .pinned
-            .iter()
-            .map(|e| e.function.as_str())
-            .collect::<Vec<_>>();
+        let pinned = self.pinned.iter().map(PinnedEntry::key).collect::<Vec<_>>();
         let flexible = self
             .flexible
             .iter()
-            .map(|e| e.function.as_str())
+            .map(FlexibleEntry::key)
             .collect::<Vec<_>>();
-        let tip = self
-            .tip
-            .iter()
-            .map(|e| e.function.as_str())
-            .collect::<Vec<_>>();
+        let tip = self.tip.iter().map(TipEntry::key).collect::<Vec<_>>();
+        let scopes = (self.pinned.iter().map(|e| &e.platform_scope))
+            .chain(self.flexible.iter().map(|e| &e.platform_scope))
+            .chain(self.tip.iter().map(|e| &e.platform_scope));
+        for scope in scopes {
+            if *scope != scope.canonical() || (scope.negated && scope.is_unrestricted()) {
+                return Err(format!("malformed platform scope `{}`", scope.label()));
+            }
+        }
         for (label, names) in [("pinned", &pinned), ("flexible", &flexible), ("tip", &tip)] {
             if names.windows(2).any(|pair| pair[0] >= pair[1]) {
                 return Err(format!("{label} entries are not sorted and unique"));
@@ -882,6 +981,107 @@ impl ContractLock {
         serde_json::to_string_pretty(&lock)
             .map(|text| text + "\n")
             .map_err(|error| error.to_string())
+    }
+
+    /// What to say of a declaration that has no entry: the function's other
+    /// entries, which are reviews of other declarations.
+    fn sibling_note(&self, key: &DeclarationKey, contract_sha256: &str) -> String {
+        let siblings = (self.pinned.iter().map(|e| (e.key(), &e.contract_sha256)))
+            .chain(self.flexible.iter().map(|e| (e.key(), &e.contract_sha256)))
+            .chain(self.tip.iter().map(|e| (e.key(), &e.contract_sha256)))
+            .filter(|(entry, _)| entry.function == key.function && entry != key)
+            .collect::<Vec<_>>();
+        if siblings.is_empty() {
+            return String::new();
+        }
+        if siblings.iter().any(|(entry, digest)| {
+            entry.scope.is_unrestricted() && digest.as_str() == contract_sha256
+        }) {
+            return " (the lock was written before pins were kept per platform and records this \
+                    text without its scope: run `quirin-audit pin`)"
+                .to_owned();
+        }
+        format!(
+            " (it reviews {}, another declaration)",
+            siblings
+                .iter()
+                .map(|(entry, _)| format!("`{entry}`"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        )
+    }
+
+    /// Card CONTRACT-PIN-PER-PLATFORM: give each entry written before pins
+    /// were kept per platform the scope of the declaration it was taken for,
+    /// keeping its identities and stamp. Such an entry has no scope, although
+    /// its module and text are those of a scoped declaration of `declared`
+    /// (key, module, digest); one whose text a default declaration has, or
+    /// more than one scoped declaration, is left alone. Only `quirin-audit
+    /// pin` calls this; an audit never guesses. Returns the keys assigned.
+    pub fn assign_scopes(
+        &mut self,
+        declared: &[(&DeclarationKey, &str, &str)],
+    ) -> Vec<DeclarationKey> {
+        let present = (self.pinned.iter().map(PinnedEntry::key))
+            .chain(self.flexible.iter().map(FlexibleEntry::key))
+            .chain(self.tip.iter().map(TipEntry::key))
+            .collect::<BTreeSet<_>>();
+        let scope_of = |function: &str, module: &str, digest: &str| {
+            let mut of_text = declared.iter().filter(|(key, declared_in, text)| {
+                key.function == function && *declared_in == module && *text == digest
+            });
+            match (of_text.next(), of_text.next()) {
+                (Some((key, _, _)), None)
+                    if !key.scope.is_unrestricted() && !present.contains(*key) =>
+                {
+                    Some((*key).clone())
+                }
+                _ => None,
+            }
+        };
+        let mut assigned = Vec::new();
+        let entries = (self.pinned.iter_mut())
+            .map(|e| {
+                (
+                    &e.function,
+                    &e.module,
+                    &e.contract_sha256,
+                    &mut e.platform_scope,
+                )
+            })
+            .chain((self.flexible.iter_mut()).map(|e| {
+                (
+                    &e.function,
+                    &e.module,
+                    &e.contract_sha256,
+                    &mut e.platform_scope,
+                )
+            }))
+            .chain((self.tip.iter_mut()).map(|e| {
+                (
+                    &e.function,
+                    &e.module,
+                    &e.contract_sha256,
+                    &mut e.platform_scope,
+                )
+            }));
+        for (function, module, digest, scope) in entries {
+            if scope.is_unrestricted()
+                && let Some(key) = scope_of(function, module, digest)
+            {
+                scope.clone_from(&key.scope);
+                assigned.push(key);
+            }
+        }
+        self.sort();
+        assigned
+    }
+
+    /// Put every entry in the lock's order, by declaration.
+    pub fn sort(&mut self) {
+        self.pinned.sort_by_key(PinnedEntry::key);
+        self.flexible.sort_by_key(FlexibleEntry::key);
+        self.tip.sort_by_key(TipEntry::key);
     }
 
     /// Every source any identity of this lock was reviewed at.
@@ -1119,6 +1319,7 @@ impl qcore_contract::contract_supersession::DeclarationStamps for LockStamps<'_>
         &self,
         module: &str,
         function: &str,
+        scope: &PlatformScope,
         contract_sha256: &str,
     ) -> qcore_schemas::contract_supersession::StampStanding {
         use qcore_schemas::contract_supersession::StampStanding;
@@ -1132,21 +1333,22 @@ impl qcore_contract::contract_supersession::DeclarationStamps for LockStamps<'_>
         else {
             return StampStanding::Unpinned;
         };
+        let key = DeclarationKey::new(function, scope);
         let entry = lock
             .pinned
             .iter()
-            .find(|e| e.function == function)
+            .find(|e| e.reviews(&key))
             .map(|e| (&e.contract_sha256, e.pinned_at.as_deref()))
             .or_else(|| {
                 lock.flexible
                     .iter()
-                    .find(|e| e.function == function)
+                    .find(|e| e.reviews(&key))
                     .map(|e| (&e.contract_sha256, e.pinned_at.as_deref()))
             })
             .or_else(|| {
                 lock.tip
                     .iter()
-                    .find(|e| e.function == function)
+                    .find(|e| e.reviews(&key))
                     .map(|e| (&e.contract_sha256, e.pinned_at.as_deref()))
             });
         match entry {
@@ -1157,9 +1359,8 @@ impl qcore_contract::contract_supersession::DeclarationStamps for LockStamps<'_>
     }
 }
 
-/// A pinned declaration awaiting comparison: function, module, owner, lock
-/// and contract digest.
-type PendingPin = (String, String, Option<String>, Option<PathBuf>, String);
+/// A pinned declaration awaiting comparison, its owner and its lock.
+type PendingPin = (DeclaredText, Option<String>, Option<PathBuf>);
 
 /// Held-call refusals per callee, and the distinct (library, file, function)
 /// rows holding them.
@@ -1168,7 +1369,7 @@ pub type HeldCalls = BTreeMap<String, (usize, BTreeSet<(String, String, String)>
 /// One pinned declaration's outcome.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct PinOutcome {
-    function: String,
+    key: DeclarationKey,
     module: String,
     owner: Option<String>,
     lock: Option<String>,
@@ -1194,8 +1395,9 @@ pub struct PinEvaluation {
     locks: BTreeMap<String, Value>,
     outcomes: Vec<PinOutcome>,
     owners: BTreeMap<String, Option<String>>,
-    contract_sha256: BTreeMap<String, String>,
-    modules: BTreeMap<String, String>,
+    /// Card CONTRACT-PIN-PER-PLATFORM: every declaration, a function's
+    /// platform-scoped ones beside its default.
+    declarations: BTreeMap<DeclarationKey, DeclaredText>,
     /// Card OPENSSL-PROVIDER-PLUGIN: the library version evaluation, empty
     /// when no declaration states a range.
     library_versions: crate::library_version::Evaluation,
@@ -1265,8 +1467,10 @@ pub fn apply_pins_probing_with_mode(
     databases: &crate::library_version::ProbeDatabases,
     scan_mode: ContractScanMode,
 ) -> Result<PinEvaluation, String> {
-    let digests =
-        qcore_contract::contract_revision::declaration_digests(contracts.source_assumptions())?;
+    // Card CONTRACT-PIN-PER-PLATFORM: every declaration of a name is compared
+    // with its own entry. The base one stands in the function map, or a table
+    // beside it; each other one is a platform-scoped variant.
+    let declared = declared_texts(contracts.source_assumptions())?;
     // Card SUPPLIED-OWNED-RETURN-CODE-HANDOFF (rule 13l): the `@` names whose
     // enumerations join each declaration's identity.
     let c_names =
@@ -1279,13 +1483,14 @@ pub fn apply_pins_probing_with_mode(
     let mut tips = TipResolver::from_environment()?;
     let mut locks: BTreeMap<PathBuf, ContractLock> = BTreeMap::new();
     let mut pending: Vec<PendingPin> = Vec::new();
-    for (name, (module, digest)) in &digests {
-        let (lock, owner) = owners.lock_for(module);
-        evaluation.owners.insert(module.clone(), owner.clone());
+    for declaration in declared {
+        let (lock, owner) = owners.lock_for(&declaration.module);
         evaluation
-            .contract_sha256
-            .insert(name.clone(), digest.clone());
-        evaluation.modules.insert(name.clone(), module.clone());
+            .owners
+            .insert(declaration.module.clone(), owner.clone());
+        evaluation
+            .declarations
+            .insert(declaration.key.clone(), declaration.clone());
         if let Some(path) = lock.as_ref().filter(|path| !locks.contains_key(*path)) {
             let read = ContractLock::read(path)?;
             evaluation.locks.insert(
@@ -1301,25 +1506,24 @@ pub fn apply_pins_probing_with_mode(
         // Card CALLEE-RETENTION-CLASS1: a return-code disposition and a
         // retaining declaration are pinned like any declaration in force; the
         // two tables sit beside the function map, never in it.
-        let in_force = contracts.contract(name).is_some()
-            || contracts.relational_contract(name).is_some()
-            || contracts.retaining_contract(name).is_some();
-        if !in_force || contracts.revision_mode(name) != RevisionMode::Pinned {
+        if !declaration_in_force(contracts, &declaration)
+            || declaration.mode(contracts) != RevisionMode::Pinned
+        {
             continue;
         }
-        pending.push((name.clone(), module.clone(), owner, lock, digest.clone()));
+        pending.push((declaration, owner, lock));
     }
     let wanted = pending
         .iter()
-        .filter(|(name, _, _, lock, _)| {
+        .filter(|(declaration, _, lock)| {
             lock.as_ref()
                 .and_then(|path| locks.get(path))
                 .is_some_and(|lock| {
-                    lock.pinned.iter().any(|entry| &entry.function == name)
-                        || lock.tip.iter().any(|entry| &entry.function == name)
+                    lock.pinned.iter().any(|e| e.reviews(&declaration.key))
+                        || lock.tip.iter().any(|e| e.reviews(&declaration.key))
                 })
         })
-        .map(|(name, ..)| name.clone())
+        .map(|(declaration, ..)| declaration.key.clone())
         .collect::<BTreeSet<_>>();
     // Card W45-AUDIT-CHECKPOINTS: the sites are read one file at a time, so
     // the evaluation never holds the whole checkout's source.
@@ -1330,20 +1534,27 @@ pub fn apply_pins_probing_with_mode(
     evaluation.source_kind = scan.kind.to_owned();
     evaluation.source_revision = scan.revision;
     let found = scan.sites;
-    for (name, module, owner, lock_path, digest) in pending {
+    for (declaration, owner, lock_path) in pending {
+        let DeclaredText {
+            key,
+            module,
+            contract_sha256: digest,
+            base,
+        } = declaration;
         let lock = lock_path.as_ref().and_then(|path| locks.get(path));
-        let entry = lock.and_then(|lock| lock.pinned.iter().find(|e| e.function == name));
+        let entry = lock.and_then(|lock| lock.pinned.iter().find(|e| e.reviews(&key)));
         // An unresolvable `@` name leaves the identity without its
         // enumeration: a mismatch, never in force.
-        let sites = crate::c_identity::identity_sites(&found, &name, &c_names)
-            .unwrap_or_else(|_| found.get(&name).cloned().unwrap_or_default());
+        let sites = crate::c_identity::identity_sites(&found, &key, &c_names)
+            .unwrap_or_else(|_| found.get(&key.function).cloned().unwrap_or_default());
         let identities = entry.map(|e| e.identities.clone()).unwrap_or_default();
-        let (standing, drifted) =
-            pin_standing_with_mode(lock, &name, &digest, &sites, &module, &mut tips, scan_mode);
+        let (standing, drifted) = declaration_standing_with_mode(
+            lock, &key, &digest, &sites, &module, &mut tips, scan_mode,
+        );
         if let Some(drifted) = drifted {
             evaluation.drifted_callees.push(drifted);
         }
-        let notice = standing.notice(&name);
+        let notice = standing.notice(&key.to_string());
         let tip = standing.tip().cloned();
         let (reason, detail, matched) = match standing {
             PinStanding::InForce { reviewed_at } => (None, String::new(), reviewed_at),
@@ -1352,16 +1563,26 @@ pub fn apply_pins_probing_with_mode(
         };
         let lock_display = lock_path.as_ref().map(|path| path.display().to_string());
         if let Some(reason) = reason {
-            contracts.withhold_for_pin_mismatch(
-                &name,
-                module.clone(),
-                reason,
-                lock_display.clone(),
-                detail.clone(),
-            )?;
+            if base {
+                contracts.withhold_for_pin_mismatch(
+                    &key.function,
+                    module.clone(),
+                    reason,
+                    lock_display.clone(),
+                    detail.clone(),
+                )?;
+            } else {
+                contracts.withhold_platform_for_pin_mismatch(
+                    &key,
+                    module.clone(),
+                    reason,
+                    lock_display.clone(),
+                    detail.clone(),
+                )?;
+            }
         }
         evaluation.outcomes.push(PinOutcome {
-            function: name,
+            key,
             module,
             owner,
             lock: lock_display,
@@ -1385,13 +1606,16 @@ pub fn apply_pins_probing_with_mode(
                 .ok()
                 .map(|lock| lock.library_versions)
         };
-        evaluation.library_versions = crate::library_version::evaluate(
-            contracts,
-            &evaluation.modules,
-            &crate_root,
-            &pinned,
-            databases,
-        )?;
+        // A range is stated by a base declaration only (the loader refuses
+        // it on a platform-scoped sibling), so its module is the base's.
+        let modules = evaluation
+            .declarations
+            .values()
+            .filter(|declaration| declaration.base)
+            .map(|declaration| (declaration.key.function.clone(), declaration.module.clone()))
+            .collect();
+        evaluation.library_versions =
+            crate::library_version::evaluate(contracts, &modules, &crate_root, &pinned, databases)?;
     }
     // Card QUIRIN-AUDIT-CONNECT (C15.2): every declared contract dependency,
     // resolved after the pins and ranges so a withheld target holds its
@@ -1403,8 +1627,11 @@ pub fn apply_pins_probing_with_mode(
         let owner = |module: &str| owners.lock_for(module).1;
         evaluation.contract_dependencies = crate::declared_dependencies::evaluate(
             contracts,
-            &evaluation.modules,
-            &evaluation.contract_sha256,
+            &evaluation
+                .declarations
+                .values()
+                .cloned()
+                .collect::<Vec<_>>(),
             &owner,
             &crate::declared_dependencies::Manifest {
                 crates: owners.load_path_facts(),
@@ -1414,6 +1641,23 @@ pub fn apply_pins_probing_with_mode(
         )?;
     }
     Ok(evaluation)
+}
+
+/// Whether the loader left `declaration` in force: the base one in the
+/// function map or a table beside it, another one as a variant not withheld.
+pub(crate) fn declaration_in_force(
+    contracts: &ResourceContracts,
+    declaration: &DeclaredText,
+) -> bool {
+    if !declaration.base {
+        return declaration
+            .variant(contracts)
+            .is_some_and(|variant| variant.withheld.is_none());
+    }
+    let name = &declaration.key.function;
+    contracts.contract(name).is_some()
+        || contracts.relational_contract(name).is_some()
+        || contracts.retaining_contract(name).is_some()
 }
 
 fn short(digest: &str) -> &str {
@@ -1545,6 +1789,10 @@ pub struct SectionTemplate {
 #[serde(deny_unknown_fields)]
 pub struct PinnedTemplate {
     pub function: String,
+    /// Card CONTRACT-PIN-PER-PLATFORM: the declaration's platform scope,
+    /// absent for a default one.
+    #[serde(default, skip_serializing_if = "PlatformScope::is_unrestricted")]
+    pub platform_scope: PlatformScope,
     pub in_force: bool,
     pub record: Value,
 }
@@ -1553,6 +1801,8 @@ pub struct PinnedTemplate {
 #[serde(deny_unknown_fields)]
 pub struct FlexibleTemplate {
     pub function: String,
+    #[serde(default, skip_serializing_if = "PlatformScope::is_unrestricted")]
+    pub platform_scope: PlatformScope,
     pub module: String,
     pub owner: Option<String>,
     pub contract_sha256: String,
@@ -1562,6 +1812,8 @@ pub struct FlexibleTemplate {
 #[serde(deny_unknown_fields)]
 pub struct InventoryTemplate {
     pub function: String,
+    #[serde(default, skip_serializing_if = "PlatformScope::is_unrestricted")]
+    pub platform_scope: PlatformScope,
     pub mode: String,
     pub module: Option<String>,
     pub contract_sha256: String,
@@ -1602,13 +1854,16 @@ pub fn template(contracts: &ResourceContracts, evaluation: &PinEvaluation) -> Se
         .iter()
         .map(|outcome| {
             let mut record = json!({
-                "function": outcome.function,
+                "function": outcome.key.function,
                 "module": outcome.module,
                 "module_sha256": module_sha256(&outcome.module),
                 "owner": outcome.owner,
                 "lock": outcome.lock,
                 "contract_sha256": outcome.contract_sha256,
             });
+            if !outcome.key.scope.is_unrestricted() {
+                record["platform_scope"] = json!(outcome.key.scope);
+            }
             match outcome.reason {
                 None => {
                     record["sites"] = json!(outcome.found.len());
@@ -1634,40 +1889,48 @@ pub fn template(contracts: &ResourceContracts, evaluation: &PinEvaluation) -> Se
                 record["notice"] = json!(notice);
             }
             PinnedTemplate {
-                function: outcome.function.clone(),
+                function: outcome.key.function.clone(),
+                platform_scope: outcome.key.scope.clone(),
                 in_force: outcome.reason.is_none(),
                 record,
             }
         })
         .collect();
     let mut flexible = Vec::new();
-    for (name, contract_digest) in &evaluation.contract_sha256 {
-        if contracts.revision_mode(name) != RevisionMode::Flexible
-            || contracts.contract(name).is_none()
-        {
+    for (key, declaration) in &evaluation.declarations {
+        let applies = match declaration.variant(contracts) {
+            Some(variant) => variant.withheld.is_none(),
+            None => declaration.base && contracts.contract(&key.function).is_some(),
+        };
+        if declaration.mode(contracts) != RevisionMode::Flexible || !applies {
             continue;
         }
-        let module = evaluation.modules.get(name).cloned().unwrap_or_default();
         flexible.push(FlexibleTemplate {
-            function: name.clone(),
-            owner: owner_of(&module),
-            module,
-            contract_sha256: contract_digest.clone(),
+            function: key.function.clone(),
+            platform_scope: key.scope.clone(),
+            owner: owner_of(&declaration.module),
+            module: declaration.module.clone(),
+            contract_sha256: declaration.contract_sha256.clone(),
         });
     }
     let inventory = evaluation
-        .contract_sha256
+        .declarations
         .iter()
-        .map(|(name, contract_digest)| {
-            let mode = contracts.revision_mode(name);
-            let fixed_status = if contracts.pending_review().contains_key(name) {
+        .map(|(key, declaration)| {
+            let mode = declaration.mode(contracts);
+            let withheld = if declaration.base {
+                contracts.pin_mismatch().contains_key(&key.function)
+            } else {
+                !declaration_in_force(contracts, declaration)
+            };
+            let fixed_status = if contracts.pending_review().contains_key(&key.function) {
                 Some("pending-review")
-            } else if contracts.pin_mismatch().contains_key(name) {
+            } else if withheld {
                 Some("not-in-force")
             } else if evaluation
                 .outcomes
                 .iter()
-                .any(|o| &o.function == name && o.reason.is_none() && o.tip.is_some())
+                .any(|o| &o.key == key && o.reason.is_none() && o.tip.is_some())
             {
                 // Card CONTRACT-PIN-TIP-MODE: never `pinned-in-force`.
                 Some("tip-in-force")
@@ -1677,10 +1940,11 @@ pub fn template(contracts: &ResourceContracts, evaluation: &PinEvaluation) -> Se
                 None
             };
             InventoryTemplate {
-                function: name.clone(),
+                function: key.function.clone(),
+                platform_scope: key.scope.clone(),
                 mode: mode.as_str().to_owned(),
-                module: evaluation.modules.get(name).cloned(),
-                contract_sha256: contract_digest.clone(),
+                module: Some(declaration.module.clone()),
+                contract_sha256: declaration.contract_sha256.clone(),
                 fixed_status: fixed_status.map(str::to_owned),
             }
         })
@@ -1751,16 +2015,22 @@ pub fn render(template: &SectionTemplate, facts: &ReportFacts) -> Value {
     let mut trusted = Vec::new();
     let mut libc = Vec::new();
     for flexible in &template.flexible {
-        let record = json!({
+        let mut record = json!({
             "function": flexible.function,
             "module": flexible.module,
             "owner": flexible.owner,
             "contract_sha256": flexible.contract_sha256,
         });
+        if !flexible.platform_scope.is_unrestricted() {
+            record["platform_scope"] = json!(flexible.platform_scope);
+        }
         if analysed.contains(&flexible.function) {
             checked.push(record);
         } else if flexible.owner.as_deref() == Some(LIBC_CRATE) {
-            libc.push(flexible.function.clone());
+            libc.push(
+                DeclarationKey::new(flexible.function.clone(), &flexible.platform_scope)
+                    .to_string(),
+            );
         } else {
             trusted.push(record);
         }
@@ -1769,14 +2039,16 @@ pub fn render(template: &SectionTemplate, facts: &ReportFacts) -> Value {
     // inventory `quirin-audit compare` reads.
     let mut inventory = BTreeMap::new();
     for entry in &template.inventory {
+        // A default declaration keeps the bare name; `NAME [nt]` is another.
+        let label = DeclarationKey::new(entry.function.clone(), &entry.platform_scope).to_string();
         let status = match &entry.fixed_status {
             Some(status) => status.as_str(),
             None if analysed.contains(&entry.function) => "flexible-checked",
-            None if libc.contains(&entry.function) => "flexible-standing",
+            None if libc.contains(&label) => "flexible-standing",
             None => "flexible-trusted",
         };
         inventory.insert(
-            entry.function.clone(),
+            label,
             json!({
                 "mode": entry.mode,
                 "status": status,
@@ -1851,8 +2123,16 @@ pub fn render(template: &SectionTemplate, facts: &ReportFacts) -> Value {
         });
     }
     add_tip_tracking(&mut section, template);
+    // Card CONTRACT-PIN-PER-PLATFORM: only when some declaration is scoped.
+    if (template.inventory.iter()).any(|entry| !entry.platform_scope.is_unrestricted()) {
+        section["platform_meaning"] = json!(PLATFORM_MEANING);
+    }
     section
 }
+
+/// Card CONTRACT-PIN-PER-PLATFORM: how the section reads a function declared
+/// for more than one platform, carried in the section itself.
+pub const PLATFORM_MEANING: &str = "a declaration with a `[[quant #platform ...]]` scope is its own declaration with its own pin (`platform_scope`, and `NAME [SCOPE]` in `contracts`): under a target the one that applies there is in force only by its own reviewed identity, whatever its siblings' pins say, and the counts are of declarations; the held counts of a record are those of the function's name, so where two declarations of one name are out of force both records show them";
 
 /// What the tip part of the section means, carried in the section itself.
 pub const TIP_MEANING: &str = "tip identities (card CONTRACT-PIN-TIP-MODE, contract spec C06.2): a tip entry's contract targets a future, unreleased release (a release candidate), not a released version; it is in force exactly where its contract text is the pinned one and the audited sites equal those read from the blobs of the tracked ref's current commit, which no person may have reviewed when the tip moved since review; every tip entry in force is a named assumption of this run (`assumptions.tip_tracked`); each tip entry carries a notice, info when in force and warning when not; notices are presentation and evidence and decide no verdict";
@@ -1889,7 +2169,10 @@ fn add_tip_tracking(section: &mut Value, template: &SectionTemplate) {
             .map(|pinned| {
                 let tip = &pinned.record["tip"];
                 json!({
-                    "name": format!("{TIP_ASSUMPTION_PREFIX}{}", pinned.function),
+                    "name": format!(
+                        "{TIP_ASSUMPTION_PREFIX}{}",
+                        DeclarationKey::new(pinned.function.clone(), &pinned.platform_scope)
+                    ),
                     "function": pinned.function,
                     "statement": TIP_STATEMENT,
                     "repository": tip["repository"],

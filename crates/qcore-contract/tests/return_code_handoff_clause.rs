@@ -262,12 +262,13 @@ fn an_alias_is_part_of_the_digest_of_every_declaration_spelling_it() {
     let names =
         qcore_contract::contract_revision::declaration_c_names(&module("RD_KAFKA_OP_RES_PASS"))
             .expect("names");
+    let key = |name: &str| qcore_schemas::contract::DeclarationKey::default_of(name);
     assert_eq!(
-        names["aliased"].iter().collect::<Vec<_>>(),
+        names[&key("aliased")].iter().collect::<Vec<_>>(),
         vec!["RD_KAFKA_OP_RES_PASS"]
     );
     assert_eq!(
-        names["named"].iter().collect::<Vec<_>>(),
+        names[&key("named")].iter().collect::<Vec<_>>(),
         vec!["RD_KAFKA_OP_RES_KEEP"]
     );
 }

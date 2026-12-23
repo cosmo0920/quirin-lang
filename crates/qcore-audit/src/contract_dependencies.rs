@@ -796,6 +796,24 @@ pub fn render(facts: &Facts, revision: &Value, premises: &Value) -> Value {
             "safe_rows": uses.safe_rows,
             "premises": premises.get(name).cloned().unwrap_or_else(|| json!([])),
         });
+        // Card CONTRACT-PIN-PER-PLATFORM: the rows of a name are not split by
+        // target, so its platform-scoped declarations are listed beside the
+        // default one: a row of a unit built for such a platform relies on
+        // that declaration.
+        let siblings = inventory
+            .as_object()
+            .into_iter()
+            .flatten()
+            .filter(|(label, _)| {
+                label
+                    .strip_prefix(name.as_str())
+                    .is_some_and(|rest| rest.starts_with(" ["))
+            })
+            .map(|(label, entry)| (label.clone(), entry.clone()))
+            .collect::<serde_json::Map<_, _>>();
+        if !siblings.is_empty() {
+            record["platform_declarations"] = Value::Object(siblings);
+        }
         if let Some(graph) = premises["$hypothesis_graphs"].get(name) {
             record["hypothesis_graph"] = graph.clone();
             let references = premises["$hypothesis_binding_requirements"]

@@ -1,0 +1,16 @@
+failures:
+
+---- an_override_s_review_never_admits_the_default stdout ----
+entries: 1
+
+thread 'an_override_s_review_never_admits_the_default' (259860) panicked at crates/qcore-audit/tests/pin_default_admitted.rs:24:5:
+a changed, unreviewed default is in force
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    an_override_s_review_never_admits_the_default
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+error: test failed, to rerun pass `-p qcore-audit --test pin_default_admitted`

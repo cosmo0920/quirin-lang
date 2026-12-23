@@ -334,17 +334,38 @@ def _strip_comments(text):
     return re.sub(r"/\*.*?\*/", " ", re.sub(r"//[^\n]*", "", text), flags=re.S)
 
 
+def platform_label(scope):
+    """The spelling of a lock entry's `platform_scope`
+    (`qcore_schemas::contract::PlatformScope::label`)."""
+    platforms = "|".join(scope["platforms"])
+    return f"not {platforms}" if scope.get("negated") else platforms
+
+
 def lock_digest(root, crate, function):
-    """The reviewed digest `crate`'s `contracts.lock` records for `function`."""
+    """The reviewed identity `crate`'s `contracts.lock` records for `function`:
+    its declaration's digest, or, where `[[quant #platform ...]]` declarations
+    stand beside each other, the SHA-256 of every `LABEL DIGEST` line in key
+    order (`qcore_contract::contract_revision::target_identity`)."""
     lock = Path(root) / crate / "contracts.lock"
     if not lock.is_file():
         return None
     document = json.loads(lock.read_text())
+    # Rust's key order: the platforms in declaration order of
+    # `ContractPlatform`, then the polarity; no scope sorts first.
+    order = ["nt", "linux", "darwin", "free_bsd", "lp64", "llp64"]
+    found = []
     for kind in ("pinned", "flexible", "tip"):
         for entry in document.get(kind) or []:
             if entry["function"] == function:
-                return entry["contract_sha256"]
-    return None
+                scope = entry.get("platform_scope")
+                key = ([], False) if scope is None else (
+                    [order.index(p) for p in scope["platforms"]], bool(scope.get("negated")))
+                label = function if scope is None else f"{function} [{platform_label(scope)}]"
+                found.append((key, label, entry["contract_sha256"]))
+    if len(found) < 2:
+        return found[0][2] if found else None
+    text = "".join(f"{label} {digest}\n" for _, label, digest in sorted(found))
+    return hashlib.sha256(text.encode()).hexdigest()
 
 
 def module_links(text):

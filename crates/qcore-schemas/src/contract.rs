@@ -1159,8 +1159,33 @@ pub enum ContractPlatform {
     Llp64,
 }
 
+impl ContractPlatform {
+    /// Every platform, in order.
+    pub const ALL: [Self; 6] = [
+        Self::Nt,
+        Self::Linux,
+        Self::Darwin,
+        Self::FreeBsd,
+        Self::Lp64,
+        Self::Llp64,
+    ];
+
+    /// The stable spelling, identical to the serde representation.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Nt => "nt",
+            Self::Linux => "linux",
+            Self::Darwin => "darwin",
+            Self::FreeBsd => "free_bsd",
+            Self::Lp64 => "lp64",
+            Self::Llp64 => "llp64",
+        }
+    }
+}
+
 /// Platform scope attached to a `[[quant #platform ...]]` contract declaration.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct PlatformScope {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub platforms: Vec<ContractPlatform>,
@@ -1172,6 +1197,66 @@ impl PlatformScope {
     #[must_use]
     pub fn is_unrestricted(&self) -> bool {
         self.platforms.is_empty()
+    }
+
+    /// This scope with its platforms sorted: two spellings of one platform
+    /// set are one scope (card CONTRACT-PIN-PER-PLATFORM).
+    #[must_use]
+    pub fn canonical(&self) -> Self {
+        let mut scope = self.clone();
+        scope.platforms.sort_unstable();
+        scope.platforms.dedup();
+        scope
+    }
+
+    /// `default` for an unrestricted scope, else `nt`, `linux|darwin` or
+    /// `not nt`.
+    #[must_use]
+    pub fn label(&self) -> String {
+        if self.is_unrestricted() {
+            return "default".to_owned();
+        }
+        let platforms = self
+            .platforms
+            .iter()
+            .map(|platform| platform.as_str())
+            .collect::<Vec<_>>()
+            .join("|");
+        if self.negated {
+            format!("not {platforms}")
+        } else {
+            platforms
+        }
+    }
+
+    /// The scope [`Self::label`] spells, platforms in any order.
+    ///
+    /// # Errors
+    ///
+    /// An unknown or repeated platform.
+    pub fn parse_label(label: &str) -> Result<Self, String> {
+        if label == "default" {
+            return Ok(Self::default());
+        }
+        let (negated, platforms) = match label.strip_prefix("not ") {
+            Some(rest) => (true, rest),
+            None => (false, label),
+        };
+        let mut scope = Self {
+            platforms: Vec::new(),
+            negated,
+        };
+        for word in platforms.split('|') {
+            let platform = ContractPlatform::ALL
+                .into_iter()
+                .find(|platform| platform.as_str() == word)
+                .ok_or_else(|| format!("unknown platform `{word}` in `{label}`"))?;
+            if scope.platforms.contains(&platform) {
+                return Err(format!("duplicate platform `{word}` in `{label}`"));
+            }
+            scope.platforms.push(platform);
+        }
+        Ok(scope.canonical())
     }
 
     /// Whether this scope admits the target described by `triple`.
@@ -1224,11 +1309,77 @@ impl PlatformScope {
     }
 }
 
+/// Card CONTRACT-PIN-PER-PLATFORM: what one declaration is known by, its
+/// function and its platform scope. A function's default declaration (the
+/// unrestricted scope, which sorts first) and each of its
+/// `[[quant #platform ...]]` overrides are different declarations with
+/// different texts, so each has its own review pin. The loader admits no two
+/// declarations of one function whose scopes overlap, so the key is unique in
+/// an environment; the module is no part of it, so moving a declaration to
+/// another file keeps its review.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct DeclarationKey {
+    pub function: String,
+    /// Canonical ([`PlatformScope::canonical`]).
+    pub scope: PlatformScope,
+}
+
+impl DeclarationKey {
+    #[must_use]
+    pub fn new(function: impl Into<String>, scope: &PlatformScope) -> Self {
+        Self {
+            function: function.into(),
+            scope: scope.canonical(),
+        }
+    }
+
+    /// The declaration of `function` with no platform scope.
+    #[must_use]
+    pub fn default_of(function: impl Into<String>) -> Self {
+        Self {
+            function: function.into(),
+            scope: PlatformScope::default(),
+        }
+    }
+}
+
+/// `NAME` for a default declaration, `NAME [nt]` for a scoped one.
+impl std::fmt::Display for DeclarationKey {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if self.scope.is_unrestricted() {
+            formatter.write_str(&self.function)
+        } else {
+            write!(formatter, "{} [{}]", self.function, self.scope.label())
+        }
+    }
+}
+
 /// A platform-scoped contract variant stored beside the default contract table.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlatformScopedContract {
     pub scope: PlatformScope,
     pub contract: ResourceFunctionContract,
+    /// Card CONTRACT-PIN-PER-PLATFORM: the variant's own revision markers;
+    /// absent for a pinned declaration that carries none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revision: Option<crate::contract_revision::DeclaredRevision>,
+    /// Card CONTRACT-PIN-PER-PLATFORM: why this variant is not in force. It
+    /// says nothing about the default declaration or another variant.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub withheld: Option<Box<crate::contract_revision::PinMismatch>>,
+}
+
+impl PlatformScopedContract {
+    /// The variant's effective revision mode: pinned unless its own markers
+    /// make it flexible.
+    #[must_use]
+    pub fn mode(&self) -> crate::contract_revision::RevisionMode {
+        self.revision
+            .as_ref()
+            .map_or(crate::contract_revision::RevisionMode::Pinned, |declared| {
+                declared.mode
+            })
+    }
 }
 
 /// Card MEASURE-LOOKUP-RECORD-REUSE: the derived `Debug` output, field for
@@ -1307,11 +1458,58 @@ impl ResourceContracts {
         name: impl Into<String>,
         scope: PlatformScope,
         contract: ResourceFunctionContract,
+        revision: Option<crate::contract_revision::DeclaredRevision>,
     ) {
         self.platform_functions
             .entry(name.into())
             .or_default()
-            .push(PlatformScopedContract { scope, contract });
+            .push(PlatformScopedContract {
+                scope,
+                contract,
+                revision,
+                withheld: None,
+            });
+    }
+
+    /// Card CONTRACT-PIN-PER-PLATFORM: withhold the platform-scoped
+    /// declaration `key` alone. The default declaration and every other
+    /// variant keep their own standing.
+    ///
+    /// # Errors
+    ///
+    /// Refuses a key that names no variant in force, and a flexible variant
+    /// withheld for its pin.
+    pub fn withhold_platform_for_pin_mismatch(
+        &mut self,
+        key: &DeclarationKey,
+        module: String,
+        reason: crate::contract_revision::PinMismatchReason,
+        lock: Option<String>,
+        detail: String,
+    ) -> Result<(), String> {
+        let variant = self
+            .platform_functions
+            .get_mut(&key.function)
+            .into_iter()
+            .flatten()
+            .find(|variant| variant.scope.canonical() == key.scope && variant.withheld.is_none())
+            .ok_or_else(|| format!("`{key}` is not a platform-scoped contract in force"))?;
+        if variant.mode() != crate::contract_revision::RevisionMode::Pinned
+            && !reason.is_library_version()
+            && !reason.is_dependency()
+        {
+            return Err(format!("`{key}` is flexible and has no pin to mismatch"));
+        }
+        variant.withheld = Some(Box::new(crate::contract_revision::PinMismatch {
+            module,
+            contract: variant.contract.clone(),
+            reason,
+            lock,
+            detail,
+            relational: None,
+            retaining: None,
+        }));
+        Ok(())
     }
 
     /// Remove a function from the default table (used when promoting an
@@ -1333,11 +1531,17 @@ impl ResourceContracts {
     }
 
     /// Produce a target-specialized environment for `triple`: every function
-    /// with a unique matching `[[quant #platform ...]]` override replaces its
-    /// default entry; if more than one override matches the same target, the
-    /// function is removed fail-closed. A name withheld from the function map
-    /// stays withheld: an override replaces only an entry in force, or the
-    /// contract its pin-mismatch record holds back.
+    /// with a unique matching `[[quant #platform ...]]` override takes that
+    /// declaration in place of its default one; if more than one override
+    /// matches the same target, the function is removed fail-closed.
+    ///
+    /// Card CONTRACT-PIN-PER-PLATFORM: the override brings its **own**
+    /// standing and revision markers. One withheld for its pin is withheld
+    /// here whatever the default's pin says, and one in force is in force here
+    /// although the default is withheld; where no override applies, the
+    /// default keeps its own standing. A name in neither the function map nor
+    /// the pin-mismatch table (a contract conflict, or a declaration a gateway
+    /// pass withdrew) is never put back in force by an override.
     #[must_use]
     pub fn specialize_for_target(&self, triple: &str) -> Self {
         let mut copy = self.clone();
@@ -1349,13 +1553,37 @@ impl ResourceContracts {
                 .collect();
             match matching.as_slice() {
                 [only] => {
-                    if let Some(entry) = copy.functions.get_mut(name) {
-                        entry.clone_from(&only.contract);
-                    } else if let Some(withheld) = copy.pin_mismatch.get_mut(name) {
-                        withheld.contract.clone_from(&only.contract);
+                    let applied = copy.functions.remove(name);
+                    let held = copy.pin_mismatch.remove(name);
+                    if applied.is_none() && held.is_none() {
+                        continue;
+                    }
+                    match &only.withheld {
+                        Some(withheld) => {
+                            copy.pin_mismatch
+                                .insert(name.clone(), withheld.as_ref().clone());
+                            // A refutation is recorded only for a name in
+                            // force ([`Self::set_refuted_by_body`]).
+                            copy.refuted_by_body.remove(name);
+                        }
+                        None => {
+                            copy.functions.insert(name.clone(), only.contract.clone());
+                        }
+                    }
+                    match &only.revision {
+                        Some(revision) => {
+                            copy.revision.insert(name.clone(), revision.clone());
+                        }
+                        None => {
+                            copy.revision.remove(name);
+                        }
                     }
                 }
-                [] => {}
+                [] => {
+                    if !copy.functions.contains_key(name) {
+                        copy.refuted_by_body.remove(name);
+                    }
+                }
                 _ => {
                     // Fail-closed on ambiguous platform matches.
                     copy.functions.remove(name);
@@ -2158,13 +2386,22 @@ impl ResourceContracts {
     /// is kept: a table entry for a declaration not in force here (withheld
     /// for review or a pin, or never declared) has no call site to hold.
     pub fn set_refuted_by_body(&mut self, table: &crate::contract_refutation::RefutationTable) {
+        // Card CONTRACT-PIN-PER-PLATFORM: a variant in force keeps the
+        // refutation although the default is withheld; specialising to a
+        // target drops it where the declaration that applies is withheld.
+        let in_force = |name: &str| {
+            self.functions.contains_key(name)
+                || self
+                    .platform_functions
+                    .get(name)
+                    .is_some_and(|variants| variants.iter().any(|v| v.withheld.is_none()))
+        };
         for name in table.keys() {
-            self.lookups
-                .name(name, self.functions.contains_key(name.as_str()));
+            self.lookups.name(name, in_force(name));
         }
         self.refuted_by_body = table
             .iter()
-            .filter(|(name, _)| self.functions.contains_key(*name))
+            .filter(|(name, _)| in_force(name))
             .map(|(name, refutations)| (name.clone(), refutations.clone()))
             .collect();
     }
@@ -2191,6 +2428,9 @@ impl ResourceContracts {
         }
         let mut resolved = self.clone();
         resolved.cell_frames_accepted = true;
+        for variant in resolved.platform_functions.values_mut().flatten() {
+            variant.withheld = None;
+        }
         for (name, pending) in std::mem::take(&mut resolved.pending_review) {
             resolved.functions.insert(name, pending.contract);
         }

@@ -28,6 +28,7 @@ use qcore_c_gateway::legacy_c::{
     check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::{check_source_assumptions, load_resource_contract_sources};
+use qcore_schemas::contract::DeclarationKey;
 use qcore_schemas::contract_revision::PinMismatchReason;
 
 #[path = "support/verdict_lock.rs"]
@@ -317,11 +318,15 @@ fn a_wholly_safe_windows_unit_is_certified() {
     assert!(check_legacy_safety_certificate(&other).is_err());
 }
 
-/// A declaration withheld for its pin stays withheld under every target. Its
-/// platform override never puts the name back in force, and the specialised
-/// environment still replays against its declared sources.
+/// Each declaration of a name stands by its own pin (card
+/// CONTRACT-PIN-PER-PLATFORM). A name withheld for its default declaration's
+/// pin used to stay withheld under every target: safe, but it held the
+/// reviewed override too, and it hid that the override's pin admitted the
+/// default. Now a withheld default is withheld where it applies and a withheld
+/// override where that applies; the specialised environments still replay
+/// against their declared sources, and specialising twice changes nothing.
 #[test]
-fn a_withheld_declaration_stays_withheld_under_its_platform_override() {
+fn a_withheld_declaration_is_withheld_where_it_applies() {
     let declaration = |scope: &str, ty: &str| {
         format!(
             "module contract;\n{scope}extern fn h_close(h: {ty}) -> i32\ncontract {{\n    \
@@ -337,36 +342,69 @@ fn a_withheld_declaration_stays_withheld_under_its_platform_override() {
         "resource_released(h, valid);\n    ensures normal resource_kind(h, descriptor);",
         1,
     );
-    let mut contracts = load_resource_contract_sources(&BTreeMap::from([
+    let loaded = load_resource_contract_sources(&BTreeMap::from([
         ("fixture/close.qv".to_owned(), declaration("", "i32")),
         ("fixture/win32/close.qv".to_owned(), released),
     ]))
     .unwrap();
-    let default = contracts.functions()["h_close"].clone();
-    contracts
-        .withhold_for_pin_mismatch(
-            "h_close",
-            "fixture/close.qv".into(),
-            PinMismatchReason::SourceChanged,
-            None,
-            "fixture".into(),
-        )
-        .unwrap();
-    for (triple, overridden) in [
-        ("x86_64-pc-windows-msvc", true),
-        ("x86_64-pc-linux-gnu", false),
-    ] {
-        let target = contracts.specialize_for_target(triple);
-        assert!(!target.functions().contains_key("h_close"), "{triple}");
-        assert_eq!(
-            target.pin_mismatch()["h_close"].contract != default,
-            overridden,
-            "{triple}"
-        );
-        // The name not withheld is specialised as before.
-        assert!(target.functions().contains_key("h_poll"), "{triple}");
-        check_source_assumptions(&target).unwrap();
+    let default = loaded.functions()["h_close"].clone();
+    let scoped = &loaded.platform_functions()["h_close"][0];
+    let overriding = scoped.contract.clone();
+    let key = DeclarationKey::new("h_close", &scoped.scope);
+    for (default_held, override_held) in
+        [(false, false), (true, false), (false, true), (true, true)]
+    {
+        let mut contracts = loaded.clone();
+        if default_held {
+            contracts
+                .withhold_for_pin_mismatch(
+                    "h_close",
+                    "fixture/close.qv".into(),
+                    PinMismatchReason::SourceChanged,
+                    None,
+                    "fixture".into(),
+                )
+                .unwrap();
+        }
+        if override_held {
+            contracts
+                .withhold_platform_for_pin_mismatch(
+                    &key,
+                    "fixture/win32/close.qv".into(),
+                    PinMismatchReason::NotInLock,
+                    None,
+                    "fixture".into(),
+                )
+                .unwrap();
+        }
+        for (triple, contract, held) in [
+            ("x86_64-pc-windows-msvc", &overriding, override_held),
+            ("x86_64-pc-linux-gnu", &default, default_held),
+        ] {
+            let target = contracts.specialize_for_target(triple);
+            let withheld = target.pin_mismatch().get("h_close");
+            let applied = target.functions().get("h_close");
+            assert_eq!(
+                (applied, withheld.map(|withheld| &withheld.contract)),
+                if held {
+                    (None, Some(contract))
+                } else {
+                    (Some(contract), None)
+                },
+                "{triple} {default_held} {override_held}"
+            );
+            // The name not withheld is specialised as before.
+            assert!(target.functions().contains_key("h_poll"), "{triple}");
+            check_source_assumptions(&target).unwrap();
+            assert_eq!(target.specialize_for_target(triple), target);
+        }
     }
+    // A name no table holds (withdrawn for another reason) stays out.
+    let mut withdrawn = loaded.clone();
+    withdrawn.remove_contract("h_close");
+    let target = withdrawn.specialize_for_target("x86_64-pc-windows-msvc");
+    assert!(!target.functions().contains_key("h_close"));
+    assert!(!target.pin_mismatch().contains_key("h_close"));
 }
 
 #[test]

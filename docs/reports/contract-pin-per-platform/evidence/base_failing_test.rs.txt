@@ -1,0 +1,25 @@
+use qcore_audit::contract_revision::{ModuleOwners, apply_pins};
+use qcore_contract::contract_loader::load_resource_contract_files;
+use std::{fs, process::Command};
+#[test]
+fn an_override_s_review_never_admits_the_default() {
+    let root = std::env::temp_dir().join(format!("qcore-pin-base-{}", std::process::id()));
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::create_dir_all(root.join("contracts")).unwrap();
+    fs::write(root.join("src/h.c"), "int h_close(int h) { return h; }\n").unwrap();
+    let m = |scope: &str, ty: &str| format!("module contract;\n{scope}extern fn h_close(h: {ty}) -> i32\ncontract {{\n    requires resource_contract_v1;\n    ensures normal resource_borrowed(h);\n    ensures normal resource_return_none();\n}};\n");
+    fs::write(root.join("contracts/close.qv"), m("", "i32")).unwrap();
+    fs::write(root.join("contracts/win32_close.qv"), m("[[quant #platform Windows]]\n", "isize")).unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_quirin-audit")).current_dir(&root)
+        .args(["pin", "--modules", "contracts", "--source-root", "src"]).output().unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let lock = fs::read_to_string(root.join("contracts/contracts.lock")).unwrap();
+    println!("entries: {}", lock.matches("\"function\"").count());
+    // The default's text changes after the pin.
+    fs::write(root.join("contracts/close.qv"), m("", "i32").replace("resource_borrowed(h)", "resource_released(h, valid);\n    ensures normal resource_kind(h, descriptor)")).unwrap();
+    let mut contracts = load_resource_contract_files(&[root.join("contracts/close.qv"), root.join("contracts/win32_close.qv")]).unwrap();
+    apply_pins(&mut contracts, &ModuleOwners::default(), &root.join("src")).unwrap();
+    let linux = contracts.specialize_for_target("x86_64-pc-linux-gnu");
+    let _ = fs::remove_dir_all(&root);
+    assert!(!linux.functions().contains_key("h_close"), "a changed, unreviewed default is in force");
+}

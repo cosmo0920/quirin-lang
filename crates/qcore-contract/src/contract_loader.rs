@@ -1229,6 +1229,22 @@ fn load_resource_contract_sources_strict(
                 let existing_scope = function_scopes.get(&decl.name).cloned().unwrap_or_default();
                 let loaded =
                     load_function_in(decl, &aliases).map_err(|e| format!("{context}: {e}"))?;
+                // Card CONTRACT-PIN-PER-PLATFORM: these three tables hold one
+                // entry per name and are read whatever the target, so a
+                // platform pair stating one would lend it to its sibling.
+                if loaded.library_version.is_some()
+                    || !loaded.contract_dependencies.is_empty()
+                    || !loaded.written.is_empty()
+                    || (scope.is_unrestricted()
+                        && (library_versions.contains_key(&decl.name)
+                            || contract_dependencies.contains_key(&decl.name)))
+                {
+                    return Err(format!(
+                        "{context}: a function with `[[quant #platform ...]]` declarations may \
+                         state a library version range, a linkage dependency or a \
+                         return-correlated write only in a default declaration loaded first"
+                    ));
+                }
                 let is_plain = loaded.ffi.is_none()
                     && loaded.relational.is_none()
                     && loaded.owned_unless.is_none()
@@ -1245,7 +1261,17 @@ fn load_resource_contract_sources_strict(
                     // `platform_functions` and install this unrestricted
                     // declaration as the default.
                     if let Some(prev) = contracts.remove_contract(&decl.name) {
-                        contracts.insert_platform_contract(&decl.name, existing_scope, prev);
+                        // Each declaration keeps its own markers.
+                        let markers = revisions.remove(&decl.name);
+                        contracts.insert_platform_contract(
+                            &decl.name,
+                            existing_scope,
+                            prev,
+                            markers,
+                        );
+                    }
+                    if let Some(revision) = loaded.revision {
+                        revisions.insert(decl.name.clone(), revision);
                     }
                     contracts.insert_contract(&decl.name, loaded.contract);
                     function_scopes.insert(decl.name.clone(), scope);
@@ -1262,7 +1288,12 @@ fn load_resource_contract_sources_strict(
                 if overlaps_existing_override || overlaps_base {
                     return Ok(Err(context));
                 }
-                contracts.insert_platform_contract(&decl.name, scope, loaded.contract);
+                contracts.insert_platform_contract(
+                    &decl.name,
+                    scope,
+                    loaded.contract,
+                    loaded.revision,
+                );
                 continue;
             }
             let loaded = load_function_in(decl, &aliases).map_err(|e| format!("{context}: {e}"))?;
@@ -1881,7 +1912,7 @@ pub fn check_source_assumptions(contracts: &ResourceContracts) -> Result<(), Str
             None => loaded,
         };
         if loaded.functions() != &crate::contract_revision::in_force_before_pins(contracts)?
-            || loaded.platform_functions() != contracts.platform_functions()
+            || loaded.platform_functions() != &declared_platform_functions(contracts)?
             || loaded.pending_review() != contracts.pending_review()
             || loaded.declared_revisions() != contracts.declared_revisions()
             || loaded.library_versions() != contracts.library_versions()
@@ -1908,6 +1939,27 @@ pub fn check_source_assumptions(contracts: &ResourceContracts) -> Result<(), Str
     }
     registrations_are_bound(contracts)?;
     Ok(())
+}
+
+/// Card CONTRACT-PIN-PER-PLATFORM: the platform-scoped declarations as their
+/// texts load them, the withheld ones included. A hold only takes a variant
+/// out of force, so its record must carry the variant's own contract.
+fn declared_platform_functions(
+    contracts: &ResourceContracts,
+) -> Result<BTreeMap<String, Vec<qcore_schemas::contract::PlatformScopedContract>>, String> {
+    let mut declared = contracts.platform_functions().clone();
+    for (name, variants) in &mut declared {
+        for variant in variants {
+            if let Some(withheld) = variant.withheld.take()
+                && withheld.contract != variant.contract
+            {
+                return Err(format!(
+                    "`{name}` is withheld for a platform with a contract it does not declare"
+                ));
+            }
+        }
+    }
+    Ok(declared)
 }
 
 /// Card **R130-INSTANCE-TRAIT** (§C04.23.5, `QT012`): on a route that
