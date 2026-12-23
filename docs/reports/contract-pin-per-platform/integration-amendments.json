@@ -2,7 +2,7 @@
  "schema": "quirin-amendments/2",
  "card": "CONTRACT-PIN-PER-PLATFORM",
  "base": "2f54ba710",
- "measured_tip": "2f54ba710",
+ "measured_tip": "e8644c2c4",
  "increment_paragraph": "**CONTRACT-PIN-PER-PLATFORM** (contract specification C06.2, Lean `QCore.ContractRevisionMode` amended; [report](../../reports/contract-pin-per-platform/README.md)). A review pin is now kept per declaration, keyed by function and platform scope, instead of per name. Adding Windows declarations had replaced the lock entries of 7 Fluent Bit and 14 libc default declarations, and a Linux audit then left those defaults in force on the strength of the Windows entries. Under a target the declaration that applies there is in force only by its own matching pin; a sibling's match never admits it and a sibling's mismatch never withholds it. A lock without platform-scoped declarations is byte-identical, and an older lock's scoped declarations are withheld until `quirin-audit pin` rewrites it. The 21 lost reviews were restored from the earlier locks with the new `pin --restore-from`, at the revisions they were recorded for and no other. Over the prepared sources of `1a9b0d532` and `046accf6` no declaration's standing changes under either target. A test over the committed locks requires one entry for each shipped declaration.",
  "status_edits": [],
  "profiles": [],

@@ -144,3 +144,25 @@ for each of the 1,615.
 The three `contracts.lock` files (regenerate: merge main's lock, then run
 `pin --restore-from` with the earlier locks of the table), `contract_pin.rs`,
 `contract_revision.rs`, `contract.rs`.
+
+## Gate
+
+Scoped gate on `e8644c2c4` ([gate.json](evidence/gate.json)), exit 0:
+
+| Step | Result |
+|---|---|
+| fmt, Clippy (root and provider workspaces) | exit 0 |
+| Rust suite | exit 0: 11,927 passed, 0 failed, 27 ignored |
+| Provider package build, verify, tests | exit 0: 237 passed, 1 ignored |
+| Python suite | exit 0: 938 |
+| Lean (scoped) | exit 0: 2 audits; the whole `check_lean_audits.py` run passed 716 |
+| Reevaluation probes | exit 0 |
+| `providers/contracts.py sync` and `check` | exit 0, nothing else changed |
+| Clippy 1.100.0, four changed crates, Linux and `x86_64-pc-windows-msvc` | exit 0 |
+| Six suites with a Windows default target (`clang-win`) | exit 0: 29 passed |
+
+A first run on `a0ac022f7`'s successor failed in two places. The new example did
+not refuse `QCORE_GATEWAY_RULES_OFF` (`rule_switch_entry_points`), which
+`e8644c2c4` fixes. That fix was edited in while the run was still going, so the
+provider package check saw a changed tree. The run above is on the clean commit.
+Windows CI itself was not run.
