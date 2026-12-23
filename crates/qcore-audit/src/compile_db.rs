@@ -475,6 +475,10 @@ pub(crate) fn shell_words_with(
                 '\\' if windows_backslashes => {
                     if characters.peek() == Some(&'\n') {
                         characters.next();
+                    } else if characters.peek() == Some(&'"') {
+                        characters.next();
+                        word.push('"');
+                        started = true;
                     } else {
                         word.push('\\');
                         started = true;
@@ -488,6 +492,17 @@ pub(crate) fn shell_words_with(
                         word.push(next);
                         started = true;
                     }
+                }
+                // Windows Ninja `compile_commands.json` emits macro definitions
+                // such as `-DSQLITE_API=__attribute__((visibility(\"default\")))`
+                // and `/D_CRT_STDIO_INLINE=__declspec(dllexport)__inline` without
+                // POSIX backslash-escaping of `(` and `)`.
+                '(' | ')'
+                    if windows_backslashes
+                        && (word.starts_with("-D") || word.starts_with("/D")) =>
+                {
+                    word.push(character);
+                    started = true;
                 }
                 '$' | '`' | ';' | '|' | '&' | '<' | '>' | '(' | ')' | '*' | '?' | '[' => {
                     return Err("shell expression in compile command is unsupported".into());
@@ -1605,5 +1620,34 @@ mod preprocess_tests {
         assert_eq!(report.unsafe_accesses, 0);
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn windows_shell_words_admits_parens_and_escaped_quotes_in_define_macros() {
+        let words = shell_words_with(
+            r#"clang-cl.exe -DSQLITE_API=__attribute__((visibility(\"default\"))) /D_CRT_STDIO_INLINE=__declspec(dllexport)__inline /c x.c"#,
+            true,
+        )
+        .expect("Windows -D / /D macro values with parens and escaped quotes must parse");
+        assert_eq!(
+            words,
+            vec![
+                "clang-cl.exe",
+                r#"-DSQLITE_API=__attribute__((visibility("default")))"#,
+                "/D_CRT_STDIO_INLINE=__declspec(dllexport)__inline",
+                "/c",
+                "x.c",
+            ]
+        );
+        // Unquoted parens outside -D / /D remain refused even on Windows, and
+        // POSIX mode still refuses unquoted parens everywhere.
+        assert!(shell_words_with("clang-cl.exe (foo) /c x.c", true).is_err());
+        assert!(
+            shell_words_with(
+                r#"clang -DSQLITE_API=__attribute__((visibility("default"))) -c x.c"#,
+                false,
+            )
+            .is_err()
+        );
     }
 }
