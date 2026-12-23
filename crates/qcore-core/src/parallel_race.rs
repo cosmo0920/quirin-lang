@@ -60,6 +60,10 @@ pub struct FieldAccess {
     pub function: String,
     pub line: usize,
     pub root: String,
+    /// Declared receiver struct/typedef type name when known (e.g.
+    /// `"struct reload_ctx"` or `"struct flb_chunk_pipeline_context"`). Two
+    /// accesses with distinct known owner types cannot alias.
+    pub owner_type: Option<String>,
     pub field: String,
     pub kind: AccessKind,
     /// Lock field names guaranteed to be held on every path reaching this site.
@@ -70,6 +74,13 @@ pub struct FieldAccess {
     /// True if `root` is a formal parameter (or alias of one) or a spawned
     /// shared argument root (as opposed to an unrelated local variable).
     pub is_shared_root: bool,
+}
+
+fn owner_types_may_alias(a: Option<&str>, b: Option<&str>) -> bool {
+    match (a, b) {
+        (Some(ta), Some(tb)) => ta == tb,
+        _ => true,
+    }
 }
 
 /// One thread-spawn site (`pthread_create`, `flb_worker_create`, etc.).
@@ -540,6 +551,9 @@ pub fn check_parallel_program(
                     if !w_entries.iter().any(|e| m_entries.contains(e)) {
                         continue;
                     }
+                    if !owner_types_may_alias(wa.owner_type.as_deref(), ma.owner_type.as_deref()) {
+                        continue;
+                    }
                     let has_write = wa.kind == AccessKind::Write || ma.kind == AccessKind::Write;
                     let common_lock = wa
                         .must_held_locks
@@ -578,6 +592,9 @@ pub fn check_parallel_program(
                         .any(|e2| e1 != e2 || entry_multi.contains(e1))
                 });
                 if !concurrent_workers {
+                    continue;
+                }
+                if !owner_types_may_alias(wa1.owner_type.as_deref(), wa2.owner_type.as_deref()) {
                     continue;
                 }
                 let has_write = wa1.kind == AccessKind::Write || wa2.kind == AccessKind::Write;
@@ -654,6 +671,7 @@ mod tests {
             function: "worker".into(),
             line: 5,
             root: "ctx".into(),
+            owner_type: Some("struct job".into()),
             field: "count".into(),
             kind: AccessKind::Write,
             must_held_locks: BTreeSet::from(["lock".into()]),

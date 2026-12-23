@@ -93,7 +93,9 @@ pub fn extract_unit_parallel_summaries(
             && let Some(close_brace) = matching(&tokens, close_paren + 1, "{", "}")
         {
             let func_name = tokens[idx].text.clone();
-            let params = extract_param_names(&tokens[idx + 2..close_paren]);
+            let param_tokens = &tokens[idx + 2..close_paren];
+            let params = extract_param_names(param_tokens);
+            let var_types = extract_param_types(param_tokens);
             let body = &tokens[close_paren + 2..close_brace];
 
             let mut summary = ParallelFunctionSummary {
@@ -104,6 +106,7 @@ pub fn extract_unit_parallel_summaries(
             };
             let mut state = FlowState {
                 param_aliases: params.into_iter().collect(),
+                var_types,
                 ..Default::default()
             };
             let mut gotos = GotoTable::default();
@@ -238,6 +241,56 @@ fn last_ident<'a>(slice: &[&'a str]) -> Option<&'a str> {
     slice.iter().rev().copied().find(|s| is_ident(s))
 }
 
+/// Extract `var_name -> "struct TAG"` / `"typedef_name"` from a parameter list.
+fn extract_param_types(tokens: &[Token]) -> BTreeMap<String, String> {
+    let mut out = BTreeMap::new();
+    let mut current: Vec<&str> = Vec::new();
+    let mut depth = 0usize;
+    for tok in tokens {
+        match tok.text.as_str() {
+            "(" => depth += 1,
+            ")" => depth = depth.saturating_sub(1),
+            "," if depth == 0 => {
+                if let Some((name, ty)) = parse_decl_var_type(&current) {
+                    out.insert(name, ty);
+                }
+                current.clear();
+            }
+            other => {
+                if depth == 0 {
+                    current.push(other);
+                }
+            }
+        }
+    }
+    if let Some((name, ty)) = parse_decl_var_type(&current) {
+        out.insert(name, ty);
+    }
+    out
+}
+
+/// Parse a simple C declaration prefix (e.g. `struct reload_ctx *reload`,
+/// `const struct flb_config *config`, `flb_ctx_t *ctx`) into `(var_name, type_key)`.
+fn parse_decl_var_type(slice: &[&str]) -> Option<(String, String)> {
+    let name = last_ident(slice)?;
+    let name_pos = slice.iter().rposition(|&s| s == name)?;
+    let prefix = &slice[..name_pos];
+    if let Some(struct_pos) = prefix.iter().position(|&s| matches!(s, "struct" | "union"))
+        && let Some(&tag) = prefix.get(struct_pos + 1)
+        && is_ident(tag)
+    {
+        return Some((name.to_owned(), format!("{} {tag}", prefix[struct_pos])));
+    }
+    // Typedef pointer declaration: e.g. `flb_ctx_t *ctx` (must carry `*` so we
+    // don't confuse plain `int x` or assignments with typedef structs).
+    if prefix.contains(&"*")
+        && let Some(&ty) = prefix.iter().find(|&&s| is_ident(s))
+    {
+        return Some((name.to_owned(), ty.to_owned()));
+    }
+    None
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct FlowState {
     must_held_locks: BTreeSet<String>,
@@ -258,6 +311,8 @@ struct FlowState {
     /// (`th_ins = flb_calloc(...)`), so each loop iteration passes a disjoint
     /// per-worker object.
     loop_fresh_allocs: BTreeSet<String>,
+    /// Declared receiver struct/typedef type per variable name (`reload -> "struct reload_ctx"`).
+    var_types: BTreeMap<String, String>,
 }
 
 impl FlowState {
@@ -282,6 +337,9 @@ impl FlowState {
         }
         self.loop_fresh_allocs
             .extend(other.loop_fresh_allocs.iter().cloned());
+        for (k, v) in &other.var_types {
+            self.var_types.entry(k.clone()).or_insert_with(|| v.clone());
+        }
     }
 
     fn is_live_concurrent_root(&self, root: &str) -> bool {
@@ -616,6 +674,18 @@ fn scan_expr_tokens(
     state: &mut FlowState,
     summary: &mut ParallelFunctionSummary,
 ) {
+    // Record local variable struct/typedef declarations (`struct foo *x;` or `struct foo *x = ...;`).
+    {
+        let decl_end = tokens
+            .iter()
+            .position(|t| t.text == "=")
+            .unwrap_or(tokens.len());
+        let decl_slice: Vec<&str> = tokens[..decl_end].iter().map(|t| t.text.as_str()).collect();
+        if let Some((name, ty)) = parse_decl_var_type(&decl_slice) {
+            state.var_types.insert(name, ty);
+        }
+    }
+
     // Track runtime member callback registrations: `x->FIELD = FUNC;` / `x.FIELD = FUNC;`
     if let Some(eq_pos) = tokens.iter().position(|t| t.text == "=")
         && tokens.get(eq_pos + 1).is_none_or(|t| t.text != "=")
@@ -883,6 +953,7 @@ fn scan_expr_tokens(
                         function: function.to_owned(),
                         line: tokens[i].line,
                         root: root.to_owned(),
+                        owner_type: state.var_types.get(root).cloned(),
                         field: field.to_owned(),
                         kind: if is_write {
                             AccessKind::Write
@@ -1440,5 +1511,40 @@ int run_master(struct job *ctx) {
             d.kind,
             ParallelDiagnosticKind::UnguardedAccess { ref field, .. } if field == "count"
         )));
+    }
+
+    #[test]
+    fn disjoint_struct_types_with_same_field_name_do_not_conflict() {
+        let contracts = builtin_parallel_contracts().unwrap();
+        let c_src = r#"
+void *worker_a(void *arg) {
+    struct alpha_ctx *a = arg;
+    a->flb = 0;
+    return 0;
+}
+
+void *worker_b(void *arg) {
+    struct beta_ctx *b = arg;
+    int x = b->flb;
+    return 0;
+}
+
+int run_both(struct alpha_ctx *a, struct beta_ctx *b) {
+    pthread_t t1;
+    pthread_t t2;
+    pthread_create(&t1, 0, worker_a, a);
+    pthread_create(&t2, 0, worker_b, b);
+    pthread_join(t1, 0);
+    pthread_join(t2, 0);
+    return 0;
+}
+"#;
+        let report = analyze_c_units_parallel(&[("disjoint.c".into(), c_src.into())], &contracts);
+        assert_eq!(
+            report.verdict,
+            ParallelVerdict::Safe,
+            "disjoint struct types must not collide on shared field name `flb`: {:?}",
+            report.diagnostics
+        );
     }
 }
