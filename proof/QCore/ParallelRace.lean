@@ -205,4 +205,71 @@ theorem free_after_checked_join_is_safe :
     checkMasterRelease true true = .Safe := by
   rfl
 
+/-- Async-signal-safety classification of a function reached from a POSIX
+    signal handler (`signal-safety(7)`). -/
+inductive SignalCallSafety where
+  | Safe
+  | Unsafe
+  | UnknownExternal
+  deriving DecidableEq, Repr
+
+/-- Verdict of one call reachable from a registered signal handler. -/
+def checkSignalCall : SignalCallSafety → Verdict
+  | .Safe => .Safe
+  | .Unsafe => .Unsafe
+  | .UnknownExternal => .Unknown
+
+/-- Fold signal-handler call verdicts across every reachable call site. -/
+def checkSignalHandler : List SignalCallSafety → Verdict
+  | [] => .Safe
+  | c :: cs => Verdict.join (checkSignalCall c) (checkSignalHandler cs)
+
+theorem unsafe_signal_call_reports_unsafe (cs : List SignalCallSafety)
+    (hMem : SignalCallSafety.Unsafe ∈ cs) :
+    checkSignalHandler cs = .Unsafe := by
+  induction cs with
+  | nil => cases hMem
+  | cons c rest ih =>
+      simp [checkSignalHandler]
+      cases hMem with
+      | head =>
+          simp [checkSignalCall, verdict_join_unsafe_absorbing_left]
+      | tail _ hIn =>
+          rw [ih hIn]
+          exact verdict_join_unsafe_absorbing_right _
+
+theorem unknown_signal_call_never_safe (cs : List SignalCallSafety)
+    (hMem : SignalCallSafety.UnknownExternal ∈ cs) :
+    checkSignalHandler cs ≠ .Safe := by
+  induction cs with
+  | nil => cases hMem
+  | cons c rest ih =>
+      simp [checkSignalHandler]
+      cases hMem with
+      | head =>
+          simp [checkSignalCall]
+          exact verdict_join_unknown_never_safe_left _
+      | tail _ hIn =>
+          intro hSafe
+          cases hc : checkSignalCall c <;> cases hr : checkSignalHandler rest <;>
+            simp [hc, hr, Verdict.join] at hSafe
+          exact ih hIn hr
+
+theorem safe_signal_handler_all_safe (cs : List SignalCallSafety)
+    (hSafe : checkSignalHandler cs = .Safe) :
+    ∀ c ∈ cs, c = SignalCallSafety.Safe := by
+  induction cs with
+  | nil => intro _ hMem; cases hMem
+  | cons c rest ih =>
+      simp [checkSignalHandler] at hSafe
+      cases hc : checkSignalCall c <;> cases hr : checkSignalHandler rest <;>
+        simp [hc, hr, Verdict.join] at hSafe
+      intro x hMem
+      cases hMem with
+      | head =>
+          cases c <;> simp [checkSignalCall] at hc
+          rfl
+      | tail _ hIn =>
+          exact ih hr x hIn
+
 end QCore.ParallelRace

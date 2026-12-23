@@ -123,6 +123,21 @@ pub enum ParallelDiscipline {
     ThreadConfined,
 }
 
+/// One registered POSIX signal handler (`signal(SIG, handler)` / `sigaction`).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct SignalRegistration {
+    pub signal_name: String,
+    pub handler: String,
+    pub line: usize,
+}
+
+/// One direct function call site recorded for async-signal-safety reachability.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct SignalCallSite {
+    pub callee: String,
+    pub line: usize,
+}
+
 /// Per-function parallel-race summary extracted from one C function body.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ParallelFunctionSummary {
@@ -131,6 +146,13 @@ pub struct ParallelFunctionSummary {
     pub formal_params: Vec<String>,
     pub spawns: Vec<SpawnSite>,
     pub direct_calls: BTreeSet<String>,
+    /// Direct call sites with line numbers for transitive signal-handler reachability.
+    pub all_call_sites: Vec<SignalCallSite>,
+    /// Signal handler registrations discovered in this function (`signal(SIG, fn)`).
+    pub signal_registrations: Vec<SignalRegistration>,
+    /// Per-signal reachable call sites when this function dispatches on its
+    /// signal parameter via `switch (sig)` with early returns.
+    pub signal_arm_calls: BTreeMap<String, Vec<SignalCallSite>>,
     /// Indirect member callback calls (`x->FIELD(...)` or `x.FIELD(...)`),
     /// stored as `(field_name, line)`. Resolved against program-wide callback
     /// registrations; any call with zero resolved targets stays `Unknown`.
@@ -165,6 +187,13 @@ pub enum ParallelDiagnosticKind {
         field: String,
         other_function: String,
         other_line: usize,
+    },
+    /// Registered signal handler reaches a non-async-signal-safe call
+    /// (re-entrant lock self-deadlock hazard, POSIX `signal-safety(7)`).
+    AsyncSignalUnsafeCall {
+        signal_name: String,
+        callee: String,
+        call_chain: Vec<String>,
     },
     /// Fail-closed refusal (`Unknown`).
     Unmodeled { reason: String },
@@ -632,6 +661,99 @@ pub fn check_parallel_program(
         checked_functions: checked_functions.len(),
         diagnostics,
     }
+}
+
+/// Check every registered POSIX signal handler for async-signal-safety
+/// (re-entrant lock self-deadlock / POSIX `signal-safety(7)`).
+///
+/// Fail-closed:
+/// - Reachable call in `async_signal_unsafe` -> `Unsafe` (`AsyncSignalUnsafeCall`).
+/// - Reachable call to an uncontracted external function not in `summaries`
+///   and not in `async_signal_safe` -> `Unknown` (`Unmodeled`).
+/// - Every reachable call is either an in-program helper whose own calls are
+///   safe or declared `async_signal_safe` -> `Safe`.
+pub fn check_signal_handlers(
+    summaries: &BTreeMap<String, ParallelFunctionSummary>,
+    async_signal_unsafe: &BTreeSet<String>,
+    async_signal_safe: &BTreeSet<String>,
+    report: &mut ParallelAuditReport,
+) {
+    let mut registrations: BTreeSet<(String, String)> = BTreeSet::new();
+    for summary in summaries.values() {
+        for reg in &summary.signal_registrations {
+            registrations.insert((reg.signal_name.clone(), reg.handler.clone()));
+        }
+    }
+    if registrations.is_empty() {
+        return;
+    }
+
+    for (signal_name, handler) in registrations {
+        let Some(handler_summary) = summaries.get(&handler) else {
+            continue;
+        };
+        let initial_calls: &[SignalCallSite] = handler_summary
+            .signal_arm_calls
+            .get(&signal_name)
+            .map(Vec::as_slice)
+            .unwrap_or(&handler_summary.all_call_sites);
+
+        let mut visited_helpers: BTreeSet<String> = BTreeSet::new();
+        visited_helpers.insert(handler.clone());
+        let mut queue: VecDeque<(String, usize, Vec<String>)> = VecDeque::new();
+        for site in initial_calls {
+            queue.push_back((site.callee.clone(), site.line, vec![handler.clone()]));
+        }
+
+        while let Some((callee, line, chain)) = queue.pop_front() {
+            if async_signal_unsafe.contains(&callee) {
+                report.verdict = report.verdict.join(ParallelVerdict::Unsafe);
+                report.diagnostics.push(ParallelDiagnostic {
+                    function: handler.clone(),
+                    unit_path: handler_summary.unit_path.clone(),
+                    line,
+                    verdict: ParallelVerdict::Unsafe,
+                    kind: ParallelDiagnosticKind::AsyncSignalUnsafeCall {
+                        signal_name: signal_name.clone(),
+                        callee,
+                        call_chain: chain,
+                    },
+                });
+                continue;
+            }
+            if async_signal_safe.contains(&callee) {
+                continue;
+            }
+            if let Some(helper) = summaries.get(&callee) {
+                if visited_helpers.insert(callee.clone()) {
+                    let mut next_chain = chain;
+                    next_chain.push(callee);
+                    for next_site in &helper.all_call_sites {
+                        queue.push_back((
+                            next_site.callee.clone(),
+                            next_site.line,
+                            next_chain.clone(),
+                        ));
+                    }
+                }
+                continue;
+            }
+            report.verdict = report.verdict.join(ParallelVerdict::Unknown);
+            report.diagnostics.push(ParallelDiagnostic {
+                function: handler.clone(),
+                unit_path: handler_summary.unit_path.clone(),
+                line,
+                verdict: ParallelVerdict::Unknown,
+                kind: ParallelDiagnosticKind::Unmodeled {
+                    reason: format!(
+                        "signal handler `{handler}` (for `{signal_name}`) calls uncontracted external `{callee}` (async-signal-safety unproved)"
+                    ),
+                },
+            });
+        }
+    }
+    report.diagnostics.sort();
+    report.diagnostics.dedup();
 }
 
 #[cfg(test)]

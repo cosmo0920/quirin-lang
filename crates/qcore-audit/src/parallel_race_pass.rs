@@ -112,6 +112,14 @@ pub fn run_for_entries(
             } => format!(
                 "unsynchronized concurrent access to `{field}` (conflicts with {other_function}:{other_line})"
             ),
+            ParallelDiagnosticKind::AsyncSignalUnsafeCall {
+                signal_name,
+                callee,
+                call_chain,
+            } => format!(
+                "signal handler for `{signal_name}` reaches async-signal-unsafe `{callee}` via {} (re-entrant lock deadlock hazard)",
+                call_chain.join(" -> ")
+            ),
             ParallelDiagnosticKind::Unmodeled { reason } => reason.clone(),
         };
         println!(

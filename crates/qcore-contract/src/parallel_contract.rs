@@ -47,14 +47,23 @@ pub const PARALLEL_CONTRACT_V1_SELECTOR: &str = "parallel_contract_v1";
 /// `quirin-audit` (`#import std.contract.parallel;`).
 pub const STD_CONTRACT_PARALLEL_IMPORT: &str = "std.contract.parallel";
 
-/// Built-in POSIX pthread parallel-race contracts (`contract/parallel/pthread_parallel.qv`).
-pub const BUILTIN_PTHREAD_PARALLEL_QV: &str =
-    include_str!("../../../contract/parallel/pthread_parallel.qv");
+/// Built-in POSIX pthread & signal-safety parallel contracts
+/// (`providers/quirin-parallel-provider-libc/contracts/libc/pthread_parallel.qv`).
+pub const BUILTIN_PTHREAD_PARALLEL_QV: &str = include_str!(
+    "../../../providers/quirin-parallel-provider-libc/contracts/libc/pthread_parallel.qv"
+);
 
 /// Built-in Fluent Bit worker & lock parallel-race contracts
-/// (`contract/parallel/fluent_bit_worker_parallel.qv`).
-pub const BUILTIN_FLUENT_BIT_WORKER_PARALLEL_QV: &str =
-    include_str!("../../../contract/parallel/fluent_bit_worker_parallel.qv");
+/// (`providers/quirin-parallel-provider-fluent-bit/contracts/fluent_bit/worker_parallel.qv`).
+pub const BUILTIN_FLUENT_BIT_WORKER_PARALLEL_QV: &str = include_str!(
+    "../../../providers/quirin-parallel-provider-fluent-bit/contracts/fluent_bit/worker_parallel.qv"
+);
+
+/// Built-in Windows Win32 parallelism contracts
+/// (`providers/quirin-parallel-provider-windows/contracts/windows/win32_parallel.qv`).
+pub const BUILTIN_WINDOWS_PARALLEL_QV: &str = include_str!(
+    "../../../providers/quirin-parallel-provider-windows/contracts/windows/win32_parallel.qv"
+);
 
 /// One parsed, parameter-validated `quant #parallel` clause.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -88,6 +97,19 @@ pub enum ParallelClause {
         func_param: String,
         func_index: usize,
     },
+    /// `quant #parallel signal_register #SIG, #HANDLER;` — registers `#HANDLER`
+    /// as an asynchronous POSIX signal handler for `#SIG`.
+    SignalRegister {
+        sig_param: String,
+        sig_index: usize,
+        handler_param: String,
+        handler_index: usize,
+    },
+    /// `quant #parallel async_signal_unsafe;` — function acquires non-reentrant
+    /// locks or global state and must not be reached from a signal handler.
+    AsyncSignalUnsafe,
+    /// `quant #parallel async_signal_safe;` — function is POSIX async-signal-safe.
+    AsyncSignalSafe,
     /// `quant #parallel join #TID;`
     Join { param: String, param_index: usize },
     /// `quant #parallel lock #LOCK;`
@@ -217,6 +239,44 @@ impl ParallelContractTable {
         })
     }
 
+    /// Return `(sig_index, handler_index)` if `function` declares
+    /// `quant #parallel signal_register #SIG, #HANDLER;`.
+    #[must_use]
+    pub fn signal_register_of(&self, function: &str) -> Option<(usize, usize)> {
+        self.functions.get(function)?.clauses.iter().find_map(|c| {
+            if let ParallelClause::SignalRegister {
+                sig_index,
+                handler_index,
+                ..
+            } = c
+            {
+                Some((*sig_index, *handler_index))
+            } else {
+                None
+            }
+        })
+    }
+
+    /// Return true if `function` declares `quant #parallel async_signal_unsafe;`.
+    #[must_use]
+    pub fn is_async_signal_unsafe(&self, function: &str) -> bool {
+        self.functions.get(function).is_some_and(|f| {
+            f.clauses
+                .iter()
+                .any(|c| matches!(c, ParallelClause::AsyncSignalUnsafe))
+        })
+    }
+
+    /// Return true if `function` declares `quant #parallel async_signal_safe;`.
+    #[must_use]
+    pub fn is_async_signal_safe(&self, function: &str) -> bool {
+        self.functions.get(function).is_some_and(|f| {
+            f.clauses
+                .iter()
+                .any(|c| matches!(c, ParallelClause::AsyncSignalSafe))
+        })
+    }
+
     /// Return the join thread-id parameter index for `function`, if declared.
     #[must_use]
     pub fn join_of(&self, function: &str) -> Option<usize> {
@@ -294,6 +354,10 @@ pub fn load_parallel_contracts(
                 clause.value.kind == SourceContractClauseKind::Requires
                     && clause.value.expression_source.trim() == PARALLEL_CONTRACT_V1_SELECTOR
             });
+            let has_resource_selector = contract.clauses.iter().any(|clause| {
+                clause.value.kind == SourceContractClauseKind::Requires
+                    && clause.value.expression_source.trim() == "resource_contract_v1"
+            });
             let parallel_clauses: Vec<&str> = contract
                 .clauses
                 .iter()
@@ -304,7 +368,27 @@ pub fn load_parallel_contracts(
             if !has_selector && parallel_clauses.is_empty() {
                 continue;
             }
-            if !has_selector {
+            let signal_safety_only = !parallel_clauses.is_empty()
+                && parallel_clauses.iter().all(|c| {
+                    let t = c.trim();
+                    if let Some(rest) = t.strip_prefix("#parallel").map(str::trim)
+                        && let Some(inner) =
+                            rest.strip_prefix('{').and_then(|s| s.strip_suffix('}'))
+                    {
+                        let items: Vec<&str> = inner
+                            .split(';')
+                            .map(str::trim)
+                            .filter(|s| !s.is_empty())
+                            .collect();
+                        !items.is_empty()
+                            && items.iter().all(|item| {
+                                matches!(*item, "async_signal_unsafe" | "async_signal_safe")
+                            })
+                    } else {
+                        t == "#parallel async_signal_unsafe" || t == "#parallel async_signal_safe"
+                    }
+                });
+            if !has_selector && !(has_resource_selector && signal_safety_only) {
                 return Err(format!(
                     "{file}: `{}` uses `quant #parallel` without `requires {PARALLEL_CONTRACT_V1_SELECTOR};`",
                     func.name
@@ -338,15 +422,17 @@ pub fn load_parallel_contracts(
             let mut parsed_clauses = Vec::with_capacity(parallel_clauses.len());
             let mut seen = BTreeSet::new();
             for raw in parallel_clauses {
-                let parsed = parse_parallel_clause(raw, &param_index)
+                let items = parse_parallel_clause_or_block(raw, &param_index)
                     .map_err(|msg| format!("{file}: `{}`: {msg}", func.name))?;
-                if !seen.insert(parsed.clone()) {
-                    return Err(format!(
-                        "{file}: `{}`: duplicate `quant #parallel` clause `{raw}`",
-                        func.name
-                    ));
+                for parsed in items {
+                    if !seen.insert(parsed.clone()) {
+                        return Err(format!(
+                            "{file}: `{}`: duplicate `quant #parallel` clause `{raw}`",
+                            func.name
+                        ));
+                    }
+                    parsed_clauses.push(parsed);
                 }
-                parsed_clauses.push(parsed);
             }
 
             let entry = ParallelFunctionContract {
@@ -386,6 +472,37 @@ fn parse_hash_member(s: &str) -> Result<(&str, &str), String> {
         return Err(format!("invalid field identifier in `{trimmed}`"));
     }
     Ok((param, field))
+}
+
+fn parse_parallel_clause_or_block(
+    raw: &str,
+    param_index: &dyn Fn(&str) -> Result<usize, String>,
+) -> Result<Vec<ParallelClause>, String> {
+    let rest = raw
+        .trim()
+        .strip_prefix("#parallel")
+        .ok_or_else(|| format!("expected `#parallel ...`, found `{raw}`"))?
+        .trim();
+    if let Some(inner) = rest.strip_prefix('{').and_then(|s| s.strip_suffix('}')) {
+        let mut out = Vec::new();
+        for stmt in inner.split(';') {
+            let trimmed = stmt.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            let normalized = if trimmed.starts_with("#parallel") {
+                trimmed.to_owned()
+            } else {
+                format!("#parallel {trimmed}")
+            };
+            out.push(parse_parallel_clause(&normalized, param_index)?);
+        }
+        if out.is_empty() {
+            return Err("empty `quant #parallel { ... }` block".to_owned());
+        }
+        return Ok(out);
+    }
+    Ok(vec![parse_parallel_clause(raw, param_index)?])
 }
 
 fn parse_parallel_clause(
@@ -491,6 +608,35 @@ fn parse_parallel_clause(
             lock_param: lock_param.to_owned(),
             lock_param_index: lock_idx,
             lock_field: lock_field.to_owned(),
+        });
+    }
+
+    if rest == "async_signal_unsafe" {
+        return Ok(ParallelClause::AsyncSignalUnsafe);
+    }
+
+    if rest == "async_signal_safe" {
+        return Ok(ParallelClause::AsyncSignalSafe);
+    }
+
+    if let Some(arg) = rest
+        .strip_prefix("signal_register")
+        .filter(|r| r.starts_with(char::is_whitespace))
+    {
+        let Some((sig_raw, handler_raw)) = arg.split_once(',') else {
+            return Err(format!(
+                "expected `quant #parallel signal_register #SIG, #HANDLER;`, found `{raw}`"
+            ));
+        };
+        let sig_param = strip_hash_ident(sig_raw)?;
+        let sig_index = param_index(sig_param)?;
+        let handler_param = strip_hash_ident(handler_raw)?;
+        let handler_index = param_index(handler_param)?;
+        return Ok(ParallelClause::SignalRegister {
+            sig_param: sig_param.to_owned(),
+            sig_index,
+            handler_param: handler_param.to_owned(),
+            handler_index,
         });
     }
 
@@ -603,12 +749,18 @@ fn parse_parallel_clause(
 pub fn builtin_parallel_contracts() -> Result<ParallelContractTable, String> {
     load_parallel_contracts(&BTreeMap::from([
         (
-            "contract/parallel/pthread_parallel.qv".to_owned(),
+            "providers/quirin-parallel-provider-libc/contracts/libc/pthread_parallel.qv".to_owned(),
             BUILTIN_PTHREAD_PARALLEL_QV.to_owned(),
         ),
         (
-            "contract/parallel/fluent_bit_worker_parallel.qv".to_owned(),
+            "providers/quirin-parallel-provider-fluent-bit/contracts/fluent_bit/worker_parallel.qv"
+                .to_owned(),
             BUILTIN_FLUENT_BIT_WORKER_PARALLEL_QV.to_owned(),
+        ),
+        (
+            "providers/quirin-parallel-provider-windows/contracts/windows/win32_parallel.qv"
+                .to_owned(),
+            BUILTIN_WINDOWS_PARALLEL_QV.to_owned(),
         ),
     ]))
 }

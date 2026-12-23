@@ -1022,7 +1022,7 @@ mod native {
 #[cfg(all(test, target_os = "windows"))]
 mod native_windows {
     use super::{V4_ECHO, V6_ECHO, compile, windows_c};
-    use qcore_core::std_socket_c_emit::STATUS_IPV6_UNAVAILABLE;
+    use qcore_core::std_socket_c_emit::{STATUS_BIND, STATUS_IPV6_UNAVAILABLE};
 
     fn reference(source: &str) -> (String, String) {
         let compiled = compile(source).expect("a published example must be admitted");
@@ -1042,10 +1042,37 @@ mod native_windows {
         (emitted, expected)
     }
 
+    /// Windows Hyper-V/WinNAT frequently reserves blocks inside 49152..65535
+    /// (`netsh int ipv4 show excludedportrange`), causing `bind()` on a fixed
+    /// example port to return `WSAEACCES` (`STATUS_BIND = 82`). When that
+    /// happens, probe a non-excluded loopback port and run the same declared-
+    /// port source against it so the Winsock binary is still exercised end-to-end.
+    fn run_with_excluded_port_fallback(
+        source: &str,
+        default_port: u16,
+        probe_addr: &str,
+    ) -> (std::process::Output, String) {
+        let (emitted, expected) = reference(source);
+        let output = windows_c::run_msvc(&emitted, None, &[]);
+        if output.status.code() == Some(STATUS_BIND)
+            && let Ok(listener) = std::net::TcpListener::bind(probe_addr)
+            && let Ok(local) = listener.local_addr()
+        {
+            let free_port = local.port();
+            drop(listener);
+            let rebound = source.replace(
+                &format!("let port = {default_port};"),
+                &format!("let port = {free_port};"),
+            );
+            let (re_emitted, re_expected) = reference(&rebound);
+            return (windows_c::run_msvc(&re_emitted, None, &[]), re_expected);
+        }
+        (output, expected)
+    }
+
     #[test]
     fn the_declared_ipv4_example_runs_under_cl_and_writes_the_reference_observation() {
-        let (emitted, expected) = reference(V4_ECHO);
-        let output = windows_c::run_msvc(&emitted, None, &[]);
+        let (output, expected) = run_with_excluded_port_fallback(V4_ECHO, 49301, "127.0.0.1:0");
         assert!(
             output.status.success(),
             "the emitted Winsock program failed with {}:\n{}",
@@ -1061,8 +1088,7 @@ mod native_windows {
 
     #[test]
     fn the_declared_ipv6_example_runs_under_cl_or_records_that_this_host_has_no_ipv6() {
-        let (emitted, expected) = reference(V6_ECHO);
-        let output = windows_c::run_msvc(&emitted, None, &[]);
+        let (output, expected) = run_with_excluded_port_fallback(V6_ECHO, 49302, "[::1]:0");
         let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
         if output.status.code() == Some(STATUS_IPV6_UNAVAILABLE) {
             assert!(

@@ -2463,6 +2463,7 @@ fn load_function_in(
                 SourceContractClauseKind::QuantViewOf => "quant #view_of",
                 SourceContractClauseKind::QuantAlign => "quant #align",
                 SourceContractClauseKind::QuantViaRelation => "quant #via",
+                SourceContractClauseKind::QuantParallel => "quant",
                 _ => return Err("unsupported error, any-exit, or quantitative clause"),
             };
             Ok(format!("{prefix} {};", c.value.expression_source))
@@ -2624,6 +2625,12 @@ fn load_function_in(
             // Declarative contract view-linkage (`quant #view_of dir/module.qv;`),
             // verified by `contract_views` and `quirin-audit views`; adds no
             // runtime custody obligation.
+            continue;
+        }
+        if clause.value.kind == SourceContractClauseKind::QuantParallel {
+            // Declarative parallel-race / async-signal-safety clause
+            // (`quant #parallel ...;`), verified by `parallel_contract`; adds no
+            // single-threaded resource custody obligation.
             continue;
         }
         if clause.value.kind == SourceContractClauseKind::QuantAlign {

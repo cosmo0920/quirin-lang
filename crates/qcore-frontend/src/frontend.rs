@@ -2038,7 +2038,54 @@ impl<'a> SourceParser<'a> {
                     "contract clause must begin with `requires`, `ensures`, or `quant`",
                 ));
             };
-            let semicolon = self.semicolon_before(expression_start, close)?;
+            let semicolon = if kind == SourceContractClauseKind::QuantParallel
+                && self.symbol(expression_start + 2, Symbol::LeftBrace)
+            {
+                // Scoped parallel-checker-only block:
+                // `quant #parallel { <clause>; ... };` (trailing `;` optional).
+                let mut depth = 0usize;
+                let mut scan = expression_start + 2;
+                let mut block_end = None;
+                while scan < close {
+                    if self.symbol(scan, Symbol::LeftBrace) {
+                        depth += 1;
+                    } else if self.symbol(scan, Symbol::RightBrace) {
+                        depth -= 1;
+                        if depth == 0 {
+                            block_end = Some(scan);
+                            break;
+                        }
+                    }
+                    scan += 1;
+                }
+                let end_brace = block_end.ok_or_else(|| {
+                    self.error(
+                        expression_start + 2,
+                        "unclosed `quant #parallel { ... }` block",
+                    )
+                })?;
+                let expression_span = self.range_span(expression_start, end_brace + 1);
+                let expression_source = self.source[expression_span.start..expression_span.end]
+                    .trim()
+                    .to_owned();
+                let next_cursor = if self.symbol(end_brace + 1, Symbol::Semicolon) {
+                    end_brace + 2
+                } else {
+                    end_brace + 1
+                };
+                clauses.push(Located {
+                    value: SourceContractClause {
+                        kind,
+                        expression_source,
+                        expression_span,
+                    },
+                    span: self.range_span(cursor, next_cursor),
+                });
+                cursor = next_cursor;
+                continue;
+            } else {
+                self.semicolon_before(expression_start, close)?
+            };
             if expression_start == semicolon {
                 return Err(self.error(expression_start, "contract clause expression is empty"));
             }

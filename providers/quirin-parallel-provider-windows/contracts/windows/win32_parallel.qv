@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+#import std.contract.parallel;
+
+// Windows Win32 parallelism contracts (`c.parallel.race.v1`).
+// Foundation seat for Win32 threads, CriticalSection, SRWLock, and console
+// control handlers (`quirin-parallel-provider-windows`).
+
+extern fn CreateThread(
+    lpThreadAttributes: ptr<mut, u8>,
+    dwStackSize: usize,
+    lpStartAddress: fnptr,
+    lpParameter: ptr<mut, u8>,
+    dwCreationFlags: u32,
+    lpThreadId: ptr<mut, u8>
+) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel spawn #lpStartAddress(#lpParameter);
+    quant #parallel for #lpParameter;
+};
+
+extern fn WaitForSingleObject(hHandle: ptr<mut, u8>, dwMilliseconds: u32) -> u32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel join #hHandle;
+};
+
+extern fn EnterCriticalSection(lpCriticalSection: ptr<mut, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel lock #lpCriticalSection;
+    quant #parallel async_signal_unsafe;
+};
+
+extern fn LeaveCriticalSection(lpCriticalSection: ptr<mut, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel unlock #lpCriticalSection;
+    quant #parallel async_signal_unsafe;
+};
+
+extern fn AcquireSRWLockExclusive(SRWLock: ptr<mut, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel lock #SRWLock;
+    quant #parallel async_signal_unsafe;
+};
+
+extern fn ReleaseSRWLockExclusive(SRWLock: ptr<mut, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel unlock #SRWLock;
+    quant #parallel async_signal_unsafe;
+};
+
+extern fn SetConsoleCtrlHandler(HandlerRoutine: fnptr, Add: i32) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel signal_register #Add, #HandlerRoutine;
+};

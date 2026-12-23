@@ -37,3 +37,6 @@ import QCore.ParallelRace
 #print axioms QCore.ParallelRace.immutable_write_reports_unsafe
 #print axioms QCore.ParallelRace.free_before_join_reports_unsafe
 #print axioms QCore.ParallelRace.free_after_checked_join_is_safe
+#print axioms QCore.ParallelRace.unsafe_signal_call_reports_unsafe
+#print axioms QCore.ParallelRace.unknown_signal_call_never_safe
+#print axioms QCore.ParallelRace.safe_signal_handler_all_safe

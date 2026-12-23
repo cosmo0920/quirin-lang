@@ -356,6 +356,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "quirin-parallel-provider-fluent-bit"
+version = "0.1.0"
+dependencies = [
+ "quirin-parallel-provider-libc",
+ "quirin-parallel-provider-plugin",
+]
+
+[[package]]
+name = "quirin-parallel-provider-libc"
+version = "0.1.0"
+dependencies = [
+ "quirin-parallel-provider-plugin",
+]
+
+[[package]]
+name = "quirin-parallel-provider-plugin"
+version = "0.1.0"
+dependencies = [
+ "qcore-schemas",
+ "quirin-provider-plugin",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "quirin-parallel-provider-windows"
+version = "0.1.0"
+dependencies = [
+ "quirin-parallel-provider-plugin",
+]
+
+[[package]]
 name = "quirin-plugin-runtime"
 version = "0.1.0"
 dependencies = [

@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+#import std.contract.parallel;
+
+// POSIX threads, mutex, and signal-safety parallel-race contracts (`c.parallel.race.v1`).
+// Quarantined in `quirin-parallel-provider-libc` (built on `quirin-parallel-provider-plugin`).
+
+extern fn pthread_create(
+    thread: ptr<mut, u8>,
+    attr: ptr<const, u8>,
+    start_routine: fnptr,
+    arg: ptr<mut, u8>
+) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel spawn #start_routine(#arg) -> #thread;
+    quant #parallel for #arg;
+};
+
+extern fn pthread_join(thread: u64, retval: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel join #thread;
+};
+
+extern fn pthread_mutex_lock(mutex: ptr<mut, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel lock #mutex;
+    quant #parallel async_signal_unsafe;
+};
+
+extern fn pthread_mutex_unlock(mutex: ptr<mut, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel unlock #mutex;
+    quant #parallel async_signal_unsafe;
+};
+
+// POSIX signal registration and async-signal-safety (`signal-safety(7)`).
+extern fn signal(signum: i32, handler: fnptr) -> fnptr
+contract {
+    requires parallel_contract_v1;
+    quant #parallel signal_register #signum, #handler;
+    quant #parallel async_signal_safe;
+};
+
+extern fn sigaction(signum: i32, act: ptr<const, u8>, oldact: ptr<mut, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel async_signal_safe;
+};
+
+extern fn write(fd: i32, buf: ptr<const, u8>, count: usize) -> i64
+contract {
+    requires parallel_contract_v1;
+    quant #parallel async_signal_safe;
+};
+
+extern fn time(tloc: ptr<mut, u8>) -> i64
+contract {
+    requires parallel_contract_v1;
+    quant #parallel async_signal_safe;
+};
+
+extern fn _exit(status: i32) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel async_signal_safe;
+};
+
+extern fn abort() -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel async_signal_safe;
+};
+
+// Non-async-signal-safe libc functions (acquire internal libc locks or heap locks).
+extern fn localtime(timer: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel async_signal_unsafe;
+};
+
+extern fn localtime_r(timer: ptr<const, u8>, result: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel async_signal_unsafe;
+};
+
+extern fn gmtime(timer: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel async_signal_unsafe;
+};
+
+extern fn strftime(s: ptr<mut, u8>, max: usize, fmt: ptr<const, u8>, tm: ptr<const, u8>) -> usize
+contract {
+    requires parallel_contract_v1;
+    quant #parallel async_signal_unsafe;
+};
+
+extern fn snprintf(str: ptr<mut, u8>, size: usize, fmt: ptr<const, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel async_signal_unsafe;
+};
+
+extern fn vsnprintf(str: ptr<mut, u8>, size: usize, fmt: ptr<const, u8>, ap: ptr<mut, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel async_signal_unsafe;
+};
+
+extern fn printf(fmt: ptr<const, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel async_signal_unsafe;
+};
+
+extern fn fprintf(stream: ptr<mut, u8>, fmt: ptr<const, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel async_signal_unsafe;
+};
+
+extern fn malloc(size: usize) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel async_signal_unsafe;
+};
+
+extern fn calloc(nmemb: usize, size: usize) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel async_signal_unsafe;
+};
+
+extern fn realloc(ptr: ptr<mut, u8>, size: usize) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel async_signal_unsafe;
+};
+
+extern fn free(ptr: ptr<mut, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel async_signal_unsafe;
+};

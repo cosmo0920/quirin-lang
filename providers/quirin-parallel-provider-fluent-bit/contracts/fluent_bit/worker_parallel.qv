@@ -15,9 +15,10 @@
 module contract;
 #import std.contract.parallel;
 
-// Fluent Bit master-worker thread and lock parallel-race contracts (`c.parallel.race.v1`).
-// Signatures match `include/fluent-bit/flb_worker.h` and `include/fluent-bit/flb_lock.h`
-// at pinned Fluent Bit revision `da48bebbd878116853252914d9766491449e770f`.
+// Fluent Bit master-worker thread, lock, callback, and signal-safety parallel
+// contracts (`c.parallel.race.v1`). Quarantined in
+// `quirin-parallel-provider-fluent-bit` (built on `quirin-parallel-provider-plugin`).
+// Signatures match Fluent Bit revision `da48bebbd878116853252914d9766491449e770f`.
 
 extern fn flb_worker_create(
     func: fnptr,
@@ -96,4 +97,75 @@ extern fn mk_worker_callback(
 contract {
     requires parallel_contract_v1;
     quant #parallel callback_register cb_func, #cb_func;
+};
+
+// Non-async-signal-safe Fluent Bit runtime helpers (logging, allocators, backtrace).
+// Quarantined here using `quant #parallel { ... };` block syntax.
+extern fn flb_utils_error(err: i32) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn flb_log_print(
+    type_: i32,
+    file: ptr<const, u8>,
+    line: i32,
+    fmt: ptr<const, u8>
+) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn flb_malloc(size: usize) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn flb_calloc(count: usize, size: usize) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn flb_realloc(ptr: ptr<mut, u8>, size: usize) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn flb_realloc_z(ptr: ptr<mut, u8>, old_size: usize, new_size: usize) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn flb_free(ptr: ptr<mut, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn flb_stacktrace_print(st: ptr<mut, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
 };

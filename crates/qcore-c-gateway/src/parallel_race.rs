@@ -27,8 +27,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use qcore_contract::parallel_contract::{ParallelClause, ParallelContractTable};
 use qcore_core::parallel_race::{
-    AccessKind, FieldAccess, ParallelDiscipline, ParallelFunctionSummary, ReleaseSite, SpawnSite,
-    check_parallel_program,
+    AccessKind, FieldAccess, ParallelDiscipline, ParallelFunctionSummary, ReleaseSite,
+    SignalCallSite, SignalRegistration, SpawnSite, check_parallel_program, check_signal_handlers,
 };
 pub use qcore_core::parallel_race::{
     ParallelAuditReport, ParallelDiagnostic, ParallelDiagnosticKind, ParallelVerdict,
@@ -119,6 +119,11 @@ pub fn extract_unit_parallel_summaries(
                 &mut gotos,
                 &mut summary,
             );
+            summary.all_call_sites = collect_direct_call_sites(body);
+            if summary.formal_params.len() == 1 {
+                summary.signal_arm_calls =
+                    extract_signal_switch_arms(body, &summary.formal_params[0]);
+            }
             for label in gotos.pending.keys() {
                 summary
                     .unmodeled_reasons
@@ -171,7 +176,23 @@ pub fn analyze_c_units_parallel(
         all_summaries.extend(unit_summaries);
     }
     let disciplines = disciplines_from_contracts(contracts);
-    check_parallel_program(&all_summaries, &disciplines)
+    let mut report = check_parallel_program(&all_summaries, &disciplines);
+    let mut async_signal_unsafe = BTreeSet::new();
+    let mut async_signal_safe = BTreeSet::new();
+    for name in contracts.functions.keys() {
+        if contracts.is_async_signal_unsafe(name) {
+            async_signal_unsafe.insert(name.clone());
+        } else if contracts.is_async_signal_safe(name) {
+            async_signal_safe.insert(name.clone());
+        }
+    }
+    check_signal_handlers(
+        &all_summaries,
+        &async_signal_unsafe,
+        &async_signal_safe,
+        &mut report,
+    );
+    report
 }
 
 /// Convert [`ParallelContractTable`] clauses into kernel [`ParallelDiscipline`]s.
@@ -765,8 +786,30 @@ fn scan_expr_tokens(
                 || (i >= 1 && tokens[i - 1].text == ".");
             if is_member_call {
                 summary.callback_calls.push((callee.to_owned(), call_line));
-            } else if !is_primitive {
-                summary.direct_calls.insert(callee.to_owned());
+            } else {
+                summary.all_call_sites.push(SignalCallSite {
+                    callee: callee.to_owned(),
+                    line: call_line,
+                });
+                if !is_primitive {
+                    summary.direct_calls.insert(callee.to_owned());
+                }
+            }
+
+            if let Some((sig_idx, handler_idx)) = contracts.signal_register_of(callee) {
+                let sig_name = args.get(sig_idx).and_then(|a| extract_simple_ident(a));
+                let handler_fn = args.get(handler_idx).and_then(|a| extract_simple_ident(a));
+                if let (Some(signal_name), Some(handler)) = (sig_name, handler_fn)
+                    && !matches!(handler.as_str(), "SIG_IGN" | "SIG_DFL" | "SIG_ERR" | "NULL")
+                {
+                    summary.signal_registrations.push(SignalRegistration {
+                        signal_name,
+                        handler,
+                        line: call_line,
+                    });
+                }
+                i = close_paren + 1;
+                continue;
             }
 
             if let Some((field, func_idx)) = contracts.callback_register_of(callee) {
@@ -1158,6 +1201,94 @@ fn is_release_callee(callee: &str) -> bool {
     matches!(callee, "free" | "flb_free" | "pthread_mutex_destroy") || callee.ends_with("_destroy")
 }
 
+fn collect_direct_call_sites(tokens: &[Token]) -> Vec<SignalCallSite> {
+    let mut calls = Vec::new();
+    let mut i = 0usize;
+    while i < tokens.len() {
+        if is_ident(&tokens[i].text)
+            && tokens.get(i + 1).is_some_and(|t| t.text == "(")
+            && !(i >= 2 && tokens[i - 2].text == "-" && tokens[i - 1].text == ">")
+            && !(i >= 1 && tokens[i - 1].text == ".")
+        {
+            calls.push(SignalCallSite {
+                callee: tokens[i].text.clone(),
+                line: tokens[i].line,
+            });
+        }
+        i += 1;
+    }
+    calls
+}
+
+/// Extract per-signal reachable call sites when a signal handler dispatches on
+/// its parameter via `switch (sig_param) { case SIG: ... return; }` before
+/// any non-returning fallthrough. Only arms that terminate with `return;` get
+/// pruned; non-returning arms fall back to `all_call_sites` (fail-closed).
+fn extract_signal_switch_arms(
+    body: &[Token],
+    sig_param: &str,
+) -> BTreeMap<String, Vec<SignalCallSite>> {
+    let mut arms = BTreeMap::new();
+    let mut i = 0usize;
+    while i < body.len() {
+        if body[i].text == "switch"
+            && body.get(i + 1).is_some_and(|t| t.text == "(")
+            && let Some(close_paren) = matching(body, i + 1, "(", ")")
+            && body.get(close_paren + 1).is_some_and(|t| t.text == "{")
+            && let Some(close_brace) = matching(body, close_paren + 1, "{", "}")
+        {
+            let cond = &body[i + 2..close_paren];
+            if cond.len() == 1 && cond[0].text == sig_param {
+                let prefix_calls = collect_direct_call_sites(&body[..i]);
+                let sw = &body[close_paren + 2..close_brace];
+                let mut pos = 0usize;
+                while pos < sw.len() {
+                    if sw[pos].text == "case"
+                        && let Some(sig_tok) = sw.get(pos + 1)
+                        && is_ident(&sig_tok.text)
+                        && sw.get(pos + 2).is_some_and(|t| t.text == ":")
+                    {
+                        let sig_name = sig_tok.text.clone();
+                        let arm_start = pos + 3;
+                        let mut arm_end = arm_start;
+                        let mut depth = 0usize;
+                        while arm_end < sw.len() {
+                            if sw[arm_end].text == "{" {
+                                depth += 1;
+                            } else if sw[arm_end].text == "}" {
+                                depth = depth.saturating_sub(1);
+                            } else if depth == 0
+                                && matches!(sw[arm_end].text.as_str(), "case" | "default")
+                            {
+                                break;
+                            }
+                            arm_end += 1;
+                        }
+                        let arm_slice = &sw[arm_start..arm_end];
+                        let ends_with_return = arm_slice
+                            .iter()
+                            .rposition(|t| t.text == "return")
+                            .is_some_and(|ret_idx| {
+                                !arm_slice[ret_idx..].iter().any(|t| t.text == "break")
+                            });
+                        if ends_with_return {
+                            let mut calls = prefix_calls.clone();
+                            calls.extend(collect_direct_call_sites(arm_slice));
+                            arms.insert(sig_name, calls);
+                        }
+                        pos = arm_end;
+                        continue;
+                    }
+                    pos += 1;
+                }
+                break;
+            }
+        }
+        i += 1;
+    }
+    arms
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1546,5 +1677,109 @@ int run_both(struct alpha_ctx *a, struct beta_ctx *b) {
             "disjoint struct types must not collide on shared field name `flb`: {:?}",
             report.diagnostics
         );
+    }
+
+    #[test]
+    fn signal_handler_calling_localtime_is_unsafe_and_patched_flag_handler_is_safe() {
+        let contracts = builtin_parallel_contracts().unwrap();
+        let unpatched = r#"
+static void flb_signal_handler_status_line(void) {
+    long now = time(0);
+    localtime(&now);
+    write(2, "sig", 3);
+}
+
+static void flb_signal_init(void) {
+    signal(SIGHUP, &flb_signal_handler);
+    signal(SIGCONT, &flb_signal_handler);
+}
+
+static void flb_signal_handler(int sig) {
+    flb_signal_handler_status_line();
+    flb_signal_init();
+    switch (sig) {
+    case SIGCONT:
+        dump_requested = 1;
+        break;
+    case SIGHUP:
+        flb_utils_error(1);
+        break;
+    }
+}
+"#;
+        let bad =
+            analyze_c_units_parallel(&[("fluent-bit.c".into(), unpatched.into())], &contracts);
+        assert_eq!(bad.verdict, ParallelVerdict::Unsafe);
+        assert!(bad.diagnostics.iter().any(|d| matches!(
+            &d.kind,
+            ParallelDiagnosticKind::AsyncSignalUnsafeCall { signal_name, callee, .. }
+                if signal_name == "SIGHUP" && callee == "localtime"
+        )));
+        assert!(bad.diagnostics.iter().any(|d| matches!(
+            &d.kind,
+            ParallelDiagnosticKind::AsyncSignalUnsafeCall { signal_name, callee, .. }
+                if signal_name == "SIGCONT" && callee == "localtime"
+        )));
+        assert!(bad.diagnostics.iter().any(|d| matches!(
+            &d.kind,
+            ParallelDiagnosticKind::AsyncSignalUnsafeCall { signal_name, callee, .. }
+                if signal_name == "SIGHUP" && callee == "flb_utils_error"
+        )));
+
+        let patched = r#"
+static void flb_signal_handler_status_line(void) {
+    long now = time(0);
+    localtime(&now);
+    write(2, "sig", 3);
+}
+
+static void flb_signal_init(void) {
+    signal(SIGHUP, &flb_signal_handler);
+    signal(SIGCONT, &flb_signal_handler);
+}
+
+static void flb_signal_handler(int sig) {
+    switch (sig) {
+    case SIGCONT:
+        caught_sigcont = 1;
+        dump_requested = 1;
+        flb_signal_init();
+        return;
+    case SIGHUP:
+        caught_sighup = 1;
+        flb_signal_init();
+        return;
+    }
+    flb_signal_handler_status_line();
+    abort();
+}
+"#;
+        let good = analyze_c_units_parallel(&[("fluent-bit.c".into(), patched.into())], &contracts);
+        assert_eq!(
+            good.verdict,
+            ParallelVerdict::Safe,
+            "patched SIGHUP/SIGCONT arms must be async-signal-safe: {:?}",
+            good.diagnostics
+        );
+    }
+
+    #[test]
+    fn signal_handler_calling_uncontracted_external_is_unknown_fail_closed() {
+        let contracts = builtin_parallel_contracts().unwrap();
+        let src = r#"
+static void on_hup(int sig) {
+    unknown_external_logger(sig);
+}
+static void init(void) {
+    signal(SIGHUP, on_hup);
+}
+"#;
+        let report = analyze_c_units_parallel(&[("sig.c".into(), src.into())], &contracts);
+        assert_eq!(report.verdict, ParallelVerdict::Unknown);
+        assert!(report.diagnostics.iter().any(|d| matches!(
+            &d.kind,
+            ParallelDiagnosticKind::Unmodeled { reason }
+                if reason.contains("unknown_external_logger")
+        )));
     }
 }

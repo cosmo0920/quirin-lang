@@ -1,0 +1,12 @@
+[package]
+name = "quirin-parallel-provider-plugin"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+description = "SDK for parallel-race contract provider plugins (`c.parallel.race.v1`), reusing quirin-provider-plugin's §L21.2 verdict semigroup"
+
+[dependencies]
+qcore-schemas.workspace = true
+quirin-provider-plugin.workspace = true
+serde.workspace = true
+serde_json.workspace = true
