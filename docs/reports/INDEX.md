@@ -1581,6 +1581,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [provider-py-dual-stem-fixture](archive/language-and-tooling/provider-py-dual-stem-fixture/README.md) | PROVIDER-PY-DUAL-STEM-FIXTURE-STALE |
 
+| [provider-registry-opt-in](provider-registry-opt-in/README.md) | PROVIDER-REGISTRY-OPT-IN: a cached contract crate is used only when named |
+
 ## Q
 
 | Card directory | Original report title |
