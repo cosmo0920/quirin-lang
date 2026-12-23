@@ -50,6 +50,7 @@
 
 use std::collections::BTreeMap;
 
+use qcore_contract::contract_revision::{DeclaredText, target_identity};
 use qcore_schemas::connect::{self, CrateFacts, DeclarationFacts, DeclaredDependency, HoldClass};
 use qcore_schemas::contract::ResourceContracts;
 use qcore_schemas::contract_revision::PinMismatchReason;
@@ -82,9 +83,9 @@ pub struct Manifest {
 /// Resolve every declared dependency of `contracts` and withhold every
 /// declaration the resolution holds.
 ///
-/// `modules` and `digests` give, per function, the module key that declares
-/// it and the SHA-256 of its normalised text (`contract_revision`'s
-/// evaluation); `owner` the crate that owns a module key; `manifest` the load
+/// `texts` gives every declaration with its module key and the SHA-256 of its
+/// normalised text (`contract_revision`'s evaluation), a function's
+/// platform-scoped declarations beside its default one; `owner` the crate that owns a module key; `manifest` the load
 /// path's crates, recorded dependencies and namespaces.
 ///
 /// # Errors
@@ -92,8 +93,7 @@ pub struct Manifest {
 /// A withholding the environment refuses.
 pub fn evaluate(
     contracts: &mut ResourceContracts,
-    modules: &BTreeMap<String, String>,
-    digests: &BTreeMap<String, String>,
+    texts: &[DeclaredText],
     owner: &dyn Fn(&str) -> Option<String>,
     manifest: &Manifest,
 ) -> Result<Evaluation, String> {
@@ -104,17 +104,29 @@ pub fn evaluate(
     // record (none on a load path whose manifest reads; off a load path the
     // dependent has no crate and is unresolved).
     let mut dependencies: Vec<DeclaredDependency> = Vec::new();
-    for (name, module) in modules {
-        if !digests.contains_key(name) {
-            continue;
+    // The module of the base declaration, the one a link is stated by.
+    let modules = texts
+        .iter()
+        .filter(|text| text.base)
+        .map(|text| (text.key.function.clone(), text.module.clone()))
+        .collect::<BTreeMap<_, _>>();
+    // Card CONTRACT-PIN-PER-PLATFORM: a dependency is recorded by crate and
+    // function, so each crate declaring a function gives its dependencies
+    // once, whichever of its declarations states them.
+    let mut by_crate: BTreeMap<(String, String), Vec<&DeclaredText>> = BTreeMap::new();
+    for text in texts {
+        if let Some(crate_name) = owner(&text.module) {
+            by_crate
+                .entry((text.key.function.clone(), crate_name))
+                .or_default()
+                .push(text);
         }
-        let Some(crate_name) = owner(module) else {
-            continue;
-        };
+    }
+    for (name, crate_name) in by_crate.keys() {
         dependencies.extend(
             manifest
                 .dependencies
-                .get(&crate_name)
+                .get(crate_name)
                 .into_iter()
                 .flatten()
                 .filter(|dependency| dependency.dependent == *name)
@@ -170,11 +182,23 @@ pub fn evaluate(
             )
         })
         .collect();
-    for (name, digest) in digests {
-        let Some(crate_name) = modules.get(name).and_then(|module| owner(module)) else {
-            continue;
-        };
-        let held = if in_force(contracts, name) {
+    for ((name, crate_name), declarations) in &by_crate {
+        // Card CONTRACT-PIN-PER-PLATFORM: the evaluation is made once for
+        // every target, so a target one of whose declarations is withheld
+        // holds its dependents, and its identity covers all of them.
+        let variant_held = declarations
+            .iter()
+            .filter_map(|text| text.variant(contracts)?.withheld.as_deref())
+            .map(|withheld| {
+                if withheld.reason.is_human_resolvable() {
+                    HoldClass::Pending
+                } else {
+                    HoldClass::Unknown
+                }
+            })
+            .max();
+        let base = declarations.iter().any(|text| text.base);
+        let base_held = if !base || in_force(contracts, name) {
             None
         } else if let Some(withheld) = contracts.pin_mismatch().get(name) {
             Some(if withheld.reason.is_human_resolvable() {
@@ -187,11 +211,18 @@ pub fn evaluate(
         } else {
             Some(HoldClass::Unknown)
         };
-        if let Some(facts) = environment.get_mut(&crate_name) {
+        let held = base_held.max(variant_held);
+        let identity = target_identity(
+            declarations
+                .iter()
+                .map(|text| (&text.key, text.contract_sha256.as_str())),
+        )
+        .unwrap_or_default();
+        if let Some(facts) = environment.get_mut(crate_name) {
             facts.declarations.insert(
                 name.clone(),
                 DeclarationFacts {
-                    sha256: digest.clone(),
+                    sha256: identity,
                     held,
                 },
             );
@@ -210,6 +241,26 @@ pub fn evaluate(
             .map(|(id, failure)| format!("{id}: {} ({})", failure.as_str(), failure.formula()))
             .collect::<Vec<_>>()
             .join("; ");
+        // Every platform-scoped declaration of the name is held with it: the
+        // dependency is recorded by name.
+        let variants = texts
+            .iter()
+            .filter(|text| {
+                text.key.function == standing.function
+                    && text
+                        .variant(contracts)
+                        .is_some_and(|variant| variant.withheld.is_none())
+            })
+            .collect::<Vec<_>>();
+        for text in variants {
+            contracts.withhold_platform_for_pin_mismatch(
+                &text.key,
+                text.module.clone(),
+                reason,
+                None,
+                detail.clone(),
+            )?;
+        }
         let withheld = in_force(contracts, &standing.function);
         if withheld {
             contracts.withhold_for_pin_mismatch(
@@ -276,6 +327,7 @@ pub const MEANING: &str = "declared contract dependencies (cards QUIRIN-AUDIT-CO
 mod tests {
     use super::*;
     use qcore_contract::contract_loader::load_resource_contract_sources;
+    use qcore_contract::contract_revision::declared_texts;
     use qcore_schemas::connect::{DependencyForm, LINKAGE_VOCABULARY};
 
     const LIBC: &str = "module contract;\n\nextern fn malloc(size: usize) -> ptr<mut, u8>\n\
@@ -302,24 +354,14 @@ mod tests {
             ("quirin-provider-acme:acme/open.qv".to_owned(), user(clause)),
         ]);
         let mut contracts = load_resource_contract_sources(&sources).expect("loads");
-        let digests =
-            qcore_contract::contract_revision::declaration_digests(contracts.source_assumptions())
-                .unwrap();
-        let modules: BTreeMap<String, String> = digests
-            .iter()
-            .map(|(name, (module, _))| (name.clone(), module.clone()))
-            .collect();
-        let digests: BTreeMap<String, String> = digests
-            .into_iter()
-            .map(|(name, (_, digest))| (name, digest))
-            .collect();
+        let texts = declared_texts(contracts.source_assumptions()).unwrap();
         let owner = |module: &str| {
             module
                 .split_once(':')
                 .map(|(c, _)| c.to_owned())
                 .filter(|c| owned || c != "quirin-provider-acme")
         };
-        let evaluation = evaluate(&mut contracts, &modules, &digests, &owner, manifest).unwrap();
+        let evaluation = evaluate(&mut contracts, &texts, &owner, manifest).unwrap();
         (contracts, evaluation)
     }
 

@@ -90,6 +90,20 @@
 //! `--window-rotate REV`, `--window-retire` and `--window-check` maintain the
 //! window of at most three lock sets.
 //!
+//! Card **CONTRACT-PIN-PER-PLATFORM**: every operation acts on
+//! **declarations**. A default declaration and each `[[quant #platform ...]]`
+//! override of a function have an entry each, so no run drops or rewrites a
+//! sibling it was not asked to review. `--function NAME` names every
+//! declaration of `NAME`; `--platform SCOPE` (`default`, `nt`,
+//! `linux|darwin`, `not nt`) restricts a run to the declarations with that
+//! scope. An entry written before pins were kept per platform gets its scope
+//! here, with its identities and stamp ([`ContractLock::assign_scopes`]).
+//! `--restore-from FILE` puts back, from an earlier lock of the same crate,
+//! the reviews of declarations this lock has no review of the current text
+//! for: only an entry taken for exactly the current text, with its identities
+//! and stamp as they were recorded, so no review is claimed that nobody made.
+//! Given the lock itself, it only writes the missing scopes.
+//!
 //! Card **LIBRARY-VERSION-PROBE-ROUTE-DATABASE** (rule 53): a pin of resource
 //! locks whose declarations state a library version range records the
 //! version probed under `--compile-database FILE`'s include configurations
@@ -103,13 +117,13 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use qcore_contract::load_path_manifest::load_contract_load_path_manifest;
-use qcore_schemas::contract::ResourceContracts;
+use qcore_schemas::contract::{DeclarationKey, PlatformScope, ResourceContracts};
 use qcore_schemas::contract_revision::RevisionMode;
 
 use crate::c_identity::{NORMALISATION, SourceTree};
 use crate::contract_revision::{
     ContractLock, FlexibleEntry, LOCK_FILE, LOCK_VERSION, PinStanding, PinnedEntry, RestedOn,
-    ResultDerivation, ReviewedSource, pin_standing, with_helper_sites,
+    ResultDerivation, ReviewedSource, declaration_standing, with_helper_sites,
 };
 use crate::contract_tip::{
     NoticeStanding, TipEntry, TipRepository, TipResolver, TipReview, git_output, is_repository,
@@ -121,12 +135,15 @@ use crate::providers::{ContractInput, SelectionSource, resolve_providers};
 pub const USAGE: &str = "usage: quirin-audit pin --source-root DIR [--load-path FILE | --modules \
 DIR] [--crate NAME]... [--function NAME]... [--regenerate | --check [--revision REV]] | pin \
 --drop-revision REV [--load-path FILE | --modules DIR] [--crate NAME]... [--function NAME]... | \
+pin --restore-from FILE --crate NAME [--load-path FILE] [--function NAME]... | \
 pin --verify-contracts [--load-path FILE] [--crate NAME]... | pin --source-root DIR --function \
 NAME... --track-tip REF [--repository-name NAME] [--repository-url URL] [--release-label TEXT] | \
 pin --source-root DIR --function NAME... --untrack-tip | pin --source-root DIR --stamp-only \
 [--pinned-at STAMP] | pin --window-create REV | --window-add REV | --window-rotate REV | \
 --window-retire | --window-check [--load-path FILE] (`--bounds` or `--outer` with a pin, \
 --check, --regenerate, --stamp-only or --drop-revision selects the bounds or the outer locks; \
+`--platform SCOPE` with a pin, --check, --drop-revision, --restore-from or a tip restricts it to \
+the declarations of that platform scope, `default` or as `nt`, `linux|darwin`, `not nt`; \
 `--pinned-at STAMP` sets the review stamp of a pin; `--compile-database FILE` with a pin or \
 --regenerate of resource locks is the library version probe's database)";
 
@@ -146,6 +163,12 @@ struct Arguments {
     modules: Option<PathBuf>,
     crates: Vec<String>,
     functions: BTreeSet<String>,
+    /// Card CONTRACT-PIN-PER-PLATFORM: act on the declarations with this
+    /// platform scope alone.
+    platform: Option<PlatformScope>,
+    /// Card CONTRACT-PIN-PER-PLATFORM: an earlier lock to restore lost
+    /// reviews from.
+    restore_from: Option<PathBuf>,
     check: bool,
     verify_contracts: bool,
     regenerate: bool,
@@ -199,6 +222,12 @@ fn parse(arguments: Vec<String>) -> Result<Arguments, String> {
             "--function" => {
                 parsed.functions.insert(value("--function")?);
             }
+            "--platform" => {
+                parsed.platform = Some(PlatformScope::parse_label(&value("--platform")?)?);
+            }
+            "--restore-from" => {
+                parsed.restore_from = Some(PathBuf::from(value("--restore-from")?));
+            }
             "--drop-revision" => parsed.drop_revision = Some(value("--drop-revision")?),
             "--revision" => parsed.revision = Some(value("--revision")?),
             "--check" => parsed.check = true,
@@ -249,6 +278,39 @@ fn parse(arguments: Vec<String>) -> Result<Arguments, String> {
         };
         if !arguments_equal(&rest, &only_load_path) {
             return Err("a window operation takes only --load-path".into());
+        }
+        return Ok(parsed);
+    }
+    if parsed.platform.is_some()
+        && (parsed.regenerate
+            || parsed.verify_contracts
+            || parsed.stamp_only
+            || parsed.bounds
+            || parsed.outer)
+    {
+        return Err(
+            "--platform goes with a pin, --check, --drop-revision, --restore-from or a tip of \
+             the resource locks"
+                .into(),
+        );
+    }
+    if parsed.restore_from.is_some() {
+        let one_owner = parsed.crates.len() == 1 || parsed.modules.is_some();
+        let rest = Arguments {
+            restore_from: None,
+            load_path: None,
+            modules: None,
+            crates: Vec::new(),
+            functions: BTreeSet::new(),
+            platform: None,
+            ..clone_arguments(&parsed)
+        };
+        if !one_owner || !arguments_equal(&rest, &Arguments::default()) {
+            return Err(
+                "--restore-from reads one lock: it takes one --crate (or --modules), --load-path, \
+                 --function and --platform only"
+                    .into(),
+            );
         }
         return Ok(parsed);
     }
@@ -393,6 +455,8 @@ fn clone_arguments(a: &Arguments) -> Arguments {
         modules: a.modules.clone(),
         crates: a.crates.clone(),
         functions: a.functions.clone(),
+        platform: a.platform.clone(),
+        restore_from: a.restore_from.clone(),
         check: a.check,
         verify_contracts: a.verify_contracts,
         regenerate: a.regenerate,
@@ -419,6 +483,8 @@ fn arguments_equal(a: &Arguments, b: &Arguments) -> bool {
         && a.modules == b.modules
         && a.crates == b.crates
         && a.functions == b.functions
+        && a.platform == b.platform
+        && a.restore_from == b.restore_from
         && a.check == b.check
         && a.verify_contracts == b.verify_contracts
         && a.regenerate == b.regenerate
@@ -437,6 +503,34 @@ fn arguments_equal(a: &Arguments, b: &Arguments) -> bool {
         && a.stamp_only == b.stamp_only
         && a.window == b.window
 }
+
+/// Card CONTRACT-PIN-PER-PLATFORM: the declarations a run acts on.
+struct Selection<'a> {
+    functions: &'a BTreeSet<String>,
+    platform: Option<&'a PlatformScope>,
+}
+
+impl<'a> Selection<'a> {
+    fn of(arguments: &'a Arguments) -> Self {
+        Self {
+            functions: &arguments.functions,
+            platform: arguments.platform.as_ref(),
+        }
+    }
+
+    /// Whether the run acts on whole locks.
+    fn is_all(&self) -> bool {
+        self.functions.is_empty() && self.platform.is_none()
+    }
+
+    fn chooses(&self, key: &DeclarationKey) -> bool {
+        (self.functions.is_empty() || self.functions.contains(&key.function))
+            && self.platform.is_none_or(|platform| *platform == key.scope)
+    }
+}
+
+/// Every declaration of a target: its module name, contract digest and mode.
+type Declared = BTreeMap<DeclarationKey, (String, String, RevisionMode)>;
 
 /// Card CONTRACT-SUPERSESSION: the stamp a run writes into each entry it adds
 /// or changes.
@@ -532,12 +626,12 @@ struct Target {
     /// bounds lock (card CHUNKIO-META-LEN-BOUNDS-CONTRACTS).
     label: String,
     lock: PathBuf,
-    /// Function to (module name, contract digest, mode).
-    declared: BTreeMap<String, (String, String, RevisionMode)>,
-    /// Card SUPPLIED-OWNED-RETURN-CODE-HANDOFF (rule 13l): function to the
+    /// Declaration to (module name, contract digest, mode).
+    declared: Declared,
+    /// Card SUPPLIED-OWNED-RETURN-CODE-HANDOFF (rule 13l): declaration to the
     /// `@` names its declaration spells, whose enumerations join its
     /// identity.
-    c_names: BTreeMap<String, BTreeSet<String>>,
+    c_names: BTreeMap<DeclarationKey, BTreeSet<String>>,
     /// Card CELL-GUARD-RESULT-RANGE-CHECKED: each pinned bounds declaration
     /// stating a `nonnull_result_range`, with its declared set.
     ranges: BTreeMap<String, qcore_contract::bounds_contract::ResultSet>,
@@ -691,7 +785,7 @@ fn bounds_targets(
             .iter()
             .map(|(function, contract)| {
                 (
-                    function.clone(),
+                    DeclarationKey::default_of(function.clone()),
                     (
                         module_name(&contract.module),
                         contract.text_sha256.clone(),
@@ -789,7 +883,7 @@ fn outer_targets(load_path: &Path, crates: &[String], strict: bool) -> Result<Ve
             .iter()
             .map(|(function, loader)| {
                 (
-                    function.clone(),
+                    DeclarationKey::default_of(function.clone()),
                     (
                         module_name(&loader.module),
                         loader.text_sha256.clone(),
@@ -927,28 +1021,25 @@ fn module_name(key: &str) -> String {
     }
 }
 
-/// The current declarations of a resource environment: function to (module
-/// name, contract digest, mode).
-fn resource_declarations(
-    contracts: &ResourceContracts,
-) -> Result<BTreeMap<String, (String, String, RevisionMode)>, String> {
+/// The current declarations of a resource environment, each with its own
+/// module name, contract digest and mode.
+fn resource_declarations(contracts: &ResourceContracts) -> Result<Declared, String> {
     Ok(
-        qcore_contract::contract_revision::declaration_digests(contracts.source_assumptions())?
+        qcore_contract::contract_revision::declared_texts(contracts.source_assumptions())?
             .into_iter()
-            .map(|(name, (module, digest))| {
-                let mode = contracts.revision_mode(&name);
-                (name, (module_name(&module), digest, mode))
+            .map(|declared| {
+                let mode = declared.mode(contracts);
+                (
+                    declared.key,
+                    (
+                        module_name(&declared.module),
+                        declared.contract_sha256,
+                        mode,
+                    ),
+                )
             })
             .collect(),
     )
-}
-
-/// The current declarations of a target.
-#[allow(clippy::unnecessary_wraps)]
-fn declarations(
-    target: &Target,
-) -> Result<BTreeMap<String, (String, String, RevisionMode)>, String> {
-    Ok(target.declared.clone())
 }
 
 /// An empty lock for a target.
@@ -968,27 +1059,27 @@ fn empty_lock(target: &Target) -> ContractLock {
 }
 
 /// Card PIN-REGENERATE-STAMP-MONOTONICITY: the stamp of the entry that an
-/// entry of `function` written now replaces, read from `replaced`, the lock
-/// on disk before the run: the latest valid stamp of any entry of `function`
+/// entry of `key` written now replaces, read from `replaced`, the lock
+/// on disk before the run: the latest valid stamp of any entry of `key`
 /// in it, pinned, flexible or tip, since a revision-mode change replaces the
 /// entry of the other kind. `None` when the lock holds no stamped entry of
 /// it (or there is no readable lock).
-fn replaced_stamp<'a>(replaced: Option<&'a ContractLock>, function: &str) -> Option<&'a str> {
+fn replaced_stamp<'a>(replaced: Option<&'a ContractLock>, key: &DeclarationKey) -> Option<&'a str> {
     let lock = replaced?;
     lock.pinned
         .iter()
-        .filter(|e| e.function == function)
+        .filter(|e| e.reviews(key))
         .map(|e| e.pinned_at.as_deref())
         .chain(
             lock.flexible
                 .iter()
-                .filter(|e| e.function == function)
+                .filter(|e| e.reviews(key))
                 .map(|e| e.pinned_at.as_deref()),
         )
         .chain(
             lock.tip
                 .iter()
-                .filter(|e| e.function == function)
+                .filter(|e| e.reviews(key))
                 .map(|e| e.pinned_at.as_deref()),
         )
         .flatten()
@@ -1247,6 +1338,113 @@ fn derive_results(
     Ok(())
 }
 
+/// Every declaration a lock has an entry for.
+fn lock_keys(lock: &ContractLock) -> Vec<DeclarationKey> {
+    (lock.pinned.iter().map(PinnedEntry::key))
+        .chain(lock.flexible.iter().map(FlexibleEntry::key))
+        .chain(lock.tip.iter().map(TipEntry::key))
+        .collect()
+}
+
+/// [`ContractLock::assign_scopes`] over a target's declarations, with one
+/// line per entry it assigns.
+fn assign_scopes(lock: &mut ContractLock, declared: &Declared) -> Vec<String> {
+    let declared = declared
+        .iter()
+        .map(|(key, (module, digest, _))| (key, module.as_str(), digest.as_str()))
+        .collect::<Vec<_>>();
+    lock.assign_scopes(&declared)
+        .iter()
+        .map(|key| format!("~ {key}: its entry now names its platform scope"))
+        .collect()
+}
+
+/// Card CONTRACT-PIN-PER-PLATFORM: `--restore-from FILE`: `existing` with the
+/// review `earlier` holds of every chosen declaration that has no review of
+/// its current text in `existing`. An entry is taken only when it was made for
+/// exactly the current text and mode, and as it was recorded: identities,
+/// revisions and stamp. Every other chosen declaration without a review is
+/// named, never filled in.
+fn restore(
+    existing: Option<&ContractLock>,
+    earlier: &ContractLock,
+    target: &Target,
+    selection: &Selection,
+) -> Result<(ContractLock, Vec<String>), String> {
+    let declared = &target.declared;
+    let mut lock = existing.cloned().unwrap_or_else(|| empty_lock(target));
+    let mut earlier = earlier.clone();
+    if earlier.owner != lock.owner {
+        return Err(format!(
+            "the lock to restore from belongs to `{}`, not `{}`",
+            earlier.owner, lock.owner
+        ));
+    }
+    let mut lines = assign_scopes(&mut lock, declared);
+    let scoped = !lines.is_empty();
+    assign_scopes(&mut earlier, declared);
+    let mut restored = BTreeSet::new();
+    for (key, (module, digest, mode)) in declared {
+        let current = match mode {
+            RevisionMode::Pinned => {
+                (lock.pinned.iter()).any(|e| e.reviews(key) && e.contract_sha256 == *digest)
+                    || lock.tip.iter().any(|e| e.reviews(key))
+            }
+            RevisionMode::Flexible => {
+                (lock.flexible.iter()).any(|e| e.reviews(key) && e.contract_sha256 == *digest)
+            }
+        };
+        if current || !selection.chooses(key) {
+            continue;
+        }
+        let sources = match mode {
+            RevisionMode::Pinned => (earlier.pinned.iter())
+                .find(|e| {
+                    e.reviews(key) && e.contract_sha256 == *digest && !e.identities.is_empty()
+                })
+                .map(|entry| {
+                    lock.pinned.retain(|e| !e.reviews(key));
+                    lock.pinned.push(PinnedEntry {
+                        module: module.clone(),
+                        ..entry.clone()
+                    });
+                    let sources = (entry.identities.iter())
+                        .flat_map(|identity| identity.reviewed_at.iter().map(ReviewedSource::label))
+                        .collect::<Vec<_>>();
+                    format!("reviewed at {}", sources.join(", "))
+                }),
+            RevisionMode::Flexible => (earlier.flexible.iter())
+                .find(|e| e.reviews(key) && e.contract_sha256 == *digest)
+                .map(|entry| {
+                    lock.flexible.retain(|e| !e.reviews(key));
+                    lock.flexible.push(FlexibleEntry {
+                        module: module.clone(),
+                        ..entry.clone()
+                    });
+                    "flexible".to_owned()
+                }),
+        };
+        match sources {
+            Some(sources) => {
+                restored.insert(key.clone());
+                lines.push(format!("+ {key}: restored, {sources}"));
+            }
+            None => lines.push(format!(
+                "x {key}: not restored: the earlier lock has no review of its current text"
+            )),
+        }
+    }
+    if restored.is_empty() && !scoped {
+        return Err(format!(
+            "{}: nothing to restore: no chosen declaration without a review has one of its \
+             current text in the earlier lock",
+            target.label
+        ));
+    }
+    lock.sort();
+    Ok((lock, lines))
+}
+
 /// Add or refresh the identities `tree` gives: every current declaration (or
 /// only `functions`) is recorded at the tree's source. Identities reviewed at
 /// other sources are kept, unless the contract text changed, which voids
@@ -1262,38 +1460,48 @@ fn update(
     replaced: Option<&ContractLock>,
     target: &Target,
     tree: &SourceTree,
-    functions: &BTreeSet<String>,
+    selection: &Selection,
     untrack: bool,
     stamper: &Stamper,
     databases: &crate::library_version::ProbeDatabases,
 ) -> Result<(ContractLock, Vec<String>), String> {
-    let declared = declarations(target)?;
+    let declared = &target.declared;
+    // Card CONTRACT-PIN-PER-PLATFORM: an entry written before pins were kept
+    // per platform is first given the scope of the declaration it reviewed.
+    let mut old = existing.cloned().unwrap_or_else(|| empty_lock(target));
+    let mut replaced = replaced.cloned();
+    let mut lines = assign_scopes(&mut old, declared);
+    if let Some(replaced) = &mut replaced {
+        assign_scopes(replaced, declared);
+    }
+    let replaced = replaced.as_ref();
     let known = declared
         .keys()
-        .chain(existing.iter().flat_map(|lock| {
-            lock.pinned
-                .iter()
-                .map(|e| &e.function)
-                .chain(lock.flexible.iter().map(|e| &e.function))
-                .chain(lock.tip.iter().map(|e| &e.function))
-        }))
+        .cloned()
+        .chain(lock_keys(&old))
         .collect::<BTreeSet<_>>();
-    if let Some(unknown) = functions.iter().find(|name| !known.contains(name)) {
+    if let Some(unknown) = selection
+        .functions
+        .iter()
+        .find(|name| !(known.iter()).any(|key| key.function == **name && selection.chooses(key)))
+    {
         return Err(format!(
-            "`{unknown}` is declared by no contract of {}",
-            target.label
+            "`{unknown}` is declared by no contract of {}{}",
+            target.label,
+            (selection.platform)
+                .map_or_else(String::new, |scope| format!(" for `{}`", scope.label()))
         ));
     }
     // Card CONTRACT-PIN-TIP-MODE: `--untrack-tip` names tip entries only.
     if untrack
-        && let Some(name) = functions.iter().find(|name| {
-            !existing.is_some_and(|lock| lock.tip.iter().any(|e| &e.function == *name))
+        && let Some(name) = selection.functions.iter().find(|name| {
+            !(old.tip.iter()).any(|e| e.function == **name && selection.chooses(&e.key()))
         })
     {
         return Err(format!("`{name}` does not track a tip in {}", target.label));
     }
     let source = ReviewedSource::of(tree);
-    let chosen = |name: &str| functions.is_empty() || functions.contains(name);
+    let chosen = |key: &DeclarationKey| selection.chooses(key);
     let pinned_names = declared
         .iter()
         .filter(|(name, (_, _, mode))| *mode == RevisionMode::Pinned && chosen(name))
@@ -1309,18 +1517,16 @@ fn update(
             .flat_map(|derivation| derivation.helpers.iter().cloned()),
     );
     let sites = tree.sites(&scanned);
-    let old = existing.cloned().unwrap_or_else(|| empty_lock(target));
     let mut lock = ContractLock {
         pinned: Vec::new(),
         flexible: Vec::new(),
         fluent_bit_revision: old.fluent_bit_revision.clone(),
         ..empty_lock(target)
     };
-    let mut lines = Vec::new();
-    let old_pinned = |name: &str| old.pinned.iter().find(|e| e.function == name);
-    let old_flexible = |name: &str| old.flexible.iter().find(|e| e.function == name);
-    let old_tip = |name: &str| old.tip.iter().find(|e| e.function == name);
-    for (name, (module, digest, mode)) in &declared {
+    let old_pinned = |key: &DeclarationKey| old.pinned.iter().find(|e| e.reviews(key));
+    let old_flexible = |key: &DeclarationKey| old.flexible.iter().find(|e| e.reviews(key));
+    let old_tip = |key: &DeclarationKey| old.tip.iter().find(|e| e.reviews(key));
+    for (name, (module, digest, mode)) in declared {
         if !chosen(name) {
             // Untouched: kept exactly as the lock has it.
             if let Some(entry) = old_pinned(name) {
@@ -1360,7 +1566,7 @@ fn update(
             RevisionMode::Pinned => {
                 // Card CELL-GUARD-RESULT-RANGE-CHECKED (rule 38e): an entry
                 // that carries a derivation is re-pinned only with one.
-                let derivation = target.derivations.get(name);
+                let derivation = target.derivations.get(&name.function);
                 let old_derivation = old_pinned(name).and_then(|e| e.derivation.as_ref());
                 if derivation.is_none() && old_derivation.is_some() {
                     return Err(format!(
@@ -1398,7 +1604,8 @@ fn update(
                     None => {
                         lines.push(format!("+ {name}"));
                         PinnedEntry {
-                            function: name.clone(),
+                            function: name.function.clone(),
+                            platform_scope: name.scope.clone(),
                             module: module.clone(),
                             contract_sha256: digest.clone(),
                             pinned_at: None,
@@ -1485,14 +1692,15 @@ fn update(
                 });
                 if !same || entry.pinned_at.is_none() {
                     entry.pinned_at =
-                        Some(stamper.replacing(name, replaced_stamp(replaced, name))?);
+                        Some(stamper.replacing(&name.to_string(), replaced_stamp(replaced, name))?);
                 }
                 lock.pinned.push(entry);
             }
             RevisionMode::Flexible => {
                 let previous = old_flexible(name);
                 let mut entry = FlexibleEntry {
-                    function: name.clone(),
+                    function: name.function.clone(),
+                    platform_scope: name.scope.clone(),
                     module: module.clone(),
                     contract_sha256: digest.clone(),
                     pinned_at: previous.and_then(|old| old.pinned_at.clone()),
@@ -1506,42 +1714,40 @@ fn update(
                 });
                 if !same || entry.pinned_at.is_none() {
                     entry.pinned_at =
-                        Some(stamper.replacing(name, replaced_stamp(replaced, name))?);
+                        Some(stamper.replacing(&name.to_string(), replaced_stamp(replaced, name))?);
                 }
                 lock.flexible.push(entry);
             }
         }
     }
     for entry in &old.pinned {
-        if !declared.contains_key(&entry.function) {
-            if functions.is_empty() {
-                lines.push(format!("- {}", entry.function));
+        if !declared.contains_key(&entry.key()) {
+            if selection.is_all() {
+                lines.push(format!("- {}", entry.key()));
             } else {
                 lock.pinned.push(entry.clone());
             }
         }
     }
     for entry in &old.flexible {
-        if !declared.contains_key(&entry.function) {
-            if functions.is_empty() {
-                lines.push(format!("- {}", entry.function));
+        if !declared.contains_key(&entry.key()) {
+            if selection.is_all() {
+                lines.push(format!("- {}", entry.key()));
             } else {
                 lock.flexible.push(entry.clone());
             }
         }
     }
     for entry in &old.tip {
-        if !declared.contains_key(&entry.function) {
-            if functions.is_empty() {
-                lines.push(format!("- {}", entry.function));
+        if !declared.contains_key(&entry.key()) {
+            if selection.is_all() {
+                lines.push(format!("- {}", entry.key()));
             } else {
                 lock.tip.push(entry.clone());
             }
         }
     }
-    lock.pinned.sort_by(|a, b| a.function.cmp(&b.function));
-    lock.flexible.sort_by(|a, b| a.function.cmp(&b.function));
-    lock.tip.sort_by(|a, b| a.function.cmp(&b.function));
+    lock.sort();
     // Card OPENSSL-PROVIDER-PLUGIN: the library versions the declarations'
     // ranges are checked against, probed now.
     lock.library_versions = probe_libraries(target, databases)?;
@@ -1568,22 +1774,27 @@ fn track(
     stamper: &Stamper,
 ) -> Result<(ContractLock, Vec<String>, Vec<TipEntry>), String> {
     let reference = arguments.track_tip.as_deref().expect("parsed");
-    let functions = &arguments.functions;
-    let declared = declarations(target)?;
-    for name in functions {
-        match declared.get(name) {
-            Some((_, _, RevisionMode::Pinned)) => {}
-            Some(_) => {
+    let selection = Selection::of(arguments);
+    let declared = &target.declared;
+    let mut keys = Vec::new();
+    for name in &arguments.functions {
+        let before = keys.len();
+        for (key, (_, _, mode)) in declared {
+            if key.function != *name || !selection.chooses(key) {
+                continue;
+            }
+            if *mode != RevisionMode::Pinned {
                 return Err(format!(
-                    "`{name}` is flexible: only a pinned contract tracks a tip"
+                    "`{key}` is flexible: only a pinned contract tracks a tip"
                 ));
             }
-            None => {
-                return Err(format!(
-                    "`{name}` is declared by no contract of {}",
-                    target.label
-                ));
-            }
+            keys.push(key.clone());
+        }
+        if keys.len() == before {
+            return Err(format!(
+                "`{name}` is declared by no contract of {}",
+                target.label
+            ));
         }
     }
     let root = root
@@ -1632,49 +1843,50 @@ fn track(
             _ => None,
         },
     };
-    let scan = SourceTree::read_sites_at(&root, &commit, functions)?;
+    let scan = SourceTree::read_sites_at(&root, &commit, &arguments.functions)?;
     let mut lock = existing.cloned().unwrap_or_else(|| empty_lock(target));
-    let mut lines = Vec::new();
+    let mut lines = assign_scopes(&mut lock, declared);
     let mut recorded = Vec::new();
-    for function in functions {
-        let sites = scan.sites.get(function).cloned().unwrap_or_default();
+    for key in &keys {
+        let sites = scan.sites.get(&key.function).cloned().unwrap_or_default();
         if sites.is_empty() {
             return Err(format!(
-                "`{full}` at {commit} has no site of `{function}`: nothing to track"
+                "`{full}` at {commit} has no site of `{key}`: nothing to track"
             ));
         }
-        let (module, digest, _) = &declared[function];
+        let (module, digest, _) = &declared[key];
         // Card CONTRACT-SUPERSESSION: a tip entry records a review; its stamp
         // is later than the entry it replaces.
         let replaced_stamp = lock
             .pinned
             .iter()
-            .find(|e| &e.function == function)
+            .find(|e| e.reviews(key))
             .and_then(|e| e.pinned_at.clone())
             .or_else(|| {
                 lock.tip
                     .iter()
-                    .find(|e| &e.function == function)
+                    .find(|e| e.reviews(key))
                     .and_then(|e| e.pinned_at.clone())
             });
-        let pinned_at = stamper.replacing(function, replaced_stamp.as_deref())?;
-        if let Some(position) = lock.pinned.iter().position(|e| &e.function == function) {
+        let pinned_at = stamper.replacing(&key.to_string(), replaced_stamp.as_deref())?;
+        if let Some(position) = lock.pinned.iter().position(|e| e.reviews(key)) {
             let dropped = lock.pinned.remove(position);
             lines.push(format!(
-                "~ {function}: now tracks the tip `{full}` of `{name}` ({} reviewed identit(ies) \
+                "~ {key}: now tracks the tip `{full}` of `{name}` ({} reviewed identit(ies) \
                  dropped)",
                 dropped.identities.len()
             ));
-        } else if lock.tip.iter().any(|e| &e.function == function) {
+        } else if lock.tip.iter().any(|e| e.reviews(key)) {
             lines.push(format!(
-                "~ {function}: tip `{full}` of `{name}` recorded again at {commit}"
+                "~ {key}: tip `{full}` of `{name}` recorded again at {commit}"
             ));
         } else {
-            lines.push(format!("+ {function}: tracks the tip `{full}` of `{name}`"));
+            lines.push(format!("+ {key}: tracks the tip `{full}` of `{name}`"));
         }
-        lock.tip.retain(|e| &e.function != function);
+        lock.tip.retain(|e| !e.reviews(key));
         let entry = TipEntry {
-            function: function.clone(),
+            function: key.function.clone(),
+            platform_scope: key.scope.clone(),
             module: module.clone(),
             contract_sha256: digest.clone(),
             pinned_at: Some(pinned_at),
@@ -1694,7 +1906,7 @@ fn track(
         lock.tip.push(entry.clone());
         recorded.push(entry);
     }
-    lock.tip.sort_by(|a, b| a.function.cmp(&b.function));
+    lock.sort();
     Ok((lock, lines, recorded))
 }
 
@@ -1709,22 +1921,19 @@ fn tip_notices(
     if lock.tip.is_empty() {
         return Ok(Vec::new());
     }
-    let declared = declarations(target)?;
-    let names = lock
-        .tip
-        .iter()
-        .map(|e| e.function.clone())
-        .collect::<BTreeSet<_>>();
+    let declared = &target.declared;
+    let names = lock.tip.iter().map(TipEntry::key).collect::<BTreeSet<_>>();
     let sites = tree.sites(&crate::c_identity::identity_names(&names, &target.c_names));
     let mut lines = Vec::new();
     for entry in &lock.tip {
-        let Some((module, digest, _)) = declared.get(&entry.function) else {
+        let key = entry.key();
+        let Some((module, digest, _)) = declared.get(&key) else {
             continue;
         };
-        let found = crate::c_identity::identity_sites(&sites, &entry.function, &target.c_names)
+        let found = crate::c_identity::identity_sites(&sites, &key, &target.c_names)
             .unwrap_or_else(|_| sites.get(&entry.function).cloned().unwrap_or_default());
-        let standing = pin_standing(Some(lock), &entry.function, digest, &found, module, tips);
-        if let Some(notice) = standing.notice(&entry.function) {
+        let standing = declaration_standing(Some(lock), &key, digest, &found, module, tips);
+        if let Some(notice) = standing.notice(&key.to_string()) {
             lines.push(notice.line());
         }
     }
@@ -1737,7 +1946,7 @@ fn tip_notices(
 fn drop_revision(
     lock: &ContractLock,
     spelling: &str,
-    functions: &BTreeSet<String>,
+    selection: &Selection,
 ) -> (ContractLock, usize, BTreeSet<ReviewedSource>) {
     let named = lock
         .reviewed_sources()
@@ -1747,7 +1956,7 @@ fn drop_revision(
     let mut lock = lock.clone();
     let mut touched = 0;
     for entry in &mut lock.pinned {
-        if !functions.is_empty() && !functions.contains(&entry.function) {
+        if !selection.chooses(&entry.key()) {
             continue;
         }
         for source in &named {
@@ -1793,29 +2002,20 @@ fn derivation_problems(lock: &ContractLock, load_path: &Path) -> Result<Vec<Stri
 
 /// Whether a lock lists exactly the current declarations, modes and contract
 /// digests (sites are not compared: no source is read).
-fn contracts_agree(
-    lock: &ContractLock,
-    declared: &BTreeMap<String, (String, String, RevisionMode)>,
-) -> Vec<String> {
+fn contracts_agree(lock: &ContractLock, declared: &Declared) -> Vec<String> {
     let mut locked = BTreeMap::new();
     for entry in &lock.pinned {
-        locked.insert(
-            entry.function.clone(),
-            (RevisionMode::Pinned, &entry.contract_sha256),
-        );
+        locked.insert(entry.key(), (RevisionMode::Pinned, &entry.contract_sha256));
     }
     for entry in &lock.flexible {
         locked.insert(
-            entry.function.clone(),
+            entry.key(),
             (RevisionMode::Flexible, &entry.contract_sha256),
         );
     }
     // Card CONTRACT-PIN-TIP-MODE: a tip entry is a pinned declaration.
     for entry in &lock.tip {
-        locked.insert(
-            entry.function.clone(),
-            (RevisionMode::Pinned, &entry.contract_sha256),
-        );
+        locked.insert(entry.key(), (RevisionMode::Pinned, &entry.contract_sha256));
     }
     let mut lines = Vec::new();
     for (name, (_, digest, mode)) in declared {
@@ -1845,18 +2045,18 @@ fn check(
     target: &Target,
     lock: Option<&ContractLock>,
     tree: &SourceTree,
-    functions: &BTreeSet<String>,
+    selection: &Selection,
 ) -> Result<bool, String> {
-    let declared = declarations(target)?;
+    let declared = &target.declared;
     let source = ReviewedSource::of(tree);
-    let chosen = |name: &str| functions.is_empty() || functions.contains(name);
+    let chosen = |key: &DeclarationKey| selection.chooses(key);
     let pinned_names = declared
         .iter()
         .filter(|(name, (_, _, mode))| *mode == RevisionMode::Pinned && chosen(name))
         .map(|(name, _)| name.clone())
         .collect::<BTreeSet<_>>();
-    let helpers_of = |name: &str| {
-        lock.and_then(|lock| lock.pinned.iter().find(|e| e.function == name))
+    let helpers_of = |name: &DeclarationKey| {
+        lock.and_then(|lock| lock.pinned.iter().find(|e| e.reviews(name)))
             .and_then(|entry| entry.derivation.as_ref())
             .map(|derivation| derivation.helpers.clone())
             .unwrap_or_default()
@@ -1869,7 +2069,7 @@ fn check(
     let mut tips = TipResolver::from_environment()?;
     let (mut recorded, mut via_other, mut via_tip, mut out, mut stale) = (0, 0, 0, 0, 0);
     let mut lines = Vec::new();
-    for (name, (module, digest, mode)) in &declared {
+    for (name, (module, digest, mode)) in declared {
         if !chosen(name) {
             continue;
         }
@@ -1878,7 +2078,7 @@ fn check(
                 // An unresolvable `@` name leaves the identity without its
                 // enumeration: a mismatch, never in force.
                 let found = crate::c_identity::identity_sites(&sites, name, &target.c_names)
-                    .unwrap_or_else(|_| sites.get(name).cloned().unwrap_or_default());
+                    .unwrap_or_else(|_| sites.get(&name.function).cloned().unwrap_or_default());
                 // Card CELL-GUARD-RESULT-RANGE-CHECKED: and the derivation's
                 // helpers (a missing helper is a mismatch, never in force).
                 let helpers = helpers_of(name);
@@ -1887,8 +2087,8 @@ fn check(
                 } else {
                     with_helper_sites(&sites, found.clone(), &helpers).unwrap_or(found)
                 };
-                let standing = pin_standing(lock, name, digest, &found, module, &mut tips);
-                let notice = standing.notice(name);
+                let standing = declaration_standing(lock, name, digest, &found, module, &mut tips);
+                let notice = standing.notice(&name.to_string());
                 match standing {
                     // Card CONTRACT-PIN-TIP-MODE: in force through the tip.
                     PinStanding::InForceAtTip { tip } => {
@@ -1931,7 +2131,7 @@ fn check(
                 let listed = lock.is_some_and(|lock| {
                     lock.flexible
                         .iter()
-                        .any(|e| e.function == *name && e.contract_sha256 == *digest)
+                        .any(|e| e.reviews(name) && e.contract_sha256 == *digest)
                 });
                 if !listed {
                     stale += 1;
@@ -1942,14 +2142,8 @@ fn check(
             }
         }
     }
-    if functions.is_empty() {
-        for entry in lock.iter().flat_map(|lock| {
-            lock.pinned
-                .iter()
-                .map(|e| &e.function)
-                .chain(lock.flexible.iter().map(|e| &e.function))
-                .chain(lock.tip.iter().map(|e| &e.function))
-        }) {
+    if selection.is_all() {
+        for entry in &lock.map(lock_keys).unwrap_or_default() {
             if !declared.contains_key(entry) {
                 stale += 1;
                 lines.push(format!("- {entry}: in the lock but no longer declared"));
@@ -2014,9 +2208,9 @@ fn stamp_problems(lock: &ContractLock) -> Vec<String> {
     let entries = lock
         .pinned
         .iter()
-        .map(|e| (&e.function, &e.pinned_at))
-        .chain(lock.flexible.iter().map(|e| (&e.function, &e.pinned_at)))
-        .chain(lock.tip.iter().map(|e| (&e.function, &e.pinned_at)));
+        .map(|e| (e.key(), &e.pinned_at))
+        .chain(lock.flexible.iter().map(|e| (e.key(), &e.pinned_at)))
+        .chain(lock.tip.iter().map(|e| (e.key(), &e.pinned_at)));
     for (function, stamp) in entries {
         match stamp {
             None => problems.push(format!("`{function}` carries no pin stamp")),
@@ -2097,7 +2291,7 @@ fn stamp_only(
     let Some(mut lock) = read_existing(target)? else {
         return Err(format!("{}: no lock to stamp", target.label));
     };
-    let problems = contracts_agree(&lock, &declarations(target)?);
+    let problems = contracts_agree(&lock, &target.declared);
     if !problems.is_empty() {
         return Err(format!(
             "{}: the lock is stale ({}); pin it after review instead",
@@ -2177,11 +2371,11 @@ fn run(arguments: Arguments) -> Result<bool, String> {
         let mut clean = true;
         let mut tips = TipResolver::from_environment()?;
         for target in &targets {
-            let declared = declarations(target)?;
+            let declared = &target.declared;
             let existing = read_existing(target)?;
             let problems = match &existing {
                 Some(lock) => {
-                    let mut problems = contracts_agree(lock, &declared);
+                    let mut problems = contracts_agree(lock, declared);
                     problems.extend(stamp_problems(lock));
                     // Card CELL-GUARD-RESULT-RANGE-CHECKED: a derivation
                     // rests on the C library declarations it read.
@@ -2274,7 +2468,8 @@ fn run(arguments: Arguments) -> Result<bool, String> {
             let Some(lock) = read_existing(target)? else {
                 continue;
             };
-            let (dropped, touched, sources) = drop_revision(&lock, spelling, &arguments.functions);
+            let (dropped, touched, sources) =
+                drop_revision(&lock, spelling, &Selection::of(&arguments));
             named.extend(sources);
             writes.push((target, dropped, touched));
         }
@@ -2308,6 +2503,34 @@ fn run(arguments: Arguments) -> Result<bool, String> {
         }
         return Ok(true);
     }
+    // Card CONTRACT-PIN-PER-PLATFORM: put lost reviews back from an earlier
+    // lock, exactly as they were recorded.
+    if let Some(path) = &arguments.restore_from {
+        let earlier = ContractLock::read(path)?;
+        for target in &targets {
+            let existing = read_existing(target)?;
+            let (lock, lines) = restore(
+                existing.as_ref(),
+                &earlier,
+                target,
+                &Selection::of(&arguments),
+            )?;
+            fs::write(&target.lock, lock.to_text()?)
+                .map_err(|error| format!("{}: {error}", target.lock.display()))?;
+            println!(
+                "pin: {}: {} pinned, {} flexible; restored from {}; wrote {}",
+                target.label,
+                lock.pinned.len(),
+                lock.flexible.len(),
+                path.display(),
+                target.lock.display()
+            );
+            for line in &lines {
+                println!("  {line}");
+            }
+        }
+        return Ok(true);
+    }
     let root = arguments.source_root.as_deref().expect("parsed");
     if arguments.stamp_only {
         let mut written = Vec::new();
@@ -2333,8 +2556,8 @@ fn run(arguments: Arguments) -> Result<bool, String> {
         let mut tips = TipResolver::from_environment()?;
         let mut tracked = BTreeSet::new();
         for target in &targets {
-            let declared = declarations(target)?;
-            if !arguments.functions.iter().any(|f| declared.contains_key(f)) {
+            let declared = &target.declared;
+            if !(declared.keys()).any(|key| arguments.functions.contains(&key.function)) {
                 continue;
             }
             let existing = read_existing(target)?;
@@ -2417,7 +2640,7 @@ fn run(arguments: Arguments) -> Result<bool, String> {
                 target,
                 read_existing(target)?.as_ref(),
                 &tree,
-                &arguments.functions,
+                &Selection::of(&arguments),
             )?;
             continue;
         }
@@ -2457,7 +2680,7 @@ fn run(arguments: Arguments) -> Result<bool, String> {
             existing.as_ref().or(previous.as_ref()),
             target,
             &tree,
-            &arguments.functions,
+            &Selection::of(&arguments),
             arguments.untrack_tip,
             &stamper,
             &probe_databases,

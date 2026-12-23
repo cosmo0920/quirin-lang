@@ -1014,6 +1014,25 @@ class ContractDependencies(unittest.TestCase):
         self.assertTrue(all(e["vocabulary"] == "linkage_contract_v1" for e in entries))
         self.assertEqual(entries[0]["module"], "acme/open.qv")
 
+    def test_a_target_s_identity_covers_its_platform_siblings(self):
+        # Card CONTRACT-PIN-PER-PLATFORM: the text Rust's `target_identity`
+        # hashes (crates/qcore-audit/tests/contract_pin_per_platform.rs).
+        entry = {"function": "f", "module": "m.qv", "contract_sha256": "aa"}
+        scoped = {**entry, "contract_sha256": "bb", "platform_scope": {"platforms": ["nt"]}}
+        with tempfile.TemporaryDirectory() as temporary:
+            lock = Path(temporary) / "quirin-provider-x" / "contracts.lock"
+            lock.parent.mkdir()
+
+            def identity(*entries):
+                lock.write_text(json.dumps({"pinned": list(entries), "flexible": []}))
+                return contracts.lock_digest(temporary, "quirin-provider-x", "f")
+            self.assertIsNone(identity())
+            self.assertEqual(identity(entry), "aa")
+            self.assertEqual(identity(scoped), "bb")
+            both = hashlib.sha256(b"f aa\nf [nt] bb\n").hexdigest()
+            self.assertEqual(identity(entry, scoped), both)
+            self.assertEqual(identity(scoped, entry), both)
+
     def test_unknown_crate_or_function_and_the_retired_form_are_refused(self):
         with tempfile.TemporaryDirectory() as temporary:
             root, path, by_namespace = self.tree(temporary)

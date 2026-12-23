@@ -291,15 +291,31 @@ fn user_contract_dependencies(load_path: &std::path::Path, write: bool) -> Resul
     Ok(current)
 }
 
-/// The reviewed digest a crate's `contracts.lock` records for `function`.
+/// The reviewed identity a crate's `contracts.lock` records for `function`:
+/// its declaration's digest, or that of every platform-scoped sibling
+/// together ([`qcore_contract::contract_revision::target_identity`]).
 fn lock_digest(root: &std::path::Path, function: &str) -> Option<String> {
+    use qcore_schemas::contract::{DeclarationKey, PlatformScope};
     let lock: Value =
         serde_json::from_str(&fs::read_to_string(root.join("contracts.lock")).ok()?).ok()?;
-    ["pinned", "flexible", "tip"]
+    let entries = ["pinned", "flexible", "tip"]
         .iter()
         .flat_map(|kind| lock[*kind].as_array().into_iter().flatten())
-        .find(|entry| entry["function"] == function)
-        .and_then(|entry| entry["contract_sha256"].as_str().map(str::to_owned))
+        .filter(|entry| entry["function"] == function)
+        .map(|entry| {
+            let scope = match entry.get("platform_scope") {
+                Some(scope) => serde_json::from_value::<PlatformScope>(scope.clone()).ok()?,
+                None => PlatformScope::default(),
+            };
+            Some((
+                DeclarationKey::new(function, &scope),
+                entry["contract_sha256"].as_str()?.to_owned(),
+            ))
+        })
+        .collect::<Option<Vec<_>>>()?;
+    qcore_contract::contract_revision::target_identity(
+        entries.iter().map(|(key, digest)| (key, digest.as_str())),
+    )
 }
 
 /// Synchronize a single provider crate's standalone `quirin-provider-settings.json`

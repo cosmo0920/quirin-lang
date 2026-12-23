@@ -41,6 +41,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use qcore_schemas::contract::PlatformScope;
 use serde::{Deserialize, Serialize};
 
 use crate::c_identity::{SourceSite, SourceTree};
@@ -133,6 +134,9 @@ pub struct TipReview {
 #[serde(deny_unknown_fields)]
 pub struct TipEntry {
     pub function: String,
+    /// Card CONTRACT-PIN-PER-PLATFORM: as `PinnedEntry::platform_scope`.
+    #[serde(default, skip_serializing_if = "PlatformScope::is_unrestricted")]
+    pub platform_scope: PlatformScope,
     pub module: String,
     pub contract_sha256: String,
     /// Card CONTRACT-SUPERSESSION: when the entry's current text was last

@@ -280,10 +280,10 @@ mod tests {
         };
         let contract = base.functions()["free"].clone();
         let mut scoped = environment();
-        scoped.insert_platform_contract("free", windows.clone(), contract.clone());
+        scoped.insert_platform_contract("free", windows.clone(), contract.clone(), None);
         assert_ne!(scoped.restricted_sha256(&names).unwrap(), digest);
         let mut elsewhere = environment();
-        elsewhere.insert_platform_contract("realloc", windows, contract);
+        elsewhere.insert_platform_contract("realloc", windows, contract, None);
         assert_eq!(elsewhere.restricted_sha256(&names).unwrap(), digest);
         // A scalar moves it whatever the names.
         let mut scalar = environment();

@@ -55,6 +55,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::path::Path;
 use std::process::{Command, Stdio};
 
+use qcore_schemas::contract::DeclarationKey;
 use qcore_schemas::sha256_hex;
 use serde::{Deserialize, Serialize};
 
@@ -90,35 +91,39 @@ pub enum SiteKind {
 }
 
 /// Card **SUPPLIED-OWNED-RETURN-CODE-HANDOFF** (rule 13l): the names to scan
-/// for `functions`: each function and each `@` name its declaration spells
-/// (`c_names`, from `declaration_c_names`), the latter keyed `@NAME`.
+/// for `declarations`: each one's function and each `@` name the declaration
+/// spells (`c_names`, from `declaration_c_names`), the latter keyed `@NAME`.
 #[must_use]
 pub fn identity_names(
-    functions: &BTreeSet<String>,
-    c_names: &BTreeMap<String, BTreeSet<String>>,
+    declarations: &BTreeSet<DeclarationKey>,
+    c_names: &BTreeMap<DeclarationKey, BTreeSet<String>>,
 ) -> BTreeSet<String> {
-    let mut names = functions.clone();
-    for function in functions {
-        for name in c_names.get(function).into_iter().flatten() {
+    let mut names = BTreeSet::new();
+    for declaration in declarations {
+        names.insert(declaration.function.clone());
+        for name in c_names.get(declaration).into_iter().flatten() {
             names.insert(format!("@{name}"));
         }
     }
     names
 }
 
-/// The identity of `function`: its own sites and the enumeration sites of
-/// every `@` name its declaration spells, sorted. `Err` names an `@` name
+/// The identity of `declaration`: its function's sites and the enumeration
+/// sites of every `@` name the declaration spells, sorted. `Err` names an `@` name
 /// with no enumeration site in the tree (unresolvable: the pin refuses it).
 ///
 /// # Errors
 /// An `@` name the tree declares in no enumeration.
 pub fn identity_sites(
     found: &BTreeMap<String, Vec<SourceSite>>,
-    function: &str,
-    c_names: &BTreeMap<String, BTreeSet<String>>,
+    declaration: &DeclarationKey,
+    c_names: &BTreeMap<DeclarationKey, BTreeSet<String>>,
 ) -> Result<Vec<SourceSite>, String> {
-    let mut sites = found.get(function).cloned().unwrap_or_default();
-    for name in c_names.get(function).into_iter().flatten() {
+    let mut sites = found
+        .get(&declaration.function)
+        .cloned()
+        .unwrap_or_default();
+    for name in c_names.get(declaration).into_iter().flatten() {
         let enumerations = found.get(&format!("@{name}")).cloned().unwrap_or_default();
         if enumerations.is_empty() {
             return Err(format!(
@@ -991,15 +996,16 @@ mod tests {
             ("f".to_owned(), Vec::new()),
             ("@A_KEEP".to_owned(), vec![sites[0].1.clone()]),
         ]);
-        let wanted = std::collections::BTreeMap::from([("f".to_owned(), names(&["A_KEEP"]))]);
+        let f = super::DeclarationKey::default_of("f");
+        let wanted = std::collections::BTreeMap::from([(f.clone(), names(&["A_KEEP"]))]);
         assert_eq!(
-            super::identity_sites(&found, "f", &wanted).expect("resolves"),
+            super::identity_sites(&found, &f, &wanted).expect("resolves"),
             vec![sites[0].1.clone()]
         );
-        let unresolved = std::collections::BTreeMap::from([("f".to_owned(), names(&["A_NONE"]))]);
-        assert!(super::identity_sites(&found, "f", &unresolved).is_err());
+        let unresolved = std::collections::BTreeMap::from([(f.clone(), names(&["A_NONE"]))]);
+        assert!(super::identity_sites(&found, &f, &unresolved).is_err());
         assert!(
-            super::identity_names(&names(&["f"]), &wanted).contains("@A_KEEP"),
+            super::identity_names(&BTreeSet::from([f.clone()]), &wanted).contains("@A_KEEP"),
             "the scan asks for the enumeration"
         );
     }

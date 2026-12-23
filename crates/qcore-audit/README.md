@@ -726,6 +726,10 @@ quirin-audit pin --source-root /path/to/fluent-bit --check
 quirin-audit pin --source-root /path/to/fluent-bit --check --revision 66910c10
 # add one reviewed function only; drop a revision; rebuild from one revision
 quirin-audit pin --source-root /path/to/fluent-bit --function flb_input_chunk_destroy
+# one declaration of a function that has `[[quant #platform ...]]` siblings
+quirin-audit pin --source-root /path/to/fluent-bit --function flb_net_accept --platform nt
+# put lost reviews back from an earlier lock of the same crate
+quirin-audit pin --restore-from /path/to/earlier.lock --crate quirin-provider-fluent-bit
 quirin-audit pin --drop-revision 66910c10 --crate quirin-provider-fluent-bit
 quirin-audit pin --source-root /path/to/fluent-bit --regenerate
 # the change report between two runs (two revisions or two contract sets)

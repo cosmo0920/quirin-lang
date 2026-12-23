@@ -26,7 +26,14 @@
 //!   out and retained as a [`ContractConflict`]: none is in force, and the
 //!   gateway holds every call relying on it (`contract-conflict`, `Unknown`).
 //!
-//! A module that declares one function twice is still refused ("duplicate
+//! Card **CONTRACT-PIN-PER-PLATFORM**: only declarations whose platform scopes
+//! can apply to one target compete. A default declaration and its
+//! `[[quant #platform ...]]` overrides are different declarations that stand
+//! together, so none of them supersedes or conflicts with another; two
+//! defaults, or two overrides whose scopes overlap, are decided as above. A
+//! conflict still withholds every declaration of the function.
+//!
+//! A module that declares one function twice for one scope is still refused ("duplicate
 //! function contract"): supersession composes bundles, it does not repair a
 //! malformed module.
 //!
@@ -44,6 +51,7 @@
 
 use std::collections::BTreeMap;
 
+use qcore_schemas::contract::PlatformScope;
 use qcore_schemas::contract_supersession::{
     Candidate, ConflictedDeclaration, ContractConflict, Decision, StampStanding,
     SupersededDeclaration, decide,
@@ -54,9 +62,15 @@ use crate::contract_revision::{ModuleDeclaration, module_declaration_digests};
 /// Where a loader finds each declaration's pin stamp.
 pub trait DeclarationStamps {
     /// The stamp standing of the declaration of `function` in `module`
-    /// (a source-assumption key) whose normalised text digest is
-    /// `contract_sha256`.
-    fn standing(&self, module: &str, function: &str, contract_sha256: &str) -> StampStanding;
+    /// (a source-assumption key) with platform scope `scope`, whose normalised
+    /// text digest is `contract_sha256`.
+    fn standing(
+        &self,
+        module: &str,
+        function: &str,
+        scope: &PlatformScope,
+        contract_sha256: &str,
+    ) -> StampStanding;
 }
 
 /// No stamps: every declaration is unpinned, so no duplicate is decided.
@@ -64,7 +78,7 @@ pub trait DeclarationStamps {
 pub struct Unstamped;
 
 impl DeclarationStamps for Unstamped {
-    fn standing(&self, _: &str, _: &str, _: &str) -> StampStanding {
+    fn standing(&self, _: &str, _: &str, _: &PlatformScope, _: &str) -> StampStanding {
         StampStanding::Unpinned
     }
 }
@@ -75,7 +89,13 @@ impl DeclarationStamps for Unstamped {
 pub struct StampTable(pub BTreeMap<(String, String), (String, StampStanding)>);
 
 impl DeclarationStamps for StampTable {
-    fn standing(&self, module: &str, function: &str, contract_sha256: &str) -> StampStanding {
+    fn standing(
+        &self,
+        module: &str,
+        function: &str,
+        _: &PlatformScope,
+        contract_sha256: &str,
+    ) -> StampStanding {
         match self.0.get(&(module.to_owned(), function.to_owned())) {
             None => StampStanding::Unpinned,
             Some((digest, _)) if digest != contract_sha256 => StampStanding::Stale,
@@ -95,6 +115,54 @@ pub struct Supersession {
     pub conflicts: BTreeMap<String, ContractConflict>,
     /// The modules whose text a cut changed.
     pub changed_modules: Vec<String>,
+}
+
+/// The declarations of one function split into the groups that compete: the
+/// unrestricted ones, and the platform-scoped ones joined by overlap.
+fn competing(
+    declarations: Vec<(String, ModuleDeclaration)>,
+) -> Vec<Vec<(String, ModuleDeclaration)>> {
+    let mut groups: Vec<Vec<(String, ModuleDeclaration)>> = Vec::new();
+    for declaration in declarations {
+        let scope = &declaration.1.scope;
+        let meets = |other: &(String, ModuleDeclaration)| {
+            let other = &other.1.scope;
+            match (scope.is_unrestricted(), other.is_unrestricted()) {
+                (true, true) => true,
+                (false, false) => scope.canonical() == other.canonical() || scope.overlaps(other),
+                _ => false,
+            }
+        };
+        let (joined, mut rest): (Vec<_>, Vec<_>) = groups
+            .into_iter()
+            .partition(|group| group.iter().any(&meets));
+        let mut group = joined.into_iter().flatten().collect::<Vec<_>>();
+        group.push(declaration);
+        rest.push(group);
+        groups = rest;
+    }
+    groups
+}
+
+/// The decision's candidates: each declaration with its own stamp.
+fn candidates(
+    function: &str,
+    declarations: &[(String, ModuleDeclaration)],
+    stamps: &dyn DeclarationStamps,
+) -> Vec<Candidate> {
+    declarations
+        .iter()
+        .map(|(key, declaration)| Candidate {
+            module: key.clone(),
+            contract_sha256: declaration.contract_sha256.clone(),
+            stamp: stamps.standing(
+                key,
+                function,
+                &declaration.scope,
+                &declaration.contract_sha256,
+            ),
+        })
+        .collect()
 }
 
 /// Decide every function more than one declaration of `sources` declares and
@@ -118,32 +186,59 @@ pub fn supersede_sources(
     }
     let mut cuts: BTreeMap<String, Vec<(usize, usize)>> = BTreeMap::new();
     let mut result = Supersession::default();
+    let mut groups = Vec::new();
     for (function, declarations) in by_function {
         if declarations.len() < 2 {
             continue;
         }
-        // A module that declares one function twice is malformed, not a
-        // composition of bundles: it is refused as before.
-        let mut modules = declarations.iter().map(|(key, _)| key).collect::<Vec<_>>();
-        modules.sort();
-        if let Some(pair) = modules.windows(2).find(|pair| pair[0] == pair[1]) {
-            return Err(format!(
-                "{}: `{function}` is declared twice in one module: duplicate function contract",
-                pair[0]
-            ));
+        let mut decided = Vec::new();
+        for group in competing(declarations.clone()) {
+            if group.len() < 2 {
+                continue;
+            }
+            // A module that declares one function twice is malformed, not a
+            // composition of bundles: it is refused as before.
+            let mut modules = group.iter().map(|(key, _)| key).collect::<Vec<_>>();
+            modules.sort();
+            if let Some(pair) = modules.windows(2).find(|pair| pair[0] == pair[1]) {
+                return Err(format!(
+                    "{}: `{function}` is declared twice in one module: duplicate function contract",
+                    pair[0]
+                ));
+            }
+            let candidates = candidates(&function, &group, stamps);
+            let decision = decide(&candidates);
+            decided.push((group, candidates, decision));
         }
+        // A conflict withholds the whole name: where one group is undecided,
+        // every declaration of the function is recorded with it.
+        let undecided = decided
+            .iter()
+            .filter_map(|(_, _, decision)| match decision {
+                Decision::Conflict(reason) => Some(*reason),
+                Decision::InForce(_) => None,
+            })
+            .min();
+        match undecided {
+            Some(reason) => {
+                let candidates = candidates(&function, &declarations, stamps);
+                groups.push((
+                    function,
+                    declarations,
+                    candidates,
+                    Decision::Conflict(reason),
+                ));
+            }
+            None => groups.extend(decided.into_iter().map(|(group, candidates, decision)| {
+                (function.clone(), group, candidates, decision)
+            })),
+        }
+    }
+    for (function, declarations, candidates, decision) in groups {
         let text = |key: &str, declaration: &ModuleDeclaration| {
             sources[key][declaration.start..declaration.end].to_owned()
         };
-        let candidates = declarations
-            .iter()
-            .map(|(key, declaration)| Candidate {
-                module: key.clone(),
-                contract_sha256: declaration.contract_sha256.clone(),
-                stamp: stamps.standing(key, &function, &declaration.contract_sha256),
-            })
-            .collect::<Vec<_>>();
-        match decide(&candidates) {
+        match decision {
             Decision::InForce(winner) => {
                 let by_pinned_at = winner.stamp.stamp().unwrap_or_default().to_owned();
                 // The winner is the first declaration equal to the decided
@@ -173,8 +268,9 @@ pub fn supersede_sources(
                         .or_default()
                         .push((declaration.start, declaration.end));
                 }
-                retained.sort();
-                result.superseded.insert(function, retained);
+                let superseded = result.superseded.entry(function).or_default();
+                superseded.extend(retained);
+                superseded.sort();
             }
             Decision::Conflict(reason) => {
                 let mut recorded = declarations

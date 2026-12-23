@@ -240,6 +240,17 @@ fn verdict_tallies(report: &Value) -> Value {
     json!({"units": units, "functions": functions})
 }
 
+/// Card CONTRACT-PIN-PER-PLATFORM: the declaration a record of the section is
+/// about, spelled as the section's inventory spells it.
+fn declaration_label(record: &Value) -> Option<String> {
+    let scope = match record.get("platform_scope") {
+        Some(scope) => serde_json::from_value(scope.clone()).ok()?,
+        None => qcore_schemas::contract::PlatformScope::default(),
+    };
+    let function = record["function"].as_str()?;
+    Some(qcore_schemas::contract::DeclarationKey::new(function, &scope).to_string())
+}
+
 fn set_difference(before: &BTreeSet<String>, after: &BTreeSet<String>) -> Value {
     json!({
         "added": after.difference(before).collect::<Vec<_>>(),
@@ -327,7 +338,7 @@ pub fn compare(before: &Path, after: &Path) -> Result<Value, String> {
             .as_array()
             .into_iter()
             .flatten()
-            .filter_map(|m| Some((m["function"].as_str()?.to_owned(), m.clone())))
+            .filter_map(|m| Some((declaration_label(m)?, m.clone())))
             .collect::<BTreeMap<_, _>>()
     };
     let (before_pins, after_pins) = (mismatches(before_section), mismatches(after_section));
@@ -338,7 +349,7 @@ pub fn compare(before: &Path, after: &Path) -> Result<Value, String> {
             .as_array()
             .into_iter()
             .flatten()
-            .filter_map(|record| record["function"].as_str().map(str::to_owned))
+            .filter_map(declaration_label)
             .collect::<BTreeSet<_>>()
     };
     let standing = |section: &Value| {
@@ -361,9 +372,9 @@ pub fn compare(before: &Path, after: &Path) -> Result<Value, String> {
             .filter_map(|record| {
                 let tip = &record["tip"];
                 Some((
-                    record["function"].as_str()?.to_owned(),
+                    declaration_label(record)?,
                     json!({
-                        "function": record["function"],
+                        "function": declaration_label(record)?,
                         "in_force": record.get("reason").is_none(),
                         "reason": record.get("reason"),
                         "repository": tip["repository"]["name"],

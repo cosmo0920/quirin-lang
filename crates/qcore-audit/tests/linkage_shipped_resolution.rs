@@ -19,7 +19,6 @@
 //! a resolved dependency withholds nothing and no verdict can move through
 //! it. (Pin standing is the routes' own; this checks the dependency layer.)
 
-use std::collections::BTreeMap;
 use std::path::Path;
 
 use qcore_audit::contract_revision::ModuleOwners;
@@ -34,24 +33,15 @@ fn linkage_shipped_resolution() {
         load_resource_contract_manifest(&manifest_path).expect("the routes' set loads");
     let text = std::fs::read_to_string(&manifest_path).unwrap();
     let owners = ModuleOwners::for_manifest(&manifest_path, &text).expect("its load path reads");
-    let digests =
-        qcore_contract::contract_revision::declaration_digests(contracts.source_assumptions())
-            .unwrap();
-    let modules: BTreeMap<String, String> = digests
-        .iter()
-        .map(|(name, (module, _))| (name.clone(), module.clone()))
-        .collect();
-    let digests: BTreeMap<String, String> = digests
-        .into_iter()
-        .map(|(name, (_, digest))| (name, digest))
-        .collect();
+    let texts = qcore_contract::contract_revision::declared_texts(contracts.source_assumptions())
+        .expect("the declarations read");
     let owner = |module: &str| owners.lock_for(module).1;
     let manifest = Manifest {
         crates: owners.load_path_facts(),
         dependencies: owners.manifest_dependencies(),
         namespaces: owners.namespace_owners(),
     };
-    let evaluation = evaluate(&mut contracts, &modules, &digests, &owner, &manifest).unwrap();
+    let evaluation = evaluate(&mut contracts, &texts, &owner, &manifest).unwrap();
     let record = evaluation
         .record
         .expect("the shipped contracts state dependencies");

@@ -20,7 +20,7 @@ only where the audited source matches its lock, and every mismatch is withheld
 under `contract-pin-mismatch`; a flexible contract binds by name and signature
 and is checked against any body the run analyses.
 
-Six directions are audited.
+Seven directions are audited.
 
 **The default is pinned**, and one pinned clause pins the whole contract; a
 flexible contract-level marker with no pinned clause is flexible.
@@ -41,13 +41,18 @@ identity; an analysed body is checked against exactly the declared clauses at
 every identity, as a matching pinned contract checks it; a trusted flexible
 contract is always a listed assumption.
 
+**One pin per declaration.** Under a target the declaration that applies is
+admitted by its own pin alone; a pin kept by name admits an unreviewed one.
+
 **The unit reason.** A summary naming a pin-held call is `contractPinMismatch`,
 never a source statement; with no held call it is unchanged.
 
 The Rust boundary — the loader's parse, the pin evaluation and the gateway's
 rewrite — is pinned by `crates/qcore-contract/tests/contract_revision_mode.rs`,
 `crates/qcore-c-gateway/tests/contract_pin_hold.rs` and
-`crates/qcore-audit/tests/contract_revision_audit.rs`. -/
+`crates/qcore-audit/tests/contract_revision_audit.rs`; one pin per declaration
+by `crates/qcore-audit/tests/contract_pin_per_platform.rs`, which reads
+`platformVectors`. -/
 
 -- The default is pinned.
 #print axioms QCore.ContractRevisionMode.the_default_is_pinned
@@ -80,6 +85,15 @@ rewrite — is pinned by `crates/qcore-contract/tests/contract_revision_mode.rs`
 #print axioms QCore.ContractRevisionMode.a_checked_body_is_still_checked
 #print axioms QCore.ContractRevisionMode.flexible_and_matching_pinned_check_alike
 #print axioms QCore.ContractRevisionMode.a_trusted_flexible_contract_is_a_listed_assumption
+
+-- One pin per declaration.
+#print axioms QCore.ContractRevisionMode.a_target_admits_only_its_own_reviewed_declaration
+#print axioms QCore.ContractRevisionMode.an_unreviewed_applicable_declaration_is_withheld
+#print axioms QCore.ContractRevisionMode.an_override_decides_nothing_where_it_does_not_apply
+#print axioms QCore.ContractRevisionMode.the_base_decides_nothing_where_an_override_applies
+#print axioms QCore.ContractRevisionMode.two_matching_overrides_admit_nothing
+#print axioms QCore.ContractRevisionMode.a_pin_kept_by_name_admits_an_unreviewed_declaration
+#print axioms QCore.ContractRevisionMode.platform_vectors_hold
 
 -- The unit reason names the pin.
 #print axioms QCore.ContractRevisionMode.a_pin_held_summary_is_never_a_source_statement

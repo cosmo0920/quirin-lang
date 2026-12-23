@@ -530,6 +530,7 @@ fn decision_vectors_match_lean() {
     };
     let entry = |function: &str, d: u64, ids: &[u64]| PinnedEntry {
         function: function.into(),
+        platform_scope: qcore_schemas::contract::PlatformScope::default(),
         module: "alpha/meta.qv".into(),
         contract_sha256: digest(d),
         pinned_at: None,
