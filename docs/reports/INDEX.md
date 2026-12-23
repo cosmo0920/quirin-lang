@@ -2202,6 +2202,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [union-opaque-record-writes](archive/language-and-tooling/union-opaque-record-writes/README.md) | UNION-OPAQUE-RECORD-WRITES-BY-TYPE: opaque record writes keyed by target |
 
+| [unit-cfg-build-reuse](unit-cfg-build-reuse/README.md) | UNIT-CFG-BUILD-REUSE: one CFG build for equal inputs |
+
 | [untracked-base-null-join](archive/language-and-tooling/untracked-base-null-join/README.md) | UNTRACKED-BASE-NULL-JOIN-DISCHARGE: a null constant on some reaching path is never rule 14n's premised alias |
 
 ## V
