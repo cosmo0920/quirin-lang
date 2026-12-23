@@ -2261,6 +2261,16 @@ mod tests {
                 found.insert(piece[..end].to_owned());
             }
         }
+        // An option spelling of a built-in (`--pipeline`) is no subcommand
+        // name; it only has to be one no external executable can take.
+        found.retain(|name| {
+            let option = name.starts_with('-');
+            assert!(
+                !option || (!claims(name) && !is_subcommand_name(name)),
+                "{name}"
+            );
+            !option
+        });
         let listed: std::collections::BTreeSet<String> =
             BUILTINS.iter().map(|name| (*name).to_owned()).collect();
         assert_eq!(found, listed);

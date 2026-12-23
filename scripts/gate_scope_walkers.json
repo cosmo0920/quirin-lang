@@ -434,6 +434,12 @@
   },
   {
    "source": "crates/qcore-audit/src/prepare.rs",
+   "literal": "providers/quirin-bounds-provider-fluent-bit",
+   "reads": [],
+   "why": "an argument value of the unit test of `prepare --pipeline`'s parser and manifest; the path is never opened"
+  },
+  {
+   "source": "crates/qcore-audit/src/prepare.rs",
    "literal": "contract/profiles/cmetrics-counter",
    "reads": [
     "contract/profiles/cmetrics-counter/**"
