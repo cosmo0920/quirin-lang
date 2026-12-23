@@ -171,6 +171,18 @@ fn generated_input_targets(help: &str) -> Vec<&'static str> {
         .collect()
 }
 
+/// Ninja `CUSTOM_COMMAND` targets that generate C headers (flex/bison parsers
+/// such as `ra_parser.h` / `sql_parser.h` and LuaJIT `lj_*.h` headers) without
+/// compiling `cmetrics-static` or other native archives under `clang-cl`.
+fn generated_header_custom_targets(help: &str) -> Vec<&str> {
+    help.lines()
+        .filter_map(|line| {
+            let target = line.trim().strip_suffix(": CUSTOM_COMMAND")?.trim();
+            target.ends_with(".h").then_some(target)
+        })
+        .collect()
+}
+
 const CLANG_BUILD_SCOPE: &str = "Unmodified Clang GNU17 CMake command; bounded C resource/function audit, not GCC, code generation, executable-stack or whole-library safety equivalence.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -917,7 +929,24 @@ fn prepare_clang_build(request: &ClangBuildRequest) -> Result<ClangBuildPrepared
     ]);
     logged(&configure, &build.join("configure.log"))?;
     let (native, generated) = if request.skip_native_build {
-        (Vec::new(), None)
+        let build_text = text(&build)?;
+        let help = capture(
+            &request.tools.cmake,
+            &["--build", build_text, "--target", "help"],
+        )?;
+        let header_targets = generated_header_custom_targets(&help);
+        let generated = (!header_targets.is_empty()).then(|| {
+            cmake_build_command(
+                &request.tools.cmake,
+                build_text,
+                &header_targets,
+                request.build_jobs,
+            )
+        });
+        if let Some(command) = &generated {
+            logged(command, &build.join("generated-inputs-build.log"))?;
+        }
+        (Vec::new(), generated)
     } else {
         let native = cmake_build_command(
             &request.tools.cmake,
@@ -2240,6 +2269,18 @@ mod tests {
             ["flb-sp-parser", "processor-sql-parser"]
         );
         assert!(generated_input_targets("... cmetrics-static\n... libluajit-extra\n").is_empty());
+        let ninja_custom = "\
+            C:/build/src/record_accessor/ra_parser.h: CUSTOM_COMMAND\n\
+            C:/build/lib/nghttp2/doc/apiref.rst: CUSTOM_COMMAND\n\
+            C:/build/lib/luajit-cmake/luajit.h: CUSTOM_COMMAND\n\
+            flb-ra-parser: phony\n";
+        assert_eq!(
+            generated_header_custom_targets(ninja_custom),
+            [
+                "C:/build/src/record_accessor/ra_parser.h",
+                "C:/build/lib/luajit-cmake/luajit.h",
+            ]
+        );
     }
 
     #[test]
