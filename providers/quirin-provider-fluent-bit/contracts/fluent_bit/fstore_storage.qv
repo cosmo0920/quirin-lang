@@ -141,9 +141,10 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(fs);
     ensures normal resource_borrowed(fsf);
-    ensures normal resource_on_return(eq, 0, resource_out(out_buf, nonnull));
-    ensures normal resource_on_return(ne, 0, resource_borrowed(out_buf));
+    ensures normal resource_on_return(ne, -1, resource_out(out_buf, nonnull));
+    ensures normal resource_on_return(eq, -1, resource_borrowed(out_buf));
     ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(ne, -1, resource_written(out_size));
     ensures normal resource_return_none();
 };
 

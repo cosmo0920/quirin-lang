@@ -189,9 +189,10 @@ contract {
     ensures normal resource_borrowed(decoders);
     ensures normal resource_borrowed(in_buf);
     ensures normal resource_borrowed(in_size);
-    ensures normal resource_on_return(eq, 0, resource_out(out_buf, nullable));
-    ensures normal resource_on_return(ne, 0, resource_borrowed(out_buf));
+    ensures normal resource_on_return(ne, -1, resource_out(out_buf, nullable));
+    ensures normal resource_on_return(eq, -1, resource_borrowed(out_buf));
     ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(ne, -1, resource_written(out_size));
     ensures normal resource_return_none();
 };
 

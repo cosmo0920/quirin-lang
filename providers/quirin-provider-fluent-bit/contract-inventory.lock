@@ -666,7 +666,7 @@
       "sha256": "714083f4ad07fd6445ab25ea9d3e4ff3873a9b0b78c6511de81dc51df0570173"
     },
     "fluent_bit/compress_parser_strptime.qv": {
-      "clause_count": 41,
+      "clause_count": 42,
       "declaration_count": 7,
       "declarations": [
         {
@@ -729,7 +729,7 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 8,
+          "clauses": 9,
           "name": "flb_parser_decoder_do",
           "resource_mode": null,
           "resource_table": "relational"
@@ -759,7 +759,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "59d415c5770b0b9171cd26995f659de1484967af7be2bbba03083516a4f48a8b"
+      "sha256": "ce8538dadaad2eb4f37b9d42d37f43a42effa6ccbc385501c5238d985136d337"
     },
     "fluent_bit/config_format/cf_ra_cond_ext.qv": {
       "clause_count": 13,
@@ -1958,7 +1958,7 @@
       "sha256": "89b3589c517788f23b43a793d64da974657a09ef3429cfef034dfd2aa77c35c0"
     },
     "fluent_bit/fstore_storage.qv": {
-      "clause_count": 36,
+      "clause_count": 37,
       "declaration_count": 7,
       "declarations": [
         {
@@ -2029,7 +2029,7 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 7,
+          "clauses": 8,
           "name": "flb_fstore_file_content_copy",
           "resource_mode": null,
           "resource_table": "relational"
@@ -2067,7 +2067,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "4a5ff1005929f00464b404fdeb13e98209b6a4e2bbd129ffd46ca5e7511e41c3"
+      "sha256": "518d93a8b575722326e0615115b1d963a65f17ad2ecee5fefc6aafa55cce7d02"
     },
     "fluent_bit/hash_table_publication.qv": {
       "clause_count": 18,
@@ -6225,7 +6225,7 @@
       "sha256": "90ebdbb52b0e2337b8cdda244196b3d3a0997962c3cd30c0f25c721b16df1e15"
     },
     "fluent_bit/pack_json_utils.qv": {
-      "clause_count": 251,
+      "clause_count": 254,
       "declaration_count": 34,
       "declarations": [
         {
@@ -6241,7 +6241,7 @@
           "resource_table": "relational"
         },
         {
-          "clauses": 8,
+          "clauses": 9,
           "name": "flb_pack_json_state",
           "resource_mode": null,
           "resource_table": "relational"
@@ -6259,13 +6259,13 @@
           "resource_table": "relational"
         },
         {
-          "clauses": 8,
+          "clauses": 9,
           "name": "flb_utils_read_file_offset",
           "resource_mode": null,
           "resource_table": "relational"
         },
         {
-          "clauses": 8,
+          "clauses": 9,
           "name": "flb_utils_read_file_offset_safe",
           "resource_mode": null,
           "resource_table": "relational"
@@ -6548,7 +6548,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "cbf9d2c62499e3d1bec285fb02a4e5e7ccdcab9b821cad0de04756c5072052c9"
+      "sha256": "beef1fa21ae8fb4e5534ee763cb196ebb10fa4d785ab1d98c95090041dd84fd4"
     },
     "fluent_bit/parser_lua.qv": {
       "clause_count": 18,

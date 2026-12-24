@@ -4915,22 +4915,14 @@
     {
       "function": "flb_fstore_file_content_copy",
       "module": "fluent_bit/fstore_storage.qv",
-      "contract_sha256": "0c77348924560bdecbb70bfb1698d0e4fcf876e0a4a005d5f497443209b5ed36",
-      "pinned_at": "2026-12-22T08:34:51Z",
+      "contract_sha256": "320ee98665beb506561ab031b889719648e717c9b325304d33af325e441cf41d",
+      "pinned_at": "2026-12-24T08:51:10Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
-              "revision": "26af7778b95dcdd148e4abe7afdddc94a7a2dcd7"
-            },
-            {
-              "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
-            },
-            {
-              "kind": "git",
-              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -15099,8 +15091,8 @@
     {
       "function": "flb_pack_json",
       "module": "fluent_bit/pack_json_utils.qv",
-      "contract_sha256": "ffc9099cf58a72545f353c6178549a258255fa13922b299c93dd4052e86c24e1",
-      "pinned_at": "2026-12-23T04:26:56Z",
+      "contract_sha256": "fddfc969b357e8872a67b4891ce15fac84ec0ad3f0555faac418623b7f5a87fc",
+      "pinned_at": "2026-12-24T08:51:10Z",
       "identities": [
         {
           "reviewed_at": [
@@ -15165,8 +15157,8 @@
     {
       "function": "flb_pack_json_recs",
       "module": "fluent_bit/pack_json_utils.qv",
-      "contract_sha256": "f4b8cce36444632f18ed315357b3a923e8c0a6f8d0d3e7f18034888b3178694c",
-      "pinned_at": "2026-12-23T04:26:56Z",
+      "contract_sha256": "d18cab25574cb03dcc917b7cdfb9b938c5f1f9abc78ea29f50eef81dfca11564",
+      "pinned_at": "2026-12-24T08:51:10Z",
       "identities": [
         {
           "reviewed_at": [
@@ -15305,39 +15297,14 @@
     {
       "function": "flb_pack_json_state",
       "module": "fluent_bit/pack_json_utils.qv",
-      "contract_sha256": "31c26ab609060b0df49530b1efe014a3d3db4dfcef561d1ff5323ce766eee1fe",
-      "pinned_at": "2026-12-22T08:34:51Z",
+      "contract_sha256": "f1286fe051a4c915c562c62c5575053588e24de78178a90f17aba2c9fcb93cc3",
+      "pinned_at": "2026-12-24T08:51:10Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
-              "revision": "26af7778b95dcdd148e4abe7afdddc94a7a2dcd7"
-            }
-          ],
-          "sites": [
-            {
-              "path": "include/fluent-bit/flb_pack.h",
-              "kind": "declaration",
-              "declaration_sha256": "eadeb3b5ca5038905fbd8e60dc2dcd22df34a32c93951f77b2b76f7850f3c6f5"
-            },
-            {
-              "path": "src/flb_pack.c",
-              "kind": "definition",
-              "declaration_sha256": "eadeb3b5ca5038905fbd8e60dc2dcd22df34a32c93951f77b2b76f7850f3c6f5",
-              "body_sha256": "723874bc78326ff89d1002670f72aad53ef041b937b14d6f3020ad399dd5d130"
-            }
-          ]
-        },
-        {
-          "reviewed_at": [
-            {
-              "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
-            },
-            {
-              "kind": "git",
-              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -15687,22 +15654,14 @@
     {
       "function": "flb_parser_decoder_do",
       "module": "fluent_bit/compress_parser_strptime.qv",
-      "contract_sha256": "9f711de11a8855aec5e09c40e34495fe5dc77ea2e02ef640a952001779f2d908",
-      "pinned_at": "2026-12-22T08:34:51Z",
+      "contract_sha256": "34d79e1771209d5e3c1d3b478ed30db9dfd2c28c73c701dfc1b13a4f2b0b05c0",
+      "pinned_at": "2026-12-24T08:51:10Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
-              "revision": "26af7778b95dcdd148e4abe7afdddc94a7a2dcd7"
-            },
-            {
-              "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
-            },
-            {
-              "kind": "git",
-              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -22049,8 +22008,8 @@
     {
       "function": "flb_utils_read_file",
       "module": "fluent_bit/pack_json_utils.qv",
-      "contract_sha256": "eff5f90205e460dff3d9a5bf7db84136842ebe854c9ddc1ec7c84c141a7c4b6d",
-      "pinned_at": "2026-12-23T04:26:56Z",
+      "contract_sha256": "545926f69caa201a9efd5ff918208b314bf24be74f65f5ad5d238df6a8671db5",
+      "pinned_at": "2026-12-24T08:51:10Z",
       "identities": [
         {
           "reviewed_at": [
@@ -22078,22 +22037,14 @@
     {
       "function": "flb_utils_read_file_offset",
       "module": "fluent_bit/pack_json_utils.qv",
-      "contract_sha256": "8955bdebc135b25bd77695aceaa61a24236d8738a162e63f513f71ce0b54bf67",
-      "pinned_at": "2026-12-22T08:34:51Z",
+      "contract_sha256": "3f296a1de2ce1c302a3378dd468c9cd139ff9657bf7762d7d528692cf6b00ed8",
+      "pinned_at": "2026-12-24T08:51:10Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
-              "revision": "26af7778b95dcdd148e4abe7afdddc94a7a2dcd7"
-            },
-            {
-              "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
-            },
-            {
-              "kind": "git",
-              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -22115,22 +22066,14 @@
     {
       "function": "flb_utils_read_file_offset_safe",
       "module": "fluent_bit/pack_json_utils.qv",
-      "contract_sha256": "0bde2a0857d236c686c5dcabb5c9b6dfc9d6e285aef842093b07fb38f13ce757",
-      "pinned_at": "2026-12-22T08:34:51Z",
+      "contract_sha256": "aec1496b56021f32145654c25528bf12eb3fe1994289771e14a4a2a35057374f",
+      "pinned_at": "2026-12-24T08:51:10Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
-              "revision": "26af7778b95dcdd148e4abe7afdddc94a7a2dcd7"
-            },
-            {
-              "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
-            },
-            {
-              "kind": "git",
-              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [

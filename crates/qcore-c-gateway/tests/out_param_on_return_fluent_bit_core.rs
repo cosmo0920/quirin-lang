@@ -43,6 +43,9 @@ const COMPRESS_PARSER: &str = include_str!(
 const PACK_JSON_UTILS: &str = include_str!(
     "../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/pack_json_utils.qv"
 );
+const FSTORE_STORAGE: &str = include_str!(
+    "../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/fstore_storage.qv"
+);
 const LIBC_STDLIB: &str =
     include_str!("../../../providers/quirin-provider-libc/contracts/libc/stdlib.qv");
 
@@ -72,11 +75,46 @@ const WRITERS: &[(&str, &str, &[usize], RelationOp, i64)] = &[
         0,
     ),
     (
+        COMPRESS_PARSER,
+        "flb_parser_decoder_do",
+        &[4],
+        RelationOp::Ne,
+        -1,
+    ),
+    (
         PACK_JSON_UTILS,
         "flb_msgpack_expand_map",
         &[5],
         RelationOp::Eq,
         0,
+    ),
+    (
+        PACK_JSON_UTILS,
+        "flb_pack_json",
+        &[3, 4],
+        RelationOp::Ne,
+        -1,
+    ),
+    (
+        PACK_JSON_UTILS,
+        "flb_pack_json_recs",
+        &[3, 4, 5],
+        RelationOp::Ne,
+        -1,
+    ),
+    (
+        PACK_JSON_UTILS,
+        "flb_utils_read_file_offset",
+        &[4],
+        RelationOp::Ne,
+        -1,
+    ),
+    (
+        FSTORE_STORAGE,
+        "flb_fstore_file_content_copy",
+        &[3],
+        RelationOp::Ne,
+        -1,
     ),
 ];
 
@@ -93,9 +131,19 @@ int flb_zstd_compress(void *in_data, __SIZE_TYPE__ in_len,
 int flb_msgpack_expand_map(char *map_data, __SIZE_TYPE__ map_size,
                            void **kv_arr, int kv_arr_len,
                            char **out_buf, __SIZE_TYPE__ *out_size);
+int flb_pack_json(const char *js, __SIZE_TYPE__ len, char **buffer, __SIZE_TYPE__ *size,
+                  int *root_type, __SIZE_TYPE__ *consumed);
+int flb_pack_json_recs(const char *js, __SIZE_TYPE__ len, char **buffer, __SIZE_TYPE__ *size,
+                       int *root_type, int *out_records, __SIZE_TYPE__ *consumed);
+int flb_utils_read_file_offset(char *path, __INT64_TYPE__ offset_start, __INT64_TYPE__ offset_end,
+                               char **out_buf, __SIZE_TYPE__ *out_size);
+int flb_fstore_file_content_copy(void *fs, void *fsf, void **out_buf, __SIZE_TYPE__ *out_size);
+int flb_parser_decoder_do(void *decoders, const char *in_buf, __SIZE_TYPE__ in_size,
+                          char **out_buf, __SIZE_TYPE__ *out_size);
 double strtod(const char *nptr, char **endptr);
 void sink_ptr(const void *p);
 void sink_size(__SIZE_TYPE__ n);
+void sink_int(int n);
 "#;
 
 fn admitted() -> Vec<(&'static str, &'static str)> {
@@ -153,6 +201,51 @@ fn admitted() -> Vec<(&'static str, &'static str)> {
              if (flb_msgpack_expand_map(m, mlen, kv, klen, &out_buf, &out_sz) != 0) { return -1; } \
              sink_ptr(out_buf); sink_size(out_sz); return 0; }",
         ),
+        // `filter_ecs/ecs.c:445-460` idiom: `if (ret < 0) return -1;` on `flb_pack_json`.
+        (
+            "flb_pack_json_checked_lt_zero",
+            "int subject(const char *js, __SIZE_TYPE__ len) { \
+             char *buf; __SIZE_TYPE__ sz; int root_type; int ret; \
+             ret = flb_pack_json(js, len, &buf, &sz, &root_type, (void *)0); \
+             if (ret < 0) { return -1; } \
+             sink_ptr(buf); sink_size(sz); sink_int(root_type); return 0; }",
+        ),
+        // `if (ret == -1) return -1;` on `flb_pack_json_recs`.
+        (
+            "flb_pack_json_recs_checked_eq_minus_one",
+            "int subject(const char *js, __SIZE_TYPE__ len) { \
+             char *buf; __SIZE_TYPE__ sz; int root_type; int recs; int ret; \
+             ret = flb_pack_json_recs(js, len, &buf, &sz, &root_type, &recs, (void *)0); \
+             if (ret == -1) { return -1; } \
+             sink_ptr(buf); sink_size(sz); sink_int(root_type); sink_int(recs); return 0; }",
+        ),
+        // `out_s3/s3_store.c:831-858` idiom: `if (ret == -1)` on `flb_fstore_file_content_copy`.
+        (
+            "flb_fstore_file_content_copy_checked_eq_minus_one",
+            "int subject(void *fs, void *fsf) { \
+             void *buf; __SIZE_TYPE__ sz; int ret; \
+             ret = flb_fstore_file_content_copy(fs, fsf, &buf, &sz); \
+             if (ret == -1) { return -1; } \
+             sink_ptr(buf); sink_size(sz); return 0; }",
+        ),
+        // `out_azure_blob/azure_blob.c`: `if (ret == -1)` on `flb_utils_read_file_offset`.
+        (
+            "flb_utils_read_file_offset_checked_lt_zero",
+            "int subject(char *path, __INT64_TYPE__ start, __INT64_TYPE__ end) { \
+             char *buf; __SIZE_TYPE__ sz; int ret; \
+             ret = flb_utils_read_file_offset(path, start, end, &buf, &sz); \
+             if (ret < 0) { return -1; } \
+             sink_ptr(buf); sink_size(sz); return 0; }",
+        ),
+        (
+            "flb_parser_decoder_do_checked_eq_zero",
+            "int subject(void *dec, const char *in_b, __SIZE_TYPE__ in_s) { \
+             char *buf; __SIZE_TYPE__ sz; \
+             if (flb_parser_decoder_do(dec, in_b, in_s, &buf, &sz) == 0) { \
+                 sink_ptr(buf); sink_size(sz); \
+             } \
+             return 0; }",
+        ),
     ]
 }
 
@@ -190,6 +283,24 @@ fn controls() -> Vec<(&'static str, &'static str)> {
             "int subject(const char *path) { char *buf; __SIZE_TYPE__ sz; \
              flb_read_file(path, &buf, &sz); \
              sink_size(sz); return 0; }",
+        ),
+        // Use on the `ret < 0` error branch of `flb_pack_json` must stay Unknown.
+        (
+            "flb_pack_json_failure_branch",
+            "int subject(const char *js, __SIZE_TYPE__ len) { \
+             char *buf; __SIZE_TYPE__ sz; int root_type; int ret; \
+             ret = flb_pack_json(js, len, &buf, &sz, &root_type, (void *)0); \
+             if (ret < 0) { sink_size(sz); return -1; } \
+             return 0; }",
+        ),
+        // Use on the `ret == -1` error branch of `flb_fstore_file_content_copy` must stay Unknown.
+        (
+            "flb_fstore_file_content_copy_failure_branch",
+            "int subject(void *fs, void *fsf) { \
+             void *buf; __SIZE_TYPE__ sz; int ret; \
+             ret = flb_fstore_file_content_copy(fs, fsf, &buf, &sz); \
+             if (ret == -1) { sink_size(sz); return -1; } \
+             return 0; }",
         ),
     ]
 }
