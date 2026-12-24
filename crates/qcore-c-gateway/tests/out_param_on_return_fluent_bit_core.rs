@@ -1,0 +1,329 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! Return-correlated out-parameter writers for Fluent Bit core (`flb_pipe_read_all`,
+//! `flb_aws_compression_compress`, `flb_read_file`, `flb_gzip_compress`,
+//! `flb_zstd_compress`, `flb_msgpack_expand_map`), read directly from their
+//! shipped provider declarations in `providers/quirin-provider-fluent-bit`.
+
+#[path = "support/clang_gap.rs"]
+mod clang_gap;
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use clang_gap::clang_available;
+use qcore_c_gateway::audit_ir_store::MAX_OBJECT_BYTES;
+use qcore_c_gateway::function_fragment::{BinaryFragmentStore, extract_prepared_unit};
+use qcore_c_gateway::legacy_c::{C11TranslationUnit, prepare_translation_unit};
+use qcore_contract::contract_loader::load_resource_contract_sources;
+use qcore_schemas::relational_post::RelationOp;
+
+const FLB_PIPE: &str =
+    include_str!("../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/flb_pipe.qv");
+const AWS_COMPRESS: &str = include_str!(
+    "../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/aws/aws_generator_locks_compress.qv"
+);
+const COMPRESS_PARSER: &str = include_str!(
+    "../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/compress_parser_strptime.qv"
+);
+const PACK_JSON_UTILS: &str = include_str!(
+    "../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/pack_json_utils.qv"
+);
+
+/// Shipped Fluent Bit core writers: (module text, name, written param indices, op, constant).
+const WRITERS: &[(&str, &str, &[usize], RelationOp, i64)] = &[
+    (FLB_PIPE, "flb_pipe_read_all", &[1], RelationOp::Ne, -1),
+    (
+        AWS_COMPRESS,
+        "flb_aws_compression_compress",
+        &[4],
+        RelationOp::Eq,
+        0,
+    ),
+    (AWS_COMPRESS, "flb_read_file", &[2], RelationOp::Eq, 0),
+    (
+        COMPRESS_PARSER,
+        "flb_gzip_compress",
+        &[3],
+        RelationOp::Eq,
+        0,
+    ),
+    (
+        COMPRESS_PARSER,
+        "flb_zstd_compress",
+        &[3],
+        RelationOp::Eq,
+        0,
+    ),
+    (
+        PACK_JSON_UTILS,
+        "flb_msgpack_expand_map",
+        &[5],
+        RelationOp::Eq,
+        0,
+    ),
+];
+
+/// LLP64-clean C prototypes (no plain `long`).
+const DECLARATIONS: &str = r#"
+__PTRDIFF_TYPE__ flb_pipe_read_all(int fd, void *buf, __SIZE_TYPE__ count);
+int flb_aws_compression_compress(int compression_type, void *in_data, __SIZE_TYPE__ in_len,
+                                 void **out_data, __SIZE_TYPE__ *out_len);
+int flb_read_file(const char *path, char **out_buf, __SIZE_TYPE__ *out_size);
+int flb_gzip_compress(void *in_data, __SIZE_TYPE__ in_len,
+                      void **out_data, __SIZE_TYPE__ *out_len);
+int flb_zstd_compress(void *in_data, __SIZE_TYPE__ in_len,
+                      void **out_data, __SIZE_TYPE__ *out_len);
+int flb_msgpack_expand_map(char *map_data, __SIZE_TYPE__ map_size,
+                           void **kv_arr, int kv_arr_len,
+                           char **out_buf, __SIZE_TYPE__ *out_size);
+void sink_ptr(const void *p);
+void sink_size(__SIZE_TYPE__ n);
+"#;
+
+fn admitted() -> Vec<(&'static str, &'static str)> {
+    vec![
+        // `flb_engine_start` (`src/flb_engine.c:1725-1736`): pipe read of a dispatch pointer.
+        (
+            "flb_pipe_read_all_checked_ne_minus_one",
+            "int subject(int fd) { void *dispatch; __PTRDIFF_TYPE__ ret; \
+             ret = flb_pipe_read_all(fd, &dispatch, sizeof(void *)); \
+             if (ret == -1) { return -1; } \
+             sink_ptr(dispatch); return 0; }",
+        ),
+        // `flb_aws_compression_b64_truncate_compress` (`src/aws/flb_aws_compress.c:171-242`).
+        (
+            "flb_aws_compression_compress_checked_zero",
+            "int subject(int ty, void *in_buf, __SIZE_TYPE__ in_len) { \
+             void *out_buf; __SIZE_TYPE__ out_len; \
+             if (flb_aws_compression_compress(ty, in_buf, in_len, &out_buf, &out_len) != 0) { \
+                 return -1; \
+             } \
+             sink_ptr(out_buf); sink_size(out_len); return 0; }",
+        ),
+        (
+            "flb_read_file_checked_zero",
+            "int subject(const char *path) { char *buf; __SIZE_TYPE__ sz; \
+             if (flb_read_file(path, &buf, &sz) != 0) { return -1; } \
+             sink_ptr(buf); sink_size(sz); return 0; }",
+        ),
+        (
+            "flb_gzip_compress_checked_zero",
+            "int subject(void *in_buf, __SIZE_TYPE__ in_len) { \
+             void *out_buf; __SIZE_TYPE__ out_len; \
+             if (flb_gzip_compress(in_buf, in_len, &out_buf, &out_len) != 0) { return -1; } \
+             sink_ptr(out_buf); sink_size(out_len); return 0; }",
+        ),
+        (
+            "flb_zstd_compress_checked_zero",
+            "int subject(void *in_buf, __SIZE_TYPE__ in_len) { \
+             void *out_buf; __SIZE_TYPE__ out_len; \
+             if (flb_zstd_compress(in_buf, in_len, &out_buf, &out_len) != 0) { return -1; } \
+             sink_ptr(out_buf); sink_size(out_len); return 0; }",
+        ),
+        (
+            "flb_msgpack_expand_map_checked_zero",
+            "int subject(char *m, __SIZE_TYPE__ mlen, void **kv, int klen) { \
+             char *out_buf; __SIZE_TYPE__ out_sz; \
+             if (flb_msgpack_expand_map(m, mlen, kv, klen, &out_buf, &out_sz) != 0) { return -1; } \
+             sink_ptr(out_buf); sink_size(out_sz); return 0; }",
+        ),
+    ]
+}
+
+fn controls() -> Vec<(&'static str, &'static str)> {
+    vec![
+        // Use on the `-1` error branch must stay Unknown.
+        (
+            "flb_pipe_read_all_failure_branch",
+            "int subject(int fd) { void *dispatch; __PTRDIFF_TYPE__ ret; \
+             ret = flb_pipe_read_all(fd, &dispatch, sizeof(void *)); \
+             if (ret == -1) { sink_ptr(dispatch); return -1; } \
+             return 0; }",
+        ),
+        // Use on the non-zero error branch must stay Unknown.
+        (
+            "flb_aws_compression_compress_failure_branch",
+            "int subject(int ty, void *in_buf, __SIZE_TYPE__ in_len) { \
+             void *out_buf; __SIZE_TYPE__ out_len; \
+             if (flb_aws_compression_compress(ty, in_buf, in_len, &out_buf, &out_len) != 0) { \
+                 sink_size(out_len); return -1; \
+             } \
+             return 0; }",
+        ),
+        // Unchecked return value must stay Unknown.
+        (
+            "flb_read_file_unchecked",
+            "int subject(const char *path) { char *buf; __SIZE_TYPE__ sz; \
+             flb_read_file(path, &buf, &sz); \
+             sink_size(sz); return 0; }",
+        ),
+    ]
+}
+
+fn declaration(module: &str, name: &str) -> String {
+    let start = module
+        .find(&format!("extern fn {name}("))
+        .unwrap_or_else(|| panic!("{name} is declared"));
+    let rest = &module[start..];
+    let end = rest.find("\n};").expect("declaration is closed") + "\n};".len();
+    rest[..end].to_owned()
+}
+
+fn fixture() -> String {
+    let mut text = String::from("module contract;\n");
+    for (module, name, _, _, _) in WRITERS {
+        text.push('\n');
+        text.push_str(&declaration(module, name));
+        text.push('\n');
+    }
+    text
+}
+
+fn contract_sources() -> BTreeMap<String, String> {
+    BTreeMap::from([("fluent_bit_core_writers.qv".to_owned(), fixture())])
+}
+
+fn without_written_clauses() -> BTreeMap<String, String> {
+    let text = fixture()
+        .lines()
+        .filter(|line| !line.contains("resource_written("))
+        .collect::<Vec<_>>()
+        .join("\n");
+    BTreeMap::from([("fluent_bit_core_writers.qv".to_owned(), text)])
+}
+
+struct Scratch(PathBuf);
+
+impl Scratch {
+    fn new() -> Self {
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let path = std::env::temp_dir().join(format!(
+            "qcore-out-param-fb-core-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir_all(&path).unwrap();
+        Self(path)
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn review_with(
+    sources: &BTreeMap<String, String>,
+    full_source: &str,
+) -> (&'static str, Vec<String>) {
+    let contracts = load_resource_contract_sources(sources).unwrap();
+    let scratch = Scratch::new();
+    let store = BinaryFragmentStore::new(&scratch.0, MAX_OBJECT_BYTES).unwrap();
+    let unit = C11TranslationUnit {
+        source: full_source,
+        ..Default::default()
+    };
+    let receipt = extract_prepared_unit(
+        &store,
+        prepare_translation_unit(&unit),
+        "review.c",
+        "options",
+        &contracts,
+    )
+    .unwrap();
+    let manifest = store.read_manifest(&receipt.manifest_id).unwrap();
+    let leaf = manifest
+        .functions
+        .iter()
+        .find(|leaf| leaf.function == "subject")
+        .expect("subject is reviewed");
+    let messages = leaf
+        .source_observations
+        .iter()
+        .map(|row| format!("{:?}: {}", row.kind, row.message))
+        .collect::<Vec<_>>();
+    (
+        if messages.is_empty() {
+            "Safe"
+        } else {
+            "Unknown"
+        },
+        messages,
+    )
+}
+
+fn full(source: &str) -> String {
+    format!("{DECLARATIONS}\n{source}\n")
+}
+
+#[test]
+fn shipped_fluent_bit_core_writers_load_with_stated_writes() {
+    let contracts = load_resource_contract_sources(&contract_sources()).unwrap();
+    for (_, name, parameters, op, constant) in WRITERS {
+        let facts = contracts
+            .written_on_return(name)
+            .unwrap_or_else(|| panic!("{name} declares written facts"));
+        let mut declared = facts.iter().map(|fact| fact.parameter).collect::<Vec<_>>();
+        declared.sort_unstable();
+        assert_eq!(&declared, parameters, "{name}");
+        for fact in facts {
+            assert_eq!(fact.relation.op, *op, "{name}");
+            assert_eq!(fact.relation.constant, *constant, "{name}");
+        }
+    }
+}
+
+#[test]
+fn admitted_shapes_are_safe_and_require_written_clauses() {
+    if !clang_available() {
+        return;
+    }
+    let shipped = contract_sources();
+    let bare = without_written_clauses();
+    for (id, source) in admitted() {
+        let (row, messages) = review_with(&shipped, &full(source));
+        assert_eq!(row, "Safe", "{id}: {messages:?}");
+        let (bare_row, bare_messages) = review_with(&bare, &full(source));
+        assert_eq!(bare_row, "Unknown", "{id} without written clauses");
+        assert!(
+            bare_messages
+                .iter()
+                .any(|m| m.contains("initialization of automatic")),
+            "{id}: {bare_messages:?}"
+        );
+    }
+}
+
+#[test]
+fn failure_branch_and_unchecked_controls_stay_unknown() {
+    if !clang_available() {
+        return;
+    }
+    let shipped = contract_sources();
+    for (id, source) in controls() {
+        let (row, messages) = review_with(&shipped, &full(source));
+        assert_eq!(row, "Unknown", "{id}: {messages:?}");
+        assert!(
+            messages
+                .iter()
+                .any(|m| m.contains("initialization of automatic")),
+            "{id}: {messages:?}"
+        );
+    }
+}

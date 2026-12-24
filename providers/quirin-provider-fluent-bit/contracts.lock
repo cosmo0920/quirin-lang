@@ -937,22 +937,14 @@
     {
       "function": "flb_aws_compression_compress",
       "module": "fluent_bit/aws/aws_generator_locks_compress.qv",
-      "contract_sha256": "7b7267081aa76c528fdc120ff2c68f50bbefa34c4bbab3967fe2eca102206c28",
-      "pinned_at": "2026-12-22T08:34:51Z",
+      "contract_sha256": "7bb47ccdb0deb184017eba58c45879782ca57825df01f5a40bd28841a4ee500c",
+      "pinned_at": "2026-12-24T08:10:27Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
-              "revision": "26af7778b95dcdd148e4abe7afdddc94a7a2dcd7"
-            },
-            {
-              "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
-            },
-            {
-              "kind": "git",
-              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -5293,39 +5285,14 @@
     {
       "function": "flb_gzip_compress",
       "module": "fluent_bit/compress_parser_strptime.qv",
-      "contract_sha256": "5f22682cc0b20dcc5e90d7c1d679e31c1dd8a10bb60bd43972a7a69cd3bee3aa",
-      "pinned_at": "2026-12-22T08:34:51Z",
+      "contract_sha256": "ff72518abf365bf3d6beb6ab7c335d4f6dda099a2b335e260eed4fd0e2f6e048",
+      "pinned_at": "2026-12-24T08:10:27Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
-              "revision": "26af7778b95dcdd148e4abe7afdddc94a7a2dcd7"
-            }
-          ],
-          "sites": [
-            {
-              "path": "include/fluent-bit/flb_gzip.h",
-              "kind": "declaration",
-              "declaration_sha256": "aaaf3c996e1ed9e7ad83bd5e930c5b45bc4f7f58f5204ac75b43ae6de85d6bd3"
-            },
-            {
-              "path": "src/flb_gzip.c",
-              "kind": "definition",
-              "declaration_sha256": "aaaf3c996e1ed9e7ad83bd5e930c5b45bc4f7f58f5204ac75b43ae6de85d6bd3",
-              "body_sha256": "2feca69b993608b73ba4224675c781211e1184df653ce8ae11b8315411f9157a"
-            }
-          ]
-        },
-        {
-          "reviewed_at": [
-            {
-              "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
-            },
-            {
-              "kind": "git",
-              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -12419,22 +12386,14 @@
     {
       "function": "flb_msgpack_expand_map",
       "module": "fluent_bit/pack_json_utils.qv",
-      "contract_sha256": "9db8c62e12468fa381909f4686f923b13db3b20fdd94e8046a6211a4c8c5d4a4",
-      "pinned_at": "2026-12-22T08:34:51Z",
+      "contract_sha256": "d8bb66e9df610151c262de7796ea66cadc91f2596895b0a85616ed5585afafc6",
+      "pinned_at": "2026-12-24T08:10:27Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
-              "revision": "26af7778b95dcdd148e4abe7afdddc94a7a2dcd7"
-            },
-            {
-              "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
-            },
-            {
-              "kind": "git",
-              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -16046,22 +16005,14 @@
     {
       "function": "flb_pipe_read_all",
       "module": "fluent_bit/flb_pipe.qv",
-      "contract_sha256": "530961f28365a125c66c0ee939335263b22cf6b4f87da768d968913f6aab63af",
-      "pinned_at": "2026-12-22T08:34:51Z",
+      "contract_sha256": "b0558476231a247a92bc9986a37ae3a71375cbc2ad3a757e186a053e23b303e7",
+      "pinned_at": "2026-12-24T08:10:27Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
-              "revision": "26af7778b95dcdd148e4abe7afdddc94a7a2dcd7"
-            },
-            {
-              "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
-            },
-            {
-              "kind": "git",
-              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -16532,22 +16483,14 @@
     {
       "function": "flb_read_file",
       "module": "fluent_bit/aws/aws_generator_locks_compress.qv",
-      "contract_sha256": "7310e4e0021035fb420fe4e8b422bf29cff0954056bee81beda0c64d7c96d486",
-      "pinned_at": "2026-12-22T08:34:51Z",
+      "contract_sha256": "6b4664263c68c75798a7ff30066a2d3689a432755eaaa55da80d0188bfb1e00c",
+      "pinned_at": "2026-12-24T08:10:27Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
-              "revision": "26af7778b95dcdd148e4abe7afdddc94a7a2dcd7"
-            },
-            {
-              "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
-            },
-            {
-              "kind": "git",
-              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -22619,22 +22562,14 @@
     {
       "function": "flb_zstd_compress",
       "module": "fluent_bit/compress_parser_strptime.qv",
-      "contract_sha256": "5670aeb5c76f48ca266bfd3fa8edf2a74fa77233dd5c323241422529c18be34c",
-      "pinned_at": "2026-12-22T08:34:51Z",
+      "contract_sha256": "cce61cae30d223d9ab1e0498e25876ea4618b955622818bd01ef015e71171224",
+      "pinned_at": "2026-12-24T08:10:27Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
-              "revision": "26af7778b95dcdd148e4abe7afdddc94a7a2dcd7"
-            },
-            {
-              "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
-            },
-            {
-              "kind": "git",
-              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [

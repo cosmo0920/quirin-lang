@@ -174,7 +174,7 @@
       "sha256": "cba90ee55c5685e548b9b2ff3d94763aaf1090536941e08bc48d419e87c4a787"
     },
     "fluent_bit/aws/aws_generator_locks_compress.qv": {
-      "clause_count": 35,
+      "clause_count": 37,
       "declaration_count": 9,
       "declarations": [
         {
@@ -248,13 +248,13 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 8,
+          "clauses": 9,
           "name": "flb_aws_compression_compress",
           "resource_mode": null,
           "resource_table": "relational"
         },
         {
-          "clauses": 6,
+          "clauses": 7,
           "name": "flb_read_file",
           "resource_mode": null,
           "resource_table": "relational"
@@ -280,7 +280,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "a798b6734e8ad2a7776379f610d9ec8dadca330e0b89700f9e042181f8133bae"
+      "sha256": "9faa50db04e41c109edf92ee36b006f3e7986be49b3ff48f1a659b2364befd53"
     },
     "fluent_bit/blob.qv": {
       "clause_count": 61,
@@ -666,17 +666,17 @@
       "sha256": "714083f4ad07fd6445ab25ea9d3e4ff3873a9b0b78c6511de81dc51df0570173"
     },
     "fluent_bit/compress_parser_strptime.qv": {
-      "clause_count": 39,
+      "clause_count": 41,
       "declaration_count": 7,
       "declarations": [
         {
-          "clauses": 7,
+          "clauses": 8,
           "name": "flb_gzip_compress",
           "resource_mode": null,
           "resource_table": "relational"
         },
         {
-          "clauses": 7,
+          "clauses": 8,
           "name": "flb_zstd_compress",
           "resource_mode": null,
           "resource_table": "relational"
@@ -759,7 +759,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "ebf78cea8222e948069fa7bf2912802ff5002eb6d8f48fe0ebb01d07ee206f50"
+      "sha256": "59d415c5770b0b9171cd26995f659de1484967af7be2bbba03083516a4f48a8b"
     },
     "fluent_bit/config_format/cf_ra_cond_ext.qv": {
       "clause_count": 13,
@@ -1864,11 +1864,11 @@
       "sha256": "9c2b934efef82c1f2baeed5b282cc46d289990f5916d7e78f8fd8f4bcbf5a977"
     },
     "fluent_bit/flb_pipe.qv": {
-      "clause_count": 5,
+      "clause_count": 6,
       "declaration_count": 1,
       "declarations": [
         {
-          "clauses": 5,
+          "clauses": 6,
           "name": "flb_pipe_read_all",
           "resource_mode": {
             "parameters": [
@@ -1885,7 +1885,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "f92bafc22e27e1f0ca840a83fb5f8cc1dc3f538b0d208c622b40f9c1e8070351"
+      "sha256": "cdc7fd990264f5f42ca8a70467ad95a911600f38a4849f15cb7eb2b7dadddf69"
     },
     "fluent_bit/flb_ring_buffer.qv": {
       "clause_count": 10,
@@ -6225,7 +6225,7 @@
       "sha256": "90ebdbb52b0e2337b8cdda244196b3d3a0997962c3cd30c0f25c721b16df1e15"
     },
     "fluent_bit/pack_json_utils.qv": {
-      "clause_count": 250,
+      "clause_count": 251,
       "declaration_count": 34,
       "declarations": [
         {
@@ -6247,7 +6247,7 @@
           "resource_table": "relational"
         },
         {
-          "clauses": 9,
+          "clauses": 10,
           "name": "flb_msgpack_expand_map",
           "resource_mode": null,
           "resource_table": "relational"
@@ -6548,7 +6548,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "89cd8f157cf990ecdfcd2d732f8645c51f15e0054aa5aed1e52b4ec93d58031b"
+      "sha256": "cbf9d2c62499e3d1bec285fb02a4e5e7ccdcab9b821cad0de04756c5072052c9"
     },
     "fluent_bit/parser_lua.qv": {
       "clause_count": 18,

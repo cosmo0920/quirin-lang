@@ -410,7 +410,9 @@ struct CallStatus {
 /// pointee type is `x`'s own.
 fn exact_address_actual(node: &Value) -> Option<&str> {
     let mut node = strip(node);
-    while kind(node) == "ImplicitCastExpr" && node["castKind"] == "NoOp" {
+    while kind(node) == "ImplicitCastExpr"
+        && (node["castKind"] == "NoOp" || (node["castKind"] == "BitCast" && qual(node) == "void *"))
+    {
         node = strip(kids(node).next()?);
     }
     if kind(node) == "UnaryOperator" && node["opcode"] == "&" {
@@ -609,7 +611,13 @@ struct SavedExits {
 }
 
 fn signed_int_literal(node: &Value) -> Option<i64> {
-    let node = strip(node);
+    let mut node = strip(node);
+    while kind(node) == "ImplicitCastExpr"
+        && node["castKind"] == "IntegralCast"
+        && !qual(node).starts_with("unsigned")
+    {
+        node = strip(kids(node).next()?);
+    }
     if kind(node) == "IntegerLiteral" {
         return node["value"].as_str()?.parse::<i64>().ok();
     }

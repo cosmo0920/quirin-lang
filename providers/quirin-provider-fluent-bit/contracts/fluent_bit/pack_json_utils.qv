@@ -178,6 +178,7 @@ contract {
     ensures normal resource_on_return(eq, 0, resource_out(out_buf, nonnull));
     ensures normal resource_on_return(ne, 0, resource_borrowed(out_buf));
     ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(eq, 0, resource_written(out_size));
     ensures normal resource_return_none();
 };
 
