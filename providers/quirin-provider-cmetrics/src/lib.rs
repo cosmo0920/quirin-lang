@@ -7,6 +7,90 @@ pub const PUBLISHED: &[&str] = &[];
 
 pub const MODULES: &[(&str, &str)] = &[
     (
+        "cmetrics/cmetrics.qv",
+        include_str!("../contracts/cmetrics/cmetrics.qv"),
+    ),
+    (
+        "cmetrics/cmt_counter.qv",
+        include_str!("../contracts/cmetrics/cmt_counter.qv"),
+    ),
+    (
+        "cmetrics/cmt_decode_opentelemetry.qv",
+        include_str!("../contracts/cmetrics/cmt_decode_opentelemetry.qv"),
+    ),
+    (
+        "cmetrics/cmt_decode_prometheus.qv",
+        include_str!("../contracts/cmetrics/cmt_decode_prometheus.qv"),
+    ),
+    (
+        "cmetrics/cmt_decode_prometheus_remote_write.qv",
+        include_str!("../contracts/cmetrics/cmt_decode_prometheus_remote_write.qv"),
+    ),
+    (
+        "cmetrics/cmt_decode_statsd.qv",
+        include_str!("../contracts/cmetrics/cmt_decode_statsd.qv"),
+    ),
+    (
+        "cmetrics/cmt_encode_msgpack.qv",
+        include_str!("../contracts/cmetrics/cmt_encode_msgpack.qv"),
+    ),
+    (
+        "cmetrics/cmt_encode_opentelemetry.qv",
+        include_str!("../contracts/cmetrics/cmt_encode_opentelemetry.qv"),
+    ),
+    (
+        "cmetrics/cmt_encode_prometheus_remote_write.qv",
+        include_str!("../contracts/cmetrics/cmt_encode_prometheus_remote_write.qv"),
+    ),
+    (
+        "cmetrics/cmt_encode_splunk_hec.qv",
+        include_str!("../contracts/cmetrics/cmt_encode_splunk_hec.qv"),
+    ),
+    (
+        "cmetrics/cmt_encode_text.qv",
+        include_str!("../contracts/cmetrics/cmt_encode_text.qv"),
+    ),
+    (
+        "cmetrics/cmt_encode_value.qv",
+        include_str!("../contracts/cmetrics/cmt_encode_value.qv"),
+    ),
+    (
+        "cmetrics/cmt_exp_histogram.qv",
+        include_str!("../contracts/cmetrics/cmt_exp_histogram.qv"),
+    ),
+    (
+        "cmetrics/cmt_gauge.qv",
+        include_str!("../contracts/cmetrics/cmt_gauge.qv"),
+    ),
+    (
+        "cmetrics/cmt_histogram.qv",
+        include_str!("../contracts/cmetrics/cmt_histogram.qv"),
+    ),
+    (
+        "cmetrics/cmt_label_index.qv",
+        include_str!("../contracts/cmetrics/cmt_label_index.qv"),
+    ),
+    (
+        "cmetrics/cmt_metric.qv",
+        include_str!("../contracts/cmetrics/cmt_metric.qv"),
+    ),
+    (
+        "cmetrics/cmt_metric_histogram.qv",
+        include_str!("../contracts/cmetrics/cmt_metric_histogram.qv"),
+    ),
+    (
+        "cmetrics/cmt_summary.qv",
+        include_str!("../contracts/cmetrics/cmt_summary.qv"),
+    ),
+    (
+        "cmetrics/cmt_time.qv",
+        include_str!("../contracts/cmetrics/cmt_time.qv"),
+    ),
+    (
+        "cmetrics/cmt_untyped.qv",
+        include_str!("../contracts/cmetrics/cmt_untyped.qv"),
+    ),
+    (
         "cmetrics/context_lifetime.qv",
         include_str!("../contracts/cmetrics/context_lifetime.qv"),
     ),
@@ -49,14 +133,6 @@ pub const MODULES: &[(&str, &str)] = &[
     (
         "cmetrics/prometheus_remote_write.qv",
         include_str!("../contracts/cmetrics/prometheus_remote_write.qv"),
-    ),
-    (
-        "cmetrics/resource_codec_labels.qv",
-        include_str!("../contracts/cmetrics/resource_codec_labels.qv"),
-    ),
-    (
-        "cmetrics/resource_codec_setters.qv",
-        include_str!("../contracts/cmetrics/resource_codec_setters.qv"),
     ),
     (
         "cmetrics/resource_map.qv",

@@ -24,7 +24,41 @@ pub const NAMESPACE: &str = "cprofiles";
 pub const PUBLISHED: &[&str] = &[];
 
 /// Every owned module, logical path to text, sorted.
-pub const MODULES: &[(&str, &str)] = &[(
-    "cprofiles/cprofiles.qv",
-    include_str!("../contracts/cprofiles/cprofiles.qv"),
-)];
+pub const MODULES: &[(&str, &str)] = &[
+    (
+        "cprofiles/cmt_decode_opentelemetry.qv",
+        include_str!("../contracts/cprofiles/cmt_decode_opentelemetry.qv"),
+    ),
+    (
+        "cprofiles/cmt_variant_utils.qv",
+        include_str!("../contracts/cprofiles/cmt_variant_utils.qv"),
+    ),
+    (
+        "cprofiles/cprof_decode_msgpack.qv",
+        include_str!("../contracts/cprofiles/cprof_decode_msgpack.qv"),
+    ),
+    (
+        "cprofiles/cprof_encode_msgpack.qv",
+        include_str!("../contracts/cprofiles/cprof_encode_msgpack.qv"),
+    ),
+    (
+        "cprofiles/cprof_encode_opentelemetry.qv",
+        include_str!("../contracts/cprofiles/cprof_encode_opentelemetry.qv"),
+    ),
+    (
+        "cprofiles/cprof_encode_text.qv",
+        include_str!("../contracts/cprofiles/cprof_encode_text.qv"),
+    ),
+    (
+        "cprofiles/cprof_mpack_utils.qv",
+        include_str!("../contracts/cprofiles/cprof_mpack_utils.qv"),
+    ),
+    (
+        "cprofiles/cprof_profile.qv",
+        include_str!("../contracts/cprofiles/cprof_profile.qv"),
+    ),
+    (
+        "cprofiles/cprofiles.qv",
+        include_str!("../contracts/cprofiles/cprofiles.qv"),
+    ),
+];

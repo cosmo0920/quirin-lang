@@ -35,17 +35,34 @@ pub const PUBLISHED: &[&str] = &[];
 /// sorted by logical path. The logical path is relative to `contracts/`, which
 /// is the name `contract/corpus.json` resolves (for example `cfl/lifetime/arena_lifetime.qv`).
 pub const CONTRACTS: &[(&str, &str)] = &[
-    // Card LANDING-REPAIR: quant-contract-hypotheses (6ecb5498d) added this
-    // conditional own-event model to the tree and to the load path but not
-    // to this index.
     ("cfl/atomic.qv", include_str!("../contracts/cfl/atomic.qv")),
     (
-        "cfl/cfl_arena_constructors.qv",
-        include_str!("../contracts/cfl/cfl_arena_constructors.qv"),
+        "cfl/cfl_arena.qv",
+        include_str!("../contracts/cfl/cfl_arena.qv"),
     ),
     (
-        "cfl/cfl_constructors.qv",
-        include_str!("../contracts/cfl/cfl_constructors.qv"),
+        "cfl/cfl_array.qv",
+        include_str!("../contracts/cfl/cfl_array.qv"),
+    ),
+    (
+        "cfl/cfl_kvlist.qv",
+        include_str!("../contracts/cfl/cfl_kvlist.qv"),
+    ),
+    (
+        "cfl/cfl_list.qv",
+        include_str!("../contracts/cfl/cfl_list.qv"),
+    ),
+    (
+        "cfl/cfl_object.qv",
+        include_str!("../contracts/cfl/cfl_object.qv"),
+    ),
+    (
+        "cfl/cfl_sds.qv",
+        include_str!("../contracts/cfl/cfl_sds.qv"),
+    ),
+    (
+        "cfl/cfl_variant.qv",
+        include_str!("../contracts/cfl/cfl_variant.qv"),
     ),
     (
         "cfl/hash_state.qv",
@@ -76,18 +93,11 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/cfl/resource_list.qv"),
     ),
     (
-        "cfl/resource_object.qv",
-        include_str!("../contracts/cfl/resource_object.qv"),
-    ),
-    (
         "cfl/sds_lifetime.qv",
         include_str!("../contracts/cfl/sds_lifetime.qv"),
     ),
     ("cfl/time.qv", include_str!("../contracts/cfl/time.qv")),
-    (
-        "cfl/variant_kvlist_sds.qv",
-        include_str!("../contracts/cfl/variant_kvlist_sds.qv"),
-    ),
+    ("cfl/xxhash.qv", include_str!("../contracts/cfl/xxhash.qv")),
 ];
 
 /// The source text of one owned module, by logical path.
