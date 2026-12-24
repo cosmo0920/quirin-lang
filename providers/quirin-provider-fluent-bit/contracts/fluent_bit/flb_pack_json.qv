@@ -23,3 +23,33 @@ contract {
     ensures normal resource_borrowed(opts);
     ensures normal resource_return_none();
 };
+
+// `flb_pack_json_ext_internal` (`src/flb_pack_json.c:28-100`, static):
+// dispatches to `flb_pack_json_state`, `flb_pack_json_{recs_,}legacy`, or
+// `flb_pack_json_{recs_,}yyjson`. On `0` return, `*out_buf` receives a fresh
+// heap buffer (nullable on yyjson whitespace-only input); on nonzero return,
+// `*out_buf` is unwritten and no ownership transfers. All other arguments are
+// borrowed.
+extern fn flb_pack_json_ext_internal(json: ptr<const, u8>,
+                                     len: usize,
+                                     out_buf: ptr<mut, ptr<mut, u8>>,
+                                     out_size: ptr<mut, u8>,
+                                     out_root_type: ptr<mut, u8>,
+                                     out_records: ptr<mut, u8>,
+                                     consumed: ptr<mut, u8>,
+                                     opts: ptr<mut, u8>,
+                                     require_records: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(json);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_on_return(eq, 0, resource_out(out_buf, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_borrowed(out_root_type);
+    ensures normal resource_borrowed(out_records);
+    ensures normal resource_borrowed(consumed);
+    ensures normal resource_borrowed(opts);
+    ensures normal resource_borrowed(require_records);
+    ensures normal resource_return_none();
+};

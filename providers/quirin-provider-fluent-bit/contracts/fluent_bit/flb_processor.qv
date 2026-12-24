@@ -34,3 +34,53 @@ contract {
     ensures normal resource_borrowed(proc);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `processor_hold_labels` (`src/flb_processor.c:271-283`, static): formats
+//   `ins->pu->stage` into caller buffer `stage` (`snprintf`) and populates
+//   `labels[0..4]` with borrowed pointers (literals, owner/unit names, and
+//   `stage`). Borrows all arguments and unconditionally writes through `stage`
+//   and `labels`.
+// - `processor_hold_error` (`src/flb_processor.c:310-327`, static): sets
+//   `ins->accounting_error_logged`, logs once, optionally increments
+//   `proc->cmt_accounting_errors`, and returns `-1`. Borrows `ins`.
+// - `processor_log_settle` (`src/flb_processor.c:364-384`, static): validates
+//   retention state, decrements `ins->log_held_current`, optionally updates
+//   cmetrics counters/gauges interior to `proc`, and returns `0` or `-1` via
+//   `processor_hold_error`. Borrows all arguments.
+// - Fail-closed omission: `flb_processor_destroy`
+//   (`src/flb_processor.c:2948-2979`) calls `flb_processor_unit_destroy`
+//   (`:1350-1377`), which invokes `flb_filter_instance_exit` (`p->cb_exit`)
+//   and `flb_processor_instance_exit` (`plugin->cb_exit`): indirect plugin
+//   exit callbacks with unproven custody effects.
+
+extern fn processor_hold_labels(ins: ptr<mut, u8>,
+                                stage: ptr<mut, u8>,
+                                labels: ptr<mut, ptr<mut, u8>>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(stage);
+    ensures normal resource_written(stage);
+    ensures normal resource_borrowed(labels);
+    ensures normal resource_written(labels);
+    ensures normal resource_return_none();
+};
+
+extern fn processor_hold_error(ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};
+
+extern fn processor_log_settle(ins: ptr<mut, u8>,
+                               records: usize,
+                               drop: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(records);
+    ensures normal resource_borrowed(drop);
+    ensures normal resource_return_none();
+};

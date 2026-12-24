@@ -425,8 +425,8 @@
       "sha256": "ee9feddd3eaefa2d33e78f7d297eedebae670113bfcf35bbbdd7d577ee278f2a"
     },
     "libc/process.qv": {
-      "clause_count": 42,
-      "declaration_count": 6,
+      "clause_count": 47,
+      "declaration_count": 7,
       "declarations": [
         {
           "clauses": 6,
@@ -487,13 +487,25 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "kill",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "04a995f52dbbc7c7465913633c45d82f3b579a4296810affcb12e4c8c90460a2"
+      "sha256": "949c8125c79d1ac08d10ef03dff0d0b63631db57135bb1396885dc403e82bb4d"
     },
     "libc/pthread_mutex.qv": {
       "clause_count": 8,
@@ -1080,8 +1092,8 @@
       "sha256": "6688a5c15afe7beb33a003d1baa4b04797cc1823ffe4370063a71d1d15aac911"
     },
     "libc/stdio.qv": {
-      "clause_count": 81,
-      "declaration_count": 15,
+      "clause_count": 87,
+      "declaration_count": 16,
       "declarations": [
         {
           "clauses": 4,
@@ -1274,13 +1286,26 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "fseek",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "7687c8293076edac8edd1598ce4941b92dfd47b0b244e089c6a0c5533a442d12"
+      "sha256": "b9e737e80680311a952580686140571ee859b40816fbf8d88028fc0d04cdc240"
     },
     "libc/stdlib.qv": {
       "clause_count": 137,
@@ -2582,8 +2607,8 @@
       "sha256": "af8f431aa6d225f112bdd32a1a2bd630d7670a60513dcbc9127182cb02afb461"
     },
     "libc/unistd.qv": {
-      "clause_count": 150,
-      "declaration_count": 31,
+      "clause_count": 155,
+      "declaration_count": 32,
       "declarations": [
         {
           "clauses": 4,
@@ -2953,13 +2978,25 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "gethostname",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "403a9d99859675f5d876b0bdec4a750ca057bb0a638ccb927c05674662204eac"
+      "sha256": "d306864fc24456c3c74ae65be0297c124247832631005e87729fa477765aedf1"
     },
     "libc/win32/win32_handles.qv": {
       "clause_count": 227,

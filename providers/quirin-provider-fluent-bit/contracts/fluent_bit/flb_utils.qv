@@ -121,3 +121,18 @@ contract {
     ensures normal resource_borrowed(nofollow);
     ensures normal resource_return_none();
 };
+
+// `validate_ipv6_brackets` (`src/flb_utils.c:1515-1555`): validates IPv6
+// bracket syntax in the host portion of `p`, returning `0` on valid syntax
+// (writing `*out_bracket` to a borrowed interior pointer into `p` or `NULL`
+// when `out_bracket` is non-NULL, `:1551-1553`) or `-1` on invalid syntax.
+// Borrows both arguments, no custody transfer.
+extern fn validate_ipv6_brackets(p: ptr<const, u8>,
+                                 out_bracket: ptr<mut, ptr<const, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(p);
+    ensures normal resource_borrowed(out_bracket);
+    ensures normal resource_on_return(eq, 0, resource_written(out_bracket));
+    ensures normal resource_return_none();
+};

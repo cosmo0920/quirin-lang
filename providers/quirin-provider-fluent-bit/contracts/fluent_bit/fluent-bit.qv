@@ -1,0 +1,16 @@
+// Contracts for src/fluent-bit.c.
+
+module contract;
+
+// `yaml_write_quoted_string` (`src/fluent-bit.c:1075-1127`): static helper
+// that writes `value` as a double-quoted, escaped YAML string to `stream`
+// using `fputc`, `fputs`, and `fprintf`. Uses `stream` without opening or
+// closing it, reads `value` without retaining it, and allocates/frees nothing.
+extern fn yaml_write_quoted_string(stream: ptr<mut, u8>,
+                                   value: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};

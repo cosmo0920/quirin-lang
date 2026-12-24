@@ -528,3 +528,28 @@ contract {
     requires resource_revision(flexible);
     ensures normal resource_return_none();
 };
+
+// ## Card H6: `<unistd.h>` `gethostname`
+//
+// TRUSTED ASSUMPTION (trust boundary 28), flexible under rule 10j (contract
+// spec C06.2) like every libc declaration. Read from the audited host's
+// `/usr/include/unistd.h:911-912`:
+//
+//   extern int gethostname (char *__name, size_t __len) __THROW __nonnull ((1))
+//       __fortified_attr_access (__write_only__, 1, 2);
+//
+// POSIX `gethostname()`: writes the host name into the caller-supplied buffer
+// `__name` of length `__len` on success (`0`) and leaves it unspecified on
+// error (`-1`). Allocates, frees, retains, and transfers no resource custody;
+// `resource_written` is intentionally omitted (`-1` error or `len == 0`).
+//
+// NOT CLAIMED: NUL-termination on truncation, hostname length, or `errno`.
+
+extern fn gethostname(name: ptr<mut, u8>, len: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};

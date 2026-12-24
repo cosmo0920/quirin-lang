@@ -344,6 +344,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/flb_kv.qv"),
     ),
     (
+        "fluent_bit/flb_lib.qv",
+        include_str!("../contracts/fluent_bit/flb_lib.qv"),
+    ),
+    (
         "fluent_bit/flb_lock.qv",
         include_str!("../contracts/fluent_bit/flb_lock.qv"),
     ),
@@ -548,6 +552,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/flb_zstd.qv"),
     ),
     (
+        "fluent_bit/fluent-bit.qv",
+        include_str!("../contracts/fluent_bit/fluent-bit.qv"),
+    ),
+    (
         "fluent_bit/fstore_storage.qv",
         include_str!("../contracts/fluent_bit/fstore_storage.qv"),
     ),
@@ -570,6 +578,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/http_server/flb_http_server_config_map.qv",
         include_str!("../contracts/fluent_bit/http_server/flb_http_server_config_map.qv"),
+    ),
+    (
+        "fluent_bit/http_server/flb_http_server_http2.qv",
+        include_str!("../contracts/fluent_bit/http_server/flb_http_server_http2.qv"),
     ),
     (
         "fluent_bit/http_upstream_slist.qv",

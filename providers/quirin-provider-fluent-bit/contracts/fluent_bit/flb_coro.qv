@@ -10,3 +10,15 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_return_none();
 };
+
+// `flb_coro_yield` (`include/fluent-bit/flb_coro.h:89-92`, `static FLB_INLINE`):
+// switches coroutine context back to `coro->caller` via `co_switch(coro->caller)`;
+// `ended` is an unused `int` scalar. Does not allocate, free, retain, or transfer
+// custody of `coro` (destruction happens separately via `flb_coro_destroy`).
+extern fn flb_coro_yield(coro: ptr<mut, u8>, ended: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(coro);
+    ensures normal resource_borrowed(ended);
+    ensures normal resource_return_none();
+};

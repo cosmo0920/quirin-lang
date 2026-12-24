@@ -28,3 +28,35 @@ contract {
     ensures normal resource_released(trace, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `trace_chunk_context_destroy` (`src/flb_chunk_trace.c:135-150`, static):
+//   dereferences `ctxt` unconditionally (`ctxt->chunks > 0`). When chunks are
+//   still active, marks `ctxt->to_destroy = 1` and shuts down the pipeline
+//   (deferring `flb_free(ctxt)` to the last `flb_chunk_trace_destroy`);
+//   otherwise stops the internal pipeline, destroys `ctxt->trace_prefix`, and
+//   calls `flb_free(ctxt)`. Ends caller ownership of nonnull `ctxt` on both
+//   arms.
+// - `flb_chunk_trace_context_destroy` (`src/flb_chunk_trace.c:152-161`,
+//   `include/fluent-bit/flb_chunk_trace.h:107`): locks `in->chunk_trace_lock`,
+//   destroys and clears `in->chunk_trace_ctxt` if non-NULL, unlocks; borrows
+//   `input`.
+// - Fail-closed omission: `flb_chunk_trace_context_new`
+//   (`src/flb_chunk_trace.c:402-444`) stores `data` into `pipeline->data` and
+//   forwards it to `flb_output_new` (`:374`, `:203`) for the lifetime of the
+//   spawned trace pipeline, and starts an embedded engine via `flb_start`
+//   (`:231`) invoking output plugin `cb_init`.
+
+extern fn trace_chunk_context_destroy(ctxt: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctxt, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_chunk_trace_context_destroy(input: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(input);
+    ensures normal resource_return_none();
+};

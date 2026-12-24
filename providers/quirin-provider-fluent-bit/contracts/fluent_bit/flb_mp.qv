@@ -366,3 +366,50 @@ contract {
     ensures normal resource_borrowed(mp_pck);
     ensures normal resource_return_none();
 };
+
+// `mp_header_type_init` (`src/flb_mp.c:1646-1662`, static inline): initializes
+// `mh->data`, `mh->entries`, and `mh->offset` from `mp_pck->data` without
+// allocating, freeing, or transferring custody; borrows all arguments.
+extern fn mp_header_type_init(mh: ptr<mut, u8>,
+                              mp_pck: ptr<mut, u8>,
+                              type: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mh);
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_borrowed(type);
+    ensures normal resource_return_none();
+};
+
+// `log_group_scan` (`src/flb_mp.c:820-921`, static): read-only scan of
+// `data[0..bytes]` using a stack `mpack_reader_t`, optionally incrementing
+// `*starts` when `starts != NULL` and group-start markers are encountered;
+// borrows all arguments and returns scalar flags.
+extern fn log_group_scan(data: ptr<const, u8>,
+                         bytes: usize,
+                         starts: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_borrowed(starts);
+    ensures normal resource_return_none();
+};
+
+// `mp_raw_skip` (`src/flb_mp.c:74-470`, static FLB_INLINE): iteratively skips
+// one raw msgpack object in `[*cursor, end)` using a stack depth array,
+// advancing `*cursor = p` on every `0` return and leaving `*cursor` untouched
+// on `-1`; borrows all arguments.
+extern fn mp_raw_skip(cursor: ptr<mut, ptr<const, u8>>,
+                      end: ptr<const, u8>,
+                      max_depth: i32,
+                      minimal: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cursor);
+    ensures normal resource_on_return(eq, 0, resource_written(cursor));
+    ensures normal resource_borrowed(end);
+    ensures normal resource_borrowed(max_depth);
+    ensures normal resource_borrowed(minimal);
+    ensures normal resource_return_none();
+};

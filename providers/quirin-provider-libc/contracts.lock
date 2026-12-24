@@ -798,6 +798,12 @@
       "pinned_at": "2026-12-18T15:21:34Z"
     },
     {
+      "function": "fseek",
+      "module": "libc/stdio.qv",
+      "contract_sha256": "01e9c14a69ab27d201f5a5f53e2601db13a5dd65b3ae125d1ae8a7c1e6cb9ebc",
+      "pinned_at": "2026-12-24T17:39:08Z"
+    },
+    {
       "function": "fstat",
       "module": "libc/sys_stat.qv",
       "contract_sha256": "0d0c4d32e1207cdd00ddb6a264f89cd5c32f1dede617c846667749f9e769ef3e",
@@ -856,6 +862,12 @@
       "module": "libc/process.qv",
       "contract_sha256": "cf9821364f2d652c4e50c3ef628d59a8e5da563c9e8ead7261a5d703dcbf7240",
       "pinned_at": "2026-11-04T16:14:29Z"
+    },
+    {
+      "function": "gethostname",
+      "module": "libc/unistd.qv",
+      "contract_sha256": "8cb274db58262eb84a49f034b2013f5893c21d37d738a720170fc8d0fefed129",
+      "pinned_at": "2026-12-24T17:39:08Z"
     },
     {
       "function": "getpagesize",
@@ -1001,6 +1013,12 @@
       "module": "libc/unistd.qv",
       "contract_sha256": "33a2395d7f06a89738bbde85e1036d4d6788e8c8019b9d72915f2b6020ccf811",
       "pinned_at": "2026-11-29T21:57:50Z"
+    },
+    {
+      "function": "kill",
+      "module": "libc/process.qv",
+      "contract_sha256": "bfff55002fd624e21e46c227e15dfef4416f7042f25fc590603822883f88e43f",
+      "pinned_at": "2026-12-24T17:39:08Z"
     },
     {
       "function": "labs",

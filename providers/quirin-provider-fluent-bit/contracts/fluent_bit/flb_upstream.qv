@@ -122,3 +122,37 @@ contract {
     ensures normal resource_released(u, nonnull);
     ensures normal resource_return_none();
 };
+
+// `upstream_create` (`src/flb_upstream.c:290-412`): static implementation
+// behind `flb_upstream_create` (`:414-419`) and
+// `flb_upstream_create_thread_safe` (`:421-426`). Allocates
+// `struct flb_upstream` with `flb_calloc`, borrows `config`/`host`/`tls`
+// (`flb_upstream_destroy` does not free `u->base.tls` or `u->base.config`),
+// and returns an owned handle or `NULL`.
+extern fn upstream_create(config: ptr<mut, u8>,
+                          host: ptr<const, u8>,
+                          port: i32,
+                          flags: i32,
+                          tls: ptr<mut, u8>,
+                          thread_safe: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(host);
+    ensures normal resource_borrowed(port);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_borrowed(tls);
+    ensures normal resource_borrowed(thread_safe);
+    ensures normal resource_return_owned(nullable);
+};
+
+// `flb_upstream_decrement_busy_connections_count`
+// (`src/flb_upstream.c:1402-1426`): walks `stream->parent_upstream` and
+// decrements `stream->cmt_busy_connections` gauge when present; borrows
+// `stream`, no custody transfer.
+extern fn flb_upstream_decrement_busy_connections_count(stream: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_return_none();
+};

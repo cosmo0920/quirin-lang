@@ -50,3 +50,20 @@ contract {
     ensures normal resource_on_return(eq, 0, resource_written(field));
     ensures normal resource_return_none();
 };
+
+// `flb_log_event_encoder_append_forward_v1_timestamp`
+// (`src/flb_log_event_encoder_primitives.c:515-531`,
+// `include/fluent-bit/flb_log_event_encoder_primitives.h:166-169`): validates
+// `timestamp` via `flb_time_is_valid_eventtime`, encodes its sec/nsec into a
+// stack buffer, and appends an 8-byte msgpack ext via
+// `flb_log_event_encoder_append_ext`; borrows all arguments.
+extern fn flb_log_event_encoder_append_forward_v1_timestamp(context: ptr<mut, u8>,
+                                                            target_field: i32,
+                                                            timestamp: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(target_field);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_return_none();
+};

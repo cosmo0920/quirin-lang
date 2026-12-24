@@ -201,3 +201,83 @@ contract {
     ensures normal resource_on_return(eq, 0, resource_written(output_data_size));
     ensures normal resource_return_none();
 };
+
+// `flb_net_translate_ares_addrinfo` (`src/flb_network.c:835-900`): walks
+// `input->nodes` (borrowing `input`, never freeing or storing it) and
+// allocates a linked list of `struct addrinfo` nodes via `flb_calloc`/
+// `flb_malloc`; on failure frees `output` and returns `NULL` (or returns
+// `NULL` when `input == NULL` or empty). Owned, nullable.
+extern fn flb_net_translate_ares_addrinfo(input: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(input);
+    ensures normal resource_return_owned(nullable);
+};
+
+// `flb_net_socket_create` (`src/flb_network.c:416-432`,
+// `include/fluent-bit/flb_network.h:159`): Linux definition (`flb_sockfd_t`
+// is `int`, `FLB_INVALID_SOCKET` is `-1`, `flb_socket_close` is `close`).
+// Creates a `SOCK_STREAM` socket via `socket(family, SOCK_STREAM, 0)`,
+// optionally calls `flb_net_socket_nonblocking(fd)` (borrowing `fd`), and
+// returns the owned descriptor or `-1`.
+extern fn flb_net_socket_create(family: i32,
+                                nonblock: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(family);
+    ensures normal resource_borrowed(nonblock);
+    ensures normal resource_return_owned(sentinel);
+    ensures normal resource_return_kind(descriptor);
+};
+
+// `net_address_port` (`src/flb_network.c:2130-2145`): reads
+// `address->ss_family` and `sin_port`/`sin6_port` and returns `ntohs(port)`;
+// borrows `address`, no custody transfer.
+extern fn net_address_port(address: ptr<mut, u8>) -> u16
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(address);
+    ensures normal resource_return_none();
+};
+
+// `net_address_unix_socket_peer_pid_raw` (`src/flb_network.c:2148-2194`,
+// under `FLB_HAVE_UNIX_SOCKET`): reads `address->ss_family`, queries
+// `getsockopt(fd, SOL_SOCKET, SO_PEERCRED, ...)` on Linux, formats peer PID
+// into `output_buffer`, and writes `*output_data_size` on every `return 0`
+// path (`:2181-2186`, `:2188-2190`). Borrows all arguments, returns `0` or
+// `-1`.
+extern fn net_address_unix_socket_peer_pid_raw(fd: i32,
+                                               address: ptr<mut, u8>,
+                                               output_buffer: ptr<mut, u8>,
+                                               output_buffer_size: i32,
+                                               output_data_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(address);
+    ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_borrowed(output_buffer_size);
+    ensures normal resource_borrowed(output_data_size);
+    ensures normal resource_on_return(eq, 0, resource_written(output_data_size));
+    ensures normal resource_return_none();
+};
+
+// `net_address_ip_raw` (`src/flb_network.c:2258-2322`): copies raw IP bytes
+// (or UNIX peer PID via `net_address_unix_socket_peer_pid_raw`) into
+// `output_buffer`, and writes `*output_data_size` when non-NULL on every
+// `return 0` path (`:2317-2319`). Borrows all arguments, returns `0` or `-1`.
+extern fn net_address_ip_raw(fd: i32,
+                             address: ptr<mut, u8>,
+                             output_buffer: ptr<mut, u8>,
+                             output_buffer_size: i32,
+                             output_data_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(address);
+    ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_borrowed(output_buffer_size);
+    ensures normal resource_borrowed(output_data_size);
+    ensures normal resource_on_return(eq, 0, resource_written(output_data_size));
+    ensures normal resource_return_none();
+};

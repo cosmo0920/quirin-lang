@@ -35,3 +35,15 @@ contract {
     ensures normal resource_borrowed(context);
     ensures normal resource_return_borrowed_from(context, nullable);
 };
+
+// `flb_decompression_context_adjust_buffer` (`src/flb_compression.c:52-69`,
+// static, audited against da48bebbd878116853252914d9766491449e770f): when
+// `context != NULL` and the read offset reaches half the buffer size, compacts
+// `context->input_buffer` in place via `memmove` and resets
+// `context->read_buffer`. Borrows `context`.
+extern fn flb_decompression_context_adjust_buffer(context: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};

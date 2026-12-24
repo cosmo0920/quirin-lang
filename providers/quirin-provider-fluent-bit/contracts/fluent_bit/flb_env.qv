@@ -16,3 +16,43 @@ contract {
     ensures normal resource_borrowed(key);
     ensures normal resource_return_borrowed_from(env, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card H1):
+// - `flb_env_create` (`src/flb_env.c:77-101`, `include/fluent-bit/flb_env.h:50`):
+//   allocates `env` (`flb_malloc`, `:82`) and `env->ht`
+//   (`flb_hash_table_create`, `:89`), freeing `env` and returning `NULL` on
+//   failure (`:83-93`). Returns a fresh heap-owned `struct flb_env *`
+//   (released by `flb_env_destroy`) or `NULL`.
+// - `flb_env_set_extended` (`src/flb_env.c:146-241`,
+//   `include/fluent-bit/flb_env.h:53-54`): copies `key` (`flb_strndup` in
+//   `flb_hash_table_add` at `src/flb_hash_table.c:470`, `flb_sds_create` at
+//   `:221`) and frees none of its parameters. However, when `vlen == 0`
+//   (non-NULL empty string `""` passed in `uri`, or in `val` when `uri == NULL`),
+//   `flb_hash_table_add(env->ht, key, klen, (void *) value, 0)` (`:210`) enters
+//   `entry_set_value`'s reference branch (`src/flb_hash_table.c:390-394`),
+//   storing `entry->val = (void *) value; entry->val_size = -1;` without
+//   copying. Therefore `val` and `uri` are retained by `env` (unguarded C04.14
+//   over-approximation because the branch depends on string length `vlen == 0`).
+
+extern fn flb_env_create() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_env_set_extended(env: ptr<mut, u8>,
+                               key: ptr<const, u8>,
+                               val: ptr<const, u8>,
+                               uri: ptr<const, u8>,
+                               refresh_interval: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(env);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_retained_by(val, env);
+    ensures normal resource_borrowed(uri);
+    ensures normal resource_retained_by(uri, env);
+    ensures normal resource_borrowed(refresh_interval);
+    ensures normal resource_return_none();
+};

@@ -25,3 +25,42 @@ contract {
     ensures normal resource_borrowed(field);
     ensures normal resource_return_borrowed_from(field, nullable);
 };
+
+// `flb_log_event_encoder_dynamic_field_scope_enter`
+// (`src/flb_log_event_encoder_dynamic_field.c:37-77`,
+// `include/fluent-bit/flb_log_event_encoder_dynamic_field.h:55-57`): validates
+// `type`, appends to any active scope, allocates a scope node owned by
+// `field->scopes`, and initializes its map/array header; borrows `field` and
+// `type`.
+extern fn flb_log_event_encoder_dynamic_field_scope_enter(field: ptr<mut, u8>,
+                                                          type: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(field);
+    ensures normal resource_borrowed(type);
+    ensures normal resource_return_none();
+};
+
+// `flb_log_event_encoder_dynamic_field_flush_scopes`
+// (`src/flb_log_event_encoder_dynamic_field.c:197-218`, static): repeatedly
+// leaves and frees all scopes owned by `field->scopes` without freeing
+// `field`; borrows `field` and `commit`.
+extern fn flb_log_event_encoder_dynamic_field_flush_scopes(field: ptr<mut, u8>,
+                                                           commit: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(field);
+    ensures normal resource_borrowed(commit);
+    ensures normal resource_return_none();
+};
+
+// `flb_log_event_encoder_dynamic_field_append`
+// (`src/flb_log_event_encoder_dynamic_field.c:176-194`,
+// `include/fluent-bit/flb_log_event_encoder_dynamic_field.h:82-83`): increments
+// the active scope's entry count when a scope is open; borrows `field`.
+extern fn flb_log_event_encoder_dynamic_field_append(field: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(field);
+    ensures normal resource_return_none();
+};

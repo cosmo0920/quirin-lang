@@ -410,3 +410,31 @@ contract {
     ensures normal resource_borrowed(stream);
     ensures normal resource_return_none();
 };
+
+// ## Card H6: `<stdio.h>` `fseek`
+//
+// TRUSTED ASSUMPTION (trust boundary 28), flexible under rule 10j (contract
+// spec C06.2) like every libc declaration. Read from the audited host's
+// `/usr/include/stdio.h:773-774`:
+//
+//   extern int fseek (FILE *__stream, long int __off, int __whence)
+//     __nonnull ((1));
+//
+// C11 7.21.9.2 `fseek()`: repositions the file position indicator of
+// `__stream` by `__off` (`long int`, `i64` on LP64 x86_64-pc-linux-gnu) from
+// `__whence`. The stream is USED, neither opened nor closed (a `stream`-kind
+// handle from `fopen` handed to `fseek` after `fclose` remains a
+// `use_after_release` candidate). Allocates, frees, retains, and transfers no
+// resource custody; the `int` status result is plain scalar data.
+//
+// NOT CLAIMED: stream seekability, EOF/error indicators, or `errno`.
+
+extern fn fseek(stream: ptr<mut, u8>, off: i64, whence: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_borrowed(off);
+    ensures normal resource_borrowed(whence);
+    ensures normal resource_return_none();
+};

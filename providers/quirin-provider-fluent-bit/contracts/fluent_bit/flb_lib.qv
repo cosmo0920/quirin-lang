@@ -1,0 +1,22 @@
+// Contracts for src/flb_lib.c.
+
+module contract;
+
+// `flb_config_map_property_check` (`src/flb_lib.c:423-439`, static inline,
+// audited against da48bebbd878116853252914d9766491449e770f): creates a
+// temporary `flb_kv` copying `key` and `val`, calls
+// `flb_config_map_properties_check(plugin_name, &properties, config_map)`,
+// destroys the temporary `kv` via `flb_kv_item_destroy`, and returns a scalar
+// status. Borrows all four arguments.
+extern fn flb_config_map_property_check(plugin_name: ptr<mut, u8>,
+                                        config_map: ptr<mut, u8>,
+                                        key: ptr<mut, u8>,
+                                        val: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(plugin_name);
+    ensures normal resource_borrowed(config_map);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
