@@ -14093,22 +14093,14 @@
     {
       "function": "flb_otel_utils_json_payload_get_wrapped_value",
       "module": "fluent_bit/opentelemetry/otel_json_log_ext.qv",
-      "contract_sha256": "f8cceef390d94ffe98963e1228cc55c3823f678af85645c220ee0dc1aaf33d26",
-      "pinned_at": "2026-12-22T08:34:51Z",
+      "contract_sha256": "6dcb87aeb1db6f2bf5957ea2326048220ce9c933098d1e43ed79047b519a9bf9",
+      "pinned_at": "2026-12-24T09:39:31Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
-              "revision": "26af7778b95dcdd148e4abe7afdddc94a7a2dcd7"
-            },
-            {
-              "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
-            },
-            {
-              "kind": "git",
-              "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
             }
           ],
           "sites": [
@@ -23892,6 +23884,35 @@
               "kind": "definition",
               "declaration_sha256": "4643217ddca3dd7ac672750eab57c35ccade5d61a6f13e3df6cd0ce9cb3aec65",
               "body_sha256": "2cd2c0294ef64ceac36c4ae3b03ad85936901417e3a77ed74bb5ad22c7c4679c"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "mk_utils_worker_spawn",
+      "module": "fluent_bit/engine_sched_router.qv",
+      "contract_sha256": "a1669e395af7291168a17dc4c91125531f7edffd875692659050dcd1a0287f73",
+      "pinned_at": "2026-12-24T09:36:23Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/monkey/include/monkey/mk_core/mk_utils.h",
+              "kind": "declaration",
+              "declaration_sha256": "b4006690eae4bb554d8aa58bd1f6955eb6d8d2f54506b2e6437b18fbe3d6d25c"
+            },
+            {
+              "path": "lib/monkey/mk_core/mk_utils.c",
+              "kind": "definition",
+              "declaration_sha256": "b4006690eae4bb554d8aa58bd1f6955eb6d8d2f54506b2e6437b18fbe3d6d25c",
+              "body_sha256": "71f983f9ff362ba98a44d57e9abc324bd6bdf4d151e9aa784aeeb42cc7cdbd4a"
             }
           ]
         }

@@ -121,7 +121,9 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(wrapper);
     ensures normal resource_borrowed(value);
+    ensures normal resource_on_return(eq, 0, resource_written(value));
     ensures normal resource_borrowed(out_type);
+    ensures normal resource_on_return(eq, 0, resource_written(out_type));
     ensures normal resource_out_derived(value, wrapper, nullable);
     ensures normal resource_return_none();
 };

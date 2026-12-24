@@ -368,6 +368,7 @@ fn drop_loop_written_statuses(
     state.guarded_init.retain(|(key, _), _| {
         crate::status_witness::survives_loop_entry(assigned.contains(&key.base_id))
     });
+    state.known_bool.retain(|id, _| !assigned.contains(id));
     for id in &assigned {
         let member_prefix = format!("member:{id}.");
         state
@@ -440,6 +441,9 @@ struct State {
     /// Automatic variables definitely initialized whenever a pure guard
     /// predicate (`x` or `p->f`) holds with the recorded truth value.
     guarded_init: BTreeMap<(GuardKey, bool), BTreeSet<String>>,
+    /// Non-address-taken automatic scalar flags whose exact truth value is known
+    /// along the current path (e.g. `drop = FLB_FALSE` / `drop = FLB_TRUE`).
+    known_bool: BTreeMap<String, bool>,
     /// Decidable linear-difference index refinements per automatic scalar local
     /// (`qcore_core::array_refinement::IndexRefinement`).
     refinements: BTreeMap<String, IndexRefinement>,
@@ -451,7 +455,6 @@ impl State {
         if self.returned {
             *self = other;
         } else if !other.returned {
-            self.missing.extend(other.missing);
             let mut next_statuses = BTreeMap::new();
             for (id, left) in &self.statuses {
                 let Some(right) = other.statuses.get(id) else {
@@ -480,6 +483,75 @@ impl State {
                 }
             }
             self.statuses = next_statuses;
+            // Propagate boolean-flag guarded initialization across branches:
+            // if one branch has `flag == false` (so `flag == true` is impossible
+            // there) and the other has `flag == true` (or already guards vars on
+            // `flag == true`), then after the join `flag == true` guarantees
+            // those vars are initialized.
+            let mut flag_candidates: BTreeSet<String> = self.known_bool.keys().cloned().collect();
+            flag_candidates.extend(other.known_bool.keys().cloned());
+            let mut extra_guarded: BTreeMap<(GuardKey, bool), BTreeSet<String>> = BTreeMap::new();
+            for flag in flag_candidates {
+                let key = GuardKey {
+                    base_id: flag.clone(),
+                    fields: Vec::new(),
+                    through_pointer: false,
+                };
+                for truth in [true, false] {
+                    let s_val = self.known_bool.get(&flag).copied();
+                    let o_val = other.known_bool.get(&flag).copied();
+                    let s_inited: Option<BTreeSet<String>> = if s_val == Some(!truth) {
+                        None // unreachable when flag == truth
+                    } else if s_val == Some(truth) {
+                        Some(
+                            other
+                                .missing
+                                .keys()
+                                .filter(|v| !self.missing.contains_key(*v))
+                                .cloned()
+                                .collect(),
+                        )
+                    } else {
+                        self.guarded_init.get(&(key.clone(), truth)).cloned()
+                    };
+                    let o_inited: Option<BTreeSet<String>> = if o_val == Some(!truth) {
+                        None // unreachable when flag == truth
+                    } else if o_val == Some(truth) {
+                        Some(
+                            self.missing
+                                .keys()
+                                .filter(|v| !other.missing.contains_key(*v))
+                                .cloned()
+                                .collect(),
+                        )
+                    } else {
+                        other.guarded_init.get(&(key.clone(), truth)).cloned()
+                    };
+                    let combined = match (s_inited, o_inited) {
+                        (Some(mut a), Some(b)) => {
+                            // A var is guaranteed on `flag == truth` if in branch A
+                            // it is in `a` (or not missing in A) AND in branch B it
+                            // is in `b` (or not missing in B).
+                            a.retain(|v| b.contains(v) || !other.missing.contains_key(v));
+                            for v in b {
+                                if !self.missing.contains_key(&v) {
+                                    a.insert(v);
+                                }
+                            }
+                            a
+                        }
+                        (Some(a), None) => a,
+                        (None, Some(b)) => b,
+                        (None, None) => BTreeSet::new(),
+                    };
+                    if !combined.is_empty() {
+                        extra_guarded
+                            .entry((key.clone(), truth))
+                            .or_default()
+                            .extend(combined);
+                    }
+                }
+            }
             self.guarded_init.retain(|key, vars| {
                 let Some(other_vars) = other.guarded_init.get(key) else {
                     return false;
@@ -487,6 +559,12 @@ impl State {
                 vars.retain(|id| other_vars.contains(id));
                 !vars.is_empty()
             });
+            for (k, vars) in extra_guarded {
+                self.guarded_init.entry(k).or_default().extend(vars);
+            }
+            self.known_bool
+                .retain(|id, val| other.known_bool.get(id) == Some(val));
+            self.missing.extend(other.missing);
             let mut merged_refs = BTreeMap::new();
             for (id, r) in &self.refinements {
                 if let Some(or) = other.refinements.get(id) {
@@ -511,6 +589,7 @@ impl State {
     fn invalidate_guard_base(&mut self, base_id: &str) {
         self.guarded_init
             .retain(|(key, _), _| key.base_id != base_id);
+        self.known_bool.remove(base_id);
     }
 
     fn invalidate_pointer_guards(&mut self, base_id: &str) {
@@ -812,6 +891,11 @@ impl Review<'_> {
                 for child in children {
                     self.walk(child, state);
                     self.save_status(id, status_operand(child), state);
+                    if self.witnesses.contains(id)
+                        && let Some(val) = signed_int_literal(child)
+                    {
+                        state.known_bool.insert(id.to_owned(), val != 0);
+                    }
                     if let Some(mut r) = self.index_refinement(child, state) {
                         if self.unsigned_locals.contains(id) && r.lo.is_none() {
                             r = r.narrow_ge(0);
@@ -848,6 +932,11 @@ impl Review<'_> {
                         .refinements
                         .retain(|k, _| !k.starts_with(&member_prefix));
                     self.save_status(id, status_operand(right), state);
+                    if self.witnesses.contains(id)
+                        && let Some(val) = signed_int_literal(right)
+                    {
+                        state.known_bool.insert(id.to_owned(), val != 0);
+                    }
                     if let Some(mut r) = rhs_ref {
                         if self.unsigned_locals.contains(id) && r.lo.is_none() {
                             r = r.narrow_ge(0);

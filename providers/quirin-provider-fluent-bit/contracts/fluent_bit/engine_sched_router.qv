@@ -144,3 +144,18 @@ contract {
     ensures normal resource_on_return(ne, -1, resource_written(notification));
     ensures normal resource_return_none();
 };
+
+// `mk_utils_worker_spawn` (`lib/monkey/mk_core/mk_utils.c:297-326`): spawns a
+// joinable worker thread via `pthread_create(tid, ...)`, returning `0` after
+// populating `*tid` or `-1` on error.
+extern fn mk_utils_worker_spawn(func: ptr<mut, u8>,
+                                arg: ptr<mut, u8>,
+                                tid: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(func);
+    ensures normal resource_borrowed(arg);
+    ensures normal resource_borrowed(tid);
+    ensures normal resource_on_return(ne, -1, resource_written(tid));
+    ensures normal resource_return_none();
+};
