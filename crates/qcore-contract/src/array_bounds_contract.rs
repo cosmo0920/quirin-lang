@@ -107,6 +107,12 @@ pub enum ArrayBoundsClause {
         len_param: String,
         len_index: usize,
     },
+    /// `quant #bounds ret_ptr_within #BASE;` (non-NULL return pointer lies within
+    /// `[#BASE, #BASE + strlen(#BASE)]`, e.g. `strptime` / `flb_strptime`)
+    RetPtrWithin {
+        base_param: String,
+        base_index: usize,
+    },
 }
 
 /// Validated array-bounds refinement contract for one `extern fn`.
@@ -195,6 +201,19 @@ impl ArrayBoundsContractTable {
                     len_index,
                     ..
                 } => Some((*out_index, *len_index)),
+                _ => None,
+            })
+    }
+
+    /// Return `base_param_index` when `function` declares `ret_ptr_within #BASE`.
+    #[must_use]
+    pub fn ret_ptr_within_param_of(&self, function: &str) -> Option<usize> {
+        self.functions
+            .get(function)?
+            .clauses
+            .iter()
+            .find_map(|c| match c {
+                ArrayBoundsClause::RetPtrWithin { base_index, .. } => Some(*base_index),
                 _ => None,
             })
     }
@@ -632,8 +651,19 @@ fn parse_bounds_clause(
         });
     }
 
+    if let Some(arg) = rest
+        .strip_prefix("ret_ptr_within")
+        .filter(|r| r.starts_with(char::is_whitespace))
+    {
+        let base_param = strip_hash_ident(arg)?;
+        return Ok(ArrayBoundsClause::RetPtrWithin {
+            base_param: base_param.to_owned(),
+            base_index: param_index(base_param)?,
+        });
+    }
+
     Err(format!(
-        "unknown `quant #bounds` form `{raw}` (expected `extent`, `capacity`, `initialized`, `ret_range`, `ret_le`, `ret_lt`, `out_le`, `realloc_extent`, or `slice_of`)"
+        "unknown `quant #bounds` form `{raw}` (expected `extent`, `capacity`, `initialized`, `ret_range`, `ret_le`, `ret_lt`, `ret_signed_le`, `out_le`, `realloc_extent`, `slice_of`, or `ret_ptr_within`)"
     ))
 }
 

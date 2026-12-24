@@ -29,3 +29,5 @@ import QCore.ArrayRefinement
 #print axioms QCore.ArrayRefinement.short_circuit_or_sound
 #print axioms QCore.ArrayRefinement.nul_terminated_scan_in_bounds
 #print axioms QCore.ArrayRefinement.bounded_loop_inc_sound
+#print axioms QCore.ArrayRefinement.ternary_narrow_sound
+#print axioms QCore.ArrayRefinement.ptr_within_remaining_nonneg

@@ -335,4 +335,26 @@ theorem bounded_loop_inc_sound (preLo preHi maxIters maxPerIter k delta v : Int)
     Int.mul_le_mul_of_nonneg_right hk.2 hstep
   constructor <;> simp <;> omega
 
+/-- Ternary branch narrowing: evaluating `cond ? a : b` by narrowing the `then`
+branch with `cond = true` (`rThen`) and the `else` branch with `cond = false`
+(`rElse`) and joining the results soundly over-approximates both outcomes. -/
+theorem ternary_narrow_sound (cond : Bool) (rThen rElse : IndexRefinement) (a b : Int)
+    (hThen : cond = true → satisfies rThen a)
+    (hElse : cond = false → satisfies rElse b) :
+    satisfies (joinRef rThen rElse) (if cond then a else b) := by
+  cases cond with
+  | true =>
+      simpa using join_sound_left rThen rElse a (hThen rfl)
+  | false =>
+      simpa using join_sound_right rThen rElse b (hElse rfl)
+
+/-- Pointer-within-string remaining length (`ret_ptr_within #BASE`): if a
+non-NULL pointer `p` lies within `[base, base + strLen]`, then the remaining
+length `strLen - (p - base)` lies in `[0, strLen]`. -/
+theorem ptr_within_remaining_nonneg (strLen offset : Int)
+    (hoff_lo : 0 ≤ offset)
+    (hoff_hi : offset ≤ strLen) :
+    satisfies { lo := some 0, hi := some strLen } (strLen - offset) := by
+  constructor <;> simp <;> omega
+
 end QCore.ArrayRefinement

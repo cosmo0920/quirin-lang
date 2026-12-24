@@ -86,6 +86,7 @@ pub struct ArrayBoundsReport {
 }
 
 type StaticHelperMap = BTreeMap<String, (Vec<String>, Vec<Token>)>;
+type StaticCallArgsCollector = Rc<std::cell::RefCell<BTreeMap<String, Vec<IndexRefinement>>>>;
 
 #[derive(Clone, Debug, Default)]
 struct FlowState {
@@ -101,6 +102,15 @@ struct FlowState {
     arrays: BTreeMap<String, ArrayDecl>,
     /// Byte arrays provably containing a NUL terminator within `[0, extent - 1]`.
     nul_terminated: BTreeSet<String>,
+    /// Pointers guaranteed to lie within `[base, base + strlen(base)]` when non-NULL
+    /// (from `quant #bounds ret_ptr_within #BASE`, e.g. `flb_strptime`).
+    ptr_within: BTreeMap<String, String>,
+    /// Pointers proved non-NULL on the current control-flow path.
+    non_null_ptrs: BTreeSet<String>,
+    /// Simple pointer aliases (`time_ptr = buf`).
+    ptr_alias: BTreeMap<String, String>,
+    /// Variables holding `strlen(base)` (`base -> len_var`).
+    str_len_of: BTreeMap<String, String>,
     /// Intra-unit `static` helper functions whose every `return` yields a constant
     /// integer within `[lo, hi]`.
     static_ret_ranges: Rc<BTreeMap<String, (i128, i128)>>,
@@ -110,6 +120,9 @@ struct FlowState {
     /// In-unit `struct`/`typedef struct` scalar field base types:
     /// `(struct_or_typedef_name, field_name) -> IndexRefinement`.
     struct_field_types: Rc<BTreeMap<(String, String), IndexRefinement>>,
+    /// Optional collector populated during pass 1 to record joined argument
+    /// refinements at every direct call to an intra-unit `static` function.
+    static_call_args: Option<StaticCallArgsCollector>,
 }
 
 impl FlowState {
@@ -128,6 +141,14 @@ impl FlowState {
         }
         self.nul_terminated
             .retain(|k| other.nul_terminated.contains(k));
+        self.ptr_within
+            .retain(|k, v| other.ptr_within.get(k) == Some(v));
+        self.non_null_ptrs
+            .retain(|k| other.non_null_ptrs.contains(k));
+        self.ptr_alias
+            .retain(|k, v| other.ptr_alias.get(k) == Some(v));
+        self.str_len_of
+            .retain(|k, v| other.str_len_of.get(k) == Some(v));
     }
 
     fn reset_var(&mut self, name: &str) {
@@ -624,6 +645,18 @@ fn extract_integer_defines(source: &str) -> BTreeMap<String, i128> {
             out.insert(name.to_owned(), v);
         }
     }
+    // Standard immutable cryptographic digest-length macros (FIPS 180-4 / RFC 1321)
+    // as fallbacks when system headers are not expanded under `--source-dir`.
+    for &(name, val) in &[
+        ("MD5_DIGEST_LENGTH", 16i128),
+        ("SHA_DIGEST_LENGTH", 20),
+        ("SHA224_DIGEST_LENGTH", 28),
+        ("SHA256_DIGEST_LENGTH", 32),
+        ("SHA384_DIGEST_LENGTH", 48),
+        ("SHA512_DIGEST_LENGTH", 64),
+    ] {
+        out.entry(name.to_owned()).or_insert(val);
+    }
     out
 }
 
@@ -1068,8 +1101,13 @@ fn eval_index_expr(
             && q + 1 < c
             && c + 1 < slice.len()
         {
-            let a = eval_index_expr(&slice[q + 1..c], state, defines, contracts);
-            let b = eval_index_expr(&slice[c + 1..], state, defines, contracts);
+            let cond = &slice[..q];
+            let mut then_state = state.clone();
+            narrow_state_by_condition(cond, true, &mut then_state, defines, contracts);
+            let mut else_state = state.clone();
+            narrow_state_by_condition(cond, false, &mut else_state, defines, contracts);
+            let a = eval_index_expr(&slice[q + 1..c], &then_state, defines, contracts);
+            let b = eval_index_expr(&slice[c + 1..], &else_state, defines, contracts);
             return a.join(&b);
         }
     }
@@ -1101,6 +1139,49 @@ fn eval_index_expr(
                         .get(idx.saturating_sub(1))
                         .is_none_or(|t| t.text != "-") =>
                 {
+                    // `len_var - (p - base)` where `p` is non-NULL within `base` and
+                    // `len_var == strlen(base)` -> provably `>= 0` (Lean `ptr_within_remaining_nonneg`).
+                    let lhs_toks = &slice[..idx];
+                    let mut rhs_toks = &slice[idx + 1..];
+                    while rhs_toks.len() >= 2
+                        && rhs_toks[0].text == "("
+                        && matching(rhs_toks, 0, "(", ")") == Some(rhs_toks.len() - 1)
+                    {
+                        rhs_toks = &rhs_toks[1..rhs_toks.len() - 1];
+                    }
+                    if lhs_toks.len() == 1
+                        && is_ident(&lhs_toks[0].text)
+                        && rhs_toks.len() == 3
+                        && is_ident(&rhs_toks[0].text)
+                        && rhs_toks[1].text == "-"
+                        && is_ident(&rhs_toks[2].text)
+                    {
+                        let len_var = &lhs_toks[0].text;
+                        let p_var = &rhs_toks[0].text;
+                        let base_var = &rhs_toks[2].text;
+                        let base_resolved = state
+                            .ptr_alias
+                            .get(base_var)
+                            .map_or(base_var.as_str(), String::as_str);
+                        let p_within_base = state.non_null_ptrs.contains(p_var)
+                            && state.ptr_within.get(p_var).is_some_and(|b| {
+                                b == base_var
+                                    || b == base_resolved
+                                    || state
+                                        .ptr_alias
+                                        .get(b)
+                                        .is_some_and(|ab| ab == base_var || ab == base_resolved)
+                            });
+                        let len_matches_base =
+                            state.str_len_of.get(base_var).is_some_and(|l| l == len_var)
+                                || state
+                                    .str_len_of
+                                    .get(base_resolved)
+                                    .is_some_and(|l| l == len_var);
+                        if p_within_base && len_matches_base {
+                            return IndexRefinement::non_negative();
+                        }
+                    }
                     if let Some(k) = eval_const_expr(&slice[idx + 1..], defines) {
                         let lhs = eval_index_expr(&slice[..idx], state, defines, contracts);
                         return lhs.add_const(-k);
@@ -1264,6 +1345,16 @@ fn narrow_state_by_condition(
         }
     }
 
+    // Bare pointer truthiness (`if (p)` / `if (!p)`).
+    if slice.len() == 1 && is_ident(&slice[0].text) && truth {
+        state.non_null_ptrs.insert(slice[0].text.clone());
+        return;
+    }
+    if slice.len() == 2 && slice[0].text == "!" && is_ident(&slice[1].text) && !truth {
+        state.non_null_ptrs.insert(slice[1].text.clone());
+        return;
+    }
+
     // Single comparison `var <op> bound` (or `bound <op> var`).
     let mut depth = 0usize;
     for i in 0..slice.len() {
@@ -1300,6 +1391,13 @@ fn narrow_state_by_condition(
                 }
             };
             if let Some(lhs_key) = extract_path_key(lhs) {
+                if eff_op == "!="
+                    && lhs.len() == 1
+                    && rhs.len() == 1
+                    && matches!(rhs[0].text.as_str(), "NULL" | "0")
+                {
+                    state.non_null_ptrs.insert(lhs[0].text.clone());
+                }
                 let rhs_ref = eval_index_expr(rhs, state, defines, contracts);
                 let rhs_is_size_t = is_unsigned_size_expr(rhs, &state.arrays, defines);
                 let entry = state
@@ -2073,6 +2171,36 @@ fn analyze_simple_stmt(
     // 2. Check all subscripts in the statement under the current state.
     check_subscripts_in_expr(stmt, unit_path, function, state, defines, contracts, report);
 
+    // 2a. During pass 1, record joined argument refinements for direct calls to
+    //     intra-unit `static` functions.
+    if let Some(ref collector) = state.static_call_args {
+        for idx in 0..stmt.len().saturating_sub(2) {
+            if is_ident(&stmt[idx].text)
+                && stmt[idx + 1].text == "("
+                && let Some(close) = matching(stmt, idx + 1, "(", ")")
+                && state.static_helpers.contains_key(&stmt[idx].text)
+            {
+                let args = split_call_args(&stmt[idx + 2..close]);
+                let arg_refs: Vec<IndexRefinement> = args
+                    .iter()
+                    .map(|a| eval_index_expr(a, state, defines, contracts))
+                    .collect();
+                let mut map = collector.borrow_mut();
+                match map.get_mut(&stmt[idx].text) {
+                    Some(existing) if existing.len() == arg_refs.len() => {
+                        for (e, a) in existing.iter_mut().zip(arg_refs.iter()) {
+                            *e = e.join(a);
+                        }
+                    }
+                    None => {
+                        map.insert(stmt[idx].text.clone(), arg_refs);
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+
     // 2b. Apply `quant #bounds out_le #OUT, #LEN;` contracts on direct calls
     //     (e.g. `flb_base64_encode(tmp, sizeof(tmp) - 1, &olen, ...)` -> `olen in [0, sizeof(tmp)-1]`).
     for idx in 0..stmt.len().saturating_sub(2) {
@@ -2147,6 +2275,37 @@ fn analyze_simple_stmt(
                     state.var_struct_types.insert(prev.to_owned(), st);
                 }
                 let rhs = &stmt[eq + 1..];
+                state.ptr_within.remove(prev);
+                state.non_null_ptrs.remove(prev);
+                state.ptr_alias.remove(prev);
+                state.str_len_of.retain(|k, v| k != prev && v != prev);
+                if rhs.len() == 1 && is_ident(&rhs[0].text) {
+                    state.ptr_alias.insert(prev.to_owned(), rhs[0].text.clone());
+                } else if rhs.len() >= 3
+                    && is_ident(&rhs[0].text)
+                    && rhs[1].text == "("
+                    && matching(rhs, 1, "(", ")") == Some(rhs.len() - 1)
+                {
+                    let callee = rhs[0].text.as_str();
+                    let args = split_call_args(&rhs[2..rhs.len() - 1]);
+                    if callee == "strlen"
+                        && args.len() == 1
+                        && args[0].len() == 1
+                        && is_ident(&args[0][0].text)
+                    {
+                        state
+                            .str_len_of
+                            .insert(args[0][0].text.clone(), prev.to_owned());
+                    } else if let Some(base_idx) = contracts.ret_ptr_within_param_of(callee)
+                        && let Some(base_arg) = args.get(base_idx)
+                        && base_arg.len() == 1
+                        && is_ident(&base_arg[0].text)
+                    {
+                        state
+                            .ptr_within
+                            .insert(prev.to_owned(), base_arg[0].text.clone());
+                    }
+                }
                 let mut val = eval_index_expr(rhs, state, defines, contracts);
                 if let Some(base) = state.base_types.get(prev)
                     && base.lo == Some(0)
@@ -2563,6 +2722,7 @@ fn walk_block(
                     let body_end = find_stmt_end(tokens, body_start);
                     let body_slice = &tokens[body_start..body_end];
                     let mut loop_state = state.clone();
+                    update_nul_termination_from_stmt(cond, &mut loop_state, defines, contracts);
                     narrow_state_by_condition(cond, true, &mut loop_state, defines, contracts);
                     walk_stmt_or_block(
                         body_slice,
@@ -2872,6 +3032,21 @@ fn const_return_range_of_body(
     min_v.zip(max_v)
 }
 
+/// True when `func_name` is referenced in `tokens` outside a direct call
+/// `func_name(...)` or its own definition header (e.g. taken as a function pointer).
+fn is_function_address_taken(tokens: &[Token], func_name: &str) -> bool {
+    for (idx, tok) in tokens.iter().enumerate() {
+        if tok.text != func_name {
+            continue;
+        }
+        if tokens.get(idx + 1).is_some_and(|t| t.text == "(") {
+            continue;
+        }
+        return true;
+    }
+    false
+}
+
 /// Analyze one or more C translation units `(unit_path, source)` for fixed-size
 /// array boundary conditions under `c.array.refinement.v1`.
 #[must_use]
@@ -2904,50 +3079,38 @@ pub fn analyze_c_units_array_bounds_with_contracts(
         let static_helpers = Rc::new(collect_static_helpers(&tokens));
         let struct_field_types = Rc::new(collect_struct_field_types(&tokens));
 
-        // Collect file-scope static/global fixed-size arrays (`static char buf[64];`).
+        // Collect top-level functions and file-scope fixed-size arrays once.
+        struct UnitFunction<'a> {
+            name: String,
+            params: &'a [Token],
+            body: &'a [Token],
+            visible_arrays: BTreeMap<String, ArrayDecl>,
+        }
         let mut file_arrays: BTreeMap<String, ArrayDecl> = BTreeMap::new();
+        let mut unit_funcs: Vec<UnitFunction<'_>> = Vec::new();
         let mut idx = 0usize;
         while idx < tokens.len() {
-            // Top-level function definition: `NAME ( params ) { body }`.
             if is_ident(&tokens[idx].text)
                 && tokens.get(idx + 1).is_some_and(|t| t.text == "(")
                 && let Some(close_paren) = matching(&tokens, idx + 1, "(", ")")
                 && tokens.get(close_paren + 1).is_some_and(|t| t.text == "{")
                 && let Some(close_brace) = matching(&tokens, close_paren + 1, "{", "}")
             {
-                let func_name = tokens[idx].text.clone();
-                let param_tokens = &tokens[idx + 2..close_paren];
-                let body = &tokens[close_paren + 2..close_brace];
-                let mut state = FlowState {
-                    arrays: file_arrays.clone(),
-                    static_ret_ranges: Rc::clone(&static_ret_ranges),
-                    static_helpers: Rc::clone(&static_helpers),
-                    struct_field_types: Rc::clone(&struct_field_types),
-                    ..Default::default()
-                };
-                seed_param_types(param_tokens, &mut state);
-                report.checked_functions += 1;
-                walk_block(
-                    body,
-                    unit_path,
-                    &func_name,
-                    &mut state,
-                    &defines,
-                    contracts,
-                    &mut report,
-                );
+                unit_funcs.push(UnitFunction {
+                    name: tokens[idx].text.clone(),
+                    params: &tokens[idx + 2..close_paren],
+                    body: &tokens[close_paren + 2..close_brace],
+                    visible_arrays: file_arrays.clone(),
+                });
                 idx = close_brace + 1;
                 continue;
             }
-            // Skip `{ ... }` bodies at file scope (e.g. `struct`/`union`/`enum`
-            // definitions) so struct fields never pollute `file_arrays`.
             if tokens[idx].text == "{"
                 && let Some(close) = matching(&tokens, idx, "{", "}")
             {
                 idx = close + 1;
                 continue;
             }
-            // Check file-scope array declaration before semicolon.
             if tokens[idx].text == ";" {
                 idx += 1;
                 continue;
@@ -2963,6 +3126,82 @@ pub fn analyze_c_units_array_bounds_with_contracts(
                 continue;
             }
             idx += 1;
+        }
+
+        // Pass 1: collect joined argument refinements for direct calls to
+        // non-address-taken intra-unit `static` functions.
+        let call_args_collector = Rc::new(std::cell::RefCell::new(BTreeMap::new()));
+        if !static_helpers.is_empty() {
+            let mut scratch_report = ArrayBoundsReport {
+                verdict: RefinementVerdict::Safe,
+                checked_functions: 0,
+                checked_arrays: 0,
+                checked_accesses: 0,
+                safe_accesses: 0,
+                unknown_accesses: 0,
+                unsafe_accesses: 0,
+                diagnostics: Vec::new(),
+            };
+            for func in &unit_funcs {
+                let mut state = FlowState {
+                    arrays: func.visible_arrays.clone(),
+                    static_ret_ranges: Rc::clone(&static_ret_ranges),
+                    static_helpers: Rc::clone(&static_helpers),
+                    struct_field_types: Rc::clone(&struct_field_types),
+                    static_call_args: Some(Rc::clone(&call_args_collector)),
+                    ..Default::default()
+                };
+                seed_param_types(func.params, &mut state);
+                walk_block(
+                    func.body,
+                    unit_path,
+                    &func.name,
+                    &mut state,
+                    &defines,
+                    contracts,
+                    &mut scratch_report,
+                );
+            }
+        }
+        let collected_call_args = call_args_collector.borrow();
+
+        // Pass 2: real bounds check, seeding non-address-taken `static` helpers
+        // with the sound join of all in-unit call-site argument refinements.
+        for func in &unit_funcs {
+            let mut state = FlowState {
+                arrays: func.visible_arrays.clone(),
+                static_ret_ranges: Rc::clone(&static_ret_ranges),
+                static_helpers: Rc::clone(&static_helpers),
+                struct_field_types: Rc::clone(&struct_field_types),
+                ..Default::default()
+            };
+            seed_param_types(func.params, &mut state);
+            if let Some((param_names, _)) = static_helpers.get(&func.name)
+                && !is_function_address_taken(&tokens, &func.name)
+                && let Some(arg_refs) = collected_call_args.get(&func.name)
+                && arg_refs.len() == param_names.len()
+            {
+                for (pname, aref) in param_names.iter().zip(arg_refs.iter()) {
+                    if let Some(cur) = state.vars.get_mut(pname) {
+                        if let Some(lo) = aref.lo {
+                            *cur = cur.narrow_ge(lo);
+                        }
+                        if let Some(hi) = aref.hi {
+                            *cur = cur.narrow_le(hi);
+                        }
+                    }
+                }
+            }
+            report.checked_functions += 1;
+            walk_block(
+                func.body,
+                unit_path,
+                &func.name,
+                &mut state,
+                &defines,
+                contracts,
+                &mut report,
+            );
         }
     }
 
@@ -3520,5 +3759,83 @@ void unk_cases(struct signed_buf *s, int n) {
         let unk = analyze_c_units_array_bounds(&[("type_and_helper_unk.c".into(), unk_src.into())]);
         assert_eq!(unk.verdict, RefinementVerdict::Unknown);
         assert_eq!(unk.unknown_accesses, 2);
+    }
+
+    #[test]
+    fn sha256_macro_ternary_clamp_while_fgets_and_ret_ptr_within() {
+        let qv = r#"
+module contract;
+#import std.contract.bounds;
+
+extern fn my_strptime(s: ptr<const, u8>, fmt: ptr<const, u8>, tm: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_ptr_within #s;
+};
+"#;
+        let contracts =
+            qcore_contract::array_bounds_contract::load_array_bounds_contracts(&BTreeMap::from([
+                ("ptr_within.qv".into(), qv.into()),
+            ]))
+            .unwrap();
+        let src = r#"
+static int parse_sub(char *str, int len) {
+    char buf[16];
+    int digits = 9;
+    if (len < digits) {
+        digits = len;
+    }
+    buf[digits + 2] = '\0';
+    return digits;
+}
+
+int caller(const char *fmt, void *tm, int x) {
+    char buf[64];
+    unsigned char hash[SHA256_DIGEST_LENGTH];
+    unsigned char entropy[32];
+    int i;
+
+    for (i = 0; i < SHA256_DIGEST_LENGTH; i++) {
+        hash[i] ^= entropy[i];
+    }
+
+    /* Full ternary clamp proves Safe */
+    int clamped = x < 0 ? 0 : (x >= 64 ? 63 : x);
+    buf[clamped] = '\0';
+
+    char *time_ptr = buf;
+    size_t time_len = strlen(buf);
+    char *p = my_strptime(time_ptr, fmt, tm);
+    if (p == NULL) {
+        return -1;
+    }
+    return parse_sub(p, time_len - (p - time_ptr));
+}
+"#;
+        let ok = analyze_c_units_array_bounds_with_contracts(
+            &[("fp_closures.c".into(), src.into())],
+            &contracts,
+        );
+        assert_eq!(
+            ok.verdict,
+            RefinementVerdict::Safe,
+            "SHA256_DIGEST_LENGTH, full ternary clamp, and ret_ptr_within must prove Safe: {:?}",
+            ok.diagnostics
+        );
+        assert_eq!(ok.unknown_accesses, 0);
+        assert_eq!(ok.unsafe_accesses, 0);
+
+        // One-sided ternary clamp (`x >= 64 ? 63 : x`) still misses `x < 0` -> must stay Unknown.
+        let one_sided = r#"
+void half_clamp(int x) {
+    char buf[64];
+    int sz = x >= 64 ? 63 : x;
+    buf[sz] = '\0';
+}
+"#;
+        let unk = analyze_c_units_array_bounds(&[("half_clamp.c".into(), one_sided.into())]);
+        assert_eq!(unk.verdict, RefinementVerdict::Unknown);
+        assert_eq!(unk.unknown_accesses, 1);
+        assert_eq!(unk.diagnostics[0].index_summary, "(-inf, 63]");
     }
 }

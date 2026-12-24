@@ -295,3 +295,9 @@ contract {
         ret_signed_le #buf_size;
     };
 };
+
+extern fn flb_strptime(s: ptr<const, u8>, format: ptr<const, u8>, tm: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_ptr_within #s;
+};
