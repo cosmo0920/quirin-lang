@@ -323,4 +323,51 @@ theorem severity_never_alters_verdict (v : Verdict) (_sev : Option UnsafeSeverit
     Verdict.join .Unsafe v = .Unsafe :=
   verdict_join_unsafe_absorbing_left v
 
+/-- Per-worker liveness predicate for a spawned worker carrying an optional
+    thread-ID handle (`none` when uncaptured or unmodeled — fail-closed). -/
+def workerLive {Tid : Type} [DecidableEq Tid]
+    (checkedJoined : List Tid) (tid : Option Tid) : Bool :=
+  match tid with
+  | none => true
+  | some t => !(t ∈ checkedJoined)
+
+/-- Joining a worker's thread ID discharges that worker (`workerLive = false`). -/
+theorem joined_worker_not_live {Tid : Type} [DecidableEq Tid]
+    {checkedJoined : List Tid} {t : Tid} (hMem : t ∈ checkedJoined) :
+    workerLive checkedJoined (some t) = false := by
+  simp [workerLive, hMem]
+
+/-- An unjoined worker remains live (`workerLive = true`). -/
+theorem unjoined_worker_still_live {Tid : Type} [DecidableEq Tid]
+    {checkedJoined : List Tid} {t : Tid} (hNotMem : t ∉ checkedJoined) :
+    workerLive checkedJoined (some t) = true := by
+  simp [workerLive, hNotMem]
+
+/-- Fail-closed: a worker without a captured thread-ID handle is always treated
+    as live, regardless of which other thread IDs have been joined. -/
+theorem missing_tid_always_live {Tid : Type} [DecidableEq Tid]
+    (checkedJoined : List Tid) :
+    workerLive checkedJoined none = true := rfl
+
+/-- Multi-worker shared-root soundness: joining worker `t1` discharges `t1`
+    while keeping an unjoined sibling worker `t2` live on the same root. -/
+theorem per_worker_join_preserves_unjoined_sibling {Tid : Type} [DecidableEq Tid]
+    {checkedJoined : List Tid} {t1 t2 : Tid}
+    (h1 : t1 ∈ checkedJoined) (h2 : t2 ∉ checkedJoined) :
+    workerLive checkedJoined (some t1) = false ∧
+    workerLive checkedJoined (some t2) = true :=
+  ⟨joined_worker_not_live h1, unjoined_worker_still_live h2⟩
+
+/-- Return-handle TID release soundness: releasing a root after spawning with
+    a bound return-handle thread ID is `Safe` iff that thread ID is joined, and
+    remains `Unsafe` (fail-closed) when unjoined or unbound. -/
+theorem return_tid_release_sound {Tid : Type} [DecidableEq Tid]
+    {checkedJoined : List Tid} {t : Tid} (hMem : t ∈ checkedJoined) :
+    checkMasterRelease true (!(workerLive checkedJoined (some t))) = .Safe := by
+  simp [workerLive, hMem, checkMasterRelease]
+
+theorem unbound_return_tid_release_unsafe {Tid : Type} [DecidableEq Tid]
+    (checkedJoined : List Tid) :
+    checkMasterRelease true (!(workerLive checkedJoined none)) = .Unsafe := rfl
+
 end QCore.ParallelRace

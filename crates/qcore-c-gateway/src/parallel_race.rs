@@ -357,19 +357,21 @@ fn parse_decl_var_type(slice: &[&str]) -> Option<(String, String)> {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct FlowState {
     must_held_locks: BTreeSet<String>,
-    /// Roots spawned so far -> optional thread_id handle.
-    spawned_roots: BTreeMap<String, Option<String>>,
+    /// Roots spawned so far -> set of `(entry_function, optional thread_id handle)`.
+    /// Tracking per-worker pairs lets multiple workers share the same `arg_root`
+    /// while discharging each worker independently once its `thread_id` is joined.
+    spawned_roots: BTreeMap<String, BTreeSet<(String, Option<String>)>>,
     /// Thread IDs guaranteed joined on every path reaching this point.
     checked_joined: BTreeSet<String>,
     /// Roots registered via `register_worker` (e.g. `flb_tp_thread_create`)
     /// that do not become concurrently live until `start_worker` runs.
-    deferred_roots: BTreeSet<String>,
+    deferred_roots: BTreeMap<String, BTreeSet<(String, Option<String>)>>,
     /// Formal parameters and locals directly aliased from them (`ctx = arg;`).
     param_aliases: BTreeSet<String>,
-    /// Most recent spawn result variable -> spawned `arg_root`, so a
-    /// spawn-failure check (`if (!th)` / `if (ret != 0)` / `if (ret < 0)`)
-    /// clears `arg_root` on the failure branch.
-    spawn_result_roots: BTreeMap<String, String>,
+    /// Most recent spawn result variable -> `(arg_root, entry_function, thread_id)`,
+    /// so a spawn-failure check (`if (!th)` / `if (ret != 0)` / `if (ret < 0)`)
+    /// clears only that failed worker on the failure branch.
+    spawn_result_roots: BTreeMap<String, (String, String, Option<String>)>,
     /// Locals freshly heap-allocated inside the current loop body
     /// (`th_ins = flb_calloc(...)`), so each loop iteration passes a disjoint
     /// per-worker object.
@@ -384,13 +386,18 @@ impl FlowState {
             .retain(|lock| other.must_held_locks.contains(lock));
         self.checked_joined
             .retain(|tid| other.checked_joined.contains(tid));
-        for (root, tid) in &other.spawned_roots {
+        for (root, workers) in &other.spawned_roots {
             self.spawned_roots
                 .entry(root.clone())
-                .or_insert_with(|| tid.clone());
+                .or_default()
+                .extend(workers.iter().cloned());
         }
-        self.deferred_roots
-            .extend(other.deferred_roots.iter().cloned());
+        for (root, workers) in &other.deferred_roots {
+            self.deferred_roots
+                .entry(root.clone())
+                .or_default()
+                .extend(workers.iter().cloned());
+        }
         self.param_aliases
             .extend(other.param_aliases.iter().cloned());
         for (k, v) in &other.spawn_result_roots {
@@ -405,18 +412,38 @@ impl FlowState {
         }
     }
 
-    fn is_live_concurrent_root(&self, root: &str) -> bool {
-        let Some(tid_opt) = self.spawned_roots.get(root) else {
-            return false;
+    fn live_concurrent_entries(&self, root: &str) -> BTreeSet<String> {
+        let Some(workers) = self.spawned_roots.get(root) else {
+            return BTreeSet::new();
         };
-        match tid_opt {
-            Some(tid) => !self.checked_joined.contains(tid),
-            None => true,
-        }
+        workers
+            .iter()
+            .filter(|(_, tid_opt)| match tid_opt {
+                Some(tid) => !self.checked_joined.contains(tid),
+                None => true,
+            })
+            .map(|(entry, _)| entry.clone())
+            .collect()
     }
 
     fn is_shared_root(&self, root: &str) -> bool {
         self.param_aliases.contains(root) || self.spawned_roots.contains_key(root)
+    }
+
+    fn remove_failed_worker(&mut self, arg_root: &str, entry: &str, tid: &Option<String>) {
+        let key = (entry.to_owned(), tid.clone());
+        if let Some(workers) = self.spawned_roots.get_mut(arg_root) {
+            workers.remove(&key);
+            if workers.is_empty() {
+                self.spawned_roots.remove(arg_root);
+            }
+        }
+        if let Some(workers) = self.deferred_roots.get_mut(arg_root) {
+            workers.remove(&key);
+            if workers.is_empty() {
+                self.deferred_roots.remove(arg_root);
+            }
+        }
     }
 }
 
@@ -531,11 +558,10 @@ fn walk_block(
                     let cond_tokens = &tokens[idx + 2..close_cond];
                     scan_expr_tokens(cond_tokens, function, contracts, in_loop, state, summary);
                     let mut then_state = state.clone();
-                    if let Some(failed_root) =
+                    if let Some((failed_root, failed_entry, failed_tid)) =
                         spawn_failure_root_in_condition(cond_tokens, &state.spawn_result_roots)
                     {
-                        then_state.spawned_roots.remove(&failed_root);
-                        then_state.deferred_roots.remove(&failed_root);
+                        then_state.remove_failed_worker(&failed_root, &failed_entry, &failed_tid);
                     }
                     let (next_after_then, then_exited) = walk_single_stmt(
                         tokens,
@@ -876,7 +902,9 @@ fn scan_expr_tokens(
                 continue;
             }
 
-            if let Some((entry_idx, arg_idx)) = contracts.register_worker_of(callee) {
+            if let Some((entry_idx, arg_idx, return_tid_field)) =
+                contracts.register_worker_of(callee)
+            {
                 let entry_fn = args.get(entry_idx).and_then(|a| extract_simple_ident(a));
                 let arg_root = args.get(arg_idx).and_then(|a| extract_simple_ident(a));
                 let arg_is_indexed_slot = args
@@ -885,19 +913,30 @@ fn scan_expr_tokens(
                     || arg_root
                         .as_ref()
                         .is_some_and(|r| state.loop_fresh_allocs.contains(r));
+                let assigned_lhs =
+                    (i >= 2 && tokens[i - 1].text == "=" && is_ident(&tokens[i - 2].text))
+                        .then(|| tokens[i - 2].text.clone());
+                let tid = match (&assigned_lhs, return_tid_field) {
+                    (Some(lhs), Some(field)) => Some(format!("{lhs}.{field}")),
+                    _ => None,
+                };
                 if let (Some(entry_function), Some(arg_root)) = (entry_fn, arg_root) {
-                    state.deferred_roots.insert(arg_root.clone());
-                    if i >= 2 && tokens[i - 1].text == "=" && is_ident(&tokens[i - 2].text) {
+                    state
+                        .deferred_roots
+                        .entry(arg_root.clone())
+                        .or_default()
+                        .insert((entry_function.clone(), tid.clone()));
+                    if let Some(lhs) = assigned_lhs {
                         state
                             .spawn_result_roots
-                            .insert(tokens[i - 2].text.clone(), arg_root.clone());
+                            .insert(lhs, (arg_root.clone(), entry_function.clone(), tid.clone()));
                     }
                     summary.spawns.push(SpawnSite {
                         caller: function.to_owned(),
                         line: call_line,
                         entry_function,
                         arg_root,
-                        thread_id: None,
+                        thread_id: tid,
                         in_loop,
                         arg_is_indexed_slot,
                     });
@@ -911,8 +950,8 @@ fn scan_expr_tokens(
             }
 
             if contracts.is_start_worker(callee) {
-                for root in std::mem::take(&mut state.deferred_roots) {
-                    state.spawned_roots.insert(root, None);
+                for (root, workers) in std::mem::take(&mut state.deferred_roots) {
+                    state.spawned_roots.entry(root).or_default().extend(workers);
                 }
                 i = close_paren + 1;
                 continue;
@@ -938,14 +977,19 @@ fn scan_expr_tokens(
                     .and_then(|ti| args.get(ti))
                     .and_then(|a| extract_tid_key(a));
                 if let (Some(entry_function), Some(arg_root)) = (entry_fn, arg_root) {
-                    state.spawned_roots.insert(arg_root.clone(), tid.clone());
+                    state
+                        .spawned_roots
+                        .entry(arg_root.clone())
+                        .or_default()
+                        .insert((entry_function.clone(), tid.clone()));
                     // If the spawn result is assigned (`ret = pthread_create(...)` or
-                    // `th = flb_tp_thread_create(...)`), remember `ret -> arg_root`
-                    // so `if (ret != 0)` / `if (!th)` clears `arg_root` on the failure arm.
+                    // `th = flb_tp_thread_create(...)`), remember `ret -> (arg_root, entry, tid)`
+                    // so `if (ret != 0)` / `if (!th)` clears that worker on the failure arm.
                     if i >= 2 && tokens[i - 1].text == "=" && is_ident(&tokens[i - 2].text) {
-                        state
-                            .spawn_result_roots
-                            .insert(tokens[i - 2].text.clone(), arg_root.clone());
+                        state.spawn_result_roots.insert(
+                            tokens[i - 2].text.clone(),
+                            (arg_root.clone(), entry_function.clone(), tid.clone()),
+                        );
                     }
                     summary.spawns.push(SpawnSite {
                         caller: function.to_owned(),
@@ -1044,6 +1088,8 @@ fn scan_expr_tokens(
                         .push((field.to_owned(), tokens[i].line));
                 } else if !is_addr_of {
                     let is_write = is_write_context(tokens, i, after);
+                    let live_worker_entries = state.live_concurrent_entries(root);
+                    let after_spawn_before_join = !live_worker_entries.is_empty();
                     summary.accesses.push(FieldAccess {
                         function: function.to_owned(),
                         line: tokens[i].line,
@@ -1056,7 +1102,8 @@ fn scan_expr_tokens(
                             AccessKind::Read
                         },
                         must_held_locks: state.must_held_locks.clone(),
-                        after_spawn_before_join: state.is_live_concurrent_root(root),
+                        after_spawn_before_join,
+                        live_worker_entries,
                         is_shared_root: state.is_shared_root(root),
                     });
                 }
@@ -1426,8 +1473,8 @@ fn arg_has_array_subscript(arg: &[Token]) -> bool {
 /// `!th`, `th == NULL`, `th == 0`, `ret != 0`, `ret < 0`, `ret == -1`.
 fn spawn_failure_root_in_condition(
     cond: &[Token],
-    spawn_result_roots: &BTreeMap<String, String>,
-) -> Option<String> {
+    spawn_result_roots: &BTreeMap<String, (String, String, Option<String>)>,
+) -> Option<(String, String, Option<String>)> {
     if spawn_result_roots.is_empty() {
         return None;
     }
@@ -2485,6 +2532,141 @@ struct my_httpd_module api_mod = {
         assert!(report.diagnostics.iter().any(|d| matches!(
             &d.kind,
             ParallelDiagnosticKind::UnsynchronizedRace { field, .. } if field == "hits"
+        )));
+    }
+
+    #[test]
+    fn register_worker_return_tid_join_before_destroy_is_safe_and_unjoined_is_unsafe() {
+        let contracts = builtin_parallel_contracts().unwrap();
+        let safe_src = r#"
+static void input_worker(void *arg) {
+    struct thi *thi = arg;
+    thi->ready = 1;
+}
+
+int start_input(struct thi *thi, void *cfg) {
+    struct flb_tp_thread *th;
+    th = flb_tp_thread_create(thi->tp, input_worker, thi, cfg);
+    if (!th) {
+        input_thread_instance_destroy(thi);
+        return -1;
+    }
+    flb_tp_thread_start(thi->tp, th);
+    pthread_join(th->tid, 0);
+    input_thread_instance_destroy(thi);
+    return 0;
+}
+"#;
+        let safe = analyze_c_units_parallel(&[("in_th.c".into(), safe_src.into())], &contracts);
+        assert_eq!(
+            safe.verdict,
+            ParallelVerdict::Safe,
+            "joining th->tid before destroy must be Safe: {:?}",
+            safe.diagnostics
+        );
+
+        let unjoined_src = r#"
+static void input_worker(void *arg) {
+    struct thi *thi = arg;
+    thi->ready = 1;
+}
+
+int start_input(struct thi *thi, void *cfg) {
+    struct flb_tp_thread *th;
+    th = flb_tp_thread_create(thi->tp, input_worker, thi, cfg);
+    flb_tp_thread_start(thi->tp, th);
+    input_thread_instance_destroy(thi);
+    return 0;
+}
+"#;
+        let bad = analyze_c_units_parallel(&[("in_th.c".into(), unjoined_src.into())], &contracts);
+        assert_eq!(
+            bad.verdict,
+            ParallelVerdict::Unsafe,
+            "{:?}",
+            bad.diagnostics
+        );
+        assert!(bad.diagnostics.iter().any(|d| matches!(
+            &d.kind,
+            ParallelDiagnosticKind::FreeBeforeJoin { target } if target == "thi"
+        )));
+    }
+
+    #[test]
+    fn multi_worker_shared_root_per_worker_join_discharges_only_joined_worker() {
+        let contracts = builtin_parallel_contracts().unwrap();
+        let safe_src = r#"
+static void *worker_a(void *arg) {
+    struct ctx *c = arg;
+    c->res_a = 1;
+    return 0;
+}
+
+static void *worker_b(void *arg) {
+    struct ctx *c = arg;
+    c->res_b = 2;
+    return 0;
+}
+
+int test_shared_ctx(void) {
+    struct ctx stop_context;
+    pthread_t tid_a;
+    pthread_t tid_b;
+    int x;
+    int y;
+    pthread_create(&tid_a, 0, worker_a, &stop_context);
+    pthread_create(&tid_b, 0, worker_b, &stop_context);
+    pthread_join(tid_a, 0);
+    x = stop_context.res_a;
+    pthread_join(tid_b, 0);
+    y = stop_context.res_b;
+    return x + y;
+}
+"#;
+        let safe = analyze_c_units_parallel(&[("multi.c".into(), safe_src.into())], &contracts);
+        assert_eq!(
+            safe.verdict,
+            ParallelVerdict::Safe,
+            "reading res_a after joining worker_a must be Safe even while worker_b is live: {:?}",
+            safe.diagnostics
+        );
+
+        let racy_src = r#"
+static void *worker_a(void *arg) {
+    struct ctx *c = arg;
+    c->res_a = 1;
+    return 0;
+}
+
+static void *worker_b(void *arg) {
+    struct ctx *c = arg;
+    c->res_b = 2;
+    return 0;
+}
+
+int test_shared_ctx_racy(void) {
+    struct ctx stop_context;
+    pthread_t tid_a;
+    pthread_t tid_b;
+    int y;
+    pthread_create(&tid_a, 0, worker_a, &stop_context);
+    pthread_create(&tid_b, 0, worker_b, &stop_context);
+    pthread_join(tid_a, 0);
+    y = stop_context.res_b;
+    pthread_join(tid_b, 0);
+    return y;
+}
+"#;
+        let racy = analyze_c_units_parallel(&[("multi.c".into(), racy_src.into())], &contracts);
+        assert_eq!(
+            racy.verdict,
+            ParallelVerdict::Unsafe,
+            "{:?}",
+            racy.diagnostics
+        );
+        assert!(racy.diagnostics.iter().any(|d| matches!(
+            &d.kind,
+            ParallelDiagnosticKind::UnsynchronizedRace { field, .. } if field == "res_b"
         )));
     }
 }

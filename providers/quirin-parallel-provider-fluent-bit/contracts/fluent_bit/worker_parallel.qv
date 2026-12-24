@@ -40,7 +40,7 @@ extern fn flb_tp_thread_create(
 ) -> ptr<mut, u8>
 contract {
     requires parallel_contract_v1;
-    quant #parallel register_worker #func(#arg);
+    quant #parallel register_worker #func(#arg) -> #ret.tid;
     quant #parallel for #arg;
 };
 

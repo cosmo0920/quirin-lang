@@ -602,15 +602,140 @@ fn exec_helper_block(
     Some(HelperFlow::Continue)
 }
 
-/// Parse simple object-like `#define NAME INTEGER` constants from raw C source.
-fn extract_integer_defines(source: &str) -> BTreeMap<String, i128> {
-    let mut out = BTreeMap::new();
+/// Strip `#if 0 ... #else ... #endif` dead preprocessor blocks from raw C
+/// source while preserving 1-based line numbers (replaced lines become empty).
+fn strip_disabled_if0_blocks(source: &str) -> String {
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum PpFrame {
+        Normal,
+        DisabledIf0,
+        ActiveAfterIf0,
+    }
+    let mut stack: Vec<PpFrame> = Vec::new();
+    let mut out = String::with_capacity(source.len());
     for raw_line in source.lines() {
+        let trimmed = raw_line.trim();
+        let mut emit_line = !stack.contains(&PpFrame::DisabledIf0);
+        if let Some(rest) = trimmed.strip_prefix('#') {
+            let dir = rest.trim_start();
+            if let Some(after) = dir
+                .strip_prefix("if")
+                .filter(|r| r.starts_with(char::is_whitespace) || r.starts_with('('))
+            {
+                let cond = after
+                    .split("//")
+                    .next()
+                    .unwrap_or("")
+                    .split("/*")
+                    .next()
+                    .unwrap_or("")
+                    .trim()
+                    .trim_start_matches('(')
+                    .trim_end_matches(')')
+                    .trim();
+                let frame = if cond == "0" {
+                    PpFrame::DisabledIf0
+                } else {
+                    PpFrame::Normal
+                };
+                stack.push(frame);
+                emit_line = !stack.contains(&PpFrame::DisabledIf0);
+            } else if dir
+                .strip_prefix("ifdef")
+                .or_else(|| dir.strip_prefix("ifndef"))
+                .is_some_and(|r| r.starts_with(char::is_whitespace))
+            {
+                stack.push(PpFrame::Normal);
+            } else if dir.strip_prefix("else").is_some_and(|r| {
+                r.is_empty() || r.starts_with(char::is_whitespace) || r.starts_with('/')
+            }) {
+                if let Some(top) = stack.last_mut() {
+                    if *top == PpFrame::DisabledIf0 {
+                        *top = PpFrame::ActiveAfterIf0;
+                    } else if *top == PpFrame::ActiveAfterIf0 {
+                        *top = PpFrame::DisabledIf0;
+                    }
+                }
+                emit_line = !stack.contains(&PpFrame::DisabledIf0);
+            } else if let Some(after) = dir
+                .strip_prefix("elif")
+                .filter(|r| r.starts_with(char::is_whitespace) || r.starts_with('('))
+            {
+                let cond = after
+                    .split("//")
+                    .next()
+                    .unwrap_or("")
+                    .split("/*")
+                    .next()
+                    .unwrap_or("")
+                    .trim()
+                    .trim_start_matches('(')
+                    .trim_end_matches(')')
+                    .trim();
+                if let Some(top) = stack.last_mut() {
+                    *top = if cond == "0" {
+                        PpFrame::DisabledIf0
+                    } else {
+                        PpFrame::Normal
+                    };
+                }
+                emit_line = !stack.contains(&PpFrame::DisabledIf0);
+            } else if dir.strip_prefix("endif").is_some_and(|r| {
+                r.is_empty() || r.starts_with(char::is_whitespace) || r.starts_with('/')
+            }) {
+                stack.pop();
+                emit_line = !stack.contains(&PpFrame::DisabledIf0);
+            }
+        }
+        if emit_line {
+            out.push_str(raw_line);
+        }
+        out.push('\n');
+    }
+    out
+}
+
+/// One line-numbered `#define NAME INT` (`Some(v)`) or `#undef NAME` (`None`) event.
+type DefineEvent = (usize, String, Option<i128>);
+
+/// Standard immutable cryptographic digest-length macros (FIPS 180-4 / RFC 1321)
+/// used as fallbacks when system headers are not expanded under `--source-dir`.
+fn default_crypto_defines() -> BTreeMap<String, i128> {
+    BTreeMap::from([
+        ("MD5_DIGEST_LENGTH".to_owned(), 16i128),
+        ("SHA_DIGEST_LENGTH".to_owned(), 20),
+        ("SHA224_DIGEST_LENGTH".to_owned(), 28),
+        ("SHA256_DIGEST_LENGTH".to_owned(), 32),
+        ("SHA384_DIGEST_LENGTH".to_owned(), 48),
+        ("SHA512_DIGEST_LENGTH".to_owned(), 64),
+        ("EVP_MAX_MD_SIZE".to_owned(), 64),
+    ])
+}
+
+/// Parse line-ordered `#define NAME INTEGER` and `#undef NAME` events from C source
+/// (after `#if 0` stripping).
+fn extract_integer_define_events(source: &str) -> Vec<DefineEvent> {
+    let mut events = Vec::new();
+    for (line_idx, raw_line) in source.lines().enumerate() {
+        let line_no = line_idx + 1;
         let line = raw_line.trim();
         let Some(rest) = line.strip_prefix('#') else {
             continue;
         };
         let rest = rest.trim_start();
+        if let Some(after_undef) = rest
+            .strip_prefix("undef")
+            .filter(|r| r.starts_with(char::is_whitespace))
+        {
+            let rest = after_undef.trim_start();
+            let name_end = rest
+                .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+                .unwrap_or(rest.len());
+            if name_end > 0 {
+                events.push((line_no, rest[..name_end].to_owned(), None));
+            }
+            continue;
+        }
         let Some(rest) = rest.strip_prefix("define") else {
             continue;
         };
@@ -642,21 +767,72 @@ fn extract_integer_defines(source: &str) -> BTreeMap<String, i128> {
             .trim_end_matches(')')
             .trim();
         if let Some(v) = parse_c_int_literal(val_str) {
-            out.insert(name.to_owned(), v);
+            events.push((line_no, name.to_owned(), Some(v)));
+        } else {
+            // Non-integer redefinition invalidates any prior integer `#define`.
+            events.push((line_no, name.to_owned(), None));
         }
     }
-    // Standard immutable cryptographic digest-length macros (FIPS 180-4 / RFC 1321)
-    // as fallbacks when system headers are not expanded under `--source-dir`.
-    for &(name, val) in &[
-        ("MD5_DIGEST_LENGTH", 16i128),
-        ("SHA_DIGEST_LENGTH", 20),
-        ("SHA224_DIGEST_LENGTH", 28),
-        ("SHA256_DIGEST_LENGTH", 32),
-        ("SHA384_DIGEST_LENGTH", 48),
-        ("SHA512_DIGEST_LENGTH", 64),
-        ("EVP_MAX_MD_SIZE", 64),
-    ] {
-        out.entry(name.to_owned()).or_insert(val);
+    events
+}
+
+/// Resolve active integer `#define`s at a given 1-based source line.
+fn defines_at_line(events: &[DefineEvent], line: usize) -> BTreeMap<String, i128> {
+    let mut out = default_crypto_defines();
+    for (ev_line, name, val) in events {
+        if *ev_line > line {
+            break;
+        }
+        match val {
+            Some(v) => {
+                out.insert(name.clone(), *v);
+            }
+            None => {
+                out.remove(name);
+            }
+        }
+    }
+    out
+}
+
+/// Resolve integer `#define`s active for a function spanning `[start_line, end_line]`.
+/// Replays file-scope events up to `start_line`, then applies function-local
+/// `#define`s within `(start_line, end_line]`. If a macro is redefined to multiple
+/// distinct values inside the same function body, it is dropped fail-closed.
+fn defines_for_function(
+    events: &[DefineEvent],
+    start_line: usize,
+    end_line: usize,
+) -> BTreeMap<String, i128> {
+    let mut out = defines_at_line(events, start_line);
+    let mut local_vals: BTreeMap<&str, Option<i128>> = BTreeMap::new();
+    for (ev_line, name, val) in events {
+        if *ev_line <= start_line {
+            continue;
+        }
+        if *ev_line > end_line {
+            break;
+        }
+        if let Some(v) = val {
+            local_vals
+                .entry(name.as_str())
+                .and_modify(|existing| {
+                    if *existing != Some(*v) {
+                        *existing = None;
+                    }
+                })
+                .or_insert(Some(*v));
+        }
+    }
+    for (name, val_opt) in local_vals {
+        match val_opt {
+            Some(v) => {
+                out.insert(name.to_owned(), v);
+            }
+            None => {
+                out.remove(name);
+            }
+        }
     }
     out
 }
@@ -2097,6 +2273,20 @@ fn check_subscripts_in_expr(
             && let Some(close) = matching(tokens, i + 1, "[", "]")
             && let Some(decl) = state.arrays.get(&tokens[i].text)
         {
+            // ISO C §6.5.6p8: `&arr[N]` (one-past-the-end address without dereference
+            // or further member/subscript projection) is well-defined for `0 <= idx <= N`.
+            let is_pure_addr_of = i >= 1
+                && tokens[i - 1].text == "&"
+                && !(i >= 2 && tokens[i - 2].text == "&")
+                && !tokens.get(close + 1).is_some_and(|t| {
+                    matches!(t.text.as_str(), "." | "[")
+                        || (t.text == "-" && tokens.get(close + 2).is_some_and(|t2| t2.text == ">"))
+                });
+            let effective_extent = if is_pure_addr_of {
+                decl.extent.saturating_add(1)
+            } else {
+                decl.extent
+            };
             let idx_tokens = &tokens[i + 2..close];
             let idx_ref = eval_index_expr(idx_tokens, state, defines, contracts);
             let verdict = if let (Some(lo), Some(hi)) = (idx_ref.lo, idx_ref.hi)
@@ -2105,7 +2295,7 @@ fn check_subscripts_in_expr(
                 // Empty/contradictory refinement from an unmodeled branch -> fail-closed Unknown.
                 RefinementVerdict::Unknown
             } else {
-                idx_ref.check_bounds(&ArrayExtent::Const(decl.extent))
+                idx_ref.check_bounds(&ArrayExtent::Const(effective_extent))
             };
             report.checked_accesses += 1;
             report.verdict = report.verdict.join(verdict);
@@ -3196,9 +3386,11 @@ pub fn analyze_c_units_array_bounds_with_contracts(
     };
 
     for (unit_path, source) in units {
-        let defines = extract_integer_defines(source);
-        let (tokens, _) = tokenize_with_conditionals(source);
-        let static_ret_ranges = Rc::new(collect_static_const_return_ranges(&tokens, &defines));
+        let active_source = strip_disabled_if0_blocks(source);
+        let define_events = extract_integer_define_events(&active_source);
+        let unit_defines = defines_at_line(&define_events, usize::MAX);
+        let (tokens, _) = tokenize_with_conditionals(&active_source);
+        let static_ret_ranges = Rc::new(collect_static_const_return_ranges(&tokens, &unit_defines));
         let static_helpers = Rc::new(collect_static_helpers(&tokens));
         let struct_field_types = Rc::new(collect_struct_field_types(&tokens));
 
@@ -3208,6 +3400,7 @@ pub fn analyze_c_units_array_bounds_with_contracts(
             params: &'a [Token],
             body: &'a [Token],
             visible_arrays: BTreeMap<String, ArrayDecl>,
+            defines: BTreeMap<String, i128>,
         }
         let mut file_arrays: BTreeMap<String, ArrayDecl> = BTreeMap::new();
         let mut unit_funcs: Vec<UnitFunction<'_>> = Vec::new();
@@ -3219,11 +3412,14 @@ pub fn analyze_c_units_array_bounds_with_contracts(
                 && tokens.get(close_paren + 1).is_some_and(|t| t.text == "{")
                 && let Some(close_brace) = matching(&tokens, close_paren + 1, "{", "}")
             {
+                let start_line = tokens[idx].line;
+                let end_line = tokens[close_brace].line;
                 unit_funcs.push(UnitFunction {
                     name: tokens[idx].text.clone(),
                     params: &tokens[idx + 2..close_paren],
                     body: &tokens[close_paren + 2..close_brace],
                     visible_arrays: file_arrays.clone(),
+                    defines: defines_for_function(&define_events, start_line, end_line),
                 });
                 idx = close_brace + 1;
                 continue;
@@ -3241,7 +3437,8 @@ pub fn analyze_c_units_array_bounds_with_contracts(
             let stmt_end = find_stmt_end(&tokens, idx);
             if stmt_end > idx && tokens[stmt_end - 1].text == ";" {
                 let stmt = &tokens[idx..stmt_end - 1];
-                if let Some((name, decl, _)) = try_parse_array_decl(stmt, &defines) {
+                let stmt_defines = defines_at_line(&define_events, tokens[idx].line);
+                if let Some((name, decl, _)) = try_parse_array_decl(stmt, &stmt_defines) {
                     file_arrays.insert(name, decl);
                     report.checked_arrays += 1;
                 }
@@ -3280,7 +3477,7 @@ pub fn analyze_c_units_array_bounds_with_contracts(
                     unit_path,
                     &func.name,
                     &mut state,
-                    &defines,
+                    &func.defines,
                     contracts,
                     &mut scratch_report,
                 );
@@ -3321,7 +3518,7 @@ pub fn analyze_c_units_array_bounds_with_contracts(
                 unit_path,
                 &func.name,
                 &mut state,
-                &defines,
+                &func.defines,
                 contracts,
                 &mut report,
             );
@@ -4184,5 +4381,96 @@ int preprocessed_null_checks(const char *root, const char *out_host) {
             prep.diagnostics
         );
         assert_eq!(prep.unknown_accesses, 0);
+    }
+
+    #[test]
+    fn scoped_define_undef_if0_stripping_and_one_past_end_addr_of() {
+        // 1. Function-scoped `#define` / `#undef` with different values per function
+        //    (like librdkafka `tests/0081-admin.c` `MY_CONFRES_CNT`).
+        let scoped_src = r#"
+static void f1(void) {
+#define MY_CNT 3
+    int arr[MY_CNT];
+    int ci = 0;
+    arr[ci] = 1;
+    ci++;
+    arr[ci] = 2;
+    ci++;
+    arr[ci] = 3;
+#undef MY_CNT
+}
+
+static void f2(void) {
+#define MY_CNT 1
+    int arr[MY_CNT];
+    arr[0] = 42;
+#undef MY_CNT
+}
+"#;
+        let scoped = analyze_c_units_array_bounds(&[("scoped.c".into(), scoped_src.into())]);
+        assert_eq!(
+            scoped.verdict,
+            RefinementVerdict::Safe,
+            "function-scoped #define/#undef must not bleed across functions: {:?}",
+            scoped.diagnostics
+        );
+        assert_eq!(scoped.unsafe_accesses, 0);
+
+        // 2. `#if 0` dead block containing out-of-bounds code must be skipped,
+        //    while `#else` active code is still checked.
+        let if0_src = r#"
+static void sha_demo(void) {
+    unsigned char finalcount[8];
+#if 0
+    finalcount[99] = 0;
+    unsigned char *fcp = &finalcount[8];
+#else
+    for (int i = 0; i < 8; i++) {
+        finalcount[i] = 0;
+    }
+#endif
+}
+"#;
+        let if0 = analyze_c_units_array_bounds(&[("sha.c".into(), if0_src.into())]);
+        assert_eq!(
+            if0.verdict,
+            RefinementVerdict::Safe,
+            "{:?}",
+            if0.diagnostics
+        );
+        assert_eq!(if0.unsafe_accesses, 0);
+
+        // 3. ISO C §6.5.6p8: `&arr[N]` is Safe, `&arr[N + 1]` is Unsafe, and
+        //    plain `arr[N]` (dereference) remains Unsafe.
+        let addr_ok = r#"
+static unsigned char *end_ptr(void) {
+    unsigned char buf[8];
+    unsigned char *p = &buf[8];
+    return p;
+}
+"#;
+        let ok = analyze_c_units_array_bounds(&[("addr_ok.c".into(), addr_ok.into())]);
+        assert_eq!(ok.verdict, RefinementVerdict::Safe, "{:?}", ok.diagnostics);
+
+        let addr_bad = r#"
+static unsigned char *past_end_ptr(void) {
+    unsigned char buf[8];
+    unsigned char *p = &buf[9];
+    return p;
+}
+"#;
+        let bad_addr = analyze_c_units_array_bounds(&[("addr_bad.c".into(), addr_bad.into())]);
+        assert_eq!(bad_addr.verdict, RefinementVerdict::Unsafe);
+        assert_eq!(bad_addr.unsafe_accesses, 1);
+
+        let deref_bad = r#"
+static unsigned char deref_end(void) {
+    unsigned char buf[8];
+    return buf[8];
+}
+"#;
+        let bad_deref = analyze_c_units_array_bounds(&[("deref_bad.c".into(), deref_bad.into())]);
+        assert_eq!(bad_deref.verdict, RefinementVerdict::Unsafe);
+        assert_eq!(bad_deref.unsafe_accesses, 1);
     }
 }

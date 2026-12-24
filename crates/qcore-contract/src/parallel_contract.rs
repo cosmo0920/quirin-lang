@@ -81,13 +81,18 @@ pub enum ParallelClause {
         thread_id_param: Option<String>,
         thread_id_index: Option<usize>,
     },
-    /// `quant #parallel register_worker #ENTRY(#ARG);` — registers a worker
-    /// entry in a thread pool without starting it yet (starts at `start_worker`).
+    /// `quant #parallel register_worker #ENTRY(#ARG) [-> #ret.FIELD];` — registers
+    /// a worker entry in a thread pool without starting it yet (starts at
+    /// `start_worker`). Optional `-> #ret.FIELD` binds the thread ID to `FIELD`
+    /// of the returned worker handle so a subsequent `join` on `handle->FIELD`
+    /// discharges the worker.
     RegisterWorker {
         entry_param: String,
         entry_index: usize,
         arg_param: String,
         arg_index: usize,
+        #[serde(default)]
+        return_tid_field: Option<String>,
     },
     /// `quant #parallel start_worker #POOL;` — starts previously registered
     /// workers in `#POOL`, establishing the happens-before spawn boundary.
@@ -292,18 +297,19 @@ impl ParallelContractTable {
         })
     }
 
-    /// Return the deferred worker-registration role `(entry_index, arg_index)`
-    /// for `function`, if declared.
+    /// Return the deferred worker-registration role
+    /// `(entry_index, arg_index, return_tid_field)` for `function`, if declared.
     #[must_use]
-    pub fn register_worker_of(&self, function: &str) -> Option<(usize, usize)> {
+    pub fn register_worker_of(&self, function: &str) -> Option<(usize, usize, Option<&str>)> {
         self.functions.get(function)?.clauses.iter().find_map(|c| {
             if let ParallelClause::RegisterWorker {
                 entry_index,
                 arg_index,
+                return_tid_field,
                 ..
             } = c
             {
-                Some((*entry_index, *arg_index))
+                Some((*entry_index, *arg_index, return_tid_field.as_deref()))
             } else {
                 None
             }
@@ -826,9 +832,13 @@ fn parse_parallel_clause(
         .strip_prefix("register_worker")
         .filter(|r| r.starts_with(char::is_whitespace))
     {
-        let Some((entry_raw, inside)) = arg.trim().split_once('(') else {
+        let (call_part, tid_part) = match arg.split_once("->") {
+            Some((lhs, rhs)) => (lhs.trim(), Some(rhs.trim())),
+            None => (arg.trim(), None),
+        };
+        let Some((entry_raw, inside)) = call_part.split_once('(') else {
             return Err(format!(
-                "expected `quant #parallel register_worker #ENTRY(#ARG);`, found `{raw}`"
+                "expected `quant #parallel register_worker #ENTRY(#ARG) [-> #ret.FIELD];`, found `{raw}`"
             ));
         };
         let Some(arg_raw) = inside.strip_suffix(')') else {
@@ -840,11 +850,24 @@ fn parse_parallel_clause(
         let arg_param = strip_hash_ident(arg_raw)?;
         let entry_index = param_index(entry_param)?;
         let arg_index = param_index(arg_param)?;
+        let return_tid_field = match tid_part {
+            Some(tid_spec) => {
+                let (ret_root, field) = parse_hash_member(tid_spec)?;
+                if ret_root != "ret" {
+                    return Err(format!(
+                        "expected `-> #ret.FIELD` in `quant #parallel register_worker`, found `-> {tid_spec}`"
+                    ));
+                }
+                Some(field.to_owned())
+            }
+            None => None,
+        };
         return Ok(ParallelClause::RegisterWorker {
             entry_param: entry_param.to_owned(),
             entry_index,
             arg_param: arg_param.to_owned(),
             arg_index,
+            return_tid_field,
         });
     }
 
@@ -1197,7 +1220,7 @@ contract {
         assert_eq!(table.spawn_of("flb_worker_create"), Some((0, 1, Some(2))));
         assert_eq!(
             table.register_worker_of("flb_tp_thread_create"),
-            Some((1, 2))
+            Some((1, 2, Some("tid")))
         );
         assert!(table.is_start_worker("flb_tp_thread_start"));
         assert!(table.is_start_worker("flb_tp_thread_start_all"));

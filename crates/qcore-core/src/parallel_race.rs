@@ -71,6 +71,11 @@ pub struct FieldAccess {
     /// True if this access occurs after a spawn of `root` on the master thread
     /// and before a checked join of that spawned worker.
     pub after_spawn_before_join: bool,
+    /// Worker entry functions that are still concurrently live on `root` at
+    /// this master access site (i.e. spawned on `root` and not yet joined on
+    /// every path). When empty on a post-spawn access, falls back to all
+    /// entries spawned by the enclosing master function (fail-closed).
+    pub live_worker_entries: BTreeSet<String>,
     /// True if `root` is a formal parameter (or alias of one) or a spawned
     /// shared argument root (as opposed to an unrelated local variable).
     pub is_shared_root: bool,
@@ -742,10 +747,15 @@ pub fn check_parallel_program(
                 }
             }
             if !covered {
+                let live_entries = if !access.live_worker_entries.is_empty() {
+                    access.live_worker_entries.clone()
+                } else {
+                    spawned_entries.clone()
+                };
                 master_post_spawn_accesses_by_field
                     .entry(access.field.clone())
                     .or_default()
-                    .push((access, spawned_entries.clone()));
+                    .push((access, live_entries));
             }
         }
 
@@ -1013,6 +1023,7 @@ mod tests {
             kind: AccessKind::Write,
             must_held_locks: BTreeSet::from(["lock".into()]),
             after_spawn_before_join: false,
+            live_worker_entries: BTreeSet::new(),
             is_shared_root: true,
         });
 
