@@ -178,3 +178,24 @@ contract {
     ensures normal resource_return_owned(sentinel);
     ensures normal resource_return_kind(descriptor);
 };
+
+// `flb_net_getaddrinfo` (`src/flb_network.c:1164-1294`): async c-ares lookup
+// that writes `*res = result_data` whenever `result_code == 0` (`ARES_SUCCESS`)
+// and returns `result_code`.
+extern fn flb_net_getaddrinfo(node: ptr<const, u8>,
+                              service: ptr<const, u8>,
+                              hints: ptr<mut, u8>,
+                              res: ptr<mut, ptr<mut, u8>>,
+                              dns_mode_textual: ptr<mut, u8>,
+                              timeout: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(node);
+    ensures normal resource_borrowed(service);
+    ensures normal resource_borrowed(hints);
+    ensures normal resource_borrowed(res);
+    ensures normal resource_on_return(eq, 0, resource_written(res));
+    ensures normal resource_borrowed(dns_mode_textual);
+    ensures normal resource_borrowed(timeout);
+    ensures normal resource_return_none();
+};

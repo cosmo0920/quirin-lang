@@ -2358,6 +2358,7 @@ fn infer_intra_tu_write_summaries(
                 ReturnRelation::new(RelationOp::Eq, 0),
                 ReturnRelation::new(RelationOp::Eq, 1),
                 ReturnRelation::new(RelationOp::Ne, 0),
+                ReturnRelation::new(RelationOp::Ne, -1),
                 ReturnRelation::new(RelationOp::Ge, 0),
             ] {
                 let mut matched_known = false;

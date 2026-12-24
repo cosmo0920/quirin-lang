@@ -269,6 +269,34 @@
           ]
         }
       ]
+    },
+    {
+      "function": "cprof_mpack_consume_binary_tag",
+      "module": "cprofiles/cprofiles.qv",
+      "contract_sha256": "b72992b1fef662627b01895e995ee233c6a8c4d2cbd118e6b557c228ba74ddcb",
+      "pinned_at": "2026-12-24T08:58:39Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "directory"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/cprofiles/cprof_mpack_utils.h",
+              "kind": "declaration",
+              "declaration_sha256": "a4b8a718ca383dba4ab5b962479dcba3682defe3d9dffbf49278dc9c6c8c7e34"
+            },
+            {
+              "path": "src/cprof_mpack_utils.c",
+              "kind": "definition",
+              "declaration_sha256": "a4b8a718ca383dba4ab5b962479dcba3682defe3d9dffbf49278dc9c6c8c7e34",
+              "body_sha256": "36d9f2fec89ae0ea0cbbf671140fcdddc3675c710b007ebde7b73711a3b5a55e"
+            }
+          ]
+        }
+      ]
     }
   ],
   "flexible": []

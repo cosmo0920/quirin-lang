@@ -103,3 +103,17 @@ contract {
     ensures normal resource_released(instance, nullable);
     ensures normal resource_return_none();
 };
+
+// `cprof_mpack_consume_binary_tag` (`lib/cprofiles/src/cprof_mpack_utils.c:293-350`):
+// on `0` (`CPROF_MPACK_SUCCESS`) allocates a nonnull owned `cfl_sds_t` into
+// `*output_buffer`; on nonzero destroys any intermediate allocation and leaves
+// no live ownership in `*output_buffer`.
+extern fn cprof_mpack_consume_binary_tag(reader: ptr<mut, u8>,
+                                         output_buffer: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_on_return(eq, 0, resource_out(output_buffer, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(output_buffer));
+    ensures normal resource_return_none();
+};

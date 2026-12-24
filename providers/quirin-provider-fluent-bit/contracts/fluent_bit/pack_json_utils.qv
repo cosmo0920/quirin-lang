@@ -642,3 +642,16 @@ contract {
     ensures normal resource_callback_registry_invoked(pck, _, _, _);
     ensures normal resource_return_none();
 };
+
+// `flb_json_node_get_strn` (`include/fluent-bit/flb_json_tree.h:187-200`, `:377-383`):
+// unconditionally writes `*length` (setting `0` when `node` is not a string or
+// yyjson is disabled) and returns a borrowed string pointer or NULL.
+extern fn flb_json_node_get_strn(node: ptr<mut, u8>,
+                                 length: ptr<mut, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(node);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_written(length);
+    ensures normal resource_return_borrowed_from(node, nullable);
+};
