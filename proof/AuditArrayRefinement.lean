@@ -38,3 +38,4 @@ import QCore.ArrayRefinement
 #print axioms QCore.ArrayRefinement.clamp_in_place_sound
 #print axioms QCore.ArrayRefinement.do_while_monotone_entry_sound
 #print axioms QCore.ArrayRefinement.monotone_loop_preserves_lo_sound
+#print axioms QCore.ArrayRefinement.addr_of_one_past_end_sound

@@ -470,4 +470,14 @@ theorem monotone_loop_preserves_lo_sound (preLo v delta : Int)
     omega
   · trivial
 
+/-- ISO C §6.5.6p8 one-past-the-end address formation (`&arr[idx]` without
+dereference): checking `idx` against `n + 1` proves `0 ≤ idx ≤ n`. -/
+theorem addr_of_one_past_end_sound (r : IndexRefinement) (n : Nat) (v : Int)
+    (hsafe : checkBounds r (.constLen (n + 1)) = .safe)
+    (hsat : satisfies r v) :
+    0 ≤ v ∧ v ≤ (n : Int) := by
+  have h := safe_implies_in_bounds r (.constLen (n + 1)) v hsafe hsat
+  rcases h with ⟨h0, hlt⟩
+  exact ⟨h0, by omega⟩
+
 end QCore.ArrayRefinement
