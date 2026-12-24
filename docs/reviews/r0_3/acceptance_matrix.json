@@ -7811,7 +7811,7 @@
   "cargo_clippy": "clean",
   "standing_gate": "full landing gate on 10269c41e (base f2c2fc6e0): 14 steps exit 0; Rust 12046 passed, 0 failed, 27 ignored; providers 243; Python 939 tests; Lean 717 audits by a separate run",
   "full_language_conformance": false,
-  "measurement_provenance": "integrator_supplied (docs/reports/condvar-repeated-destroy/integration/gate.json)"
+  "measurement_provenance": "carried_from_previous_matrix: these numbers were NOT measured for this regeneration; pass --gate PATH with the standing-gate results of this checkpoint to replace them"
  },
  "named_followups": [
   {
