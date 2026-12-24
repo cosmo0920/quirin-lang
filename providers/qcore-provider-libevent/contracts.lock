@@ -1833,6 +1833,30 @@
       ]
     },
     {
+      "function": "mk_http_index_lookup",
+      "module": "monkey/intrusive_list.qv",
+      "contract_sha256": "b5d889726e8cef2032e975d2066dcf396801332c361a3d3295d7cdaedf590747",
+      "pinned_at": "2026-12-24T13:08:03Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/monkey/mk_server/mk_http.c",
+              "kind": "definition",
+              "declaration_sha256": "565efebf5486f0bddecf1b3cb00c7b875e88194ca7a5e47b9b5bfa9a9e9f7543",
+              "body_sha256": "0d15e4a3b8fedc9284cd4b108fcd4cd37518a242fcc637b595973bffbf11e125"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "mk_http_thread_destroy",
       "module": "monkey/intrusive_list.qv",
       "contract_sha256": "8690b21f7eadd0456e779e464c5915cfacce9633c0fbecb7fd1afcb067b75cb0",

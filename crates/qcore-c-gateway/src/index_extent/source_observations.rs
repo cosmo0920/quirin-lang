@@ -72,6 +72,7 @@ pub(crate) fn collect(
                     let mut review = Review {
                         contracts,
                         intra_tu_writes: &intra_tu_writes,
+                        depends_on: &depends_on,
                         local_types: BTreeMap::new(),
                         unsigned_locals: BTreeSet::new(),
                         array_extents: BTreeMap::new(),
@@ -169,6 +170,12 @@ pub(crate) fn collect(
                                     ..
                                 }
                                 | qcore_contract::depends_on_contract::DependsOnEffect::Extent {
+                                    ..
+                                }
+                                | qcore_contract::depends_on_contract::DependsOnEffect::ReturnRange {
+                                    ..
+                                }
+                                | qcore_contract::depends_on_contract::DependsOnEffect::ReturnInBounds {
                                     ..
                                 } => {}
                             }
@@ -531,6 +538,9 @@ struct State {
     /// Pointer pairs `(ptr_id, base_id)` proven in-bounds (`base <= ptr <= base + ext`)
     /// via discharged `quant #depends_on ... ensures in_bounds(#ptr, #base)`.
     in_bounds_ptrs: BTreeSet<(String, String)>,
+    /// Pending pointer-return `in_bounds(ret, #BASE)` bindings (`ret_var -> base_var`),
+    /// promoted into `in_bounds_ptrs` when `ret_var != NULL` holds on an edge.
+    pending_in_bounds: BTreeMap<String, String>,
     returned: bool,
 }
 
@@ -745,11 +755,15 @@ impl State {
             self.nul_terminated_max = merged_nul;
             self.in_bounds_ptrs
                 .retain(|pair| other.in_bounds_ptrs.contains(pair));
+            self.pending_in_bounds
+                .retain(|k, v| other.pending_in_bounds.get(k) == Some(v));
         }
     }
 
     fn forget_status(&mut self, id: &str) {
         self.statuses.remove(id);
+        self.pending_in_bounds.retain(|k, v| k != id && v != id);
+        self.in_bounds_ptrs.retain(|(p, b)| p != id && b != id);
         for status in self.statuses.values_mut() {
             status.outputs.retain(|(_, output)| output != id);
             status.written.retain(|(output, _)| output != id);
@@ -877,6 +891,8 @@ struct Review<'a> {
     /// Sound intra-TU out-parameter write summaries inferred from static/local
     /// definitions in the same translation unit that carry no declared contract.
     intra_tu_writes: &'a BTreeMap<String, IntraTuWriteSummary>,
+    /// Loaded cross-function `quant #depends_on` contracts.
+    depends_on: &'a qcore_contract::depends_on_contract::DependsOnContractTable,
     /// Declared `qualType` for automatic locals, used to prove exact-size
     /// `memcpy`/`memset` full-object initialization.
     local_types: BTreeMap<String, String>,
@@ -1859,6 +1875,35 @@ impl Review<'_> {
                 }
             }
         }
+        if let Some(dep_contract) = self.depends_on.get(&name) {
+            use qcore_contract::depends_on_contract::{DependsOnCondition, DependsOnEffect};
+            for clause in &dep_contract.clauses {
+                if !clause.producer.is_empty() {
+                    continue;
+                }
+                if let DependsOnEffect::Initialized { param_index, .. } = &clause.effect
+                    && let Some(arg) = arguments.get(*param_index)
+                    && let Some(id) = exact_address_actual(arg)
+                {
+                    let rel = match &clause.condition {
+                        Some(DependsOnCondition::RetNonNull) => {
+                            Some(ReturnRelation::new(RelationOp::Ne, 0))
+                        }
+                        Some(DependsOnCondition::RetNull) => {
+                            Some(ReturnRelation::new(RelationOp::Eq, 0))
+                        }
+                        Some(DependsOnCondition::RetRelation(r)) => Some(*r),
+                        None => None,
+                    };
+                    if let Some(rel) = rel {
+                        let entry = (id.to_owned(), rel);
+                        if !written.contains(&entry) {
+                            written.push(entry);
+                        }
+                    }
+                }
+            }
+        }
         let mut possible_returns = None;
         if relational.is_none()
             && written.is_empty()
@@ -1917,6 +1962,37 @@ impl Review<'_> {
     fn save_status(&self, id: &str, value: &Value, state: &mut State) {
         if let Some(outputs) = self.call_outputs(value) {
             state.statuses.insert(id.to_owned(), outputs);
+        }
+        let call = operand(value);
+        if kind(call) == "CallExpr"
+            && let Some(name) = callee_name(call)
+            && let Some(dep_contract) = self.depends_on.get(&name)
+        {
+            use qcore_contract::depends_on_contract::{DependsOnCondition, DependsOnEffect};
+            let arguments = &crate::typed_c_ast::children(call)[1..];
+            for clause in &dep_contract.clauses {
+                if !clause.producer.is_empty() {
+                    continue;
+                }
+                if let DependsOnEffect::ReturnInBounds { base_index, .. } = &clause.effect
+                    && let Some(base_arg) = arguments.get(*base_index)
+                    && let Some((base_id, _, _)) = decl_ref(operand(base_arg))
+                {
+                    match clause.condition {
+                        Some(DependsOnCondition::RetNonNull) => {
+                            state
+                                .pending_in_bounds
+                                .insert(id.to_owned(), base_id.to_owned());
+                        }
+                        None => {
+                            state
+                                .in_bounds_ptrs
+                                .insert((id.to_owned(), base_id.to_owned()));
+                        }
+                        _ => {}
+                    }
+                }
+            }
         }
     }
 
@@ -2112,6 +2188,20 @@ impl Review<'_> {
         let node = operand(index);
         if let Some(k) = self.eval_refinement_bound(node) {
             return Some(IndexRefinement::exact(k));
+        }
+        if kind(node) == "CallExpr"
+            && let Some(name) = callee_name(node)
+            && let Some(dep_contract) = self.depends_on.get(&name)
+        {
+            use qcore_contract::depends_on_contract::DependsOnEffect;
+            for clause in &dep_contract.clauses {
+                if clause.producer.is_empty()
+                    && clause.condition.is_none()
+                    && let DependsOnEffect::ReturnRange { lo, hi } = clause.effect
+                {
+                    return Some(IndexRefinement::range(i128::from(lo), i128::from(hi)));
+                }
+            }
         }
         if kind(node) == "CallExpr"
             && callee_name(node).as_deref() == Some("strlen")
@@ -2329,13 +2419,17 @@ impl Review<'_> {
                         state,
                     );
                 }
-                if let Some(constant) = signed_int_literal(right) {
+                if let Some(constant) =
+                    signed_int_literal(right).or_else(|| is_null_expr(right).then_some(0))
+                {
                     let rel = ReturnRelation::new(op, constant);
                     (
                         status_operand(left),
                         if truth { rel } else { rel.negated() },
                     )
-                } else if let Some(constant) = signed_int_literal(left) {
+                } else if let Some(constant) =
+                    signed_int_literal(left).or_else(|| is_null_expr(left).then_some(0))
+                {
                     let rel = ReturnRelation::new(flip_relation(op), constant);
                     (
                         status_operand(right),
@@ -2441,6 +2535,12 @@ impl Review<'_> {
         let witness_id = decl_ref(status_node)
             .filter(|(id, _, _)| self.witnesses.contains(*id))
             .map(|(id, _, _)| id.to_owned());
+        if edge.implies(ReturnRelation::new(RelationOp::Ne, 0))
+            && let Some(ref wid) = witness_id
+            && let Some(base_id) = state.pending_in_bounds.get(wid).cloned()
+        {
+            state.in_bounds_ptrs.insert((wid.clone(), base_id));
+        }
         let result = self.call_outputs(status_node).or_else(|| {
             witness_id
                 .as_deref()
@@ -4460,6 +4560,9 @@ fn verify_tu_depends_on(
             continue;
         }
         for clause in &contract.clauses {
+            if clause.producer.is_empty() {
+                continue;
+            }
             let mut site_count = 0usize;
             let mut all_satisfied = true;
             for caller_decl in functions.values() {

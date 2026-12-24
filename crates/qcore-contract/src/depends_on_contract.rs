@@ -104,6 +104,14 @@ pub enum DependsOnEffect {
         len_param: String,
         len_index: usize,
     },
+    /// `range(ret, LO..HI)` — function's return value lies in `[LO, HI]`.
+    ReturnRange { lo: i64, hi: i64 },
+    /// `in_bounds(ret, #BASE)` — function's returned pointer lies within
+    /// `#BASE`'s extent (implies `ret - #BASE >= 0` when `ret != null`).
+    ReturnInBounds {
+        base_param: String,
+        base_index: usize,
+    },
 }
 
 /// One parsed `quant #depends_on` clause bound to a consumer function's formals.
@@ -180,7 +188,9 @@ impl DependsOnContractTable {
             if let Some(contract) = table.get(node) {
                 let mut producers: BTreeSet<&str> = BTreeSet::new();
                 for clause in &contract.clauses {
-                    producers.insert(clause.producer.as_str());
+                    if !clause.producer.is_empty() {
+                        producers.insert(clause.producer.as_str());
+                    }
                 }
                 for prod in producers {
                     match colors.get(prod).copied() {
@@ -345,12 +355,46 @@ fn parse_depends_on_clause_or_block(
     }
 }
 
-/// Parse `<producer>(<args>) [-> #RET] [when <cond>] ensures <effect>`.
+/// Parse either:
+/// - Cross-function form: `<producer>(<args>) [-> #RET] [when <cond>] ensures <effect>`
+/// - Return-postcondition form: `[when <cond>] ensures <effect>`
 fn parse_single_depends_on(
     consumer: &str,
     text: &str,
     param_index: &dyn Fn(&str) -> Result<usize, String>,
 ) -> Result<DependsOnClause, String> {
+    let trimmed = text.trim();
+    let is_postcond_only = trimmed.starts_with("when ")
+        || trimmed.starts_with("when\t")
+        || trimmed.starts_with("ensures ")
+        || trimmed.starts_with("ensures\t");
+    if is_postcond_only {
+        let ensures_pos = find_keyword(trimmed, "ensures").ok_or_else(|| {
+            format!("missing required `ensures <effect>` clause in `quant #depends_on {text}`")
+        })?;
+        let before_ensures = trimmed[..ensures_pos].trim();
+        let effect_str = trimmed[ensures_pos + "ensures".len()..].trim();
+        let condition = if before_ensures.is_empty() {
+            None
+        } else if let Some(cond_str) = before_ensures.strip_prefix("when") {
+            if !cond_str.starts_with(char::is_whitespace) {
+                return Err(format!("expected whitespace after `when` in `{text}`"));
+            }
+            Some(parse_condition(cond_str.trim())?)
+        } else {
+            return Err(format!(
+                "unexpected tokens `{before_ensures}` before `ensures` in `{text}`"
+            ));
+        };
+        let effect = parse_effect(effect_str, param_index)?;
+        return Ok(DependsOnClause {
+            producer: String::new(),
+            args: Vec::new(),
+            return_binding: None,
+            condition,
+            effect,
+        });
+    }
     let open_paren = text
         .find('(')
         .ok_or_else(|| format!("expected `producer(...)` call in `{text}`"))?;
@@ -539,10 +583,9 @@ fn parse_effect(
         "range" => {
             if parts.len() != 2 {
                 return Err(format!(
-                    "`range(#LEN, LO..HI)` takes 2 arguments, found `{text}`"
+                    "`range(#LEN|ret, LO..HI)` takes 2 arguments, found `{text}`"
                 ));
             }
-            let p = strip_hash_ident(parts[0])?;
             let (lo_s, hi_s) = parts[1].split_once("..").ok_or_else(|| {
                 format!(
                     "expected `LO..HI` range in `range(...)`, found `{}`",
@@ -560,6 +603,10 @@ fn parse_effect(
             if lo > hi {
                 return Err(format!("inverted range `{lo}..{hi}` in `{text}`"));
             }
+            if parts[0] == "ret" {
+                return Ok(DependsOnEffect::ReturnRange { lo, hi });
+            }
+            let p = strip_hash_ident(parts[0])?;
             Ok(DependsOnEffect::Range {
                 param: p.to_owned(),
                 param_index: param_index(p)?,
@@ -570,16 +617,23 @@ fn parse_effect(
         "in_bounds" => {
             if parts.len() != 2 {
                 return Err(format!(
-                    "`in_bounds(#PTR, #BASE)` takes 2 arguments, found `{text}`"
+                    "`in_bounds(#PTR|ret, #BASE)` takes 2 arguments, found `{text}`"
                 ));
             }
-            let ptr = strip_hash_ident(parts[0])?;
             let base = strip_hash_ident(parts[1])?;
+            let base_index = param_index(base)?;
+            if parts[0] == "ret" {
+                return Ok(DependsOnEffect::ReturnInBounds {
+                    base_param: base.to_owned(),
+                    base_index,
+                });
+            }
+            let ptr = strip_hash_ident(parts[0])?;
             Ok(DependsOnEffect::InBounds {
                 ptr_param: ptr.to_owned(),
                 ptr_index: param_index(ptr)?,
                 base_param: base.to_owned(),
-                base_index: param_index(base)?,
+                base_index,
             })
         }
         "extent" => {

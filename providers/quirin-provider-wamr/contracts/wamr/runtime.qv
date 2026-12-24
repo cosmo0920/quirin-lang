@@ -21,6 +21,7 @@ module contract;
 extern fn bh_read_file_to_buffer(filename: ptr<const, u8>, ret_size: ptr<mut, u8>) -> ptr<mut, u8>
 contract {
     requires resource_contract_v1;
+    quant #depends_on when ret != null ensures initialized(#ret_size);
     ensures normal resource_borrowed(filename);
     ensures normal resource_borrowed(ret_size);
     ensures normal resource_return_owned(nullable);

@@ -453,8 +453,8 @@
       "sha256": "ad2203f6bcee7e208ea65fa0fbb86ff66a97ec282ad19d844c4ef2849d1d1063"
     },
     "monkey/intrusive_list.qv": {
-      "clause_count": 87,
-      "declaration_count": 5,
+      "clause_count": 96,
+      "declaration_count": 6,
       "declarations": [
         {
           "clauses": 5,
@@ -517,6 +517,29 @@
           "name": "mk_http_thread_destroy",
           "resource_mode": null,
           "resource_table": "retaining"
+        },
+        {
+          "clauses": 9,
+          "name": "mk_http_index_lookup",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "interior",
+                "nullable": true,
+                "parameter": 1
+              }
+            }
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
@@ -554,7 +577,7 @@
           }
         ]
       },
-      "sha256": "c8a1ef7c3c2b0cd6bc078139f5775e33f46b65c58d1280cc4fe3ef06891ae8bd"
+      "sha256": "0561ef3643c6991a0edb0357a5bf53009783c610a71506f6a6115d8c39bfa46c"
     },
     "monkey/logging.qv": {
       "clause_count": 10,

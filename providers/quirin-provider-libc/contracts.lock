@@ -1620,8 +1620,8 @@
     {
       "function": "strchr",
       "module": "libc/string.qv",
-      "contract_sha256": "0b0185faf889f711c6c19b5389718731be7f6955167080e870b08f9fcbfdc015",
-      "pinned_at": "2026-10-25T18:10:00Z"
+      "contract_sha256": "b4938a5d27c9f81e371521234e8ae2ce71598d1952b3944d43ae9c1bb8c4e762",
+      "pinned_at": "2026-12-24T13:10:05Z"
     },
     {
       "function": "strcmp",

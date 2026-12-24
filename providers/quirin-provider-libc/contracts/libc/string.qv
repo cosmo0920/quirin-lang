@@ -262,6 +262,7 @@ extern fn strchr(s: ptr<const, u8>, c: i32) -> ptr<mut, u8>
 contract {
     requires resource_contract_v1;
     requires resource_revision(flexible);
+    quant #depends_on when ret != null ensures in_bounds(ret, #s);
     ensures normal resource_borrowed(s);
     ensures normal resource_borrowed(c);
     ensures normal resource_return_interior(s, nullable);

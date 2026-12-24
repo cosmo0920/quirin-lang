@@ -35,6 +35,7 @@ extern fn flb_input_chunk_flush(ic: ptr<mut, u8>,
                                 size: ptr<mut, u8>) -> ptr<const, u8>
 contract {
     requires resource_contract_v1;
+    quant #depends_on when ret != null ensures initialized(#size);
     ensures normal resource_borrowed(ic);
     ensures normal resource_borrowed(size);
     ensures normal resource_return_none();
