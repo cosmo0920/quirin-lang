@@ -2861,6 +2861,44 @@ fn walk_block(
                     continue;
                 }
             }
+            // Macro loop/control header followed by a block: `mk_list_foreach(head, &list) { ... }`.
+            _ if is_ident(&tokens[i].text)
+                && tokens.get(i + 1).is_some_and(|t| t.text == "(")
+                && let Some(close_paren) = matching(tokens, i + 1, "(", ")")
+                && tokens.get(close_paren + 1).is_some_and(|t| t.text == "{")
+                && let Some(close_brace) = matching(tokens, close_paren + 1, "{", "}") =>
+            {
+                let header_args = &tokens[i + 2..close_paren];
+                check_subscripts_in_expr(
+                    header_args,
+                    unit_path,
+                    function,
+                    state,
+                    defines,
+                    contracts,
+                    report,
+                );
+                let body = &tokens[close_paren + 2..close_brace];
+                let mut loop_state = state.clone();
+                let tracked_vars: Vec<String> = state.vars.keys().cloned().collect();
+                for v in tracked_vars {
+                    if block_has_recursive_mutation(body, &v) {
+                        loop_state.reset_var(&v);
+                    }
+                }
+                walk_block(
+                    body,
+                    unit_path,
+                    function,
+                    &mut loop_state,
+                    defines,
+                    contracts,
+                    report,
+                );
+                state.join_with(&loop_state);
+                i = close_brace + 1;
+                continue;
+            }
             _ => {}
         }
 
@@ -3837,5 +3875,50 @@ void half_clamp(int x) {
         assert_eq!(unk.verdict, RefinementVerdict::Unknown);
         assert_eq!(unk.unknown_accesses, 1);
         assert_eq!(unk.diagnostics[0].index_summary, "(-inf, 63]");
+    }
+
+    #[test]
+    fn macro_foreach_loop_body_walks_guards_and_keeps_unguarded_unknown() {
+        let ok_src = r#"
+void foreach_guarded(void *list, const char *s) {
+    size_t len;
+    char tmp[32];
+    mk_list_foreach(head, list) {
+        const char *p = strchr(s, ' ');
+        if (!p) {
+            continue;
+        }
+        len = p - s;
+        if (len >= sizeof(tmp)) {
+            continue;
+        }
+        tmp[len] = '\0';
+    }
+}
+"#;
+        let ok = analyze_c_units_array_bounds(&[("foreach_ok.c".into(), ok_src.into())]);
+        assert_eq!(
+            ok.verdict,
+            RefinementVerdict::Safe,
+            "guarded subscript inside macro foreach loop must prove Safe: {:?}",
+            ok.diagnostics
+        );
+        assert_eq!(ok.safe_accesses, 1);
+        assert_eq!(ok.unknown_accesses, 0);
+
+        let bad_src = r#"
+void foreach_unguarded(void *list, const char *s) {
+    size_t len;
+    char tmp[32];
+    mk_list_foreach(head, list) {
+        const char *p = strchr(s, ' ');
+        len = p - s;
+        tmp[len] = '\0';
+    }
+}
+"#;
+        let bad = analyze_c_units_array_bounds(&[("foreach_bad.c".into(), bad_src.into())]);
+        assert_eq!(bad.verdict, RefinementVerdict::Unknown);
+        assert_eq!(bad.unknown_accesses, 1);
     }
 }
