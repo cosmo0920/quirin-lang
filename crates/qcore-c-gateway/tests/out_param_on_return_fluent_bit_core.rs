@@ -512,3 +512,43 @@ fn boolean_flag_guarded_init_proves_true_branch_and_refuses_false_branch() {
         "use on !drop branch must stay Unknown: {bad_messages:?}"
     );
 }
+
+#[test]
+fn while_one_break_and_positive_for_guard_prove_initialization() {
+    if !clang_available() {
+        return;
+    }
+    let shipped = contract_sources();
+    // Shape of `flb_sds_cat_utf8`: `while (1) { offset = ...; if (ok) break; }`
+    let while1_src = full(
+        "void subject(int ok) { __SIZE_TYPE__ offset; \
+         while (1) { offset = 4; if (ok) { break; } } \
+         sink_size(offset); }",
+    );
+    let (w_row, w_msgs) = review_with(&shipped, &while1_src);
+    assert_eq!(w_row, "Safe", "while(1) break should be Safe: {w_msgs:?}");
+
+    // Local non-pointer guard `n > 0` followed by `for (i = 0; i < n; i++)`.
+    let foreach_src = full(
+        "void subject(int n, void *first) { \
+         void *ev; int i; \
+         if (n > 0) { ev = first; } \
+         for (i = 0; i < n; i++) { sink_ptr(ev); } }",
+    );
+    let (f_row, f_msgs) = review_with(&shipped, &foreach_src);
+    assert_eq!(
+        f_row, "Safe",
+        "local positive guard + for loop should be Safe: {f_msgs:?}"
+    );
+
+    // Through-pointer `e->n_events` must stay Unknown per rule 11rb (guard witness alias).
+    let ptr_foreach_src = full(
+        "struct evl { int n_events; void *first; }; \
+         void subject(struct evl *e) { \
+         void *ev; int i; \
+         if (e->n_events > 0) { ev = e->first; } \
+         for (i = 0; i < e->n_events; i++) { sink_ptr(ev); } }",
+    );
+    let (p_row, _) = review_with(&shipped, &ptr_foreach_src);
+    assert_eq!(p_row, "Unknown", "through-pointer guard must stay Unknown");
+}

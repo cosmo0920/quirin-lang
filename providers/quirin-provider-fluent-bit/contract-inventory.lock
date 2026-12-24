@@ -1085,11 +1085,11 @@
       "sha256": "2682f8a410d566f8330dc436221b3e86bd8dc397a77031848788b7460b10954e"
     },
     "fluent_bit/engine_blockers.qv": {
-      "clause_count": 36,
+      "clause_count": 38,
       "declaration_count": 8,
       "declarations": [
         {
-          "clauses": 8,
+          "clauses": 10,
           "name": "flb_hash_table_get",
           "resource_mode": null,
           "resource_table": "retaining"
@@ -1184,7 +1184,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "5f2d9ab12bc21f665ae7ae912697b8d8ba3367e07ccbc09596fdc2d4f619f260"
+      "sha256": "2eca53352b04fbab68e21a8e43ea8ed9733862e88bc5fc916b64d6d9d752c6e2"
     },
     "fluent_bit/engine_sched_router.qv": {
       "clause_count": 26,
@@ -9713,7 +9713,7 @@
       "sha256": "7ca6b989f61b96a444dd6c3990cd2761d5f64c316f00d14db9b0264419ddd82c"
     },
     "fluent_bit/scalar_helpers.qv": {
-      "clause_count": 59,
+      "clause_count": 60,
       "declaration_count": 17,
       "declarations": [
         {
@@ -9797,7 +9797,7 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 4,
+          "clauses": 5,
           "name": "flb_random_bytes",
           "resource_mode": {
             "parameters": [
@@ -9923,7 +9923,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "7ac3122c070711d03de36d620dd3ee88be2802fcea70a7e2ba8817c45829670e"
+      "sha256": "f020176e4680a1800c318cad5a29838aaf2fa4bf3a1260cd8700e66d6653684e"
     },
     "fluent_bit/sched_proxy_hs.qv": {
       "clause_count": 14,

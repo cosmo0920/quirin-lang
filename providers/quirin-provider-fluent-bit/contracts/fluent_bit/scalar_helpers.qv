@@ -162,6 +162,7 @@ extern fn flb_random_bytes(buf: ptr<mut, u8>, len: i32) -> i32
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(buf);
+    ensures normal resource_on_return(eq, 0, resource_written(buf));
     ensures normal resource_borrowed(len);
     ensures normal resource_return_none();
 };

@@ -412,7 +412,9 @@ struct CallStatus {
 fn exact_address_actual(node: &Value) -> Option<&str> {
     let mut node = strip(node);
     while matches!(kind(node), "ImplicitCastExpr" | "CStyleCastExpr")
-        && (node["castKind"] == "NoOp" || (node["castKind"] == "BitCast" && qual(node) == "void *"))
+        && (node["castKind"] == "NoOp"
+            || (node["castKind"] == "BitCast"
+                && matches!(qual(node).as_str(), "void *" | "unsigned char *" | "char *")))
     {
         node = strip(kids(node).next()?);
     }
@@ -649,6 +651,18 @@ fn extract_guard(node: &Value) -> Option<(GuardKey, bool)> {
                     return guard_path(right).map(|key| (key, true));
                 }
                 return None;
+            }
+            Some(">") if signed_int_literal(right) == Some(0) => {
+                return guard_path(left).map(|mut key| {
+                    key.fields.push(">0".to_owned());
+                    (key, true)
+                });
+            }
+            Some("<") if signed_int_literal(left) == Some(0) => {
+                return guard_path(right).map(|mut key| {
+                    key.fields.push(">0".to_owned());
+                    (key, true)
+                });
             }
             _ => return None,
         }
@@ -1155,6 +1169,7 @@ impl Review<'_> {
                 }
             }
             ("WhileStmt", [condition, body]) => {
+                let always_true = signed_int_literal(condition).is_some_and(|v| v != 0);
                 drop_loop_written_statuses(children, &self.unsigned_locals, state);
                 self.walk(condition, state);
                 let incoming = state.clone();
@@ -1162,9 +1177,17 @@ impl Review<'_> {
                 self.on_edge(condition, true, state);
                 self.walk(body, state);
                 let break_exit = self.leave_loop(LoopKind::While, saved, state);
-                state.join(incoming);
-                if let Some(exit) = break_exit {
-                    state.join(exit);
+                if always_true {
+                    if let Some(exit) = break_exit {
+                        *state = exit;
+                    } else {
+                        state.returned = true;
+                    }
+                } else {
+                    state.join(incoming);
+                    if let Some(exit) = break_exit {
+                        state.join(exit);
+                    }
                 }
             }
             ("DoStmt", [body, condition]) => {
@@ -1226,6 +1249,21 @@ impl Review<'_> {
                 let mut after_increment = entry.clone();
                 self.walk(increment, &mut after_increment);
                 state.join(after_increment);
+                for (id, r) in &entry.refinements {
+                    if r.lo.is_some_and(|lo| lo >= 0)
+                        && only_incremented_in(&children[1..], id)
+                        && !state
+                            .refinements
+                            .get(id)
+                            .is_some_and(|cur| cur.lo.is_some_and(|lo| lo >= 0))
+                    {
+                        state
+                            .refinements
+                            .entry(id.clone())
+                            .or_insert_with(IndexRefinement::top)
+                            .lo = r.lo;
+                    }
+                }
                 self.on_edge(condition, true, state);
                 self.walk(body, state);
                 // A fall-through or a `continue` reaches the increment; a
@@ -1870,6 +1908,35 @@ impl Review<'_> {
                 };
                 let unsigned_cmp =
                     is_unsigned_int_type(&qual(left)) || is_unsigned_int_type(&qual(right));
+                // `i >= 0 && i < p->n` implies `p->n > 0`, discharging guards
+                // recorded under `if (p->n > 0)` (e.g. `mk_event_foreach`).
+                if truth && !unsigned_cmp {
+                    let pos_target = match op {
+                        RelationOp::Lt
+                            if self
+                                .index_refinement(left, state)
+                                .is_some_and(|r| r.lo.is_some_and(|lo| lo >= 0)) =>
+                        {
+                            guard_path(right)
+                        }
+                        RelationOp::Gt
+                            if self
+                                .index_refinement(right, state)
+                                .is_some_and(|r| r.lo.is_some_and(|lo| lo >= 0)) =>
+                        {
+                            guard_path(left)
+                        }
+                        _ => None,
+                    };
+                    if let Some(mut key) = pos_target {
+                        key.fields.push(">0".to_owned());
+                        if let Some(vars) = state.guarded_init.get(&(key, true)).cloned() {
+                            for id in vars {
+                                state.missing.remove(&id);
+                            }
+                        }
+                    }
+                }
                 if let Some(rhs_ref) = self.index_refinement(right, state) {
                     self.narrow_refinement_range(
                         status_operand(left),
@@ -2488,7 +2555,7 @@ fn infer_intra_tu_write_summaries(
         if contains_goto_or_label(body) {
             let mut unconditional = BTreeSet::new();
             collect_unconditional_prefix_writes(body, &ptr_params, &mut unconditional);
-            if !contains_return_stmt(body) {
+            if has_only_trailing_or_no_return(body) {
                 collect_unconditional_suffix_writes(body, &ptr_params, &mut unconditional);
             }
             if !unconditional.is_empty() {
@@ -2665,12 +2732,36 @@ fn collect_unconditional_prefix_writes(
     }
 }
 
+fn has_only_trailing_or_no_return(body: &Value) -> bool {
+    let stmts = crate::typed_c_ast::children(body);
+    let prefix = if stmts.last().is_some_and(|s| kind(s) == "ReturnStmt") {
+        &stmts[..stmts.len() - 1]
+    } else {
+        stmts
+    };
+    !prefix.iter().any(contains_return_stmt)
+}
+
 fn collect_unconditional_suffix_writes(
     body: &Value,
     ptr_params: &BTreeMap<String, usize>,
     out: &mut BTreeSet<usize>,
 ) {
-    for stmt in crate::typed_c_ast::children(body).iter().rev() {
+    let stmts = crate::typed_c_ast::children(body);
+    let slice = if stmts.last().is_some_and(|s| kind(s) == "ReturnStmt") {
+        &stmts[..stmts.len() - 1]
+    } else {
+        stmts
+    };
+    for stmt in slice.iter().rev() {
+        if kind(stmt) == "LabelStmt" {
+            if let Some(inner) = crate::typed_c_ast::children(stmt).last()
+                && let Some(idx) = direct_param_deref_write(inner, ptr_params)
+            {
+                out.insert(idx);
+            }
+            break;
+        }
         if is_control_flow_stmt(stmt) {
             break;
         }
