@@ -19,6 +19,8 @@
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -482,4 +484,38 @@ fn libc_strtod_endptr_is_unconditionally_written() {
     assert_eq!(row, "Safe", "strtod endptr should be Safe: {messages:?}");
     let (bare_row, _) = review_with(&bare, &src);
     assert_eq!(bare_row, "Unknown");
+}
+
+/// Every admitted and control case's row and observations, pinned by
+/// `locks/out_param_on_return_fluent_bit_core.verdicts.lock`.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let sources = contract_sources();
+    let pairs = sources
+        .iter()
+        .map(|(name, text)| (name.as_str(), text.as_str()))
+        .collect::<Vec<_>>();
+    let contracts_sha = verdict_lock::canonical_contracts_sha256(&pairs);
+    let mut session = verdict_lock::VerdictLockSession::new("out_param_on_return_fluent_bit_core");
+    for (kind, cases) in [("admitted", admitted()), ("control", controls())] {
+        for (id, source) in cases {
+            let text = full(source);
+            let (row, messages) = review_with(&sources, &text);
+            session.record(
+                &format!("{kind}_{id}"),
+                "subject",
+                "fluent_bit_core_writers",
+                &contracts_sha,
+                &text,
+                row,
+                messages,
+            );
+        }
+    }
+    session.verify_or_emit(include_str!(
+        "locks/out_param_on_return_fluent_bit_core.verdicts.lock"
+    ));
 }
