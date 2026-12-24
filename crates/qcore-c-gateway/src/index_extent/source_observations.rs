@@ -410,7 +410,7 @@ struct CallStatus {
 /// pointee type is `x`'s own.
 fn exact_address_actual(node: &Value) -> Option<&str> {
     let mut node = strip(node);
-    while kind(node) == "ImplicitCastExpr"
+    while matches!(kind(node), "ImplicitCastExpr" | "CStyleCastExpr")
         && (node["castKind"] == "NoOp" || (node["castKind"] == "BitCast" && qual(node) == "void *"))
     {
         node = strip(kids(node).next()?);
@@ -452,8 +452,34 @@ impl State {
             *self = other;
         } else if !other.returned {
             self.missing.extend(other.missing);
-            self.statuses
-                .retain(|id, sites| other.statuses.get(id) == Some(sites));
+            let mut next_statuses = BTreeMap::new();
+            for (id, left) in &self.statuses {
+                let Some(right) = other.statuses.get(id) else {
+                    continue;
+                };
+                if left == right {
+                    next_statuses.insert(id.clone(), left.clone());
+                } else {
+                    let shared: Vec<(String, ReturnRelation)> = left
+                        .written
+                        .iter()
+                        .filter(|w| right.written.contains(w))
+                        .cloned()
+                        .collect();
+                    if !shared.is_empty() {
+                        next_statuses.insert(
+                            id.clone(),
+                            CallStatus {
+                                callee: String::new(),
+                                relational: false,
+                                outputs: Vec::new(),
+                                written: shared,
+                            },
+                        );
+                    }
+                }
+            }
+            self.statuses = next_statuses;
             self.guarded_init.retain(|key, vars| {
                 let Some(other_vars) = other.guarded_init.get(key) else {
                     return false;
@@ -1377,6 +1403,12 @@ impl Review<'_> {
     }
 
     fn call_outputs(&self, node: &Value) -> Option<CallStatus> {
+        let mut node = strip(node);
+        let mut narrowed_int = false;
+        while kind(node) == "ImplicitCastExpr" && node["castKind"] == "IntegralCast" {
+            narrowed_int = true;
+            node = strip(kids(node).next()?);
+        }
         if kind(node) != "CallExpr" {
             return None;
         }
@@ -1405,6 +1437,20 @@ impl Review<'_> {
                 Some((id.to_owned(), fact.relation))
             })
             .collect::<Vec<_>>();
+        if let Some(relational) = relational {
+            for class in &relational.classes {
+                for (i, arg) in arguments.iter().enumerate() {
+                    if out_mode(class.contract.parameters.get(i))
+                        && let Some(id) = exact_address_actual(arg)
+                    {
+                        let entry = (id.to_owned(), class.relation);
+                        if !written.contains(&entry) {
+                            written.push(entry);
+                        }
+                    }
+                }
+            }
+        }
         if relational.is_none()
             && written.is_empty()
             && let Some(summary) = self.intra_tu_writes.get(&name)
@@ -1417,6 +1463,21 @@ impl Review<'_> {
                     written.push((id.to_owned(), relation));
                 }
             }
+        }
+        // Under an implicit integer conversion (e.g. `int ret = ssize_fn(...)`),
+        // `(int)x != -1` still implies `x != -1` in two's complement, while
+        // other relations could be affected by narrowing truncation.
+        if narrowed_int {
+            written.retain(|(_, rel)| *rel == ReturnRelation::new(RelationOp::Ne, -1));
+            if written.is_empty() {
+                return None;
+            }
+            return Some(CallStatus {
+                callee: name,
+                relational: false,
+                outputs: Vec::new(),
+                written,
+            });
         }
         if relational.is_none() && written.is_empty() {
             return None;
@@ -2332,7 +2393,25 @@ fn infer_intra_tu_write_summaries(
                 ptr_params.insert(id.to_owned(), idx);
             }
         }
-        if ptr_params.is_empty() || contains_goto_or_label(body) {
+        if ptr_params.is_empty() {
+            continue;
+        }
+        if contains_goto_or_label(body) {
+            let mut unconditional = BTreeSet::new();
+            collect_unconditional_prefix_writes(body, &ptr_params, &mut unconditional);
+            if !contains_return_stmt(body) {
+                collect_unconditional_suffix_writes(body, &ptr_params, &mut unconditional);
+            }
+            if !unconditional.is_empty() {
+                summaries.insert(
+                    name.to_owned(),
+                    IntraTuWriteSummary {
+                        arity,
+                        unconditional_writes: unconditional,
+                        return_correlated_writes: Vec::new(),
+                    },
+                );
+            }
             continue;
         }
         let mut returns: Vec<(BTreeSet<usize>, Option<i64>)> = Vec::new();
@@ -2358,9 +2437,12 @@ fn infer_intra_tu_write_summaries(
                 ReturnRelation::new(RelationOp::Eq, 0),
                 ReturnRelation::new(RelationOp::Eq, 1),
                 ReturnRelation::new(RelationOp::Ne, 0),
+                ReturnRelation::new(RelationOp::Ne, -1),
                 ReturnRelation::new(RelationOp::Ge, 0),
             ] {
                 let mut matched_known = false;
+                let mut matched_unknown_write = false;
+                let mut saw_excluded_constant = false;
                 let mut all_satisfying_write = true;
                 for (w, ret_val) in &returns {
                     match ret_val {
@@ -2371,6 +2453,8 @@ fn infer_intra_tu_write_summaries(
                                     all_satisfying_write = false;
                                     break;
                                 }
+                            } else {
+                                saw_excluded_constant = true;
                             }
                         }
                         None => {
@@ -2378,10 +2462,13 @@ fn infer_intra_tu_write_summaries(
                                 all_satisfying_write = false;
                                 break;
                             }
+                            matched_unknown_write = true;
                         }
                     }
                 }
-                if matched_known && all_satisfying_write {
+                if all_satisfying_write
+                    && (matched_known || (matched_unknown_write && saw_excluded_constant))
+                {
                     summary.return_correlated_writes.push((idx, relation));
                 }
             }
@@ -2429,6 +2516,79 @@ fn contains_goto_or_label(node: &Value) -> bool {
     crate::typed_c_ast::children(node)
         .iter()
         .any(contains_goto_or_label)
+}
+
+fn contains_return_stmt(node: &Value) -> bool {
+    if kind(node) == "ReturnStmt" {
+        return true;
+    }
+    crate::typed_c_ast::children(node)
+        .iter()
+        .any(contains_return_stmt)
+}
+
+fn direct_param_deref_write(node: &Value, ptr_params: &BTreeMap<String, usize>) -> Option<usize> {
+    let node = strip(node);
+    if kind(node) == "BinaryOperator"
+        && node["opcode"] == "="
+        && let [left, _] = crate::typed_c_ast::children(node)
+    {
+        let lhs = strip(left);
+        if kind(lhs) == "UnaryOperator"
+            && lhs["opcode"] == "*"
+            && let Some(inner) = kids(lhs).next()
+            && let Some((id, _, _)) = decl_ref(operand(inner))
+        {
+            return ptr_params.get(id).copied();
+        }
+    }
+    None
+}
+
+fn is_control_flow_stmt(node: &Value) -> bool {
+    matches!(
+        kind(node),
+        "IfStmt"
+            | "WhileStmt"
+            | "ForStmt"
+            | "DoStmt"
+            | "SwitchStmt"
+            | "ReturnStmt"
+            | "GotoStmt"
+            | "IndirectGotoStmt"
+            | "LabelStmt"
+    ) || contains_goto_or_label(node)
+        || contains_return_stmt(node)
+}
+
+fn collect_unconditional_prefix_writes(
+    body: &Value,
+    ptr_params: &BTreeMap<String, usize>,
+    out: &mut BTreeSet<usize>,
+) {
+    for stmt in crate::typed_c_ast::children(body) {
+        if is_control_flow_stmt(stmt) {
+            break;
+        }
+        if let Some(idx) = direct_param_deref_write(stmt, ptr_params) {
+            out.insert(idx);
+        }
+    }
+}
+
+fn collect_unconditional_suffix_writes(
+    body: &Value,
+    ptr_params: &BTreeMap<String, usize>,
+    out: &mut BTreeSet<usize>,
+) {
+    for stmt in crate::typed_c_ast::children(body).iter().rev() {
+        if is_control_flow_stmt(stmt) {
+            break;
+        }
+        if let Some(idx) = direct_param_deref_write(stmt, ptr_params) {
+            out.insert(idx);
+        }
+    }
 }
 
 fn nonnull_param_guard(cond: &Value, ptr_params: &BTreeMap<String, usize>) -> Option<bool> {

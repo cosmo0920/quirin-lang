@@ -55,6 +55,13 @@
       ],
       "module": "cprofiles/cprofiles.qv",
       "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "cprof_mpack_consume_binary_tag"
+      ],
+      "module": "cprofiles/cprofiles.qv",
+      "package": "checkers/cprofiles-check"
     }
   ],
   "crate": {
@@ -154,6 +161,17 @@
         "ptr<mut, u8>"
       ],
       "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "cprof_mpack_consume_binary_tag",
+      "module": "cprofiles/cprofiles.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "i32",
       "variadic": false
     }
   ],

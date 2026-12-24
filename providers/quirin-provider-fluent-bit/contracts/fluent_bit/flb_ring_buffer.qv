@@ -39,6 +39,7 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(rb);
     ensures normal resource_borrowed(ptr_data);
+    ensures normal resource_on_return(ne, -1, resource_written(ptr_data));
     ensures normal resource_borrowed(size);
     ensures normal resource_return_none();
 };
