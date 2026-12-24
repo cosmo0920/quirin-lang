@@ -526,10 +526,8 @@ fn one_test_root_destroys_nothing_for_another() {
     let two = one
         .replace(
             "\nTEST_LIST",
-            &format!(
-                "\nvoid test_too(void)\n{{ struct engine e; struct box b; \
-                 e.data = &b; kill(&b); }}\nTEST_LIST"
-            ),
+            "\nvoid test_too(void)\n{ struct engine e; struct box b; \
+             e.data = &b; kill(&b); }\nTEST_LIST",
         )
         .replace(
             "{ \"case\", test_case },",
