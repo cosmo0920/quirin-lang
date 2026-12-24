@@ -75,6 +75,8 @@ pub(crate) fn collect(
                         depends_on: &depends_on,
                         local_types: BTreeMap::new(),
                         unsigned_locals: BTreeSet::new(),
+                        unsigned_bit_widths: BTreeMap::new(),
+                        const_locals: BTreeMap::new(),
                         array_extents: BTreeMap::new(),
                         array_byte_sizes: BTreeMap::new(),
                         proved_safe_writes: BTreeSet::new(),
@@ -113,6 +115,9 @@ pub(crate) fn collect(
                             let written_ty = parm["type"]["qualType"].as_str().unwrap_or(&ty);
                             if is_unsigned_int_type(&ty) || is_unsigned_int_type(written_ty) {
                                 review.unsigned_locals.insert(id.to_owned());
+                            }
+                            if let Some(bits) = unsigned_int_bit_width(&ty, written_ty) {
+                                review.unsigned_bit_widths.insert(id.to_owned(), bits);
                             }
                             Some(id.to_owned())
                         })
@@ -507,9 +512,49 @@ fn loop_carried_assigned_ids(node: &Value, out: &mut BTreeSet<String>) {
     }
 }
 
+/// Conservative check: true when `node` may execute a call, inline assembly,
+/// or a write to any storage other than a protected automatic local witness.
+fn may_write_memory(node: &Value, witnesses: &BTreeSet<String>) -> bool {
+    match kind(node) {
+        "CallExpr" | "GCCAsmStmt" | "MSAsmStmt" | "AsmStmt" => return true,
+        "BinaryOperator" if node["opcode"] == "=" => {
+            let direct_witness = kids(node)
+                .next()
+                .and_then(|l| decl_ref(strip(l)))
+                .is_some_and(|(id, _, _)| witnesses.contains(id));
+            if !direct_witness {
+                return true;
+            }
+        }
+        "CompoundAssignOperator" => {
+            let direct_witness = kids(node)
+                .next()
+                .and_then(|l| decl_ref(strip(l)))
+                .is_some_and(|(id, _, _)| witnesses.contains(id));
+            if !direct_witness {
+                return true;
+            }
+        }
+        "UnaryOperator" if matches!(node["opcode"].as_str(), Some("++" | "--")) => {
+            let direct_witness = kids(node)
+                .next()
+                .and_then(|l| decl_ref(strip(l)))
+                .is_some_and(|(id, _, _)| witnesses.contains(id));
+            if !direct_witness {
+                return true;
+            }
+        }
+        _ => {}
+    }
+    crate::typed_c_ast::children(node)
+        .iter()
+        .any(|child| may_write_memory(child, witnesses))
+}
+
 fn drop_loop_written_statuses(
     parts: &[Value],
     unsigned_locals: &BTreeSet<String>,
+    witnesses: &BTreeSet<String>,
     state: &mut State,
 ) {
     let mut assigned = BTreeSet::new();
@@ -519,9 +564,14 @@ fn drop_loop_written_statuses(
     state
         .statuses
         .retain(|id, _| crate::status_witness::survives_loop_entry(assigned.contains(id)));
-    state.guarded_init.retain(|(key, _), _| {
-        crate::status_witness::survives_loop_entry(assigned.contains(&key.base_id))
+    state.guarded_init.retain(|conj, _| {
+        conj.iter().all(|(key, _)| {
+            crate::status_witness::survives_loop_entry(assigned.contains(&key.base_id))
+        })
     });
+    if parts.iter().any(|p| may_write_memory(p, witnesses)) {
+        state.invalidate_all_pointer_guards();
+    }
     state.known_bool.retain(|id, _| !assigned.contains(id));
     state.nul_terminated_max.clear();
     for id in &assigned {
@@ -608,14 +658,32 @@ struct GuardKey {
     through_pointer: bool,
 }
 
+/// Non-empty, sorted, deduplicated conjunction of guard literals.
+type GuardConj = Vec<(GuardKey, bool)>;
+
+const MAX_GUARD_CONJ_ATOMS: usize = 4;
+
+fn canonical_conj(atoms: impl IntoIterator<Item = (GuardKey, bool)>) -> Option<GuardConj> {
+    let set: BTreeSet<(GuardKey, bool)> = atoms.into_iter().collect();
+    if set.is_empty() || set.len() > MAX_GUARD_CONJ_ATOMS {
+        return None;
+    }
+    for (k, truth) in &set {
+        if set.contains(&(k.clone(), !*truth)) {
+            return None;
+        }
+    }
+    Some(set.into_iter().collect())
+}
+
 #[derive(Default, Clone)]
 struct State {
     missing: BTreeMap<String, String>,
     /// A named call result and the slots that call received directly by address.
     statuses: BTreeMap<String, CallStatus>,
-    /// Automatic variables definitely initialized whenever a pure guard
-    /// predicate (`x` or `p->f`) holds with the recorded truth value.
-    guarded_init: BTreeMap<(GuardKey, bool), BTreeSet<String>>,
+    /// Automatic variables definitely initialized whenever a conjunction of
+    /// pure guard predicates (`x`, `p->f`, `flags & M`, `a && b`) holds.
+    guarded_init: BTreeMap<GuardConj, BTreeSet<String>>,
     /// Non-address-taken automatic scalar flags whose exact truth value is known
     /// along the current path (e.g. `drop = FLB_FALSE` / `drop = FLB_TRUE`).
     known_bool: BTreeMap<String, bool>,
@@ -751,7 +819,7 @@ impl State {
             // those vars are initialized.
             let mut flag_candidates: BTreeSet<String> = self.known_bool.keys().cloned().collect();
             flag_candidates.extend(other.known_bool.keys().cloned());
-            let mut extra_guarded: BTreeMap<(GuardKey, bool), BTreeSet<String>> = BTreeMap::new();
+            let mut extra_guarded: BTreeMap<GuardConj, BTreeSet<String>> = BTreeMap::new();
             for flag in flag_candidates {
                 let key = GuardKey {
                     base_id: flag.clone(),
@@ -759,6 +827,7 @@ impl State {
                     through_pointer: false,
                 };
                 for truth in [true, false] {
+                    let conj = vec![(key.clone(), truth)];
                     let s_val = self.known_bool.get(&flag).copied();
                     let o_val = other.known_bool.get(&flag).copied();
                     let s_inited: Option<BTreeSet<String>> = if s_val == Some(!truth) {
@@ -773,7 +842,7 @@ impl State {
                                 .collect(),
                         )
                     } else {
-                        self.guarded_init.get(&(key.clone(), truth)).cloned()
+                        self.guarded_init.get(&conj).cloned()
                     };
                     let o_inited: Option<BTreeSet<String>> = if o_val == Some(!truth) {
                         None // unreachable when flag == truth
@@ -786,7 +855,7 @@ impl State {
                                 .collect(),
                         )
                     } else {
-                        other.guarded_init.get(&(key.clone(), truth)).cloned()
+                        other.guarded_init.get(&conj).cloned()
                     };
                     let combined = match (s_inited, o_inited) {
                         (Some(mut a), Some(b)) => {
@@ -806,10 +875,7 @@ impl State {
                         (None, None) => BTreeSet::new(),
                     };
                     if !combined.is_empty() {
-                        extra_guarded
-                            .entry((key.clone(), truth))
-                            .or_default()
-                            .extend(combined);
+                        extra_guarded.entry(conj).or_default().extend(combined);
                     }
                 }
             }
@@ -862,13 +928,13 @@ impl State {
 
     fn invalidate_guard_base(&mut self, base_id: &str) {
         self.guarded_init
-            .retain(|(key, _), _| key.base_id != base_id);
+            .retain(|conj, _| conj.iter().all(|(key, _)| key.base_id != base_id));
         self.known_bool.remove(base_id);
     }
 
-    fn invalidate_pointer_guards(&mut self, base_id: &str) {
+    fn invalidate_all_pointer_guards(&mut self) {
         self.guarded_init
-            .retain(|(key, _), _| !(key.base_id == base_id && !key.fields.is_empty()));
+            .retain(|conj, _| conj.iter().all(|(key, _)| !key.through_pointer));
     }
 }
 
@@ -882,6 +948,7 @@ fn guard_path(node: &Value) -> Option<GuardKey> {
         });
     }
     if kind(node) == "MemberExpr"
+        && !qual(node).contains("volatile")
         && let Some(field) = node["name"].as_str()
         && let Some(base) = kids(node).next()
         && let Some(mut key) = guard_path(base)
@@ -891,6 +958,63 @@ fn guard_path(node: &Value) -> Option<GuardKey> {
         return Some(key);
     }
     None
+}
+
+fn eval_const_int_expr(node: &Value) -> Option<i128> {
+    let node = operand(node);
+    if kind(node) == "IntegerLiteral" {
+        return node["value"].as_str()?.parse::<i128>().ok();
+    }
+    if kind(node) == "CXXBoolLiteralExpr" {
+        return node["value"].as_bool().map(i128::from);
+    }
+    if kind(node) == "UnaryOperator"
+        && let [inner] = crate::typed_c_ast::children(node)
+    {
+        let v = eval_const_int_expr(inner)?;
+        return match node["opcode"].as_str() {
+            Some("-") => v.checked_neg(),
+            Some("+") => Some(v),
+            Some("~") => Some(!v),
+            Some("!") => Some(i128::from(v == 0)),
+            _ => None,
+        };
+    }
+    if kind(node) == "BinaryOperator"
+        && let [left, right] = crate::typed_c_ast::children(node)
+    {
+        let l = eval_const_int_expr(left)?;
+        let r = eval_const_int_expr(right)?;
+        return match node["opcode"].as_str() {
+            Some("+") => l.checked_add(r),
+            Some("-") => l.checked_sub(r),
+            Some("*") => l.checked_mul(r),
+            Some("/") if r != 0 => l.checked_div(r),
+            Some("<<") if (0..64).contains(&r) => l.checked_shl(r as u32),
+            Some(">>") if (0..64).contains(&r) => l.checked_shr(r as u32),
+            Some("|") => Some(l | r),
+            Some("&") => Some(l & r),
+            Some("^") => Some(l ^ r),
+            _ => None,
+        };
+    }
+    None
+}
+
+fn const_mask_tag(node: &Value) -> Option<String> {
+    if let Some(mask) = eval_const_int_expr(node) {
+        return Some(format!("&{mask}"));
+    }
+    if let Some((id, decl_kind, _)) = decl_ref(operand(node))
+        && decl_kind == "EnumConstantDecl"
+    {
+        return Some(format!("&enum:{id}"));
+    }
+    None
+}
+
+fn is_const_nonzero_condition(node: &Value) -> bool {
+    eval_const_int_expr(node).is_some_and(|v| v != 0)
 }
 
 fn extract_guard(node: &Value) -> Option<(GuardKey, bool)> {
@@ -924,28 +1048,28 @@ fn extract_guard(node: &Value) -> Option<(GuardKey, bool)> {
                 }
                 return None;
             }
-            Some(">") if signed_int_literal(right) == Some(0) => {
+            Some(">") if signed_int_literal(right) == Some(0) || is_null_expr(right) => {
                 return guard_path(left).map(|mut key| {
                     key.fields.push(">0".to_owned());
                     (key, true)
                 });
             }
-            Some("<") if signed_int_literal(left) == Some(0) => {
+            Some("<") if signed_int_literal(left) == Some(0) || is_null_expr(left) => {
                 return guard_path(right).map(|mut key| {
                     key.fields.push(">0".to_owned());
                     (key, true)
                 });
             }
             Some("&") => {
-                if let Some(mask) = signed_int_literal(right) {
+                if let Some(tag) = const_mask_tag(right) {
                     return guard_path(left).map(|mut key| {
-                        key.fields.push(format!("&{mask}"));
+                        key.fields.push(tag);
                         (key, true)
                     });
                 }
-                if let Some(mask) = signed_int_literal(left) {
+                if let Some(tag) = const_mask_tag(left) {
                     return guard_path(right).map(|mut key| {
-                        key.fields.push(format!("&{mask}"));
+                        key.fields.push(tag);
                         (key, true)
                     });
                 }
@@ -955,6 +1079,28 @@ fn extract_guard(node: &Value) -> Option<(GuardKey, bool)> {
         }
     }
     guard_path(value).map(|key| (key, true))
+}
+
+fn extract_guard_conj(node: &Value) -> Option<GuardConj> {
+    fn collect_atoms(node: &Value, out: &mut Vec<(GuardKey, bool)>) -> bool {
+        let value = status_operand(node);
+        if kind(value) == "BinaryOperator"
+            && value["opcode"] == "&&"
+            && let [left, right] = crate::typed_c_ast::children(value)
+        {
+            return collect_atoms(left, out) && collect_atoms(right, out);
+        }
+        let Some(atom) = extract_guard(value) else {
+            return false;
+        };
+        out.push(atom);
+        true
+    }
+    let mut atoms = Vec::new();
+    if !collect_atoms(node, &mut atoms) {
+        return None;
+    }
+    canonical_conj(atoms)
 }
 
 fn is_null_expr(node: &Value) -> bool {
@@ -988,6 +1134,10 @@ struct Review<'a> {
     local_types: BTreeMap<String, String>,
     /// Automatic locals whose C type is an unsigned integer (always `>= 0`).
     unsigned_locals: BTreeSet<String>,
+    /// Upper-bound bit width for automatic unsigned integer locals/params (e.g. 64 for `uint64_t`).
+    unsigned_bit_widths: BTreeMap<String, u32>,
+    /// Exact constant values for non-address-taken `const`-qualified automatic integer locals.
+    const_locals: BTreeMap<String, i128>,
     /// Constant element counts for automatic fixed-size arrays (`T a[N]`).
     array_extents: BTreeMap<String, u64>,
     /// Known byte sizes for byte-element fixed-size arrays (`char a[N]`).
@@ -1195,6 +1345,11 @@ impl Review<'_> {
                         .refinements
                         .insert(id.to_owned(), IndexRefinement::non_negative());
                 }
+                if let Some(bits) = unsigned_int_bit_width(&ty, &written_ty) {
+                    self.unsigned_bit_widths.insert(id.to_owned(), bits);
+                }
+                let is_const_int = self.witnesses.contains(id)
+                    && (is_const_int_type(&ty) || is_const_int_type(&written_ty));
                 if let Shape::Fixed { element, count } = shape(&ty) {
                     self.arrays.insert(id.to_owned());
                     if let Ok(count_u64) = u64::try_from(count) {
@@ -1220,6 +1375,9 @@ impl Review<'_> {
                         && let Some(val) = signed_int_literal(child)
                     {
                         state.known_bool.insert(id.to_owned(), val != 0);
+                    }
+                    if is_const_int && let Some(val) = self.eval_refinement_bound(child) {
+                        self.const_locals.insert(id.to_owned(), val);
                     }
                     if let Some(mut r) = self.index_refinement(child, state) {
                         if self.unsigned_locals.contains(id) && r.lo.is_none() {
@@ -1252,6 +1410,9 @@ impl Review<'_> {
                     state.missing.remove(id);
                     state.forget_status(id);
                     state.invalidate_guard_base(id);
+                    if !self.witnesses.contains(id) {
+                        state.invalidate_all_pointer_guards();
+                    }
                     let member_prefix = format!("member:{id}.");
                     state
                         .refinements
@@ -1274,13 +1435,16 @@ impl Review<'_> {
                     } else {
                         state.refinements.remove(id);
                     }
-                } else if let Some(base_id) = lvalue_base_id(left) {
-                    state.invalidate_guard_base(base_id);
-                    state.nul_terminated_max.remove(base_id);
-                    let member_prefix = format!("member:{base_id}.");
-                    state
-                        .refinements
-                        .retain(|k, _| !k.starts_with(&member_prefix));
+                } else {
+                    state.invalidate_all_pointer_guards();
+                    if let Some(base_id) = lvalue_base_id(left) {
+                        state.invalidate_guard_base(base_id);
+                        state.nul_terminated_max.remove(base_id);
+                        let member_prefix = format!("member:{base_id}.");
+                        state
+                            .refinements
+                            .retain(|k, _| !k.starts_with(&member_prefix));
+                    }
                 }
                 if kind(lhs_stripped) == "ArraySubscriptExpr"
                     && let [base, index] = crate::typed_c_ast::children(lhs_stripped)
@@ -1309,18 +1473,14 @@ impl Review<'_> {
                 self.walk(condition, state);
                 let before_missing: BTreeSet<String> = state.missing.keys().cloned().collect();
                 const SENTINEL: &str = "";
-                let guard = self.keyed_guard(condition);
-                if let Some((ref key, truth)) = guard {
-                    // Sentinel marker: removed if `yes` or `no` mutates `key.base_id`.
+                let guard = self.keyed_guard_conj(condition);
+                if let Some(ref conj) = guard {
+                    // Sentinel marker: removed if `yes` or `no` mutates any base in
+                    // `conj` (or makes a call / memory write when `through_pointer`).
                     // Non-empty set ensures nested `IfStmt` joins preserve the sentinel.
                     state
                         .guarded_init
-                        .entry((key.clone(), truth))
-                        .or_default()
-                        .insert(SENTINEL.to_owned());
-                    state
-                        .guarded_init
-                        .entry((key.clone(), !truth))
+                        .entry(conj.clone())
                         .or_default()
                         .insert(SENTINEL.to_owned());
                 }
@@ -1336,26 +1496,20 @@ impl Review<'_> {
                 if let [no] = rest {
                     self.walk(no, &mut other);
                 }
-                let mut learned: Vec<((GuardKey, bool), BTreeSet<String>)> = Vec::new();
-                if let Some((key, truth)) = guard {
+                let mut learned: Vec<(GuardConj, BTreeSet<String>)> = Vec::new();
+                if let Some(conj) = guard {
                     let yes_guard_ok = state
                         .guarded_init
-                        .get_mut(&(key.clone(), truth))
+                        .get_mut(&conj)
                         .is_some_and(|vars| vars.remove(SENTINEL));
                     let no_guard_ok = other
                         .guarded_init
-                        .get_mut(&(key.clone(), !truth))
+                        .get_mut(&conj)
                         .is_some_and(|vars| vars.remove(SENTINEL));
-                    if let Some(vars) = state.guarded_init.get_mut(&(key.clone(), !truth)) {
-                        vars.remove(SENTINEL);
-                    }
-                    if let Some(vars) = other.guarded_init.get_mut(&(key.clone(), truth)) {
-                        vars.remove(SENTINEL);
-                    }
                     state.guarded_init.retain(|_, vars| !vars.is_empty());
                     other.guarded_init.retain(|_, vars| !vars.is_empty());
                     // Soundness: only record a correlated guard when NEITHER
-                    // branch mutated the guard's base object.
+                    // branch mutated any guard base (or aliased memory for `->`).
                     if yes_guard_ok && no_guard_ok {
                         if !state.returned {
                             let inited: BTreeSet<String> = before_missing
@@ -1364,17 +1518,41 @@ impl Review<'_> {
                                 .cloned()
                                 .collect();
                             if !inited.is_empty() {
-                                learned.push(((key.clone(), truth), inited));
+                                learned.push((conj.clone(), inited));
+                            }
+                            for (inner_conj, vars) in &state.guarded_init {
+                                let vars: BTreeSet<String> =
+                                    vars.iter().filter(|v| !v.is_empty()).cloned().collect();
+                                if !vars.is_empty()
+                                    && let Some(lifted) = canonical_conj(
+                                        conj.iter().cloned().chain(inner_conj.iter().cloned()),
+                                    )
+                                {
+                                    learned.push((lifted, vars));
+                                }
                             }
                         }
-                        if !other.returned {
+                        if !other.returned && conj.len() == 1 {
+                            let neg_atom = (conj[0].0.clone(), !conj[0].1);
                             let inited: BTreeSet<String> = before_missing
                                 .iter()
                                 .filter(|id| !other.missing.contains_key(id.as_str()))
                                 .cloned()
                                 .collect();
                             if !inited.is_empty() {
-                                learned.push(((key, !truth), inited));
+                                learned.push((vec![neg_atom.clone()], inited));
+                            }
+                            for (inner_conj, vars) in &other.guarded_init {
+                                let vars: BTreeSet<String> =
+                                    vars.iter().filter(|v| !v.is_empty()).cloned().collect();
+                                if !vars.is_empty()
+                                    && let Some(lifted) = canonical_conj(
+                                        std::iter::once(neg_atom.clone())
+                                            .chain(inner_conj.iter().cloned()),
+                                    )
+                                {
+                                    learned.push((lifted, vars));
+                                }
                             }
                         }
                     }
@@ -1472,6 +1650,9 @@ impl Review<'_> {
                 }
                 // Card SOURCE-REVIEW-GUARD-WITNESS-ALIAS: a named write to a
                 // guard's base forgets the guard, as an assignment does.
+                if !decl_ref(left).is_some_and(|(id, _, _)| self.witnesses.contains(id)) {
+                    state.invalidate_all_pointer_guards();
+                }
                 if let Some(base_id) = lvalue_base_id(left) {
                     state.invalidate_guard_base(base_id);
                     let member_prefix = format!("member:{base_id}.");
@@ -1480,9 +1661,40 @@ impl Review<'_> {
                         .retain(|k, _| !k.starts_with(&member_prefix));
                 }
             }
+            ("GCCAsmStmt" | "MSAsmStmt" | "AsmStmt", _) => {
+                state.invalidate_all_pointer_guards();
+            }
             ("WhileStmt", [condition, body]) => {
-                let always_true = signed_int_literal(condition).is_some_and(|v| v != 0);
-                drop_loop_written_statuses(children, &self.unsigned_locals, state);
+                let always_true = is_const_nonzero_condition(condition);
+                let pre_refs = state.refinements.clone();
+                let radix_iters = self.radix_division_loop_bound(condition, body);
+                drop_loop_written_statuses(children, &self.unsigned_locals, &self.witnesses, state);
+                // Radix-division loop bound: when an unsigned `W`-bit local `q`
+                // is unconditionally divided by `R >= 2` (or shifted right by
+                // `S >= 1`) every iteration of `while (q != 0)`, the loop runs
+                // at most `max_iters` times, bounding unit-incremented counters.
+                let mut radix_post_bounds: Vec<(String, i128, i128)> = Vec::new();
+                if let Some(max_iters) = radix_iters {
+                    for (id, pre) in &pre_refs {
+                        if self.witnesses.contains(id)
+                            && let (Some(pre_lo), Some(pre_hi)) = (pre.lo, pre.hi)
+                            && pre_lo >= 0
+                            && let Some(inc_per_iter) = unit_increments_per_iteration(body, id)
+                            && let Some(entry_delta) = i128::from(inc_per_iter)
+                                .checked_mul(i128::from(max_iters.saturating_sub(1)))
+                            && let Some(exit_delta) =
+                                i128::from(inc_per_iter).checked_mul(i128::from(max_iters))
+                            && let Some(entry_hi) = pre_hi.checked_add(entry_delta)
+                            && let Some(exit_hi) = pre_hi.checked_add(exit_delta)
+                            && exit_hi <= i128::from(i32::MAX)
+                        {
+                            state
+                                .refinements
+                                .insert(id.clone(), IndexRefinement::range(pre_lo, entry_hi));
+                            radix_post_bounds.push((id.clone(), pre_lo, exit_hi));
+                        }
+                    }
+                }
                 self.walk(condition, state);
                 let incoming = state.clone();
                 let saved = self.enter_loop();
@@ -1500,11 +1712,17 @@ impl Review<'_> {
                     if let Some(exit) = break_exit {
                         state.join(exit);
                     }
+                    if !state.returned {
+                        for (id, lo, hi) in radix_post_bounds {
+                            state.refinements.insert(id, IndexRefinement::range(lo, hi));
+                        }
+                    }
                 }
             }
             ("DoStmt", [body, condition]) => {
+                let always_true = is_const_nonzero_condition(condition);
                 let pre_refs = state.refinements.clone();
-                drop_loop_written_statuses(children, &self.unsigned_locals, state);
+                drop_loop_written_statuses(children, &self.unsigned_locals, &self.witnesses, state);
                 // Entry/back-edge invariant for `do { ... v++ ... } while (cond)`:
                 // if `v` has `[pre_lo, pre_hi]` before `do`, is only incremented in
                 // `body`, and `cond == true` narrows `v <= cond_hi`, then on entry to
@@ -1556,12 +1774,23 @@ impl Review<'_> {
                         let _ = self.leave_loop(LoopKind::Do, saved2, &mut tightened);
                     }
                 }
-                if !state.returned {
-                    self.walk(condition, state);
-                    self.on_edge(condition, false, state);
-                }
-                if let Some(exit) = break_exit {
-                    state.join(exit);
+                if always_true {
+                    if !state.returned {
+                        self.walk(condition, state);
+                    }
+                    if let Some(exit) = break_exit {
+                        *state = exit;
+                    } else {
+                        state.returned = true;
+                    }
+                } else {
+                    if !state.returned {
+                        self.walk(condition, state);
+                        self.on_edge(condition, false, state);
+                    }
+                    if let Some(exit) = break_exit {
+                        state.join(exit);
+                    }
                 }
             }
             // Card SOURCE-REVIEW-FOR-INCREMENT-ORDER (rule 11rc): a first pass
@@ -1569,11 +1798,37 @@ impl Review<'_> {
             // increment, so the walk reads them in that order. Clang keeps
             // every part, an absent one as an empty child.
             ("ForStmt", [init, condition_variable, condition, increment, body]) => {
+                let always_true =
+                    kind(condition).is_empty() || is_const_nonzero_condition(condition);
                 let mut after_init_pre_drop = state.clone();
                 self.walk(init, &mut after_init_pre_drop);
+                // On the first iteration, `condition` is evaluated immediately after
+                // `init` and before `body`/`increment` have ever run. Any outer local
+                // discharged by a pure first-iteration condition (e.g. `if (evl->n > 0)
+                // event = ...; for (i = 0; i < evl->n; ...)`) remains initialized for
+                // all iterations of `body`.
+                let first_iter_discharged: Vec<String> = if kind(condition_variable).is_empty()
+                    && !may_write_memory(condition, &self.witnesses)
+                {
+                    let mut first_iter = after_init_pre_drop.clone();
+                    self.on_edge(condition, true, &mut first_iter);
+                    after_init_pre_drop
+                        .missing
+                        .keys()
+                        .filter(|id| !first_iter.missing.contains_key(id.as_str()))
+                        .cloned()
+                        .collect()
+                } else {
+                    Vec::new()
+                };
                 *state = after_init_pre_drop.clone();
                 // Rule 11rb: after the initializer, before the condition.
-                drop_loop_written_statuses(&children[1..], &self.unsigned_locals, state);
+                drop_loop_written_statuses(
+                    &children[1..],
+                    &self.unsigned_locals,
+                    &self.witnesses,
+                    state,
+                );
                 // The initializer of a `for` loop always executes before the
                 // first condition test (C11 §6.8.5.3), so variables initialized
                 // there remain initialized after the loop even on zero passes.
@@ -1608,19 +1863,30 @@ impl Review<'_> {
                     }
                 }
                 self.on_edge(condition, true, state);
+                for id in &first_iter_discharged {
+                    state.missing.remove(id);
+                }
                 let after_cond_true_refs = state.refinements.clone();
                 self.walk(body, state);
                 // A fall-through or a `continue` reaches the increment; a
                 // `break` skips it.
                 let break_exit = self.leave_loop(LoopKind::For, saved, state);
                 self.walk(increment, state);
-                // The loop exits at a condition test; `after_init` preserves
-                // `init`'s guaranteed initializations while keeping loop-body
-                // status facts weakened.
-                state.join(entry);
-                state.join(after_init);
-                if let Some(exit) = break_exit {
-                    state.join(exit);
+                if always_true {
+                    if let Some(exit) = break_exit {
+                        *state = exit;
+                    } else {
+                        state.returned = true;
+                    }
+                } else {
+                    // The loop exits at a condition test; `after_init` preserves
+                    // `init`'s guaranteed initializations while keeping loop-body
+                    // status facts weakened.
+                    state.join(entry);
+                    state.join(after_init);
+                    if let Some(exit) = break_exit {
+                        state.join(exit);
+                    }
                 }
                 // Post-loop upper bound for `for (i = init; i < bound && ...; i++)`:
                 // if `i` starts at `[init_lo, init_hi]` (`init_lo >= 0`), is only
@@ -1711,7 +1977,7 @@ impl Review<'_> {
             ("WhileStmt" | "DoStmt", _) => {
                 // Preserve the incoming possibility around a possibly skipped assignment.
                 let incoming = state.clone();
-                drop_loop_written_statuses(children, &self.unsigned_locals, state);
+                drop_loop_written_statuses(children, &self.unsigned_locals, &self.witnesses, state);
                 let saved = self.enter_loop();
                 for child in children {
                     self.walk(child, state);
@@ -1753,10 +2019,11 @@ impl Review<'_> {
                             format!("argument {} of {target}: initialization of automatic {name} is unproved", i + 1)));
                     }
                 }
+                // Any call may alias and mutate pointee memory (rule 11rb).
+                state.invalidate_all_pointer_guards();
                 for (i, arg) in args.iter().enumerate() {
-                    if let Some((id, _, _)) = decl_ref(operand(arg)) {
-                        state.invalidate_pointer_guards(id);
-                        if !matches!(
+                    if let Some((id, _, _)) = decl_ref(operand(arg))
+                        && !matches!(
                             callee.as_deref(),
                             Some(
                                 "snprintf"
@@ -1769,9 +2036,9 @@ impl Review<'_> {
                                     | "strrchr"
                                     | "strstr"
                             )
-                        ) {
-                            state.nul_terminated_max.remove(id);
-                        }
+                        )
+                    {
+                        state.nul_terminated_max.remove(id);
                     }
                     if let Some(id) = address_actual(arg) {
                         state.nul_terminated_max.remove(id);
@@ -1922,20 +2189,149 @@ impl Review<'_> {
     }
 
     /// Card SOURCE-REVIEW-GUARD-WITNESS-ALIAS (rule 11rb, clause 3): a
-    /// correlated guard is keyed only on a protected witness reached without
-    /// a pointer ([`status_witness::guard_admitted`](crate::status_witness::guard_admitted));
-    /// a file-scope or other undeclared base is not automatic.
+    /// correlated guard's base must be an automatic, non-`volatile`,
+    /// never-address-taken local or parameter (`status_witness::admitted`).
+    /// Guards reached through `->` (`through_pointer`) are additionally
+    /// invalidated on every call, non-witness memory write, inline asm, label,
+    /// and loop with memory writes.
+    fn guard_atom_admitted(&self, key: &GuardKey) -> bool {
+        let decl = self.guard_decls.get(&key.base_id).copied().unwrap_or(
+            crate::status_witness::WitnessDecl {
+                automatic: false,
+                volatile: false,
+                address_taken: false,
+            },
+        );
+        if key.through_pointer {
+            crate::status_witness::admitted(decl)
+        } else {
+            crate::status_witness::guard_admitted(decl, false)
+        }
+    }
+
     fn keyed_guard(&self, node: &Value) -> Option<(GuardKey, bool)> {
-        extract_guard(node).filter(|(key, _)| {
-            let decl = self.guard_decls.get(&key.base_id).copied().unwrap_or(
-                crate::status_witness::WitnessDecl {
-                    automatic: false,
-                    volatile: false,
-                    address_taken: false,
-                },
-            );
-            crate::status_witness::guard_admitted(decl, key.through_pointer)
-        })
+        extract_guard(node).filter(|(key, _)| self.guard_atom_admitted(key))
+    }
+
+    fn keyed_guard_conj(&self, node: &Value) -> Option<GuardConj> {
+        extract_guard_conj(node)
+            .filter(|conj| conj.iter().all(|(key, _)| self.guard_atom_admitted(key)))
+    }
+
+    fn apply_guard_atom(key: GuardKey, effective: bool, state: &mut State) {
+        let atom = (key, effective);
+        let mut discharged: Vec<String> = Vec::new();
+        let mut reduced: Vec<(GuardConj, BTreeSet<String>)> = Vec::new();
+        for (conj, vars) in &state.guarded_init {
+            if conj.contains(&atom) {
+                let rem: GuardConj = conj.iter().filter(|a| *a != &atom).cloned().collect();
+                if rem.is_empty() {
+                    discharged.extend(vars.iter().filter(|v| !v.is_empty()).cloned());
+                } else {
+                    let clean_vars: BTreeSet<String> =
+                        vars.iter().filter(|v| !v.is_empty()).cloned().collect();
+                    if !clean_vars.is_empty() {
+                        reduced.push((rem, clean_vars));
+                    }
+                }
+            }
+        }
+        for id in discharged {
+            state.missing.remove(&id);
+        }
+        for (rem, vars) in reduced {
+            state.guarded_init.entry(rem).or_default().extend(vars);
+        }
+    }
+
+    /// Sound upper bound on iterations of `while (q != 0)` / `while (q > 0)`
+    /// when `q` is a protected unsigned local of known bit width `W <= 64`
+    /// unconditionally divided by constant `R >= 2` (or right-shifted by
+    /// `1 <= S < W`) once per iteration with no other writes and no
+    /// `continue`/`goto`/labels in `body`.
+    fn radix_division_loop_bound(&self, condition: &Value, body: &Value) -> Option<u32> {
+        let q_id = extract_nonzero_var_condition(condition)?;
+        if !self.witnesses.contains(q_id) {
+            return None;
+        }
+        let width_bits = *self.unsigned_bit_widths.get(q_id)?;
+        if contains_continue_goto_or_label(body) || kind(body) != "CompoundStmt" {
+            return None;
+        }
+        if count_writes_to_var(body, q_id) != 1 {
+            return None;
+        }
+        for stmt in crate::typed_c_ast::children(body) {
+            if let Some(iters) = self.extract_unconditional_radix_step(stmt, q_id, width_bits) {
+                return Some(iters);
+            }
+        }
+        None
+    }
+
+    fn extract_unconditional_radix_step(
+        &self,
+        stmt: &Value,
+        q_id: &str,
+        width_bits: u32,
+    ) -> Option<u32> {
+        let s = strip(stmt);
+        if kind(s) == "CompoundAssignOperator"
+            && let [left, right] = crate::typed_c_ast::children(s)
+            && decl_ref(strip(left)).is_some_and(|(id, _, _)| id == q_id)
+        {
+            match s["opcode"].as_str() {
+                Some("/=") => {
+                    let r = self
+                        .eval_refinement_bound(right)
+                        .or_else(|| eval_const_int_expr(right))?;
+                    if r >= 2 {
+                        return max_radix_div_iters(width_bits, r as u128);
+                    }
+                }
+                Some(">>=") => {
+                    let shift = self
+                        .eval_refinement_bound(right)
+                        .or_else(|| eval_const_int_expr(right))?;
+                    if shift >= 1 && shift < i128::from(width_bits) {
+                        return Some(width_bits.div_ceil(shift as u32));
+                    }
+                }
+                _ => {}
+            }
+        }
+        if kind(s) == "BinaryOperator"
+            && s["opcode"] == "="
+            && let [left, right] = crate::typed_c_ast::children(s)
+            && decl_ref(strip(left)).is_some_and(|(id, _, _)| id == q_id)
+        {
+            let rhs = operand(right);
+            if kind(rhs) == "BinaryOperator"
+                && let [rl, rr] = crate::typed_c_ast::children(rhs)
+                && decl_ref(operand(rl)).is_some_and(|(id, _, _)| id == q_id)
+            {
+                match rhs["opcode"].as_str() {
+                    Some("/") => {
+                        let r = self
+                            .eval_refinement_bound(rr)
+                            .or_else(|| eval_const_int_expr(rr))?;
+                        if r >= 2 {
+                            return max_radix_div_iters(width_bits, r as u128);
+                        }
+                    }
+                    Some(">>") => {
+                        let shift = self
+                            .eval_refinement_bound(rr)
+                            .or_else(|| eval_const_int_expr(rr))?;
+                        if shift >= 1 && shift < i128::from(width_bits) {
+                            return Some(width_bits.div_ceil(shift as u32));
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        None
     }
 
     fn call_outputs(&self, node: &Value) -> Option<CallStatus> {
@@ -2165,6 +2561,11 @@ impl Review<'_> {
         if let Some(k) = signed_int_literal(node) {
             return Some(i128::from(k));
         }
+        if let Some((id, _, _)) = decl_ref(node)
+            && let Some(&val) = self.const_locals.get(id)
+        {
+            return Some(val);
+        }
         if kind(node) == "CallExpr"
             && let Some(name) = callee_name(node)
             && let Some(summary) = self.intra_tu_writes.get(&name)
@@ -2232,6 +2633,15 @@ impl Review<'_> {
             }
         };
         let lhs_node = operand(lhs);
+        let eval_exact_shift = |n: &Value| -> Option<i128> {
+            self.eval_refinement_bound(n).or_else(|| {
+                let r = self.index_refinement(n, state)?;
+                match (r.lo, r.hi) {
+                    (Some(lo), Some(hi)) if lo == hi => Some(lo),
+                    _ => None,
+                }
+            })
+        };
         // Signed `var + k < rhs` / `var + k <= rhs` (with small positive `k`)
         // narrows `var < rhs - k` / `var <= rhs - k` (C11 signed overflow is UB).
         if !unsigned_cmp
@@ -2242,12 +2652,12 @@ impl Review<'_> {
             && let Some(r_hi) = rhs_ref.hi
             && r_hi < i128::from(i32::MAX)
         {
-            let shifted = if let Some(k) = self.eval_refinement_bound(b)
+            let shifted = if let Some(k) = eval_exact_shift(b)
                 && k > 0
                 && k < i128::from(i32::MAX)
             {
                 self.refinement_key(a).map(|(key, ku)| (key, ku, k))
-            } else if let Some(k) = self.eval_refinement_bound(a)
+            } else if let Some(k) = eval_exact_shift(a)
                 && k > 0
                 && k < i128::from(i32::MAX)
             {
@@ -2305,7 +2715,19 @@ impl Review<'_> {
                 (Some(lo), Some(hi)) => current.narrow_ge(lo).narrow_le(hi),
                 _ => current,
             },
-            RelationOp::Ne => current,
+            RelationOp::Ne => match (rhs_ref.lo, rhs_ref.hi) {
+                (Some(lo), Some(hi)) if lo == hi => {
+                    let mut out = current;
+                    if out.lo == Some(lo) {
+                        out = out.narrow_gt(lo);
+                    }
+                    if out.hi == Some(hi) {
+                        out = out.narrow_lt(hi);
+                    }
+                    out
+                }
+                _ => current,
+            },
         };
         // C11 §6.3.1.8 (Lean `c11_unsigned_lt_implies_nonneg`): comparing against
         // an unsigned bound `< B` / `<= B` with `B < 2^63` implies `lhs >= 0`.
@@ -2486,11 +2908,7 @@ impl Review<'_> {
         }
         if let Some((key, key_truth)) = self.keyed_guard(value) {
             let effective = if truth { key_truth } else { !key_truth };
-            if let Some(vars) = state.guarded_init.get(&(key, effective)).cloned() {
-                for id in vars {
-                    state.missing.remove(&id);
-                }
-            }
+            Self::apply_guard_atom(key, effective, state);
         }
         let (status, edge) = match crate::typed_c_ast::children(value) {
             [left, right] if kind(value) == "BinaryOperator" => {
@@ -2501,31 +2919,33 @@ impl Review<'_> {
                     is_unsigned_int_type(&qual(left)) || is_unsigned_int_type(&qual(right));
                 // `i >= 0 && i < p->n` implies `p->n > 0`, discharging guards
                 // recorded under `if (p->n > 0)` (e.g. `mk_event_foreach`).
-                if truth && !unsigned_cmp {
+                // Under unsigned comparison, only discharge when the target
+                // itself is unsigned (a signed negative target wraps to large).
+                if truth {
                     let pos_target = match op {
                         RelationOp::Lt
-                            if self
-                                .index_refinement(left, state)
-                                .is_some_and(|r| r.lo.is_some_and(|lo| lo >= 0)) =>
+                            if (!unsigned_cmp || is_unsigned_int_type(&qual(right)))
+                                && self
+                                    .index_refinement(left, state)
+                                    .is_some_and(|r| r.lo.is_some_and(|lo| lo >= 0)) =>
                         {
                             guard_path(right)
                         }
                         RelationOp::Gt
-                            if self
-                                .index_refinement(right, state)
-                                .is_some_and(|r| r.lo.is_some_and(|lo| lo >= 0)) =>
+                            if (!unsigned_cmp || is_unsigned_int_type(&qual(left)))
+                                && self
+                                    .index_refinement(right, state)
+                                    .is_some_and(|r| r.lo.is_some_and(|lo| lo >= 0)) =>
                         {
                             guard_path(left)
                         }
                         _ => None,
                     };
-                    if let Some(mut key) = pos_target {
+                    if let Some(mut key) = pos_target
+                        && self.guard_atom_admitted(&key)
+                    {
                         key.fields.push(">0".to_owned());
-                        if let Some(vars) = state.guarded_init.get(&(key, true)).cloned() {
-                            for id in vars {
-                                state.missing.remove(&id);
-                            }
-                        }
+                        Self::apply_guard_atom(key, true, state);
                     }
                 }
                 let exact_const = |node: &Value, state: &State| -> Option<i64> {
@@ -3739,6 +4159,482 @@ int c1_int_to_ptr_cast_stays_unproved(void *evc) {
             "IntegralToPointer cast must stay unproved"
         );
     }
+
+    #[test]
+    fn f1_correlated_guards_bitmask_conjunct_and_pointer_call_sensitivity() {
+        let source = r#"
+enum { CMT_FILTER_PREFIX = (1 << 1) };
+struct cfg { int limit; unsigned int flags; };
+void sink_int(int x);
+void sink_ptr(void *p);
+void mutate(void);
+
+/* 1a. Conjunct guard `a != 0 && b != 0` + `else if` after bitmask guard
+   followed by early-return on the bitmask guard (cmt_filter.c pattern). */
+int f1_cmt_filter_else_if_conjunct(unsigned int flags, void *compare_ctx, void *compare) {
+    int matched;
+    if (flags & CMT_FILTER_PREFIX) {
+        matched = 1;
+    } else if (compare_ctx != 0 && compare != 0) {
+        matched = 2;
+    }
+    if (flags & CMT_FILTER_PREFIX) {
+        sink_int(matched);
+        return 0;
+    }
+    if (compare_ctx != 0 && compare != 0) {
+        sink_int(matched);
+        return 0;
+    }
+    return 1;
+}
+
+/* 1b. Control: without the early-return on `flags & CMT_FILTER_PREFIX`,
+   `compare_ctx && compare` alone does not guarantee `matched` if `flags` was
+   also set and `yes` branch did not initialize `matched`. */
+int f1_cmt_filter_missing_early_return(unsigned int flags, void *compare_ctx, void *compare) {
+    int matched;
+    if (flags & CMT_FILTER_PREFIX) {
+        mutate();
+    } else if (compare_ctx != 0 && compare != 0) {
+        matched = 2;
+    }
+    if (compare_ctx != 0 && compare != 0) {
+        sink_int(matched);
+    }
+    return 0;
+}
+
+/* 1c. Bitmask guard with unsigned shift mask + conjunct second `if (G && extra)`. */
+void f1_bitmask_unsigned_shift_and_conjunct(unsigned int flags, int extra) {
+    int x;
+    if (flags & (1U << 3)) {
+        x = 42;
+    }
+    mutate();
+    if ((flags & (1U << 3)) && extra) {
+        sink_int(x);
+    }
+}
+
+/* 1d. Pointer-member guard with NO intervening call or memory write discharges. */
+void f1_pointer_member_pure_between(struct cfg *c) {
+    int x;
+    if (c->limit) {
+        x = 7;
+    }
+    int y = 1;
+    if (c->limit && y) {
+        sink_int(x);
+    }
+}
+
+/* 1e. Control: pointer-member guard with intervening call stays Unknown (rule 11rb). */
+void f1_pointer_member_call_between(struct cfg *c) {
+    int x;
+    if (c->limit) {
+        x = 7;
+    }
+    mutate();
+    if (c->limit) {
+        sink_int(x);
+    }
+}
+
+/* 1f. Control: pointer-member guard with intervening pointer store stays Unknown. */
+void f1_pointer_member_store_between(struct cfg *c, int *alias) {
+    int x;
+    if (c->limit) {
+        x = 7;
+    }
+    *alias = 1;
+    if (c->limit) {
+        sink_int(x);
+    }
+}
+"#;
+        let obs = observe(source, &ResourceContracts::default());
+        assert!(
+            !obs.contains_key("f1_cmt_filter_else_if_conjunct"),
+            "cmt_filter else-if conjunct + bitmask early-return must discharge: {:?}",
+            obs.get("f1_cmt_filter_else_if_conjunct")
+        );
+        assert!(
+            obs.contains_key("f1_cmt_filter_missing_early_return"),
+            "without early-return on outer guard, inner else-if guard must stay Unknown"
+        );
+        assert!(
+            !obs.contains_key("f1_bitmask_unsigned_shift_and_conjunct"),
+            "unsigned shift bitmask guard must survive call and discharge in conjunct: {:?}",
+            obs.get("f1_bitmask_unsigned_shift_and_conjunct")
+        );
+        assert!(
+            !obs.contains_key("f1_pointer_member_pure_between"),
+            "pure pointer-member guard with no call/store between must discharge: {:?}",
+            obs.get("f1_pointer_member_pure_between")
+        );
+        assert!(
+            obs.contains_key("f1_pointer_member_call_between"),
+            "call between pointer-member guards must keep Unknown"
+        );
+        assert!(
+            obs.contains_key("f1_pointer_member_store_between"),
+            "pointer store between pointer-member guards must keep Unknown"
+        );
+    }
+
+    #[test]
+    fn f1_mk_event_foreach_loop_entry_discharge_and_controls() {
+        let source = r#"
+struct mk_event { int fd; };
+struct epoll_ev { struct { void *ptr; } data; };
+struct mk_event_ctx { struct epoll_ev *events; };
+struct mk_event_loop { int n_events; struct mk_event_ctx *data; };
+void handle_event(struct mk_event *ev);
+void mutate_evl(struct mk_event_loop *evl);
+
+/* 2a. Exact mk_event_foreach macro expansion pattern. */
+void f1_mk_event_foreach_ok(struct mk_event_loop *evl) {
+    struct mk_event *event;
+    int __i;
+    struct mk_event_ctx *__ctx = evl->data;
+    if (evl->n_events > 0) {
+        event = (struct mk_event *) __ctx->events[0].data.ptr;
+    }
+    for (__i = 0; __i < evl->n_events; __i++, event = (struct mk_event *) __ctx->events[__i].data.ptr) {
+        handle_event(event);
+    }
+}
+
+/* 2b. Control: use AFTER the for loop stays Unknown (loop may run 0 times). */
+void f1_mk_event_foreach_post_loop_unknown(struct mk_event_loop *evl) {
+    struct mk_event *event;
+    int __i;
+    struct mk_event_ctx *__ctx = evl->data;
+    if (evl->n_events > 0) {
+        event = (struct mk_event *) __ctx->events[0].data.ptr;
+    }
+    for (__i = 0; __i < evl->n_events; __i++, event = (struct mk_event *) __ctx->events[__i].data.ptr) {
+        handle_event(event);
+    }
+    handle_event(event);
+}
+
+/* 2c. Control: mutating call between `if (evl->n_events > 0)` and `for` stays Unknown. */
+void f1_mk_event_foreach_mutated_between(struct mk_event_loop *evl) {
+    struct mk_event *event;
+    int __i;
+    struct mk_event_ctx *__ctx = evl->data;
+    if (evl->n_events > 0) {
+        event = (struct mk_event *) __ctx->events[0].data.ptr;
+    }
+    mutate_evl(evl);
+    for (__i = 0; __i < evl->n_events; __i++, event = (struct mk_event *) __ctx->events[__i].data.ptr) {
+        handle_event(event);
+    }
+}
+
+/* 2d. Control: loop starting at negative `__i = -1` does NOT imply `evl->n_events > 0`. */
+void f1_mk_event_foreach_negative_start(struct mk_event_loop *evl) {
+    struct mk_event *event;
+    int __i;
+    struct mk_event_ctx *__ctx = evl->data;
+    if (evl->n_events > 0) {
+        event = (struct mk_event *) __ctx->events[0].data.ptr;
+    }
+    for (__i = -1; __i < evl->n_events; __i++) {
+        handle_event(event);
+    }
+}
+"#;
+        let obs = observe(source, &ResourceContracts::default());
+        assert!(
+            !obs.contains_key("f1_mk_event_foreach_ok"),
+            "mk_event_foreach pattern must discharge inside loop body: {:?}",
+            obs.get("f1_mk_event_foreach_ok")
+        );
+        assert!(
+            obs.contains_key("f1_mk_event_foreach_post_loop_unknown"),
+            "post-loop use after mk_event_foreach must stay Unknown"
+        );
+        assert!(
+            obs.contains_key("f1_mk_event_foreach_mutated_between"),
+            "mutating call between if and for must keep Unknown"
+        );
+        assert!(
+            obs.contains_key("f1_mk_event_foreach_negative_start"),
+            "negative loop start must not imply n_events > 0"
+        );
+    }
+
+    #[test]
+    fn f1_infinite_loop_break_dominated_init_while_for_do() {
+        let source = r#"
+void use_pair(void *buf, __SIZE_TYPE__ len);
+int produce(void **buf, __SIZE_TYPE__ *len);
+int step(int k);
+
+/* 3a. `for (;;)` with all breaks dominated by initialization. */
+int f1_for_forever_break_ok(int limit) {
+    void *buf;
+    __SIZE_TYPE__ len;
+    for (;;) {
+        if (step(limit) < 0) {
+            return -1;
+        }
+        buf = (void *) 0;
+        len = 16;
+        if (step(limit) == 0) {
+            break;
+        }
+    }
+    use_pair(buf, len);
+    return 0;
+}
+
+/* 3b. Control: `for (;;)` with one break before initialization stays Unknown. */
+int f1_for_forever_early_break_unknown(int limit) {
+    void *buf;
+    __SIZE_TYPE__ len;
+    for (;;) {
+        if (step(limit) < 0) {
+            break;
+        }
+        buf = (void *) 0;
+        len = 16;
+        if (step(limit) == 0) {
+            break;
+        }
+    }
+    use_pair(buf, len);
+    return 0;
+}
+
+/* 3c. `while (1U)` with break-dominated initialization. */
+int f1_while_1u_break_ok(int limit) {
+    void *buf;
+    __SIZE_TYPE__ len;
+    while (1U) {
+        buf = (void *) 0;
+        len = 32;
+        if (step(limit) == 0) {
+            break;
+        }
+    }
+    use_pair(buf, len);
+    return 0;
+}
+
+/* 3d. `do { ... } while (1)` with break-dominated initialization. */
+int f1_do_while_1_break_ok(int limit) {
+    void *buf;
+    __SIZE_TYPE__ len;
+    do {
+        if (step(limit) < 0) {
+            return -1;
+        }
+        buf = (void *) 0;
+        len = 64;
+        if (step(limit) == 0) {
+            break;
+        }
+    } while (1);
+    use_pair(buf, len);
+    return 0;
+}
+"#;
+        let obs = observe(source, &ResourceContracts::default());
+        assert!(
+            !obs.contains_key("f1_for_forever_break_ok"),
+            "for(;;) with break-dominated init must discharge: {:?}",
+            obs.get("f1_for_forever_break_ok")
+        );
+        assert!(
+            obs.contains_key("f1_for_forever_early_break_unknown"),
+            "for(;;) with uninitialized break path must stay Unknown"
+        );
+        assert!(
+            !obs.contains_key("f1_while_1u_break_ok"),
+            "while(1U) with break-dominated init must discharge: {:?}",
+            obs.get("f1_while_1u_break_ok")
+        );
+        assert!(
+            !obs.contains_key("f1_do_while_1_break_ok"),
+            "do-while(1) with break-dominated init must discharge: {:?}",
+            obs.get("f1_do_while_1_break_ok")
+        );
+    }
+
+    #[test]
+    fn f1_const_local_offset_early_exit_and_fail_closed_lower_bound() {
+        let contract_source = r#"
+module contract;
+
+extern fn search_ge_neg1(s: ptr<const, u8>, c: i32, len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    quant #depends_on ensures range(ret, -1..100000);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+"#;
+        let contracts = qcore_contract::contract_loader::load_resource_contract_sources(
+            &BTreeMap::from([("f1_test.qv".to_owned(), contract_source.to_owned())]),
+        )
+        .expect("load f1_test contract");
+        let source = r#"
+struct uri { const char *data; int len; };
+int search_ge_neg1(const char *s, int c, int len);
+int search_uncontracted(const char *s, int c, int len);
+
+/* 4a. mk_user.c pattern WITH return_range(-1, ...) contract:
+   const offset=2, const user_len=255, limit >= -1 narrowed by `limit != -1`
+   to `>= 0` and `limit + offset >= user_len` early-exit to `<= 252 < 255`. */
+int f1_mk_user_const_local_ok(struct uri *u) {
+    const int offset = 2;
+    const int user_len = 255;
+    char user[255];
+    int limit;
+    if (u->len <= 2) {
+        return -1;
+    }
+    limit = search_ge_neg1(u->data + offset, '/', u->len - offset);
+    if (limit == -1) {
+        limit = u->len - offset;
+    }
+    if (limit + offset >= user_len) {
+        return -1;
+    }
+    user[limit] = '\0';
+    return 0;
+}
+
+/* 4b. Control (fail-closed): WITHOUT a lower-bound contract on search_uncontracted,
+   `limit` could be `-2`, so `user[limit]` MUST stay Unknown! */
+int f1_mk_user_uncontracted_stays_unknown(struct uri *u) {
+    const int offset = 2;
+    const int user_len = 255;
+    char user[255];
+    int limit;
+    if (u->len <= 2) {
+        return -1;
+    }
+    limit = search_uncontracted(u->data + offset, '/', u->len - offset);
+    if (limit == -1) {
+        limit = u->len - offset;
+    }
+    if (limit + offset >= user_len) {
+        return -1;
+    }
+    user[limit] = '\0';
+    return 0;
+}
+"#;
+        let obs = observe(source, &contracts);
+        assert!(
+            !obs.contains_key("f1_mk_user_const_local_ok"),
+            "const local offset + user_len with proved lower bound must discharge: {:?}",
+            obs.get("f1_mk_user_const_local_ok")
+        );
+        assert!(
+            obs.contains_key("f1_mk_user_uncontracted_stays_unknown"),
+            "uncontracted search callee must NOT fabricate limit >= 0"
+        );
+    }
+
+    #[test]
+    fn f1_radix_division_loop_bound_and_controls() {
+        let source = r#"
+typedef unsigned long long uint64_t;
+typedef unsigned int uint32_t;
+
+/* 5a. mk_lib.c pattern: uint64_t /= 16 runs at most 16 iterations,
+   so tmp[i++] (and post-loop tmp[i] = '\0') are in bounds of char tmp[32]. */
+void f1_radix_hex_u64_ok(uint64_t num, const char *hex) {
+    uint64_t quotient = num;
+    int i = 0;
+    char tmp[32];
+    while (quotient != 0) {
+        uint64_t remainder = quotient % 16;
+        tmp[i++] = hex[remainder];
+        quotient /= 16;
+    }
+    tmp[i] = '\0';
+}
+
+/* 5b. Right-shift variant: uint32_t >>= 4 runs at most 8 iterations. */
+void f1_radix_shift_u32_ok(uint32_t num, const char *hex) {
+    uint32_t q = num;
+    int i = 0;
+    char tmp[8];
+    while (q != 0) {
+        tmp[i++] = hex[q & 15];
+        q >>= 4;
+    }
+}
+
+/* 5c. Control: buffer too small (`char tmp[15]` for 16 hex digits) stays Unknown. */
+void f1_radix_too_small_unknown(uint64_t num, const char *hex) {
+    uint64_t quotient = num;
+    int i = 0;
+    char tmp[15];
+    while (quotient != 0) {
+        uint64_t remainder = quotient % 16;
+        tmp[i++] = hex[remainder];
+        quotient /= 16;
+    }
+}
+
+/* 5d. Control: signed quotient is NOT bounded by unsigned width -> stays Unknown. */
+void f1_radix_signed_unknown(long long num, const char *hex) {
+    long long quotient = num;
+    int i = 0;
+    char tmp[32];
+    while (quotient != 0) {
+        tmp[i++] = hex[0];
+        quotient /= 16;
+    }
+}
+
+/* 5e. Control: conditional division inside `if` does NOT guarantee termination bound. */
+void f1_radix_conditional_div_unknown(uint64_t num, int cond, const char *hex) {
+    uint64_t quotient = num;
+    int i = 0;
+    char tmp[32];
+    while (quotient != 0) {
+        tmp[i++] = hex[quotient % 16];
+        if (cond) {
+            quotient /= 16;
+        }
+    }
+}
+"#;
+        let obs = observe(source, &ResourceContracts::default());
+        assert!(
+            !obs.contains_key("f1_radix_hex_u64_ok"),
+            "uint64_t /= 16 into char[32] must discharge: {:?}",
+            obs.get("f1_radix_hex_u64_ok")
+        );
+        assert!(
+            !obs.contains_key("f1_radix_shift_u32_ok"),
+            "uint32_t >>= 4 into char[8] must discharge: {:?}",
+            obs.get("f1_radix_shift_u32_ok")
+        );
+        assert!(
+            obs.contains_key("f1_radix_too_small_unknown"),
+            "char[15] for 16-iteration u64 hex loop must stay Unknown"
+        );
+        assert!(
+            obs.contains_key("f1_radix_signed_unknown"),
+            "signed quotient must stay Unknown"
+        );
+        assert!(
+            obs.contains_key("f1_radix_conditional_div_unknown"),
+            "conditional division must stay Unknown"
+        );
+    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -4641,6 +5537,167 @@ fn is_unsigned_int_type(ty: &str) -> bool {
                 | "uint64_t"
                 | "uintptr_t"
         )
+}
+
+fn is_const_int_type(ty: &str) -> bool {
+    let trimmed = ty.trim();
+    if trimmed.contains('*') || trimmed.contains('[') {
+        return false;
+    }
+    let has_const =
+        trimmed.starts_with("const ") || trimmed.contains(" const ") || trimmed.ends_with(" const");
+    if !has_const {
+        return false;
+    }
+    let base = trimmed
+        .replace("const ", "")
+        .replace(" const", "")
+        .trim()
+        .to_owned();
+    !matches!(base.as_str(), "float" | "double" | "long double") && !base.is_empty()
+}
+
+fn unsigned_int_bit_width(canonical_ty: &str, written_ty: &str) -> Option<u32> {
+    let check = |ty: &str| -> Option<u32> {
+        match normalize_c_type(ty) {
+            "uint8_t" | "unsigned char" => Some(8),
+            "uint16_t" | "unsigned short" | "unsigned short int" => Some(16),
+            "uint32_t" | "unsigned int" | "unsigned" => Some(32),
+            "uint64_t"
+            | "unsigned long long"
+            | "unsigned long long int"
+            | "unsigned long"
+            | "unsigned long int"
+            | "size_t"
+            | "__SIZE_TYPE__"
+            | "uintptr_t" => Some(64),
+            _ => None,
+        }
+    };
+    check(written_ty).or_else(|| check(canonical_ty))
+}
+
+fn max_radix_div_iters(width_bits: u32, radix: u128) -> Option<u32> {
+    if width_bits == 0 || width_bits > 64 || radix < 2 {
+        return None;
+    }
+    let mut max_val = (1u128 << width_bits) - 1;
+    let mut iters = 0u32;
+    while max_val > 0 {
+        max_val /= radix;
+        iters += 1;
+    }
+    Some(iters)
+}
+
+fn extract_nonzero_var_condition(condition: &Value) -> Option<&str> {
+    let v = status_operand(condition);
+    if let Some((id, _, _)) = decl_ref(v) {
+        return Some(id);
+    }
+    if kind(v) == "BinaryOperator"
+        && let [left, right] = crate::typed_c_ast::children(v)
+    {
+        match v["opcode"].as_str() {
+            Some("!=") => {
+                if is_null_expr(right) {
+                    return decl_ref(operand(left)).map(|(id, _, _)| id);
+                }
+                if is_null_expr(left) {
+                    return decl_ref(operand(right)).map(|(id, _, _)| id);
+                }
+            }
+            Some(">") if is_null_expr(right) => {
+                return decl_ref(operand(left)).map(|(id, _, _)| id);
+            }
+            Some("<") if is_null_expr(left) => {
+                return decl_ref(operand(right)).map(|(id, _, _)| id);
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+fn count_writes_to_var(node: &Value, target_id: &str) -> usize {
+    let mut count = 0usize;
+    let is_write = match kind(node) {
+        "BinaryOperator" => node["opcode"] == "=",
+        "CompoundAssignOperator" => true,
+        "UnaryOperator" => matches!(node["opcode"].as_str(), Some("++" | "--" | "&")),
+        _ => false,
+    };
+    if is_write
+        && kids(node)
+            .next()
+            .and_then(lvalue_base_id)
+            .is_some_and(|id| id == target_id)
+    {
+        count += 1;
+    }
+    for child in crate::typed_c_ast::children(node) {
+        count += count_writes_to_var(child, target_id);
+    }
+    count
+}
+
+/// Counts unit increments (`i++`, `++i`, `i += 1`) to `target_id` inside `body`
+/// when `target_id` has no other writes and is never written inside a nested loop.
+fn unit_increments_per_iteration(body: &Value, target_id: &str) -> Option<u32> {
+    fn walk_count(node: &Value, target_id: &str, count: &mut u32) -> bool {
+        match kind(node) {
+            "ForStmt" | "WhileStmt" | "DoStmt" => {
+                let mut nested = BTreeSet::new();
+                assigned_ids(node, &mut nested);
+                return !nested.contains(target_id);
+            }
+            "UnaryOperator" if matches!(node["opcode"].as_str(), Some("++" | "--" | "&")) => {
+                if let [left] = crate::typed_c_ast::children(node)
+                    && lvalue_base_id(left).is_some_and(|id| id == target_id)
+                {
+                    if node["opcode"] == "++" && decl_ref(strip(left)).is_some() {
+                        *count = count.saturating_add(1);
+                    } else {
+                        return false;
+                    }
+                }
+            }
+            "CompoundAssignOperator" => {
+                if let [left, right] = crate::typed_c_ast::children(node)
+                    && lvalue_base_id(left).is_some_and(|id| id == target_id)
+                {
+                    if node["opcode"] == "+="
+                        && decl_ref(strip(left)).is_some()
+                        && eval_const_int_expr(right) == Some(1)
+                    {
+                        *count = count.saturating_add(1);
+                    } else {
+                        return false;
+                    }
+                }
+            }
+            "BinaryOperator" if node["opcode"] == "=" => {
+                if let [left, _] = crate::typed_c_ast::children(node)
+                    && lvalue_base_id(left).is_some_and(|id| id == target_id)
+                {
+                    return false;
+                }
+            }
+            _ => {}
+        }
+        for child in crate::typed_c_ast::children(node) {
+            if !walk_count(child, target_id, count) {
+                return false;
+            }
+        }
+        true
+    }
+    let mut count = 0u32;
+    if walk_count(body, target_id, &mut count) && count >= 1 {
+        Some(count)
+    } else {
+        None
+    }
 }
 
 fn fixed_scalar_type_size(ty: &str) -> Option<u64> {

@@ -672,8 +672,8 @@
       "sha256": "714083f4ad07fd6445ab25ea9d3e4ff3873a9b0b78c6511de81dc51df0570173"
     },
     "fluent_bit/compress_parser_strptime.qv": {
-      "clause_count": 83,
-      "declaration_count": 16,
+      "clause_count": 130,
+      "declaration_count": 20,
       "declarations": [
         {
           "clauses": 8,
@@ -884,13 +884,37 @@
             }
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 11,
+          "name": "decode_json",
+          "resource_mode": null,
+          "resource_table": "relational"
+        },
+        {
+          "clauses": 12,
+          "name": "decode_escaped",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 12,
+          "name": "decode_escaped_utf8",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 12,
+          "name": "decode_mysql_quoted",
+          "resource_mode": null,
+          "resource_table": "retaining"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "9682933e211682e9c3c68fdc0afceabe5d73fad1c105f0a7376e6b969e15b351"
+      "sha256": "044bb29a3003a0e532b7053be0564629e3fa530f3286ea893d805c36ccc6c142"
     },
     "fluent_bit/config_format/cf_ra_cond_ext.qv": {
       "clause_count": 13,
@@ -1407,8 +1431,8 @@
       "sha256": "b71059cd35588accd9c8b77e355b0a563d1984cc5529eb769f200d8e726c4c0e"
     },
     "fluent_bit/event_decoder_metrics_env.qv": {
-      "clause_count": 150,
-      "declaration_count": 27,
+      "clause_count": 175,
+      "declaration_count": 31,
       "declarations": [
         {
           "clauses": 3,
@@ -1798,13 +1822,79 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 7,
+          "name": "flb_help_input",
+          "resource_mode": null,
+          "resource_table": "relational"
+        },
+        {
+          "clauses": 6,
+          "name": "flb_help_processor",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              {
+                "out": {
+                  "nullable": true
+                }
+              },
+              "borrowed"
+            ],
+            "result": "none",
+            "written": [
+              2
+            ]
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "flb_help_filter",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              {
+                "out": {
+                  "nullable": true
+                }
+              },
+              "borrowed"
+            ],
+            "result": "none",
+            "written": [
+              2
+            ]
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "flb_help_output",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              {
+                "out": {
+                  "nullable": true
+                }
+              },
+              "borrowed"
+            ],
+            "result": "none",
+            "written": [
+              2
+            ]
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "b697a0c65d1389a066f2baedd6a01f38c5205c391ac2b6d4d12834ab422eda56"
+      "sha256": "1b1b2d5e9e60353c869c46c9899b000e0e7cb3ee0acf455ad9ab56360197b4d0"
     },
     "fluent_bit/file_net_socket.qv": {
       "clause_count": 58,
@@ -10932,8 +11022,8 @@
       "sha256": "b1b0e732ed27b7693c4ed108a573ca055e09f282dddd859a6fad99de6bf5373e"
     },
     "fluent_bit/stream_processor/sp.qv": {
-      "clause_count": 4,
-      "declaration_count": 1,
+      "clause_count": 24,
+      "declaration_count": 3,
       "declarations": [
         {
           "clauses": 4,
@@ -10950,13 +11040,41 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 8,
+          "name": "package_results",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              {
+                "out": {
+                  "nullable": true
+                }
+              },
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none",
+            "written": [
+              3
+            ]
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 12,
+          "name": "sp_process_data",
+          "resource_mode": null,
+          "resource_table": "relational"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "a5fc9f8cc4201cf56e3bd075a0d2771bee91fbd0dc47fd5339fe43bf6f6fd587"
+      "sha256": "3accfafe79da6dc96a695f0b0da8872d33bfdf9d0758ea9b4724025b2b4b36d9"
     },
     "fluent_bit/task_route_queries.qv": {
       "clause_count": 20,

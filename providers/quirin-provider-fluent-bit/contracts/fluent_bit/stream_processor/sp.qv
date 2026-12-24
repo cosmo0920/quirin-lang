@@ -53,3 +53,65 @@ contract {
     ensures normal resource_released(aggr_node, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/stream_processor/flb_sp.c`, `include/fluent-bit/stream_processor/flb_sp.h`;
+// single external definitions across the tree, no multi-TU name collisions):
+// - `package_results` (`src/stream_processor/flb_sp.c:1149-1267`,
+//   `flb_sp.h:175-177`): initializes a `msgpack_sbuffer` (`:1169`), packs
+//   each entry in `&task->window.aggregate_list` via `msgpack_sbuffer_write`
+//   (`lib/msgpack-c/include/msgpack/sbuffer.h:60-90`, `realloc`-allocated),
+//   and unconditionally stores `*out_buf = mp_sbuf.data` (`:1265`, `NULL` if
+//   the list is empty or `realloc` fails) and `*out_size = mp_sbuf.size`
+//   (`:1266`) before returning; callers release `*out_buf` with `flb_free`
+//   (`flb_sp.c:2164,2216`). Borrows `tag`, `tag_len`, `out_size`, and `task`.
+// - `sp_process_data` (`src/stream_processor/flb_sp.c:1621-1874`,
+//   `flb_sp.h:166-170`): returns `-1` (`:1721`, `flb_sp_snapshot_flush`
+//   failure) or `0` (`:1852` when `records == 0`; `:1860` when
+//   `cmd->type == FLB_SP_FLUSH_SNAPSHOT && snapshot_out_size == 0`) without
+//   writing `*out_buf` or `*out_size`. Otherwise `records > 0` and it writes
+//   both `*out_buf` and `*out_size` before returning `records`: either
+//   `snapshot_out_buffer` (`:1863-1865`, `flb_malloc`/`flb_realloc` from
+//   `src/stream_processor/flb_sp_snapshot.c:230,238`) or `mp_sbuf.data`
+//   (`:1870-1873`, `realloc` via `msgpack_sbuffer_write`, `NULL` if `realloc`
+//   fails). Callers release `*out_buf` with `flb_free` (`flb_sp.c:2164`).
+//   Borrows `tag`, `tag_len`, `buf_data`, `buf_size`, `out_size`, `task`, `sp`.
+
+extern fn package_results(tag: ptr<const, u8>,
+                          tag_len: i32,
+                          out_buf: ptr<mut, ptr<mut, u8>>,
+                          out_size: ptr<mut, u8>,
+                          task: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_out(out_buf, nullable);
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_written(out_size);
+    ensures normal resource_borrowed(task);
+    ensures normal resource_return_none();
+};
+
+extern fn sp_process_data(tag: ptr<const, u8>,
+                          tag_len: i32,
+                          buf_data: ptr<const, u8>,
+                          buf_size: usize,
+                          out_buf: ptr<mut, ptr<mut, u8>>,
+                          out_size: ptr<mut, u8>,
+                          task: ptr<mut, u8>,
+                          sp: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(buf_data);
+    ensures normal resource_borrowed(buf_size);
+    ensures normal resource_on_return(gt, 0, resource_out(out_buf, nullable));
+    ensures normal resource_on_return(le, 0, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(gt, 0, resource_written(out_size));
+    ensures normal resource_borrowed(task);
+    ensures normal resource_borrowed(sp);
+    ensures normal resource_return_none();
+};
