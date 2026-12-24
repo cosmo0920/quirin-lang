@@ -486,6 +486,35 @@ fn libc_strtod_endptr_is_unconditionally_written() {
     assert_eq!(bare_row, "Unknown");
 }
 
+#[test]
+fn boolean_flag_guarded_init_proves_true_branch_and_refuses_false_branch() {
+    if !clang_available() {
+        return;
+    }
+    let shipped = contract_sources();
+    let safe_src = full(
+        "void subject(int a, int b) { \
+         int drop = 0; int elapsed; const char *reason; \
+         if (a) { drop = 1; elapsed = 10; reason = \"connect\"; } \
+         else if (b) { drop = 1; elapsed = 20; reason = \"io\"; } \
+         if (drop) { sink_int(elapsed); sink_ptr(reason); } }",
+    );
+    let (row, messages) = review_with(&shipped, &safe_src);
+    assert_eq!(row, "Safe", "flag-guarded use should be Safe: {messages:?}");
+
+    let unsafe_src = full(
+        "void subject(int a, int b) { \
+         int drop = 0; int elapsed; \
+         if (a) { drop = 1; elapsed = 10; } \
+         if (!drop) { sink_int(elapsed); } }",
+    );
+    let (bad_row, bad_messages) = review_with(&shipped, &unsafe_src);
+    assert_eq!(
+        bad_row, "Unknown",
+        "use on !drop branch must stay Unknown: {bad_messages:?}"
+    );
+}
+
 /// Every admitted and control case's row and observations, pinned by
 /// `locks/out_param_on_return_fluent_bit_core.verdicts.lock`.
 #[test]

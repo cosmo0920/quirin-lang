@@ -1187,8 +1187,8 @@
       "sha256": "5f2d9ab12bc21f665ae7ae912697b8d8ba3367e07ccbc09596fdc2d4f619f260"
     },
     "fluent_bit/engine_sched_router.qv": {
-      "clause_count": 20,
-      "declaration_count": 5,
+      "clause_count": 26,
+      "declaration_count": 6,
       "declarations": [
         {
           "clauses": 6,
@@ -1260,13 +1260,26 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "mk_utils_worker_spawn",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "4a438156e6c2f7525c1b6bf0c2ee36493afc36fb0f7582695cf8504c65131486"
+      "sha256": "b71059cd35588accd9c8b77e355b0a563d1984cc5529eb769f200d8e726c4c0e"
     },
     "fluent_bit/event_decoder_metrics_env.qv": {
       "clause_count": 53,
@@ -5816,7 +5829,7 @@
       "sha256": "140c10fca1d9bc65bbe439c89bbf141be582a538d5f0e279c78f5bb882d46eca"
     },
     "fluent_bit/opentelemetry/otel_json_log_ext.qv": {
-      "clause_count": 58,
+      "clause_count": 60,
       "declaration_count": 13,
       "declarations": [
         {
@@ -5834,7 +5847,7 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 6,
+          "clauses": 8,
           "name": "flb_otel_utils_json_payload_get_wrapped_value",
           "resource_mode": null,
           "resource_table": "retaining"
@@ -6010,7 +6023,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "2ab2d17c78991e41755230be34f1855cc42cc36b64b7845a71ea857420b89fb5"
+      "sha256": "bcc31e60ea7a4e21a36c284db16ff19b61f2571d597bbfa71f108a4e49ca00b5"
     },
     "fluent_bit/otel_json_log_ext.qv": {
       "clause_count": 12,

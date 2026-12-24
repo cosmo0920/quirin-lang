@@ -543,3 +543,37 @@ contract {
     ensures normal resource_on_return(eq, 0, resource_written(fingerprint));
     ensures normal resource_return_none();
 };
+
+// - `cmt_metric_get_value_snapshot` (`lib/cmetrics/src/cmt_metric.c:213-242`):
+//   unconditionally writes `*out_type`, `*out_int64`, and `*out_uint64` when
+//   non-NULL.
+extern fn cmt_metric_get_value_snapshot(metric: ptr<mut, u8>,
+                                        out_type: ptr<mut, u8>,
+                                        out_int64: ptr<mut, u8>,
+                                        out_uint64: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(out_type);
+    ensures normal resource_written(out_type);
+    ensures normal resource_borrowed(out_int64);
+    ensures normal resource_written(out_int64);
+    ensures normal resource_borrowed(out_uint64);
+    ensures normal resource_written(out_uint64);
+    ensures normal resource_return_none();
+};
+
+// - `cmt_double_non_finite_name` (`lib/cmetrics/src/cmt_encode_value.h:42-72`):
+//   unconditionally writes `*length` (setting `0` for finite values) and
+//   returns a static literal or NULL.
+extern fn cmt_double_non_finite_name(value: f64,
+                                     style: i32,
+                                     length: ptr<mut, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(style);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_written(length);
+    ensures normal resource_return_none();
+};
