@@ -1282,8 +1282,8 @@
       "sha256": "b71059cd35588accd9c8b77e355b0a563d1984cc5529eb769f200d8e726c4c0e"
     },
     "fluent_bit/event_decoder_metrics_env.qv": {
-      "clause_count": 53,
-      "declaration_count": 12,
+      "clause_count": 59,
+      "declaration_count": 13,
       "declarations": [
         {
           "clauses": 3,
@@ -1460,13 +1460,26 @@
             ]
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "flb_log_event_encoder_get_field",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "7d4bc785d762e6d3e932a81a2475a89c920fbd478df60c4a21af565d7446b4b6"
+      "sha256": "94444eef052bec00adbe9b8e16e689b2d2866f31883de6d75bba29ecdd7f3f3f"
     },
     "fluent_bit/file_net_socket.qv": {
       "clause_count": 50,

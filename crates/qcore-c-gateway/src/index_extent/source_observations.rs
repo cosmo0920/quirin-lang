@@ -2291,6 +2291,24 @@ impl Review<'_> {
                     // unsigned comparison because `(size_t)(-1) > sizeof(T)`.
                     let eff = if truth { op } else { op.negated() };
                     if eff == RelationOp::Eq {
+                        let call = operand(left);
+                        if kind(call) == "CallExpr"
+                            && callee_name(call).as_deref() == Some("read")
+                            && let [_, _, buf_arg, count_arg] = crate::typed_c_ast::children(call)
+                            && let Some(id) = exact_address_actual(buf_arg)
+                            && full_object_size_arg(
+                                count_arg,
+                                id,
+                                self.local_types.get(id).map(String::as_str),
+                            )
+                            && full_object_size_arg(
+                                right,
+                                id,
+                                self.local_types.get(id).map(String::as_str),
+                            )
+                        {
+                            state.missing.remove(id);
+                        }
                         (operand(left), ReturnRelation::new(RelationOp::Ge, 1))
                     } else if !unsigned_cmp && matches!(eff, RelationOp::Ge | RelationOp::Gt) {
                         (status_operand(left), ReturnRelation::new(RelationOp::Ge, 1))
@@ -2301,6 +2319,24 @@ impl Review<'_> {
                     let flipped = flip_relation(op);
                     let eff = if truth { flipped } else { flipped.negated() };
                     if eff == RelationOp::Eq {
+                        let call = operand(right);
+                        if kind(call) == "CallExpr"
+                            && callee_name(call).as_deref() == Some("read")
+                            && let [_, _, buf_arg, count_arg] = crate::typed_c_ast::children(call)
+                            && let Some(id) = exact_address_actual(buf_arg)
+                            && full_object_size_arg(
+                                count_arg,
+                                id,
+                                self.local_types.get(id).map(String::as_str),
+                            )
+                            && full_object_size_arg(
+                                left,
+                                id,
+                                self.local_types.get(id).map(String::as_str),
+                            )
+                        {
+                            state.missing.remove(id);
+                        }
                         (operand(right), ReturnRelation::new(RelationOp::Ge, 1))
                     } else if !unsigned_cmp && matches!(eff, RelationOp::Ge | RelationOp::Gt) {
                         (
@@ -2915,6 +2951,38 @@ void unguarded_do_while_stays_unknown(void) {
         assert!(
             obs.contains_key("unguarded_do_while_stays_unknown"),
             "unguarded do-while increment must stay Unknown"
+        );
+    }
+
+    #[test]
+    fn exact_full_object_read_discharges_and_partial_read_stays_unknown() {
+        let source = r#"
+__PTRDIFF_TYPE__ read(int fd, void *buf, __SIZE_TYPE__ count);
+void consume(void *p);
+
+void full_read_ok(int fd) {
+    void *notification;
+    while (read(fd, &notification, sizeof(notification)) == sizeof(notification)) {
+        consume(notification);
+    }
+}
+
+void partial_read_stays_unknown(int fd) {
+    void *notification;
+    if (read(fd, &notification, sizeof(notification)) > 0) {
+        consume(notification);
+    }
+}
+"#;
+        let obs = observe(source, &ResourceContracts::default());
+        assert!(
+            !obs.contains_key("full_read_ok"),
+            "expected full_read_ok clean, got {:?}",
+            obs.get("full_read_ok")
+        );
+        assert!(
+            obs.contains_key("partial_read_stays_unknown"),
+            "partial read (> 0) must stay Unknown"
         );
     }
 }

@@ -159,3 +159,18 @@ contract {
     ensures normal resource_borrowed(me);
     ensures normal resource_return_none();
 };
+
+// `flb_log_event_encoder_get_field` (`include/fluent-bit/flb_log_event_encoder_primitives.h:189-208`):
+// `static inline` selector that writes `*field` to `&context->{metadata,body,root}`
+// on every path returning `FLB_EVENT_ENCODER_SUCCESS` (0).
+extern fn flb_log_event_encoder_get_field(context: ptr<mut, u8>,
+                                          target_field: i32,
+                                          field: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(target_field);
+    ensures normal resource_borrowed(field);
+    ensures normal resource_on_return(eq, 0, resource_written(field));
+    ensures normal resource_return_none();
+};

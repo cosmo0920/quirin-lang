@@ -10626,6 +10626,30 @@
       ]
     },
     {
+      "function": "flb_log_event_encoder_get_field",
+      "module": "fluent_bit/event_decoder_metrics_env.qv",
+      "contract_sha256": "ab6214edcb6d2295c6b914a5cf27d7f63b8fa09caea20d16499aeba89234bf8d",
+      "pinned_at": "2026-12-24T12:12:43Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_log_event_encoder_primitives.h",
+              "kind": "definition",
+              "declaration_sha256": "c58ccd6bf77bcbf61063428d86503e7c9f642c73c151415d79f9d520aa0c77bf",
+              "body_sha256": "9c37d7c390a50a394e5650f11c78d411f61d984701acbc3493ec9d517c38b35f"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "flb_log_event_encoder_group_end",
       "module": "fluent_bit/log_event_groups.qv",
       "contract_sha256": "f2ab703c73c9c9db9d310eac14c7eb22e8fb7ca939c9c7b6ecd79c7fdfb65f5d",
