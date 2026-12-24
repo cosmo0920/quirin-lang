@@ -107,6 +107,18 @@
    "why": "ProviderSearch::local_defaults lists providers/ for quirin-bounds-provider-* directories and loads the contracts under each"
   },
   {
+   "source": "crates/qcore-contract/src/audited_project.rs",
+   "literal": "providers",
+   "reads": [],
+   "why": "the path of the tool's own providers/, compared with other paths; no file under it is opened"
+  },
+  {
+   "source": "crates/qcore-contract/src/audited_project.rs",
+   "literal": "crates",
+   "reads": [],
+   "why": "a path compared with other paths in a unit test; no file under it is opened"
+  },
+  {
    "source": "crates/qcore-audit/tests/pinned_cli.rs",
    "literal": "crates",
    "reads": [],

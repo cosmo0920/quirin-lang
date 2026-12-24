@@ -217,7 +217,7 @@ in this order:
 
 | | Bounds | Parallel |
 |---|---|---|
-| 1 | directories in `QUIRIN_BOUNDS_PROVIDERS` | the built-in `libc`, `fluent-bit`, `windows` (before a directory of that name) |
+| 1 | directories in `QUIRIN_BOUNDS_PROVIDERS` | the built-in `libc`, `fluent-bit`, `windows` |
 | 2 | local `providers/` directories | directories in `QUIRIN_PARALLEL_PROVIDERS` |
 | 3 | Cargo's registry cache, newest release | Cargo's registry cache, newest release |
 
@@ -227,6 +227,24 @@ has a `quirin-bounds-provider-*`: in the working directory, up to four
 directories above the executable, then the source tree it was built from.
 Parallel uses its built-in contracts.
 
+A default directory that the audited project may supply is ignored. The run
+says which one, and a pipeline report lists it under
+`metrics.ignored_providers`. "The audited project" is:
+
+| Command | The project |
+|---|---|
+| `array-bounds` | what holds the audited files and `--source-dir`: up to the directory with a `.git` directory (past a submodule's `.git` file), and the build directories of the compile database |
+| `pipeline`, `prepare --pipeline` | the same, for the files of the array-bounds stage |
+| `current` | the same, for the checkout, and all of the checkout |
+| `contracts` | the same, for the source root and the named sources |
+| `parallel-races` | has no default directory |
+
+A `providers/` beside the audited sources, or above them, is ignored too. If no
+`.git` shows where the project ends, every default directory is ignored except
+the tool's own: `providers/` in the source tree the executable was built from.
+That one is always used, even for sources inside that tree. Links are resolved
+before the comparison.
+
 - Cargo's cache (`$CARGO_HOME/registry/src`) is never used for a crate nobody
   named: contracts are trusted input, and anyone can publish a crate with the
   prefix. After `cargo fetch`, name the crate: `--bounds-provider acme`. Name a
@@ -235,8 +253,14 @@ Parallel uses its built-in contracts.
   has no contract is an error.
 - With no bounds provider at all the audit continues and says so. An access that
   needs a contract is `Unknown`.
-- A `providers/` directory in the working directory is trusted. When auditing a
-  project you do not trust, run from another directory.
+- To use a crate of the audited project, name it or its directory. A name that
+  another crate also has (the tool's, or one in Cargo's cache) is refused: give
+  the directory.
+- A bare name that is both a directory and a known crate is refused. Write
+  `./NAME` for the directory; the message gives the crate's spelling.
+- A crate name cached from two registries is refused: give the directory.
+- `quirin-audit contracts` applies the same rule to its default
+  `providers/contract-load-path.json`, and stops. Name it with `--load-path`.
 
 ## Build, verify and reproduce
 

@@ -603,7 +603,9 @@ Run it from the repository root: with no `--load-path` and no
 `--contract-manifest`, it reads `providers/contract-load-path.json` from the
 working directory and loads every crate's resource view (`"selection":
 "all-loaded"`, recorded with `load_path_source: "default"`). A missing file
-refuses. It is a separate subcommand, not a `current` flag, because it shares
+refuses, and so does one the audited project may supply
+([which project](../../providers/README.md#bounds-and-parallel-contract-providers));
+name it with `--load-path` to trust it. It is a separate subcommand, not a `current` flag, because it shares
 none of `current`'s inputs: no checkout `HEAD`, no profile library groups and
 no database commands.
 

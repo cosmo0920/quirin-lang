@@ -2051,4 +2051,24 @@ fn a_bounds_provider_is_named_by_crate_or_refused() {
         &run("absent", &["--bounds-provider", "absent"]),
         "`absent` is not a directory",
     );
+
+    // Card PROVIDER-LOCAL-ROOT-IN-AUDITED-PROJECT: the directory this run
+    // starts in holds the checkout, so its `providers/` needs naming.
+    let own = "providers/quirin-bounds-provider-own";
+    fs::create_dir_all(fixture.0.join(own)).unwrap();
+    fs::copy(
+        provider.join("bounds.qv"),
+        fixture.0.join(own).join("bounds.qv"),
+    )
+    .unwrap();
+    let ignored = run("ignored", &["--array-bounds"]);
+    succeeded(&ignored);
+    let stdout = String::from_utf8_lossy(&ignored.stdout);
+    assert!(stdout.contains("array-bounds: ignored `"), "{stdout}");
+    assert!(!stdout.contains("provider-own"), "{stdout}");
+    let named = run("own", &["--bounds-provider", own]);
+    succeeded(&named);
+    let stdout = String::from_utf8_lossy(&named.stdout);
+    assert!(stdout.contains("origin: named"), "{stdout}");
+    assert!(!stdout.contains("ignored"), "{stdout}");
 }

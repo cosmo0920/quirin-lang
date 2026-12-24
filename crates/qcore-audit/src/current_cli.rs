@@ -46,7 +46,10 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use qcore_contract::array_bounds_contract::{BOUNDS_PROVIDER_PREFIX, bounds_provider_search};
+use qcore_contract::audited_project::AuditedProject;
 use qcore_contract::profile_loader::{load_profile_directory, sha256_hex};
+use qcore_contract::provider_location::provider_name;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -187,14 +190,20 @@ struct Settings {
 }
 
 /// Anchor a provider directory; a crate name that is no directory under `base`
-/// stays a name.
-fn anchor_provider(base: &Path, spec: PathBuf) -> PathBuf {
+/// stays a name. One that is both a directory there and a known crate is
+/// refused.
+fn anchor_provider(base: &Path, spec: PathBuf) -> Result<PathBuf, String> {
     let anchored = anchor(base, spec.clone());
-    if !anchored.is_dir() && qcore_contract::provider_location::provider_name(&spec).is_some() {
-        spec
-    } else {
-        anchored
+    if provider_name(&spec).is_none() {
+        return Ok(anchored);
     }
+    if !anchored.is_dir() {
+        return Ok(spec);
+    }
+    bounds_provider_search(AuditedProject::default())
+        .refuse_two_meanings(BOUNDS_PROVIDER_PREFIX, &spec, &anchored)
+        .map_err(|error| format!("bounds-provider: {error}"))?;
+    Ok(anchored)
 }
 
 pub(crate) fn anchor(base: &Path, path: PathBuf) -> PathBuf {
@@ -284,7 +293,7 @@ fn parse_command_line(
                 let raw = value.ok_or("--bounds-provider requires a provider name or directory")?;
                 settings
                     .bounds_providers
-                    .push(anchor_provider(cwd, PathBuf::from(raw)));
+                    .push(anchor_provider(cwd, PathBuf::from(raw))?);
             }
             "--fail-on-severity" => {
                 if settings.fail_on_severity.is_some() {
@@ -452,7 +461,7 @@ fn read_config(path: &Path) -> Result<(Settings, Vec<u8>), String> {
                 .unwrap_or_default()
                 .into_iter()
                 .map(|p| anchor_provider(base, p))
-                .collect(),
+                .collect::<Result<_, _>>()?,
             verbose: false,
         },
         bytes,
