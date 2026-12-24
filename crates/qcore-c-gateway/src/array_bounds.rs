@@ -947,13 +947,13 @@ fn eval_index_expr(
                 return IndexRefinement::exact(val);
             }
         }
-        if callee == "strlen" {
+        if let Some(str_idx) = contracts.ret_strlen_param_of(callee) {
             let args = split_call_args(&slice[2..slice.len() - 1]);
-            if args.len() == 1
-                && args[0].len() == 1
-                && is_ident(&args[0][0].text)
-                && state.nul_terminated.contains(&args[0][0].text)
-                && let Some(decl) = state.arrays.get(&args[0][0].text)
+            if let Some(arg) = args.get(str_idx)
+                && arg.len() == 1
+                && is_ident(&arg[0].text)
+                && state.nul_terminated.contains(&arg[0].text)
+                && let Some(decl) = state.arrays.get(&arg[0].text)
                 && decl.is_byte_elem
                 && decl.extent >= 1
             {
@@ -1324,6 +1324,28 @@ fn is_unsigned_size_expr(
     false
 }
 
+/// True when `tokens` is a C null pointer constant (`NULL`, `0`, or `((void *)0)`
+/// as expanded by Clang `-E`).
+fn is_null_literal(tokens: &[Token]) -> bool {
+    let mut slice = tokens;
+    while slice.len() >= 2
+        && slice[0].text == "("
+        && matching(slice, 0, "(", ")") == Some(slice.len() - 1)
+    {
+        slice = &slice[1..slice.len() - 1];
+    }
+    if slice.len() == 1 && matches!(slice[0].text.as_str(), "NULL" | "0") {
+        return true;
+    }
+    // `(void *) 0`
+    slice.len() == 5
+        && slice[0].text == "("
+        && slice[1].text == "void"
+        && slice[2].text == "*"
+        && slice[3].text == ")"
+        && slice[4].text == "0"
+}
+
 /// Narrow `state` assuming `cond` evaluates to `truth`.
 fn narrow_state_by_condition(
     cond: &[Token],
@@ -1405,11 +1427,7 @@ fn narrow_state_by_condition(
                 }
             };
             if let Some(lhs_key) = extract_path_key(lhs) {
-                if eff_op == "!="
-                    && lhs.len() == 1
-                    && rhs.len() == 1
-                    && matches!(rhs[0].text.as_str(), "NULL" | "0")
-                {
+                if eff_op == "!=" && lhs.len() == 1 && is_null_literal(rhs) {
                     state.non_null_ptrs.insert(lhs[0].text.clone());
                 }
                 let rhs_ref = eval_index_expr(rhs, state, defines, contracts);
@@ -1492,7 +1510,30 @@ fn narrow_state_by_condition(
                     }
                     _ => {}
                 }
+            } else if eff_op == "!="
+                && is_null_literal(rhs)
+                && lhs.len() >= 3
+                && lhs[0].text == "realpath"
+                && lhs[1].text == "("
+                && matching(lhs, 1, "(", ")") == Some(lhs.len() - 1)
+            {
+                // `realpath(path, resolved) != NULL` (or fall-through after `== NULL`)
+                // guarantees `resolved` is NUL-terminated.
+                let args = split_call_args(&lhs[2..lhs.len() - 1]);
+                if let Some(dst) = args.get(1)
+                    && dst.len() == 1
+                    && is_ident(&dst[0].text)
+                    && state
+                        .arrays
+                        .get(&dst[0].text)
+                        .is_some_and(|d| d.is_byte_elem && d.extent >= 1)
+                {
+                    state.nul_terminated.insert(dst[0].text.clone());
+                }
             } else if let Some(rhs_key) = extract_path_key(rhs) {
+                if eff_op == "!=" && rhs.len() == 1 && is_null_literal(lhs) {
+                    state.non_null_ptrs.insert(rhs[0].text.clone());
+                }
                 let lhs_ref = eval_index_expr(lhs, state, defines, contracts);
                 let lhs_is_size_t = is_unsigned_size_expr(lhs, &state.arrays, defines);
                 let entry = state
@@ -2332,14 +2373,14 @@ fn analyze_simple_stmt(
                 {
                     let callee = rhs[0].text.as_str();
                     let args = split_call_args(&rhs[2..rhs.len() - 1]);
-                    if callee == "strlen"
-                        && args.len() == 1
-                        && args[0].len() == 1
-                        && is_ident(&args[0][0].text)
+                    if let Some(str_idx) = contracts.ret_strlen_param_of(callee)
+                        && let Some(str_arg) = args.get(str_idx)
+                        && str_arg.len() == 1
+                        && is_ident(&str_arg[0].text)
                     {
                         state
                             .str_len_of
-                            .insert(args[0][0].text.clone(), prev.to_owned());
+                            .insert(str_arg[0].text.clone(), prev.to_owned());
                     } else if let Some(base_idx) = contracts.ret_ptr_within_param_of(callee)
                         && let Some(base_arg) = args.get(base_idx)
                         && base_arg.len() == 1
@@ -3628,7 +3669,25 @@ done:
     type[st] = 'x';
 }
 "#;
-        let report = analyze_c_units_array_bounds(&[("safe_extra.c".into(), src.into())]);
+        let qv = r#"
+module contract;
+#import std.contract.bounds;
+
+extern fn strlen(s: ptr<const, u8>) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_strlen #s;
+};
+"#;
+        let contracts =
+            qcore_contract::array_bounds_contract::load_array_bounds_contracts(&BTreeMap::from([
+                ("strlen.qv".into(), qv.into()),
+            ]))
+            .unwrap();
+        let report = analyze_c_units_array_bounds_with_contracts(
+            &[("safe_extra.c".into(), src.into())],
+            &contracts,
+        );
         assert_eq!(
             report.verdict,
             RefinementVerdict::Safe,
@@ -3854,6 +3913,12 @@ contract {
     requires array_bounds_contract_v1;
     quant #bounds ret_ptr_within #s;
 };
+
+extern fn strlen(s: ptr<const, u8>) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_strlen #s;
+};
 "#;
         let contracts =
             qcore_contract::array_bounds_contract::load_array_bounds_contracts(&BTreeMap::from([
@@ -3978,6 +4043,18 @@ contract {
     quant #bounds ret_ptr_within #s;
 };
 
+extern fn __builtin_strchr(s: ptr<const, u8>, c: i32) -> ptr<mut, u8>
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_ptr_within #s;
+};
+
+extern fn strlen(s: ptr<const, u8>) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_strlen #s;
+};
+
 extern fn X509_digest(
     data: ptr<const, u8>,
     md_type: ptr<const, u8>,
@@ -4067,5 +4144,45 @@ void cmt_log_bug(const char *fmt, void *args) {
         );
         assert_eq!(bad.verdict, RefinementVerdict::Unknown);
         assert_eq!(bad.unknown_accesses, 1);
+
+        // Clang `-E` preprocessed `((void *)0)` NULL checks + early-exit `realpath == ((void *)0)`.
+        let preprocessed_src = r#"
+#define PATH_MAX 4096
+#define INET6_ADDRSTRLEN 46
+
+int preprocessed_null_checks(const char *root, const char *out_host) {
+    char canonical_root[PATH_MAX];
+    char canonical_path[PATH_MAX];
+    char addr_buf[INET6_ADDRSTRLEN];
+
+    if (realpath(root, canonical_root) == ((void *)0)) {
+        return -1;
+    }
+    size_t root_len = strlen(canonical_root);
+    if (root_len > 1 && canonical_path[root_len] != '/') {
+        return -1;
+    }
+
+    const char *zone_id = __builtin_strchr(out_host, '%');
+    if (zone_id != ((void *)0)) {
+        int len = zone_id - out_host;
+        if (len < INET6_ADDRSTRLEN) {
+            addr_buf[len] = '\0';
+        }
+    }
+    return 0;
+}
+"#;
+        let prep = analyze_c_units_array_bounds_with_contracts(
+            &[("preprocessed_null.c".into(), preprocessed_src.into())],
+            &contracts,
+        );
+        assert_eq!(
+            prep.verdict,
+            RefinementVerdict::Safe,
+            "preprocessed ((void *)0) realpath/strchr checks must prove Safe: {:?}",
+            prep.diagnostics
+        );
+        assert_eq!(prep.unknown_accesses, 0);
     }
 }

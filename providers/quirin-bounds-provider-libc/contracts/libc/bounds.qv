@@ -106,3 +106,21 @@ contract {
     requires array_bounds_contract_v1;
     quant #bounds ret_ptr_within #haystack;
 };
+
+extern fn strlen(s: ptr<const, u8>) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_strlen #s;
+};
+
+extern fn __builtin_strlen(s: ptr<const, u8>) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_strlen #s;
+};
+
+extern fn __builtin_strchr(s: ptr<const, u8>, c: i32) -> ptr<mut, u8>
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_ptr_within #s;
+};

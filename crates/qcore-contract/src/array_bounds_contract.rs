@@ -120,6 +120,9 @@ pub enum ArrayBoundsClause {
         base_param: String,
         base_index: usize,
     },
+    /// `quant #bounds ret_strlen #STR;` (returns the NUL-terminated length of
+    /// `#STR`, i.e. `0 <= ret < extent(#STR)` whenever `#STR` is NUL-terminated)
+    RetStrlen { str_param: String, str_index: usize },
 }
 
 /// Validated array-bounds refinement contract for one `extern fn`.
@@ -237,6 +240,19 @@ impl ArrayBoundsContractTable {
             .iter()
             .find_map(|c| match c {
                 ArrayBoundsClause::RetPtrWithin { base_index, .. } => Some(*base_index),
+                _ => None,
+            })
+    }
+
+    /// Return `str_param_index` when `function` declares `ret_strlen #STR`.
+    #[must_use]
+    pub fn ret_strlen_param_of(&self, function: &str) -> Option<usize> {
+        self.functions
+            .get(function)?
+            .clauses
+            .iter()
+            .find_map(|c| match c {
+                ArrayBoundsClause::RetStrlen { str_index, .. } => Some(*str_index),
                 _ => None,
             })
     }
@@ -715,8 +731,19 @@ fn parse_bounds_clause(
         });
     }
 
+    if let Some(arg) = rest
+        .strip_prefix("ret_strlen")
+        .filter(|r| r.starts_with(char::is_whitespace))
+    {
+        let str_param = strip_hash_ident(arg)?;
+        return Ok(ArrayBoundsClause::RetStrlen {
+            str_param: str_param.to_owned(),
+            str_index: param_index(str_param)?,
+        });
+    }
+
     Err(format!(
-        "unknown `quant #bounds` form `{raw}` (expected `extent`, `capacity`, `initialized`, `ret_range`, `ret_le`, `ret_lt`, `ret_signed_le`, `out_le`, `realloc_extent`, `slice_of`, or `ret_ptr_within`)"
+        "unknown `quant #bounds` form `{raw}` (expected `extent`, `capacity`, `initialized`, `ret_range`, `ret_le`, `ret_lt`, `ret_signed_le`, `out_le`, `out_range`, `realloc_extent`, `slice_of`, `ret_ptr_within`, or `ret_strlen`)"
     ))
 }
 
