@@ -39,6 +39,7 @@ use std::collections::BTreeMap;
 use qcore_frontend::frontend::{DeclarationKind, SourceContractClauseKind, parse_source_program};
 use serde::{Deserialize, Serialize};
 
+use crate::audited_project::AuditedProject;
 use crate::provider_location::{LocatedProvider, ProviderOrigin, ProviderSearch};
 
 /// Module import path that activates the array-bounds refinement checker in
@@ -318,15 +319,20 @@ pub const QUIRIN_BOUNDS_PROVIDERS_ENV: &str = "QUIRIN_BOUNDS_PROVIDERS";
 /// Crate-name prefix of the array-bounds contract providers.
 pub const BOUNDS_PROVIDER_PREFIX: &str = "quirin-bounds-provider-";
 
-/// The places the running process looks for bounds providers.
+/// The places the running process looks for bounds providers in an audit of
+/// `audited`.
 #[must_use]
-pub fn bounds_provider_search() -> ProviderSearch {
-    ProviderSearch::from_process(QUIRIN_BOUNDS_PROVIDERS_ENV).with_default_local_roots()
+pub fn bounds_provider_search(audited: AuditedProject) -> ProviderSearch {
+    ProviderSearch {
+        audited,
+        ..ProviderSearch::from_process(QUIRIN_BOUNDS_PROVIDERS_ENV).with_default_local_roots()
+    }
 }
 
 /// Load the bounds providers `named` selects (each a directory or a crate
 /// name). With none named, load those of the environment variable; with none
-/// there either, the default local `providers/quirin-bounds-provider-*`.
+/// there either, the default local `providers/quirin-bounds-provider-*` that
+/// the audited project does not supply ([`ProviderSearch::ignored_defaults`]).
 /// A named or environment provider that is missing or does not load is an
 /// error. Finding none by default is not: the table is then empty, and what
 /// needed a contract stays `Unknown`.
@@ -344,6 +350,7 @@ pub fn load_bounds_providers(
     for selector in selectors {
         let mut provider = search
             .locate(BOUNDS_PROVIDER_PREFIX, selector)
+            .map_err(|error| format!("bounds-provider: {error}"))?
             .ok_or_else(|| {
                 format!(
                     "bounds-provider: `{}` is not a directory, nor a `{BOUNDS_PROVIDER_PREFIX}*` crate in {QUIRIN_BOUNDS_PROVIDERS_ENV}, a local provider directory or Cargo's registry cache",
@@ -853,9 +860,10 @@ contract {
             write_provider(&index.join(directory), function);
         }
         let search = ProviderSearch {
-            environment: Vec::new(),
             local_roots: vec![tmp.join("local")],
-            registry_src: Some(cache),
+            registry_src: Some(cache.clone()),
+            audited: AuditedProject::checkout(&tmp.with_extension("project")),
+            ..ProviderSearch::default()
         };
         let load = |named: &[&str], search: &ProviderSearch| {
             let named: Vec<PathBuf> = named.iter().map(PathBuf::from).collect();
@@ -877,6 +885,19 @@ contract {
                 found("demo_new", ProviderOrigin::Registry)
             );
         }
+        // The same name from a second registry is another crate: refused.
+        let private = cache.join("private.example-test");
+        write_provider(&private.join("quirin-bounds-provider-demo-0.1.0"), "demo");
+        let error = load(&["demo"], &search).unwrap_err();
+        for registry in ["index.crates.io-test", "private.example-test"] {
+            assert!(error.contains(registry), "{error}");
+        }
+        let directory = private.join("quirin-bounds-provider-demo-0.1.0");
+        assert_eq!(
+            load(&[directory.to_str().unwrap()], &search),
+            found("demo", ProviderOrigin::Named)
+        );
+        std::fs::remove_dir_all(&private).unwrap();
         // The environment variable names one too.
         let mut environment = search.clone();
         environment.environment = vec!["demo".into()];

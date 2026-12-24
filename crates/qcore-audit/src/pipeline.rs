@@ -26,17 +26,18 @@ use std::time::Instant;
 use qcore_c_gateway::array_bounds::RefinementVerdict;
 use qcore_c_gateway::parallel_race::{ParallelVerdict, UnsafeSeverity};
 use qcore_contract::array_bounds_contract::{
-    bounds_provider_search, load_array_bounds_contracts, load_bounds_providers,
+    BOUNDS_PROVIDER_PREFIX, bounds_provider_search, load_array_bounds_contracts,
+    load_bounds_providers,
 };
 use qcore_contract::parallel_contract::{
     builtin_parallel_contracts, builtin_parallel_providers, load_parallel_contracts,
-    load_parallel_providers_from, parallel_provider_search,
+    load_parallel_providers_from, parallel_provider_search, refuse_two_parallel_meanings,
 };
-use qcore_contract::provider_location::LocatedProvider;
+use qcore_contract::provider_location::{IgnoredLocation, LocatedProvider};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::array_bounds_pass::format_providers;
+use crate::array_bounds_pass::{audited_project, format_ignored, format_providers};
 use crate::compile_db::{CompileEntry, compile_entries};
 
 /// Usage string for `quirin-audit --pipeline` / `quirin-audit pipeline`.
@@ -253,16 +254,23 @@ fn anchor_path(base_dir: &Path, p: &Path) -> PathBuf {
     }
 }
 
-fn anchor_provider_spec(base_dir: &Path, spec: &str) -> String {
+/// `spec` as a path under `base_dir` when there is one, else as given. `refuse`
+/// rejects a name that is both a directory there and a known provider.
+fn anchor_provider_spec(
+    base_dir: &Path,
+    spec: &str,
+    refuse: impl Fn(&str, &Path) -> Result<(), String>,
+) -> Result<String, String> {
     let candidate = Path::new(spec);
     if candidate.is_absolute() {
-        return spec.to_owned();
+        return Ok(spec.to_owned());
     }
     let anchored = base_dir.join(candidate);
     if anchored.exists() {
-        return anchored.display().to_string();
+        refuse(spec, &anchored)?;
+        return Ok(anchored.display().to_string());
     }
-    spec.to_owned()
+    Ok(spec.to_owned())
 }
 
 fn provider_rows(used: &[LocatedProvider]) -> Vec<Value> {
@@ -516,12 +524,17 @@ fn run_parallel_races_stage(
     )?;
 
     let (mut table, used) = if !cfg.providers.is_empty() {
-        let anchored: Vec<String> = cfg
+        let search = parallel_provider_search();
+        let anchored = cfg
             .providers
             .iter()
-            .map(|p| anchor_provider_spec(base_dir, p))
-            .collect();
-        load_parallel_providers_from(&anchored, &parallel_provider_search())?
+            .map(|p| {
+                anchor_provider_spec(base_dir, p, |name, directory| {
+                    refuse_two_parallel_meanings(&search, name, directory)
+                })
+            })
+            .collect::<Result<Vec<String>, String>>()?;
+        load_parallel_providers_from(&anchored, &search)?
     } else if cfg.use_default_providers {
         (builtin_parallel_contracts()?, builtin_parallel_providers())
     } else {
@@ -611,19 +624,28 @@ fn run_array_bounds_stage(
         verbose,
     )?;
 
+    let search = bounds_provider_search(audited_project(&entries, &[]));
+    let mut ignored = Vec::new();
     let (mut table, used) = if !cfg.providers.is_empty() {
-        let anchored: Vec<PathBuf> = cfg
+        let anchored = cfg
             .providers
             .iter()
-            .map(|spec| anchor_provider_spec(base_dir, spec).into())
-            .collect();
-        load_bounds_providers(&anchored, &bounds_provider_search())?
+            .map(|spec| {
+                anchor_provider_spec(base_dir, spec, |name, directory| {
+                    search.refuse_two_meanings(BOUNDS_PROVIDER_PREFIX, name.as_ref(), directory)
+                })
+                .map(PathBuf::from)
+            })
+            .collect::<Result<Vec<PathBuf>, String>>()?;
+        load_bounds_providers(&anchored, &search)?
     } else if cfg.use_default_providers {
-        load_bounds_providers(&[], &bounds_provider_search())?
+        ignored = search.ignored_defaults(BOUNDS_PROVIDER_PREFIX, &[]);
+        load_bounds_providers(&[], &search)?
     } else {
         Default::default()
     };
     print!("{}", format_providers("array-bounds", &used));
+    print!("{}", format_ignored(&ignored));
 
     if !cfg.contracts.is_empty() {
         let mut extra_sources = BTreeMap::new();
@@ -651,6 +673,18 @@ fn run_array_bounds_stage(
     )?;
     let elapsed_ms = started.elapsed().as_millis();
     let verdict = PipelineVerdict::from(report.verdict);
+    let mut metrics = json!({
+        "checked_functions": report.checked_functions,
+        "checked_arrays": report.checked_arrays,
+        "checked_accesses": report.checked_accesses,
+        "safe": report.safe_accesses,
+        "unknown": report.unknown_accesses,
+        "unsafe": report.unsafe_accesses,
+        "providers": provider_rows(&used),
+    });
+    if !ignored.is_empty() {
+        metrics["ignored_providers"] = ignored.iter().map(IgnoredLocation::to_json).collect();
+    }
 
     Ok(StageOutcome {
         stage: "array-bounds".to_owned(),
@@ -667,15 +701,7 @@ fn run_array_bounds_stage(
             report.unknown_accesses,
             report.unsafe_accesses,
         ),
-        metrics: json!({
-            "checked_functions": report.checked_functions,
-            "checked_arrays": report.checked_arrays,
-            "checked_accesses": report.checked_accesses,
-            "safe": report.safe_accesses,
-            "unknown": report.unknown_accesses,
-            "unsafe": report.unsafe_accesses,
-            "providers": provider_rows(&used),
-        }),
+        metrics,
     })
 }
 

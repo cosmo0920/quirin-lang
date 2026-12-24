@@ -40,7 +40,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use qcore_frontend::frontend::{DeclarationKind, SourceContractClauseKind, parse_source_program};
 use serde::{Deserialize, Serialize};
 
-use crate::provider_location::{LocatedProvider, ProviderOrigin, ProviderSearch};
+use crate::provider_location::{LocatedProvider, ProviderOrigin, ProviderSearch, two_meanings};
 
 /// Selector clause marking a parallel-race contract declaration.
 pub const PARALLEL_CONTRACT_V1_SELECTOR: &str = "parallel_contract_v1";
@@ -992,10 +992,42 @@ pub fn load_parallel_providers(selectors: &[String]) -> Result<ParallelContractT
     load_parallel_providers_from(selectors, &parallel_provider_search()).map(|(table, _)| table)
 }
 
-/// The places the running process looks for a named parallel provider.
+/// Crate-name prefix of the parallel contract providers.
+const PARALLEL_PROVIDER_PREFIX: &str = "quirin-parallel-provider-";
+
+/// The places the running process looks for a named parallel provider. There
+/// is no default local root, so the audited project supplies none.
 #[must_use]
 pub fn parallel_provider_search() -> ProviderSearch {
     ProviderSearch::from_process("QUIRIN_PARALLEL_PROVIDERS")
+}
+
+/// Refuse the bare parallel provider name `name` when it is both `directory`
+/// and a built-in or other known provider.
+///
+/// # Errors
+///
+/// It is both; the message spells both.
+pub fn refuse_two_parallel_meanings(
+    search: &ProviderSearch,
+    name: &str,
+    directory: &std::path::Path,
+) -> Result<(), String> {
+    let builtin = REGISTERED_PARALLEL_PROVIDERS
+        .iter()
+        .find(|entry| entry.short_name == name || entry.crate_name == name);
+    match builtin {
+        Some(entry) if directory.is_dir() => {
+            let other = if entry.short_name == name {
+                entry.crate_name
+            } else {
+                entry.short_name
+            };
+            Err(two_meanings(name, directory, other))
+        }
+        Some(_) => Ok(()),
+        None => search.refuse_two_meanings(PARALLEL_PROVIDER_PREFIX, name.as_ref(), directory),
+    }
 }
 
 /// [`load_parallel_providers`] over an explicit `search`, with the providers
@@ -1007,6 +1039,8 @@ pub fn load_parallel_providers_from(
     let mut sources: BTreeMap<String, String> = BTreeMap::new();
     let mut used = Vec::new();
     for sel in selectors {
+        refuse_two_parallel_meanings(search, sel, sel.as_ref())
+            .map_err(|error| format!("parallel-provider: {error}"))?;
         if let Some(entry) = REGISTERED_PARALLEL_PROVIDERS
             .iter()
             .find(|e| e.short_name == sel || e.crate_name == sel)
@@ -1015,7 +1049,10 @@ pub fn load_parallel_providers_from(
             used.push(entry.located());
             continue;
         }
-        if let Some(provider) = search.locate("quirin-parallel-provider-", sel.as_ref()) {
+        if let Some(provider) = search
+            .locate(PARALLEL_PROVIDER_PREFIX, sel.as_ref())
+            .map_err(|error| format!("parallel-provider: {error}"))?
+        {
             let dir = provider.path.clone();
             used.push(provider);
             let contracts_dir = dir.join("contracts");

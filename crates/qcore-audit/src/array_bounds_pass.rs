@@ -24,10 +24,11 @@ use qcore_c_gateway::array_bounds::{
     ArrayBoundsReport, RefinementVerdict, analyze_c_units_array_bounds_with_contracts,
 };
 use qcore_contract::array_bounds_contract::{
-    ArrayBoundsContractTable, bounds_provider_search, load_array_bounds_contracts,
-    load_bounds_providers,
+    ArrayBoundsContractTable, BOUNDS_PROVIDER_PREFIX, bounds_provider_search,
+    load_array_bounds_contracts, load_bounds_providers,
 };
-use qcore_contract::provider_location::LocatedProvider;
+use qcore_contract::audited_project::AuditedProject;
+use qcore_contract::provider_location::{IgnoredLocation, LocatedProvider};
 use qcore_schemas::contract::ResourceContracts;
 
 use crate::compile_db::CompileEntry;
@@ -38,19 +39,26 @@ pub const USAGE: &str = "quirin-audit array-bounds (--source-dir DIR ... | --com
 /// Resolve the active [`ArrayBoundsContractTable`] when enabled either by
 /// `--array-bounds` (`explicit_flag`) or by `#import std.contract.bounds;` in
 /// `contracts`, over the providers `named` selects or, with none named, the
-/// default ones ([`load_bounds_providers`]); prints the providers used.
+/// default ones that `audited` does not supply ([`load_bounds_providers`]);
+/// prints the providers used and those ignored.
 /// Returns `Ok(None)` when neither trigger is active.
 pub fn resolve_array_bounds_contracts(
     contracts: &ResourceContracts,
     explicit_flag: bool,
     named: &[PathBuf],
+    audited: AuditedProject,
 ) -> Result<Option<ArrayBoundsContractTable>, String> {
     let loaded = load_array_bounds_contracts(contracts.source_assumptions())?;
     if !explicit_flag && !loaded.enabled_by_import {
         return Ok(None);
     }
-    let (mut combined, used) = load_bounds_providers(named, &bounds_provider_search())?;
+    let search = bounds_provider_search(audited);
+    let (mut combined, used) = load_bounds_providers(named, &search)?;
     print!("{}", format_providers("array-bounds", &used));
+    print!(
+        "{}",
+        format_ignored(&search.ignored_defaults(BOUNDS_PROVIDER_PREFIX, named))
+    );
     combined.extend(loaded)?;
     Ok(Some(combined))
 }
@@ -67,6 +75,33 @@ pub fn format_providers(pass: &str, used: &[LocatedProvider]) -> String {
     used.iter()
         .map(|provider| format!("{pass}: provider {provider}\n"))
         .collect()
+}
+
+/// One line for each default provider directory the array-bounds pass ignored.
+#[must_use]
+pub fn format_ignored(ignored: &[IgnoredLocation]) -> String {
+    ignored
+        .iter()
+        .map(|location| {
+            format!(
+                "array-bounds: ignored `{}`: {}; what needs a contract from there is Unknown (to trust one, name it: --bounds-provider NAME_OR_DIR, or `providers` in a pipeline stage)\n",
+                location.path.display(),
+                location.why.reason()
+            )
+        })
+        .collect()
+}
+
+/// The project that `entries` and `source_dirs` belong to.
+#[must_use]
+pub fn audited_project(entries: &[CompileEntry], source_dirs: &[PathBuf]) -> AuditedProject {
+    AuditedProject::of_sources(
+        entries
+            .iter()
+            .map(|entry| entry.file.as_path())
+            .chain(source_dirs.iter().map(PathBuf::as_path)),
+        entries.iter().map(|entry| entry.directory.as_path()),
+    )
 }
 
 /// Format an [`ArrayBoundsReport`] with full verdict/count summary (always
@@ -273,9 +308,14 @@ pub fn main(arguments: Vec<String>) -> ExitCode {
         }
     }
 
-    let mut table = match load_bounds_providers(&provider_dirs, &bounds_provider_search()) {
+    let search = bounds_provider_search(audited_project(&entries, &source_dirs));
+    let mut table = match load_bounds_providers(&provider_dirs, &search) {
         Ok((table, used)) => {
             print!("{}", format_providers("array-bounds", &used));
+            print!(
+                "{}",
+                format_ignored(&search.ignored_defaults(BOUNDS_PROVIDER_PREFIX, &provider_dirs))
+            );
             table
         }
         Err(err) => {

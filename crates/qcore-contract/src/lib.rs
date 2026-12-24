@@ -28,6 +28,7 @@ pub use qcore_frontend::premise_formula;
 /// The G01p lexer and quantified-proposition printer behind
 /// [`premise_formula`], re-exported for the gateway's formula-table tests
 /// (canonical printing checks), under the same layering rule.
+pub mod audited_project;
 pub mod formula_syntax {
     pub use qcore_frontend::{lexer, quant_proposition};
 }

@@ -60,6 +60,7 @@ use qcore_c_gateway::legacy_c::{
     PreparationStageOutcome, PreparedTranslationUnit, legacy_c_source_functions,
     prepare_translation_unit,
 };
+use qcore_contract::audited_project::AuditedProject;
 use qcore_contract::profile_loader::sha256_hex;
 use qcore_schemas::contract::ResourceContracts;
 use serde::Deserialize;
@@ -1291,6 +1292,18 @@ fn run(arguments: &[String]) -> Result<bool, String> {
                     "no contract load path: give --load-path (the default {DEFAULT_LOAD_PATH} is \
                      read from the working directory, and {} has none), or --contract-manifest",
                     cwd.display()
+                ));
+            }
+            let audited = AuditedProject::of_sources(
+                std::iter::once(root.as_path()).chain(sources.iter().map(PathBuf::as_path)),
+                [],
+            );
+            if let Some(why) = path.parent().and_then(|at| audited.supplies(at)) {
+                return Err(format!(
+                    "the default contract load path {} is not used: {}; to trust it, name it with \
+                     --load-path",
+                    path.display(),
+                    why.reason()
                 ));
             }
             (Some(path), "default")

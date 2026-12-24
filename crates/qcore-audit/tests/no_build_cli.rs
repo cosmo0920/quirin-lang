@@ -498,24 +498,61 @@ fn command_line_configuration_and_both_forms_agree_and_conflicts_refuse() {
 #[test]
 fn selections_that_name_nothing_or_leave_the_root_refuse() {
     let Some(_) = clang() else { return };
+    const LOAD_PATH: &str = "providers/contract-load-path.json";
     let fixture = Fixture::new();
     refused(
-        &fixture.run(&["--source-root", ".", "empty"]),
+        &fixture.run(&["--source-root", ".", "empty", "--load-path", LOAD_PATH]),
         "selects no `*.c` unit",
     );
     refused(
-        &fixture.run(&["--source-root", "tree", "../inc/heap_api.h"]),
+        &fixture.run(&[
+            "--source-root",
+            "tree",
+            "../inc/heap_api.h",
+            "--load-path",
+            LOAD_PATH,
+        ]),
         "outside the source root",
     );
     refused(
-        &fixture.run(&["--source-root", "tree", "-I", "missing"]),
+        &fixture.run(&[
+            "--source-root",
+            "tree",
+            "-I",
+            "missing",
+            "--load-path",
+            LOAD_PATH,
+        ]),
         "include directory `",
     );
     // With no load path and no manifest, the working directory's default
-    // load path is read, and every crate's resource view is loaded.
+    // load path is read, and every crate's resource view is loaded. It is not
+    // the audited project's own (`tests/local_provider_roots.rs`).
+    let audited = Fixture::new();
+    for arguments in [
+        &["init", "--quiet"][..],
+        &[
+            "-c",
+            "user.name=Audit Fixture",
+            "-c",
+            "user.email=audit@example.invalid",
+            "commit",
+            "--quiet",
+            "--allow-empty",
+            "-m",
+            "Audited tree",
+        ],
+    ] {
+        let status = Command::new("git")
+            .current_dir(audited.0.join("tree"))
+            .args(arguments)
+            .status()
+            .unwrap();
+        assert!(status.success());
+    }
     succeeded(&fixture.run(&[
         "--source-root",
-        "tree",
+        audited.0.join("tree").to_str().unwrap(),
         "plain.c",
         "--report",
         "default/report.json",

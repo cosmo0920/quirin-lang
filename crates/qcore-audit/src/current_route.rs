@@ -742,6 +742,7 @@ pub fn run_current_route_with_options(
         audit.contracts(),
         route.array_bounds || !route.bounds_providers.is_empty(),
         route.bounds_providers,
+        qcore_contract::audited_project::AuditedProject::checkout(route.checkout),
     )?;
     let run_parallel_pass = |table: &qcore_contract::parallel_contract::ParallelContractTable| -> Result<usize, String> {
         let (required_entries, supplemental_entries, skipped_missing) =
