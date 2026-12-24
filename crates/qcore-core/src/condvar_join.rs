@@ -549,6 +549,21 @@ pub fn quiescence_verdict(phase: &Phase) -> SyncVerdict {
     }
 }
 
+/// Decide whether the condvar a `destroy`, wait, signal or broadcast names
+/// still exists (card CONDVAR-REPEATED-DESTROY,
+/// `QCore.CondvarJoin.a_read_program_uses_no_destroyed_condvar`): `earlier` is a
+/// destroy that may reach the use with no `init` between. It joins the site's
+/// own verdict.
+#[must_use]
+pub fn existence_verdict(earlier: Option<&str>) -> SyncVerdict {
+    match earlier {
+        None => SyncVerdict::Discharged,
+        Some(site) => SyncVerdict::unresolved(format!(
+            "the condvar may be destroyed already, by {site}, with no init after it"
+        )),
+    }
+}
+
 /// What stands between a thread's start and a release, on one path.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum JoinEvidence {

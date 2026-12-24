@@ -88,6 +88,7 @@ use crate::thread_entry_census::{CensusFile, CensusReading, HopTables};
 
 mod confined;
 mod declared_roles;
+mod destroyed;
 mod evaluated;
 mod last_use;
 mod lifecycle;
@@ -330,6 +331,11 @@ pub struct SyncSite {
     pub callee: String,
     pub in_loop: bool,
     pub site: ReadSite,
+    /// The site's token in its file.
+    pub token: usize,
+    /// Card CONDVAR-REPEATED-DESTROY: an earlier destroy that may reach this
+    /// use of the condvar with no `init` between.
+    pub destroyed_before: Option<String>,
 }
 
 /// The C4 reading of one function.
@@ -1180,6 +1186,8 @@ impl C4<'_> {
             callee: callee.to_owned(),
             in_loop: self.loop_depth > 0,
             site,
+            token: index,
+            destroyed_before: None,
         });
     }
 
@@ -3648,6 +3656,17 @@ pub fn read_program_budgeted(
         trees.insert(id, result);
     }
     note(|| format!("10q census: statements read, {} tree(s)", trees.len()));
+    // Card CONDVAR-REPEATED-DESTROY: uses of a condvar that may be gone.
+    let destroyed = destroyed::read(&scans, &definitions, tables, &unseen, &trees, &census);
+    for site in &mut sites {
+        site.destroyed_before = destroyed.get(&(site.file.clone(), site.token)).cloned();
+    }
+    note(|| {
+        format!(
+            "10q census: {} use(s) after a destroy that may have run",
+            destroyed.len()
+        )
+    });
     // Card W47-CONDVAR-JOIN-STOP-PATHS: null tests, decided; thread sites.
     let types = stop_paths::types(&scans);
     let mut null_tests = stop_paths::null_tests(&scans, &definitions, &trees, &types, tables);
@@ -3933,6 +3952,8 @@ pub fn read_program_budgeted(
                     callee: token.text.clone(),
                     in_loop: false,
                     site: ReadSite::Refused(*refusal),
+                    token: index,
+                    destroyed_before: None,
                 });
             }
         }

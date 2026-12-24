@@ -286,4 +286,67 @@ theorem last_use_control_vectors_hold :
 
 theorem last_use_control_vectors_count : lastUseControlVectors.length = 20 := by decide
 
+def existenceControlVectors : List (Shape × Again × Bool × Verdict) :=
+  [ (.once, .destroy, false, .discharged)
+  , (.once, .destroy, true, .discharged)
+  , (.once, .wait, false, .discharged)
+  , (.once, .wait, true, .discharged)
+  , (.once, .signal, false, .discharged)
+  , (.once, .signal, true, .discharged)
+  , (.inOrder, .destroy, false, .unresolved)
+  , (.inOrder, .destroy, true, .discharged)
+  , (.inOrder, .wait, false, .unresolved)
+  , (.inOrder, .wait, true, .discharged)
+  , (.inOrder, .signal, false, .unresolved)
+  , (.inOrder, .signal, true, .discharged)
+  , (.arms, .destroy, false, .unresolved)
+  , (.arms, .destroy, true, .discharged)
+  , (.arms, .wait, false, .unresolved)
+  , (.arms, .wait, true, .discharged)
+  , (.arms, .signal, false, .unresolved)
+  , (.arms, .signal, true, .discharged)
+  , (.loop, .destroy, false, .unresolved)
+  , (.loop, .destroy, true, .discharged)
+  , (.loop, .wait, false, .unresolved)
+  , (.loop, .wait, true, .discharged)
+  , (.loop, .signal, false, .unresolved)
+  , (.loop, .signal, true, .discharged)
+  , (.twoFunctions, .destroy, false, .unresolved)
+  , (.twoFunctions, .destroy, true, .discharged)
+  , (.twoFunctions, .wait, false, .unresolved)
+  , (.twoFunctions, .wait, true, .discharged)
+  , (.twoFunctions, .signal, false, .unresolved)
+  , (.twoFunctions, .signal, true, .discharged)
+  , (.calledTwice, .destroy, false, .unresolved)
+  , (.calledTwice, .destroy, true, .discharged)
+  , (.calledTwice, .wait, false, .unresolved)
+  , (.calledTwice, .wait, true, .discharged)
+  , (.calledTwice, .signal, false, .unresolved)
+  , (.calledTwice, .signal, true, .discharged)
+  , (.recursion, .destroy, false, .unresolved)
+  , (.recursion, .destroy, true, .discharged)
+  , (.recursion, .wait, false, .unresolved)
+  , (.recursion, .wait, true, .discharged)
+  , (.recursion, .signal, false, .unresolved)
+  , (.recursion, .signal, true, .discharged)
+  , (.laterThread, .destroy, false, .unresolved)
+  , (.laterThread, .destroy, true, .discharged)
+  , (.laterThread, .wait, false, .unresolved)
+  , (.laterThread, .wait, true, .discharged)
+  , (.laterThread, .signal, false, .unresolved)
+  , (.laterThread, .signal, true, .discharged)
+  , (.earlierThread, .destroy, false, .unresolved)
+  , (.earlierThread, .destroy, true, .unresolved)
+  , (.earlierThread, .wait, false, .discharged)
+  , (.earlierThread, .wait, true, .discharged)
+  , (.earlierThread, .signal, false, .discharged)
+  , (.earlierThread, .signal, true, .discharged)
+  ]
+
+theorem existence_control_vectors_hold :
+    existenceControlVectors.all (fun (a0, a1, a2, expected) => existenceControl a0 a1 a2 == expected) = true := by
+  decide
+
+theorem existence_control_vectors_count : existenceControlVectors.length = 54 := by decide
+
 end QCore.Vectors.CondvarJoinVectors

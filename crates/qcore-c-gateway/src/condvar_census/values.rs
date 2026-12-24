@@ -174,7 +174,7 @@ pub(super) fn result(
 }
 
 /// The parentheses of the parameter list, which ends just before the body.
-fn parameter_list(tokens: &[Token], definition: &Definition) -> Option<(usize, usize)> {
+pub(super) fn parameter_list(tokens: &[Token], definition: &Definition) -> Option<(usize, usize)> {
     let close = definition.body.0.checked_sub(1)?;
     let open = (0..close).rev().find(|index| {
         tokens[*index].text == "(" && matching(tokens, *index, "(", ")") == Some(close)

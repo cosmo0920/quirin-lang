@@ -1785,6 +1785,519 @@
           }
         }
       ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 54,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Shape",
+          "name": "shape"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Again",
+          "name": "again"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "init"
+        }
+      ],
+      "lean_fn": "existenceControl",
+      "lean_output_type": "Verdict",
+      "name": "existence_control",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "discharged",
+          "id": "once_destroy_bare",
+          "input": {
+            "again": "destroy",
+            "init": false,
+            "shape": "once"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "once_destroy_init",
+          "input": {
+            "again": "destroy",
+            "init": true,
+            "shape": "once"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "once_wait_bare",
+          "input": {
+            "again": "wait",
+            "init": false,
+            "shape": "once"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "once_wait_init",
+          "input": {
+            "again": "wait",
+            "init": true,
+            "shape": "once"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "once_signal_bare",
+          "input": {
+            "again": "signal",
+            "init": false,
+            "shape": "once"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "once_signal_init",
+          "input": {
+            "again": "signal",
+            "init": true,
+            "shape": "once"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "inOrder_destroy_bare",
+          "input": {
+            "again": "destroy",
+            "init": false,
+            "shape": "inOrder"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "inOrder_destroy_init",
+          "input": {
+            "again": "destroy",
+            "init": true,
+            "shape": "inOrder"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "inOrder_wait_bare",
+          "input": {
+            "again": "wait",
+            "init": false,
+            "shape": "inOrder"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "inOrder_wait_init",
+          "input": {
+            "again": "wait",
+            "init": true,
+            "shape": "inOrder"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "inOrder_signal_bare",
+          "input": {
+            "again": "signal",
+            "init": false,
+            "shape": "inOrder"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "inOrder_signal_init",
+          "input": {
+            "again": "signal",
+            "init": true,
+            "shape": "inOrder"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "arms_destroy_bare",
+          "input": {
+            "again": "destroy",
+            "init": false,
+            "shape": "arms"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "arms_destroy_init",
+          "input": {
+            "again": "destroy",
+            "init": true,
+            "shape": "arms"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "arms_wait_bare",
+          "input": {
+            "again": "wait",
+            "init": false,
+            "shape": "arms"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "arms_wait_init",
+          "input": {
+            "again": "wait",
+            "init": true,
+            "shape": "arms"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "arms_signal_bare",
+          "input": {
+            "again": "signal",
+            "init": false,
+            "shape": "arms"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "arms_signal_init",
+          "input": {
+            "again": "signal",
+            "init": true,
+            "shape": "arms"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "loop_destroy_bare",
+          "input": {
+            "again": "destroy",
+            "init": false,
+            "shape": "loop"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "loop_destroy_init",
+          "input": {
+            "again": "destroy",
+            "init": true,
+            "shape": "loop"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "loop_wait_bare",
+          "input": {
+            "again": "wait",
+            "init": false,
+            "shape": "loop"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "loop_wait_init",
+          "input": {
+            "again": "wait",
+            "init": true,
+            "shape": "loop"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "loop_signal_bare",
+          "input": {
+            "again": "signal",
+            "init": false,
+            "shape": "loop"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "loop_signal_init",
+          "input": {
+            "again": "signal",
+            "init": true,
+            "shape": "loop"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "twoFunctions_destroy_bare",
+          "input": {
+            "again": "destroy",
+            "init": false,
+            "shape": "twoFunctions"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "twoFunctions_destroy_init",
+          "input": {
+            "again": "destroy",
+            "init": true,
+            "shape": "twoFunctions"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "twoFunctions_wait_bare",
+          "input": {
+            "again": "wait",
+            "init": false,
+            "shape": "twoFunctions"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "twoFunctions_wait_init",
+          "input": {
+            "again": "wait",
+            "init": true,
+            "shape": "twoFunctions"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "twoFunctions_signal_bare",
+          "input": {
+            "again": "signal",
+            "init": false,
+            "shape": "twoFunctions"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "twoFunctions_signal_init",
+          "input": {
+            "again": "signal",
+            "init": true,
+            "shape": "twoFunctions"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "calledTwice_destroy_bare",
+          "input": {
+            "again": "destroy",
+            "init": false,
+            "shape": "calledTwice"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "calledTwice_destroy_init",
+          "input": {
+            "again": "destroy",
+            "init": true,
+            "shape": "calledTwice"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "calledTwice_wait_bare",
+          "input": {
+            "again": "wait",
+            "init": false,
+            "shape": "calledTwice"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "calledTwice_wait_init",
+          "input": {
+            "again": "wait",
+            "init": true,
+            "shape": "calledTwice"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "calledTwice_signal_bare",
+          "input": {
+            "again": "signal",
+            "init": false,
+            "shape": "calledTwice"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "calledTwice_signal_init",
+          "input": {
+            "again": "signal",
+            "init": true,
+            "shape": "calledTwice"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "recursion_destroy_bare",
+          "input": {
+            "again": "destroy",
+            "init": false,
+            "shape": "recursion"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "recursion_destroy_init",
+          "input": {
+            "again": "destroy",
+            "init": true,
+            "shape": "recursion"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "recursion_wait_bare",
+          "input": {
+            "again": "wait",
+            "init": false,
+            "shape": "recursion"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "recursion_wait_init",
+          "input": {
+            "again": "wait",
+            "init": true,
+            "shape": "recursion"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "recursion_signal_bare",
+          "input": {
+            "again": "signal",
+            "init": false,
+            "shape": "recursion"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "recursion_signal_init",
+          "input": {
+            "again": "signal",
+            "init": true,
+            "shape": "recursion"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "laterThread_destroy_bare",
+          "input": {
+            "again": "destroy",
+            "init": false,
+            "shape": "laterThread"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "laterThread_destroy_init",
+          "input": {
+            "again": "destroy",
+            "init": true,
+            "shape": "laterThread"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "laterThread_wait_bare",
+          "input": {
+            "again": "wait",
+            "init": false,
+            "shape": "laterThread"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "laterThread_wait_init",
+          "input": {
+            "again": "wait",
+            "init": true,
+            "shape": "laterThread"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "laterThread_signal_bare",
+          "input": {
+            "again": "signal",
+            "init": false,
+            "shape": "laterThread"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "laterThread_signal_init",
+          "input": {
+            "again": "signal",
+            "init": true,
+            "shape": "laterThread"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "earlierThread_destroy_bare",
+          "input": {
+            "again": "destroy",
+            "init": false,
+            "shape": "earlierThread"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "earlierThread_destroy_init",
+          "input": {
+            "again": "destroy",
+            "init": true,
+            "shape": "earlierThread"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "earlierThread_wait_bare",
+          "input": {
+            "again": "wait",
+            "init": false,
+            "shape": "earlierThread"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "earlierThread_wait_init",
+          "input": {
+            "again": "wait",
+            "init": true,
+            "shape": "earlierThread"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "earlierThread_signal_bare",
+          "input": {
+            "again": "signal",
+            "init": false,
+            "shape": "earlierThread"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "earlierThread_signal_init",
+          "input": {
+            "again": "signal",
+            "init": true,
+            "shape": "earlierThread"
+          }
+        }
+      ]
     }
   ]
 }
