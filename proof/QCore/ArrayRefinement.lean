@@ -357,6 +357,15 @@ theorem ptr_within_remaining_nonneg (strLen offset : Int)
     satisfies { lo := some 0, hi := some strLen } (strLen - offset) := by
   constructor <;> simp <;> omega
 
+/-- Pointer-within-string offset (`ret_ptr_within #BASE`, e.g. `strchr`): if a
+non-NULL pointer `p` lies within `[base, base + strLen]`, then `p - base >= 0`. -/
+theorem ptr_within_offset_nonneg (offset : Int)
+    (hoff_lo : 0 ≤ offset) :
+    satisfies { lo := some 0, hi := none } offset := by
+  constructor
+  · simpa using hoff_lo
+  · trivial
+
 -- ---------------------------------------------------------------------------
 -- Additional refinement operations mirrored in `source_observations.rs`
 -- (additive shift, positive scaling, non-negative modulo, clamp-in-place,

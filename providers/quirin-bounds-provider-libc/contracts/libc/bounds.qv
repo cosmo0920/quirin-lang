@@ -88,3 +88,21 @@ contract {
         ret_signed_le #bufsiz;
     };
 };
+
+extern fn strchr(s: ptr<const, u8>, c: i32) -> ptr<mut, u8>
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_ptr_within #s;
+};
+
+extern fn strrchr(s: ptr<const, u8>, c: i32) -> ptr<mut, u8>
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_ptr_within #s;
+};
+
+extern fn strstr(haystack: ptr<const, u8>, needle: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_ptr_within #haystack;
+};

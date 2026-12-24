@@ -31,6 +31,7 @@ import QCore.ArrayRefinement
 #print axioms QCore.ArrayRefinement.bounded_loop_inc_sound
 #print axioms QCore.ArrayRefinement.ternary_narrow_sound
 #print axioms QCore.ArrayRefinement.ptr_within_remaining_nonneg
+#print axioms QCore.ArrayRefinement.ptr_within_offset_nonneg
 #print axioms QCore.ArrayRefinement.addConst_sound
 #print axioms QCore.ArrayRefinement.scalePos_sound
 #print axioms QCore.ArrayRefinement.modPos_sound

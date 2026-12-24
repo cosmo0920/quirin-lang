@@ -301,3 +301,14 @@ contract {
     requires array_bounds_contract_v1;
     quant #bounds ret_ptr_within #s;
 };
+
+extern fn X509_digest(
+    data: ptr<const, u8>,
+    md_type: ptr<const, u8>,
+    md: ptr<mut, u8>,
+    len: ptr<mut, u32>
+) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds out_range #len, 0..64;
+};

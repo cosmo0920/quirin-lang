@@ -654,6 +654,7 @@ fn extract_integer_defines(source: &str) -> BTreeMap<String, i128> {
         ("SHA256_DIGEST_LENGTH", 32),
         ("SHA384_DIGEST_LENGTH", 48),
         ("SHA512_DIGEST_LENGTH", 64),
+        ("EVP_MAX_MD_SIZE", 64),
     ] {
         out.entry(name.to_owned()).or_insert(val);
     }
@@ -764,37 +765,24 @@ fn eval_const_expr(expr: &[Token], defines: &BTreeMap<String, i128>) -> Option<i
     if slice.len() == 2 && slice[0].text == "-" {
         return eval_const_expr(&slice[1..], defines)?.checked_neg();
     }
-    // Simple binary constant expressions (`N + 1`, `N - 1`, `N * 2`, `1 << 8`).
-    let mut depth = 0usize;
-    for (idx, tok) in slice.iter().enumerate() {
-        if tok.text == "(" {
-            depth += 1;
-        } else if tok.text == ")" {
-            depth = depth.saturating_sub(1);
-        } else if depth == 0 && idx > 0 && idx + 1 < slice.len() {
-            match tok.text.as_str() {
-                "+" => {
+    // Binary constant expressions in precedence order:
+    // 1. Additive (`+`, `-`) right-to-left first so `64 * 2 + 1` parses as `(64 * 2) + 1`.
+    for ops in [&["+", "-"][..], &["*", "/"][..]] {
+        let mut depth = 0usize;
+        for idx in (1..slice.len().saturating_sub(1)).rev() {
+            match slice[idx].text.as_str() {
+                ")" => depth += 1,
+                "(" => depth = depth.saturating_sub(1),
+                op if depth == 0 && ops.contains(&op) => {
                     let l = eval_const_expr(&slice[..idx], defines)?;
                     let r = eval_const_expr(&slice[idx + 1..], defines)?;
-                    return l.checked_add(r);
-                }
-                "-" => {
-                    let l = eval_const_expr(&slice[..idx], defines)?;
-                    let r = eval_const_expr(&slice[idx + 1..], defines)?;
-                    return l.checked_sub(r);
-                }
-                "*" => {
-                    let l = eval_const_expr(&slice[..idx], defines)?;
-                    let r = eval_const_expr(&slice[idx + 1..], defines)?;
-                    return l.checked_mul(r);
-                }
-                "/" => {
-                    let l = eval_const_expr(&slice[..idx], defines)?;
-                    let r = eval_const_expr(&slice[idx + 1..], defines)?;
-                    if r == 0 {
-                        return None;
-                    }
-                    return l.checked_div(r);
+                    return match op {
+                        "+" => l.checked_add(r),
+                        "-" => l.checked_sub(r),
+                        "*" => l.checked_mul(r),
+                        "/" if r != 0 => l.checked_div(r),
+                        _ => None,
+                    };
                 }
                 _ => {}
             }
@@ -1148,6 +1136,32 @@ fn eval_index_expr(
                         && matching(rhs_toks, 0, "(", ")") == Some(rhs_toks.len() - 1)
                     {
                         rhs_toks = &rhs_toks[1..rhs_toks.len() - 1];
+                    }
+                    if lhs_toks.len() == 1
+                        && is_ident(&lhs_toks[0].text)
+                        && rhs_toks.len() == 1
+                        && is_ident(&rhs_toks[0].text)
+                    {
+                        // `p - base` where `p` is non-NULL within `base` (`strchr` / `flb_strptime`)
+                        // -> provably `>= 0` (Lean `ptr_within_offset_nonneg`).
+                        let p_var = &lhs_toks[0].text;
+                        let base_var = &rhs_toks[0].text;
+                        let base_resolved = state
+                            .ptr_alias
+                            .get(base_var)
+                            .map_or(base_var.as_str(), String::as_str);
+                        if state.non_null_ptrs.contains(p_var)
+                            && state.ptr_within.get(p_var).is_some_and(|b| {
+                                b == base_var
+                                    || b == base_resolved
+                                    || state
+                                        .ptr_alias
+                                        .get(b)
+                                        .is_some_and(|ab| ab == base_var || ab == base_resolved)
+                            })
+                        {
+                            return IndexRefinement::non_negative();
+                        }
                     }
                     if lhs_toks.len() == 1
                         && is_ident(&lhs_toks[0].text)
@@ -1792,8 +1806,9 @@ fn update_nul_termination_from_stmt(
         };
         let callee = stmt[idx].text.as_str();
         let args = split_call_args(&stmt[idx + 2..close]);
+        let dst_arg_idx = if callee == "realpath" { 1 } else { 0 };
         let dst_ident = args
-            .first()
+            .get(dst_arg_idx)
             .filter(|a| a.len() == 1 && is_ident(&a[0].text))
             .map(|a| a[0].text.clone());
         let Some(arr_name) = dst_ident else {
@@ -1824,6 +1839,22 @@ fn update_nul_termination_from_stmt(
                 } else {
                     state.nul_terminated.remove(&arr_name);
                 }
+            }
+            "snprintf" if args.len() >= 3 => {
+                // C11 §7.21.6.5: `snprintf(arr, n, ...)` always NUL-terminates within `n` bytes
+                // whenever `1 <= n <= sizeof(arr)`. (Return value itself can still exceed `n`.)
+                if let Some(n) = eval_bound_const(args[1], state, defines, contracts)
+                    && n >= 1
+                    && n <= i128::from(decl.extent)
+                {
+                    state.nul_terminated.insert(arr_name);
+                } else {
+                    state.nul_terminated.remove(&arr_name);
+                }
+            }
+            "realpath" if args.len() == 2 => {
+                // POSIX `realpath(path, resolved)` NUL-terminates `resolved` on success.
+                state.nul_terminated.insert(arr_name);
             }
             "strncpy" if args.len() == 3 => {
                 // `strncpy(arr, src, n)` preserves NUL-termination if `arr` was
@@ -2201,25 +2232,38 @@ fn analyze_simple_stmt(
         }
     }
 
-    // 2b. Apply `quant #bounds out_le #OUT, #LEN;` contracts on direct calls
-    //     (e.g. `flb_base64_encode(tmp, sizeof(tmp) - 1, &olen, ...)` -> `olen in [0, sizeof(tmp)-1]`).
+    // 2b. Apply `quant #bounds out_le #OUT, #LEN;` and `out_range #OUT, LO..HI;`
+    //     contracts on direct calls.
     for idx in 0..stmt.len().saturating_sub(2) {
         if is_ident(&stmt[idx].text)
             && stmt[idx + 1].text == "("
             && let Some(close) = matching(stmt, idx + 1, "(", ")")
-            && let Some((out_idx, len_idx)) = contracts.out_le_param_of(&stmt[idx].text)
         {
-            let args = split_call_args(&stmt[idx + 2..close]);
-            if let (Some(out_arg), Some(len_arg)) = (args.get(out_idx), args.get(len_idx))
-                && out_arg.len() == 2
-                && out_arg[0].text == "&"
-                && is_ident(&out_arg[1].text)
-                && let Some(bound) = eval_bound_const(len_arg, state, defines, contracts)
-                && bound >= 0
-            {
-                state
-                    .vars
-                    .insert(out_arg[1].text.clone(), IndexRefinement::range(0, bound));
+            if let Some((out_idx, len_idx)) = contracts.out_le_param_of(&stmt[idx].text) {
+                let args = split_call_args(&stmt[idx + 2..close]);
+                if let (Some(out_arg), Some(len_arg)) = (args.get(out_idx), args.get(len_idx))
+                    && out_arg.len() == 2
+                    && out_arg[0].text == "&"
+                    && is_ident(&out_arg[1].text)
+                    && let Some(bound) = eval_bound_const(len_arg, state, defines, contracts)
+                    && bound >= 0
+                {
+                    state
+                        .vars
+                        .insert(out_arg[1].text.clone(), IndexRefinement::range(0, bound));
+                }
+            }
+            if let Some((out_idx, lo, hi)) = contracts.out_range_of(&stmt[idx].text) {
+                let args = split_call_args(&stmt[idx + 2..close]);
+                if let Some(out_arg) = args.get(out_idx)
+                    && out_arg.len() == 2
+                    && out_arg[0].text == "&"
+                    && is_ident(&out_arg[1].text)
+                {
+                    state
+                        .vars
+                        .insert(out_arg[1].text.clone(), IndexRefinement::range(lo, hi));
+                }
             }
         }
     }
@@ -3918,6 +3962,109 @@ void foreach_unguarded(void *list, const char *s) {
 }
 "#;
         let bad = analyze_c_units_array_bounds(&[("foreach_bad.c".into(), bad_src.into())]);
+        assert_eq!(bad.verdict, RefinementVerdict::Unknown);
+        assert_eq!(bad.unknown_accesses, 1);
+    }
+
+    #[test]
+    fn snprintf_realpath_strchr_x509_digest_and_const_expr_precedence() {
+        let qv = r#"
+module contract;
+#import std.contract.bounds;
+
+extern fn strchr(s: ptr<const, u8>, c: i32) -> ptr<mut, u8>
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_ptr_within #s;
+};
+
+extern fn X509_digest(
+    data: ptr<const, u8>,
+    md_type: ptr<const, u8>,
+    md: ptr<mut, u8>,
+    len: ptr<mut, u32>
+) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds out_range #len, 0..64;
+};
+"#;
+        let contracts =
+            qcore_contract::array_bounds_contract::load_array_bounds_contracts(&BTreeMap::from([
+                ("fp_postconditions.qv".into(), qv.into()),
+            ]))
+            .unwrap();
+        let ok_src = r#"
+#define PATH_MAX 4096
+#define INET6_ADDRSTRLEN 46
+
+void ok_postconditions(const char *path, const char *out_host, const void *cert, const void *md) {
+    char tmp[64];
+    char canonical_root[PATH_MAX];
+    char canonical_path[PATH_MAX];
+    char addr_buf[INET6_ADDRSTRLEN];
+    unsigned char digest[EVP_MAX_MD_SIZE];
+    char hex[EVP_MAX_MD_SIZE * 2 + 1];
+    unsigned int digest_len = 0;
+
+    /* 1. snprintf NUL-terminates within sizeof(tmp) -> strlen(tmp) in [0, 63] */
+    snprintf(tmp, sizeof(tmp), "%s", path);
+    size_t tlen = strlen(tmp);
+    if (tlen > 0 && tmp[tlen - 1] == '/') {
+        tmp[tlen - 1] = '\0';
+    }
+
+    /* 2. realpath NUL-terminates canonical_root */
+    if (realpath(path, canonical_root) != NULL) {
+        size_t rlen = strlen(canonical_root);
+        if (canonical_path[rlen] == '/') {
+            canonical_path[rlen] = '\0';
+        }
+    }
+
+    /* 3. strchr ptr_within -> zone_id - out_host >= 0 */
+    const char *zone_id = strchr(out_host, '%');
+    if (zone_id != NULL) {
+        int len = zone_id - out_host;
+        if (len < INET6_ADDRSTRLEN) {
+            addr_buf[len] = '\0';
+        }
+    }
+
+    /* 4. X509_digest out_range 0..64 + EVP_MAX_MD_SIZE * 2 + 1 == 129 */
+    X509_digest(cert, md, digest, &digest_len);
+    for (int i = 0; i < (int) digest_len; i++) {
+        snprintf(&hex[i * 2], 3, "%02X", digest[i]);
+    }
+    hex[digest_len * 2] = '\0';
+}
+"#;
+        let ok = analyze_c_units_array_bounds_with_contracts(
+            &[("ok_post.c".into(), ok_src.into())],
+            &contracts,
+        );
+        assert_eq!(
+            ok.verdict,
+            RefinementVerdict::Safe,
+            "snprintf/realpath/strchr/X509_digest must prove Safe: {:?}",
+            ok.diagnostics
+        );
+        assert_eq!(ok.unknown_accesses, 0);
+
+        // `vsnprintf` return-as-index (cmt_log.c / ctr_log.c real OOB bug) must stay Unknown!
+        let bad_vsnprintf = r#"
+void cmt_log_bug(const char *fmt, void *args) {
+    char buf[256];
+    int ret = vsnprintf(buf, 255, fmt, args);
+    if (ret >= 0) {
+        buf[ret] = '\0';
+    }
+}
+"#;
+        let bad = analyze_c_units_array_bounds_with_contracts(
+            &[("cmt_log_bug.c".into(), bad_vsnprintf.into())],
+            &contracts,
+        );
         assert_eq!(bad.verdict, RefinementVerdict::Unknown);
         assert_eq!(bad.unknown_accesses, 1);
     }

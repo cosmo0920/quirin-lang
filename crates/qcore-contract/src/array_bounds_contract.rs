@@ -91,6 +91,13 @@ pub enum ArrayBoundsClause {
         len_param: String,
         len_index: usize,
     },
+    /// `quant #bounds out_range #OUT, LO..HI;` (`LO <= *#OUT <= HI`, e.g. `X509_digest`)
+    OutRange {
+        out_param: String,
+        out_index: usize,
+        lo: i128,
+        hi: i128,
+    },
     /// `quant #bounds realloc_extent #PTR, #NEW_LEN;`
     ReallocExtent {
         ptr_param: String,
@@ -201,6 +208,22 @@ impl ArrayBoundsContractTable {
                     len_index,
                     ..
                 } => Some((*out_index, *len_index)),
+                _ => None,
+            })
+    }
+
+    /// Return `(out_param_index, lo, hi)` when `function` declares
+    /// `out_range #OUT, LO..HI`.
+    #[must_use]
+    pub fn out_range_of(&self, function: &str) -> Option<(usize, i128, i128)> {
+        self.functions
+            .get(function)?
+            .clauses
+            .iter()
+            .find_map(|c| match c {
+                ArrayBoundsClause::OutRange {
+                    out_index, lo, hi, ..
+                } => Some((*out_index, *lo, *hi)),
                 _ => None,
             })
     }
@@ -648,6 +671,36 @@ fn parse_bounds_clause(
             off_index: param_index(off_param)?,
             len_param: len_param.to_owned(),
             len_index: param_index(len_param)?,
+        });
+    }
+
+    if let Some(arg) = rest
+        .strip_prefix("out_range")
+        .filter(|r| r.starts_with(char::is_whitespace))
+    {
+        let (out_raw, range_raw) = arg.split_once(',').ok_or_else(|| {
+            format!("expected `quant #bounds out_range #OUT, LO..HI;`, found `{raw}`")
+        })?;
+        let out_param = strip_hash_ident(out_raw)?;
+        let (lo_str, hi_str) = range_raw.trim().split_once("..").ok_or_else(|| {
+            format!("expected `quant #bounds out_range #OUT, LO..HI;`, found `{raw}`")
+        })?;
+        let lo = lo_str
+            .trim()
+            .parse::<i128>()
+            .map_err(|_| format!("invalid `out_range` lower bound in `{raw}`"))?;
+        let hi = hi_str
+            .trim()
+            .parse::<i128>()
+            .map_err(|_| format!("invalid `out_range` upper bound in `{raw}`"))?;
+        if lo > hi {
+            return Err(format!("empty `out_range {lo}..{hi}` in `{raw}`"));
+        }
+        return Ok(ArrayBoundsClause::OutRange {
+            out_param: out_param.to_owned(),
+            out_index: param_index(out_param)?,
+            lo,
+            hi,
         });
     }
 
