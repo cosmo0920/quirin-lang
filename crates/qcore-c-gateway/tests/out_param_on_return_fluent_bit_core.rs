@@ -606,3 +606,83 @@ fn intra_tu_var_guarded_while_one_and_two_hop_forwarding_prove_safe() {
     let (c_row, c_msgs) = review_with(&shipped, &const_local_src);
     assert_eq!(c_row, "Safe", "const-local == ok edge: {c_msgs:?}");
 }
+
+#[test]
+fn yoda_condition_const_return_join_and_finite_domain_exclusion_prove_safe() {
+    if !clang_available() {
+        return;
+    }
+    let shipped = contract_sources();
+
+    // Yoda condition `0 == result` after `result = 0` must not confuse `result`
+    // with the narrowed constant `0` (regression guard for cmetrics/cprofiles/ctraces).
+    let yoda_src = full(
+        "void subject(const char *path) { char *buf; __SIZE_TYPE__ sz; int result = 0; \
+         result = flb_read_file(path, &buf, &sz); \
+         if (0 == result) { sink_ptr(buf); sink_size(sz); } }",
+    );
+    let (y_row, y_msgs) = review_with(&shipped, &yoda_src);
+    assert_eq!(y_row, "Safe", "Yoda condition 0 == result: {y_msgs:?}");
+
+    // Shape of `flb_http_request_compress_body`: branches either return constant 0
+    // or call a wrapper that returns 1 only when a contracted writer succeeded.
+    let compress_join_src = full(
+        "static int stub_compress(char **out_buf, __SIZE_TYPE__ *out_sz) { return 0; } \
+         static int real_compress(const char *path, char **out_buf, __SIZE_TYPE__ *out_sz) { \
+             int ret = flb_read_file(path, out_buf, out_sz); \
+             if (ret != 0) { return -1; } \
+             return 1; \
+         } \
+         void subject(int mode, const char *path) { \
+             char *buf; __SIZE_TYPE__ sz; int result = 0; \
+             if (mode == 1) { result = real_compress(path, &buf, &sz); } \
+             else if (mode == 2) { result = stub_compress(&buf, &sz); } \
+             if (result == 1) { sink_ptr(buf); sink_size(sz); } \
+         }",
+    );
+    let (cj_row, cj_msgs) = review_with(&shipped, &compress_join_src);
+    assert_eq!(
+        cj_row, "Safe",
+        "const-0 + Eq(1) join should prove Safe: {cj_msgs:?}"
+    );
+
+    // Shape of `flb_http_client.c::header_lookup`: finite return set {-2, 0, 1},
+    // writes on 0; excluding -2 and 1 leaves singleton {0}.
+    let finite_dom_src = full(
+        "static int lookup(int cond, __SIZE_TYPE__ *out) { \
+             if (cond == 1) { return -2; } \
+             if (cond == 2) { return 1; } \
+             *out = 5; return 0; \
+         } \
+         void subject(int cond) { __SIZE_TYPE__ len; \
+             int ret = lookup(cond, &len); \
+             if (ret == -2) { return; } \
+             else if (ret == 1) { return; } \
+             sink_size(len); \
+         }",
+    );
+    let (fd_row, fd_msgs) = review_with(&shipped, &finite_dom_src);
+    assert_eq!(
+        fd_row, "Safe",
+        "finite-return-domain exclusion should prove Safe: {fd_msgs:?}"
+    );
+
+    // Negative control: if one error value (1) is NOT excluded, must stay Unknown!
+    let finite_dom_missing_src = full(
+        "static int lookup(int cond, __SIZE_TYPE__ *out) { \
+             if (cond == 1) { return -2; } \
+             if (cond == 2) { return 1; } \
+             *out = 5; return 0; \
+         } \
+         void subject(int cond) { __SIZE_TYPE__ len; \
+             int ret = lookup(cond, &len); \
+             if (ret == -2) { return; } \
+             sink_size(len); \
+         }",
+    );
+    let (fdm_row, _) = review_with(&shipped, &finite_dom_missing_src);
+    assert_eq!(
+        fdm_row, "Unknown",
+        "incomplete finite-domain exclusion must stay Unknown"
+    );
+}
