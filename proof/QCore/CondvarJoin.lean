@@ -2906,4 +2906,411 @@ def lastUseControl (starts : Starts) (setElsewhere otherWaiter : Bool) : Verdict
 
 end LastUse
 
+/-! ## A condvar that still exists (card CONDVAR-REPEATED-DESTROY)
+
+A quiescent phase says that no other thread uses a condvar, not that it exists:
+a thread that destroys it twice in a loop is quiet each time. The reader follows
+the destroys along every path, together with the objects no destroy may have
+reached since they were initialised.
+
+* A path's reading holds of the objects themselves: a name it allows is of a
+  condvar that is not destroyed and that no running thread destroys
+  (`an_allowed_name_is_not_destroyed`).
+* What two paths, or two callers, agree on holds after either
+  (`a_joined_reading_holds_after_either_path`).
+* So where a program is read to its end, no use in any run, over any number of
+  iterations, is of a destroyed condvar
+  (`a_read_program_uses_no_destroyed_condvar`).
+* Reading a loop's body once, or an `init` of another name as one of this
+  object, admits such a use (`reading_a_loop_once_admits_the_second_destroy`,
+  `an_init_of_another_name_makes_nothing`).
+
+A call is modelled as its body in place. Not modelled: the reader that finds the
+destroys, the names and the calls, and the summaries it keeps of a function
+(`condvar_census/destroyed.rs`; trust boundary 28). -/
+
+section Existence
+
+abbrev Name := Nat
+
+/-- What a statement does to the condvar in the object a name stands for;
+`start` starts a thread that destroys it at some later time. -/
+inductive XOp where
+  | destroy (n : Name)
+  | init (n : Name)
+  | use (n : Name)
+  | start (n : Name)
+  deriving DecidableEq, Repr
+
+inductive XBody where
+  | skip
+  | op (o : XOp)
+  | seq (a b : XBody)
+  | arms (a b : XBody)
+  | loop (a : XBody)
+  deriving DecidableEq, Repr
+
+/-- The condvars that are destroyed, and those a running thread will destroy. -/
+structure XStore where
+  gone : Obj → Bool
+  threat : Obj → Bool
+
+/-- Any of the running threads may have destroyed its condvar by now. -/
+def Elapsed (s t : XStore) : Prop :=
+  t.threat = s.threat ∧ ∀ o, t.gone o = true → s.gone o = true ∨ s.threat o = true
+
+def XOp.apply (ρ : Name → Obj) (s : XStore) : XOp → XStore
+  | .destroy n => { s with gone := fun o => if o = ρ n then true else s.gone o }
+  | .init n => { s with gone := fun o => if o = ρ n then false else s.gone o }
+  | .use _ => s
+  | .start n => { s with threat := fun o => if o = ρ n then true else s.threat o }
+
+/-- Whether the condvar a destroy or a use names is destroyed when it runs. -/
+def XOp.late (ρ : Name → Obj) (s : XStore) : XOp → List Bool
+  | .destroy n | .use n => [s.gone (ρ n)]
+  | .init _ | .start _ => []
+
+/-- One run of a body, with every use it makes. -/
+inductive XBody.Runs (ρ : Name → Obj) : XBody → XStore → List Bool → XStore → Prop where
+  | skip {s} : Runs ρ .skip s [] s
+  | op {o s t} : Elapsed s t → Runs ρ (.op o) s (o.late ρ t) (o.apply ρ t)
+  | seq {a b s t u us vs} : Runs ρ a s us t → Runs ρ b t vs u → Runs ρ (.seq a b) s (us ++ vs) u
+  | left {a b s t us} : Runs ρ a s us t → Runs ρ (.arms a b) s us t
+  | right {a b s t us} : Runs ρ b s us t → Runs ρ (.arms a b) s us t
+  | stop {a s} : Runs ρ (.loop a) s [] s
+  | again {a s t u us vs} :
+      Runs ρ a s us t → Runs ρ (.loop a) t vs u → Runs ρ (.loop a) s (us ++ vs) u
+
+/-- `destroyed::State`: the names destroyed so far, whether a thread destroys
+one, and the names of objects that are made. -/
+structure XSeen where
+  gone : List Name
+  elsewhere : Bool
+  made : List Name
+  deriving DecidableEq, Repr
+
+/-- `State::destroyer` finds none. `apart` holds of two names of different
+objects. -/
+def XSeen.allows (apart : Name → Name → Bool) (s : XSeen) (n : Name) : Bool :=
+  s.made.contains n || (!s.elsewhere && s.gone.all (apart · n))
+
+def XSeen.join (apart : Name → Name → Bool) (s t : XSeen) : XSeen :=
+  { gone := s.gone ++ t.gone
+    elsewhere := s.elsewhere || t.elsewhere
+    made := (s.made ++ t.made).filter fun n => s.allows apart n && t.allows apart n }
+
+/-- Everything `t` says holds where `s` does. -/
+def XSeen.covers (apart : Name → Name → Bool) (s t : XSeen) : Bool :=
+  t.gone.all (s.gone.contains ·) && (!t.elsewhere || s.elsewhere) &&
+    s.made.all (t.allows apart ·)
+
+def XOp.read (apart : Name → Name → Bool) (s : XSeen) : XOp → Option XSeen
+  | .destroy n =>
+    if s.allows apart n then
+      some { s with gone := n :: s.gone, made := s.made.filter (apart n ·) }
+    else none
+  | .init n => 
+    some (if s.elsewhere then s
+      else { s with gone := s.gone.filter (· ≠ n), made := n :: s.made })
+  | .use n => if s.allows apart n then some s else none
+  | .start _ => some { s with elsewhere := true, made := [] }
+
+/-- A loop's head is joined with the end of its body until nothing changes. -/
+def settle (apart : Name → Name → Bool) (body : XSeen → Option XSeen) :
+    Nat → XSeen → Option XSeen
+  | 0, _ => none
+  | fuel + 1, s =>
+    match body s with
+    | none => none
+    | some t => if s.covers apart t then some s else settle apart body fuel (s.join apart t)
+
+/-- The reading of a body, if every use in it is allowed. -/
+def XBody.read (apart : Name → Name → Bool) (fuel : Nat) : XBody → XSeen → Option XSeen
+  | .skip, s => some s
+  | .op o, s => o.read apart s
+  | .seq a b, s => (a.read apart fuel s).bind (b.read apart fuel)
+  | .arms a b, s =>
+    match a.read apart fuel s, b.read apart fuel s with
+    | some t, some u => some (t.join apart u)
+    | _, _ => none
+  | .loop a, s => settle apart (a.read apart fuel) fuel s
+
+/-- What a reading says of the store. -/
+structure Holds (ρ : Name → Obj) (s : XSeen) (σ : XStore) : Prop where
+  made : ∀ n ∈ s.made, σ.gone (ρ n) = false ∧ σ.threat (ρ n) = false
+  gone : ∀ o, σ.gone o = true → s.elsewhere = true ∨ ∃ n ∈ s.gone, ρ n = o
+  quiet : s.elsewhere = false → ∀ o, σ.threat o = false
+
+variable {apart : Name → Name → Bool} {ρ : Name → Obj}
+
+theorem an_allowed_name_is_not_destroyed (hapart : ∀ m n, apart m n = true → ρ m ≠ ρ n)
+    {s : XSeen} {σ : XStore} (h : Holds ρ s σ) {n : Name} (ha : s.allows apart n = true) :
+    σ.gone (ρ n) = false ∧ σ.threat (ρ n) = false := by
+  simp only [XSeen.allows, Bool.or_eq_true, Bool.and_eq_true, Bool.not_eq_true',
+    List.contains_iff_mem, List.all_eq_true] at ha
+  rcases ha with hm | ⟨he, hall⟩
+  · exact h.made n hm
+  · refine ⟨?_, h.quiet he _⟩
+    cases hg : σ.gone (ρ n) with
+    | false => rfl
+    | true =>
+      rcases h.gone _ hg with hx | ⟨m, hm, heq⟩
+      · rw [he] at hx; cases hx
+      · exact absurd heq (hapart m n (hall m hm))
+
+theorem a_covered_reading_holds (hapart : ∀ m n, apart m n = true → ρ m ≠ ρ n)
+    {s t : XSeen} {σ : XStore} (hc : s.covers apart t = true) (h : Holds ρ t σ) :
+    Holds ρ s σ := by
+  simp only [XSeen.covers, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true',
+    List.all_eq_true, List.contains_iff_mem] at hc
+  obtain ⟨⟨hgone, helse⟩, hmade⟩ := hc
+  refine ⟨fun n hn => an_allowed_name_is_not_destroyed hapart h (hmade n hn), ?_, ?_⟩
+  · intro o ho
+    rcases h.gone o ho with hx | ⟨n, hn, heq⟩
+    · rcases helse with hf | ht
+      · rw [hx] at hf; cases hf
+      · exact .inl ht
+    · exact .inr ⟨n, hgone n hn, heq⟩
+  · intro hs
+    rcases helse with hf | ht
+    · exact h.quiet hf
+    · rw [hs] at ht; cases ht
+
+theorem a_join_covers_both (s t : XSeen) :
+    (s.join apart t).covers apart s = true ∧ (s.join apart t).covers apart t = true := by
+  constructor <;>
+    simp only [XSeen.covers, XSeen.join, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true',
+      List.all_eq_true, List.contains_iff_mem, List.mem_append, List.mem_filter] <;>
+    refine ⟨⟨fun n hn => by simp [hn], ?_⟩, fun n hn => by simp [hn.2]⟩
+  · cases s.elsewhere <;> simp
+  · cases t.elsewhere <;> simp
+
+theorem a_joined_reading_holds_after_either_path
+    (hapart : ∀ m n, apart m n = true → ρ m ≠ ρ n) {s t : XSeen} {σ : XStore}
+    (h : Holds ρ s σ ∨ Holds ρ t σ) : Holds ρ (s.join apart t) σ := by
+  rcases h with h | h
+  · exact a_covered_reading_holds hapart (a_join_covers_both s t).1 h
+  · exact a_covered_reading_holds hapart (a_join_covers_both s t).2 h
+
+theorem a_reading_holds_as_time_passes {s : XSeen} {σ τ : XStore} (h : Holds ρ s σ)
+    (he : Elapsed σ τ) : Holds ρ s τ := by
+  obtain ⟨ht, hg⟩ := he
+  refine ⟨fun n hn => ?_, fun o ho => ?_, fun hs o => by rw [ht]; exact h.quiet hs o⟩
+  · obtain ⟨h1, h2⟩ := h.made n hn
+    refine ⟨?_, by rw [ht]; exact h2⟩
+    cases hx : τ.gone (ρ n) with
+    | false => rfl
+    | true => rcases hg _ hx with h3 | h3 <;> simp_all
+  · rcases hg o ho with h1 | h1
+    · exact h.gone o h1
+    · cases hs : s.elsewhere with
+      | true => exact .inl rfl
+      | false => rw [h.quiet hs o] at h1; cases h1
+
+theorem a_read_step_is_sound (hapart : ∀ m n, apart m n = true → ρ m ≠ ρ n)
+    {o : XOp} {s t : XSeen} {σ : XStore} (hr : o.read apart s = some t) (h : Holds ρ s σ) :
+    (∀ u ∈ o.late ρ σ, u = false) ∧ Holds ρ t (o.apply ρ σ) := by
+  cases o with
+  | destroy n =>
+    simp only [XOp.read] at hr
+    split at hr
+    · rename_i ha
+      cases hr
+      refine ⟨by simp [XOp.late, (an_allowed_name_is_not_destroyed hapart h ha).1], ?_, ?_, ?_⟩
+      · intro m hm
+        rw [List.mem_filter] at hm
+        have hne : ρ m ≠ ρ n := fun heq => hapart n m hm.2 heq.symm
+        simpa [XOp.apply, hne] using h.made m hm.1
+      · intro o ho
+        by_cases heq : o = ρ n
+        · exact .inr ⟨n, List.mem_cons_self, heq.symm⟩
+        · simp only [XOp.apply, heq, ite_false] at ho
+          rcases h.gone o ho with hx | ⟨m, hm, hmo⟩
+          · exact .inl hx
+          · exact .inr ⟨m, List.mem_cons_of_mem _ hm, hmo⟩
+      · exact h.quiet
+    · cases hr
+  | init n =>
+    simp only [XOp.read, Option.some.injEq] at hr
+    refine ⟨by simp [XOp.late], ?_⟩
+    have hgone : ∀ o, (XOp.apply ρ σ (.init n)).gone o = true → σ.gone o = true := by
+      intro o ho
+      by_cases heq : o = ρ n <;> simp_all [XOp.apply]
+    cases hs : s.elsewhere with
+    | true =>
+      rw [hs] at hr
+      cases hr
+      refine ⟨fun m hm => ?_, fun o ho => h.gone o (hgone o ho), h.quiet⟩
+      obtain ⟨h1, h2⟩ := h.made m hm
+      refine ⟨?_, h2⟩
+      cases hx : (XOp.apply ρ σ (.init n)).gone (ρ m) with
+      | false => rfl
+      | true => rw [hgone _ hx] at h1; cases h1
+    | false =>
+      simp only [hs, Bool.false_eq_true, ite_false] at hr
+      subst hr
+      refine ⟨fun m hm => ⟨?_, h.quiet hs _⟩, fun o ho => ?_, fun _ => h.quiet hs⟩
+      rotate_left
+      · have hne : o ≠ ρ n := fun heq => by simp [XOp.apply, heq] at ho
+        rcases h.gone o (hgone o ho) with hx | ⟨m, hm, heq⟩
+        · rw [hs] at hx; cases hx
+        · refine .inr ⟨m, List.mem_filter.mpr ⟨hm, ?_⟩, heq⟩
+          simpa using fun hmn : m = n => hne (by rw [← heq, hmn])
+      rcases List.mem_cons.mp hm with rfl | hm
+      · simp [XOp.apply]
+      · cases hx : (XOp.apply ρ σ (.init n)).gone (ρ m) with
+        | false => rfl
+        | true => exact absurd (hgone _ hx) (by simp [(h.made m hm).1])
+  | use n =>
+    simp only [XOp.read] at hr
+    split at hr
+    · rename_i ha
+      cases hr
+      exact ⟨by simp [XOp.late, (an_allowed_name_is_not_destroyed hapart h ha).1], h⟩
+    · cases hr
+  | start n =>
+    simp only [XOp.read, Option.some.injEq] at hr
+    cases hr
+    exact ⟨by simp [XOp.late], by simp, fun _ _ => .inl rfl, by simp⟩
+
+theorem a_settled_loop_is_covered {body : XSeen → Option XSeen} :
+    ∀ {fuel : Nat} {s t : XSeen}, settle apart body fuel s = some t →
+      (∀ {σ : XStore}, (∀ m n, apart m n = true → ρ m ≠ ρ n) → Holds ρ s σ → Holds ρ t σ) ∧
+        ∃ u, body t = some u ∧ t.covers apart u = true := by
+  intro fuel
+  induction fuel with
+  | zero => intro s t h; cases h
+  | succ fuel ih =>
+    intro s t h
+    simp only [settle] at h
+    split at h
+    · cases h
+    · rename_i u hu
+      split at h
+      · rename_i hc
+        cases h
+        exact ⟨fun _ h => h, u, hu, hc⟩
+      · obtain ⟨h1, h2⟩ := ih h
+        exact ⟨fun hapart h =>
+          h1 hapart (a_joined_reading_holds_after_either_path hapart (.inl h)), h2⟩
+
+/-- A program the reader reads to its end uses no destroyed condvar, on any
+path, over any number of iterations, whenever the other threads run. -/
+theorem a_read_program_uses_no_destroyed_condvar
+    (hapart : ∀ m n, apart m n = true → ρ m ≠ ρ n) {fuel : Nat} {b : XBody}
+    {σ τ : XStore} {us : List Bool} (hrun : b.Runs ρ σ us τ) :
+    ∀ {s t : XSeen}, b.read apart fuel s = some t → Holds ρ s σ →
+      (∀ u ∈ us, u = false) ∧ Holds ρ t τ := by
+  induction hrun with
+  | skip =>
+    intro s t hr h
+    simp only [XBody.read, Option.some.injEq] at hr
+    exact ⟨by simp, hr ▸ h⟩
+  | op he =>
+    intro s t hr h
+    exact a_read_step_is_sound hapart hr (a_reading_holds_as_time_passes h he)
+  | seq _ _ iha ihb =>
+    intro s t hr h
+    simp only [XBody.read, Option.bind_eq_some_iff] at hr
+    obtain ⟨m, ha, hb⟩ := hr
+    obtain ⟨h1, h2⟩ := iha ha h
+    obtain ⟨h3, h4⟩ := ihb hb h2
+    exact ⟨fun u hu => (List.mem_append.mp hu).elim (h1 u) (h3 u), h4⟩
+  | left _ ih =>
+    intro s t hr h
+    simp only [XBody.read] at hr
+    split at hr
+    · rename_i ha _
+      cases hr
+      obtain ⟨h1, h2⟩ := ih ha h
+      exact ⟨h1, a_joined_reading_holds_after_either_path hapart (.inl h2)⟩
+    · cases hr
+  | right _ ih =>
+    intro s t hr h
+    simp only [XBody.read] at hr
+    split at hr
+    · rename_i hb
+      cases hr
+      obtain ⟨h1, h2⟩ := ih hb h
+      exact ⟨h1, a_joined_reading_holds_after_either_path hapart (.inr h2)⟩
+    · cases hr
+  | stop =>
+    intro s t hr h
+    exact ⟨by simp, (a_settled_loop_is_covered hr).1 hapart h⟩
+  | @again a _ _ _ _ _ _ _ iha ihb =>
+    intro s t hr h
+    have hr' : settle apart (a.read apart fuel) fuel s = some t := hr
+    obtain ⟨hst, u, hu, hc⟩ := a_settled_loop_is_covered (ρ := ρ) hr'
+    obtain ⟨h1, h2⟩ := iha hu (hst hapart h)
+    have ht := a_covered_reading_holds hapart hc h2
+    -- The settled head settles at once.
+    have hsettled : XBody.read apart fuel (.loop a) t = some t := by
+      cases fuel with
+      | zero => cases hr'
+      | succ fuel => simp only [XBody.read, settle, hu, hc, ite_true]
+    obtain ⟨h3, h4⟩ := ihb hsettled ht
+    exact ⟨fun u hu => (List.mem_append.mp hu).elim (h1 u) (h3 u), h4⟩
+
+/-- Nothing is destroyed yet, and two different names may be one object. -/
+def fresh : XSeen := { gone := [], elsewhere := false, made := [] }
+
+def admitsUses (b : XBody) : Bool := (b.read (fun _ _ => false) 8 fresh).isSome
+
+/-- `for (…) { destroy(&b); }`: a body read once has no second destroy. -/
+theorem reading_a_loop_once_admits_the_second_destroy :
+    admitsUses (.op (.destroy 0)) = true ∧ admitsUses (.loop (.op (.destroy 0))) = false ∧
+      XBody.Runs id (.loop (.op (.destroy 0))) ⟨fun _ => false, fun _ => false⟩ [false, true]
+        (XOp.apply id (XOp.apply id ⟨fun _ => false, fun _ => false⟩ (.destroy 0)) (.destroy 0)) :=
+  ⟨by decide, by decide,
+    .again (.op ⟨rfl, fun _ h => .inl h⟩) (.again (.op ⟨rfl, fun _ h => .inl h⟩) .stop)⟩
+
+/-- `destroy(&b); init(&a); destroy(&b);` -/
+theorem an_init_of_another_name_makes_nothing :
+    admitsUses (.seq (.op (.destroy 0)) (.seq (.op (.init 1)) (.op (.destroy 0)))) = false ∧
+      admitsUses (.seq (.op (.destroy 0)) (.seq (.op (.init 0)) (.op (.destroy 0)))) = true := by
+  decide
+
+/-- Where the control's earlier destroy stands. -/
+inductive Shape where
+  | once
+  | inOrder
+  | arms
+  | loop
+  | twoFunctions
+  | calledTwice
+  | recursion
+  | laterThread
+  | earlierThread
+  deriving DecidableEq, Repr
+
+inductive Again where
+  | destroy
+  | wait
+  | signal
+  deriving DecidableEq, Repr
+
+def Again.op : Again → XOp
+  | .destroy => .destroy 0
+  | .wait | .signal => .use 0
+
+/-- The program of one control: the use `again`, with an `init` just before it
+or not. A repeated body destroys after its use. A wait or signal beside a thread
+that destroys is decided at that destroy (section `LastUse`), so only its own
+path is read. -/
+def Shape.program (again : Again) (init : Bool) : Shape → XBody :=
+  let use : XBody := .seq (if init then .op (.init 0) else .skip) (.op again.op)
+  let whole : XBody := if again = .destroy then use else .seq use (.op (.destroy 0))
+  fun
+  | .once => use
+  | .inOrder | .twoFunctions | .laterThread => .seq (.op (.destroy 0)) use
+  | .arms => .seq (.arms (.op (.destroy 0)) .skip) use
+  | .loop | .recursion => .loop whole
+  | .calledTwice => .seq whole whole
+  | .earlierThread => if again = .destroy then .seq (.op (.start 0)) use else use
+
+def existenceControl (shape : Shape) (again : Again) (init : Bool) : Verdict :=
+  if admitsUses (shape.program again init) then .discharged else .unresolved
+
+end Existence
+
 end QCore.CondvarJoin

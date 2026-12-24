@@ -275,17 +275,17 @@ fn a_join_result_the_type_cuts_checks_nothing() {
 
 // ---------------------------------------------------- the last signal
 
-const SECTION: &str = "pthread_mutex_lock(&b->mutex); b->result = 3; b->done = 1; \
+pub(super) const SECTION: &str = "pthread_mutex_lock(&b->mutex); b->result = 3; b->done = 1; \
                        pthread_cond_signal(&b->cond); pthread_mutex_unlock(&b->mutex);";
-const SPAWN: &str = "mk_utils_worker_spawn(once, &b, &tid);";
+pub(super) const SPAWN: &str = "mk_utils_worker_spawn(once, &b, &tid);";
 /// The box is stored, so that its joins are read too.
-const WAIT: &str = "e.data = &b; pthread_mutex_lock(&b.mutex); while (!b.done) { \
+pub(super) const WAIT: &str = "e.data = &b; pthread_mutex_lock(&b.mutex); while (!b.done) { \
                     pthread_cond_wait(&b.cond, &b.mutex); } pthread_mutex_unlock(&b.mutex);";
-const DESTROY: &str = "pthread_cond_destroy(&b.cond);";
+pub(super) const DESTROY: &str = "pthread_cond_destroy(&b.cond);";
 
 /// A signaller `once` with `section` for its body, and a root that runs
 /// `body`.
-fn signalled(code: &str, section: &str, body: &str) -> String {
+pub(super) fn signalled(code: &str, section: &str, body: &str) -> String {
     let common = COMMON.replace(
         "    int done;\n",
         "    int done;\n    int result;\n    pthread_mutex_t other;\n",

@@ -89,9 +89,17 @@ pub(super) struct MacroReading {
     pub(super) guards: bool,
 }
 
-/// Every macro a read file defines, and the lines of each file's `#include`s.
-fn directives(files: &[CensusFile]) -> (BTreeMap<String, MacroReading>, Vec<BTreeSet<usize>>) {
+/// Every macro a read file defines, the lines of each file's `#include`s and
+/// every name in a replacement.
+type Directives = (
+    BTreeMap<String, MacroReading>,
+    Vec<BTreeSet<usize>>,
+    BTreeSet<String>,
+);
+
+fn directives(files: &[CensusFile]) -> Directives {
     let mut macros: BTreeMap<String, MacroReading> = BTreeMap::new();
+    let mut replacements = BTreeSet::new();
     let mut includes = Vec::new();
     for file in files {
         let text = file.text.as_str();
@@ -120,6 +128,12 @@ fn directives(files: &[CensusFile]) -> (BTreeMap<String, MacroReading>, Vec<BTre
                 Some("define") => {
                     if let Some(name) = words.get(1) {
                         let inert = is_inert(&logical, &name.text, &words[2..]);
+                        replacements.extend(
+                            words[2..]
+                                .iter()
+                                .filter(|word| is_identifier(&word.text))
+                                .map(|word| word.text.clone()),
+                        );
                         let guards = words[2..].windows(2).any(|pair| {
                             pair[0].text == pair[1].text && matches!(&*pair[0].text, "&" | "|")
                         }) || words[2..].iter().any(|word| is_guard(&word.text));
@@ -137,7 +151,7 @@ fn directives(files: &[CensusFile]) -> (BTreeMap<String, MacroReading>, Vec<BTre
         }
         includes.push(lines);
     }
-    (macros, includes)
+    (macros, includes, replacements)
 }
 
 /// Whether a macro's replacement names nothing but its own parameters and type
@@ -184,6 +198,8 @@ pub(super) struct Unseen<'a> {
     definitions: &'a [Definition],
     tables: &'a SyncTables,
     pub(super) macros: BTreeMap<String, MacroReading>,
+    /// Every name in a macro's replacement.
+    pub(super) replacements: BTreeSet<String>,
     /// Census name -> every definition of it.
     by_census: BTreeMap<&'a str, Vec<usize>>,
     /// Per definition: the names its parameters and body use as a value.
@@ -206,7 +222,7 @@ impl<'a> Unseen<'a> {
         tables: &'a SyncTables,
         threading: &BTreeSet<usize>,
     ) -> Self {
-        let (macros, includes) = directives(files);
+        let (macros, includes, replacements) = directives(files);
         let mut by_census: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
         for (id, definition) in definitions.iter().enumerate() {
             by_census
@@ -234,6 +250,7 @@ impl<'a> Unseen<'a> {
             definitions,
             tables,
             macros,
+            replacements,
             by_census,
             values,
             included,
@@ -291,7 +308,7 @@ impl<'a> Unseen<'a> {
 
     /// Whether the census's tables or bound declarations give the function a
     /// role: what it does to threads is then read as that role.
-    fn has_role(&self, name: &str) -> bool {
+    pub(super) fn has_role(&self, name: &str) -> bool {
         let tables = self.tables;
         let roles = &tables.roles;
         self.is_spawn(name)
@@ -497,6 +514,76 @@ pub(super) fn written(tokens: &[Token], (start, end): (usize, usize)) -> BTreeSe
     names
 }
 
+/// One declarator of a declaration in a body.
+pub(super) struct Declarator {
+    /// The token of its name.
+    pub(super) name: usize,
+    pub(super) pointer: bool,
+    /// Declared with none of [`SHARED_STORAGE`].
+    pub(super) plain: bool,
+    /// The declaration's words before its first name.
+    pub(super) words: (usize, usize),
+}
+
+/// The declarators of every declaration in a body that starts a statement or a
+/// `for` header.
+pub(super) fn declarators(tokens: &[Token], (open, close): (usize, usize)) -> Vec<Declarator> {
+    let at = |index: usize| tokens.get(index).map_or("", |token| token.text.as_str());
+    let mut out = Vec::new();
+    for index in open + 1..close {
+        let starts = matches!(at(index - 1), "{" | "}" | ";" | ":")
+            || (at(index - 1) == "(" && at(index - 2) == "for");
+        if !starts || !is_identifier(at(index)) || KEYWORDS.contains(&at(index)) {
+            continue;
+        }
+        // `WORDS [*…] NAME …`: the last word before a declarator's end.
+        let mut cursor = index;
+        while is_identifier(at(cursor)) || at(cursor) == "*" {
+            cursor += 1;
+        }
+        let first = cursor - 1;
+        if first == index || !matches!(at(cursor), "=" | "," | ";" | "[") {
+            continue;
+        }
+        let words = (index, first);
+        let plain = !texts(tokens, words)
+            .iter()
+            .any(|word| SHARED_STORAGE.contains(word));
+        let mut pointer = texts(tokens, words).contains(&"*");
+        let mut name = first;
+        loop {
+            out.push(Declarator {
+                name,
+                pointer,
+                plain,
+                words,
+            });
+            let mut depth = 0usize;
+            let mut next = name + 1;
+            while next < close && !(depth == 0 && matches!(at(next), "," | ";")) {
+                match at(next) {
+                    "(" | "[" | "{" => depth += 1,
+                    ")" | "]" | "}" => depth = depth.saturating_sub(1),
+                    _ => {}
+                }
+                next += 1;
+            }
+            if at(next) != "," {
+                break;
+            }
+            name = next + 1;
+            pointer = at(name) == "*";
+            while matches!(at(name), "*" | "const" | "restrict") {
+                name += 1;
+            }
+            if !is_identifier(at(name)) {
+                break;
+            }
+        }
+    }
+    out
+}
+
 /// The locals and parameters of one function whose value a path may remember,
 /// with what each holds of a value assigned to it.
 pub(super) fn tracked_locals(
@@ -516,55 +603,13 @@ pub(super) fn tracked_locals(
             declared.entry(name).or_insert((0, true, *holds)).0 += 1;
         }
     }
-    for index in open + 1..close {
-        let starts = matches!(at(index - 1), "{" | "}" | ";" | ":")
-            || (at(index - 1) == "(" && at(index - 2) == "for");
-        if !starts || !is_identifier(at(index)) || KEYWORDS.contains(&at(index)) {
-            continue;
-        }
-        // `WORDS [*…] NAME …`: the last word before a declarator's end.
-        let mut cursor = index;
-        while is_identifier(at(cursor)) || at(cursor) == "*" {
-            cursor += 1;
-        }
-        let first = cursor - 1;
-        if first == index || !matches!(at(cursor), "=" | "," | ";" | "[") {
-            continue;
-        }
-        let plain = !texts(tokens, (index, first))
-            .iter()
-            .any(|word| SHARED_STORAGE.contains(word));
-        let words = texts(tokens, (index, first));
+    for found in declarators(tokens, (open, close)) {
+        let words = texts(tokens, found.words);
         let base = words.split(|word| *word == "*").next().unwrap_or(&[]);
-        let mut pointer = words.contains(&"*");
-        let mut declarator = first;
-        loop {
-            let holds = Holds::of(base, pointer, &unseen.macros);
-            let entry = declared.entry(at(declarator)).or_insert((0, true, holds));
-            entry.0 += 1;
-            entry.1 &= plain;
-            let mut depth = 0usize;
-            let mut next = declarator + 1;
-            while next < close && !(depth == 0 && matches!(at(next), "," | ";")) {
-                match at(next) {
-                    "(" | "[" | "{" => depth += 1,
-                    ")" | "]" | "}" => depth = depth.saturating_sub(1),
-                    _ => {}
-                }
-                next += 1;
-            }
-            if at(next) != "," {
-                break;
-            }
-            declarator = next + 1;
-            pointer = at(declarator) == "*";
-            while matches!(at(declarator), "*" | "const" | "restrict") {
-                declarator += 1;
-            }
-            if !is_identifier(at(declarator)) {
-                break;
-            }
-        }
+        let holds = Holds::of(base, found.pointer, &unseen.macros);
+        let entry = declared.entry(at(found.name)).or_insert((0, true, holds));
+        entry.0 += 1;
+        entry.1 &= found.plain;
     }
     // `&NAME` handed to a call the path reader reads as writing NAME.
     let mut modelled = BTreeSet::new();

@@ -1,0 +1,1566 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! Which condvar an earlier `pthread_cond_destroy` may have destroyed already
+//! (card **CONDVAR-REPEATED-DESTROY**, gateway rule 10q as amended).
+//!
+//! A quiescent phase says that no other thread uses a condvar, not that the
+//! condvar still exists. This reader follows every path of the program in
+//! order, and [`read`] names each `destroy`, wait, signal and broadcast that an
+//! earlier destroy may reach with no `init` between. A path holds three things
+//! ([`State`]): the destroys that may have run, those another thread may run at
+//! any time, and the objects **made** since, by an `init`, an allocation or a
+//! declaration, that no destroy may have reached after that.
+//!
+//! - A loop runs until nothing changes, both arms of a test are taken, and a
+//!   call the expression may not make destroys but does not initialise.
+//! - A function is entered with what every one of its callers may have
+//!   destroyed. A test root enters with nothing (it runs in a process of its
+//!   own); a function called through a pointer, with every destroy of the
+//!   program; one that nothing calls, with every destroy of the functions
+//!   outside it. After a call, every destroy the callee may return after with
+//!   no `init` of that object may have run, and what each path through it
+//!   initialised through a parameter is made.
+//! - A thread starts with its starter's path. Its own destroys may run at any
+//!   time after that: the starter's later joins do not order them here.
+//! - A call the reader does not follow ([`Unseen::start_in`]) may run every
+//!   function whose callers are not all read, and may destroy what it is
+//!   handed.
+//!
+//! That is the reading a `destroy` is decided by. A wait, a signal or a
+//! broadcast is refused only for a destroy the reader follows to it: by calls by
+//! name, thread starts, loops and recursion. A destroy on another thread is not
+//! counted for them either: no phase admits it while a thread other than its
+//! own waits, and it may only follow the last signal. One that may come first only
+//! because a caller or a call is not read is not counted for it, a gap that is
+//! measured and stated (`CONDVAR-USE-AFTER-UNSEEN-DESTROY`).
+//!
+//! Two names are of different objects only where both are objects the function
+//! declares; everything else with the same field key may be one object. An
+//! `init` makes only the object of the very name it was given.
+//!
+//! Another thread that uses the condvar after a destroy it did not start with
+//! is not read here: the destroy's own phase answers for it.
+//!
+//! Premises stated, not proved (trust boundary 28): the tokenizer's and the
+//! statement reader's reading; P-SYNC-INSTANCE for a field key; that a function
+//! nothing calls runs at most once on one object; that an `init` leaves an
+//! initialised condvar; that a spawn wrapper hands the argument after the entry
+//! to the entry; and that a function which is not read destroys no condvar but
+//! through a function of the program or an object it was handed.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use super::unseen::{self, Unseen};
+use super::{
+    Definition, FileScan, KEYWORDS, Stmt, SyncTables, arguments, calls_in, evaluated, matching,
+    object_key, parse_body, struct_types, texts, values,
+};
+use crate::legacy_c::{Token, is_identifier};
+use crate::thread_entry_census::{CensusReading, ReadHop};
+
+/// The condvars a destroy may be of.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Object {
+    /// `TAG.FIELD`.
+    Key(String),
+    /// A field of that name of a struct that is not read.
+    Field(String),
+    /// Any field of `struct TAG`.
+    Struct(String),
+    /// What the function's parameter points at.
+    Parameter(usize),
+    Any,
+}
+
+impl Object {
+    fn may_be(&self, other: &Self) -> bool {
+        let split = |object: &Self| match object {
+            Self::Key(key) => {
+                let (tag, field) = key.split_once('.').unwrap_or((key, ""));
+                (Some(tag.to_owned()), Some(field.to_owned()))
+            }
+            Self::Field(field) => (None, Some(field.clone())),
+            Self::Struct(tag) => (Some(tag.clone()), None),
+            Self::Parameter(_) | Self::Any => (None, None),
+        };
+        let agree = |a: Option<String>, b: Option<String>| a.is_none() || b.is_none() || a == b;
+        let ((tag, field), (other_tag, other_field)) = (split(self), split(other));
+        agree(tag, other_tag) && agree(field, other_field)
+    }
+}
+
+/// Destroys by the condvar they may be of and, in a path's state, the name of
+/// the object it lies in (a pointer's until the pointer changes); in a
+/// function's effects, the parameter that points at that object. Each with
+/// where it stands.
+type Destroys<B> = BTreeMap<(Object, Option<B>), String>;
+
+/// What one run of a function, with everything it calls, may destroy.
+#[derive(Clone, Default, PartialEq)]
+struct Effects {
+    own: Destroys<usize>,
+    /// By the threads it starts.
+    elsewhere: BTreeMap<Object, String>,
+}
+
+#[derive(Clone, Default, PartialEq)]
+struct State {
+    destroyed: Destroys<String>,
+    elsewhere: BTreeMap<Object, String>,
+    /// Name and field key of each object that is not destroyed.
+    made: BTreeSet<(String, String)>,
+    /// A call the reader does not follow was made already ([`Reader::hide`]).
+    hid: bool,
+}
+
+/// How one body names its objects.
+struct Frame {
+    types: BTreeMap<String, String>,
+    /// Structs the function declares, once, with automatic storage.
+    objects: BTreeMap<String, String>,
+    /// Pointers and arrays declared once whose own address is not taken.
+    pointers: BTreeSet<String>,
+    /// Names that stay equal to a parameter.
+    parameters: BTreeMap<String, usize>,
+    /// `void *` names.
+    untyped: BTreeSet<String>,
+    /// Tokens that declare a name.
+    declared: BTreeSet<usize>,
+}
+
+impl Frame {
+    fn new(scan: &FileScan, definition: &Definition, unseen: &Unseen<'_>) -> Self {
+        let tokens = scan.tokens.as_slice();
+        let (open, close) = definition.body;
+        let at = |index: usize| tokens.get(index).map_or("", |token| token.text.as_str());
+        let types = struct_types(tokens, definition);
+        let mut count: BTreeMap<&str, usize> = BTreeMap::new();
+        for (name, _) in &definition.parameters {
+            *count.entry(name).or_default() += 1;
+        }
+        let declared = unseen::declarators(tokens, definition.body);
+        for found in &declared {
+            *count.entry(at(found.name)).or_default() += 1;
+        }
+        let mut taken = BTreeSet::new();
+        let mut adjacent: BTreeMap<&str, usize> = BTreeMap::new();
+        let mut writes: BTreeMap<&str, usize> = BTreeMap::new();
+        for index in open + 1..close {
+            if at(index) == "&" {
+                let mut name = index + 1;
+                while at(name) == "(" {
+                    name += 1;
+                }
+                // `&x->f` and `&x[i]` take no address of `x`.
+                if !matches!(at(name + 1), "->" | "." | "[") {
+                    taken.insert(at(name));
+                }
+            }
+            if is_identifier(at(index)) && !matches!(at(index - 1), "." | "->") {
+                if is_identifier(at(index - 1))
+                    && !matches!(at(index - 1), "return" | "else" | "do" | "case" | "sizeof")
+                {
+                    *adjacent.entry(at(index)).or_default() += 1;
+                }
+                if write_of(tokens, index).is_some() {
+                    *writes.entry(at(index)).or_default() += 1;
+                }
+            }
+        }
+        let once = |name: &str| {
+            count.get(name) == Some(&1)
+                && adjacent.get(name).copied().unwrap_or(0) <= 1
+                && !unseen.macros.contains_key(name)
+        };
+        let mut objects = BTreeMap::new();
+        let mut pointers = BTreeSet::new();
+        let mut untyped = BTreeSet::new();
+        for found in &declared {
+            let name = at(found.name);
+            if !once(name) || !found.plain {
+                continue;
+            }
+            let array = at(found.name + 1) == "[";
+            let words = texts(tokens, found.words);
+            if !found.pointer
+                && !array
+                && let Some(tag) = types.get(name)
+                && words.contains(&"struct")
+            {
+                objects.insert(name.to_owned(), tag.clone());
+            } else if (found.pointer || array) && !taken.contains(name) {
+                pointers.insert(name.to_owned());
+                if words.contains(&"void") {
+                    untyped.insert(name.to_owned());
+                }
+            }
+        }
+        let mut parameters = BTreeMap::new();
+        let list = values::parameter_list(tokens, definition)
+            .map(|(open, close)| arguments(tokens, open, close))
+            .unwrap_or_default();
+        for (position, (name, _)) in definition.parameters.iter().enumerate() {
+            if once(name) && !taken.contains(name.as_str()) {
+                pointers.insert(name.clone());
+                if list
+                    .get(position)
+                    .is_some_and(|range| texts(tokens, *range).contains(&"void"))
+                {
+                    untyped.insert(name.clone());
+                }
+                if !writes.contains_key(name.as_str()) {
+                    parameters.insert(name.clone(), position);
+                }
+            }
+        }
+        let mut frame = Self {
+            types,
+            objects,
+            pointers,
+            parameters,
+            untyped,
+            declared: declared.iter().map(|found| found.name).collect(),
+        };
+        // `struct box *b = data;`, and nothing else written to `b`.
+        loop {
+            let before = frame.parameters.len();
+            for index in open + 1..close {
+                if at(index) == "="
+                    && writes.get(at(index - 1)) == Some(&1)
+                    && frame.pointers.contains(at(index - 1))
+                    && !frame.parameters.contains_key(at(index - 1))
+                    && let Some((source, false)) =
+                        frame.pointed(tokens, (index + 1, initializer_end(tokens, index, close)))
+                    && let Some(position) = frame.parameters.get(&source).copied()
+                {
+                    frame.parameters.insert(at(index - 1).to_owned(), position);
+                }
+            }
+            if frame.parameters.len() == before {
+                break frame;
+            }
+        }
+    }
+
+    /// The object an expression points at: `P`, or `& O`, behind casts and
+    /// parentheses; with whether it is `& O`.
+    fn pointed(&self, tokens: &[Token], range: (usize, usize)) -> Option<(String, bool)> {
+        match texts(tokens, uncast(tokens, range)).as_slice() {
+            [name] if self.pointers.contains(*name) => Some(((*name).to_owned(), false)),
+            ["&", name] if self.objects.contains_key(*name) => Some(((*name).to_owned(), true)),
+            _ => None,
+        }
+    }
+
+    /// The condvar an argument points at, the name of the object it lies in,
+    /// and whether that is the only one of its key there; `None` for a condvar
+    /// that is no field.
+    fn condvar(
+        &self,
+        tokens: &[Token],
+        range: (usize, usize),
+    ) -> Option<(Object, Option<String>, bool)> {
+        let range = uncast(tokens, range);
+        let words = texts(tokens, range);
+        let Some((&"&", place)) = words.split_first() else {
+            let parameter = match words.as_slice() {
+                [name] => self.parameters.get(*name),
+                _ => None,
+            };
+            let object = parameter.map_or(Object::Any, |at| Object::Parameter(*at));
+            return Some((object, None, false));
+        };
+        let mut end = place.len();
+        let indexed = place.last() == Some(&"]");
+        if indexed {
+            end = place.iter().position(|word| *word == "[").unwrap_or(0);
+        }
+        match &place[..end] {
+            [base, "." | "->", field] => {
+                let known = self.objects.contains_key(*base) || self.pointers.contains(*base);
+                let key = object_key(tokens, range, &self.types).filter(|_| known);
+                let object = key.map_or_else(|| Object::Field((*field).to_owned()), Object::Key);
+                Some((object, known.then(|| (*base).to_owned()), !indexed && known))
+            }
+            [name] if !indexed && is_identifier(name) => None,
+            [.., "." | "->", field]
+                if !place
+                    .iter()
+                    .any(|word| matches!(*word, "?" | "," | "+" | "-")) =>
+            {
+                Some((Object::Field((*field).to_owned()), None, false))
+            }
+            _ => Some((Object::Any, None, false)),
+        }
+    }
+}
+
+/// `range` without the casts and parentheses around it.
+fn uncast(tokens: &[Token], (mut start, mut end): (usize, usize)) -> (usize, usize) {
+    while start < end && tokens[start].text == "(" {
+        match matching(tokens, start, "(", ")") {
+            Some(close) if close == end - 1 => {
+                start += 1;
+                end -= 1;
+            }
+            Some(close) if tokens[close - 1].text == "*" => start = close + 1,
+            _ => break,
+        }
+    }
+    (start, end)
+}
+
+/// Where the value assigned at `equals` ends.
+fn initializer_end(tokens: &[Token], equals: usize, limit: usize) -> usize {
+    let mut depth = 0usize;
+    for index in equals + 1..limit {
+        match tokens[index].text.as_str() {
+            "(" | "[" | "{" => depth += 1,
+            ")" | "]" | "}" if depth == 0 => return index,
+            ")" | "]" | "}" => depth -= 1,
+            "," | ";" if depth == 0 => return index,
+            _ => {}
+        }
+    }
+    limit
+}
+
+/// Whether C orders a call before one that starts after it and is not its
+/// argument: a `;`, `&&`, `||`, `?`, `:` or a comma that separates neither
+/// arguments nor initialisers stands between them.
+fn ordered(tokens: &[Token], start: usize, close: usize, next: usize) -> bool {
+    let mut depth = 0isize;
+    let mut lowest = 0isize;
+    let mut found = false;
+    for index in close + 1..next {
+        match tokens[index].text.as_str() {
+            "(" | "[" | "{" => depth += 1,
+            ")" | "]" | "}" => {
+                depth -= 1;
+                if depth < lowest {
+                    lowest = depth;
+                    found = false;
+                }
+            }
+            "&&" | "||" | "?" | ":" | ";" | "and" | "or" if depth == lowest => found = true,
+            "," if depth == lowest => {
+                let mut level = 0usize;
+                let open = (start..index)
+                    .rev()
+                    .find(|at| match tokens[*at].text.as_str() {
+                        ")" | "]" | "}" => {
+                            level += 1;
+                            false
+                        }
+                        "(" | "[" | "{" if level == 0 => true,
+                        "(" | "[" | "{" => {
+                            level -= 1;
+                            false
+                        }
+                        _ => false,
+                    });
+                let separates = open.is_some_and(|open| {
+                    let before = open
+                        .checked_sub(1)
+                        .map_or("", |at| tokens[at].text.as_str());
+                    tokens[open].text != "("
+                        || matches!(before, ")" | "]")
+                        || (is_identifier(before) && !KEYWORDS.contains(&before))
+                });
+                found |= !separates;
+            }
+            _ => {}
+        }
+    }
+    found
+}
+
+/// How the name at `index` is written there, if it is: `=` and where its value
+/// starts, or in another way.
+fn write_of(tokens: &[Token], index: usize) -> Option<Option<usize>> {
+    let at = |index: usize| tokens.get(index).map_or("", |token| token.text.as_str());
+    let (mut before, mut after) = (index, index + 1);
+    while before > 0 && at(before - 1) == "(" && at(after) == ")" {
+        before -= 1;
+        after += 1;
+    }
+    let stepped = before > 0 && matches!(at(before - 1), "++" | "--");
+    match at(after) {
+        "=" => Some(Some(after + 1)),
+        "+=" | "-=" | "*=" | "/=" | "|=" | "&=" | "^=" | "<<=" | ">>=" | "++" | "--" => Some(None),
+        "%" if at(after + 1) == "=" => Some(None),
+        _ => stepped.then_some(None),
+    }
+}
+
+fn note<K: Ord>(map: &mut BTreeMap<K, String>, key: K, site: &str) {
+    map.entry(key).or_insert_with(|| site.to_owned());
+}
+
+/// A call or spawn of functions of the program, with its arguments' tokens.
+struct Call {
+    name: usize,
+    close: usize,
+    callees: Vec<usize>,
+    /// The callees run on a thread of their own, handed this argument.
+    spawned: Option<Option<(usize, usize)>>,
+    arguments: Vec<(usize, usize)>,
+}
+
+struct Reader<'a> {
+    scans: &'a [FileScan],
+    definitions: &'a [Definition],
+    tables: &'a SyncTables,
+    unseen: &'a Unseen<'a>,
+    trees: &'a BTreeMap<usize, Result<Vec<Stmt>, String>>,
+    /// Functions that destroy or use a condvar, or call one that does.
+    relevant: BTreeSet<usize>,
+    frames: BTreeMap<usize, Frame>,
+    keys: BTreeSet<String>,
+    effects: BTreeMap<usize, Effects>,
+    /// What a call the reader does not follow may destroy.
+    hidden: BTreeMap<Object, String>,
+    /// Definition -> parameters and keys every path through it leaves made.
+    makes: BTreeMap<usize, BTreeSet<(usize, String)>>,
+    /// Definition -> the destroys no `init` in it follows, once
+    /// [`Reader::makes`] is complete.
+    leaves: Option<BTreeMap<usize, Destroys<usize>>>,
+    /// What each function is entered with, once a caller was read.
+    entries: BTreeMap<usize, State>,
+    /// Functions whose entry changed.
+    changed: BTreeSet<usize>,
+    /// Functions that may make a call the reader does not follow, themselves,
+    /// through a callee or on a thread they start.
+    hides: BTreeSet<usize>,
+    /// Only the destroys the reader follows to a use count ([`read`]).
+    followed: bool,
+    /// Only what each function makes is asked for.
+    summarising: bool,
+    /// Name token of a use, by definition, with the destroy that may reach it.
+    reached: BTreeMap<(usize, usize), String>,
+}
+
+/// The states that leave a statement.
+#[derive(Default)]
+struct Flow {
+    normal: Option<State>,
+    breaks: Option<State>,
+    continues: Option<State>,
+    returns: Option<State>,
+}
+
+impl State {
+    /// The earlier destroy that may have been of the condvar `object` in
+    /// `base`, if one may.
+    fn destroyer(&self, frame: &Frame, object: &Object, base: Option<&str>) -> Option<&String> {
+        if let (Object::Key(key), Some(base)) = (object, base)
+            && self.made.contains(&(base.to_owned(), key.clone()))
+        {
+            return None;
+        }
+        self.destroyed
+            .iter()
+            .find(|((other, place), _)| {
+                other.may_be(object) && !apart(frame, place.as_deref(), base)
+            })
+            .map(|(_, site)| site)
+            .or_else(|| self.running(object))
+    }
+
+    /// The destroy another thread may run of `object` at any time.
+    fn running(&self, object: &Object) -> Option<&String> {
+        self.elsewhere
+            .iter()
+            .find(|(other, _)| other.may_be(object))
+            .map(|(_, site)| site)
+    }
+
+    fn destroy(&mut self, frame: &Frame, object: Object, base: Option<String>, site: &str) {
+        self.made.retain(|(name, key)| {
+            !object.may_be(&Object::Key(key.clone())) || apart(frame, base.as_deref(), Some(name))
+        });
+        let base =
+            base.filter(|name| frame.objects.contains_key(name) || frame.pointers.contains(name));
+        note(&mut self.destroyed, (object, base), site);
+    }
+
+    /// `name` is about to name another object.
+    fn rename(&mut self, name: &str) {
+        self.made.retain(|(made, _)| made != name);
+        let of_name = |(_, base): &(Object, Option<String>)| base.as_deref() == Some(name);
+        let moved: Vec<_> = self
+            .destroyed
+            .iter()
+            .filter(|(key, _)| of_name(key))
+            .map(|((object, _), site)| (object.clone(), site.clone()))
+            .collect();
+        self.destroyed.retain(|key, _| !of_name(key));
+        for (object, site) in moved {
+            note(&mut self.destroyed, (object, None), &site);
+        }
+    }
+
+    fn destroy_elsewhere(&mut self, object: Object, site: &str) {
+        self.made
+            .retain(|(_, key)| !object.may_be(&Object::Key(key.clone())));
+        note(&mut self.elsewhere, object, site);
+    }
+
+    /// Both paths: what either may have destroyed, and what is made on each.
+    fn join(&mut self, other: &Self, frame: &Frame) {
+        let made = self
+            .made
+            .union(&other.made)
+            .filter(|(name, key)| {
+                let object = Object::Key(key.clone());
+                self.destroyer(frame, &object, Some(name)).is_none()
+                    && other.destroyer(frame, &object, Some(name)).is_none()
+            })
+            .cloned()
+            .collect();
+        self.made = made;
+        self.hid &= other.hid;
+        for (key, site) in &other.destroyed {
+            note(&mut self.destroyed, key.clone(), site);
+        }
+        for (key, site) in &other.elsewhere {
+            note(&mut self.elsewhere, key.clone(), site);
+        }
+    }
+}
+
+/// Two different objects one function declares.
+fn apart(frame: &Frame, left: Option<&str>, right: Option<&str>) -> bool {
+    matches!((left, right), (Some(a), Some(b))
+        if a != b && frame.objects.contains_key(a) && frame.objects.contains_key(b))
+}
+
+fn join(frame: &Frame, left: Option<State>, right: Option<State>) -> Option<State> {
+    match (left, right) {
+        (None, state) | (state, None) => state,
+        (Some(mut left), Some(right)) => {
+            left.join(&right, frame);
+            Some(left)
+        }
+    }
+}
+
+impl<'a> Reader<'a> {
+    fn tokens(&self, definition: usize) -> &'a [Token] {
+        &self.scans[self.definitions[definition].file].tokens
+    }
+
+    fn at(&self, definition: usize, index: usize) -> String {
+        let scan = &self.scans[self.definitions[definition].file];
+        format!("{}:{}", scan.path, scan.tokens[index].line)
+    }
+
+    /// Code a body includes is not read: it may destroy any condvar.
+    fn included(&self, definition: usize) -> Option<String> {
+        self.unseen
+            .included_code(definition)
+            .filter(|_| !self.followed)?;
+        let body = self.definitions[definition].body.0;
+        let site = self.at(definition, body);
+        Some(format!("the code included in the body at {site}"))
+    }
+
+    /// The calls of `range` the program's bodies answer, inner ones first.
+    fn calls(&self, definition: usize, range: (usize, usize)) -> Vec<Call> {
+        let tokens = self.tokens(definition);
+        let file = self.definitions[definition].file;
+        let mut calls: Vec<Call> = calls_in(tokens, range.0, range.1)
+            .into_iter()
+            .map(|(name, open, close)| {
+                let text = tokens[name].text.as_str();
+                let arguments = arguments(tokens, open, close);
+                let spawn = self.tables.spawns.iter().find(|(spawn, ..)| *spawn == text);
+                let (callees, spawned) = match spawn {
+                    Some((_, entry, _)) => {
+                        let named = arguments.get(*entry).copied().unwrap_or((close, close));
+                        let callees = (named.0..named.1)
+                            .flat_map(|index| self.unseen.candidates(file, &tokens[index].text))
+                            .copied()
+                            .collect();
+                        (callees, Some(arguments.get(entry + 1).copied()))
+                    }
+                    None => (self.unseen.candidates(file, text).to_vec(), None),
+                };
+                Call {
+                    name,
+                    close,
+                    callees,
+                    spawned,
+                    arguments,
+                }
+            })
+            .collect();
+        calls.sort_by_key(|call| call.close);
+        calls
+    }
+
+    /// What a call hands a function that is not read: the objects it may
+    /// destroy through its arguments.
+    fn handed(&self, definition: usize, call: &Call) -> Vec<(Object, Option<String>)> {
+        let tokens = self.tokens(definition);
+        let text = tokens[call.name].text.as_str();
+        if self.followed || !call.callees.is_empty() || self.unseen.has_role(text) {
+            return Vec::new();
+        }
+        let frame = &self.frames[&definition];
+        let mut out = Vec::new();
+        for range in &call.arguments {
+            let range = uncast(tokens, *range);
+            let words = texts(tokens, range);
+            match words.as_slice() {
+                [name] | ["&", name] if frame.types.contains_key(*name) => {
+                    let tag = frame.types[*name].clone();
+                    out.push((Object::Struct(tag), Some((*name).to_owned())));
+                }
+                [name] if frame.untyped.contains(*name) => {
+                    out.push((Object::Any, Some((*name).to_owned())));
+                }
+                ["&", _, _, ..] => {
+                    out.extend(
+                        frame
+                            .condvar(tokens, range)
+                            .map(|(object, base, _)| (object, base)),
+                    );
+                }
+                _ => {}
+            }
+        }
+        out.retain(|(object, _)| {
+            self.keys
+                .iter()
+                .any(|key| object.may_be(&Object::Key(key.clone())))
+        });
+        out
+    }
+
+    /// The callee's destroys as its caller names them.
+    fn translated(
+        &self,
+        definition: usize,
+        call: &Call,
+        destroys: &Destroys<usize>,
+    ) -> Vec<(Object, Option<String>, String)> {
+        let tokens = self.tokens(definition);
+        let frame = &self.frames[&definition];
+        let argument = |position: usize| match &call.spawned {
+            None => call.arguments.get(position).copied(),
+            Some(handed) => handed.filter(|_| position == 0),
+        };
+        destroys
+            .iter()
+            .filter_map(|((object, place), site)| {
+                if let Object::Parameter(position) = object {
+                    let Some(range) = argument(*position) else {
+                        return Some((Object::Any, None, site.clone()));
+                    };
+                    let (object, base, _) = frame.condvar(tokens, range)?;
+                    return Some((object, base, site.clone()));
+                }
+                let base = place
+                    .and_then(argument)
+                    .and_then(|range| frame.pointed(tokens, range))
+                    .map(|(name, _)| name);
+                Some((object.clone(), base, site.clone()))
+            })
+            .collect()
+    }
+
+    /// The least fixed point of what each function may destroy.
+    fn close_effects(&mut self, callers: &BTreeMap<usize, BTreeSet<usize>>) {
+        let mut work = self.relevant.clone();
+        while let Some(id) = work.pop_first() {
+            let found = self.effects_of(id);
+            if self.effects.get(&id) != Some(&found) {
+                self.effects.insert(id, found);
+                work.extend(callers.get(&id).into_iter().flatten().copied());
+            }
+        }
+    }
+
+    fn effects_of(&self, id: usize) -> Effects {
+        let mut effects = self.effects.get(&id).cloned().unwrap_or_default();
+        let frame = &self.frames[&id];
+        let tokens = self.tokens(id);
+        let mut own = |object: Object, base: Option<String>, site: &str| {
+            // An object the function declares ends with it.
+            if base
+                .as_ref()
+                .is_some_and(|name| frame.objects.contains_key(name))
+            {
+                return;
+            }
+            let place = base.and_then(|name| frame.parameters.get(&name).copied());
+            note(&mut effects.own, (object, place), site);
+        };
+        if let Some(site) = self.included(id) {
+            own(Object::Any, None, &site);
+        }
+        let mut elsewhere = BTreeMap::new();
+        for call in self.calls(id, self.definitions[id].body) {
+            let site = self.at(id, call.name);
+            if tokens[call.name].text == self.tables.roles.cond_destroy
+                && let Some((object, base, _)) = call
+                    .arguments
+                    .first()
+                    .map_or(Some((Object::Any, None, false)), |range| {
+                        frame.condvar(tokens, *range)
+                    })
+            {
+                own(object, base, &site);
+            }
+            for (object, base) in self.handed(id, &call) {
+                own(object, base, &format!("the call at {site}"));
+            }
+            for callee in &call.callees {
+                let Some(inner) = self.effects.get(callee) else {
+                    continue;
+                };
+                for (object, base, site) in self.translated(id, &call, &inner.own) {
+                    if call.spawned.is_some() {
+                        let object = match object {
+                            Object::Parameter(_) => Object::Any,
+                            object => object,
+                        };
+                        note(&mut elsewhere, object, &site);
+                    } else {
+                        own(object, base, &site);
+                    }
+                }
+                for (object, site) in &inner.elsewhere {
+                    note(&mut elsewhere, object.clone(), site);
+                }
+            }
+        }
+        // A destroy on a thread is decided there for the uses beside it.
+        for (object, site) in elsewhere.into_iter().filter(|_| !self.followed) {
+            note(&mut effects.elsewhere, object, &site);
+        }
+        effects
+    }
+
+    /// A state in which every destroy of `from` may have run.
+    fn after(&self, from: impl IntoIterator<Item = usize>) -> State {
+        let mut state = State::default();
+        for id in from {
+            let Some(effects) = self.effects.get(&id) else {
+                continue;
+            };
+            for ((object, _), site) in &effects.own {
+                let object = match object {
+                    Object::Parameter(_) => Object::Any,
+                    object => object.clone(),
+                };
+                note(&mut state.destroyed, (object, None), site);
+            }
+            for (object, site) in &effects.elsewhere {
+                note(&mut state.destroyed, (object.clone(), None), site);
+            }
+        }
+        state
+    }
+
+    /// An entry of `id`: the objects it declares are not destroyed yet.
+    fn enter(&mut self, id: usize, mut state: State) {
+        let frame = &self.frames[&id];
+        for name in frame.objects.keys() {
+            for key in &self.keys {
+                state.made.insert((name.clone(), key.clone()));
+            }
+        }
+        match self.entries.get_mut(&id) {
+            Some(entry) => {
+                let before = entry.clone();
+                entry.join(&state, frame);
+                if *entry != before {
+                    self.changed.insert(id);
+                }
+            }
+            None => {
+                self.entries.insert(id, state);
+                self.changed.insert(id);
+            }
+        }
+    }
+
+    /// The state a call enters its callee with.
+    fn handed_down(&self, definition: usize, call: &Call, callee: usize, state: &State) -> State {
+        let tokens = self.tokens(definition);
+        let frame = &self.frames[&definition];
+        let mut inner = State {
+            elsewhere: state.elsewhere.clone(),
+            hid: state.hid,
+            ..State::default()
+        };
+        for ((object, _), site) in &state.destroyed {
+            note(&mut inner.destroyed, (object.clone(), None), site);
+        }
+        let arguments: Vec<Option<(usize, usize)>> = match call.spawned {
+            Some(handed) => vec![handed],
+            None => call.arguments.iter().copied().map(Some).collect(),
+        };
+        for (range, (parameter, _)) in arguments
+            .into_iter()
+            .zip(&self.definitions[callee].parameters)
+        {
+            let Some((name, _)) = range.and_then(|range| frame.pointed(tokens, range)) else {
+                continue;
+            };
+            if !self.frames[&callee].pointers.contains(parameter) {
+                continue;
+            }
+            for key in &self.keys {
+                let object = Object::Key(key.clone());
+                if state.destroyer(frame, &object, Some(&name)).is_none() {
+                    inner.made.insert((parameter.clone(), key.clone()));
+                }
+            }
+        }
+        inner
+    }
+
+    /// A call the reader does not follow, somewhere in the expression.
+    fn hide(&self, definition: usize, state: &mut State) {
+        if state.hid {
+            return;
+        }
+        state.hid = true;
+        let frame = &self.frames[&definition];
+        for (object, site) in &self.hidden {
+            state.destroy(frame, object.clone(), None, site);
+            state.destroy_elsewhere(object.clone(), site);
+        }
+    }
+
+    fn uses(
+        &mut self,
+        (definition, name): (usize, usize),
+        range: Option<&(usize, usize)>,
+        state: &State,
+    ) {
+        let frame = &self.frames[&definition];
+        let found = range.map_or(Some((Object::Any, None, false)), |range| {
+            frame.condvar(self.tokens(definition), *range)
+        });
+        if let Some((object, base, single)) = found
+            && let Some(site) = state.destroyer(
+                frame,
+                &object,
+                base.as_deref().filter(|_| {
+                    single || {
+                        base.as_ref()
+                            .is_some_and(|base| frame.objects.contains_key(base))
+                    }
+                }),
+            )
+        {
+            let site = site.clone();
+            self.reached.entry((definition, name)).or_insert(site);
+        }
+    }
+
+    fn expression(
+        &mut self,
+        definition: usize,
+        range: (usize, usize),
+        mut state: State,
+    ) -> Option<State> {
+        let tokens = self.tokens(definition);
+        let raw = calls_in(tokens, range.0, range.1);
+        let skipped = evaluated::may_be_skipped(tokens, range, &raw, &self.unseen.macros);
+        let calls = self.calls(definition, range);
+        let unseen = self.unseen.own.contains_key(&definition)
+            && self.unseen.start_in(definition, range).is_some();
+        if unseen {
+            self.hide(definition, &mut state);
+        }
+        // What runs again, and what C runs in no fixed order: its destroys may
+        // come first, and its inits last.
+        let loose: BTreeSet<usize> = calls
+            .iter()
+            .filter(|call| {
+                self.may_repeat(tokens, range, call.name)
+                    || calls.iter().any(|other| {
+                        let (first, second) = if other.name < call.name {
+                            (other, *call)
+                        } else {
+                            (*call, other)
+                        };
+                        first.name != second.name
+                            && first.close < second.name
+                            && !ordered(tokens, range.0, first.close, second.name)
+                    })
+            })
+            .map(|call| call.name)
+            .collect();
+        for call in &calls {
+            if loose.contains(&call.name) {
+                self.destroys(definition, call, &mut state);
+            }
+        }
+        let renamed: BTreeSet<&str> = (range.0..range.1)
+            .filter(|index| write_of(tokens, *index).is_some())
+            .map(|index| tokens[index].text.as_str())
+            .collect();
+        let mut live = true;
+        for call in &calls {
+            let text = tokens[call.name].text.as_str();
+            let roles = &self.tables.roles;
+            let sure = !skipped.contains(&call.name)
+                && !loose.contains(&call.name)
+                && !self.unseen.macros.contains_key(text);
+            if self.is_use(text) {
+                self.uses((definition, call.name), call.arguments.first(), &state);
+            }
+            for callee in &call.callees {
+                if self.relevant.contains(callee) && !self.summarising {
+                    let inner = self.handed_down(definition, call, *callee, &state);
+                    self.enter(*callee, inner);
+                }
+            }
+            self.destroys(definition, call, &mut state);
+            let frame = &self.frames[&definition];
+            let mut made = BTreeSet::new();
+            if sure
+                && text == roles.cond_init
+                && let Some((Object::Key(key), Some(base), true)) = call
+                    .arguments
+                    .first()
+                    .and_then(|range| frame.condvar(tokens, *range))
+            {
+                made.insert((base, key));
+            }
+            if sure
+                && call.spawned.is_none()
+                && let [callee] = call.callees[..]
+            {
+                for (position, key) in self.makes.get(&callee).into_iter().flatten() {
+                    if let Some((name, _)) = call
+                        .arguments
+                        .get(*position)
+                        .and_then(|range| frame.pointed(tokens, *range))
+                    {
+                        made.insert((name, key.clone()));
+                    }
+                }
+            }
+            made.retain(|(_, key)| state.running(&Object::Key(key.clone())).is_none());
+            for (name, key) in &made {
+                // The object `name` was destroyed as, unless the expression
+                // changes `name` too.
+                if !renamed.contains(name.as_str()) {
+                    let destroyed = (Object::Key(key.clone()), Some(name.clone()));
+                    state.destroyed.remove(&destroyed);
+                }
+            }
+            state.made.extend(made);
+            live &= !(sure && self.tables.exits.contains(&text));
+        }
+        if unseen {
+            self.hide(definition, &mut state);
+        }
+        self.assignments(definition, range, &mut state);
+        live.then_some(state)
+    }
+
+    /// Whether a condvar must exist for the call.
+    fn is_use(&self, name: &str) -> bool {
+        let roles = &self.tables.roles;
+        [
+            roles.wait.as_str(),
+            &roles.timed_wait,
+            &roles.signal,
+            &roles.cond_destroy,
+            self.tables.broadcast,
+        ]
+        .contains(&name)
+    }
+
+    /// Whether a call stands where a macro of a read file, or a statement
+    /// expression, may run it more than once.
+    fn may_repeat(&self, tokens: &[Token], (start, _): (usize, usize), name: usize) -> bool {
+        (start..name).any(|index| {
+            tokens[index].text == "("
+                && matching(tokens, index, "(", ")").is_some_and(|close| name < close)
+                && (tokens[index + 1].text == "{"
+                    || (index > start && self.unseen.macros.contains_key(&tokens[index - 1].text)))
+        })
+    }
+
+    /// Everything a call may destroy, itself and through what it runs.
+    fn destroys(&self, definition: usize, call: &Call, state: &mut State) {
+        let tokens = self.tokens(definition);
+        let frame = &self.frames[&definition];
+        let site = self.at(definition, call.name);
+        if tokens[call.name].text == self.tables.roles.cond_destroy {
+            let found = call
+                .arguments
+                .first()
+                .map_or(Some((Object::Any, None, false)), |range| {
+                    frame.condvar(tokens, *range)
+                });
+            if let Some((object, base, _)) = found {
+                state.destroy(frame, object, base, &site);
+            }
+        }
+        for (object, base) in self.handed(definition, call) {
+            state.destroy(frame, object, base, &format!("the call at {site}"));
+        }
+        if call.spawned.is_some() && call.callees.is_empty() {
+            for (object, site) in &self.hidden {
+                state.destroy_elsewhere(object.clone(), site);
+            }
+        }
+        for callee in &call.callees {
+            if self.hides.contains(callee) {
+                self.hide(definition, state);
+            }
+            let Some(effects) = self.effects.get(callee) else {
+                continue;
+            };
+            let left = match &self.leaves {
+                Some(leaves) if call.spawned.is_none() => leaves.get(callee),
+                _ => Some(&effects.own),
+            };
+            for (object, base, site) in left
+                .map(|left| self.translated(definition, call, left))
+                .unwrap_or_default()
+            {
+                if call.spawned.is_none() {
+                    state.destroy(frame, object, base, &site);
+                } else if !self.followed {
+                    state.destroy_elsewhere(object, &site);
+                }
+            }
+            for (object, site) in &effects.elsewhere {
+                state.destroy_elsewhere(object.clone(), site);
+            }
+        }
+    }
+
+    /// A pointer that changes names another object; an object written as a
+    /// whole holds no condvar an `init` left.
+    fn assignments(&self, definition: usize, range: (usize, usize), state: &mut State) {
+        let tokens = self.tokens(definition);
+        let frame = &self.frames[&definition];
+        let at = |index: usize| tokens.get(index).map_or("", |token| token.text.as_str());
+        for index in range.0..range.1 {
+            let name = at(index);
+            if !is_identifier(name) || (index > 0 && matches!(at(index - 1), "." | "->")) {
+                continue;
+            }
+            // `*p = …` and `p[i] = …` write a whole object, and `o = …` too.
+            let element = (at(index + 1) == "[")
+                .then(|| matching(tokens, index + 1, "[", "]"))
+                .flatten()
+                .is_some_and(|close| at(close + 1) == "=");
+            let write = write_of(tokens, index);
+            let declared = frame.declared.contains(&index);
+            let pointee = index > 0 && at(index - 1) == "*" && write.is_some();
+            let whole = if declared {
+                // `struct box b = {…}` holds no copy of a condvar.
+                frame.objects.contains_key(name)
+                    && write.flatten().is_some_and(|value| at(value) != "{")
+            } else {
+                element || pointee || (write.is_some() && frame.objects.contains_key(name))
+            };
+            if whole
+                && !self.followed
+                && let Some(tag) = frame.types.get(name)
+            {
+                let site = format!("the copy at {}", self.at(definition, index));
+                let object = Object::Struct(tag.clone());
+                state.destroy(frame, object, Some(name.to_owned()), &site);
+            }
+            if write.is_none() || !frame.pointers.contains(name) {
+                continue;
+            }
+            let value = match write.flatten() {
+                // `NAME = VALUE` or `TYPE *NAME = VALUE`, and nothing else.
+                Some(value)
+                    if initializer_end(tokens, value - 1, range.1) == range.1
+                        && texts(tokens, (range.0, index))
+                            .iter()
+                            .all(|word| *word == "*" || is_identifier(word)) =>
+                {
+                    Some(uncast(tokens, (value, range.1)))
+                }
+                _ => None,
+            };
+            let fresh = value.is_some_and(|(start, end)| {
+                self.tables.allocators.contains(&at(start))
+                    && !self.unseen.macros.contains_key(at(start))
+                    && matching(tokens, start + 1, "(", ")") == Some(end - 1)
+            });
+            let source = value.and_then(|value| frame.pointed(tokens, value));
+            let made: Vec<(String, String)> = self
+                .keys
+                .iter()
+                .filter(|key| {
+                    let object = Object::Key((*key).clone());
+                    match &source {
+                        Some((source, _)) => {
+                            state.destroyer(frame, &object, Some(source)).is_none()
+                        }
+                        None => fresh && state.running(&object).is_none(),
+                    }
+                })
+                .map(|key| (name.to_owned(), key.clone()))
+                .collect();
+            state.rename(name);
+            state.made.extend(made);
+        }
+    }
+
+    fn block(&mut self, definition: usize, list: &[Stmt], state: State) -> Flow {
+        let mut flow = Flow {
+            normal: Some(state),
+            ..Flow::default()
+        };
+        for stmt in list {
+            let Some(state) = flow.normal.take() else {
+                break;
+            };
+            let inner = self.statement(definition, stmt, state);
+            let frame = &self.frames[&definition];
+            flow.normal = inner.normal;
+            flow.breaks = join(frame, flow.breaks, inner.breaks);
+            flow.continues = join(frame, flow.continues, inner.continues);
+            flow.returns = join(frame, flow.returns, inner.returns);
+        }
+        flow
+    }
+
+    fn statement(&mut self, definition: usize, stmt: &Stmt, state: State) -> Flow {
+        let normal = |normal| Flow {
+            normal,
+            ..Flow::default()
+        };
+        match stmt {
+            Stmt::Empty => normal(Some(state)),
+            Stmt::Break => Flow {
+                breaks: Some(state),
+                ..Flow::default()
+            },
+            Stmt::Continue => Flow {
+                continues: Some(state),
+                ..Flow::default()
+            },
+            Stmt::Expr(start, end) => normal(self.expression(definition, (*start, *end), state)),
+            Stmt::Return(start, end) => Flow {
+                returns: self.expression(definition, (*start, *end), state),
+                ..Flow::default()
+            },
+            Stmt::Block(list) => self.block(definition, list, state),
+            Stmt::Maybe(inner) => {
+                let mut flow = self.statement(definition, inner, state.clone());
+                flow.normal = join(&self.frames[&definition], flow.normal, Some(state));
+                flow
+            }
+            Stmt::If { cond, then, els } => {
+                let Some(state) = self.expression(definition, *cond, state) else {
+                    return Flow::default();
+                };
+                let left = self.statement(definition, then, state.clone());
+                let right = match els {
+                    Some(els) => self.statement(definition, els, state),
+                    None => normal(Some(state)),
+                };
+                let frame = &self.frames[&definition];
+                Flow {
+                    normal: join(frame, left.normal, right.normal),
+                    breaks: join(frame, left.breaks, right.breaks),
+                    continues: join(frame, left.continues, right.continues),
+                    returns: join(frame, left.returns, right.returns),
+                }
+            }
+            Stmt::Loop {
+                cond,
+                init,
+                step,
+                body,
+                plain,
+            } => {
+                let macro_loop = *plain && cond.is_none();
+                let mut state = Some(state);
+                if let (Some(init), false) = (init, macro_loop) {
+                    state = state.and_then(|state| self.expression(definition, *init, state));
+                }
+                let Some(mut entry) = state else {
+                    return Flow::default();
+                };
+                let once = *plain
+                    && cond.is_some_and(|range| texts(self.tokens(definition), range) == ["0"]);
+                let mut returns = None;
+                loop {
+                    // The test before the body; a macro loop's header is run
+                    // before every iteration.
+                    let test = if macro_loop { init } else { cond };
+                    let run = |reader: &mut Self, state: Option<State>| {
+                        state.and_then(|state| match test {
+                            Some(test) => reader.expression(definition, *test, state),
+                            None => Some(state),
+                        })
+                    };
+                    let first = *plain && !macro_loop;
+                    let head = if first {
+                        Some(entry.clone())
+                    } else {
+                        run(self, Some(entry.clone()))
+                    };
+                    let flow = match head.clone() {
+                        Some(head) => self.statement(definition, body, head),
+                        None => Flow::default(),
+                    };
+                    let frame = &self.frames[&definition];
+                    returns = join(frame, returns, flow.returns);
+                    let mut back = join(frame, flow.normal, flow.continues);
+                    if let Some(step) = step {
+                        back = back.and_then(|state| self.expression(definition, *step, state));
+                    }
+                    let mut exit = head;
+                    if first {
+                        back = run(self, back);
+                        exit.clone_from(&back);
+                    }
+                    let frame = &self.frames[&definition];
+                    let exit = join(frame, exit, flow.breaks);
+                    let next = join(frame, Some(entry.clone()), back.filter(|_| !once));
+                    match next {
+                        Some(next) if next != entry => entry = next,
+                        _ => {
+                            return Flow {
+                                normal: exit,
+                                returns,
+                                ..Flow::default()
+                            };
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Read `id` from `state`: the state it returns with, if it returns.
+    fn run(&mut self, id: usize, mut state: State) -> Option<State> {
+        let trees = self.trees;
+        let parsed;
+        let scan = &self.scans[self.definitions[id].file];
+        let tree = match trees.get(&id) {
+            Some(tree) => tree,
+            None => {
+                parsed = parse_body(scan, &self.definitions[id]);
+                &parsed
+            }
+        };
+        match tree {
+            Ok(tree) if self.unseen.included_code(id).is_none() => {
+                let flow = self.block(id, tree, state);
+                join(&self.frames[&id], flow.normal, flow.returns)
+            }
+            // A body that is not read runs its calls in any order.
+            _ => {
+                let calls = self.calls(id, self.definitions[id].body);
+                state.made.clear();
+                if let Some(site) = self.included(id) {
+                    state.destroy(&self.frames[&id], Object::Any, None, &site);
+                }
+                self.hide(id, &mut state);
+                for call in &calls {
+                    self.destroys(id, call, &mut state);
+                }
+                for call in &calls {
+                    if self.is_use(&self.tokens(id)[call.name].text) {
+                        self.uses((id, call.name), call.arguments.first(), &state);
+                    }
+                    for callee in &call.callees {
+                        if self.relevant.contains(callee) && !self.summarising {
+                            let inner = self.handed_down(id, call, *callee, &state);
+                            self.enter(*callee, inner);
+                        }
+                    }
+                }
+                Some(state)
+            }
+        }
+    }
+
+    /// Find every use an earlier destroy may reach: with `followed`, by the
+    /// paths the reader follows alone. `open` holds the functions some caller
+    /// of which is not read, `roots` the test roots.
+    fn derive(
+        &mut self,
+        followed: bool,
+        callers: &BTreeMap<usize, BTreeSet<usize>>,
+        open: &BTreeSet<usize>,
+        roots: &BTreeSet<usize>,
+    ) {
+        self.followed = followed;
+        self.effects.clear();
+        self.hidden.clear();
+        self.makes.clear();
+        self.leaves = None;
+        self.entries.clear();
+        self.close_effects(callers);
+        if !followed {
+            for ((object, _), site) in self.after(open.iter().copied()).destroyed {
+                note(&mut self.hidden, object, &site);
+            }
+            let destroy = self.tables.roles.cond_destroy.as_str();
+            if self.unseen.replacements.contains(destroy) {
+                note(&mut self.hidden, Object::Any, "a macro's replacement");
+            }
+        }
+
+        // What each function initialises, from none up: each round uses only
+        // what the last one derived.
+        self.summarising = true;
+        let mut work = self.relevant.clone();
+        while let Some(id) = work.pop_first() {
+            let made = self.made_by(id);
+            if !made.is_empty() && self.makes.get(&id) != Some(&made) {
+                self.makes.insert(id, made);
+                work.extend(callers.get(&id).into_iter().flatten().copied());
+            }
+        }
+        // The destroys each function returns with, from none up.
+        self.leaves = Some(BTreeMap::new());
+        let mut work = self.relevant.clone();
+        while let Some(id) = work.pop_first() {
+            let left = self.left_by(id);
+            let known = self.leaves.as_mut().and_then(|leaves| {
+                let known = leaves.entry(id).or_default();
+                let before = known.len();
+                for (key, site) in &left {
+                    note(known, key.clone(), site);
+                }
+                (known.len() != before).then_some(())
+            });
+            if known.is_some() {
+                work.extend(callers.get(&id).into_iter().flatten().copied());
+            }
+        }
+        self.summarising = false;
+        self.reached.clear();
+
+        let every: Vec<usize> = self.relevant.iter().copied().collect();
+        let starts: BTreeSet<usize> = every
+            .iter()
+            .copied()
+            .filter(|id| roots.contains(id) || open.contains(id) || !callers.contains_key(id))
+            .collect();
+        for id in &starts {
+            let state = if followed || (roots.contains(id) && !open.contains(id)) {
+                State::default()
+            } else if open.contains(id) {
+                self.after(every.iter().copied())
+            } else {
+                self.after(starts.iter().copied().filter(|other| other != id))
+            };
+            self.enter(*id, state);
+        }
+        loop {
+            while let Some(id) = self.changed.pop_first() {
+                let state = self.entries[&id].clone();
+                self.run(id, state);
+            }
+            // Functions only a recursion calls, or only code no path reaches.
+            let Some(id) = every
+                .iter()
+                .copied()
+                .find(|id| !self.entries.contains_key(id))
+            else {
+                break;
+            };
+            let state = if followed {
+                State::default()
+            } else {
+                self.after(every.iter().copied())
+            };
+            self.enter(id, state);
+        }
+    }
+
+    /// The destroys of a function, and of all it calls, that may be the last
+    /// thing to happen to their condvar when it returns.
+    fn left_by(&mut self, id: usize) -> Destroys<usize> {
+        let mut left = Destroys::new();
+        let Some(exit) = self.run(id, State::default()) else {
+            return left;
+        };
+        let frame = &self.frames[&id];
+        for ((object, base), site) in &exit.destroyed {
+            if let Some(name) = base
+                && frame.objects.contains_key(name)
+            {
+                continue;
+            }
+            let place = base
+                .as_ref()
+                .and_then(|name| frame.parameters.get(name).copied());
+            note(&mut left, (object.clone(), place), site);
+        }
+        left
+    }
+
+    /// The parameters and keys every path through `id` leaves made, whatever
+    /// was destroyed before.
+    fn made_by(&mut self, id: usize) -> BTreeSet<(usize, String)> {
+        let mut worst = State::default();
+        note(&mut worst.destroyed, (Object::Any, None), "");
+        let Some(exit) = self.run(id, worst) else {
+            return BTreeSet::new();
+        };
+        let frame = &self.frames[&id];
+        exit.made
+            .iter()
+            .filter_map(|(name, key)| Some((*frame.parameters.get(name)?, key.clone())))
+            .collect()
+    }
+}
+
+/// Every `destroy`, wait, signal and broadcast, by file and name token, that an
+/// earlier destroy may reach with no `init` between, with where that destroy
+/// stands. For a wait, signal or broadcast only the paths the reader follows
+/// count (`CONDVAR-USE-AFTER-UNSEEN-DESTROY`).
+pub(super) fn read(
+    scans: &[FileScan],
+    definitions: &[Definition],
+    tables: &SyncTables,
+    unseen: &Unseen<'_>,
+    trees: &BTreeMap<usize, Result<Vec<Stmt>, String>>,
+    census: &CensusReading,
+) -> BTreeMap<(String, usize), String> {
+    let roles = &tables.roles;
+    let condvar_calls = [
+        roles.cond_destroy.as_str(),
+        &roles.cond_init,
+        &roles.wait,
+        &roles.timed_wait,
+        &roles.signal,
+        tables.broadcast,
+    ];
+    let mut reader = Reader {
+        scans,
+        definitions,
+        tables,
+        unseen,
+        trees,
+        relevant: BTreeSet::new(),
+        frames: BTreeMap::new(),
+        keys: BTreeSet::new(),
+        effects: BTreeMap::new(),
+        hidden: BTreeMap::new(),
+        makes: BTreeMap::new(),
+        leaves: None,
+        entries: BTreeMap::new(),
+        changed: BTreeSet::new(),
+        hides: unseen.own.keys().copied().collect(),
+        followed: false,
+        summarising: true,
+        reached: BTreeMap::new(),
+    };
+    // Who calls or spawns whom, and who names a condvar call.
+    let mut callers: BTreeMap<usize, BTreeSet<usize>> = BTreeMap::new();
+    let mut destroys = false;
+    for id in 0..definitions.len() {
+        let tokens = reader.tokens(id);
+        // Code that is not read may destroy too.
+        if unseen.included_code(id).is_some() {
+            reader.relevant.insert(id);
+        }
+        for call in reader.calls(id, definitions[id].body) {
+            let text = tokens[call.name].text.as_str();
+            destroys |= text == roles.cond_destroy;
+            if condvar_calls.contains(&text) {
+                reader.relevant.insert(id);
+            }
+            for callee in &call.callees {
+                callers.entry(*callee).or_default().insert(id);
+            }
+        }
+    }
+    destroys |= unseen.replacements.contains(roles.cond_destroy.as_str());
+    if !destroys {
+        return BTreeMap::new();
+    }
+    let mut work: Vec<usize> = reader.relevant.iter().copied().collect();
+    while let Some(id) = work.pop() {
+        for caller in callers.get(&id).into_iter().flatten() {
+            if reader.relevant.insert(*caller) {
+                work.push(*caller);
+            }
+        }
+    }
+    for id in reader.relevant.clone() {
+        let frame = Frame::new(&scans[definitions[id].file], &definitions[id], unseen);
+        let tokens = reader.tokens(id);
+        for call in reader.calls(id, definitions[id].body) {
+            if condvar_calls.contains(&tokens[call.name].text.as_str())
+                && let Some((Object::Key(key), ..)) = call
+                    .arguments
+                    .first()
+                    .and_then(|range| frame.condvar(tokens, *range))
+            {
+                reader.keys.insert(key);
+            }
+        }
+        reader.frames.insert(id, frame);
+    }
+    let mut work: Vec<usize> = reader.hides.iter().copied().collect();
+    while let Some(id) = work.pop() {
+        for caller in callers.get(&id).into_iter().flatten() {
+            if reader.hides.insert(*caller) {
+                work.push(*caller);
+            }
+        }
+    }
+    let mut by_name: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+    for (id, definition) in definitions.iter().enumerate() {
+        by_name.entry(&definition.census).or_default().push(id);
+    }
+    let named = |name: &str| by_name.get(name).cloned().unwrap_or_default();
+    // Functions some caller of which is not read by name.
+    let mut open: BTreeSet<usize> = census
+        .edges
+        .iter()
+        .filter(|edge| edge.hop != ReadHop::Direct)
+        .map(|edge| edge.callee)
+        .chain(census.unresolved.keys().copied())
+        .flat_map(|id| named(&census.functions[id]))
+        .collect();
+    open.retain(|id| reader.relevant.contains(id));
+    let roots: BTreeSet<usize> = census
+        .roots
+        .iter()
+        .flat_map(|(id, _)| named(&census.functions[*id]))
+        .filter(|id| reader.relevant.contains(id))
+        .collect();
+    let mut found = BTreeMap::new();
+    for followed in [false, true] {
+        reader.derive(followed, &callers, &open, &roots);
+        for ((id, token), site) in std::mem::take(&mut reader.reached) {
+            let destroy = reader.tokens(id)[token].text == roles.cond_destroy;
+            if destroy != followed {
+                found.insert((scans[definitions[id].file].path.clone(), token), site);
+            }
+        }
+    }
+    found
+}

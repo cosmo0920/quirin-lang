@@ -3053,6 +3053,34 @@ decided with no identity refusal; every other unknown binding keeps it.
     `a_kept_value_is_the_stored_one`; `LastUse`:
     `a_discharged_destroy_follows_the_last_use`);
     [report](../reports/condvar-remaining-gaps/README.md).
+    **Amendment (CONDVAR-REPEATED-DESTROY): a condvar is destroyed once per
+    `init`.** A phase says that no other thread uses a condvar, not that it
+    exists. Every `destroy` now also needs that no earlier destroy of the same
+    condvar reaches it, on any path, without an `init` between
+    (`condvar_census/destroyed.rs`, `existence_verdict`): over loops and
+    recursion to a fixed point, through calls by name into the callee and back,
+    and from a thread, whose destroy may run at any time after its start. Two
+    destroys may be of one condvar unless their struct or field differs or they
+    name two objects the function itself declares. An `init` counts only where
+    the expression surely makes it, of the object the destroy names, on every
+    path, and while no running thread may destroy it; so does the `init` of a
+    called function on its parameter, and an object just allocated is new. A
+    called function that initialises an object again after destroying it leaves
+    no destroy to its caller. A
+    call that is not read may destroy what it is given and may run every
+    function whose callers are not all read; such a function may follow every
+    destroy there is, one nothing calls may follow those of the others, and a
+    test root follows none, being a process of its own. A wait, a signal and a
+    broadcast are refused by the same reading over followed calls, thread
+    starts and loops alone: a destroy that is only possible because a call or a
+    caller is not read is not counted for them
+    (`CONDVAR-USE-AFTER-UNSEEN-DESTROY`), and one on another thread is decided
+    at that destroy, whose phase needs every other thread's uses to be over. **Do not** read a loop once for a
+    destroy, take an `init` through another name or on one arm as this one, or
+    call a wait admitted here proof that no unread code destroyed its condvar.
+    `QCore.CondvarJoin` (section `Existence`:
+    `a_read_program_uses_no_destroyed_condvar`);
+    [report](../reports/condvar-repeated-destroy/README.md).
 
 <a id="constraint-10r"></a>
 

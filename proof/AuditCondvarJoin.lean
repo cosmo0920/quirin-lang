@@ -228,6 +228,16 @@ and `crates/quirin-source-analysis/tests/condvar_join_census.rs`. -/
 #print axioms QCore.CondvarJoin.a_discharged_destroy_follows_the_last_use
 #print axioms QCore.CondvarJoin.two_starts_leave_a_signal_after_the_observation
 #print axioms QCore.CondvarJoin.another_waiter_still_uses_the_condvar
+#print axioms QCore.CondvarJoin.an_allowed_name_is_not_destroyed
+#print axioms QCore.CondvarJoin.a_covered_reading_holds
+#print axioms QCore.CondvarJoin.a_join_covers_both
+#print axioms QCore.CondvarJoin.a_joined_reading_holds_after_either_path
+#print axioms QCore.CondvarJoin.a_reading_holds_as_time_passes
+#print axioms QCore.CondvarJoin.a_read_step_is_sound
+#print axioms QCore.CondvarJoin.a_settled_loop_is_covered
+#print axioms QCore.CondvarJoin.a_read_program_uses_no_destroyed_condvar
+#print axioms QCore.CondvarJoin.reading_a_loop_once_admits_the_second_destroy
+#print axioms QCore.CondvarJoin.an_init_of_another_name_makes_nothing
 #print axioms QCore.Vectors.CondvarJoinVectors.control_verdict_vectors_hold
 #print axioms QCore.Vectors.CondvarJoinVectors.control_verdict_vectors_count
 #print axioms QCore.Vectors.CondvarJoinVectors.retention_control_vectors_hold
@@ -244,3 +254,5 @@ and `crates/quirin-source-analysis/tests/condvar_join_census.rs`. -/
 #print axioms QCore.Vectors.CondvarJoinVectors.value_control_vectors_count
 #print axioms QCore.Vectors.CondvarJoinVectors.last_use_control_vectors_hold
 #print axioms QCore.Vectors.CondvarJoinVectors.last_use_control_vectors_count
+#print axioms QCore.Vectors.CondvarJoinVectors.existence_control_vectors_hold
+#print axioms QCore.Vectors.CondvarJoinVectors.existence_control_vectors_count
